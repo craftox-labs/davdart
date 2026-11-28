@@ -12,6 +12,7 @@ import '../data/space_catalog.dart';
 import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
+import 'nav_history.dart';
 import 'note_draft.dart';
 import 'tab_state.dart';
 import 'event_draft.dart';
@@ -339,6 +340,7 @@ class AppState extends ChangeNotifier {
     if (tree.find(uid) == null && !isItem) return false;
     // Narrow (phone): there is no peek, every item opens full screen.
     if (narrow || (mode ?? openMode) == OpenMode.main) {
+      _pushHistory(_tabOf(uid));
       _openTab(uid);
     } else if (_tabs.contains(_tabOf(uid)) || peekUid == uid) {
       select(uid);
@@ -350,6 +352,47 @@ class AppState extends ChangeNotifier {
       });
       return done;
     }
+    return true;
+  }
+
+  /// The phone's Back stack (pages the user came from when opening an item
+  /// from another item). Only fed while [narrow].
+  final NavHistory navHistory = NavHistory();
+
+  /// Set by the shell: the side menu or the open-items grid is showing, so an
+  /// item opened from there starts fresh instead of stacking.
+  bool chromeOpen = false;
+
+  /// Remembers the page being left when [to] is opened from an item (phone
+  /// only; Home, the menu and the grid start fresh).
+  void _pushHistory(DocTab to) {
+    if (!narrow) return;
+    final from = activeTab;
+    if (chromeOpen || from == null || from == to) {
+      if (chromeOpen || from == null) navHistory.clear();
+      return;
+    }
+    navHistory.push(from);
+  }
+
+  bool _tabAlive(DocTab t) => switch (t.kind) {
+    TabKind.note || TabKind.task || TabKind.event => findItem(t.id) != null,
+    TabKind.project => projectIndex.isProject(t.id),
+    TabKind.view => _viewByUid(t.id) != null,
+  };
+
+  /// Whether Back has a page to return to (the phone's top bar shows it).
+  bool get canNavBack {
+    navHistory.prune(_tabAlive);
+    return narrow && !navHistory.isEmpty;
+  }
+
+  /// Back to the page the current one was opened from. False when none is
+  /// left.
+  bool navBack() {
+    final t = narrow ? navHistory.pop(_tabAlive) : null;
+    if (t == null) return false;
+    _showPage(t);
     return true;
   }
 
@@ -695,6 +738,7 @@ class AppState extends ChangeNotifier {
     _eventDrafts.clear();
     c.select(id);
     nav.clearPending();
+    navHistory.clear();
     await _openCurrent();
     return true;
   }
@@ -4684,6 +4728,7 @@ class AppState extends ChangeNotifier {
   /// peek is independent of the main area, so this never asks or closes it.
   Future<void> activateTab(DocTab? t) {
     if (t == activeTab) return Future.value();
+    navHistory.clear();
     _show(t);
     return Future.value();
   }
@@ -4694,6 +4739,7 @@ class AppState extends ChangeNotifier {
     if (!_tabs.contains(t)) return Future.value();
     void close() {
       final wasActive = activeTab == t;
+      navHistory.remove(t);
       final next = _tabs.remove(t);
       if (_activeViewTab == t) _activeViewTab = null;
       if (t.kind == TabKind.note && peekUid != t.id) _drafts.remove(t.id);
