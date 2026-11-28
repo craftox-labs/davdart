@@ -262,6 +262,8 @@ class _ShellState extends State<Shell>
     final state = widget.state;
     if (_gridOpen || _menuOpen) {
       setState(() => _gridOpen = _menuOpen = false);
+    } else if (state.navBack()) {
+      // Back to the page this one was opened from.
     } else if (state.activeTab != null) {
       state.activateTab(null);
     } else {
@@ -523,6 +525,7 @@ class _ShellState extends State<Shell>
     }
 
     final narrowBar = !wide && !state.noSpace;
+    state.chromeOpen = _menuOpen || _gridOpen;
     Widget content = FScaffold(
       childPad: false,
       header: split || !showTopBar
@@ -985,7 +988,16 @@ class TopBar extends StatelessWidget {
           key: const Key('top-logo'),
           width: t.sizes.touchTarget,
           height: t.sizes.touchTarget,
-          child: Center(child: LogoMark(extent: t.icons.lg)),
+          child: Center(
+            child: state.canNavBack && !menuOpen
+                ? IconAction(
+                    key: const Key('nav-back'),
+                    icon: FLucideIcons.arrowLeft,
+                    tooltip: 'Back',
+                    onPress: state.navBack,
+                  )
+                : LogoMark(extent: t.icons.lg),
+          ),
         ),
         SizedBox(width: t.space.xs),
         Expanded(child: _title()),
