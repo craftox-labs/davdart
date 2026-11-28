@@ -182,9 +182,12 @@ void main() {
         await s.openEvent('e-out');
         await t.pumpAndSettle();
         expect(s.scopeUid, 'p1');
-        // Back returns to Home, which is personal (scope cleared).
-        await t.tap(_k('bar-back'));
-        await t.pumpAndSettle();
+        // Back walks the pages opened from one another, then lands on Home,
+        // which is personal (scope cleared).
+        for (var i = 0; i < 6 && s.activeTab != null; i++) {
+          await t.tap(_k('bar-back'));
+          await t.pumpAndSettle();
+        }
         expect(s.activeTab, isNull);
         expect(s.scopeUid, isNull);
         expect(_k('content-crumbs'), findsNothing);
