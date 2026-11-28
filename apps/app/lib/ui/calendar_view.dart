@@ -458,6 +458,10 @@ class _CalendarViewState extends State<CalendarView> {
         final last = to.subtract(const Duration(days: 1));
         final lm = _monthNames[last.month - 1].substring(0, 3);
         final fm = m.substring(0, 3);
+        if (from.year != last.year) {
+          return '${from.day} $fm ${from.year} - '
+              '${last.day} $lm ${last.year}';
+        }
         return from.month == last.month
             ? '${from.day} - ${last.day} $fm ${last.year}'
             : '${from.day} $fm - ${last.day} $lm ${last.year}';

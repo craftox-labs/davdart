@@ -1549,4 +1549,18 @@ void _shellGroups() {
     expect(t.widget<FCheckbox>(_k('new-event-allday')).value, isTrue);
     expect(s.peekUid, isNull);
   });
+
+  testWidgets('a Week across New Year shows both years in the title', (
+    t,
+  ) async {
+    final s = await _state(t);
+    await _pump(t, s);
+    await t.tap(_k('calendar-scale-week'));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await t.tap(_k('calendar-next'));
+      await t.pumpAndSettle();
+    }
+    expect(_title(t), '28 Dec 2026 - 3 Jan 2027');
+  });
 }
