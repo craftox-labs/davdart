@@ -712,7 +712,11 @@ void main() {
     final x = t.getCenter(col).dx;
     // Drag from 09:00 down an hour.
     final y9 = t.getTopLeft(col).dy + pitch * 9;
-    await t.dragFrom(Offset(x, y9 + 2), Offset(0, pitch));
+    await t.dragFrom(
+      Offset(x, y9 + 2),
+      Offset(0, pitch),
+      kind: PointerDeviceKind.mouse,
+    );
     await t.pumpAndSettle();
     expect(_k('new-event-title'), findsOneWidget);
     await t.enterText(_k('new-event-title'), 'Planning');
@@ -730,7 +734,10 @@ void main() {
     await _pump(t, s);
     await t.tap(_k('calendar-scale-week'));
     await t.pumpAndSettle();
-    await t.tap(_k('calendar-time-column-2026-11-20'));
+    await t.tap(
+      _k('calendar-time-column-2026-11-20'),
+      kind: PointerDeviceKind.mouse,
+    );
     await t.pumpAndSettle();
     expect(_k('new-event-title'), findsNothing);
     expect(s.homeDay, DateTime.utc(2026, 11, 20));
@@ -1567,6 +1574,30 @@ void _shellGroups() {
       await t.pumpAndSettle();
     }
     expect(_title(t), '28 Dec 2026 - 3 Jan 2027');
+  });
+
+  testWidgets('a touch drag in the wide time grid scrolls, a tap opens', (
+    t,
+  ) async {
+    final s = await _state(t);
+    await _pump(t, s);
+    await t.tap(_k('calendar-scale-week'));
+    await t.pumpAndSettle();
+    final scroll = t.state<ScrollableState>(
+      find.descendant(
+        of: _k('calendar-time-scroll'),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final before = scroll.position.pixels;
+    final col = _k('calendar-time-column-2026-11-19');
+    await t.dragFrom(t.getCenter(col), const Offset(0, -120));
+    await t.pumpAndSettle();
+    expect(scroll.position.pixels, greaterThan(before));
+    expect(_k('new-event-title'), findsNothing);
+    await t.tapAt(t.getCenter(col));
+    await t.pumpAndSettle();
+    expect(_k('new-event-title'), findsOneWidget);
   });
 
   testWidgets('the now line moves with the clock each minute', (t) async {

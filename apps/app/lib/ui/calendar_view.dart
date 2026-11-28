@@ -1,7 +1,8 @@
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:davdart/davdart.dart';
-import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPrimaryButton, kTouchSlop;
 
 import 'dart:async';
 
@@ -220,6 +221,10 @@ class _CalendarViewState extends State<CalendarView> {
   DateTime? _slotDay;
   int? _slotFrom, _slotTo;
   Offset? _slotAt;
+
+  /// Where a finger went down on the wide time grid; null once it moved
+  /// (a scroll) or when it landed on a block.
+  Offset? _touchAt;
 
   @override
   void dispose() {
@@ -1310,6 +1315,14 @@ class _CalendarViewState extends State<CalendarView> {
                     }
                     return Listener(
                       onPointerDown: (e) {
+                        if (e.kind == PointerDeviceKind.touch) {
+                          // A finger only scrolls; a tap that never moves
+                          // opens the dialog on its slot (see onPointerUp).
+                          _touchAt = onBlock(e.localPosition)
+                              ? null
+                              : e.localPosition;
+                          return;
+                        }
                         if (e.buttons & kPrimaryButton == 0) return;
                         if (onBlock(e.localPosition)) return;
                         _slotAt = e.localPosition;
@@ -1320,6 +1333,13 @@ class _CalendarViewState extends State<CalendarView> {
                         _slotTo = null;
                       },
                       onPointerMove: (e) {
+                        final touch = _touchAt;
+                        if (touch != null) {
+                          if ((e.localPosition - touch).distance > kTouchSlop) {
+                            _touchAt = null;
+                          }
+                          return;
+                        }
                         final origin = _slotAt, from = _slotFrom;
                         if (origin == null || from == null) return;
                         final d = e.localPosition - origin;
@@ -1332,8 +1352,27 @@ class _CalendarViewState extends State<CalendarView> {
                         final end = to <= from ? from + 15 : to;
                         if (end != _slotTo) setState(() => _slotTo = end);
                       },
-                      onPointerUp: (_) => _slotUp(),
-                      onPointerCancel: (_) => _slotUp(cancel: true),
+                      onPointerUp: (e) {
+                        final touch = _touchAt;
+                        _touchAt = null;
+                        if (e.kind == PointerDeviceKind.touch) {
+                          if (touch == null) return;
+                          final day = dayAtX(touch.dx);
+                          _select(day);
+                          _newEvent(
+                            day,
+                            startMinute:
+                                (touch.dy / pitch * 4).floor().clamp(0, 95) *
+                                15,
+                          );
+                          return;
+                        }
+                        _slotUp();
+                      },
+                      onPointerCancel: (_) {
+                        _touchAt = null;
+                        _slotUp(cancel: true);
+                      },
                       child: stack,
                     );
                   },
