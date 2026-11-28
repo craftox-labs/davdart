@@ -1,9 +1,6 @@
 # Vim editing consistency audit (2026-11-28)
 
-Read-only audit; nothing implemented.
-
 ## Current state per field
-
 - Note body (edit mode): `VimField` (note_editor.dart:40), Normal/Insert/Visual,
   `:w`/`:q`/`:wq`, Esc leaves edit when not in Insert.
 - Note title, task and event titles: `InlineText`, single line, plain, no Vim.
@@ -20,7 +17,6 @@ Read-only audit; nothing implemented.
   `vimKeys` setting covers list and board keys (unrelated to text editing).
 
 ## Problem
-
 Only the note body is modal. The same kind of text (a multi-line description)
 behaves differently on a note, a task, an event and the project overview, and
 the setting's wording promises more than it does. `VimField` and `InlineText`
@@ -28,7 +24,6 @@ are two parallel text-editing components with different commit models
 (`VimField` edits a draft saved on exit, `InlineText` debounces and commits).
 
 ## Proposal
-
 1. One shared multi-line text component, `RichTextField`, used by every
    description and body. It wraps `InlineText` for the commit model (debounce,
    blur, Esc revert, error colour, commit signal) and mounts the Vim engine
@@ -37,13 +32,10 @@ are two parallel text-editing components with different commit models
    task, event and overview descriptions)". No per-field switches.
 3. Vim Esc rule: in Normal, Esc leaves the field (blur and commit); in Insert,
    Esc goes to Normal. Same on every surface. `:w` commits, `:q` blurs.
-4. The markdown preview stays when the field is blurred; Vim state resets on
-   blur, not on commit, so a debounce commit never drops the user out of
-   Insert.
-5. Touch platforms keep the plain field (unchanged).
+4. Vim state resets on blur, not on commit, so a debounce commit never drops
+   the user out of Insert. Touch platforms keep the plain field.
 
 ## Cost and risk
-
 - Medium cost: the engine takes text and a controller, so mounting it in
   `InlineText` is mostly plumbing (about 300 lines moved, tests in
   `vim_field_test`, `vim_ui_robust_test`, `inline_text_test` reused).
@@ -53,8 +45,7 @@ are two parallel text-editing components with different commit models
   rebase path (`draft_rebase_test`): a server refresh during Insert.
 - Second risk: the always-mounted read-only `EditableText` that gives press
   to focus must keep working with the engine's key handling.
-- Low UX risk: users who never use Vim see no change (setting off or touch).
-- Perf: `vim_perf_test` covers long bodies; descriptions are short.
+- Users without Vim (setting off, touch) see no change.
 
 ## Build order
 
