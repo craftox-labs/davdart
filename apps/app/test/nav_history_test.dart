@@ -121,5 +121,52 @@ void main() {
       await t.pumpAndSettle();
       expect(s.canNavBack, isFalse);
     });
+
+    testWidgets('a project opened from the menu starts fresh', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(
+            uid: 'root',
+            summary: 'Projects',
+            categories: [folderTag, projectsTag],
+          ),
+          Note(
+            uid: 'proj',
+            summary: 'Proj',
+            parentUid: 'root',
+            categories: [folderTag],
+          ),
+          ...notes,
+        ],
+        tasks: tasks,
+        size: size,
+      );
+      await s.openTask('kid');
+      await s.openParentOf('kid');
+      expect(s.canNavBack, isTrue);
+      s.chromeOpen = true;
+      s.openProjectTab('proj');
+      s.chromeOpen = false;
+      await t.pumpAndSettle();
+      expect(s.canNavBack, isFalse);
+    });
+
+    testWidgets('Back hides once Home is shown or the page is the entry', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
+      await s.openTask('kid');
+      await s.openTask('other');
+      await t.pumpAndSettle();
+      expect(s.canNavBack, isTrue);
+      await s.closeTab(const DocTab.task('other'));
+      await t.pumpAndSettle();
+      // The next page is the entry itself: no Back left to press.
+      expect(s.canNavBack, isFalse);
+      s.showHome();
+      expect(s.canNavBack, isFalse);
+      expect(_k('nav-back'), findsNothing);
+    });
   });
 }

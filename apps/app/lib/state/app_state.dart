@@ -340,7 +340,6 @@ class AppState extends ChangeNotifier {
     if (tree.find(uid) == null && !isItem) return false;
     // Narrow (phone): there is no peek, every item opens full screen.
     if (narrow || (mode ?? openMode) == OpenMode.main) {
-      _pushHistory(_tabOf(uid));
       _openTab(uid);
     } else if (_tabs.contains(_tabOf(uid)) || peekUid == uid) {
       select(uid);
@@ -375,6 +374,8 @@ class AppState extends ChangeNotifier {
     navHistory.push(from);
   }
 
+  bool _tabUsable(DocTab t) => t != activeTab && _tabAlive(t);
+
   bool _tabAlive(DocTab t) => switch (t.kind) {
     TabKind.note || TabKind.task || TabKind.event => findItem(t.id) != null,
     TabKind.project => projectIndex.isProject(t.id),
@@ -383,14 +384,15 @@ class AppState extends ChangeNotifier {
 
   /// Whether Back has a page to return to (the phone's top bar shows it).
   bool get canNavBack {
-    navHistory.prune(_tabAlive);
+    if (activeTab == null) navHistory.clear();
+    navHistory.prune(_tabUsable);
     return narrow && !navHistory.isEmpty;
   }
 
   /// Back to the page the current one was opened from. False when none is
   /// left.
   bool navBack() {
-    final t = narrow ? navHistory.pop(_tabAlive) : null;
+    final t = narrow && canNavBack ? navHistory.pop(_tabUsable) : null;
     if (t == null) return false;
     _showPage(t);
     return true;
@@ -951,7 +953,10 @@ class AppState extends ChangeNotifier {
       prefs?.write(_recentsKey, jsonEncode(_recents));
     }
     c.remove(id);
-    if (next == null) await _openCurrent();
+    if (next == null) {
+      navHistory.clear();
+      await _openCurrent();
+    }
     notifyListeners();
   }
 
@@ -1258,6 +1263,7 @@ class AppState extends ChangeNotifier {
         : null;
     if (v.uid.isNotEmpty) {
       final t = DocTab.view(v.uid);
+      _pushHistory(t);
       _tabs.add(t);
       _activeViewTab = t;
       _saveTabs();
@@ -4562,6 +4568,7 @@ class AppState extends ChangeNotifier {
   void openTaskTab(String uid) {
     if (_taskById(uid) == null) return;
     final t = DocTab.task(uid);
+    _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
   }
@@ -4571,6 +4578,7 @@ class AppState extends ChangeNotifier {
   void openProjectTab(String uid) {
     if (!projectIndex.isProject(uid)) return;
     final t = DocTab.project(uid);
+    _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
   }
@@ -4579,6 +4587,7 @@ class AppState extends ChangeNotifier {
   void openEventTab(String uid) {
     if (_eventById(uid) == null) return;
     final t = DocTab.event(uid);
+    _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
   }
@@ -4603,6 +4612,7 @@ class AppState extends ChangeNotifier {
   void openNoteTab(String uid) {
     if (tree.find(uid) == null) return;
     final t = DocTab.note(uid);
+    _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
   }
