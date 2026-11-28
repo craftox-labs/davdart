@@ -159,6 +159,7 @@ class CalendarView extends StatefulWidget {
     required this.state,
     this.scoped = false,
     this.now,
+    this.clock,
   });
 
   final AppState state;
@@ -168,6 +169,9 @@ class CalendarView extends StatefulWidget {
 
   /// Clock override for tests.
   final DateTime? now;
+
+  /// A live clock override for tests that move time; wins over [now].
+  final DateTime Function()? clock;
 
   @override
   State<CalendarView> createState() => _CalendarViewState();
@@ -203,6 +207,9 @@ class _CalendarViewState extends State<CalendarView> {
   /// The time grid's own scroll, so the timed area never fights the page's.
   final _timeScroll = ScrollController();
 
+  /// Redraws the now line each minute while a time scale is shown.
+  Timer? _tick;
+
   /// True once the grid has scrolled to the morning for this visit to a time
   /// scale.
   bool _timeSeen = false;
@@ -216,11 +223,12 @@ class _CalendarViewState extends State<CalendarView> {
 
   @override
   void dispose() {
+    _tick?.cancel();
     _timeScroll.dispose();
     super.dispose();
   }
 
-  DateTime _clock() => widget.now ?? DateTime.now();
+  DateTime _clock() => widget.clock?.call() ?? widget.now ?? DateTime.now();
 
   DateTime _wallToday() => wallDay(wallNow(_clock()));
 
@@ -498,6 +506,14 @@ class _CalendarViewState extends State<CalendarView> {
         final year = _scale == CalendarScale.year;
         final timed =
             _scale == CalendarScale.day || _scale == CalendarScale.week;
+        if (!timed) {
+          _tick?.cancel();
+          _tick = null;
+        } else {
+          _tick ??= Timer.periodic(const Duration(minutes: 1), (_) {
+            if (mounted) setState(() {});
+          });
+        }
         final shown = _periodStart(_scale, _anchor ?? selected, first);
         final shownTo = _stepped(_scale, shown, 1);
         final buckets = bucketByDay(

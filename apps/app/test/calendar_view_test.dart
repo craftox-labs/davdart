@@ -120,6 +120,7 @@ Future<void> _pump(
   Size size = const Size(1280, 900),
   bool scoped = false,
   Locale locale = const Locale('en', 'GB'),
+  DateTime Function()? clock,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -139,8 +140,12 @@ Future<void> _pump(
               // Rows drag, so they need an Overlay ancestor.
               child: Navigator(
                 onGenerateRoute: (_) => PageRouteBuilder<void>(
-                  pageBuilder: (_, _, _) =>
-                      CalendarView(state: s, scoped: scoped, now: _now),
+                  pageBuilder: (_, _, _) => CalendarView(
+                    state: s,
+                    scoped: scoped,
+                    now: _now,
+                    clock: clock,
+                  ),
                 ),
               ),
             ),
@@ -1562,5 +1567,21 @@ void _shellGroups() {
       await t.pumpAndSettle();
     }
     expect(_title(t), '28 Dec 2026 - 3 Jan 2027');
+  });
+
+  testWidgets('the now line moves with the clock each minute', (t) async {
+    var clock = DateTime.utc(2026, 11, 18, 10);
+    final s = await _state(t);
+    await _pump(t, s, clock: () => clock);
+    await t.tap(_k('calendar-scale-day'));
+    await t.pumpAndSettle();
+    final y = t.getTopLeft(_k('calendar-now-line')).dy;
+    clock = DateTime.utc(2026, 11, 18, 11);
+    await t.pump(const Duration(minutes: 1));
+    expect(t.getTopLeft(_k('calendar-now-line')).dy, greaterThan(y));
+    // Leaving the time scales stops the timer.
+    await t.tap(_k('calendar-scale-month'));
+    await t.pumpAndSettle();
+    expect(t.binding.hasScheduledFrame, isFalse);
   });
 }
