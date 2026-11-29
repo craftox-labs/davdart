@@ -39,6 +39,12 @@ abstract final class Props {
     FLucideIcons.folderKanban,
   );
 
+  static const project = PropertyDef(
+    'project',
+    'project',
+    FLucideIcons.folderKanban,
+  );
+
   /// The menu and command entry that moves an item under another one.
   static const moveLabel = 'Move to project…';
   static const moveIcon = FLucideIcons.folderInput;
@@ -46,6 +52,7 @@ abstract final class Props {
   /// The label of the "no value" row of the priority picker.
   static const noPriority = 'No priority';
   static const noStatus = 'No status';
+  static const noProject = 'No project';
 }
 
 /// The task board statuses as (board word, shown word).

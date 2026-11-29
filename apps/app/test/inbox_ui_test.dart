@@ -12,6 +12,7 @@ Finder _k(String k) => find.byKey(Key(k));
 Note _item(
   String uid,
   String title, {
+  String? project,
   InboxReason reason = InboxReason.captured,
   String from = 'tm',
   String? target,
@@ -26,6 +27,7 @@ Note _item(
     from: from,
     reason: reason,
     targetUid: target,
+    projectUid: project,
     now: DateTime.now().toUtc().subtract(Duration(minutes: minutesAgo)),
   );
   return closed ? n.copyWith(status: 'FINAL') : n;
@@ -59,6 +61,7 @@ Future<AppState> _app(
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 void main() {
+  projectTests();
   testWidgets('Home card lists open items newest first with their marks', (
     t,
   ) async {
@@ -329,5 +332,116 @@ void main() {
     await t.tap(_k('capture-add'));
     await t.pumpAndSettle();
     expect(find.text('From the phone'), findsWidgets);
+  });
+}
+
+Note _folder(
+  String uid,
+  String name, {
+  String? parent,
+  bool container = false,
+}) => Note(
+  uid: uid,
+  summary: name,
+  parentUid: parent,
+  categories: [folderTag, if (container) projectsTag],
+);
+
+final _projNotes = [
+  _folder('c', 'Projects', container: true),
+  _folder('p', 'Alpha', parent: 'c'),
+  _folder('q', 'Beta', parent: 'c'),
+  _item('a1', 'In alpha', project: 'p', minutesAgo: 5),
+  _item('b1', 'In beta', project: 'q', minutesAgo: 6),
+  _item('n1', 'Nowhere', minutesAgo: 7),
+  _item('a2', 'Alpha closed', project: 'p', closed: true),
+];
+
+void projectTests() {
+  group('inbox project', () {
+    testWidgets('Home shows the project name; the card keeps every item', (
+      t,
+    ) async {
+      final s = await _app(t, notes: _projNotes);
+      expect(_ids(s), ['a1', 'b1', 'n1']);
+      expect(t.widget<Text>(_k('home-inbox-project-a1')).data, ' · Alpha');
+      expect(_k('home-inbox-project-n1'), findsNothing);
+    });
+
+    testWidgets('a project Overview lists its open items, hidden when none', (
+      t,
+    ) async {
+      final s = await _app(t, notes: _projNotes);
+      s.openProjectTab('p');
+      await t.pumpAndSettle();
+      expect(_k('proj-inbox'), findsOneWidget);
+      expect(_k('proj-inbox-item-a1'), findsOneWidget);
+      expect(_k('proj-inbox-item-b1'), findsNothing);
+      expect(_k('proj-inbox-item-a2'), findsNothing); // closed
+      await s.closeInboxItem('a1');
+      await t.pumpAndSettle();
+      expect(_k('proj-inbox'), findsNothing);
+    });
+
+    testWidgets('capturing in a scoped project files the item there', (
+      t,
+    ) async {
+      final s = await _app(t, notes: _projNotes);
+      await s.captureInbox('home one');
+      expect(s.inboxOpen.first.projectUid, isNull);
+      s.openFolder('p');
+      await s.captureInbox('scoped one');
+      expect(
+        s.inboxOpen.firstWhere((i) => i.title == 'scoped one').projectUid,
+        'p',
+      );
+      await s.captureInbox('explicit', projectUid: 'q');
+      expect(
+        s.inboxOpen.firstWhere((i) => i.title == 'explicit').projectUid,
+        'q',
+      );
+    });
+
+    testWidgets('setInboxProject files and clears; refuses a non-project', (
+      t,
+    ) async {
+      final s = await _app(t, notes: _projNotes);
+      expect(await s.setInboxProject('n1', 'q'), isTrue);
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'n1').projectUid, 'q');
+      expect(await s.setInboxProject('n1', null), isTrue);
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'n1').projectUid, isNull);
+      expect(await s.setInboxProject('n1', 'c'), isFalse);
+      expect(await s.setInboxProject('n1', 'doc'), isFalse);
+    });
+
+    testWidgets('the Project row in the panel picks and clears', (t) async {
+      final s = await _app(t, notes: _projNotes);
+      s.openPanel(Section.inbox);
+      await t.pumpAndSettle();
+      expect(_k('property-project'), findsWidgets);
+      await t.tap(_k('property-project').first);
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-project-q'));
+      await t.pumpAndSettle();
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, 'q');
+      await t.tap(_k('property-project').first);
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-project-clear'));
+      await t.pumpAndSettle();
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, isNull);
+    });
+
+    testWidgets('deleting a project unassigns its items, open and closed', (
+      t,
+    ) async {
+      final s = await _app(t, notes: _projNotes);
+      await s.deleteProject('p');
+      await t.pumpAndSettle();
+      expect(_ids(s), ['a1', 'b1', 'n1']);
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, isNull);
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'b1').projectUid, 'q');
+      await s.reopenInboxItem('a2'); // closed before: still unassigned
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a2').projectUid, isNull);
+    });
   });
 }

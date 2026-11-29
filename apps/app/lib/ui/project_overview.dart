@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'events_panel.dart';
 import 'home_board.dart';
+import 'inbox_panel.dart';
 import 'markdown_lite.dart';
 import 'overflow_tip.dart';
 import 'placeholder_card.dart';
@@ -191,6 +192,27 @@ class _OverviewTab extends StatelessWidget {
     final allTasks = state.scopedTasks;
     final events = state.scopedEvents;
     final about = _About(state: state, uid: state.scopeUid);
+    final inboxItems = state.scopeUid == null
+        ? const <InboxItem>[]
+        : state.inboxOfProject(
+            state.projectIndex.projectOf(state.scopeUid!)?.uid ??
+                state.scopeUid!,
+          );
+    final inbox = inboxItems.isEmpty
+        ? null
+        : SectionCard(
+            key: const Key('proj-inbox'),
+            title: 'Inbox (${inboxItems.length})',
+            children: [
+              for (final i in inboxItems)
+                InboxEntry(
+                  state: state,
+                  item: i,
+                  now: clock,
+                  prefix: 'proj-inbox',
+                ),
+            ],
+          );
     final progress = _Progress(counts: counts);
     final comingUp = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +249,7 @@ class _OverviewTab extends StatelessWidget {
           final summary = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.lg,
-            children: [about, progress, comingUp],
+            children: [about, progress, comingUp, ?inbox],
           );
           final right = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,6 +275,7 @@ class _OverviewTab extends StatelessWidget {
                 details,
                 milestones,
                 comingUp,
+                ?inbox,
                 recent,
               ],
               if (state.scopeUid case final id?)

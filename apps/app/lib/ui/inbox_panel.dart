@@ -9,6 +9,9 @@ import 'count_badge.dart';
 import 'empty_state.dart';
 import 'key_nav_ui.dart';
 import 'overflow_tip.dart';
+import 'property/option_picker.dart';
+import 'property/property_defs.dart';
+import 'property/property_picker.dart';
 import 'parts.dart';
 import 'segmented.dart';
 import 'side_panel.dart';
@@ -104,6 +107,7 @@ class InboxEntry extends StatelessWidget {
     // A captured item has no target: a press edits it instead.
     final canEdit = captured && state.inboxEditable;
     final ago = relativeAgo(item.created, now);
+    final project = state.inboxProjectOf(item);
     final head = Row(
       children: [
         Icon(inboxReasonIcon(item.reason), size: t.icons.md, color: t.muted),
@@ -116,14 +120,30 @@ class InboxEntry extends StatelessWidget {
                 item.title.isEmpty ? 'Untitled' : item.title,
                 style: t.type.bodyStyle,
               ),
-              Text(
-                ago.isEmpty
-                    ? inboxSourceLabel(item)
-                    : '${inboxSourceLabel(item)} · $ago',
-                key: Key('$prefix-meta-$uid'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.type.captionStyle.copyWith(color: t.muted),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      ago.isEmpty
+                          ? inboxSourceLabel(item)
+                          : '${inboxSourceLabel(item)} · $ago',
+                      key: Key('$prefix-meta-$uid'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.type.captionStyle.copyWith(color: t.muted),
+                    ),
+                  ),
+                  if (project != null)
+                    Flexible(
+                      child: Text(
+                        ' · ${project.summary}',
+                        key: Key('$prefix-project-$uid'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
@@ -207,7 +227,45 @@ class InboxEntry extends StatelessWidget {
             ],
           ),
         ),
+        if (state.projectsByRecent.isNotEmpty) InboxProjectRow(state, item),
       ],
+    );
+  }
+}
+
+/// The Project property row of an inbox item: the shared row and option
+/// picker, with "No project" to take it out of its project.
+class InboxProjectRow extends StatelessWidget {
+  const InboxProjectRow(this.state, this.item, {super.key});
+  final AppState state;
+  final InboxItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = state.inboxProjectOf(item);
+    return PropertyPicker<String>(
+      id: Props.project.id,
+      uid: item.uid,
+      state: state,
+      icon: Props.project.icon,
+      label: Props.project.label,
+      text: current?.summary,
+      placeholder: Props.noProject,
+      picker: (context, control, apply) => OptionPicker<String>(
+        id: Props.project.id,
+        value: current?.uid,
+        clearable: true,
+        clearLabel: Props.noProject,
+        onPick: (v) {
+          control.hide();
+          apply(v);
+        },
+        options: [
+          for (final p in state.projectsByRecent)
+            PickerOption(p.uid, p.summary, icon: FLucideIcons.folderKanban),
+        ],
+      ),
+      onPick: (v) => state.setInboxProject(item.uid, v),
     );
   }
 }

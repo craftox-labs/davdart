@@ -1525,10 +1525,60 @@ class AppState extends ChangeNotifier {
   /// Whether the Space can take inbox writes.
   bool get inboxEditable => source is EditableNoteSource && supportsNotes;
 
-  /// Captures [title] as an item for [inboxActor] (reason captured).
-  Future<void> captureInbox(String title, {String body = ''}) async {
+  static DateTime _utcNow() => DateTime.now().toUtc();
+
+  static Note _withInboxProject(Note n, String? projectUid) {
+    setExtraValues(n.extraLines, inboxProjectProperty, [projectUid]);
+    return n;
+  }
+
+  /// The project folder in scope (or the one a scoped folder sits in), if any.
+  String? get scopedProjectUid {
+    final s = scopeUid;
+    if (s == null) return null;
+    if (projectIndex.isProject(s)) return s;
+    return projectIndex.projectOf(s)?.uid;
+  }
+
+  /// The project [item] is filed under, or null (none, or no longer a
+  /// project).
+  Note? inboxProjectOf(InboxItem item) {
+    final p = item.projectUid;
+    if (p == null || !projectIndex.isProject(p)) return null;
+    return tree.find(p)?.note;
+  }
+
+  /// Open inbox items filed under project [uid], newest first.
+  List<InboxItem> inboxOfProject(String uid) => [
+    for (final i in inboxOpen)
+      if (i.projectUid == uid) i,
+  ];
+
+  /// Files item [uid] under project [projectUid], or takes it out of any
+  /// project when that is null. False when it did not go through.
+  Future<bool> setInboxProject(String uid, String? projectUid) async {
+    final n = _inboxNotes[uid];
+    if (n == null || !inboxEditable) return false;
+    if (projectUid != null && !projectIndex.isProject(projectUid)) {
+      return false;
+    }
+    error = null;
+    await _save(
+      _withInboxProject(n.copyWith(lastModified: _utcNow()), projectUid),
+    );
+    return error == null;
+  }
+
+  /// Captures [title] as an item for [inboxActor] (reason captured), filed
+  /// under [projectUid], or by default the project in scope.
+  Future<void> captureInbox(
+    String title, {
+    String body = '',
+    String? projectUid,
+  }) async {
     final t = title.trim();
     if (t.isEmpty || !inboxEditable) return;
+    final project = projectUid ?? scopedProjectUid;
     await _save(
       buildInboxNote(
         uid: newUid(),
@@ -1537,6 +1587,7 @@ class AppState extends ChangeNotifier {
         recipient: inboxActor,
         from: inboxActor,
         reason: InboxReason.captured,
+        projectUid: project,
         now: DateTime.now().toUtc(),
       ),
     );
@@ -3105,11 +3156,18 @@ class AppState extends ChangeNotifier {
       for (final n in _threadNotes)
         if (isCommentNote(n) && Comment.fromNote(n).targetUid == uid) n.uid,
     ];
+    // Open items pointing at it are closed; items filed under it (when it
+    // was a project) are unassigned, open or closed.
     final items = [
       for (final n in _inboxNotes.values)
         if (InboxItem.fromNote(n) case final i
-            when !i.closed && i.targetUid == uid)
-          n.copyWith(status: 'FINAL', lastModified: DateTime.now().toUtc()),
+            when (!i.closed && i.targetUid == uid) || i.projectUid == uid)
+          _withInboxProject(
+            !i.closed && i.targetUid == uid
+                ? n.copyWith(status: 'FINAL', lastModified: _utcNow())
+                : n.copyWith(lastModified: _utcNow()),
+            i.projectUid == uid ? null : i.projectUid,
+          ),
     ];
     if (comments.isEmpty && items.isEmpty) return;
     await _edit((src) async {
