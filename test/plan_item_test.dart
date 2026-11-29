@@ -2,8 +2,7 @@ import 'package:davdart/src/note.dart';
 import 'package:davdart/src/plan_item.dart';
 import 'package:test/test.dart';
 
-const body =
-    'item_id: davdart-x\n'
+const body = 'item_id: davdart-x\n'
     "status: backlog (proposed; tm's go moves it to todo)\n"
     'owner: tm (decides)\n'
     'github_ref: (none)\n'

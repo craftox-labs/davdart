@@ -64,8 +64,8 @@ void main() {
 
   group('planRanks', () {
     List<(String, double?)> col(List<double?> r) => [
-      for (var i = 0; i < r.length; i++) ('c$i', r[i]),
-    ];
+          for (var i = 0; i < r.length; i++) ('c$i', r[i]),
+        ];
     test('empty column', () => expect(planRanks([], 0, 'm'), {'m': 0.0}));
     test('top', () => expect(planRanks(col([1, 2]), 0, 'm'), {'m': 0.0}));
     test('bottom', () => expect(planRanks(col([1, 2]), 2, 'm'), {'m': 3.0}));

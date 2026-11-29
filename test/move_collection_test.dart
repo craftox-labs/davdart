@@ -21,13 +21,13 @@ void main() {
   String Function(String)? mangle;
 
   ItemService svcFor(String path, http.Client c) => ItemService(
-    CalDavClient(
-      collection: Uri.parse('https://fake.test$path'),
-      username: 'u',
-      password: 'p',
-      client: c,
-    ),
-  );
+        CalDavClient(
+          collection: Uri.parse('https://fake.test$path'),
+          username: 'u',
+          password: 'p',
+          client: c,
+        ),
+      );
 
   setUp(() {
     work = FakeCalDav();
@@ -48,8 +48,7 @@ void main() {
         if (failDeleteAt == deletes) return http.Response('', 500);
       }
       final req = http.Request(r.method, r.url)..headers.addAll(r.headers);
-      req.body =
-          r.method == 'PUT' &&
+      req.body = r.method == 'PUT' &&
               r.url.path.startsWith('/dav/d/') &&
               mangle != null
           ? mangle!(r.body)
@@ -67,15 +66,18 @@ void main() {
     List<String> tags = const [],
     bool folder = false,
     String? status,
-  }) async => (await src.create(
-    k,
-    title,
-    parent: parent,
-    tags: tags,
-    folder: folder,
-    status: status,
-    start: k == ItemKind.event ? '2026-12-01' : null,
-  )).item.uid;
+  }) async =>
+      (await src.create(
+        k,
+        title,
+        parent: parent,
+        tags: tags,
+        folder: folder,
+        status: status,
+        start: k == ItemKind.event ? '2026-12-01' : null,
+      ))
+          .item
+          .uid;
 
   // Project -> (Sub A -> note, task), (Sub B -> event); plus an outsider.
   Future<Map<String, String>> tree() async {
@@ -163,7 +165,9 @@ void main() {
       ItemKind.note,
       'Container',
       folder: true,
-    )).item.uid;
+    ))
+        .item
+        .uid;
     await src.moveToCollection(
       dst,
       'SubA',
@@ -517,18 +521,18 @@ void main() {
       err = StringBuffer();
     });
     Future<int> cli(List<String> a) => runCli(
-      a,
-      config: {
-        'url': FakeCalDav.collection.toString(),
-        'user': 'u',
-        'password': 'p',
-      },
-      env: const {},
-      out: out,
-      err: err,
-      readStdin: () async => '',
-      httpClient: net,
-    );
+          a,
+          config: {
+            'url': FakeCalDav.collection.toString(),
+            'user': 'u',
+            'password': 'p',
+          },
+          env: const {},
+          out: out,
+          err: err,
+          readStdin: () async => '',
+          httpClient: net,
+        );
 
     test('flags are enforced', () async {
       await tree();
@@ -629,10 +633,10 @@ void main() {
     await src.addComment(b, 'sub note', author: 'tm');
     await src.addComment(ev, 'event note @cod', author: 'tm');
     await src.addComment(out, 'stays', author: 'tm');
-    await src.moveToCollection(dst, 'Proj', backupDir: '/b',
-        backupWriter: (d, f) => f.length);
-    await src.moveToCollection(dst, 'Meet', backupDir: '/b',
-        backupWriter: (d, f) => f.length);
+    await src.moveToCollection(dst, 'Proj',
+        backupDir: '/b', backupWriter: (d, f) => f.length);
+    await src.moveToCollection(dst, 'Meet',
+        backupDir: '/b', backupWriter: (d, f) => f.length);
     final left = await src.listInbox(recipient: 'cod');
     expect(left, isEmpty);
     final moved = await dst.listInbox(recipient: 'cod');

@@ -165,6 +165,14 @@ void main() {
     expect(s.inboxOpen, isEmpty);
   });
 
+  testWidgets('@tm from tm lands in tm\'s own inbox', (t) async {
+    final s = await _open(t);
+    await s.addComment('n1', 'remember this @tm');
+    await t.pumpAndSettle();
+    expect(s.inboxOpen.map((i) => i.recipient), ['tm']);
+    expect(s.inboxOpen.single.targetUid, 'n1');
+  });
+
   testWidgets('phone width 320 does not overflow', (t) async {
     await _open(t, size: const Size(320, 640));
     await t.ensureVisible(_k('comment-send'));

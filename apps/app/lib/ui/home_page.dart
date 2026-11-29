@@ -166,7 +166,7 @@ class HomePage extends StatelessWidget {
     // the list matches the heading.
     void seeAll(Section section) => state.guarded(() {
       state.openFolder(null);
-      state.setSection(section);
+      state.openPanel(section);
     });
 
     // --- Inbox: a capture box and the open items, newest first ---
@@ -179,7 +179,7 @@ class HomePage extends StatelessWidget {
         label: 'See all',
         onPress: () => state.guarded(() {
           state.openFolder(null);
-          state.setSection(Section.inbox);
+          state.openPanel(Section.inbox);
         }),
       ),
       children: [

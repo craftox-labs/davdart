@@ -110,7 +110,7 @@ class Comment {
   final String authorKind;
   final String body;
 
-  /// Recipients named in the comment (never the author).
+  /// Recipients named in the comment (the author too, when named).
   final List<String> mentions;
   final DateTime? created;
   final DateTime? modified;

@@ -68,10 +68,10 @@ void main() {
     test('two devices: push, pull, merge disjoint edits, delete', () async {
       final tag = DateTime.now().microsecondsSinceEpoch;
       CalDavClient mk() => CalDavClient(
-        collection: Uri.parse(url!),
-        username: env['DAVDART_TEST_USER'] ?? '',
-        password: env['DAVDART_TEST_PASSWORD'] ?? '',
-      );
+            collection: Uri.parse(url!),
+            username: env['DAVDART_TEST_USER'] ?? '',
+            password: env['DAVDART_TEST_PASSWORD'] ?? '',
+          );
       final a = SyncEngine(mk(), MemoryNoteStore());
       final b = SyncEngine(mk(), MemoryNoteStore());
       final uid = 'davdart-it-two-$tag';

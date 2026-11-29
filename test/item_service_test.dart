@@ -27,14 +27,17 @@ void main() {
     List<String> tags = const [],
     bool folder = false,
     String? start,
-  }) async => (await svc.create(
-    k,
-    title,
-    parent: parent,
-    tags: tags,
-    folder: folder,
-    start: k == ItemKind.event ? (start ?? '2026-12-01') : null,
-  )).item.uid;
+  }) async =>
+      (await svc.create(
+        k,
+        title,
+        parent: parent,
+        tags: tags,
+        folder: folder,
+        start: k == ItemKind.event ? (start ?? '2026-12-01') : null,
+      ))
+          .item
+          .uid;
 
   test('create, get and list across kinds', () async {
     final f = await mk(ItemKind.note, 'Folder', folder: true);
@@ -61,7 +64,9 @@ void main() {
       'Projects',
       tags: [projectsTag],
       folder: true,
-    )).item.uid;
+    ))
+        .item
+        .uid;
     await mk(ItemKind.note, 'N', parent: c, tags: ['x']);
     final o = await svc.overview(maxDepth: 2);
     expect(o.byTag, {'x': 1});
@@ -76,7 +81,9 @@ void main() {
       'Projects',
       tags: [projectsTag],
       folder: true,
-    )).item.uid;
+    ))
+        .item
+        .uid;
     final n = await mk(ItemKind.note, 'N');
     for (final t in [projectsTag, folderTag]) {
       await expectLater(
@@ -98,7 +105,9 @@ void main() {
       'Personal',
       tags: [personalTag],
       folder: true,
-    )).item.uid;
+    ))
+        .item
+        .uid;
     final n = await mk(ItemKind.note, 'N2');
     for (final t in [projectsTag, folderTag, personalTag, viewTag]) {
       await expectLater(
@@ -273,7 +282,9 @@ void main() {
           ItemKind.note,
           'Y',
           status: 'in_progress',
-        )).item.status,
+        ))
+            .item
+            .status,
         'doing',
       );
       expect(
@@ -413,15 +424,18 @@ void main() {
       String title,
       String status, {
       int? priority,
-    }) async => (await svc.create(
-      k,
-      title,
-      status: status,
-      priority: priority,
-    )).item.uid;
+    }) async =>
+        (await svc.create(
+          k,
+          title,
+          status: status,
+          priority: priority,
+        ))
+            .item
+            .uid;
     Future<List<String>> col(String status) async => [
-      for (final i in (await svc.list(status: status)).items) i.title,
-    ];
+          for (final i in (await svc.list(status: status)).items) i.title,
+        ];
 
     test('top, bottom, before, after, none', () async {
       for (final n in ['a', 'b', 'c', 'd']) {
@@ -486,22 +500,24 @@ void main() {
       expect(r.changes, isNotEmpty);
       expect((await svc.get('b')).rank, isNull);
       Future<void> bad(Future<Object?> f, String m) => expectLater(
-        f,
-        throwsA(
-          isA<ItemServiceException>().having(
-            (e) => e.message,
-            'message',
-            contains(m),
-          ),
-        ),
-      );
+            f,
+            throwsA(
+              isA<ItemServiceException>().having(
+                (e) => e.message,
+                'message',
+                contains(m),
+              ),
+            ),
+          );
       await bad(svc.rankItem(plain, top: true), 'no status');
       await bad(svc.rankItem(ev, top: true), 'event');
       final fo = (await svc.create(
         ItemKind.note,
         'Fold',
         folder: true,
-      )).item.uid;
+      ))
+          .item
+          .uid;
       await bad(svc.rankItem(fo, top: true), 'folder');
       await bad(svc.rankItem('a', before: 'z'), 'not in the todo column');
       await bad(svc.rankItem('a', before: 'a'), 'itself');
@@ -516,10 +532,12 @@ void main() {
     // set-status refuses those, but the app writes them, so the board must
     // group them.
     Future<String> raw(String title, String word) async => (await svc.create(
-      ItemKind.note,
-      title,
-      body: 'status: $word\n\nbody',
-    )).item.uid;
+          ItemKind.note,
+          title,
+          body: 'status: $word\n\nbody',
+        ))
+            .item
+            .uid;
 
     test(
       'unknown words share one Other column, after the fixed ones',

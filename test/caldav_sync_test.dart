@@ -5,13 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
-String _ics(String uid) =>
-    serializeNote(Note(uid: uid, summary: uid))
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;');
+String _ics(String uid) => serializeNote(Note(uid: uid, summary: uid))
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;');
 
-String _resp(String name, String uid) =>
-    '''
+String _resp(String name, String uid) => '''
 <d:response><d:href>/dav/memo/$name.ics</d:href><d:propstat><d:prop>
 <d:getetag>"$name"</d:getetag>
 <c:calendar-data>${_ics(uid)}</c:calendar-data>
@@ -25,12 +23,12 @@ String _multi(String inner, [String token = 'tok2']) =>
 void main() {
   final base = Uri.parse('https://example.test/dav/memo');
   CalDavClient make(MockClient m, [List<String?>? errors]) => CalDavClient(
-    collection: base,
-    username: 'u',
-    password: 'p',
-    client: m,
-    onResourceError: (h, e) => errors?.add(h),
-  );
+        collection: base,
+        username: 'u',
+        password: 'p',
+        client: m,
+        onResourceError: (h, e) => errors?.add(h),
+      );
   http.Response r207(String b) => http.Response.bytes(utf8.encode(b), 207);
 
   test('initial sync sends empty token and returns everything', () async {

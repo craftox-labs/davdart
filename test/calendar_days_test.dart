@@ -144,11 +144,11 @@ void main() {
         Task(uid: 't4', summary: 'undated'),
       ];
       Map<DateTime, DayBucket> run() => bucketByDay(
-        events: events,
-        tasks: tasks,
-        from: u(2026, 11, 1),
-        to: u(2026, 12, 1),
-      );
+            events: events,
+            tasks: tasks,
+            from: u(2026, 11, 1),
+            to: u(2026, 12, 1),
+          );
 
       LocalZone.use(
         'Asia/Bangkok',

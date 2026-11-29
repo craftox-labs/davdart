@@ -20,19 +20,20 @@ void main() {
     List<String> args, {
     String stdinText = '',
     Map<String, String> env = const {},
-  }) => runCli(
-    args,
-    config: {
-      'url': FakeCalDav.collection.toString(),
-      'user': 'u',
-      'password': 'p',
-    },
-    env: env,
-    out: out,
-    err: err,
-    readStdin: () async => stdinText,
-    httpClient: fake.client,
-  );
+  }) =>
+      runCli(
+        args,
+        config: {
+          'url': FakeCalDav.collection.toString(),
+          'user': 'u',
+          'password': 'p',
+        },
+        env: env,
+        out: out,
+        err: err,
+        readStdin: () async => stdinText,
+        httpClient: fake.client,
+      );
 
   Future<Map<String, dynamic>> jcli(List<String> args) async {
     out.clear();
@@ -74,18 +75,18 @@ void main() {
       () async {
         final other = FakeCalDav();
         Future<int> run(List<String> a) => runCli(
-          a,
-          config: {
-            'url': FakeCalDav.collection.toString(),
-            'user': 'u',
-            'password': 'p',
-          },
-          env: const {},
-          out: out,
-          err: err,
-          readStdin: () async => '',
-          httpClient: multiHome(fake, other),
-        );
+              a,
+              config: {
+                'url': FakeCalDav.collection.toString(),
+                'user': 'u',
+                'password': 'p',
+              },
+              env: const {},
+              out: out,
+              err: err,
+              readStdin: () async => '',
+              httpClient: multiHome(fake, other),
+            );
         expect(await run(['create', 'A', '--kind', 'note']), 0, reason: '$err');
         expect(
           await run(['create', 'B', '--kind', 'note', '--collection', 'Other']),
@@ -365,17 +366,15 @@ void main() {
 
   group('rank', () {
     Future<List<String>> order(String status) async => [
-      for (final i
-          in (await jcli([
-                'list',
-                '--kind',
-                'task',
-                '--status',
-                status,
-              ]))['items']
-              as List)
-        (i as Map)['title'] as String,
-    ];
+          for (final i in (await jcli([
+            'list',
+            '--kind',
+            'task',
+            '--status',
+            status,
+          ]))['items'] as List)
+            (i as Map)['title'] as String,
+        ];
     test('top, bottom, before, after, none, errors, read-only', () async {
       for (final n in ['a', 'b', 'c']) {
         await jcli(['create', n, '--kind', 'task', '--status', 'todo']);

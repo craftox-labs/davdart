@@ -315,7 +315,7 @@ void main() {
   });
 
   group('mentions', () {
-    test('one inbox item per recipient, never for the author', () async {
+    test('one inbox item per recipient, the author too when named', () async {
       final a = await mk(ItemKind.task, 'Fix login');
       final r = await svc.addComment(
         a,
@@ -323,13 +323,14 @@ void main() {
         author: 'tm',
         mentions: ['cod', '@Helper'],
       );
-      expect(r.comment.mentions.toSet(), {'cod', 'helper', 'claude'});
+      expect(r.comment.mentions.toSet(), {'cod', 'helper', 'claude', 'tm'});
       expect(r.notified.map((i) => i.recipient).toSet(), {
         'cod',
         'helper',
         'claude',
+        'tm',
       });
-      expect(r.notified, hasLength(3));
+      expect(r.notified, hasLength(4));
       for (final i in r.notified) {
         expect(i.reason, InboxReason.mention);
         expect(i.from, 'tm');
@@ -339,9 +340,9 @@ void main() {
         expect(i.title, contains('Fix login'));
         expect(i.body, contains('Please look'));
       }
-      expect(await svc.listInbox(recipient: 'tm'), isEmpty);
+      expect(await svc.listInbox(recipient: 'tm'), hasLength(1));
       expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
-      expect(await svc.listInbox(), hasLength(3));
+      expect(await svc.listInbox(), hasLength(4));
     });
 
     test('a comment with no mentions creates no inbox items', () async {

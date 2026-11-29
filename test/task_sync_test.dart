@@ -14,21 +14,21 @@ void main() {
   late DateTime clock;
 
   CalDavClient client() => CalDavClient(
-    collection: FakeCalDav.collection,
-    username: 'u',
-    password: 'p',
-    client: server.client,
-  );
+        collection: FakeCalDav.collection,
+        username: 'u',
+        password: 'p',
+        client: server.client,
+      );
   TaskSyncEngine tengine(TaskStore s) => TaskSyncEngine(
-    client(),
-    s,
-    now: () => clock = clock.add(const Duration(minutes: 1)),
-  );
+        client(),
+        s,
+        now: () => clock = clock.add(const Duration(minutes: 1)),
+      );
   SyncEngine nengine(NoteStore s) => SyncEngine(
-    client(),
-    s,
-    now: () => clock = clock.add(const Duration(minutes: 1)),
-  );
+        client(),
+        s,
+        now: () => clock = clock.add(const Duration(minutes: 1)),
+      );
 
   setUp(() {
     server = FakeCalDav();

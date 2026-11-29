@@ -22,8 +22,7 @@ void main() {
       final c = make(
         MockClient((req) async {
           seen = req;
-          final body =
-              '''<?xml version="1.0"?>
+          final body = '''<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
  <d:response><d:href>/dav/memo/a.ics</d:href><d:propstat><d:prop>
   <d:getetag>"e1"</d:getetag>
@@ -110,8 +109,7 @@ void toleranceTests() {
         '<d:response><d:href>$href</d:href><d:propstat><d:prop>'
         '<c:calendar-data>$data</c:calendar-data></d:prop></d:propstat>'
         '</d:response>';
-    final body =
-        '<d:multistatus xmlns:d="DAV:" '
+    final body = '<d:multistatus xmlns:d="DAV:" '
         'xmlns:c="urn:ietf:params:xml:ns:caldav">'
         '${resp('/bad.ics', 'BEGIN:VCALENDAR\nBEGIN:VJOURNAL\nSUMMARY:x\n'
             'END:VJOURNAL\nEND:VCALENDAR')}'

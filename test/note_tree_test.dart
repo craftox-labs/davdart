@@ -2,16 +2,15 @@ import 'package:davdart/davdart.dart';
 import 'package:test/test.dart';
 
 Note n(String uid, [String? parent, int day = 1]) => Note(
-  uid: uid,
-  summary: uid,
-  parentUid: parent,
-  created: DateTime.utc(2026, 11, day),
-);
+      uid: uid,
+      summary: uid,
+      parentUid: parent,
+      created: DateTime.utc(2026, 11, day),
+    );
 
 void main() {
   test('parent link round-trips and other relations are kept', () {
-    final src =
-        'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nUID:c\r\n'
+    final src = 'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nUID:c\r\n'
         'RELATED-TO;RELTYPE=PARENT:p\r\nRELATED-TO;RELTYPE=SIBLING:s\r\n'
         'END:VJOURNAL\r\nEND:VCALENDAR\r\n';
     final note = parseNote(src);
@@ -23,8 +22,7 @@ void main() {
   });
 
   test('quoted and empty RELATED-TO values are not misread as a parent', () {
-    const src =
-        'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nUID:c\r\n'
+    const src = 'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nUID:c\r\n'
         'RELATED-TO;RELTYPE="CHILD":x\r\nRELATED-TO:\r\n'
         'RELATED-TO;X-FOO=1;RELTYPE=PARENT:p\r\n'
         'END:VJOURNAL\r\nEND:VCALENDAR\r\n';

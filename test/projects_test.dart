@@ -15,24 +15,25 @@ Note _f(String uid, String name, {String? parent, bool container = false}) =>
     );
 
 Note _n(String uid, {String? parent, String? status}) => Note(
-  uid: uid,
-  summary: uid,
-  parentUid: parent,
-  description: status == null ? '' : 'status: $status\n\nx',
-);
+      uid: uid,
+      summary: uid,
+      parentUid: parent,
+      description: status == null ? '' : 'status: $status\n\nx',
+    );
 
 Task _t(
   String uid, {
   String? parent,
   String status = 'NEEDS-ACTION',
   List<String> tags = const [],
-}) => Task(
-  uid: uid,
-  summary: uid,
-  parentUid: parent,
-  status: status,
-  categories: tags,
-);
+}) =>
+    Task(
+      uid: uid,
+      summary: uid,
+      parentUid: parent,
+      status: status,
+      categories: tags,
+    );
 
 void main() {
   group('derivation', () {

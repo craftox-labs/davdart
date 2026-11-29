@@ -90,7 +90,7 @@ void main() {
       expect(a['comment']['author'], 'claude');
       expect(a['comment']['authorKind'], 'agent');
       expect((a['notified'] as List).map((i) => i['recipient']).toSet(),
-          {'tm', 'cod'});
+          {'tm', 'claude', 'cod'});
       final inbox = await jcli(['inbox', 'list', '--for', 'cod']);
       expect(inbox['items'].single['reason'], 'mention');
       expect(inbox['items'].single['from'], 'claude');

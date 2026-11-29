@@ -1639,7 +1639,7 @@ class ItemService {
 
   static List<String> _recipients(Iterable<String> names, String author) => [
         for (final n in {...names.map(cleanName).nonNulls})
-          if (n != author && n != reservedRecipient) n,
+          if (n != reservedRecipient) n,
       ];
 
   Future<List<InboxItem>> _notify(

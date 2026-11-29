@@ -19,15 +19,15 @@ void main() {
   late DateTime clock;
 
   SyncEngine engine(NoteStore store) => SyncEngine(
-    CalDavClient(
-      collection: FakeCalDav.collection,
-      username: 'u',
-      password: 'p',
-      client: server.client,
-    ),
-    store,
-    now: () => clock = clock.add(const Duration(minutes: 1)),
-  );
+        CalDavClient(
+          collection: FakeCalDav.collection,
+          username: 'u',
+          password: 'p',
+          client: server.client,
+        ),
+        store,
+        now: () => clock = clock.add(const Duration(minutes: 1)),
+      );
 
   setUp(() {
     server = FakeCalDav();
@@ -189,15 +189,15 @@ void regressionTests() {
   late FakeCalDav server;
   late DateTime clock;
   SyncEngine engine(NoteStore store) => SyncEngine(
-    CalDavClient(
-      collection: FakeCalDav.collection,
-      username: 'u',
-      password: 'p',
-      client: server.client,
-    ),
-    store,
-    now: () => clock = clock.add(const Duration(minutes: 1)),
-  );
+        CalDavClient(
+          collection: FakeCalDav.collection,
+          username: 'u',
+          password: 'p',
+          client: server.client,
+        ),
+        store,
+        now: () => clock = clock.add(const Duration(minutes: 1)),
+      );
   setUp(() {
     server = FakeCalDav();
     clock = DateTime.utc(2026, 11, 19, 12);

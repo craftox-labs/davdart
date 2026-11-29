@@ -1332,7 +1332,7 @@ class AppState extends ChangeNotifier {
       tree.find(uid)?.note.summary ?? taskById(uid)?.summary ?? uid;
 
   /// Adds a comment by [actorName] on [targetUid]; `@names` in it notify the
-  /// recipients (one inbox item each, never the author). False if nothing was
+  /// recipients (one inbox item each, the author too when named). False if nothing was
   /// written.
   Future<bool> addComment(String targetUid, String body) async {
     final text = body.trim();
@@ -1340,8 +1340,7 @@ class AppState extends ChangeNotifier {
     final who = cleanName(actorName) ?? 'tm';
     final now = DateTime.now().toUtc();
     final to = [
-      for (final m in mentionsIn(text))
-        if (m != who) m,
+      for (final m in mentionsIn(text)) m,
     ];
     final uid = newUid();
     error = null;
@@ -1405,8 +1404,7 @@ class AppState extends ChangeNotifier {
     if (text == old.body) return true;
     final all = {
       ...old.mentions,
-      for (final m in mentionsIn(text))
-        if (m != old.author) m,
+      for (final m in mentionsIn(text)) m,
     }.toList();
     final fresh = [
       for (final m in all)

@@ -106,8 +106,7 @@ void main() {
           '20261101T063000Z',
         );
       },
-      skip:
-          'wall fields are lossy here: 01:30 occurs twice, TZDateTime picks '
+      skip: 'wall fields are lossy here: 01:30 occurs twice, TZDateTime picks '
           'the first (EDT, 05:30Z), so the round trip moves a UTC instant by '
           'an hour. An exact inverse needs the original instant; the API only '
           'takes wall fields (real bug, not fixed)',
@@ -124,8 +123,7 @@ void main() {
           '20260308T023000',
         );
       },
-      skip:
-          '02:30 does not exist in New York that night: toInstant resolves '
+      skip: '02:30 does not exist in New York that night: toInstant resolves '
           'the gap to 03:30 EDT (07:30Z), and converting 02:30 back lands on '
           '03:30, an hour off. A non-existent wall time cannot survive a wall '
           'round trip; the original text would have to be kept (real bug, '

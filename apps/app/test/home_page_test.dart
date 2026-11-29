@@ -302,6 +302,21 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  for (final (key, section) in [
+    ('home-tasks-all', Section.tasks),
+    ('home-calendar-all', Section.events),
+    ('home-inbox-all', Section.inbox),
+  ]) {
+    testWidgets('phone: $key opens the side panel', (t) async {
+      final s = await _app(t, size: const Size(360, 800));
+      await t.ensureVisible(_k(key));
+      await t.tap(_k(key));
+      await t.pumpAndSettle();
+      expect(s.section, section);
+      expect(_k('side-menu'), findsOneWidget);
+    });
+  }
+
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
     t,
   ) async {

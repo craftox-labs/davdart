@@ -38,22 +38,21 @@ class FakeCalDav {
     deletedAt[name] = ++version;
   }
 
-  String _resp(String name) =>
-      '<d:response><d:href>/dav/c/$name</d:href>'
+  String _resp(String name) => '<d:response><d:href>/dav/c/$name</d:href>'
       '<d:propstat><d:prop><d:getetag>${etags[name]}</d:getetag>'
       '<c:calendar-data>${_esc.convert(ics[name]!)}</c:calendar-data>'
       '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>'
       '</d:response>';
 
   http.Response _multi(String inner, [String? token]) => http.Response.bytes(
-    utf8.encode(
-      '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
-      'xmlns:c="urn:ietf:params:xml:ns:caldav">$inner'
-      '${token == null ? '' : '<d:sync-token>$token</d:sync-token>'}'
-      '</d:multistatus>',
-    ),
-    207,
-  );
+        utf8.encode(
+          '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
+          'xmlns:c="urn:ietf:params:xml:ns:caldav">$inner'
+          '${token == null ? '' : '<d:sync-token>$token</d:sync-token>'}'
+          '</d:multistatus>',
+        ),
+        207,
+      );
 
   Future<http.Response> _handle(http.BaseRequest req) async {
     final body = req is http.Request ? req.body : '';
@@ -88,8 +87,7 @@ class FakeCalDav {
         return http.Response('', 204);
       case 'REPORT':
         if (body.contains('sync-collection')) {
-          final t =
-              RegExp(
+          final t = RegExp(
                 r'<d:sync-token>(.*?)</d:sync-token>',
                 dotAll: true,
               ).firstMatch(body)?.group(1) ??

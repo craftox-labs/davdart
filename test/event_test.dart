@@ -53,16 +53,16 @@ String ev(String body, {String uid = 'x'}) =>
     'END:VEVENT\r\nEND:VCALENDAR\r\n';
 
 Event e(String start, String rule, {String extra = ''}) => parseEvent(
-  ev(
-    'DTSTART:$start\r\n${rule.isEmpty ? '' : 'RRULE:$rule\r\n'}'
-    '$extra',
-  ),
-);
+      ev(
+        'DTSTART:$start\r\n${rule.isEmpty ? '' : 'RRULE:$rule\r\n'}'
+        '$extra',
+      ),
+    );
 
 List<String> days(Event ev, DateTime from, DateTime to) => [
-  for (final o in occurrencesBetween(ev, from, to))
-    '${o.start.month}-${o.start.day}',
-];
+      for (final o in occurrencesBetween(ev, from, to))
+        '${o.start.month}-${o.start.day}',
+    ];
 
 void main() {
   group('model', () {
@@ -349,8 +349,7 @@ void main() {
       final v = e(
         '20261120T090000',
         'FREQ=DAILY;COUNT=5',
-        extra:
-            'EXDATE:20261121T090000,20261122T090000\r\n'
+        extra: 'EXDATE:20261121T090000,20261122T090000\r\n'
             'EXDATE;VALUE=DATE:20261123\r\n',
       );
       expect(days(v, from, to), ['11-20', '11-24']);

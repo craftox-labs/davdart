@@ -7,11 +7,11 @@ import 'package:test/test.dart';
 import 'support/fake_caldav.dart';
 
 CalDavClient clientFor(FakeCalDav s) => CalDavClient(
-  collection: FakeCalDav.collection,
-  username: 'u',
-  password: 'p',
-  client: s.client,
-);
+      collection: FakeCalDav.collection,
+      username: 'u',
+      password: 'p',
+      client: s.client,
+    );
 
 void main() {
   late Directory dir;

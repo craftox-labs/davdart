@@ -15,9 +15,9 @@ void main() {
   final skipReason = (url == null || url.isEmpty)
       ? 'DAVDART_TEST_URL not set (live CalDAV integration test)'
       : (segments.isEmpty || segments.last != 'davdart-test')
-      ? 'DAVDART_TEST_URL must end with the davdart-test collection; '
-            'refusing to write anywhere else'
-      : null;
+          ? 'DAVDART_TEST_URL must end with the davdart-test collection; '
+              'refusing to write anywhere else'
+          : null;
 
   test(
     'live: tasks next to notes in one collection',

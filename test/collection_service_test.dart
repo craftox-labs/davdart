@@ -6,15 +6,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
-const _note =
-    'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VJOURNAL\r\nUID:n1\r\n'
+const _note = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VJOURNAL\r\nUID:n1\r\n'
     'DTSTAMP:20260101T000000Z\r\nSUMMARY:N\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n';
 
 http.Response _ms(String inner) => http.Response(
-  '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
-  'xmlns:c="urn:ietf:params:xml:ns:caldav">$inner</d:multistatus>',
-  207,
-);
+      '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
+      'xmlns:c="urn:ietf:params:xml:ns:caldav">$inner</d:multistatus>',
+      207,
+    );
 
 String _coll(String name) =>
     '<d:response><d:href>/dav/bot/abc/</d:href><d:propstat><d:prop>'
@@ -34,15 +33,13 @@ class _Srv {
       return _ms(_coll('Work'));
     }
     if (r.method == 'REPORT') {
-      final comp = RegExp(r'comp-filter name="(V\w+)"')
-          .allMatches(r.body)
-          .last
-          .group(1);
+      final comp =
+          RegExp(r'comp-filter name="(V\w+)"').allMatches(r.body).last.group(1);
       final body = (comp == 'VJOURNAL' || comp == 'VCALENDAR') && items > 0
           ? '<d:response><d:href>/dav/bot/abc/n1.ics</d:href><d:propstat><d:prop>'
-                '<d:getetag>"e1"</d:getetag><c:calendar-data>${_note.replaceAll('<', '&lt;')}'
-                '</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status>'
-                '</d:propstat></d:response>'
+              '<d:getetag>"e1"</d:getetag><c:calendar-data>${_note.replaceAll('<', '&lt;')}'
+              '</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status>'
+              '</d:propstat></d:response>'
           : '';
       return _ms(body);
     }
@@ -55,12 +52,12 @@ class _Srv {
 }
 
 CollectionService _svc(_Srv s) => CollectionService(
-  home: Uri.parse('http://h/dav/bot'),
-  username: 'u',
-  password: 'p',
-  httpClient: s.client,
-  now: () => DateTime.utc(2026, 11, 23, 10),
-);
+      home: Uri.parse('http://h/dav/bot'),
+      username: 'u',
+      password: 'p',
+      httpClient: s.client,
+      now: () => DateTime.utc(2026, 11, 23, 10),
+    );
 
 String _res(String name, String? data) =>
     '<d:response><d:href>/dav/bot/abc/$name</d:href><d:propstat><d:prop>'
@@ -118,12 +115,12 @@ class _Srv2 {
 }
 
 CollectionService _svc2(_Srv2 s) => CollectionService(
-  home: Uri.parse('http://h/dav/bot'),
-  username: 'u',
-  password: 'p',
-  httpClient: s.client,
-  now: () => DateTime.utc(2026, 11, 23, 10),
-);
+      home: Uri.parse('http://h/dav/bot'),
+      username: 'u',
+      password: 'p',
+      httpClient: s.client,
+      now: () => DateTime.utc(2026, 11, 23, 10),
+    );
 
 void main() {
   final abc = Uri.parse('http://h/dav/bot/abc/');
@@ -198,8 +195,8 @@ void main() {
 
   test('empty collection deletes without a backup', () async {
     final s = _Srv(0);
-    final r = await _svc(s)
-        .delete(abc, confirmName: 'Work', backupDir: tmp.path);
+    final r =
+        await _svc(s).delete(abc, confirmName: 'Work', backupDir: tmp.path);
     expect(s.deleted, isTrue);
     expect(r.backupPath, isNull);
   });
@@ -279,7 +276,8 @@ void main() {
     test('unparsable and empty resources abort the delete', () async {
       final s = _Srv2({
         'ok.ics': _ics('VJOURNAL', 'n1'),
-        'bad.ics': 'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n',
+        'bad.ics':
+            'BEGIN:VCALENDAR\r\nBEGIN:VJOURNAL\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n',
         'empty.ics': null,
       });
       await expectLater(
@@ -322,14 +320,13 @@ void main() {
     });
 
     test('allowUnreadable backs up their raw bodies, then deletes', () async {
-      final s =
-          _Srv2({
-              'ok.ics': _ics('VJOURNAL', 'n1'),
-              'bad.ics': 'garbage',
-              'empty.ics': null,
-            })
-            ..raw['bad.ics'] = 'garbage'
-            ..raw['empty.ics'] = 'RAW-EMPTY';
+      final s = _Srv2({
+        'ok.ics': _ics('VJOURNAL', 'n1'),
+        'bad.ics': 'garbage',
+        'empty.ics': null,
+      })
+        ..raw['bad.ics'] = 'garbage'
+        ..raw['empty.ics'] = 'RAW-EMPTY';
       final r = await _svc2(s).delete(
         abc,
         confirmName: 'Work',
