@@ -54,8 +54,10 @@ counts, only through these commands. Names are lower case, without `@`.
   `inbox list --for all` means everyone.
 - `export DIR` is a backup and includes comment and inbox notes; `--no-threads` leaves them out.
 - Moving items to another collection moves their comments and inbox items along (uids remapped).
-- `inbox add TITLE [--body T|--stdin] [--to NAME] [--target ID]`: with `--to` someone else the reason
-  is notify, otherwise captured (an item for yourself).
+- `inbox add TITLE [--body T|--stdin] [--to NAME] [--target ID] [--project NAME|UID]`: with `--to` someone else the reason
+  is notify, otherwise captured (an item for yourself). `--project` files the item under a project
+  folder (name or uid; refused if it is not a project); `inbox assign UID PROJECT` changes it and
+  `inbox unassign UID` clears it. Deleting a project unassigns its items.
 - `inbox list [--for NAME|all] [--all]`: open items for NAME (default you), newest first; `--all`
   adds closed ones. `inbox close UID`, `inbox open UID` (undo). Closed items are kept 30 days, then
   purged (`inbox purge` does it on demand; adding and closing also purge).

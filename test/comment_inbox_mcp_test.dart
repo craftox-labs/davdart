@@ -200,6 +200,62 @@ void main() {
     expect(e, isTrue);
   });
 
+  test('inbox project: add with project, assign, clear', () async {
+    final cl = CalDavClient(
+      collection: FakeCalDav.collection,
+      username: 'u',
+      password: 'p',
+      client: fake.client,
+    );
+    final t = DateTime.utc(2026, 11, 1);
+    await cl.putNote(
+      Note(
+          uid: 'pc',
+          summary: 'Projects',
+          categories: [folderTag, projectsTag],
+          created: t,
+          lastModified: t),
+      touch: false,
+    );
+    await cl.putNote(
+      Note(
+          uid: 'p1',
+          summary: 'Alpha',
+          categories: [folderTag],
+          parentUid: 'pc',
+          created: t,
+          lastModified: t),
+      touch: false,
+    );
+    final c = await connect(server({ToolGroup.read, ToolGroup.write}));
+    var (e, m) = await call(c, 'inbox', {
+      'action': 'add',
+      'title': 'x',
+      'project': 'Alpha',
+    });
+    expect(e, isFalse, reason: '$m');
+    expect(m['item']['project'], 'p1');
+    final uid = m['item']['uid'];
+    (e, m) = await call(c, 'inbox', {'action': 'assign', 'id': uid});
+    expect(e, isFalse, reason: '$m');
+    expect(m['item'].containsKey('project'), isFalse);
+    (e, m) = await call(c, 'inbox', {
+      'action': 'assign',
+      'id': uid,
+      'project': 'p1',
+    });
+    expect(m['item']['project'], 'p1');
+    (e, m) = await call(c, 'inbox', {
+      'action': 'assign',
+      'id': uid,
+      'project': 'nope',
+    });
+    expect(e, isTrue);
+    final ro = await connect(server({ToolGroup.read}));
+    (e, _) = await call(ro, 'inbox', {'action': 'assign', 'id': uid});
+    expect(e, isTrue);
+  });
+
   test('inbox add, list with target and thread, close, open', () async {
     final c = await connect(server({ToolGroup.read, ToolGroup.write}));
     final n = await mkNote(c, 'Project X');

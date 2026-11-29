@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:davdart/davdart.dart';
 import 'package:test/test.dart';
 
 import '../bin/davdart.dart';
@@ -162,6 +163,49 @@ void main() {
   });
 
   group('inbox', () {
+    test('project: add --project, assign, unassign', () async {
+      final c = CalDavClient(
+        collection: FakeCalDav.collection,
+        username: 'u',
+        password: 'p',
+        client: fake.client,
+      );
+      final t = DateTime.utc(2026, 11, 1);
+      await c.putNote(
+        Note(
+            uid: 'pc',
+            summary: 'Projects',
+            categories: [folderTag, projectsTag],
+            created: t,
+            lastModified: t),
+        touch: false,
+      );
+      await c.putNote(
+        Note(
+            uid: 'p1',
+            summary: 'Alpha',
+            categories: [folderTag],
+            parentUid: 'pc',
+            created: t,
+            lastModified: t),
+        touch: false,
+      );
+      var r = await jcli(['inbox', 'add', 'x', '--project', 'alpha']);
+      expect(r['item']['project'], 'p1');
+      final uid = r['item']['uid'];
+      r = await jcli(['inbox', 'unassign', uid]);
+      expect(r['item'].containsKey('project'), isFalse);
+      r = await jcli(['inbox', 'assign', uid, 'Alpha']);
+      expect(r['item']['project'], 'p1');
+      expect(await cli(['inbox', 'assign', uid, 'nope']), isNot(0));
+      expect(await cli(['inbox', 'assign', uid]), isNot(0));
+      expect(await cli(['inbox', 'add', 'y', '--project', 'nope']), isNot(0));
+      expect(
+        await cli(['inbox', 'assign', uid, 'Alpha', '--read-only']),
+        3,
+      );
+    });
+
     test('add, list, close, open', () async {
       final n = await note('T');
       final a = await jcli([

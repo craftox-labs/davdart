@@ -31,8 +31,9 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   comment add TARGET TEXT|--stdin [--mention a,b] [--agent] [--external]
   comment list TARGET [--external]      comment edit UID TEXT|--stdin [--mention a,b]
   comment delete UID                    (edit and delete: only the author's own comments)
-  inbox add TITLE [--body TEXT|--stdin] [--to NAME] [--target ID] [--external]
+  inbox add TITLE [--body TEXT|--stdin] [--to NAME] [--target ID] [--project NAME|UID] [--external]
   inbox list [--for NAME|all] [--all]   (--all includes closed; default for: the actor)
+  inbox assign UID PROJECT | unassign UID   (PROJECT: name or uid of a project folder)
   inbox close UID | open UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
   collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
@@ -137,7 +138,7 @@ const _itemWrites = {
 };
 
 const _commentWrites = {'add', 'edit', 'delete'};
-const _inboxWrites = {'add', 'close', 'open', 'purge'};
+const _inboxWrites = {'add', 'close', 'open', 'purge', 'assign', 'unassign'};
 
 /// Runs the CLI and returns the exit code. [config], [env], [out], [err],
 /// [readStdin] and [httpClient] are injectable for tests.
@@ -496,6 +497,7 @@ class _Ctx {
         i.from,
         i.created?.toIso8601String() ?? '-',
         i.title,
+        if (i.projectUid != null) 'project:${i.projectUid}',
       ].join('\t');
 
   void _showResult(CommentResult r, String text) {
@@ -554,7 +556,8 @@ class _Ctx {
   }
 
   Future<void> inbox(List<String> rest) async {
-    final sub = _need(rest, 0, 'add, list, close, open or purge');
+    final sub =
+        _need(rest, 0, 'add, list, assign, unassign, close, open or purge');
     void show(InboxChange c) {
       if (json) {
         emit(c.toJson());
@@ -572,8 +575,15 @@ class _Ctx {
             recipient: p.opt('to'),
             from: actor,
             target: p.opt('target'),
+            project: p.opt('project'),
             external: p.flag('external'),
             dryRun: dry));
+      case 'assign':
+        show(await svc.assignInbox(_need(rest, 1, 'an inbox UID'),
+            project: _need(rest, 2, 'a PROJECT'), dryRun: dry));
+      case 'unassign':
+        show(
+            await svc.assignInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
       case 'list':
         final f = p.opt('for') ?? actor;
         final items = await svc.listInbox(
@@ -605,7 +615,8 @@ class _Ctx {
           o.writeln('${dry ? 'would purge' : 'purged'} ${gone.length} item(s)');
         }
       default:
-        throw UsageError('inbox needs add, list, close, open or purge');
+        throw UsageError(
+            'inbox needs add, list, assign, unassign, close, open or purge');
     }
   }
 

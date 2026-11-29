@@ -795,7 +795,7 @@ McpServer buildMcpServer({
 
     final iActions = [
       if (read) 'list',
-      if (write) ...['add', 'close', 'open'],
+      if (write) ...['add', 'assign', 'close', 'open'],
     ];
     tool(
       'inbox',
@@ -805,12 +805,14 @@ McpServer buildMcpServer({
           'first, each with its target; include_closed adds closed ones; '
           'context adds the target\'s comment thread. add: title (and body, '
           'to, target) leaves an item; it is for the actor (captured) unless '
-          'to names someone else (notify). close and open need id (the inbox '
+          'to names someone else (notify); project (name or uid of a project '
+          'folder) files it under that project. assign sets or, with project '
+          'empty, clears an item\'s project (needs id). close and open need id (the inbox '
           'item uid). Closed items are purged after 30 days.$_collNote',
       {
         'collection': collS,
         'action': JsonSchema.string(
-          enumValues: ['list', 'add', 'close', 'open'],
+          enumValues: ['list', 'add', 'assign', 'close', 'open'],
         ),
         'recipient': JsonSchema.string(description: 'list: whose items'),
         'include_closed': JsonSchema.boolean(),
@@ -823,7 +825,13 @@ McpServer buildMcpServer({
         'target': JsonSchema.string(
           description: 'add: item the entry points at (uid, href or title)',
         ),
-        'id': JsonSchema.string(description: 'close, open: inbox item uid'),
+        'project': JsonSchema.string(
+          description:
+              'add, assign: project name or uid (assign: empty clears)',
+        ),
+        'id': JsonSchema.string(
+          description: 'assign, close, open: inbox item uid',
+        ),
         'actor': actorS,
         'external': externalS,
         'writer': writerS,
@@ -879,7 +887,15 @@ McpServer buildMcpServer({
                 recipient: a.string('to'),
                 from: actor(a),
                 target: a.string('target'),
+                project: a.string('project'),
                 external: a.boolean('external') ?? false,
+                dryRun: dry,
+              );
+            case 'assign':
+              final pr = a.string('project');
+              c = await svc.assignInbox(
+                a.req('id'),
+                project: pr == null || pr.trim().isEmpty ? null : pr,
                 dryRun: dry,
               );
             case 'close':
