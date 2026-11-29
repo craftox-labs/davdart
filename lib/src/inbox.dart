@@ -14,6 +14,9 @@ const inboxReasonProperty = 'X-DAVDART-REASON';
 /// Extra property: uid of the comment an item points to (mentions).
 const inboxCommentProperty = 'X-DAVDART-COMMENT';
 
+/// Extra property: uid of the project folder the item is assigned to.
+const inboxProjectProperty = 'X-DAVDART-PROJECT';
+
 /// How long a closed item is kept (for undo) before it is purged.
 const inboxKeepDays = 30;
 
@@ -51,6 +54,7 @@ class InboxItem {
     this.body = '',
     this.targetUid,
     this.commentUid,
+    this.projectUid,
     this.closed = false,
     this.created,
     this.modified,
@@ -70,6 +74,7 @@ class InboxItem {
             InboxReason.notify,
         targetUid: extraValue(n.extraLines, commentTargetProperty),
         commentUid: extraValue(n.extraLines, inboxCommentProperty),
+        projectUid: extraValue(n.extraLines, inboxProjectProperty),
         closed: n.status?.toUpperCase() == 'FINAL',
         created: n.created,
         modified: n.lastModified,
@@ -89,6 +94,9 @@ class InboxItem {
 
   /// Uid of the comment this points to (mentions), or null.
   final String? commentUid;
+
+  /// Uid of the project folder this item is assigned to, or null.
+  final String? projectUid;
   final bool closed;
   final DateTime? created;
 
@@ -106,6 +114,7 @@ class InboxItem {
         'reason': reason.name,
         if (targetUid != null) 'target': targetUid,
         if (commentUid != null) 'comment': commentUid,
+        if (projectUid != null) 'project': projectUid,
         'status': closed ? 'closed' : 'open',
         if (created != null) 'created': created!.toIso8601String(),
         if (closed && modified != null) 'closed': modified!.toIso8601String(),
@@ -124,6 +133,7 @@ Note buildInboxNote({
   required InboxReason reason,
   String? targetUid,
   String? commentUid,
+  String? projectUid,
   required DateTime now,
 }) {
   final n = Note(
@@ -140,5 +150,6 @@ Note buildInboxNote({
   setExtraValue(n.extraLines, inboxReasonProperty, reason.name);
   setExtraValue(n.extraLines, commentTargetProperty, targetUid);
   setExtraValue(n.extraLines, inboxCommentProperty, commentUid);
+  setExtraValue(n.extraLines, inboxProjectProperty, projectUid);
   return n;
 }

@@ -14,7 +14,7 @@ import 'merge.dart';
 import 'note.dart';
 import 'note_tree.dart';
 import 'plan_item.dart';
-import 'projects.dart' show projectsTag;
+import 'projects.dart' show ProjectIndex, projectsTag;
 import 'personal.dart' show isPersonalContainer, personalTag;
 import 'rank.dart' show planRanks;
 import 'saved_view.dart';
@@ -1474,6 +1474,15 @@ class ItemService {
             extraValue(n.extraLines, commentTargetProperty) == ref.uid)
           n,
     ];
+    final assigned = [
+      for (final n in thread)
+        if (isInboxNote(n) &&
+            extraValue(n.extraLines, inboxProjectProperty) == ref.uid)
+          n,
+    ];
+    if (assigned.isNotEmpty) {
+      changes.add('unassign ${assigned.length} inbox item(s) from the project');
+    }
     if (comments.isNotEmpty) {
       changes.add('delete ${comments.length} comment(s)');
     }
@@ -1493,6 +1502,9 @@ class ItemService {
       }
       for (final n in openInbox) {
         await _setClosed(n, true);
+      }
+      for (final n in assigned) {
+        await _putProject(n, null);
       }
       await ref.delete(client);
     }
@@ -1765,6 +1777,7 @@ class ItemService {
     InboxReason? reason,
     String? target,
     String? commentUid,
+    String? project,
     bool external = false,
     bool dryRun = false,
   }) async {
@@ -1777,6 +1790,7 @@ class ItemService {
       );
     }
     final t = target == null ? null : await _target(target, external);
+    final proj = project == null ? null : await _projectUid(project);
     final n = buildInboxNote(
       uid: _newUid(),
       title: title.trim(),
@@ -1786,6 +1800,7 @@ class ItemService {
       reason: reason ?? (r == f ? InboxReason.captured : InboxReason.notify),
       targetUid: t?.uid,
       commentUid: commentUid,
+      projectUid: proj,
       now: _now(),
     );
     if (dryRun) return InboxChange('add', true, InboxItem.fromNote(n));
@@ -1819,6 +1834,61 @@ class ItemService {
             .compareTo(a.created ?? DateTime.utc(1970));
         return c != 0 ? c : b.uid.compareTo(a.uid);
       });
+  }
+
+  /// The uid of the project folder [id] names (uid, href or exact title,
+  /// case ignored). Throws when it is not a project.
+  Future<String> _projectUid(String id) async {
+    final idx = ProjectIndex(await client.listNotes());
+    final low = id.trim().toLowerCase();
+    final hits = [
+      for (final p in idx.projects())
+        if (p.uid == id || p.href == id) p,
+    ];
+    if (hits.isEmpty) {
+      hits.addAll([
+        for (final p in idx.projects())
+          if (p.summary.trim().toLowerCase() == low) p,
+      ]);
+    }
+    if (hits.isEmpty) throw ItemServiceException('no project matches "$id"');
+    if (hits.length > 1) {
+      throw ItemServiceException(
+        'several projects match "$id": '
+        '${hits.map((p) => p.uid).join(', ')}; use the uid',
+      );
+    }
+    return hits.first.uid;
+  }
+
+  Future<Note> _putProject(Note base, String? projectUid) {
+    final edit = base.copyWith(lastModified: _now());
+    setExtraValue(edit.extraLines, inboxProjectProperty, projectUid);
+    return _putThread(edit, base);
+  }
+
+  /// Assigns an inbox item to [project] (uid, href or title of a project
+  /// folder), or unassigns it when [project] is null.
+  Future<InboxChange> assignInbox(
+    String id, {
+    String? project,
+    bool dryRun = false,
+  }) async {
+    final base = await _findThread(id, isInboxNote, 'inbox item');
+    final was = InboxItem.fromNote(base);
+    final pu = project == null ? null : await _projectUid(project);
+    final action = pu == null ? 'unassign' : 'assign';
+    if (was.projectUid == pu) return InboxChange(action, dryRun, was);
+    if (dryRun) {
+      final n = base.copyWith();
+      setExtraValue(n.extraLines, inboxProjectProperty, pu);
+      return InboxChange(action, true, InboxItem.fromNote(n));
+    }
+    return InboxChange(
+      action,
+      false,
+      InboxItem.fromNote(await _putProject(base, pu)),
+    );
   }
 
   /// Closes an inbox item (it stays for [inboxKeepDays] days, then is purged).
@@ -2078,6 +2148,14 @@ class ItemService {
         final cu = extraValue(n.extraLines, inboxCommentProperty);
         if (cu != null && threadFresh.containsKey(cu)) {
           setExtraValue(cn.extraLines, inboxCommentProperty, threadFresh[cu]);
+        }
+        final pj = extraValue(n.extraLines, inboxProjectProperty);
+        if (pj != null) {
+          setExtraValue(
+            cn.extraLines,
+            inboxProjectProperty,
+            fresh[pj],
+          );
         }
         copy.stampWriter(writer);
         await copy.putNew(target.client);
