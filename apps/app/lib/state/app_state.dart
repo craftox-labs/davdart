@@ -1024,7 +1024,11 @@ class AppState extends ChangeNotifier {
       final isProjTab =
           k.startsWith(projTab) &&
           !lookalikes.any((o) => k.startsWith('davdart.proj.tab.v1.$o.'));
-      if (exact || isProjTab) p.remove(k);
+      final calScale = 'davdart.cal.scale.v1.$id.';
+      final isCalScale =
+          k.startsWith(calScale) &&
+          !lookalikes.any((o) => k.startsWith('davdart.cal.scale.v1.$o.'));
+      if (exact || isProjTab || isCalScale) p.remove(k);
     }
   }
 

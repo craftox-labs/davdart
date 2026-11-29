@@ -150,8 +150,16 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
     super.didUpdateWidget(old);
     if (widget.visible == old.visible) return;
     if (!widget.animate || motionOff(context)) {
+      final leaving = _c != null && !widget.visible;
       _c?.dispose();
       _c = null;
+      // A row leaving when motion turns off still reports gone, or its ghost
+      // would stay and hold its group open.
+      if (leaving) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onGone?.call();
+        });
+      }
       return;
     }
     // A change mid-run resumes from where the animation is, no jump.

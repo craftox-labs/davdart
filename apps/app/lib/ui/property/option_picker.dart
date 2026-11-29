@@ -85,58 +85,62 @@ class _PickerRowState extends State<PickerRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: FTappable(
-        onPress: on ? widget.onPress : null,
-        child: KeyCursor(
-          on: widget.cursor,
-          child: Surface(
-            hovered: on && _hover,
-            child: SizedBox(
-              height: t.property.pickerRowHeight,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: t.property.pickerRowPadding,
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(width: widget.depth * t.property.pickerIndent),
-                    if (widget.dot != null)
-                      StatusDot(widget.dot)
-                    else if (widget.icon != null)
-                      Icon(
-                        widget.icon,
-                        size: t.property.pickerIcon,
-                        color: widget.enabled ? t.muted : t.faint,
-                      ),
-                    SizedBox(width: t.property.pickerRowGap),
-                    Expanded(
-                      child: Text(
-                        widget.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.bodyStyle.copyWith(
-                          color: widget.enabled ? null : t.faint,
+      child: Semantics(
+        selected: widget.selected,
+        button: true,
+        child: FTappable(
+          onPress: on ? widget.onPress : null,
+          child: KeyCursor(
+            on: widget.cursor,
+            child: Surface(
+              hovered: on && _hover,
+              child: SizedBox(
+                height: t.property.pickerRowHeight,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: t.property.pickerRowPadding,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(width: widget.depth * t.property.pickerIndent),
+                      if (widget.dot != null)
+                        StatusDot(widget.dot)
+                      else if (widget.icon != null)
+                        Icon(
+                          widget.icon,
+                          size: t.property.pickerIcon,
+                          color: widget.enabled ? t.muted : t.faint,
+                        ),
+                      SizedBox(width: t.property.pickerRowGap),
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.type.bodyStyle.copyWith(
+                            color: widget.enabled ? null : t.faint,
+                          ),
                         ),
                       ),
-                    ),
-                    if (widget.hint != null) ...[
-                      SizedBox(width: t.property.pickerHintGap),
-                      Text(
-                        widget.hint!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
+                      if (widget.hint != null) ...[
+                        SizedBox(width: t.property.pickerHintGap),
+                        Text(
+                          widget.hint!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.type.captionStyle.copyWith(color: t.muted),
+                        ),
+                      ],
+                      if (widget.selected) ...[
+                        SizedBox(width: t.property.pickerHintGap),
+                        Icon(
+                          FLucideIcons.check,
+                          size: t.property.pickerIcon,
+                          color: t.accent,
+                        ),
+                      ],
                     ],
-                    if (widget.selected) ...[
-                      SizedBox(width: t.property.pickerHintGap),
-                      Icon(
-                        FLucideIcons.check,
-                        size: t.property.pickerIcon,
-                        color: t.accent,
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
