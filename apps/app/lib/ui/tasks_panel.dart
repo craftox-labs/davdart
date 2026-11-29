@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'popover_track.dart';
 
 import 'package:davdart/davdart.dart';
@@ -168,8 +170,11 @@ class _TasksPanelState extends State<TasksPanel> {
                             key: const Key('tasks-no-match'),
                           ),
                         for (final g in groups)
-                          if (g.$3.isNotEmpty)
-                            Padding(
+                          HoldGroup(
+                            key: ValueKey('tasks-group-${g.$1}'),
+                            empty: g.$3.isEmpty,
+                            canHold: !state.taskGroupCollapsed(g.$1),
+                            builder: (onIdle) => Padding(
                               padding: EdgeInsets.only(top: t.space.md),
                               child: CollapsibleSection(
                                 id: 'tasks-${g.$1}',
@@ -184,30 +189,38 @@ class _TasksPanelState extends State<TasksPanel> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    for (final k in g.$3)
-                                      InsertItem(
-                                        key: ValueKey('ins-tasks-${k.uid}'),
-                                        id: k.uid,
-                                        child: NavRow(
-                                          key: ValueKey('nav-tasks-${k.uid}'),
-                                          nav: state.nav,
-                                          list: 'tasks',
-                                          id: k.uid,
-                                          child: TaskRow(
-                                            key: Key('task-row-${k.uid}'),
-                                            state: state,
-                                            task: k,
-                                            now: clock,
-                                            showTags: true,
-                                            source: NoteDragSource.list,
-                                            onOpen: onPick,
+                                    MotionRows(
+                                      onIdle: onIdle,
+                                      rows: [
+                                        for (final k in g.$3)
+                                          MotionRow(
+                                            k.uid,
+                                            ValueKey('ins-tasks-${k.uid}'),
+                                            NavRow(
+                                              key: ValueKey(
+                                                'nav-tasks-${k.uid}',
+                                              ),
+                                              nav: state.nav,
+                                              list: 'tasks',
+                                              id: k.uid,
+                                              child: TaskRow(
+                                                key: Key('task-row-${k.uid}'),
+                                                state: state,
+                                                task: k,
+                                                now: clock,
+                                                showTags: true,
+                                                source: NoteDragSource.list,
+                                                onOpen: onPick,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ),
                             ),
+                          ),
                       ],
                     ),
                   ),
@@ -219,6 +232,59 @@ class _TasksPanelState extends State<TasksPanel> {
       },
     );
   }
+}
+
+/// A task group that stays mounted while its last row fades out, then goes:
+/// [builder] gets the callback its [MotionRows] calls once nothing is left.
+/// Collapsed groups (nothing mounted to animate) and motion off drop at once.
+class HoldGroup extends StatefulWidget {
+  const HoldGroup({
+    super.key,
+    required this.empty,
+    required this.builder,
+    this.canHold = true,
+  });
+  final bool empty, canHold;
+  final Widget Function(VoidCallback onIdle) builder;
+
+  @override
+  State<HoldGroup> createState() => _HoldGroupState();
+}
+
+class _HoldGroupState extends State<HoldGroup> {
+  bool _hold = false;
+  Timer? _safety;
+
+  @override
+  void didUpdateWidget(HoldGroup old) {
+    super.didUpdateWidget(old);
+    if (!widget.empty) {
+      _idle();
+    } else if (!old.empty && widget.canHold && !motionOff(context)) {
+      _hold = true;
+      // Safety net: never stay longer than the leave takes plus a little.
+      _safety?.cancel();
+      _safety = Timer(tokensOf(context).motion.medium * 2, _idle);
+    }
+  }
+
+  void _idle() {
+    _safety?.cancel();
+    _safety = null;
+    if (!_hold) return;
+    _hold = false;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _safety?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.empty && !_hold ? const SizedBox.shrink() : widget.builder(_idle);
 }
 
 class _Note extends StatelessWidget {

@@ -248,6 +248,193 @@ void main() {
     });
   });
 
+  group('MotionRows (removal)', () {
+    Widget list(
+      List<String> ids, {
+      bool enabled = true,
+      bool reduced = false,
+      Set<String> tapped = const {},
+    }) => _app(
+      InsertScope(
+        ids: ids,
+        enabled: enabled,
+        child: MotionRows(
+          rows: [
+            for (final id in ids)
+              MotionRow(
+                id,
+                ValueKey(id),
+                GestureDetector(
+                  onTap: () => tapped.add(id),
+                  child: SizedBox(key: Key('row-$id'), width: 40, height: 40),
+                ),
+              ),
+          ],
+        ),
+      ),
+      reduced: reduced,
+    );
+    Finder row(String id) => find.byKey(Key('row-$id'));
+
+    testWidgets('one removed row fades out, is inert, then drops', (t) async {
+      final tapped = <String>{};
+      await t.pumpWidget(list(['a', 'b', 'c'], tapped: tapped));
+      await t.pumpWidget(list(['a', 'c'], tapped: tapped));
+      await t.pump(_m.medium ~/ 2);
+      expect(row('b'), findsOneWidget);
+      expect(
+        t
+            .getSize(
+              find.ancestor(
+                of: row('b'),
+                matching: find.byType(SizeTransition),
+              ),
+            )
+            .height,
+        lessThan(40),
+      );
+      await t.tap(row('b'), warnIfMissed: false);
+      expect(tapped, isNot(contains('b')));
+      await t.pumpAndSettle();
+      expect(row('b'), findsNothing);
+      expect(row('a'), findsOneWidget);
+      expect(row('c'), findsOneWidget);
+    });
+
+    testWidgets('the last row of a list leaves with the animation', (t) async {
+      await t.pumpWidget(list(['a']));
+      await t.pumpWidget(list([]));
+      await t.pump(_m.medium ~/ 2);
+      expect(row('a'), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(row('a'), findsNothing);
+    });
+
+    testWidgets('many gone (filter change) go at once', (t) async {
+      await t.pumpWidget(list(['a', 'b', 'c', 'd', 'e', 'f', 'g']));
+      await t.pumpWidget(list(['a']));
+      expect(row('g'), findsNothing);
+      expect(row('b'), findsNothing);
+    });
+
+    testWidgets('a wholesale swap (Space switch) goes at once', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpWidget(list(['x', 'y']));
+      expect(row('a'), findsNothing);
+      expect(row('x'), findsOneWidget);
+    });
+
+    testWidgets('disabled (loading) goes at once', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpWidget(list(['a'], enabled: false));
+      expect(row('b'), findsNothing);
+    });
+
+    testWidgets('reduced motion goes at once', (t) async {
+      await t.pumpWidget(list(['a', 'b'], reduced: true));
+      await t.pumpWidget(list(['a'], reduced: true));
+      expect(row('b'), findsNothing);
+    });
+
+    testWidgets('a row that comes back cancels its ghost', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpWidget(list(['a']));
+      await t.pump(_m.medium ~/ 4);
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpAndSettle();
+      expect(row('b'), findsOneWidget);
+      expect(t.getSize(row('b')).height, 40);
+    });
+  });
+
+  group('limits and resume', () {
+    testWidgets('a long list stays lazy with no MotionRows', (t) async {
+      Widget host(int n) => _app(
+        SizedBox(
+          height: 200,
+          child: InsertScope(
+            ids: [for (var i = 0; i < n; i++) '$i'],
+            child: ListView(
+              children: motionRowList([
+                for (var i = 0; i < n; i++)
+                  MotionRow(
+                    '$i',
+                    ValueKey('r$i'),
+                    SizedBox(key: Key('row-$i'), height: 40),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(host(Motion.maxRows + 40));
+      expect(find.byType(MotionRows), findsNothing);
+      expect(find.byType(SizeTransition), findsNothing);
+      expect(find.byKey(const Key('row-0')), findsOneWidget);
+      expect(find.byKey(const Key('row-90')), findsNothing);
+      await t.pumpWidget(host(5));
+      expect(find.byType(MotionRows), findsOneWidget);
+    });
+
+    testWidgets('FadeSize resumes mid-run, no jump', (t) async {
+      Widget host(bool v) => _app(
+        FadeSize(
+          visible: v,
+          appear: false,
+          child: const SizedBox(key: Key('c'), width: 40, height: 40),
+        ),
+      );
+      double op(WidgetTester t) => t
+          .widget<FadeTransition>(find.byType(FadeTransition).last)
+          .opacity
+          .value;
+      await t.pumpWidget(host(true));
+      await t.pumpWidget(host(false));
+      await t.pump(_m.medium ~/ 2);
+      final mid = op(t);
+      await t.pumpWidget(host(true));
+      await t.pump(const Duration(milliseconds: 1));
+      expect(op(t), closeTo(mid, 0.15));
+      expect(mid, inInclusiveRange(0.01, 0.99));
+    });
+
+    testWidgets('animate: false applies a change at once', (t) async {
+      Widget host(bool v) => _app(
+        FadeSize(
+          visible: v,
+          animate: false,
+          child: const SizedBox(key: Key('c'), width: 40, height: 40),
+        ),
+      );
+      await t.pumpWidget(host(true));
+      await t.pumpWidget(host(false));
+      expect(find.byKey(const Key('c')), findsNothing);
+      expect(find.byType(SizeTransition), findsNothing);
+    });
+
+    testWidgets('MotionRows tells when its last ghost is gone', (t) async {
+      var idle = 0;
+      Widget host(List<String> ids) => _app(
+        InsertScope(
+          ids: ids,
+          child: MotionRows(
+            onIdle: () => idle++,
+            rows: [
+              for (final id in ids)
+                MotionRow(id, ValueKey(id), SizedBox(width: 40, height: 40)),
+            ],
+          ),
+        ),
+      );
+      await t.pumpWidget(host(['a']));
+      await t.pumpWidget(host([]));
+      await t.pump(_m.medium ~/ 2);
+      expect(idle, 0);
+      await t.pumpAndSettle();
+      expect(idle, greaterThan(0));
+    });
+  });
+
   group('FadeIn', () {
     Widget host({bool reduced = false}) => _app(
       FadeIn(child: SizedBox(key: const Key('c'), width: 40, height: 40)),
