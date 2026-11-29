@@ -129,8 +129,7 @@ void main() {
       expect(items.every((i) => i.closed), isTrue);
     });
 
-    testWidgets('assigned to me by someone else lands in my inbox, in the '
-        'item\'s project', (t) async {
+    testWidgets('the inbox item is filed in the item\'s project', (t) async {
       final s = await pumpTasksApp(
         t,
         notes: [
@@ -148,17 +147,16 @@ void main() {
         ],
         tasks: [mkTask('k', summary: 'In alpha', parent: 'p1')],
       );
+      // A different app user: the item goes to its project's inbox item
+      // for whoever it is assigned to.
       s.actorName = 'claude';
-      // The app user is now "claude"; the inbox recipient stays tm, so an
-      // assignment to tm from claude shows up there.
       await t.runAsync(() => s.setAssignee('k', 'tm'));
-      await t.pumpAndSettle();
-      final mine = s.inboxOpen;
+      final mine = (await t.runAsync(() => _inboxOf(s)))!;
       expect(mine, hasLength(1));
+      expect(mine.single.recipient, 'tm');
       expect(mine.single.from, 'claude');
       expect(mine.single.reason, InboxReason.assigned);
       expect(mine.single.projectUid, 'p1');
-      expect(s.inboxCount, 1);
     });
 
     testWidgets('Undo puts the assignee back', (t) async {
@@ -242,6 +240,114 @@ void main() {
       expect(t.widget<Text>(_k('assignee-o')).data, '@claude');
       expect(_k('assignee-m'), findsNothing);
       expect(_k('assignee-f'), findsNothing);
+    });
+  });
+
+  group('others stay findable and listed', () {
+    testWidgets('search ignores the assignee', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(
+            uid: 'n1',
+            summary: 'Findable',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      s.setQuery('findable');
+      expect(s.filteredPersonal.map((n) => n.uid), ['n1']);
+      expect(s.isMine(s.tree.find('n1')!.note), isFalse);
+    });
+
+    testWidgets('Tasks panel: a folded group for others; Home tiles do not '
+        'count them', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [
+          mkTask('a', days: 1),
+          Task(
+            uid: 'o',
+            summary: 'Theirs',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      await s.activateTab(null);
+      await t.pumpAndSettle();
+      expect(_value(t, 'open'), '1');
+      s.openTasksPanel();
+      await t.pumpAndSettle();
+      expect(_k('tasks-group-others'), findsOneWidget);
+      expect(s.taskGroupCollapsed('others'), isTrue);
+      expect(s.taskGroupCollapsed('no-date'), isFalse);
+      expect(find.text('Assigned to others'), findsOneWidget);
+      expect(_k('task-row-o'), findsNothing);
+      s.setTaskGroupCollapsed('others', false);
+      await t.pumpAndSettle();
+      expect(_k('task-row-o'), findsOneWidget);
+      expect(_k('assignee-o'), findsOneWidget);
+      s.setTaskGroupCollapsed('others', true);
+      await t.pumpAndSettle();
+      expect(_k('task-row-o'), findsNothing);
+    });
+  });
+
+  group('a user who is not tm', () {
+    testWidgets('one name drives me, the inbox and mine', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [
+          mkTask('k', summary: 'Job'),
+          mkTask('j', summary: 'Other'),
+        ],
+      );
+      s.actorName = 'claude';
+      expect(s.inboxActor, 'claude');
+      // An agent assigns to me: the item is mine, its inbox item lands.
+      await t.runAsync(() async {
+        final it = s.taskById('k')!.copyWith();
+        setAssigneeLine(it.extraLines, 'claude');
+        await (s.source as dynamic).saveTask(it);
+        await (s.source as dynamic).save(
+          buildInboxNote(
+            uid: 'ib',
+            title: '@cod assigned you "Job"',
+            body: '',
+            recipient: 'claude',
+            from: 'cod',
+            reason: InboxReason.assigned,
+            targetUid: 'k',
+            now: DateTime.now().toUtc(),
+          ),
+        );
+        await s.sync();
+      });
+      await t.runAsync(() => s.setAssignee('j', 'me'));
+      expect(s.assigneeOfItem(s.taskById('j')!), 'claude');
+      // I assign to tm (someone else): no clutter in my own inbox.
+      await t.runAsync(() => s.setAssignee('j', 'tm'));
+      expect(s.isMine(s.taskById('j')!), isFalse);
+      final all = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(all.where((i) => i.recipient == 'tm'), hasLength(1));
+      expect(all.where((i) => i.recipient == 'tm').single.from, 'claude');
+      await t.runAsync(() => s.captureInbox('note to self'));
+      expect(s.inboxOpen.every((i) => i.recipient == 'claude'), isTrue);
+    });
+  });
+
+  group('Undo', () {
+    testWidgets('restores the same inbox items', (t) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('k', summary: 'Fix')]);
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      final first = (await t.runAsync(() => _inboxOf(s)))!.single;
+      await t.runAsync(() => s.setAssignee('k', 'cod'));
+      await t.runAsync(() => s.pendingUndo!.undo());
+      expect(s.assigneeOfItem(s.taskById('k')!), 'claude');
+      final items = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(items, hasLength(1));
+      expect(items.single.uid, first.uid);
+      expect(items.single.closed, isFalse);
     });
   });
 }
