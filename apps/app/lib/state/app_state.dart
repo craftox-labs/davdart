@@ -4855,9 +4855,16 @@ class AppState extends ChangeNotifier {
 
   /// The title of the page the main pane shows: Home, a note, a saved view
   /// or a project. The phone bar names it.
+  /// The Home tab's label: the Space's name (the icon says it is Home), or
+  /// 'Home' when the Space has none.
+  String get homeTitle {
+    final n = currentSpaceName?.trim();
+    return n == null || n.isEmpty ? 'Home' : n;
+  }
+
   String get mainPageTitle {
     final t = activeTab;
-    if (t == null) return 'Home';
+    if (t == null) return homeTitle;
     final title = tabTitle(t);
     return title.isEmpty ? 'Untitled' : title;
   }

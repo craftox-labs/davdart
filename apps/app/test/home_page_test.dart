@@ -337,6 +337,19 @@ void main() {
     expect(s.taskGroupCollapsed('no-date'), isFalse);
   });
 
+  testWidgets('the Home tab is named after the Space', (t) async {
+    final storage = MemoryStorage();
+    final c = catalogWithPlanning(storage, planningSeed: SeedNotes(const []));
+    final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+    await s.load();
+    expect(s.homeTitle, s.currentSpaceName);
+    expect(s.mainPageTitle, s.currentSpaceName);
+    expect(await s.renameSpace('Studio'), isNull);
+    expect(s.homeTitle, 'Studio');
+    // No Space name: back to the plain word.
+    expect(AppState(SeedNotes(const [])).homeTitle, 'Home');
+  });
+
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
     t,
   ) async {

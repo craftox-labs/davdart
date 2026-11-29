@@ -82,18 +82,24 @@ class TabStrip extends StatelessWidget {
               builder: (context, c) {
                 // Home is sized to its content; the rest share what is left.
                 final label = TextPainter(
-                  text: TextSpan(text: 'Home', style: t.type.captionStyle),
+                  text: TextSpan(
+                    text: state.homeTitle,
+                    style: t.type.captionStyle,
+                  ),
                   textDirection: TextDirection.ltr,
                   textScaler: MediaQuery.textScalerOf(context),
                   maxLines: 1,
                 )..layout();
-                final homeW =
-                    t.space.md +
-                    t.icons.sm +
-                    t.space.sm +
-                    label.width.ceilToDouble() +
-                    t.space.xs +
-                    t.space.md;
+                // A long Space name is cut at the widest a tab may be.
+                final homeW = math.min(
+                  t.space.md +
+                      t.icons.sm +
+                      t.space.sm +
+                      label.width.ceilToDouble() +
+                      t.space.xs +
+                      t.space.md,
+                  t.sizes.tabMax,
+                );
                 final n = math.max(tabs.length, 1);
                 final per = (((c.maxWidth - plus - homeW - 2 * flare) / n))
                     .clamp(t.sizes.tabMin, t.sizes.tabMax);
@@ -121,7 +127,7 @@ class TabStrip extends StatelessWidget {
                         flushStart: flushStart,
                         width: homeW,
                         icon: FLucideIcons.house,
-                        title: 'Home',
+                        title: state.homeTitle,
                         tooltip: 'Home: your personal dashboard',
                         active: active == null,
                         onPress: () => state.activateTab(null),

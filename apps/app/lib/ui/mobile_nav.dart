@@ -514,7 +514,7 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
             Icon(FLucideIcons.house, size: t.icons.md, color: t.muted),
             SizedBox(height: t.space.sm),
             Text(
-              'Home',
+              widget.state.homeTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: t.type.bodyStyle,
