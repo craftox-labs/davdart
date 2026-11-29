@@ -16,6 +16,7 @@ import 'parts.dart';
 import 'segmented.dart';
 import 'side_panel.dart';
 import 'task_menu.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// The Inbox panel's filter: every open item, only the ones captured here, or
@@ -501,40 +502,47 @@ class _InboxPanelState extends State<InboxPanel> {
                     : Align(alignment: Alignment.centerLeft, child: seg),
               ),
               Expanded(
-                child: ListView(
-                  scrollCacheExtent: navCacheExtent,
-                  padding: EdgeInsets.fromLTRB(
-                    t.space.lg,
-                    0,
-                    t.space.lg,
-                    t.space.huge,
-                  ),
-                  children: [
-                    if (all.isEmpty)
-                      const EmptyState(
-                        'Nothing in your Inbox',
-                        key: Key('inbox-empty'),
-                      )
-                    else if (shown.isEmpty)
-                      const EmptyState(
-                        'Nothing here',
-                        key: Key('inbox-no-match'),
-                      ),
-                    for (final i in shown)
-                      NavRow(
-                        key: ValueKey('nav-inbox-${i.uid}'),
-                        nav: state.nav,
-                        list: 'inbox',
-                        id: i.uid,
-                        child: InboxEntry(
-                          state: state,
-                          item: i,
-                          now: clock,
-                          actions: true,
-                          onOpen: widget.onPick,
+                child: InsertScope(
+                  ids: [for (final i in shown) i.uid],
+                  child: ListView(
+                    scrollCacheExtent: navCacheExtent,
+                    padding: EdgeInsets.fromLTRB(
+                      t.space.lg,
+                      0,
+                      t.space.lg,
+                      t.space.huge,
+                    ),
+                    children: [
+                      if (all.isEmpty)
+                        const EmptyState(
+                          'Nothing in your Inbox',
+                          key: Key('inbox-empty'),
+                        )
+                      else if (shown.isEmpty)
+                        const EmptyState(
+                          'Nothing here',
+                          key: Key('inbox-no-match'),
                         ),
-                      ),
-                  ],
+                      for (final i in shown)
+                        InsertItem(
+                          key: ValueKey('ins-inbox-${i.uid}'),
+                          id: i.uid,
+                          child: NavRow(
+                            key: ValueKey('nav-inbox-${i.uid}'),
+                            nav: state.nav,
+                            list: 'inbox',
+                            id: i.uid,
+                            child: InboxEntry(
+                              state: state,
+                              item: i,
+                              now: clock,
+                              actions: true,
+                              onOpen: widget.onPick,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],

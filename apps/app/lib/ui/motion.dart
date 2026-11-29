@@ -301,3 +301,64 @@ class _ArrivalHighlightState extends State<ArrivalHighlight>
     );
   }
 }
+
+/// Tells the rows of a list which of them were inserted since the last build,
+/// so only those animate in ([InsertItem]); rows that were there at the start,
+/// or scroll into view later, appear plainly. [ids] are the ids of every row
+/// the list shows now.
+class InsertScope extends StatefulWidget {
+  const InsertScope({super.key, required this.ids, required this.child});
+
+  final Iterable<String> ids;
+  final Widget child;
+
+  @override
+  State<InsertScope> createState() => _InsertScopeState();
+}
+
+class _InsertScopeState extends State<InsertScope> {
+  late Set<String> _known;
+  Set<String> _fresh = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _known = widget.ids.toSet();
+  }
+
+  @override
+  void didUpdateWidget(InsertScope old) {
+    super.didUpdateWidget(old);
+    final now = widget.ids.toSet();
+    _fresh = now.difference(_known);
+    _known = now;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _Fresh(fresh: _fresh, child: widget.child);
+}
+
+class _Fresh extends InheritedWidget {
+  const _Fresh({required this.fresh, required super.child});
+  final Set<String> fresh;
+
+  @override
+  bool updateShouldNotify(_Fresh old) => false;
+}
+
+/// One row of a list under an [InsertScope]: grows and fades in when [id] was
+/// just inserted, otherwise is simply there. Put the row's own key inside,
+/// and a `ValueKey` of the id on this wrapper.
+class InsertItem extends StatelessWidget {
+  const InsertItem({super.key, required this.id, required this.child});
+
+  final String id;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<_Fresh>();
+    return FadeSize(appear: scope?.fresh.contains(id) ?? false, child: child);
+  }
+}

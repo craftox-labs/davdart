@@ -216,4 +216,48 @@ void main() {
       expect(alpha(t), 0);
     });
   });
+
+  group('InsertScope', () {
+    Widget list(List<String> ids, {bool reduced = false}) => _app(
+      InsertScope(
+        ids: ids,
+        child: Column(
+          children: [
+            for (final id in ids)
+              InsertItem(
+                key: ValueKey(id),
+                id: id,
+                child: SizedBox(key: Key('row-$id'), width: 40, height: 40),
+              ),
+          ],
+        ),
+      ),
+      reduced: reduced,
+    );
+    double h(WidgetTester t, String id) => t
+        .getSize(
+          find.ancestor(
+            of: find.byKey(Key('row-$id')),
+            matching: find.byType(SizeTransition),
+          ),
+        )
+        .height;
+
+    testWidgets('first rows are plain, an inserted row grows in', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      expect(h(t, 'a'), 40);
+      await t.pumpWidget(list(['a', 'c', 'b']));
+      await t.pump(_m.medium ~/ 4);
+      expect(h(t, 'a'), 40);
+      expect(h(t, 'c'), lessThan(40));
+      await t.pumpAndSettle();
+      expect(h(t, 'c'), 40);
+    });
+
+    testWidgets('reduced motion: inserted row is there at once', (t) async {
+      await t.pumpWidget(list(['a'], reduced: true));
+      await t.pumpWidget(list(['a', 'b'], reduced: true));
+      expect(h(t, 'b'), 40);
+    });
+  });
 }

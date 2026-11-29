@@ -120,6 +120,7 @@ class HomeBoard extends StatelessWidget {
       onAccordion: (a) => state.nav.boardAccordion = a,
       wrap: (name, child) => _drop(name, context, child),
       headerAction: (name) => _addButton(context, name),
+      idOf: (i) => i.uid,
       itemBuilder: (name, i, compact) => _CardDrop(
         // Done is ordered by time and Other is not a status, so only the
         // other columns take a position (phone sections included).
