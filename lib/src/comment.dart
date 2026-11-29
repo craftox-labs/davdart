@@ -117,9 +117,12 @@ class Comment {
   final String? href;
   final String? etag;
 
-  /// True once the body was changed after it was written.
+  /// True once the body was changed after it was written. A few seconds of
+  /// slack: saving stamps the modified time a moment after the created time.
   bool get edited =>
-      created != null && modified != null && modified!.isAfter(created!);
+      created != null &&
+      modified != null &&
+      modified!.difference(created!) > const Duration(seconds: 5);
 
   Map<String, Object?> toJson() => {
         'uid': uid,

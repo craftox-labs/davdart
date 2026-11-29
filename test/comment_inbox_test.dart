@@ -260,6 +260,21 @@ void main() {
       expect(fake.ics, hasLength(before));
     });
 
+    test('a save a moment after creation does not read as edited', () {
+      final t = DateTime.utc(2026, 11, 1, 9);
+      Comment at(Duration d) => Comment(
+            uid: 'u',
+            targetUid: 't',
+            author: 'tm',
+            authorKind: 'human',
+            body: 'b',
+            created: t,
+            modified: t.add(d),
+          );
+      expect(at(const Duration(seconds: 2)).edited, isFalse);
+      expect(at(const Duration(minutes: 1)).edited, isTrue);
+    });
+
     test('edit changes the body and marks it edited', () async {
       final a = await mk(ItemKind.note, 'A');
       final c = (await svc.addComment(a, 'old', author: 'tm')).comment;
