@@ -4,10 +4,13 @@ import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../state/app_state.dart' show AppState;
 import '../../state/note_draft.dart' show setText;
+import '../../state/vim_editor/vim_engine.dart' show VimAction;
 import '../../theme/tokens.dart';
 import '../note_editor.dart' show imeComposing;
 import '../theme.dart';
+import '../vim_field.dart';
 
 /// A text value edited in place: the value itself until a press lands on it,
 /// then the field, in the same place and style, so nothing shifts.
@@ -36,6 +39,7 @@ class InlineText extends StatefulWidget {
     this.autoBegin = false,
     this.onBegan,
     this.commitSignal,
+    this.vim,
   });
 
   final TextEditingController controller;
@@ -76,6 +80,12 @@ class InlineText extends StatefulWidget {
   /// going stale.
   final Listenable? commitSignal;
 
+  /// Gives a multiline field modal Vim editing (the shared [VimEditor]) while
+  /// the 'Vim editing' setting is on and the platform is not touch; null, a
+  /// single line, or the setting off keep the plain field. Esc in INSERT goes
+  /// to NORMAL; Esc in NORMAL commits and leaves the field.
+  final AppState? vim;
+
   @override
   State<InlineText> createState() => _InlineTextState();
 }
@@ -93,6 +103,7 @@ class _InlineTextState extends State<InlineText> {
 
   /// A write is in flight; Esc waits for it instead of reverting under it.
   var _writing = false;
+  Future<bool>? _write;
   var _failed = false;
 
   /// Text typed while a write ran: it commits once that write is done.
@@ -210,7 +221,8 @@ class _InlineTextState extends State<InlineText> {
     _writing = true;
     final bool ok;
     try {
-      ok = await widget.onCommit(text);
+      final w = _write = widget.onCommit(text);
+      ok = await w;
     } finally {
       _writing = false;
     }
@@ -336,36 +348,100 @@ class _InlineTextState extends State<InlineText> {
         : Align(alignment: .centerLeft, child: shown);
   }
 
-  Widget _field(Tokens t, TextStyle style, bool focused) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: _keys,
-    child: SizedBox(
-      width: widget.multiline ? double.infinity : null,
-      child: EditableText(
-        key: const Key('inline-text-field'),
-        controller: widget.controller,
-        focusNode: _focus,
-        readOnly: !focused,
-        style: style.copyWith(color: _failed ? t.error : t.fg),
-        cursorColor: t.accent,
-        backgroundCursorColor: t.muted,
-        selectionColor: t.selectionFill,
-        maxLines: widget.multiline ? widget.maxLines : 1,
-        keyboardType: widget.multiline
-            ? TextInputType.multiline
-            : TextInputType.text,
-        textInputAction: widget.multiline
-            ? TextInputAction.newline
-            : TextInputAction.done,
-        onChanged: _edited,
-        onSubmitted: widget.multiline
-            ? null
-            : (_) {
-                unawaited(_commit());
-                _focus.unfocus();
-              },
-      ),
-    ),
+  /// `:w` saves, `:q` / `:wq` / `ZZ` save and leave, `:q!` / `ZQ` revert.
+  Future<String?> _vimAction(VimAction a) async {
+    // A write already running finishes first: its result is not a failure of
+    // this command.
+    await _settled();
+    if (!mounted) return null;
+    switch (a) {
+      case VimAction.write:
+        return await _commit() ? null : 'E: save failed';
+      case VimAction.quit:
+      case VimAction.writeQuit:
+        if (!await _commit()) return 'E: save failed';
+        if (mounted) _focus.unfocus();
+      case VimAction.forceQuit:
+        _revert();
+    }
+    return null;
+  }
+
+  /// Waits until no write is running (a write that queued another counts).
+  Future<void> _settled() async {
+    while (_writing) {
+      try {
+        await _write;
+      } on Object {
+        // The write's own handler reports it.
+      }
+      await Future<void>.value();
+    }
+  }
+
+  /// Esc in NORMAL: commits and leaves the field (after the key event, like
+  /// [_revert], so the page does not also take the Esc).
+  void _leave() {
+    unawaited(_commit());
+    scheduleMicrotask(() {
+      if (mounted) _focus.unfocus();
+    });
+  }
+
+  Widget _input(
+    Tokens t,
+    TextStyle style,
+    bool focused,
+    bool ro,
+    bool? cursor,
+  ) => EditableText(
+    key: const Key('inline-text-field'),
+    controller: widget.controller,
+    focusNode: _focus,
+    readOnly: !focused || ro,
+    showCursor: cursor,
+    style: style.copyWith(color: _failed ? t.error : t.fg),
+    cursorColor: t.accent,
+    backgroundCursorColor: t.muted,
+    selectionColor: t.selectionFill,
+    maxLines: widget.multiline ? widget.maxLines : 1,
+    keyboardType: widget.multiline
+        ? TextInputType.multiline
+        : TextInputType.text,
+    textInputAction: widget.multiline
+        ? TextInputAction.newline
+        : TextInputAction.done,
+    onChanged: _edited,
+    onSubmitted: widget.multiline
+        ? null
+        : (_) {
+            unawaited(_commit());
+            _focus.unfocus();
+          },
   );
+
+  Widget _field(Tokens t, TextStyle style, bool focused) {
+    final vim = widget.vim;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _keys,
+      child: SizedBox(
+        width: widget.multiline ? double.infinity : null,
+        child: vim != null && widget.multiline
+            ? VimEditor(
+                state: vim,
+                controller: widget.controller,
+                focusNode: _focus,
+                showFooter: focused,
+                onAction: _vimAction,
+                onNormalEscape: _leave,
+                onChanged: _edited,
+                builder: (context, {required readOnly, showCursor}) =>
+                    _input(t, style, focused, readOnly, showCursor),
+              )
+            : _input(t, style, focused, false, null),
+      ),
+    );
+  }
 }

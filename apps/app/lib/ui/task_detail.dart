@@ -498,6 +498,7 @@ class TaskDetail extends StatelessWidget {
         onBegan: state.clearTaskTextIntent,
         onCommit: (_) => state.commitTaskText(uid),
         preview: MarkdownLite.new,
+        vim: state,
       );
     }
     if (task.description.trim().isEmpty) {

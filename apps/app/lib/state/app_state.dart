@@ -550,6 +550,10 @@ class AppState extends ChangeNotifier {
 
   static const doubleClickWindow = Duration(milliseconds: 400);
 
+  /// The time source of double-click detection (a test sets a fake one: a
+  /// loaded machine can take longer than the window between two taps).
+  DateTime Function() clickClock = DateTime.now;
+
   static const _detailWidthKey = 'davdart.detail.width.v1';
   static const _layoutSideKey = 'davdart.layout.side.v1';
 

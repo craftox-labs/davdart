@@ -288,6 +288,10 @@ void main() {
       expect(s.mainEventUid, 'review');
       expect(_k('tab-e:review'), findsOneWidget);
       s.setOpenMode(OpenMode.peek);
+      // Wall-clock gaps vary with machine load: every click is 50 ms apart.
+      var ticks = 0;
+      s.clickClock = () =>
+          DateTime(2026).add(Duration(milliseconds: 50 * ticks++));
       await t.tap(_panelText('Standup'));
       await t.pump(const Duration(milliseconds: 50));
       await t.tap(_panelText('Standup'));

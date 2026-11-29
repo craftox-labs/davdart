@@ -151,6 +151,9 @@ class VimEngine extends ChangeNotifier {
   int get cursor => _c;
   VimRegister? get register => _reg;
 
+  /// Keeps the unnamed register of an engine this one replaces.
+  void carryRegister(VimRegister? r) => _reg = r;
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
