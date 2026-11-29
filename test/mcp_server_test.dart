@@ -76,13 +76,20 @@ void main() {
   group('tool listing', () {
     test('read group', () async {
       final c = await connect(env.server({ToolGroup.read}));
-      expect(await toolNames(c),
-          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
+      expect(await toolNames(c), [
+        'collections',
+        'comment',
+        'get',
+        'history',
+        'inbox',
+        'list',
+        'overview'
+      ]);
     });
     test('write group', () async {
       final c = await connect(env.server({ToolGroup.write}));
       expect(await toolNames(c),
-          ['comment', 'create', 'inbox', 'move', 'rank', 'update']);
+          ['comment', 'create', 'inbox', 'move', 'rank', 'revert', 'update']);
     });
     test('delete group is only delete', () async {
       final c = await connect(env.server({ToolGroup.delete}));
@@ -95,16 +102,18 @@ void main() {
         'comment',
         'create',
         'get',
+        'history',
         'inbox',
         'list',
         'move',
         'overview',
         'rank',
+        'revert',
         'update',
       ]);
       await expectLater(call(c, 'delete', {'id': 'x'}), throwsA(anything));
     });
-    test('history tool only with a history log', () async {
+    test('history tool is always there; raw entries need the log', () async {
       final f = File(
         '${Directory.systemTemp.createTempSync('h').path}/h.jsonl',
       );
@@ -143,11 +152,13 @@ void main() {
         'create',
         'delete',
         'get',
+        'history',
         'inbox',
         'list',
         'move',
         'overview',
         'rank',
+        'revert',
         'update',
       ]);
     });
@@ -308,8 +319,15 @@ void main() {
 
     test('read-only and tool groups are unaffected', () async {
       final c = await connect(make({ToolGroup.read}));
-      expect(await toolNames(c),
-          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
+      expect(await toolNames(c), [
+        'collections',
+        'comment',
+        'get',
+        'history',
+        'inbox',
+        'list',
+        'overview'
+      ]);
       await expectLater(
         call(c, 'create', {
           'collection': 'Other',
@@ -864,8 +882,15 @@ void main() {
       final names = [
         for (final t in list!['result']['tools'] as List) t['name'],
       ]..sort();
-      expect(names,
-          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
+      expect(names, [
+        'collections',
+        'comment',
+        'get',
+        'history',
+        'inbox',
+        'list',
+        'overview'
+      ]);
 
       final (_, res, _) = await post(
         {

@@ -1,3 +1,4 @@
+import 'activity.dart' show mergeActivityLines;
 import 'event.dart';
 import 'note.dart';
 import 'plan_item.dart';
@@ -239,6 +240,7 @@ NoteMerge mergeNotes(Note base, Note local, Note remote) {
       ..clear()
       ..addAll(pick);
   }
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final rk = _rankPick(base.rank, local.rank, remote.rank, preferLocal);
   if (rk != remote.rank || !sameList(lx, rx)) merged.rank = rk;
   if (!_sameMap(local.propertyParams, remote.propertyParams)) {
@@ -387,6 +389,7 @@ TaskMerge mergeTasks(Task base, Task local, Task remote) {
       ..clear()
       ..addAll(src);
   }
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final rk = _rankPick(base.rank, local.rank, remote.rank, preferLocal);
   if (rk != remote.rank || !sameList(lx, rx)) merged.rank = rk;
   if (!_sameMap(local.propertyParams, remote.propertyParams)) {
@@ -516,6 +519,7 @@ EventMerge mergeEvents(Event base, Event local, Event remote) {
   merged.extraLines
     ..clear()
     ..addAll(extra);
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final sib = chooseList(
     base.siblingLines,
     local.siblingLines,

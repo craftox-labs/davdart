@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart' show TextEditingController;
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
-import 'activity_log.dart';
 import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
@@ -1401,7 +1400,6 @@ class AppState extends ChangeNotifier {
       );
       await _notifyMentions(src, to, who, targetUid, uid, text);
     });
-    if (error == null) _logComment('comment', targetUid);
     return error == null;
   }
 
@@ -1460,7 +1458,6 @@ class AppState extends ChangeNotifier {
       await src.save(edit);
       await _notifyMentions(src, fresh, old.author, old.targetUid, id, text);
     });
-    if (error == null) _logComment('comment-edit', old.targetUid);
     return error == null;
   }
 
@@ -1487,63 +1484,21 @@ class AppState extends ChangeNotifier {
 
   // ---- Activity ------------------------------------------------------------
 
-  final _activityStores = <String, PrefsActivityStore>{};
-  int _activitySeq = 0;
   String? _revertOf;
 
-  /// This Space's activity log (kept on this device, see
-  /// [PrefsActivityStore]).
-  PrefsActivityStore get activityLog => _activityStores.putIfAbsent(
-    _spaceKey,
-    () => PrefsActivityStore(prefs, _spaceKey),
-  );
+  ActivityStamper get _stamper =>
+      ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
 
-  String _activityId() =>
-      '${DateTime.now().toUtc().microsecondsSinceEpoch.toRadixString(36)}'
-      '${(_activitySeq++).toRadixString(36)}';
+  Iterable<Object> get _allItems => [...notes, ...tasks, ...events];
 
-  /// Records what changed between [before] and [after] (the Space's notes,
-  /// tasks or events around one of this app's own saves) as the app user.
-  /// Never called for sync results, so other writers' changes are not
-  /// attributed to this user. Never throws.
-  void _logActivity(Iterable<Object> before, Iterable<Object> after) {
-    try {
-      for (final e in activityDiff(
-        before,
-        after,
-        actor: meName,
-        newId: _activityId,
-        now: DateTime.now(),
-        revertOf: _revertOf,
-      )) {
-        activityLog.addNow(e);
-      }
-    } catch (_) {}
-  }
+  /// The item's own trail (newest first): what the app, the CLI and agents
+  /// changed on it, read from the item itself.
+  List<ActivityEntry> activityFor(String uid, {int limit = 20}) =>
+      activityFeed(_allItems, uids: {uid}, limit: limit);
 
-  void _logComment(String action, String targetUid) {
-    try {
-      activityLog.addNow(
-        ActivityEntry(
-          id: _activityId(),
-          time: DateTime.now().toUtc(),
-          actor: meName,
-          actorKind: 'human',
-          uid: targetUid,
-          itemKind: 'note',
-          title: _titleOf(targetUid),
-          action: action,
-        ),
-      );
-    } catch (_) {}
-  }
-
-  /// Entries about [uid] (this item's own feed), newest first.
-  List<ActivityEntry> activityFor(String uid, {int limit = 50}) =>
-      activityLog.recent(uid: uid, limit: limit);
-
-  /// Entries about [uid] and everything under it (a project's feed).
-  List<ActivityEntry> activityUnder(String uid, {int limit = 50}) {
+  /// A project's feed: its own trail and everything under it, merged and
+  /// newest first, at most [limit].
+  List<ActivityEntry> activityUnder(String uid, {int limit = 30}) {
     final uids = <String>{uid, for (final n in tree.descendants(uid)) n.uid};
     var grew = true;
     while (grew) {
@@ -1556,7 +1511,7 @@ class AppState extends ChangeNotifier {
       }
       grew = uids.length != n;
     }
-    return activityLog.recent(uids: uids, limit: limit);
+    return activityFeed(_allItems, uids: uids, limit: limit);
   }
 
   /// Undoes activity entry [id]: puts back the old value of the fields it
@@ -1564,9 +1519,11 @@ class AppState extends ChangeNotifier {
   /// value the entry set) nothing is written and the result carries the
   /// conflict; call again with [force] to override. Null when the entry or
   /// item is gone, or the entry cannot be reverted.
-  Future<RevertResult?> revertActivity(String id, {bool force = false}) async {
-    final entry = await activityLog.byId(id);
-    if (entry == null || !entry.revertable || !editable) return null;
+  Future<RevertResult?> revertActivity(
+    ActivityEntry entry, {
+    bool force = false,
+  }) async {
+    if (!entry.revertable || !editable) return null;
     final uid = entry.uid;
     final Object? raw =
         _taskById(uid) ?? _eventById(uid) ?? tree.find(uid)?.note;
@@ -3176,6 +3133,7 @@ class AppState extends ChangeNotifier {
       throw StateError('This source is read-only');
     }
     String? notSaved;
+    if (src is SpaceNoteSource) src.stamper = _stamper;
     try {
       try {
         await change(src);
@@ -3185,12 +3143,6 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.load();
       if (src != source) return;
-      if (_notesLoaded) {
-        _logActivity(notes, [
-          for (final n in loaded)
-            if (!isViewNote(n) && !isThreadNote(n)) n,
-        ]);
-      }
       _setNotes(loaded);
       error = notSaved;
     } catch (e) {
@@ -4212,6 +4164,7 @@ class AppState extends ChangeNotifier {
       return false;
     }
     String? notSaved;
+    src.stamper = _stamper;
     try {
       try {
         await change(src);
@@ -4220,7 +4173,6 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.loadTasks();
       if (src != source) return true;
-      if (_tasksLoaded) _logActivity(tasks, loaded);
       _setTasks(loaded);
       error = notSaved;
     } catch (e) {
@@ -4906,6 +4858,7 @@ class AppState extends ChangeNotifier {
       return false;
     }
     String? notSaved;
+    src.stamper = _stamper;
     try {
       try {
         await change(src);
@@ -4914,7 +4867,6 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.loadEvents();
       if (src != source) return true;
-      if (_eventsLoaded) _logActivity(events, loaded);
       _setEvents(loaded);
       error = notSaved;
     } catch (e) {

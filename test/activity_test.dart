@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:davdart/davdart.dart';
-import 'package:davdart/mcp_history.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_caldav.dart';
@@ -87,15 +84,90 @@ void main() {
     });
   });
 
-  group('ItemService activity', () {
+  group('trail lines', () {
+    ActivityEntry mk(String id, int min,
+            {String title = 'T', String actor = 'tm'}) =>
+        ActivityEntry(
+          id: id,
+          time: DateTime.utc(2026, 11, 29, 10, min),
+          actor: actor,
+          actorKind: 'human',
+          uid: 'u',
+          itemKind: 'task',
+          title: title,
+          action: 'change',
+          changes: [ActivityChange('title', 'a|b\\c\nd', title)],
+        );
+
+    test('round trip and escaping (bar, backslash, newline, unicode)', () {
+      final lines = <String>['X-OTHER:keep'];
+      addActivityEntry(lines, mk('e1', 1, title: 'Tåsk | "q" \\ end\nline'));
+      expect(lines.first, 'X-OTHER:keep');
+      expect(lines.last, isNot(contains('\n')));
+      final e = activityOf(lines, 'u').single;
+      expect(e.changes.single.oldValue, 'a|b\\c\nd');
+      expect(e.changes.single.newValue, 'Tåsk | "q" \\ end\nline');
+      expect(e.actor, 'tm');
+      expect(e.sentence, startsWith('tm renamed this from'));
+    });
+
+    test('cap keeps the newest 20, oldest dropped', () {
+      final lines = <String>[];
+      for (var i = 0; i < 25; i++) {
+        addActivityEntry(lines, mk('e${i.toString().padLeft(2, '0')}', i));
+      }
+      final es = activityOf(lines, 'u');
+      expect(es, hasLength(activityTrailCap));
+      expect(es.first.id, 'e05');
+      expect(es.last.id, 'e24');
+    });
+
+    test('merge: two devices adding entries keep both, capped, no dupes', () {
+      final local = <String>[];
+      final remote = <String>[];
+      for (var i = 0; i < 12; i++) {
+        addActivityEntry(local, mk('c$i', i));
+        addActivityEntry(remote, mk('r$i', i, actor: 'claude'));
+      }
+      addActivityEntry(remote, mk('c0', 0)); // same id on both sides
+      final merged = <String>[];
+      mergeActivityLines(merged, local, remote);
+      final es = activityOf(merged, 'u');
+      expect(es, hasLength(20));
+      expect(es.map((e) => e.id).toSet(), hasLength(20));
+      expect(es.where((e) => e.actor == 'claude'), isNotEmpty);
+      expect(es.where((e) => e.actor == 'tm'), isNotEmpty);
+      // small case: both kept
+      final l2 = <String>[], r2 = <String>[];
+      addActivityEntry(l2, mk('a', 1));
+      addActivityEntry(r2, mk('b', 2, actor: 'cod'));
+      final m2 = <String>[];
+      mergeActivityLines(m2, l2, r2);
+      expect(activityOf(m2, 'u').map((e) => e.id), ['a', 'b']);
+    });
+
+    test('sync merge of a note keeps both sides trails', () {
+      Note n(String id, int min, String actor, {String title = 'N'}) {
+        final x = Note(uid: 'u', summary: title);
+        addActivityEntry(x.extraLines, mk(id, min, actor: actor));
+        return x;
+      }
+
+      final base = Note(uid: 'u', summary: 'N');
+      final local = n('l1', 1, 'tm', title: 'N');
+      final remote = n('r1', 2, 'claude', title: 'N2');
+      final r = mergeNotes(base, local, remote);
+      expect(activityOf(r.note.extraLines, 'u').map((e) => e.id), ['l1', 'r1']);
+    });
+  });
+
+  group('ItemService trail on the item', () {
     late FakeCalDav fake;
-    late MemoryActivityStore store;
     late ItemService svc;
     var t = DateTime.utc(2026, 11, 29, 10);
 
     setUp(() {
       fake = FakeCalDav();
-      store = MemoryActivityStore();
       t = DateTime.utc(2026, 11, 29, 10);
       svc = ItemService(
         CalDavClient(
@@ -104,7 +176,6 @@ void main() {
           password: 'p',
           client: fake.client,
         ),
-        activity: store,
         actor: 'tm',
         now: () => t = t.add(const Duration(seconds: 1)),
       );
@@ -113,7 +184,10 @@ void main() {
     Future<String> task(String title) async =>
         (await svc.create(ItemKind.task, title, creator: 'tm')).item.uid;
 
-    test('every write kind records one entry with actor', () async {
+    Future<List<ActivityEntry>> hist(String uid) =>
+        svc.history(uid: uid, limit: 50);
+
+    test('every write kind adds one entry, written with the item', () async {
       final f = await svc.create(ItemKind.note, 'Folder', folder: true);
       final id = await task('A');
       await svc.setStatus(id, 'doing', writer: 'claude');
@@ -123,9 +197,7 @@ void main() {
       await svc.update(id, title: 'A2', body: 'text');
       await svc.move(id, f.item.uid);
       await svc.setAssignee(id, 'claude', actor: 'cod');
-      await svc.addComment(id, 'hi', author: 'cod');
-      final es = await store.read(uid: id, limit: 50);
-      final s = [for (final e in es.reversed) e.sentence];
+      final s = [for (final e in (await hist(id)).reversed) e.sentence];
       expect(s, [
         'tm created this task',
         'claude changed status from todo to doing',
@@ -135,67 +207,67 @@ void main() {
         'tm renamed this from "A" to "A2" and edited the description of this',
         'tm moved this under "Folder"',
         'cod assigned this to claude',
-        'cod commented on this',
       ]);
-      expect(es.last.actorKind, 'human');
-      await svc.delete(id);
-      expect((await store.read(uid: id, limit: 1)).single.sentence,
-          'tm deleted this task with 1 comment(s)');
+      // it is on the item (same resource), so any client sees it
+      final ics = fake.ics.values.firstWhere((v) => v.contains('SUMMARY:A2'));
+      expect(ics, contains('X-DAVDART-ACTIVITY:'));
+      expect(RegExp('X-DAVDART-ACTIVITY').allMatches(ics).length, 8);
+      expect((await hist(id)).first.actorKind, 'human');
+    });
+
+    test('odd characters survive the iCalendar round trip', () async {
+      final id = await task('A');
+      final odd = 'Ünï | "q" \\ ; , end ${'x' * 120}';
+      await svc.update(id, title: odd);
+      final e = (await hist(id)).first;
+      expect(e.changes.single.newValue, odd);
+      expect(e.sentence, contains(odd));
     });
 
     test('dry run and no-op write nothing', () async {
       final id = await task('A');
       await svc.setStatus(id, 'doing', dryRun: true);
       await svc.setStatus(id, 'todo');
-      expect(await store.read(uid: id), hasLength(1));
+      expect(await hist(id), hasLength(1));
     });
 
-    test('bulk delete is one line; rank is one line', () async {
-      final f = (await svc.create(ItemKind.note, 'F', folder: true)).item.uid;
-      for (final n in ['k1', 'k2']) {
-        await svc.create(ItemKind.task, n, parent: f);
-      }
-      await svc.delete(f);
-      final es = await store.read(uid: f, limit: 10);
-      expect(es.first.sentence,
-          'tm deleted this folder and moved 2 child(ren) up');
-      expect(es.where((e) => e.action == 'delete'), hasLength(1));
+    test('history filters by actor and limit across items', () async {
+      final a = await task('A');
+      final b = await task('B');
+      await svc.setStatus(a, 'doing', writer: 'claude');
+      await svc.setStatus(b, 'doing', writer: 'claude');
+      expect((await svc.history(actor: 'claude')).length, 2);
+      expect((await svc.history(limit: 1)).length, 1);
+      expect((await svc.history(uid: a, actor: 'claude')).length, 1);
     });
 
     test('revert restores, conflicts, forces', () async {
       final id = await task('A');
       await svc.setStatus(id, 'doing', writer: 'claude');
-      final e = (await store.read(uid: id, limit: 1)).single;
+      final e = (await hist(id)).first;
       expect(e.revertable, isTrue);
       final r = await svc.revert(e.id, actor: 'tm');
       expect(r.reverted, isTrue);
       expect((await svc.get(id)).status, 'todo');
-      final last = (await store.read(uid: id, limit: 1)).single;
+      final last = (await hist(id)).first;
       expect(last.sentence,
           'tm reverted a change: changed status from doing to todo');
       expect(last.revertOf, e.id);
 
-      // moved on: conflict, nothing written
       await svc.setStatus(id, 'doing');
       await svc.setStatus(id, 'blocked');
-      final c = await svc.revert(
-        (await store.read(uid: id, limit: 50))
-            .firstWhere((x) =>
-                x.sentence.endsWith('from todo to doing') &&
-                x.revertOf == null &&
-                x.actor == 'tm')
-            .id,
+      final old = (await hist(id)).firstWhere(
+        (x) => x.sentence.endsWith('from todo to doing') && x.revertOf == null,
       );
+      final c = await svc.revert(old.id);
       expect(c.reverted, isFalse);
-      expect(c.hasConflict, isTrue);
       expect(c.conflictText, 'changed since: status is now blocked');
       expect((await svc.get(id)).status, 'blocked');
-      final f = await svc.revert(c.entry.id, force: true);
-      expect(f.reverted, isTrue);
+      expect((await svc.revert(old.id, force: true)).reverted, isTrue);
       expect((await svc.get(id)).status, 'todo');
     });
 
-    test('revert body, tags, parent, due, assignee', () async {
+    test('revert body, tags, parent, due', () async {
       final folder =
           (await svc.create(ItemKind.note, 'F', folder: true)).item.uid;
       final id = await task('A');
@@ -204,8 +276,7 @@ void main() {
       await svc.setTags(id, add: ['x', 'y']);
       await svc.move(id, folder);
       await svc.setDue(id, '2026-12-03');
-      final es = await store.read(uid: id, limit: 50);
-      for (final e in es.where((e) => e.action == 'change')) {
+      for (final e in (await hist(id)).where((e) => e.action == 'change')) {
         expect((await svc.revert(e.id, force: true)).reverted, isTrue);
       }
       final d = await svc.get(id);
@@ -215,33 +286,41 @@ void main() {
       expect(d.due, isNull);
     });
 
-    test('deleted, comment entries are not revertable', () async {
+    test('a long value is clipped and not revertable, with a reason', () async {
       final id = await task('A');
-      await svc.addComment(id, 'hi');
-      final c = (await store.read(uid: id, limit: 1)).single;
-      expect(c.revertable, isFalse);
-      expect(() => svc.revert(c.id), throwsA(isA<ItemServiceException>()));
-      await svc.delete(id);
-      final d = (await store.read(uid: id, limit: 1)).single;
-      expect(() => svc.revert(d.id),
-          throwsA(predicate((e) => '$e'.contains('deleted item'))));
+      await svc.update(id, body: 'x' * 1500);
+      final e = (await hist(id)).first;
+      expect(e.revertable, isFalse);
+      expect(e.notRevertableReason, 'too long to revert here');
+      expect(() => svc.revert(e.id), throwsA(isA<ItemServiceException>()));
     });
-  });
 
-  group('history file store', () {
-    test('round trip through the JSONL history', () async {
-      final dir = Directory.systemTemp.createTempSync('act');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final s = HistoryActivityStore(HistoryLog('${dir.path}/h.jsonl'),
-          collection: '/c/');
-      await s.add(_e('change',
-          changes: [const ActivityChange('status', 'todo', 'doing')]));
-      await s.add(_e('create', actor: 'tm', id: 'y'));
+    test('create entries are not revertable; deleted item has no trail',
+        () async {
+      final id = await task('A');
+      final c = (await hist(id)).single;
+      expect(c.revertable, isFalse);
+      await svc.delete(id);
+      expect(await hist(id), isEmpty);
+      expect(() => svc.revert(c.id), throwsA(isA<ItemServiceException>()));
+    });
+
+    test('event start with TZID: revert restores the full TZID date', () async {
+      final ev =
+          await svc.create(ItemKind.event, 'Meet', start: '2026-12-01T09:00');
+      final uid = ev.item.uid;
+      final key = fake.ics.keys.single;
+      fake.ics[key] = fake.ics[key]!.replaceAll(
+        RegExp(r'DTSTART[^\r\n]*:20261201T090000'),
+        'DTSTART;TZID=Asia/Bangkok:20261201T090000',
+      );
+      await svc.update(uid, start: '2026-12-02T10:00');
+      final e = (await hist(uid)).first;
+      expect(e.changes.single.oldValue, '20261201T090000;TZID=Asia/Bangkok');
+      expect(e.sentence, contains('from 2026-12-01 09:00'));
+      expect((await svc.revert(e.id)).reverted, isTrue);
       expect(
-          (await s.read(actor: 'tm')).single.sentence, 'tm created this task');
-      expect(await s.read(uid: 'u1'), hasLength(2));
-      expect(await s.read(uid: 'nope'), isEmpty);
-      expect((await s.byId('x'))?.changes.single.newValue, 'doing');
+          fake.ics[key], contains('DTSTART;TZID=Asia/Bangkok:20261201T090000'));
     });
   });
 }

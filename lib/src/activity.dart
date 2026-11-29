@@ -1,4 +1,10 @@
-import 'item_service.dart' show ItemData;
+import 'dart:convert';
+import 'dart:math';
+
+import 'event.dart';
+import 'item_service.dart' show ItemData, activityItemData;
+import 'note.dart';
+import 'task.dart';
 
 /// Activity log: one entry per write, with who did it (actor name and kind),
 /// the old and new value of every changed field and ONE sentence built by
@@ -22,9 +28,9 @@ const activityFields = [
   'end',
 ];
 
-/// Longest body kept in an entry. A longer body is clipped, flagged, and
-/// that change cannot be reverted.
-const activityBodyMax = 20000;
+/// Longest old or new value kept in an entry. A longer one is clipped,
+/// flagged, and that change cannot be reverted ("too long to revert").
+const activityValueMax = 1000;
 
 /// Entry actions. `change` carries [ActivityEntry.changes]; the rest carry a
 /// [ActivityEntry.detail] or nothing.
@@ -125,10 +131,19 @@ class ActivityEntry {
   String get namedSentence => activitySentence(this, named: true);
 
   /// Revert can restore this entry: a field change that is not clipped.
-  bool get revertable =>
-      (action == 'change' || action == 'revert') &&
-      changes.isNotEmpty &&
-      !changes.any((c) => c.clipped);
+  bool get revertable => notRevertableReason == null && changes.isNotEmpty;
+
+  /// Why Revert is not offered, or null when it is.
+  String? get notRevertableReason {
+    if (action != 'change' && action != 'revert') {
+      return switch (action) {
+        'create' => 'a new item cannot be reverted',
+        _ => 'only field changes can be reverted',
+      };
+    }
+    if (changes.any((c) => c.clipped)) return 'too long to revert here';
+    return null;
+  }
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -167,24 +182,6 @@ class ActivityEntry {
       );
 }
 
-/// Where entries live. Implementations: [MemoryActivityStore], the JSONL
-/// history file (`HistoryActivityStore`), the app's local storage.
-abstract class ActivityStore {
-  /// Stores [e] (newest last).
-  Future<void> add(ActivityEntry e);
-
-  /// Newest first. [uid] matches the entry's item or any of its bulk uids;
-  /// [uids] matches any of those (a project's feed); [actor] is exact.
-  Future<List<ActivityEntry>> read({
-    String? uid,
-    Set<String>? uids,
-    String? actor,
-    int limit = 50,
-  });
-
-  Future<ActivityEntry?> byId(String id);
-}
-
 /// True when [e] is about [uid] or any of [uids].
 bool activityMatches(ActivityEntry e, {String? uid, Set<String>? uids}) {
   if (uid != null && e.uid != uid && !e.uids.contains(uid)) return false;
@@ -194,47 +191,258 @@ bool activityMatches(ActivityEntry e, {String? uid, Set<String>? uids}) {
   return true;
 }
 
-/// Keeps entries in memory (tests, short-lived tools).
-class MemoryActivityStore implements ActivityStore {
-  final List<ActivityEntry> entries = [];
+/// Extra property holding the item's activity trail, one line per entry
+/// (oldest first, at most [activityTrailCap]):
+/// `id|time|actor|kind|sentence|payload`, every part escaped (backslash,
+/// bar as `\p`, newline as `\n`, `\r`); the payload is JSON with the action,
+/// title, item kind, the changes (field, old, new) and detail. It travels
+/// with the item through every save and sync, like any other field.
+const activityProperty = 'X-DAVDART-ACTIVITY';
 
-  @override
-  Future<void> add(ActivityEntry e) async => entries.add(e);
+/// Entries kept per item; the oldest are dropped.
+const activityTrailCap = 20;
 
-  @override
-  Future<List<ActivityEntry>> read({
-    String? uid,
-    Set<String>? uids,
-    String? actor,
-    int limit = 50,
-  }) async =>
-      [
-        for (final e in entries.reversed)
-          if ((actor == null || e.actor == actor) &&
-              activityMatches(e, uid: uid, uids: uids))
-            e,
-      ].take(limit).toList();
+String _esc(String s) => s
+    .replaceAll(r'\', r'\\')
+    .replaceAll('|', r'\p')
+    .replaceAll('\n', r'\n')
+    .replaceAll('\r', r'\r');
 
-  @override
-  Future<ActivityEntry?> byId(String id) async {
-    for (final e in entries) {
-      if (e.id == id) return e;
+String _unesc(String s) => s.replaceAllMapped(
+      RegExp(r'\\(.)'),
+      (m) => switch (m[1]) {
+        'p' => '|',
+        'n' => '\n',
+        'r' => '\r',
+        final c => c!,
+      },
+    );
+
+/// The raw line for [e].
+String activityLine(ActivityEntry e) {
+  var sentence = e.sentence;
+  if (sentence.length > 300) sentence = '${sentence.substring(0, 300)}...';
+  final payload = jsonEncode({
+    'a': e.action,
+    'k': e.itemKind,
+    't': e.title.length > 200 ? e.title.substring(0, 200) : e.title,
+    if (e.changes.isNotEmpty) 'c': [for (final c in e.changes) c.toJson()],
+    if (e.detail != null) 'd': e.detail,
+    if (e.revertOf != null) 'r': e.revertOf,
+  });
+  return '$activityProperty:${[
+    e.id,
+    e.time.toUtc().toIso8601String(),
+    e.actor,
+    e.actorKind,
+    sentence,
+    payload,
+  ].map(_esc).join('|')}';
+}
+
+/// Splits on unescaped bars.
+List<String> _parts(String v) {
+  final out = <String>[];
+  var cur = StringBuffer();
+  for (var i = 0; i < v.length; i++) {
+    final c = v[i];
+    if (c == r'\' && i + 1 < v.length) {
+      cur.write(c);
+      cur.write(v[++i]);
+    } else if (c == '|') {
+      out.add(cur.toString());
+      cur = StringBuffer();
+    } else {
+      cur.write(c);
     }
+  }
+  out.add(cur.toString());
+  return out;
+}
+
+bool _isActivity(String l) => l.toUpperCase().startsWith('$activityProperty:');
+
+ActivityEntry? _parseLine(String line, String uid) {
+  if (!_isActivity(line)) return null;
+  try {
+    final p =
+        _parts(line.substring(line.indexOf(':') + 1)).map(_unesc).toList();
+    if (p.length < 6) return null;
+    final j = jsonDecode(p[5]) as Map<String, dynamic>;
+    return ActivityEntry(
+      id: p[0],
+      time: DateTime.parse(p[1]),
+      actor: p[2],
+      actorKind: p[3],
+      uid: uid,
+      itemKind: (j['k'] as String?) ?? 'note',
+      title: (j['t'] as String?) ?? '',
+      action: j['a'] as String,
+      changes: [
+        for (final c in (j['c'] as List?) ?? const [])
+          ActivityChange.fromJson(c as Map<String, dynamic>),
+      ],
+      detail: j['d'] as String?,
+      revertOf: j['r'] as String?,
+    );
+  } catch (_) {
     return null;
   }
+}
+
+/// The entries in [lines] (an item's extra lines), oldest first, as entries
+/// of the item [uid]. Unreadable lines are skipped.
+List<ActivityEntry> activityOf(List<String> lines, String uid) {
+  final out = <ActivityEntry>[];
+  for (final l in lines) {
+    final e = _parseLine(l, uid);
+    if (e != null) out.add(e);
+  }
+  return out;
+}
+
+/// Puts [entries] (any order, duplicates by id dropped) into [lines] as the
+/// item's trail: the newest [activityTrailCap], oldest first.
+void setActivityTrail(List<String> lines, Iterable<ActivityEntry> entries) {
+  final byId = <String, ActivityEntry>{};
+  for (final e in entries) {
+    byId.putIfAbsent(e.id, () => e);
+  }
+  final all = byId.values.toList()
+    ..sort((a, b) {
+      final c = a.time.compareTo(b.time);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+  final keep = all.length > activityTrailCap
+      ? all.sublist(all.length - activityTrailCap)
+      : all;
+  lines.removeWhere(_isActivity);
+  for (final e in keep) {
+    lines.add(activityLine(e));
+  }
+}
+
+/// Appends [e] to the trail in [lines].
+void addActivityEntry(List<String> lines, ActivityEntry e) =>
+    setActivityTrail(lines, [...activityOf(lines, e.uid), e]);
+
+/// Sets the trail of [merged] to the union by id of the trails of [local]
+/// and [remote], capped (two devices that each added entries).
+void mergeActivityLines(
+  List<String> merged,
+  List<String> local,
+  List<String> remote,
+) {
+  final l = activityOf(local, ''), r = activityOf(remote, '');
+  if (l.isEmpty && r.isEmpty) return;
+  setActivityTrail(merged, [...l, ...r]);
+}
+
+/// Turns one save of an item into a trail entry on the item itself, in the
+/// same save. [actor] names who is writing; [revertOf] marks a revert.
+class ActivityStamper {
+  ActivityStamper({
+    required this.actor,
+    this.kind = 'human',
+    this.revertOf,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final String Function() actor;
+  final String kind;
+  final String? Function()? revertOf;
+  final DateTime Function() _now;
+
+  static int _seq = 0;
+  static final _rand = Random();
+
+  static String newId(DateTime t) =>
+      '${t.toUtc().microsecondsSinceEpoch.toRadixString(36)}'
+      '${(_seq++).toRadixString(36)}'
+      '${_rand.nextInt(1 << 20).toRadixString(36)}';
+
+  /// Adds the entry for the change from [before] (null: a new item) to
+  /// [after] (a Note, Task or Event) to [afterLines] (after's extra lines).
+  /// Returns it, or null when nothing recordable changed.
+  ActivityEntry? stamp(
+    Object? before,
+    Object after,
+    List<String> afterLines, {
+    String? Function(String uid)? labelOf,
+  }) {
+    final a = activityItemData(after);
+    final t = _now().toUtc();
+    final rev = revertOf?.call();
+    ActivityEntry make(String action, [List<ActivityChange> ch = const []]) =>
+        ActivityEntry(
+          id: newId(t),
+          time: t,
+          actor: actor(),
+          actorKind: kind,
+          uid: a.uid,
+          itemKind: activityKindName(a),
+          title: a.title,
+          action: action,
+          changes: ch,
+          revertOf: rev,
+        );
+    final ActivityEntry e;
+    if (before == null) {
+      e = make('create');
+    } else {
+      final ch = activityChanges(activityItemData(before), a, labelOf: labelOf);
+      if (ch.isEmpty) return null;
+      e = make(rev == null ? 'change' : 'revert', ch);
+    }
+    addActivityEntry(afterLines, e);
+    return e;
+  }
+}
+
+/// Every entry of [items] (Notes, Tasks, Events), newest first, optionally
+/// only the items [uids], by [actor], at most [limit].
+List<ActivityEntry> activityFeed(
+  Iterable<Object> items, {
+  Set<String>? uids,
+  String? actor,
+  int limit = 50,
+}) {
+  final out = <ActivityEntry>[];
+  for (final o in items) {
+    final d = activityItemData(o);
+    if (uids != null && !uids.contains(d.uid)) continue;
+    final lines = switch (o) {
+      Note n => n.extraLines,
+      Task t => t.extraLines,
+      Event e => e.extraLines,
+      _ => const <String>[],
+    };
+    for (final e in activityOf(lines, d.uid)) {
+      if (actor == null || e.actor == actor) out.add(e);
+    }
+  }
+  out.sort((a, b) {
+    final c = b.time.compareTo(a.time);
+    return c != 0 ? c : b.id.compareTo(a.id);
+  });
+  return out.take(limit).toList();
 }
 
 /// `20261203` -> `2026-12-03`; `20261203T093000Z` -> `2026-12-03 09:30Z`;
 /// anything else as is.
 String activityValue(String field, String v) {
   if (field == 'due' || field == 'start' || field == 'end') {
+    final semi = v.indexOf(';');
+    final tz = semi < 0
+        ? ''
+        : ' ${v.substring(semi).replaceFirst(RegExp(r'^;TZID=', caseSensitive: false), '')}';
     final m = RegExp(r'^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z?))?$')
-        .firstMatch(v);
+        .firstMatch(semi < 0 ? v : v.substring(0, semi));
     if (m != null) {
       final d = '${m.group(1)}-${m.group(2)}-${m.group(3)}';
       return m.group(4) == null
           ? d
-          : '$d ${m.group(4)}:${m.group(5)}${m.group(6)}';
+          : '$d ${m.group(4)}:${m.group(5)}${m.group(6)}$tz';
     }
   }
   if (field == 'tags') return v.split(',').join(', ');
@@ -333,7 +541,7 @@ String? activityFieldValue(ItemData d, String field) {
     case 'status':
       return d.status;
     case 'due':
-      return d.due;
+      return d.due == null ? null : '${d.due}${d.dueParams ?? ''}';
     case 'priority':
       return d.priority?.toString();
     case 'tags':
@@ -346,9 +554,9 @@ String? activityFieldValue(ItemData d, String field) {
       final l = d.location;
       return l == null || l.isEmpty ? null : l;
     case 'start':
-      return d.start;
+      return d.start == null ? null : '${d.start}${d.startParams ?? ''}';
     case 'end':
-      return d.end;
+      return d.end == null ? null : '${d.end}${d.endParams ?? ''}';
   }
   return null;
 }
@@ -367,15 +575,13 @@ List<ActivityChange> activityChanges(
     if (o == n) continue;
     var clipped = false;
     var ov = o, nv = n;
-    if (f == 'body') {
-      if ((o?.length ?? 0) > activityBodyMax) {
-        clipped = true;
-        ov = o!.substring(0, activityBodyMax);
-      }
-      if ((n?.length ?? 0) > activityBodyMax) {
-        clipped = true;
-        nv = n!.substring(0, activityBodyMax);
-      }
+    if ((o?.length ?? 0) > activityValueMax) {
+      clipped = true;
+      ov = o!.substring(0, activityValueMax);
+    }
+    if ((n?.length ?? 0) > activityValueMax) {
+      clipped = true;
+      nv = n!.substring(0, activityValueMax);
     }
     out.add(
       ActivityChange(

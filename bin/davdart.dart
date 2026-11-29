@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart/io.dart';
-import 'package:davdart/mcp_history.dart';
 import 'package:http/http.dart' as http;
 
 /// Thin command-line front-end over [ItemService] and [CollectionService].
@@ -40,7 +39,7 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   inbox close UID | open UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
   history [ID] [--limit N] [--actor NAME]   (activity log: who changed what, one sentence each, newest first; with ID
-                                              only that item; entries are local to this machine's history file)
+                                              only that item; entries are the trails the items carry: shared by every client)
   revert ENTRY [--force]                    (restore the previous value of what that entry changed; answers
                                               "changed since" when the item moved on, --force overrides;
                                               deleted items, comments and bulk entries are not revertable)
@@ -286,26 +285,10 @@ Future<int> runCli(
   }
   final client = CalDavClient(
       collection: target, username: user, password: pass, client: httpClient);
-  // Activity log: the JSONL history file (config `history`, DAVDART_HISTORY,
-  // else ~/.local/share/davdart/history.jsonl), local to this machine.
-  final home = environ['HOME'];
-  final histPath = p.opt('history-file') ??
-      cfg['history'] ??
-      environ['DAVDART_HISTORY'] ??
-      (home == null || home.isEmpty
-          ? null
-          : '$home/.local/share/davdart/history.jsonl');
   final actorName =
       cleanName(p.opt('as') ?? cfg['actor'] ?? environ['DAVDART_ACTOR']);
   final svc = ItemService(
     client,
-    activity: histPath == null
-        ? null
-        : HistoryActivityStore(
-            HistoryLog(histPath),
-            collection:
-                target.path.endsWith('/') ? target.path : '${target.path}/',
-          ),
     actor: actorName,
     actorKind: p.flag('agent') ? 'agent' : 'human',
   );
@@ -671,11 +654,9 @@ class _Ctx {
   Future<void> run(String cmd, List<String> rest) async {
     switch (cmd) {
       case 'history':
-        final log = svc.activity;
-        if (log == null) throw UsageError('no history file (DAVDART_HISTORY)');
         String? uid;
         if (rest.isNotEmpty) uid = (await resolve(rest[0], kind: kind)).uid;
-        final es = await log.read(
+        final es = await svc.history(
             uid: uid,
             actor: p.opt('actor'),
             limit: _int(p.opt('limit'), 20, 'limit'));

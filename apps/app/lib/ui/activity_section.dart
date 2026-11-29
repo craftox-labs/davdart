@@ -86,7 +86,7 @@ class ActivityRow extends StatelessWidget {
   final bool named;
 
   Future<void> _revert(BuildContext context) async {
-    final r = await state.revertActivity(entry.id);
+    final r = await state.revertActivity(entry);
     if (r == null || !context.mounted || r.reverted || !r.hasConflict) return;
     await showAppDialog(
       context,
@@ -101,7 +101,7 @@ class ActivityRow extends StatelessWidget {
           'Revert anyway',
           onPress: (ctx) {
             Navigator.of(ctx).pop();
-            state.revertActivity(entry.id, force: true);
+            state.revertActivity(entry, force: true);
           },
         ),
       ],
@@ -113,7 +113,11 @@ class ActivityRow extends StatelessWidget {
     final t = tokensOf(context);
     final agent = entry.actorKind == 'agent';
     final can = entry.revertable && state.editable;
-    return Row(
+    // Why there is no Revert button (also the row's tooltip).
+    final why =
+        entry.notRevertableReason ??
+        (state.editable ? null : 'this space is read-only');
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -139,6 +143,14 @@ class ActivityRow extends StatelessWidget {
                 key: Key('activity-time-${entry.id}'),
                 style: t.type.microStyle.copyWith(color: t.muted),
               ),
+              if (!can &&
+                  (entry.action == 'change' || entry.action == 'revert') &&
+                  why != null)
+                Text(
+                  why,
+                  key: Key('activity-why-${entry.id}'),
+                  style: t.type.microStyle.copyWith(color: t.muted),
+                ),
             ],
           ),
         ),
@@ -156,5 +168,7 @@ class ActivityRow extends StatelessWidget {
           ),
       ],
     );
+    if (can || why == null) return row;
+    return FTooltip(tipBuilder: (_, _) => Text('No Revert: $why'), child: row);
   }
 }

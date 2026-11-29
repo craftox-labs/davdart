@@ -82,7 +82,7 @@ McpServer buildMcpServer({
   HistoryLog? history,
   String? defaultWriter,
 }) {
-  items = _withLog(items, history, defaultWriter);
+  items = _asAgent(items, defaultWriter);
   if (groups.contains(ToolGroup.admin) && (backupDir ?? '').isEmpty) {
     throw ArgumentError(
       'the admin group needs a backup directory '
@@ -199,7 +199,7 @@ McpServer buildMcpServer({
     if (path == configuredPath) return items;
     return byPath.putIfAbsent(
       path,
-      () => _withLog(
+      () => _asAgent(
         ItemService(
           CalDavClient(
             collection: hit!.href,
@@ -208,7 +208,6 @@ McpServer buildMcpServer({
             client: svc.httpClient,
           ),
         ),
-        history,
         defaultWriter,
       ),
     );
@@ -416,7 +415,7 @@ McpServer buildMcpServer({
           .toJson(),
     );
     final log = history;
-    if (log != null) {
+    {
       tool(
         'history',
         'Recent writes made through this server, newest first: time, tool, '
@@ -424,8 +423,10 @@ McpServer buildMcpServer({
             'item id (uid, href or exact title). The BEFORE snapshots (ICS '
             'of the item as it was) are left out unless include_bodies. '
             'Writer names are self-declared. With activity_only (or actor) '
-            'it returns the activity log instead: one sentence per change '
-            'with actor, old and new values and the entry id revert takes.'
+            'it returns the activity trail the items themselves carry (last 20 '
+            'changes per item, written by the app, CLI and this server): one '
+            'sentence per change with actor, old and new values and the '
+            'entry id revert takes. Without a history file this is the only view.'
             '$_collNote',
         {
           'collection': collS,
@@ -456,15 +457,16 @@ McpServer buildMcpServer({
             coll = _slash((await svcFor(a)).client.collection.path);
           }
           final onlyActivity = (a.boolean('activity_only') ?? false) ||
-              a.string('actor') != null;
+              a.string('actor') != null ||
+              log == null;
           if (onlyActivity) {
-            final store = HistoryActivityStore(log, collection: coll);
+            final svc = await svcFor(a);
             String? uid;
             final id = a.string('id');
             if (id != null && id.trim().isNotEmpty) {
-              uid = (await (await svcFor(a)).get(id)).uid;
+              uid = (await svc.get(id)).uid;
             }
-            final es = await store.read(
+            final es = await svc.history(
               uid: uid,
               actor: a.string('actor'),
               limit: a.integer('limit') ?? 20,
@@ -599,7 +601,7 @@ McpServer buildMcpServer({
         );
       },
     );
-    if (history != null) {
+    {
       tool(
         'revert',
         'Undo one activity entry (an id from the history tool with '
@@ -607,8 +609,8 @@ McpServer buildMcpServer({
             'changed. If the item has changed since (a field no longer has '
             'the value the entry set) nothing is written and the answer says '
             '"changed since"; call again with force true to override. Not '
-            'covered: deleted items, comments, bulk entries, bodies over '
-            '$activityBodyMax characters.$_collNote',
+            'covered: deleted items, comments, values over '
+            '$activityValueMax characters.$_collNote',
         {
           'collection': collS,
           'id': JsonSchema.string(description: 'Activity entry id'),
@@ -1318,18 +1320,10 @@ class _A {
   );
 }
 
-/// [svc] recording its activity in [history] (when given and not already
-/// recording): actor `defaultWriter` (else `agent`), kind agent.
-ItemService _withLog(ItemService svc, HistoryLog? history, String? writer) =>
-    history == null || svc.activity != null
-        ? svc
-        : svc.withActivity(
-            HistoryActivityStore(
-              history,
-              collection: _slash(svc.client.collection.path),
-            ),
-            actor: cleanWriter(writer) ?? 'agent',
-          );
+/// [svc] writing as an agent named [writer] (else `agent`) in the item
+/// activity trails.
+ItemService _asAgent(ItemService svc, String? writer) =>
+    svc.withActor(cleanWriter(writer) ?? 'agent', 'agent');
 
 /// Serves [serverFactory] over Streamable HTTP at `/mcp`, with a bearer token
 /// required on every request. Returns the running server; its `boundPort`
