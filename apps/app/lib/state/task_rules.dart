@@ -57,3 +57,25 @@ int compareTasks(Task a, Task b, DateTime now) {
   if (p != 0) return p;
   return a.summary.toLowerCase().compareTo(b.summary.toLowerCase());
 }
+
+/// [existing] moved to [day], keeping its time of day (an all-day one stays
+/// all-day).
+ICalDate dueOnDay(DateTime day, ICalDate existing) {
+  final d = ICalDate.date(day.year, day.month, day.day);
+  if (existing.allDay) return d;
+  final l = existing.localWall;
+  if (l == null) return d;
+  return ICalDate.fromLocalWall(
+    DateTime.utc(day.year, day.month, day.day, l.hour, l.minute, l.second),
+    existing,
+  );
+}
+
+/// The due date a start of [start] calls for: [due] itself unless the start
+/// falls after it, then the due moves to the start's day.
+ICalDate? dueAfterStart(ICalDate? due, ICalDate? start) {
+  if (due == null || start == null) return due;
+  final s = start.localDay, d = due.localDay;
+  if (s == null || d == null || !s.isAfter(d)) return due;
+  return dueOnDay(s, due);
+}

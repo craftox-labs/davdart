@@ -1521,7 +1521,7 @@ class AppState extends ChangeNotifier {
   int get inboxCount => inboxOpen.length;
 
   /// Whether the Space can take inbox writes.
-  bool get inboxEditable => source is EditableNoteSource;
+  bool get inboxEditable => source is EditableNoteSource && supportsNotes;
 
   /// Captures [title] as an item for [inboxActor] (reason captured).
   Future<void> captureInbox(String title, {String body = ''}) async {
@@ -3824,14 +3824,31 @@ class AppState extends ChangeNotifier {
     final t = _taskById(uid);
     if (t == null) return false;
     final before = t.dtstart;
+    final dueBefore = t.due;
     final title = t.summary;
-    final ok = await updateTask(uid, setStart: true, start: start);
+    // A start after the due date carries the due date along, as an event's
+    // end follows its start.
+    final dueNow = dueAfterStart(dueBefore, start);
+    final moveDue = dueNow != dueBefore;
+    final ok = await updateTask(
+      uid,
+      setStart: true,
+      start: start,
+      setDue: moveDue,
+      due: moveDue ? dueNow : null,
+    );
     if (ok && before != start) {
       _postUndo(
         start == null
             ? 'Start date of "$title" cleared'
             : 'Start date of "$title" changed',
-        () => _restoreItem(uid, setStart: true, start: before),
+        () => _restoreItem(
+          uid,
+          setStart: true,
+          start: before,
+          setDue: moveDue,
+          due: dueBefore,
+        ),
       );
     }
     return ok;

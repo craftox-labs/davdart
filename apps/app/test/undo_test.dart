@@ -277,6 +277,25 @@ void main() {
     expect(s.taskById('t')!.dtstart, isNull);
   });
 
+  testWidgets('a start after the due date moves the due date; Undo restores', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t', summary: 'Fix it', days: 1)],
+    );
+    final due = s.taskById('t')!.due;
+    expect(await s.setTaskStart('t', dueIn(5)), isTrue);
+    expect(s.taskById('t')!.due!.localDay, dueIn(5).localDay);
+    // An earlier start leaves the due date alone.
+    expect(await s.setTaskStart('t', dueIn(2)), isTrue);
+    expect(s.taskById('t')!.due!.localDay, dueIn(5).localDay);
+    await s.undoBoard(s.pendingUndo!);
+    await t.pumpAndSettle();
+    expect(s.taskById('t')!.due!.localDay, dueIn(5).localDay);
+    expect(due, isNotNull);
+  });
+
   testWidgets('labels and the parent pick toast, Undo restores them', (
     t,
   ) async {

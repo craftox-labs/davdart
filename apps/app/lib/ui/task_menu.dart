@@ -418,7 +418,13 @@ Future<void> showNewTaskDialog(
                     ),
                   ),
                   pickDate(Props.due, dueDay, (d) => dueDay = d),
-                  pickDate(Props.start, startDay, (d) => startDay = d),
+                  pickDate(Props.start, startDay, (d) {
+                    startDay = d;
+                    // A start after the due date carries the due date along.
+                    if (d != null && dueDay != null && d.isAfter(dueDay!)) {
+                      dueDay = d;
+                    }
+                  }),
                   DraftPropertyRow(
                     def: Props.labels,
                     text: tags.isEmpty ? null : tags.join(', '),
