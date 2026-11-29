@@ -50,9 +50,33 @@ class ParentPropertyPicker extends StatefulWidget {
 class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
   final _search = TextEditingController();
   var _query = '';
-  // The tree is walked once per open picker, on the first search, not on each
-  // keystroke; the picker is short-lived so the snapshot cannot go stale.
+  // The tree is walked on the first search and again only when the state's
+  // project index (rebuilt after every change) is a new one, not per keystroke.
   List<ParentTarget>? _targets;
+  Object? _targetsFor;
+
+  /// The search matches: names starting with [q] first, then names with a
+  /// word starting with it, then the rest, each in tree order.
+  List<ParentTarget> _match(String q) {
+    final index = widget.state.projectIndex;
+    if (_targets == null || !identical(_targetsFor, index)) {
+      _targets = parentTargets(widget.state, forUid: widget.uid);
+      _targetsFor = index;
+    }
+    final rank = <int, List<ParentTarget>>{0: [], 1: [], 2: []};
+    for (final p in _targets!) {
+      if (p.uid == null || p.kind == ParentKind.top) continue;
+      final l = p.label.toLowerCase();
+      if (!l.contains(q)) continue;
+      final r = l.startsWith(q)
+          ? 0
+          : l.contains(RegExp('[\\s\\-_/]${RegExp.escape(q)}'))
+          ? 1
+          : 2;
+      rank[r]!.add(p);
+    }
+    return [...rank[0]!, ...rank[1]!, ...rank[2]!];
+  }
 
   @override
   void dispose() {
@@ -72,18 +96,8 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
     final projects = state.projectsByRecent;
     // Only a search shows the folders and sub-tasks: the projects are the
     // everyday answer, the tree is the exception.
-    final others = q.isEmpty
-        ? const <ParentTarget>[]
-        : [
-            for (final p in _targets ??= parentTargets(
-              state,
-              forUid: widget.uid,
-            ))
-              if (p.uid != null &&
-                  p.kind != ParentKind.top &&
-                  p.label.toLowerCase().contains(q))
-                p,
-          ].take(parentPickerMaxMatches).toList();
+    final matches = q.isEmpty ? const <ParentTarget>[] : _match(q);
+    final others = matches.take(parentPickerMaxMatches).toList();
     final folderOf = {
       for (final p in projects)
         p.uid: p.parentUid == null
@@ -166,8 +180,23 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
               child: ListView.builder(
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
-                itemCount: rows.length,
+                itemCount:
+                    rows.length + (matches.length > others.length ? 1 : 0),
                 itemBuilder: (context, i) {
+                  if (i == rows.length) {
+                    return Padding(
+                      key: Key('property-parent-${widget.id}-more'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: t.property.pickerRowPadding,
+                        vertical: t.space.xs,
+                      ),
+                      child: Text(
+                        'Showing ${others.length} of ${matches.length}, '
+                        'keep typing to narrow',
+                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      ),
+                    );
+                  }
                   final r = rows[i];
                   return PickerRow(
                     key: Key('property-parent-${widget.id}-${r.key}'),
