@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/task_rules.dart';
@@ -280,6 +281,8 @@ class _OverviewTab extends StatelessWidget {
               ],
               if (state.scopeUid case final id?)
                 CommentsSection(state: state, uid: id),
+              if (state.scopeUid case final id?)
+                ActivitySection(state: state, uid: id, project: true),
             ],
           );
         },

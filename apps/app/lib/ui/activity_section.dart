@@ -1,0 +1,160 @@
+import 'package:davdart/davdart.dart';
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import '../state/app_state.dart';
+import 'collapsible_section.dart';
+import 'comments_section.dart' show relativeTime;
+import 'empty_state.dart';
+import 'parts.dart';
+import 'theme.dart';
+
+/// The Activity section at the bottom of a task, note, event or project
+/// page: who changed what, newest first, folded by default. Each row has the
+/// actor (with a human or agent mark), the sentence, the relative time and,
+/// for a field change, Revert. A revert of a field that has changed since
+/// asks first ("changed since") and only then overrides.
+///
+/// With [project] the feed covers the item and everything under it and the
+/// sentences name the item; otherwise it is the item's own feed ("this").
+class ActivitySection extends StatelessWidget {
+  const ActivitySection({
+    super.key,
+    required this.state,
+    required this.uid,
+    this.project = false,
+  });
+  final AppState state;
+  final String uid;
+  final bool project;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final entries = project
+            ? state.activityUnder(uid)
+            : state.activityFor(uid);
+        final now = DateTime.now();
+        return CollapsibleSection(
+          key: Key('activity-$uid'),
+          id: 'activity-$uid',
+          title: 'Activity',
+          initiallyCollapsed: true,
+          count: entries.isEmpty ? null : entries.length,
+          child: entries.isEmpty
+              ? EmptyState(
+                  'No changes recorded on this device yet.',
+                  key: Key('activity-empty-$uid'),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final e in entries)
+                      Padding(
+                        padding: EdgeInsets.only(top: t.space.md),
+                        child: ActivityRow(
+                          key: Key('activity-row-${e.id}'),
+                          state: state,
+                          entry: e,
+                          now: now,
+                          named: project,
+                        ),
+                      ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// One activity entry.
+class ActivityRow extends StatelessWidget {
+  const ActivityRow({
+    super.key,
+    required this.state,
+    required this.entry,
+    required this.now,
+    this.named = false,
+  });
+  final AppState state;
+  final ActivityEntry entry;
+  final DateTime now;
+  final bool named;
+
+  Future<void> _revert(BuildContext context) async {
+    final r = await state.revertActivity(entry.id);
+    if (r == null || !context.mounted || r.reverted || !r.hasConflict) return;
+    await showAppDialog(
+      context,
+      title: 'Changed since',
+      content: Text(
+        '${r.conflictText}. Revert anyway and put back the earlier value?',
+        key: const Key('activity-conflict-text'),
+      ),
+      actions: [
+        const CancelButton(),
+        ActionButton(
+          'Revert anyway',
+          onPress: (ctx) {
+            Navigator.of(ctx).pop();
+            state.revertActivity(entry.id, force: true);
+          },
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final agent = entry.actorKind == 'agent';
+    final can = entry.revertable && state.editable;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: t.space.xs, right: t.space.sm),
+          child: Icon(
+            agent ? FLucideIcons.bot : FLucideIcons.user,
+            key: Key('activity-mark-${entry.id}'),
+            size: t.icons.sm,
+            color: t.muted,
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                named ? entry.namedSentence : entry.sentence,
+                key: Key('activity-sentence-${entry.id}'),
+                style: t.type.bodyStyle,
+              ),
+              Text(
+                relativeTime(entry.time.toLocal(), now),
+                key: Key('activity-time-${entry.id}'),
+                style: t.type.microStyle.copyWith(color: t.muted),
+              ),
+            ],
+          ),
+        ),
+        if (can)
+          touchBox(
+            context,
+            FButton(
+              key: Key('activity-revert-${entry.id}'),
+              variant: FButtonVariant.outline,
+              size: FButtonSizeVariant.sm,
+              mainAxisSize: MainAxisSize.min,
+              onPress: () => _revert(context),
+              child: const Text('Revert'),
+            ),
+          ),
+      ],
+    );
+  }
+}

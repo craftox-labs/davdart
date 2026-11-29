@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'chips.dart';
@@ -355,6 +356,11 @@ class DetailView extends StatelessWidget {
                         Padding(
                           padding: EdgeInsets.only(top: t.space.xxl),
                           child: CommentsSection(state: state, uid: uid),
+                        ),
+                      if (draft == null && !folder)
+                        Padding(
+                          padding: EdgeInsets.only(top: t.space.xl),
+                          child: ActivitySection(state: state, uid: uid),
                         ),
                       FutureBuilder<List<Revision>>(
                         key: ValueKey('rev-${note.uid}-${note.lastModified}'),
