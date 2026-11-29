@@ -11,7 +11,7 @@
 - Shift-click a row or card enters selection mode; while picking any click toggles. Ctrl/Cmd-click keeps its meaning (open in the other pane), a deliberate deviation from "Shift/Cmd-click".
 - `v` picks the row under the cursor. `x` toggles the cursor row only while picking (otherwise it still completes the task). `Esc` clears (before hiding the cursor).
 - Palette: "Select all in view", "Clear selection", "Select the item under the cursor". Context menus have "Select".
-- Phone: long press on a row or card picks it (replaces the long-press menu sheet on those rows; the menu stays on right-click and the card's overflow button).
+- Phone: long press on a task row or board card picks it (replaces the long-press menu sheet on those; the menu stays on right-click and the card overflow button). Note tree rows keep the sheet.
 
 ## Tests
 test/bulk_state_test.dart (state, undo, each action), test/bulk_ui_test.dart (bar, keys, board, phone). Widget tests use the zeroed motion config.

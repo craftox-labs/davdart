@@ -395,12 +395,17 @@ class NoteContextMenu extends StatelessWidget {
     this.onOpen,
     this.hit,
     this.touchMenu = true,
+    this.pickable = false,
   });
   final AppState state;
   final String uid;
   final Widget child;
   final NoteSurface surface;
   final List<NoteMenuItem> items;
+
+  /// A row of a view that supports selection: on a phone a long press picks
+  /// it instead of opening the sheet.
+  final bool pickable;
   final VoidCallback? onOpen;
 
   /// See [ExclusiveContextMenu.touchMenu].
@@ -413,7 +418,7 @@ class NoteContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExclusiveContextMenu(
     touchMenu: touchMenu,
-    onTouchSelect: surface == NoteSurface.entry && hit == null
+    onTouchSelect: pickable && surface == NoteSurface.entry && hit == null
         ? state.touchSelect(uid)
         : null,
     menuBuilder: (ctx, controller, _) => _groups(context, ctx, controller),

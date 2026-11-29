@@ -446,6 +446,7 @@ class _Card extends StatelessWidget {
     final menu = task != null
         ? TaskContextMenu(state: state, uid: task.uid, child: draggable)
         : NoteContextMenu(
+            pickable: true,
             state: state,
             uid: item.uid,
             items: [
