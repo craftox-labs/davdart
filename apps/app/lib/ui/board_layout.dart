@@ -145,16 +145,15 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
     final embedded = widget.embedded;
     final openMap = widget.openMap;
     final idOf = widget.idOf;
-    Widget rowsOf(String column, List<T> items, bool compact) => MotionRows(
-      rows: [
-        for (final i in items)
-          MotionRow(
-            '$column/${idOf(i)}',
-            ValueKey('ins-$column-${idOf(i)}'),
-            widget.itemBuilder(column, i, compact),
-          ),
-      ],
-    );
+    List<Widget> rowsOf(String column, List<T> items, bool compact) =>
+        motionRowList([
+          for (final i in items)
+            MotionRow(
+              '$column/${idOf(i)}',
+              ValueKey('ins-$column-${idOf(i)}'),
+              widget.itemBuilder(column, i, compact),
+            ),
+        ]);
     final dot = widget.dot;
     // Empty Backlog stays hidden by the callers; done is capped here. A done
     // column back at the cap or under it forgets "Show all".
@@ -209,7 +208,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
               padding: EdgeInsets.only(bottom: fabInset(context)),
               scrollCacheExtent: navCacheExtent,
               children: [
-                rowsOf(name, items, false),
+                ...rowsOf(name, items, false),
                 _more(name, totals[name] ?? 0),
               ],
             ),
@@ -244,7 +243,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    rowsOf(name, items, true),
+                    ...rowsOf(name, items, true),
                     _more(name, totals[name] ?? 0),
                   ],
                 ),

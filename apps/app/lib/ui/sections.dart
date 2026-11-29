@@ -308,6 +308,22 @@ class SpacesSection extends _Section {
   }
 }
 
+final _foldPrev = Expando<Map<bool, Set<String>>>('notes-folds');
+
+/// The rows of a folder's subtree: [eager] when it is open (built with the
+/// panel), else [lazy] built only if a fold animation needs it.
+class _FoldColumn extends StatelessWidget {
+  const _FoldColumn({this.eager, required this.lazy});
+  final List<Widget>? eager;
+  final List<Widget> Function() lazy;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: eager ?? lazy(),
+  );
+}
+
 /// Notes: the Space name, then the current scope's notes as a list (the
 /// default), with folders named as group labels, or as the folder tree. A
 /// List | Tree toggle appears when the scope has sub-folders; the choice is
@@ -374,9 +390,35 @@ class NotesSection extends _Section {
     );
 
     if (view == NotesView.tree) {
-      // Rows of [nodes] and (folded in a FadeSize) of their subtrees. [live] is
-      // false inside a collapsed folder: those rows are built so a fold can
-      // animate, but are not in the keyboard list.
+      // Folders that opened or shut since the last build: a bulk change (all
+      // of them) folds without animation.
+      final prevFolds = (_foldPrev[state] ??= {})[scoped];
+      final nowFolds = {...state.collapsed};
+      final changed = prevFolds == null
+          ? 0
+          : prevFolds.difference(nowFolds).length +
+                nowFolds.difference(prevFolds).length;
+      _foldPrev[state]![scoped] = nowFolds;
+      final foldAnimate = changed <= Motion.maxFolds;
+
+      /// Rows [nodes] show now (open folders count their children), stopping
+      /// once past [limit].
+      int visibleRows(List<NoteNode> nodes, int limit) {
+        var c = 0;
+        for (final n in nodes) {
+          c++;
+          if (n.children.isNotEmpty && !state.collapsed.contains(n.note.uid)) {
+            c += visibleRows(n.children, limit - c);
+          }
+          if (c > limit) return c;
+        }
+        return c;
+      }
+
+      // Rows of [nodes] and (folded in a FadeSize, small subtrees only) of
+      // their subtrees. [live] is false inside a collapsed folder: those rows
+      // are built (lazily, only while a fold runs) but are not in the keyboard
+      // list. A big subtree folds without animation and builds only when open.
       List<Widget> walk(List<NoteNode> nodes, int depth, bool live) {
         final out = <Widget>[];
         for (final n in nodes) {
@@ -461,17 +503,24 @@ class NotesSection extends _Section {
             ),
           );
           if (kids) {
-            out.add(
-              FadeSize(
-                key: ValueKey('fold-$uid'),
-                visible: open,
-                appear: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: walk(n.children, depth + 1, live && open),
+            final small =
+                visibleRows(n.children, Motion.maxRows) <= Motion.maxRows;
+            if (!small) {
+              if (open) out.addAll(walk(n.children, depth + 1, live));
+            } else {
+              out.add(
+                FadeSize(
+                  key: ValueKey('fold-$uid'),
+                  visible: open,
+                  appear: false,
+                  animate: foldAnimate,
+                  child: _FoldColumn(
+                    eager: open ? walk(n.children, depth + 1, live) : null,
+                    lazy: () => walk(n.children, depth + 1, false),
+                  ),
                 ),
-              ),
-            );
+              );
+            }
           }
         }
         return out;

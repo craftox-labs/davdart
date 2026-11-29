@@ -524,28 +524,26 @@ class _InboxPanelState extends State<InboxPanel> {
                           'Nothing here',
                           key: Key('inbox-no-match'),
                         ),
-                      MotionRows(
-                        rows: [
-                          for (final i in shown)
-                            MotionRow(
-                              i.uid,
-                              ValueKey('ins-inbox-${i.uid}'),
-                              NavRow(
-                                key: ValueKey('nav-inbox-${i.uid}'),
-                                nav: state.nav,
-                                list: 'inbox',
-                                id: i.uid,
-                                child: InboxEntry(
-                                  state: state,
-                                  item: i,
-                                  now: clock,
-                                  actions: true,
-                                  onOpen: widget.onPick,
-                                ),
+                      ...motionRowList([
+                        for (final i in shown)
+                          MotionRow(
+                            i.uid,
+                            ValueKey('ins-inbox-${i.uid}'),
+                            NavRow(
+                              key: ValueKey('nav-inbox-${i.uid}'),
+                              nav: state.nav,
+                              list: 'inbox',
+                              id: i.uid,
+                              child: InboxEntry(
+                                state: state,
+                                item: i,
+                                now: clock,
+                                actions: true,
+                                onOpen: widget.onPick,
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ]),
                     ],
                   ),
                 ),

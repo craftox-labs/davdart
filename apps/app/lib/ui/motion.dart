@@ -16,6 +16,15 @@ class Motion {
   /// pumpAndSettle is instant and deterministic; a test that measures motion
   /// clears it.
   static bool off = false;
+
+  /// Lists longer than this keep their lazy ListView and no row or fold
+  /// animation (an eager column of that many rows would cost more than the
+  /// motion is worth): see [motionRowList] and the notes tree.
+  static const maxRows = 60;
+
+  /// More folders than this changing at once (collapse or expand all) skip
+  /// the fold animation.
+  static const maxFolds = 8;
 }
 
 /// True when motion is off for [context]: reduced motion or [Motion.off].
@@ -100,6 +109,7 @@ class FadeSize extends StatefulWidget {
     this.appear = true,
     this.axis = Axis.vertical,
     this.onGone,
+    this.animate = true,
   });
 
   final Widget child;
@@ -111,6 +121,9 @@ class FadeSize extends StatefulWidget {
   /// (never when motion is off: nothing animates then).
   final VoidCallback? onGone;
 
+  /// False: a change of [visible] is applied at once (a bulk change).
+  final bool animate;
+
   @override
   State<FadeSize> createState() => _FadeSizeState();
 }
@@ -119,6 +132,10 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
   final GlobalKey _slot = GlobalKey();
   AnimationController? _c;
   bool _init = false;
+
+  /// A run reversed midway uses one curve both ways (the exit curve would
+  /// make the value jump at the turn).
+  bool _turned = false;
 
   @override
   void didChangeDependencies() {
@@ -132,9 +149,38 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
   void didUpdateWidget(FadeSize old) {
     super.didUpdateWidget(old);
     if (widget.visible == old.visible) return;
-    _c?.dispose();
-    _c = null;
-    if (!motionOff(context)) _run(widget.visible);
+    if (!widget.animate || motionOff(context)) {
+      _c?.dispose();
+      _c = null;
+      return;
+    }
+    // A change mid-run resumes from where the animation is, no jump.
+    final c = _c;
+    if (c == null) {
+      _run(widget.visible);
+    } else if (widget.visible) {
+      if (!_turned && c.status == AnimationStatus.reverse) {
+        // Pick the value whose entry-curve output equals what the exit curve
+        // shows now, so the turn does not jump.
+        final m = tokensOf(context).motion;
+        final shown = m.exitCurve.transform(c.value);
+        var lo = 0.0, hi = 1.0;
+        for (var i = 0; i < 14; i++) {
+          final mid = (lo + hi) / 2;
+          if (m.curve.transform(mid) < shown) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        c.value = (lo + hi) / 2;
+      }
+      _turned = true;
+      c.forward();
+    } else {
+      _turned = true;
+      c.reverse();
+    }
   }
 
   void _run(bool show) {
@@ -144,6 +190,7 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
       value: show ? 0 : 1,
     );
     _c = c;
+    _turned = false;
     c.addStatusListener((st) {
       if (st.isCompleted || st.isDismissed) {
         if (identical(_c, c)) {
@@ -181,7 +228,7 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
     final a = CurvedAnimation(
       parent: c,
       curve: m.curve,
-      reverseCurve: m.exitCurve,
+      reverseCurve: _turned ? m.curve : m.exitCurve,
     );
     final leaving = !widget.visible;
     return IgnorePointer(
@@ -383,6 +430,13 @@ class MotionRow {
   final Widget child;
 }
 
+/// The children for a lazy list ([ListView] children, spread in): a
+/// [MotionRows] column up to [Motion.maxRows] rows, and above that plain
+/// [InsertItem]s, so a long list stays lazy and has no removal animation.
+List<Widget> motionRowList(List<MotionRow> rows) => rows.length > Motion.maxRows
+    ? [for (final r in rows) InsertItem(key: r.key, id: r.id, child: r.child)]
+    : [MotionRows(rows: rows)];
+
 /// The rows of a list under an [InsertScope], as a column of [InsertItem]s
 /// that also animates removal: a row the scope reports as really gone stays as
 /// a ghost (its last content, not hit-testable, focusable or announced) while
@@ -391,8 +445,12 @@ class MotionRow {
 /// rows at once. The ghost holds no data: keep key navigation and counts on
 /// the real rows.
 class MotionRows extends StatefulWidget {
-  const MotionRows({super.key, required this.rows});
+  const MotionRows({super.key, required this.rows, this.onIdle});
   final List<MotionRow> rows;
+
+  /// Called after a frame in which [rows] is empty and no ghost is left (a
+  /// group that waited for its last row to leave can go now).
+  final VoidCallback? onIdle;
 
   @override
   State<MotionRows> createState() => _MotionRowsState();
@@ -447,6 +505,13 @@ class _MotionRowsState extends State<MotionRows> {
   @override
   Widget build(BuildContext context) {
     _sync(context);
+    if (widget.onIdle != null && widget.rows.isEmpty && _ghosts.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.rows.isEmpty && _ghosts.isEmpty) {
+          widget.onIdle!();
+        }
+      });
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
