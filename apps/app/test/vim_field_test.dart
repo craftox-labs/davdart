@@ -534,55 +534,146 @@ void main() {
     });
   });
 
-  // A task's and an event's description is a plain multiline field, not a Vim
-  // one: their edit modes are gone (2026-11-28-inline-edit-design.md, section
-  // 6's stage list, and its open question 2 - Vim there waits until VimField no
-  // longer needs a draft).
-  group('vim field: task and event descriptions are plain fields', () {
-    testWidgets('no Vim field, no mode footer, a multiline InlineText', (
-      t,
-    ) async {
+  // A task's and an event's description is the inline multiline field with
+  // the same Vim layer (VimEditor), while the setting is on.
+  group('vim field: task and event descriptions', () {
+    final kinds =
+        <(String, void Function(AppState, String), String Function(AppState))>[
+          (
+            'k1',
+            (s, u) => s.startTaskEdit(u, focusBody: true),
+            (s) => s.taskById('k1')!.description,
+          ),
+          (
+            'e1',
+            (s, u) => s.startEventEdit(u, focusBody: true),
+            (s) => s.eventById('e1')!.description,
+          ),
+        ];
+
+    Future<AppState> open(WidgetTester t, {MemoryStorage? prefs}) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final s = await pumpTasksApp(
+      return pumpTasksApp(
         t,
-        notes: [
-          Note(
-            uid: 'n1',
-            summary: 'Note one',
-            description: 'hello world\nsecond',
-          ),
-        ],
+        prefs: prefs,
+        notes: [Note(uid: 'n1', summary: 'Note one')],
         tasks: [mkTask('k1', days: 0, description: 'hello world\nsecond')],
         events: [
           mkEvent('e1', days: 0, hour: 9, description: 'hello world\nsecond'),
         ],
       );
-      for (final (uid, start, read) in [
-        ('k1', s.startTaskEdit, (AppState s) => s.taskById('k1')!.description),
-        (
-          'e1',
-          s.startEventEdit,
-          (AppState s) => s.eventById('e1')!.description,
-        ),
-      ]) {
+    }
+
+    for (final (uid, start, read) in kinds) {
+      testWidgets('$uid: opens in NORMAL, keys move and edit, no typing', (
+        t,
+      ) async {
+        final s = await open(t);
         s.select(uid);
         await t.pumpAndSettle();
-        start(uid);
+        start(s, uid);
         await t.pumpAndSettle();
-        final field = _k('edit-body');
-        expect(field, findsOneWidget);
-        expect(t.widget<InlineText>(field).multiline, isTrue);
-        expect(_k('vim-mode'), findsNothing);
-        await t.tap(field);
-        await t.pumpAndSettle();
+        expect(t.widget<InlineText>(_k('edit-body')).multiline, isTrue);
         expect(_k('inline-text-editing'), findsOneWidget);
-        await t.enterText(field, 'plain text');
+        expect(_mode(t), 'NORMAL');
+        await _keys(t, 'qz');
+        expect(_mode(t), 'NORMAL');
+        await _keys(t, 'gg0xjdd');
         await t.pump(const Duration(milliseconds: 900));
         await t.pumpAndSettle();
-        expect(read(s), 'plain text');
+        expect(read(s), 'ello world');
+        expect(_k('inline-text-editing'), findsOneWidget);
+      });
+
+      testWidgets(
+        '$uid: Esc INSERT to NORMAL, Esc in NORMAL commits and leaves',
+        (t) async {
+          final s = await open(t);
+          s.select(uid);
+          await t.pumpAndSettle();
+          start(s, uid);
+          await t.pumpAndSettle();
+          await _keys(t, 'GA');
+          expect(_mode(t), 'INSERT');
+          await t.enterText(_k('edit-body'), 'hello world\nsecondX');
+          await t.pump();
+          await _esc(t);
+          expect(_mode(t), 'NORMAL');
+          expect(_k('inline-text-editing'), findsOneWidget);
+          // Esc in NORMAL leaves the field and commits at once (no debounce).
+          await _esc(t);
+          expect(_k('inline-text-editing'), findsNothing);
+          expect(_k('vim-mode'), findsNothing);
+          expect(read(s), 'hello world\nsecondX');
+        },
+      );
+
+      testWidgets('$uid: opening from the page is NORMAL, a click is INSERT', (
+        t,
+      ) async {
+        final s = await open(t);
+        s.select(uid);
+        await t.pumpAndSettle();
+        start(s, uid);
+        await t.pumpAndSettle();
+        await _esc(t);
+        await _esc(t);
+        expect(_k('inline-text-editing'), findsNothing);
+        await t.pumpAndSettle();
+        await t.tap(_k('${uid == 'k1' ? 'task' : 'event'}-description-tap'));
+        await t.pumpAndSettle();
+        expect(_mode(t), 'NORMAL');
+        await t.tap(_k('edit-body'));
+        await t.pumpAndSettle();
+        expect(_mode(t), 'INSERT');
+        await _esc(t);
+        await _esc(t);
+        expect(_k('inline-text-editing'), findsNothing);
+      });
+
+      testWidgets('$uid: :wq saves and leaves the field', (t) async {
+        final s = await open(t);
+        s.select(uid);
+        await t.pumpAndSettle();
+        start(s, uid);
+        await t.pumpAndSettle();
+        await _keys(t, 'xx:wq');
+        await _enter(t);
+        expect(_k('inline-text-editing'), findsNothing);
+        expect(read(s), 'llo world\nsecond');
+      });
+
+      testWidgets('$uid: setting off, plain field, Esc reverts and leaves', (
+        t,
+      ) async {
+        final prefs = MemoryStorage();
+        final s = await open(t, prefs: prefs);
+        s.setVimEditor(false);
+        s.select(uid);
+        await t.pumpAndSettle();
+        start(s, uid);
+        await t.pumpAndSettle();
         expect(_k('vim-mode'), findsNothing);
-      }
+        await t.enterText(_k('edit-body'), 'typed');
+        await t.pump();
+        await _esc(t);
+        expect(_k('inline-text-editing'), findsNothing);
+        expect(read(s), 'hello world\nsecond');
+      });
+    }
+
+    testWidgets('touch platform: plain field even with the setting on', (
+      t,
+    ) async {
+      final s = await open(t);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await t.pumpAndSettle();
+      s.select('k1');
+      await t.pumpAndSettle();
+      s.startTaskEdit('k1', focusBody: true);
+      await t.pumpAndSettle();
+      expect(_k('vim-mode'), findsNothing);
     });
   });
 

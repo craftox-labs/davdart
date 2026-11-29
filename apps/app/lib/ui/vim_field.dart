@@ -110,6 +110,7 @@ class VimEditor extends StatefulWidget {
     required this.builder,
     required this.onAction,
     this.onNormalEscape,
+    this.onChanged,
     this.focusNode,
     this.showFooter = true,
   });
@@ -124,6 +125,10 @@ class VimEditor extends StatefulWidget {
   /// Esc in NORMAL with nothing pending (the host leaves the field). Null:
   /// Esc does nothing there.
   final VoidCallback? onNormalEscape;
+
+  /// The text changed by a Vim command (the input's own `onChanged` only
+  /// hears typing in INSERT).
+  final ValueChanged<String>? onChanged;
 
   /// When given, the engine starts afresh (NORMAL) each time the field
   /// loses focus.
@@ -203,9 +208,11 @@ class _VimFieldState extends State<VimEditor> {
     final v = engine.value;
     final c = widget.controller;
     if (c.text == v.text && c.selection == v.selection) return;
+    final changed = c.text != v.text;
     _pushing = true;
     c.value = v;
     _pushing = false;
+    if (changed) widget.onChanged?.call(v.text);
   }
 
   void _action(VimAction a) => unawaited(_run(a));

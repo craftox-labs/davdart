@@ -410,6 +410,7 @@ class EventDetail extends StatelessWidget {
         onBegan: state.clearEventTextIntent,
         onCommit: (_) => state.commitEventText(uid),
         preview: MarkdownLite.new,
+        vim: state,
       );
     }
     if (event.description.trim().isEmpty) {
