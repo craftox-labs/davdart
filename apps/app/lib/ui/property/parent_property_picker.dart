@@ -17,6 +17,9 @@ import 'option_picker.dart';
 /// (indented, marked by kind) so an item can still be put under any note or
 /// task. The targets come from [parentTargets], so the rules about what may
 /// contain what stay in one place.
+/// At most this many search matches are listed; refine the search for more.
+const parentPickerMaxMatches = 30;
+
 class ParentPropertyPicker extends StatefulWidget {
   const ParentPropertyPicker({
     super.key,
@@ -47,6 +50,9 @@ class ParentPropertyPicker extends StatefulWidget {
 class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
   final _search = TextEditingController();
   var _query = '';
+  // The tree is walked once per open picker, on the first search, not on each
+  // keystroke; the picker is short-lived so the snapshot cannot go stale.
+  List<ParentTarget>? _targets;
 
   @override
   void dispose() {
@@ -69,12 +75,15 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
     final others = q.isEmpty
         ? const <ParentTarget>[]
         : [
-            for (final p in parentTargets(state, forUid: widget.uid))
+            for (final p in _targets ??= parentTargets(
+              state,
+              forUid: widget.uid,
+            ))
               if (p.uid != null &&
                   p.kind != ParentKind.top &&
                   p.label.toLowerCase().contains(q))
                 p,
-          ];
+          ].take(parentPickerMaxMatches).toList();
     final folderOf = {
       for (final p in projects)
         p.uid: p.parentUid == null
@@ -154,23 +163,23 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
               constraints: BoxConstraints(
                 maxHeight: t.property.pickerListMaxHeight,
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (i, r) in rows.indexed)
-                      PickerRow(
-                        key: Key('property-parent-${widget.id}-${r.key}'),
-                        label: r.label,
-                        hint: r.hint,
-                        icon: r.icon,
-                        depth: r.depth,
-                        selected: r.selected,
-                        cursor: i == cursor,
-                        onPress: () => widget.onPick(r.uid),
-                      ),
-                  ],
-                ),
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: rows.length,
+                itemBuilder: (context, i) {
+                  final r = rows[i];
+                  return PickerRow(
+                    key: Key('property-parent-${widget.id}-${r.key}'),
+                    label: r.label,
+                    hint: r.hint,
+                    icon: r.icon,
+                    depth: r.depth,
+                    selected: r.selected,
+                    cursor: i == cursor,
+                    onPress: () => widget.onPick(r.uid),
+                  );
+                },
               ),
             ),
           ],

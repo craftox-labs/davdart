@@ -433,10 +433,8 @@ class MotionRow {
 /// The children for a lazy list ([ListView] children, spread in): a
 /// [MotionRows] column up to [Motion.maxRows] rows, and above that plain
 /// [InsertItem]s, so a long list stays lazy and has no removal animation.
-List<Widget> motionRowList(
-  List<MotionRow> rows, {
-  VoidCallback? onIdle,
-}) => rows.length > Motion.maxRows
+List<Widget> motionRowList(List<MotionRow> rows, {VoidCallback? onIdle}) =>
+    rows.length > Motion.maxRows
     ? [for (final r in rows) InsertItem(key: r.key, id: r.id, child: r.child)]
     : [MotionRows(rows: rows, onIdle: onIdle)];
 
