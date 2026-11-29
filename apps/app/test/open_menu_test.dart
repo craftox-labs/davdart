@@ -19,7 +19,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
 
-import 'package:forui/forui.dart';
 
 class _Seed implements NoteSource {
   @override
