@@ -169,6 +169,7 @@ bool showsInRail(SectionDef d, AppState? state) {
   return switch (d.id) {
     'account' => state.canSignIn,
     'notes' => state.supportsNotes,
+    'inbox' => state.supportsNotes,
     'tasks' => state.supportsTasks,
     'events' => state.supportsEvents,
     // Projects are an optional layer: a read-only Space with none leaves the

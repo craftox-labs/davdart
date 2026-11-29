@@ -772,6 +772,9 @@ void main() {
       expect(mkBodies.last, isNot(contains('VJOURNAL')));
       expect(mkBodies.last, contains('VEVENT'));
       expect(s.supportsNotes, isFalse);
+      // No notes storage: no Inbox and no capture either.
+      expect(s.supportsSection(Section.inbox), isFalse);
+      expect(s.inboxEditable, isFalse);
       expect(s.supportsTasks && s.supportsEvents, isTrue);
       await s.switchSpace(s.spaces.firstWhere((e) => e.name == 'Fresh').id);
       // Removing an account space is local only; refresh brings it back.

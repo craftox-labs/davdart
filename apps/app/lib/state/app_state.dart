@@ -635,6 +635,8 @@ class AppState extends ChangeNotifier {
     Section.tasks => supportsTasks,
     Section.events => supportsEvents,
     Section.projects => supportsNotes,
+    // The Inbox is stored as notes: no notes, no Inbox (and no comments).
+    Section.inbox => supportsNotes,
     // The old main-area Overview section is retired: projects open in tabs.
     Section.overview => false,
     _ => true,

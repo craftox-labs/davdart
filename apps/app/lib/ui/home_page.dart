@@ -451,7 +451,7 @@ class HomePage extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, box) {
                       publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
-                      final inbox = inboxCard;
+                      final inbox = state.supportsNotes ? inboxCard : null;
                       // Wide: the tiles across the top, then Inbox and Recent
                       // on the left, Tasks and Calendar on the right. The
                       // phone keeps one column: Inbox, Tasks, Calendar,
@@ -474,7 +474,7 @@ class HomePage extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: t.space.lg,
                               children: [
-                                column([inbox, recentCard]),
+                                column([?inbox, recentCard]),
                                 column([tasksCard, calendarCard]),
                               ],
                             ),
@@ -486,7 +486,7 @@ class HomePage extends StatelessWidget {
                         spacing: t.space.lg,
                         children: [
                           tiles,
-                          inbox,
+                          ?inbox,
                           tasksCard,
                           calendarCard,
                           recentCard,
