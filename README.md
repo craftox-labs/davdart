@@ -4,18 +4,44 @@
 
 Notes, tasks and events over CalDAV, local-first with sync. Notes are stored as iCalendar `VJOURNAL` resources, tasks as `VTODO` and events as `VEVENT`, so any CalDAV server (for example Radicale) holds them and any client can read them. The app is Flutter with forui; the core is a UI-free Dart library.
 
-<p align="center"><img src="assets/screenshots/home.png" alt="davdart Home: month calendar with the selected day's events and tasks, notes panel and an open item"></p>
+<p align="center"><img src="assets/screenshots/home.png" alt="davdart Home: counts, inbox, personal tasks and calendar, with a task open in the side panel"></p>
 
-<p align="center"><img src="assets/screenshots/board.png" alt="davdart Home, Board focus: status columns with items, notes panel and an open item"></p>
+<p align="center"><img src="assets/screenshots/board.png" alt="A project board with status columns and item cards"></p>
 
-<p align="center"><sub>Work in progress: the layout is still changing.</sub></p>
+<table align="center">
+<tr>
+<td><img src="assets/screenshots/calendar-month.png" alt="Month calendar with the day's events and tasks" width="420"></td>
+<td><img src="assets/screenshots/calendar-week.png" alt="Week calendar with timed events" width="420"></td>
+</tr>
+<tr>
+<td><img src="assets/screenshots/palette.png" alt="Command palette with this-item actions and recent items" width="420"></td>
+<td><img src="assets/screenshots/inbox.png" alt="Inbox panel with captured thoughts" width="420"></td>
+</tr>
+<tr>
+<td><img src="assets/screenshots/settings.png" alt="Settings, including Vim keys and Vim editing" width="420"></td>
+<td><img src="assets/screenshots/home-dark.png" alt="Home in the dark theme" width="420"></td>
+</tr>
+</table>
+
+On a phone the same Space is a top bar, a side menu and a bottom bar:
+
+<p align="center">
+<img src="assets/screenshots/phone-home.png" alt="Phone Home" width="180">
+<img src="assets/screenshots/phone-board.png" alt="Phone project board as status accordions" width="180">
+<img src="assets/screenshots/phone-task.png" alt="Phone task page" width="180">
+<img src="assets/screenshots/phone-calendar.png" alt="Phone calendar" width="180">
+</p>
+
+<p align="center"><sub>Demo content only. Work in progress: the layout is still changing.</sub></p>
 
 Status: v0, in development. APIs, note formats and the UI will still change.
 
 ## What works today
 
 - A UI-free Dart core: notes, tasks, events, plan items, folders, saved views, a CalDAV client and sync engines for each type.
-- A Flutter web app (built on forui 0.28.0): an icon rail driven by a section registry (Home, Notes, Tasks, Calendar, and Projects once a Space has projects, plus Search, Spaces, Account and Settings); a tab strip; a page header row under it (the Space name on Home, the project name on a project); a full-page item view with in-place editing; board and list views; a Home dashboard (counts, projects, personal tasks, personal calendar, recently modified; an Inbox placeholder); a project page with Overview, Board, Notes and Calendar views; Notes as a List or Tree; a token-driven theme with shared components (switchers, cards, count badges, empty states) and an optional mirrored layout.
+- A Flutter web app (built on forui 0.28.0): an icon rail driven by a section registry (Home, Notes, Tasks, Calendar, and Projects once a Space has projects, plus Search, Spaces, Account and Settings); a tab strip; a page header row under it (the Space name on Home, the project name on a project); a full-page item view with in-place editing; board and list views; a Home dashboard (counts, projects, personal tasks, personal calendar, recently modified, and a capture box); a project page with Overview, Board, Notes and Calendar views; Notes as a List or Tree; a token-driven theme with shared components (switchers, cards, count badges, empty states) and an optional mirrored layout.
+- Inbox and collaboration: quick capture, an Inbox for unsorted and assigned items with filing actions, comments on items, creator and assignee on tasks and events (assigning creates an inbox item for the assignee), `@` mentions, and an unseen dot on items others changed. Edits made by the CLI or an agent go through the same core services.
+- Motion and keys: subtle list, board and panel transitions that follow the reduced-motion setting, a command palette with Recent items and per-item actions, and `j`/`k` plus Enter in menus.
 - Projects: a Projects container folder whose child folders are projects, with a Personal side for everything outside a project. Move dialogs, project actions and the Home Projects card work on that structure.
 - A small board server that serves the app and proxies CalDAV to the upstream server.
 - A CLI for listing, creating, moving and exporting notes, with a board view that matches the app's.
@@ -39,7 +65,7 @@ Spaces are discovered at sign-in or with Account > Refresh spaces; collections a
 
 - Ctrl/Cmd+K opens a command palette that runs any action and searches the open Space.
 - Vim-style navigation across the rail, panels and main pane, a help overlay (`?`) and global chords. Settings > Keyboard turns Vim keys off.
-- An optional modal Vim editor (Normal, Insert, Visual) in the note, task and event body fields. It is off on touch devices.
+- An optional modal Vim editor (Normal, Insert, Visual) in the body and description fields of notes, tasks and events, and in inline text. It is off on touch devices.
 
 ## Dates and timezones
 
@@ -47,7 +73,7 @@ All-day events and date-only due dates are floating dates. Timed values in UTC o
 
 ## Planned
 
-Real colours, a table view, a calendar grid, an Inbox for unsorted items, templates, attachments, project status and members, and desktop and phone builds. The planning collection is the source of truth for the roadmap; this list is only a summary.
+Real colours, a table view, bulk actions, an activity log per item, templates, attachments, project status and members, and desktop and phone builds. The planning collection is the source of truth for the roadmap; this list is only a summary.
 
 ## Architecture
 
