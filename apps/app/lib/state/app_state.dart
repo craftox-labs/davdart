@@ -513,7 +513,7 @@ class AppState extends ChangeNotifier {
       _clickAt = null;
       return openNote(uid, mode: opposite);
     }
-    final now = DateTime.now();
+    final now = clickClock();
     final dbl =
         _clickUid == uid &&
         _clickSurface == 'entry' &&
@@ -529,7 +529,7 @@ class AppState extends ChangeNotifier {
   /// promotes it when it is a double click.
   void clickOpenNote(String uid) {
     if (uid.isEmpty) return;
-    final now = DateTime.now();
+    final now = clickClock();
     final dbl =
         _clickUid == uid &&
         _clickSurface == 'peek' &&
@@ -542,6 +542,10 @@ class AppState extends ChangeNotifier {
   }
 
   static const doubleClickWindow = Duration(milliseconds: 400);
+
+  /// The time source of double-click detection (a test sets a fake one: a
+  /// loaded machine can take longer than the window between two taps).
+  DateTime Function() clickClock = DateTime.now;
 
   static const _detailWidthKey = 'davdart.detail.width.v1';
   static const _layoutSideKey = 'davdart.layout.side.v1';
