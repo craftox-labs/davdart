@@ -25,8 +25,14 @@ due, priority, start, end, body). Lists leave out bodies.
 ## Writing
 
 - `create TITLE --kind note|task|event [--body T | --stdin] [--tags a,b] [--status S]
-  [--under FOLDER] [--folder] [--due D] [--priority 0-9] [--start W --end W --location L]`
-- `update ID [--title] [--body|--stdin] [--location --start --end]`
+  [--under FOLDER] [--folder] [--due D] [--priority 0-9] [--start W --end W --location L] [--assignee NAME]`
+- `update ID [--title] [--body|--stdin] [--location --start --end] [--assignee NAME|none]`
+- `assign ID NAME`, `unassign ID`; `list --assignee NAME|none`. Who an item is for (tasks, notes, events; the
+  `X-DAVDART-ASSIGNEE` property, `assignee` in JSON). The creator stays as provenance; no assigner is stored.
+  Assigning to someone other than you opens an inbox item for them (reason `assigned`, from you, target the
+  item, in the item's project if it has one); it stays until closed. Reassigning or unassigning closes the
+  previous assignee's open item for that item; assigning to yourself opens none. Unassigned items count as
+  the app user's own; items assigned to others leave their Home and Personal lists. `none` is not a name.
 - `move ID TARGET|top` (refuses loops), `tag ID --add a,b --remove c --set a,b`,
   `status ID WORD|none`, `rank ID top|bottom|before OTHER|after OTHER|none`, `due ID DATE|none`, `priority ID N|high|medium|low|none`, `delete ID [--no-adopt]`.
 - Dates: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS][Z]`.
@@ -168,4 +174,5 @@ The `comment` and `inbox` tools take an `action` (only the actions of the enable
 `edit` and `delete` take `id` and only touch the actor's own comments. Replies carry the target and the
 whole thread, so one call gives full context. `inbox`: `list` (`recipient`, default the actor, or
 `all`; `include_closed`; `context` adds each target's thread), `add` (`title`, `body`, `to`, `target`),
-`close` and `open` (`id`). Both accept `external` for a target in another collection.
+`close` and `open` (`id`). `create` and `update` take `assignee` (`update`: empty clears; `actor` names the
+sender of the assignment inbox item), `list` filters by `assignee` (a name, or `none`). Both accept `external` for a target in another collection.
