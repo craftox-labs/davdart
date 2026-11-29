@@ -32,6 +32,21 @@ const activityFields = [
 /// flagged, and that change cannot be reverted ("too long to revert").
 const activityValueMax = 200;
 
+/// Most changed fields one entry records (keeps a line under ~2 KB).
+const activityChangesMax = 3;
+
+/// Most unreadable activity lines (future or garbled format) kept verbatim.
+const activityUnparsedMax = 20;
+
+/// [s] cut to at most [max] UTF-16 units, never splitting a surrogate pair.
+String activityClip(String s, int max) {
+  if (s.length <= max) return s;
+  var end = max;
+  final c = s.codeUnitAt(end - 1);
+  if (c >= 0xD800 && c <= 0xDBFF) end--;
+  return s.substring(0, end);
+}
+
 /// Entry actions. `change` carries [ActivityEntry.changes]; the rest carry a
 /// [ActivityEntry.detail] or nothing.
 const activityActions = [
@@ -236,11 +251,11 @@ String _unesc(String s) => s.replaceAllMapped(
 /// The raw line for [e].
 String activityLine(ActivityEntry e) {
   var sentence = e.sentence;
-  if (sentence.length > 300) sentence = '${sentence.substring(0, 300)}...';
+  if (sentence.length > 300) sentence = '${activityClip(sentence, 300)}...';
   final payload = jsonEncode({
     'a': e.action,
     'k': e.itemKind,
-    't': e.title.length > 200 ? e.title.substring(0, 200) : e.title,
+    't': activityClip(e.title, 200),
     if (e.changes.isNotEmpty) 'c': [for (final c in e.changes) c.toJson()],
     if (e.detail != null) 'd': e.detail,
     if (e.revertOf != null) 'r': e.revertOf,
@@ -360,10 +375,27 @@ void setActivityTrail(
     }
     return false;
   });
+  final unparsed = _unparsedLines(lines);
   lines.removeWhere(_isActivity);
+  lines.addAll(unparsed);
   for (final e in all) {
     lines.add(activityLine(e));
   }
+}
+
+/// Activity lines in [lines] that do not parse, in order, without duplicates,
+/// at most [activityUnparsedMax].
+List<String> _unparsedLines(Iterable<String> lines) {
+  final out = <String>[];
+  for (final l in lines) {
+    if (_isActivity(l) &&
+        _parseLine(l, '') == null &&
+        !out.contains(l) &&
+        out.length < activityUnparsedMax) {
+      out.add(l);
+    }
+  }
+  return out;
 }
 
 /// Appends [e] to the trail in [lines].
@@ -378,9 +410,14 @@ void mergeActivityLines(
   List<String> remote,
 ) {
   final l = activityOf(local, ''), r = activityOf(remote, '');
-  if (l.isEmpty && r.isEmpty) return;
-  // This device's own entries win the cap over the other device's.
-  setActivityTrail(merged, [...l, ...r], keep: {for (final e in l) e.id});
+  final unparsed = _unparsedLines([...local, ...remote]);
+  if (l.isNotEmpty || r.isNotEmpty) {
+    // This device's own entries win the cap over the other device's.
+    setActivityTrail(merged, [...l, ...r], keep: {for (final e in l) e.id});
+  }
+  for (final u in unparsed) {
+    if (!merged.contains(u)) merged.add(u);
+  }
 }
 
 /// Turns one save of an item into a trail entry on the item itself, in the
@@ -614,6 +651,7 @@ List<ActivityChange> activityChanges(
 }) {
   final out = <ActivityChange>[];
   for (final f in activityFields) {
+    if (out.length >= activityChangesMax) break;
     final o = activityFieldValue(before, f);
     final n = activityFieldValue(after, f);
     if (o == n) continue;
@@ -623,10 +661,10 @@ List<ActivityChange> activityChanges(
         (n?.length ?? 0) > activityValueMax) {
       clipped = true;
       if (o != null && o.length > activityValueMax) {
-        ov = o.substring(0, activityValueMax);
+        ov = activityClip(o, activityValueMax);
       }
       if (n != null && n.length > activityValueMax) {
-        nv = n.substring(0, activityValueMax);
+        nv = activityClip(n, activityValueMax);
       }
     }
     out.add(
