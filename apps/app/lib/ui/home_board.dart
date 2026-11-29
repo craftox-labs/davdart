@@ -392,7 +392,7 @@ class _Card extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: title),
+            Flexible(child: title),
             UnseenDot(state: state, uid: item.uid),
           ],
         ),
