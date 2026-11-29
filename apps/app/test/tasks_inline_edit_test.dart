@@ -271,7 +271,8 @@ void main() {
       await t.tap(_k('parent-crumb-label'));
       await t.pumpAndSettle();
       expect(app.state.peekUid, parent.uid);
-      expect(t.widget<Text>(_k('parent-crumb-label')).data, 'Alpha');
+      // The parent only sits in a project: no crumb, the row says which.
+      expect(_k('parent-crumb'), findsNothing);
     });
 
     testWidgets('a top-level task has no crumb', (t) async {

@@ -980,31 +980,57 @@ class TopBar extends StatelessWidget {
         ],
       );
     }
-    return PaneHeaderRow(
-      key: const Key('top-bar'),
-      children: [
-        // Narrow: the plain app logo (the menu toggle is in the bottom bar).
-        SizedBox(
-          key: const Key('top-logo'),
-          width: t.sizes.touchTarget,
-          height: t.sizes.touchTarget,
-          child: Center(
-            child: state.canNavBack && !menuOpen
-                ? IconAction(
-                    key: const Key('nav-back'),
-                    icon: FLucideIcons.arrowLeft,
-                    tooltip: 'Back',
-                    onPress: state.navBack,
-                  )
-                : LogoMark(extent: t.icons.lg),
+    // The logo and the reload sit in rail-wide, rail-coloured slots at the
+    // bar's two ends, so the logo is over the rail's column (the side menu's
+    // strip) and the bar reads as one with it.
+    return ColoredBox(
+      color: t.frame,
+      child: PaneHeaderRow(
+        key: const Key('top-bar'),
+        startPad: 0,
+        endPad: 0,
+        children: [
+          // Narrow: the plain app logo (the menu toggle is in the bottom bar).
+          Container(
+            key: const Key('top-logo'),
+            width: t.sizes.rail,
+            height: t.sizes.paneHeader,
+            // The rule under the bar runs on under the slot.
+            decoration: BoxDecoration(
+              color: t.frame,
+              border: Border(
+                bottom: BorderSide(color: t.divider, width: t.borders.hairline),
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Center(
+              child: state.canNavBack && !menuOpen
+                  ? IconAction(
+                      key: const Key('nav-back'),
+                      icon: FLucideIcons.arrowLeft,
+                      tooltip: 'Back',
+                      onPress: state.navBack,
+                    )
+                  : LogoMark(extent: t.icons.lg),
+            ),
           ),
-        ),
-        SizedBox(width: t.space.xs),
-        Expanded(child: _title()),
-        SizedBox(width: t.space.md),
-        viewControl,
-        refresh,
-      ],
+          Expanded(child: _title()),
+          viewControl,
+          Container(
+            width: t.sizes.rail,
+            height: t.sizes.paneHeader,
+            // The rule under the bar runs on under the slot.
+            decoration: BoxDecoration(
+              color: t.frame,
+              border: Border(
+                bottom: BorderSide(color: t.divider, width: t.borders.hairline),
+              ),
+            ),
+            alignment: Alignment.center,
+            child: refresh,
+          ),
+        ],
+      ),
     );
   }
 }

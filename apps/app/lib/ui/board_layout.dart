@@ -63,6 +63,7 @@ class BoardLayout<T> extends StatefulWidget {
     this.onAccordion,
     this.onShowAll,
     this.embedded = false,
+    this.headerAction,
   });
 
   final List<(String, List<T>)> cols;
@@ -78,6 +79,10 @@ class BoardLayout<T> extends StatefulWidget {
   final String? Function(String column)? dot;
   final void Function(bool accordion)? onAccordion;
   final bool embedded;
+
+  /// A button at the right end of a column's header (add an item in that
+  /// status), or null for none; also the phone section's trailing widget.
+  final Widget? Function(String column)? headerAction;
 
   /// Called after "Show all" or "Show fewer" changed what the done column
   /// lists (the keyboard grid republishes its rows).
@@ -169,6 +174,10 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                   '${totals[name]}',
                   style: t.type.captionStyle.copyWith(color: t.muted),
                 ),
+                if (widget.headerAction?.call(name) case final action?) ...[
+                  const Spacer(),
+                  action,
+                ],
               ],
             ),
           ),
@@ -207,6 +216,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                 initiallyCollapsed: !(openMap[name] ?? name == open),
                 onChanged: (collapsed) => openMap[name] = !collapsed,
                 leading: StatusDot(dotOf(name)),
+                trailing: widget.headerAction?.call(name),
                 headerPadding: EdgeInsets.only(bottom: t.space.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

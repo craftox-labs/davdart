@@ -27,16 +27,18 @@ class TopTabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final style = t.type.captionStyle.copyWith(color: t.fg);
+    // Title size: the label stands as tall as the icon beside it.
+    final style = t.type.titleStyle.copyWith(color: t.fg);
     // Panel tone, flared concave bottom corners, flush on the top bar's
     // bottom edge (over its hairline).
-    final flare = t.radii.tab;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Transform.translate(
         offset: Offset(0, t.borders.hairline),
+        // No side margin: the tab's outer edges stand on the rail's right
+        // edge and the reload slot's left edge.
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: flare),
+          padding: EdgeInsets.zero,
           child: FTappable(
             key: const Key('space-chip'),
             semanticsLabel: label,

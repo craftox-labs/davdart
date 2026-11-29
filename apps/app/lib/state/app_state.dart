@@ -50,10 +50,13 @@ enum Section {
 enum NotesView { list, tree }
 
 /// The tabs of a project's page, in switcher order.
-enum ProjectTab { overview, board, notes, calendar }
+enum ProjectTab { overview, board, calendar, notes }
 
 /// The views of Home, in switcher order (the same shape as [ProjectTab]).
 enum HomeView { overview, calendar }
+
+/// How much time the calendar shows at once.
+enum CalendarScale { day, week, month, year }
 
 /// The fixed status set, in board order.
 const boardOrder = allowedStatuses;
@@ -1628,6 +1631,29 @@ class AppState extends ChangeNotifier {
   void setHomeView(HomeView view) {
     if (homeView == view) return;
     prefs?.write('davdart.home.view.v1.$_spaceKey', view.name);
+    notifyListeners();
+  }
+
+  /// The calendar's scale, remembered per Space and place ([place] is a
+  /// project uid, or 'home'), so leaving the calendar and coming back keeps
+  /// Day, Week, Month or Year (Month by default).
+  /// The same choice kept in memory, for when there is no storage.
+  final Map<String, String> _calScale = {};
+
+  CalendarScale calendarScale(String place) {
+    final v =
+        prefs?.read('davdart.cal.scale.v1.$_spaceKey.$place') ??
+        _calScale['$_spaceKey.$place'];
+    for (final s in CalendarScale.values) {
+      if (s.name == v) return s;
+    }
+    return CalendarScale.month;
+  }
+
+  void setCalendarScale(String place, CalendarScale scale) {
+    if (calendarScale(place) == scale) return;
+    _calScale['$_spaceKey.$place'] = scale.name;
+    prefs?.write('davdart.cal.scale.v1.$_spaceKey.$place', scale.name);
     notifyListeners();
   }
 

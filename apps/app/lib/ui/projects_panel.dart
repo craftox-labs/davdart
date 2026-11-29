@@ -130,7 +130,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             (scope == null ? null : ix.projectOf(scope)?.uid);
 
         /// Selecting a project opens (or focuses) its own tab; the panel stays
-        /// the project list. 'No project' leaves any project and goes Home.
+        /// the project list. The Space row leaves any project and goes Home.
         Future<void> open(String? uid) async {
           var picked = false;
           await state.guarded(() {
@@ -278,7 +278,15 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                         Expanded(
                           child: OverflowTip(name(p), style: t.type.bodyStyle),
                         ),
-                        if (on) more(p),
+                        // Always laid out, shown only on the open project:
+                        // the card keeps its height when it is picked.
+                        Visibility(
+                          visible: on,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: more(p),
+                        ),
                       ],
                     ),
                     Row(
@@ -373,7 +381,11 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                       ),
                     ),
                     if (scope == null)
-                      const EmptyState('No project', padding: EdgeInsets.zero),
+                      Text(
+                        'Space',
+                        key: const Key('projects-all-mark'),
+                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      ),
                   ],
                 ),
               ),

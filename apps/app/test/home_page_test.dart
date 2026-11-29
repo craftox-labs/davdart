@@ -110,35 +110,14 @@ void main() {
     expect(s.isMine(_tasks.first), isTrue);
   });
 
-  testWidgets('projects card: most recently changed first, progress, open', (
+  testWidgets('Home has no projects card; the Projects tile opens the panel', (
     t,
   ) async {
     final s = await _app(t);
-    expect(_k('home-projects'), findsOneWidget);
-    final order = [
-      for (final e in s.nav.rowsOf(KeyNav.homeList))
-        if (e.block == 'projects') e.uid,
-    ];
-    expect(order, ['a', 'b']); // Alpha changed more recently than Beta
-    expect(_k('home-project-a'), findsOneWidget);
-    expect(_k('home-project-a-progress'), findsOneWidget);
-    expect(
-      t.widget<Text>(_k('home-project-a-counts')).data,
-      '1 open', // pn is done? no: note without status is not counted
-    );
-    expect(_k('placeholder-project-fields'), findsOneWidget);
-  });
-
-  testWidgets('a project row opens its Overview, scope and section together', (
-    t,
-  ) async {
-    final s = await _app(t);
-    await t.ensureVisible(_k('home-project-a'));
-    await t.tap(_k('home-project-a'));
+    expect(_k('home-projects'), findsNothing);
+    await t.tap(_k('home-tile-projects-go'));
     await t.pumpAndSettle();
-    expect(s.scopeUid, 'a');
-    expect(s.mainProjectUid, 'a');
-    expect(_k('overview-page'), findsOneWidget);
+    expect(s.section, Section.projects);
   });
 
   testWidgets('personal tasks: loose items only, five rows, See all', (
@@ -275,7 +254,6 @@ void main() {
 
   testWidgets('an empty Space hides Projects and shows empty lists', (t) async {
     final s = await _app(t, notes: [], tasks: [], events: []);
-    expect(_k('home-projects'), findsNothing);
     expect(_k('home-tasks-empty'), findsOneWidget);
     expect(_k('home-calendar-empty'), findsOneWidget);
     expect(_k('home-recent-empty'), findsOneWidget);
@@ -288,7 +266,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    await t.tap(_k('home-project-a'));
+    s.openProjectTab('a');
     await t.pumpAndSettle();
     expect(s.mainProjectUid, 'a');
     await t.tap(_k('rail-home'));
@@ -312,6 +290,32 @@ void main() {
     expect(_k('home-page'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.ensureVisible(_k('home-recent'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('phone: the tiles share one row at the same height', (t) async {
+    await _app(t, size: const Size(360, 800));
+    final h = [
+      for (final id in ['projects', 'open', 'overdue', 'done'])
+        t.getSize(_k('home-tile-$id')).height,
+    ];
+    expect(h.toSet().length, 1);
+    expect(
+      t.getTopLeft(_k('home-tile-projects')).dy,
+      t.getTopLeft(_k('home-tile-done')).dy,
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
+    t,
+  ) async {
+    await _app(t);
+    expect(_k('home-columns'), findsOneWidget);
+    final left = t.getTopLeft(_k('home-recent')).dx;
+    final right = t.getTopLeft(_k('home-personal-tasks')).dx;
+    expect(right, greaterThan(left));
+    expect(t.getTopLeft(_k('home-personal-calendar')).dx, right);
     expect(t.takeException(), isNull);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../note_menu.dart' show SheetPopoverController;
+import '../parts.dart' show AppSheetSurface;
 import '../popover_track.dart';
 import '../theme.dart';
 
@@ -145,9 +146,11 @@ class _PropertyTriggerState extends State<PropertyTrigger>
         side: FLayout.btt,
         mainAxisMaxRatio: tokensOf(context).property.sheetMaxRatio,
         useSafeArea: true,
-        builder: (ctx) => SingleChildScrollView(
-          key: widget.sheetKey,
-          child: widget.picker(ctx, c),
+        builder: (ctx) => AppSheetSurface(
+          child: SingleChildScrollView(
+            key: widget.sheetKey,
+            child: widget.picker(ctx, c),
+          ),
         ),
       );
     } finally {

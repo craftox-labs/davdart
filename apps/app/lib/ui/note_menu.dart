@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/tab_state.dart';
 import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'move_space_dialog.dart';
+import 'parts.dart' show AppSheetSurface;
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'property/property_defs.dart';
@@ -224,43 +225,45 @@ Future<void> showMenuSheet(
       side: side,
       mainAxisMaxRatio: 0.8,
       useSafeArea: true,
-      builder: (_) => SheetMenuScope(
-        nav: nav,
-        // Built below the scope: menuRows looks the scope up from this context.
-        child: Builder(
-          builder: (ctx) => ListenableBuilder(
-            listenable: nav,
-            builder: (ctx, _) {
-              final open = nav.current;
-              final tokens = tokensOf(ctx);
-              return SingleChildScrollView(
-                key: const Key('menu-sheet'),
-                child: FItemGroup.merge(
-                  children: open == null
-                      ? build(ctx, c)
-                      : [
-                          FItemGroup(
-                            children: [
-                              FItem(
-                                key: const Key('menu-back'),
-                                prefix: Icon(
-                                  FLucideIcons.chevronLeft,
-                                  size: tokens.icons.md,
-                                  color: tokens.muted,
+      builder: (_) => AppSheetSurface(
+        child: SheetMenuScope(
+          nav: nav,
+          // Built below the scope: menuRows looks the scope up from this context.
+          child: Builder(
+            builder: (ctx) => ListenableBuilder(
+              listenable: nav,
+              builder: (ctx, _) {
+                final open = nav.current;
+                final tokens = tokensOf(ctx);
+                return SingleChildScrollView(
+                  key: const Key('menu-sheet'),
+                  child: FItemGroup.merge(
+                    children: open == null
+                        ? build(ctx, c)
+                        : [
+                            FItemGroup(
+                              children: [
+                                FItem(
+                                  key: const Key('menu-back'),
+                                  prefix: Icon(
+                                    FLucideIcons.chevronLeft,
+                                    size: tokens.icons.md,
+                                    color: tokens.muted,
+                                  ),
+                                  title: Text(
+                                    open.label,
+                                    style: tokens.type.bodyStrong,
+                                  ),
+                                  onPress: nav.back,
                                 ),
-                                title: Text(
-                                  open.label,
-                                  style: tokens.type.bodyStrong,
-                                ),
-                                onPress: nav.back,
-                              ),
-                              ...menuRows(ctx, c, open.children),
-                            ],
-                          ),
-                        ],
-                ),
-              );
-            },
+                                ...menuRows(ctx, c, open.children),
+                              ],
+                            ),
+                          ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

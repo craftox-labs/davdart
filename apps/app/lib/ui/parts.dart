@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart' show Note;
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -362,10 +363,14 @@ class ParentCrumb extends StatelessWidget {
   }
 }
 
-/// The crumb for [uid], or nothing when it sits at the top level.
+/// The crumb for [uid], or nothing when it sits at the top level or only in a
+/// folder or project (the page's Belongs to row says that): the crumb is for
+/// a child of a task, event or note.
 Widget parentCrumb(AppState state, String uid) {
   final parent = state.parentItemOf(uid);
   if (parent == null) return const SizedBox.shrink();
+  final up = state.findItem(parent.uid);
+  if (up is Note && AppState.isFolder(up)) return const SizedBox.shrink();
   return ParentCrumb(
     label: parent.label,
     onOpen: () => state.openParentOf(uid),
@@ -527,4 +532,36 @@ class _SelectableBodyState extends State<SelectableBody> {
           child: widget.child,
         )
       : widget.child;
+}
+
+/// The surface of a phone sheet (a menu or a property picker): the panel
+/// tone with a hairline and rounded top corners, and the one inset every
+/// sheet shares, so no sheet's rows run into the page behind it or the
+/// screen's edge. forui's sheet draws no background of its own.
+class AppSheetSurface extends StatelessWidget {
+  const AppSheetSurface({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.panel,
+        border: Border(
+          top: BorderSide(color: t.panelBorder, width: t.borders.hairline),
+        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(t.radii.card)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          t.space.lg,
+          t.space.lg,
+          t.space.lg,
+          t.space.xl,
+        ),
+        child: child,
+      ),
+    );
+  }
 }

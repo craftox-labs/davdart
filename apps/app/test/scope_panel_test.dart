@@ -91,10 +91,11 @@ void main() {
         await _app(t, size);
         expect(_text(t, 'top-title'), 'Home');
         expect(_k('scope-pill-project'), findsNothing);
-        // Logo left, pill, sync right.
+        // Logo left, pill, sync right; the tab stands on the logo slot's
+        // right edge (the rail's edge), so they touch rather than gap.
         expect(
           t.getRect(_k('top-logo')).right,
-          lessThan(t.getRect(_k('space-chip')).left),
+          lessThanOrEqualTo(t.getRect(_k('space-chip')).left),
         );
         expect(
           t.getRect(find.byIcon(FLucideIcons.refreshCw)).left,
@@ -140,7 +141,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('No project'), findsOneWidget);
+        expect(find.text('Space'), findsOneWidget);
         expect(_k('project-p1'), findsOneWidget);
         expect(_k('project-p2'), findsOneWidget);
         expect(
@@ -297,7 +298,19 @@ void main() {
         await _openPicker(t);
         // Beta is not the scope: no \u22ef, but a long press still offers its
         // actions.
-        expect(_k('scope-more-p2'), findsNothing);
+        expect(
+          t
+              .widget<Visibility>(
+                find
+                    .ancestor(
+                      of: _k('scope-more-p2'),
+                      matching: find.byType(Visibility),
+                    )
+                    .first,
+              )
+              .visible,
+          isFalse,
+        );
         await t.longPress(_k('project-p2'));
         await t.pumpAndSettle();
         expect(_k('menu-project-delete-p2'), findsOneWidget);

@@ -493,14 +493,14 @@ void main() {
     for (var m = 1; m <= 12; m++) {
       expect(_k('calendar-year-month-$m'), findsOneWidget);
     }
-    // 365 day squares, no date numbers, and the month grid is gone.
+    // 365 day squares with their numbers, and the month grid is gone.
     expect(find.byKey(const Key('calendar-year-day-2026-1-1')), findsOneWidget);
     expect(
       find.byKey(const Key('calendar-year-day-2026-12-31')),
       findsOneWidget,
     );
     expect(_k('calendar-day-2026-11-18'), findsNothing);
-    expect(find.text('18'), findsNothing);
+    expect(find.text('18'), findsNWidgets(12));
     // Both kinds on the 18th, a task alone on the 20th, nothing on the 19th.
     expect(_k('calendar-year-dot-event-2026-11-18'), findsOneWidget);
     expect(_k('calendar-year-dot-task-2026-11-18'), findsOneWidget);
@@ -533,6 +533,20 @@ void main() {
     expect(s.homeDay, DateTime.utc(2026, 7, 1));
     expect(_k('calendar-day-2026-7-1'), findsOneWidget);
   });
+
+  testWidgets(
+    'the scale is remembered when the calendar is left and reopened',
+    (t) async {
+      final s = await _state(t);
+      await _pump(t, s);
+      await t.tap(_k('calendar-scale-year'));
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox());
+      await _pump(t, s);
+      expect(_k('calendar-year'), findsOneWidget);
+      expect(s.calendarScale('home'), CalendarScale.year);
+    },
+  );
 
   testWidgets('Year arrows step a year and Today comes back', (t) async {
     final s = await _state(t, events: [_event('e18', 'Visit', 18)]);

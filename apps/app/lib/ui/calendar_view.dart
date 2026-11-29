@@ -126,9 +126,6 @@ int _byWhen(_CellItem a, _CellItem b) {
   return 0;
 }
 
-/// How much time the calendar shows at once.
-enum CalendarScale { day, week, month, year }
-
 /// The one calendar: a month grid and the selected day's items, with a way to
 /// add an event or a task on that day.
 ///
@@ -191,9 +188,13 @@ class _CalendarViewState extends State<CalendarView> {
   /// derived from it, never stored.
   DateTime? _anchor;
 
-  /// The shown scale. Widget state: it resets with the view (a Space switch
-  /// rebuilds it), and Month is the default.
-  CalendarScale _scale = CalendarScale.month;
+  /// Where the scale is remembered: a project's uid, or 'home'.
+  String get _place => widget.scoped ? (state.scopeUid ?? 'home') : 'home';
+
+  /// The shown scale, remembered per Space and place in [AppState] so it
+  /// survives leaving the calendar; Month is the default.
+  CalendarScale get _scale => state.calendarScale(_place);
+  set _scale(CalendarScale v) => state.setCalendarScale(_place, v);
 
   /// A drag across the wide grid: the day it started on, where it started and
   /// the day it has reached (null until the pointer has moved far enough to
@@ -653,7 +654,9 @@ class _CalendarViewState extends State<CalendarView> {
       ],
     );
     return CardBox(
-      padding: EdgeInsets.all(t.space.sm),
+      // No top padding: the header row is centred in its own height, so the
+      // switcher has the same room above as below it (down to the rule).
+      padding: EdgeInsets.fromLTRB(t.space.sm, 0, t.space.sm, t.space.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1464,7 +1467,36 @@ class _CalendarViewState extends State<CalendarView> {
     required Map<DateTime, DayBucket> buckets,
     required bool wide,
   }) {
-    final across = wide ? 3 : 1;
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Twelve mini-months fill the width: four across on a big screen,
+        // three on wide, one on the phone, so a square stays small enough
+        // for the whole year to read at a glance.
+        final across = !wide ? 1 : (c.maxWidth >= 1000 ? 4 : 3);
+        return _yearGrid(
+          context,
+          t: t,
+          year: year,
+          first: first,
+          today: today,
+          selected: selected,
+          buckets: buckets,
+          across: across,
+        );
+      },
+    );
+  }
+
+  Widget _yearGrid(
+    BuildContext context, {
+    required Tokens t,
+    required int year,
+    required int first,
+    required DateTime today,
+    required DateTime selected,
+    required Map<DateTime, DayBucket> buckets,
+    required int across,
+  }) {
     return Padding(
       key: const Key('calendar-year'),
       padding: EdgeInsets.only(top: t.space.sm),
@@ -1594,27 +1626,43 @@ class _CalendarViewState extends State<CalendarView> {
                   : null,
               borderRadius: BorderRadius.circular(t.radii.small),
             ),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasEvent)
-                    StatusDot(
-                      null,
-                      key: Key('calendar-year-dot-event-$id'),
-                      color: t.accent,
-                      size: t.sizes.calendarDot,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  '${day.day}',
+                  style: t.type.captionStyle.copyWith(
+                    color: day == today ? t.accent : t.muted,
+                  ),
+                ),
+                if (hasEvent || hasTask)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: t.space.xxs),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (hasEvent)
+                            StatusDot(
+                              null,
+                              key: Key('calendar-year-dot-event-$id'),
+                              color: t.accent,
+                              size: t.sizes.calendarDot,
+                            ),
+                          if (hasEvent && hasTask) SizedBox(width: t.space.xxs),
+                          if (hasTask)
+                            StatusDot(
+                              null,
+                              key: Key('calendar-year-dot-task-$id'),
+                              color: t.statusTodo,
+                              size: t.sizes.calendarDot,
+                            ),
+                        ],
+                      ),
                     ),
-                  if (hasEvent && hasTask) SizedBox(width: t.space.xxs),
-                  if (hasTask)
-                    StatusDot(
-                      null,
-                      key: Key('calendar-year-dot-task-$id'),
-                      color: t.statusTodo,
-                      size: t.sizes.calendarDot,
-                    ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),

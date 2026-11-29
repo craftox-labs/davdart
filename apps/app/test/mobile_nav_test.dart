@@ -106,12 +106,12 @@ void main() {
             lessThanOrEqualTo(t.getRect(_k('mobile-bar')).top),
           );
           expect(t.getRect(_k('bar-add')).right, greaterThan(size.width / 2));
-          // No pill: the bar has a top rule only.
+          // No pill: the bar has a top rule only, on the rail's black.
           final deco =
               t.widget<DecoratedBox>(_k('mobile-bar')).decoration
                   as BoxDecoration;
           expect(deco.borderRadius, isNull);
-          expect(deco.color, isNull);
+          expect(deco.color, Tokens.light.frame);
           // The old chrome is gone.
           expect(_k('bottom-nav'), findsNothing);
           expect(_k('fab-add'), findsNothing);
@@ -267,7 +267,10 @@ void main() {
         // Flush on the bottom edge of the top bar (over its hairline).
         final bar = t.getRect(_k('top-bar'));
         expect(t.getRect(chip).bottom, closeTo(bar.bottom + 1, 1.5));
-        expect(t.getRect(_k('top-logo')).right, lessThan(t.getRect(chip).left));
+        expect(
+          t.getRect(_k('top-logo')).right,
+          lessThanOrEqualTo(t.getRect(chip).left),
+        );
         // The tab takes the full header height and is its own hit box.
         final box = t.getRect(_k('space-chip'));
         expect(box.height, closeTo(bar.height, 1.5));

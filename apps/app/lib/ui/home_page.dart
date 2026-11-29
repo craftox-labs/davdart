@@ -6,13 +6,13 @@ import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
 import '../state/task_rules.dart';
+import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'events_panel.dart';
 import 'key_nav_ui.dart';
 import 'overflow_tip.dart';
 import 'project_overview.dart';
 import 'placeholder_card.dart';
-import 'projects_panel.dart' show ProjectProgressBar, projectCounts;
 import 'empty_state.dart';
 import 'section_card.dart';
 import 'segmented.dart';
@@ -105,115 +105,42 @@ class HomePage extends StatelessWidget {
     }
 
     // --- Space metrics (the whole Space, whatever the project scope) ---
+    // The tiles go to the section that lists them; Projects opens the
+    // Projects panel (Home has no projects card of its own).
     final open = state.openTasksIn(null, clock);
+    void toTasks() => state.guarded(() {
+      state.openFolder(null);
+      state.openPanel(Section.tasks);
+      if (!state.narrow) state.setSidebarCollapsed(false);
+    });
     final tiles = StatTiles(
       keyPrefix: 'home-tile',
       tilesKey: const Key('home-tiles'),
       stats: [
-        StatTileData('projects', 'Projects', ix.projects().length),
-        StatTileData('open', 'Open tasks', open.length),
-        StatTileData('overdue', 'Overdue', state.overdueIn(null, clock).length),
+        StatTileData(
+          'projects',
+          'Projects',
+          ix.projects().length,
+          onPress: () => state.guarded(() async {
+            state.openPanel(Section.projects);
+            if (!state.narrow) state.setSidebarCollapsed(false);
+          }),
+        ),
+        StatTileData('open', 'Open tasks', open.length, onPress: toTasks),
+        StatTileData(
+          'overdue',
+          'Overdue',
+          state.overdueIn(null, clock).length,
+          onPress: toTasks,
+        ),
         StatTileData(
           'done',
           'Done this week',
           state.doneThisWeekIn(null, clock).length,
+          onPress: toTasks,
         ),
       ],
     );
-
-    // --- Projects, most recently changed first ---
-    // The index holds the last-changed map and the order; every
-    // notification drops it, so it is rebuilt at most once per change and
-    // shared by everything in the same frame.
-    final projects = ix.projectsByLastChanged();
-
-    Future<void> openProject(String uid) =>
-        state.guarded(() => state.openProjectTab(uid));
-
-    Widget projectRow(Note p) {
-      final s = ix.statsOf(p.uid);
-      final at = ix.lastChangedOf(p.uid);
-      final name = p.summary.isEmpty ? 'Untitled' : p.summary;
-      final last = at == null
-          ? 'No changes yet'
-          : dayLabel(wallDay(wallNow(at)));
-      return row(
-        'home-project-${p.uid}',
-        p.uid,
-        'projects',
-        (_) => openProject(p.uid),
-        FTappable(
-          onPress: () => openProject(p.uid),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.xs,
-              vertical: t.space.sm,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  FLucideIcons.folderKanban,
-                  size: t.icons.md,
-                  color: t.muted,
-                ),
-                SizedBox(width: t.space.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: t.space.xs,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OverflowTip(name, style: t.type.bodyStyle),
-                          ),
-                          SizedBox(width: t.space.sm),
-                          Text(
-                            last,
-                            key: Key('home-project-${p.uid}-changed'),
-                            style: t.type.captionStyle.copyWith(color: t.muted),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        projectCounts(s),
-                        key: Key('home-project-${p.uid}-counts'),
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
-                      KeyedSubtree(
-                        key: Key('home-project-${p.uid}-progress'),
-                        child: ProjectProgressBar(s.progress),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final projectsCard = projects.isEmpty
-        ? null
-        : SectionCard(
-            key: const Key('home-projects'),
-            title: 'Projects',
-            children: [
-              ...projects.map(projectRow),
-              // One visible placeholder line: project data that comes later.
-              Padding(
-                padding: EdgeInsets.only(left: t.space.xs, top: t.space.sm),
-                child: Text(
-                  'Placeholder — Status, due date and members come with the '
-                  'project Overview.',
-                  key: const Key('placeholder-project-fields'),
-                  style: t.type.captionStyle.copyWith(color: t.muted),
-                ),
-              ),
-            ],
-          );
 
     // --- Personal lists: loose items only, through the "is this mine" seam ---
     bool loose(String uid) => !state.inProjectsLayer(uid);
@@ -456,23 +383,56 @@ class HomePage extends StatelessWidget {
                     t.space.xl,
                     fabInset(context) + t.space.xl,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: t.space.lg,
-                    children: [
-                      tiles,
-                      PlaceholderCard(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final inbox = PlaceholderCard(
                         name: 'inbox',
                         title: 'Inbox',
                         willBe:
                             'Unfiled captures you assign onwards (to a project, a '
                             'task, or a note). Capture box now, share-to-app later.',
-                      ),
-                      ?projectsCard,
-                      tasksCard,
-                      calendarCard,
-                      recentCard,
-                    ],
+                      );
+                      // Wide: the tiles across the top, then Inbox and Recent
+                      // on the left, Tasks and Calendar on the right. The
+                      // phone keeps one column: Inbox, Tasks, Calendar,
+                      // Recent.
+                      if (box.maxWidth >= Tokens.stackBreakpoint) {
+                        Widget column(List<Widget> cards) => Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: t.space.lg,
+                            children: cards,
+                          ),
+                        );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: t.space.lg,
+                          children: [
+                            tiles,
+                            Row(
+                              key: const Key('home-columns'),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: t.space.lg,
+                              children: [
+                                column([inbox, recentCard]),
+                                column([tasksCard, calendarCard]),
+                              ],
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: t.space.lg,
+                        children: [
+                          tiles,
+                          inbox,
+                          tasksCard,
+                          calendarCard,
+                          recentCard,
+                        ],
+                      );
+                    },
                   ),
                 ),
         ),

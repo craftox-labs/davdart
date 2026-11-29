@@ -302,9 +302,9 @@ Future<void> showNewTaskDialog(
   String? parentUid,
   ICalDate? due,
   bool personal = false,
+  String status = 'todo',
 }) {
   final title = TextEditingController();
-  var status = 'todo';
   int? priority;
   var dueDay = due?.localDay;
   DateTime? startDay;

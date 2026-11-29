@@ -143,16 +143,16 @@ projectViews = [
     section: Section.tasks,
   ),
   (
-    id: 'notes',
-    label: 'Notes',
-    icon: FLucideIcons.fileText,
-    section: Section.notes,
-  ),
-  (
     id: 'events',
     label: 'Calendar',
     icon: FLucideIcons.calendar,
     section: Section.events,
+  ),
+  (
+    id: 'notes',
+    label: 'Notes',
+    icon: FLucideIcons.fileText,
+    section: Section.notes,
   ),
 ];
 

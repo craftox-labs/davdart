@@ -16,6 +16,9 @@ import 'key_nav_ui.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
+import 'parts.dart' show IconAction;
+import 'property/option_picker.dart';
+import 'property/property_trigger.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
 import 'empty_state.dart';
@@ -116,6 +119,7 @@ class HomeBoard extends StatelessWidget {
       onShowAll: () => publishBoardNav(state),
       onAccordion: (a) => state.nav.boardAccordion = a,
       wrap: (name, child) => _drop(name, context, child),
+      headerAction: (name) => _addButton(context, name),
       itemBuilder: (name, i, compact) => _CardDrop(
         // Done is ordered by time and Other is not a status, so only the
         // other columns take a position (phone sections included).
@@ -148,6 +152,48 @@ class HomeBoard extends StatelessWidget {
     final at = cards.indexOf(targetUid);
     if (at < 0) return;
     state.placeBoardItem(d.uid, column, index: after ? at + 1 : at);
+  }
+
+  /// The plus at the right of a column's header: add a note or a task in that
+  /// status. One kind that can be added adds directly; both open a small
+  /// picker. Other is not a status, so it has none.
+  Widget? _addButton(BuildContext context, String name) {
+    if (name == otherColumn) return null;
+    final canNote = state.editable && state.homeKind != HomeKind.tasks;
+    final canTask =
+        state.supportsTasks &&
+        state.tasksEditable &&
+        state.homeKind != HomeKind.notes;
+    if (!canNote && !canTask) return null;
+    void addNote() => showNewNoteDialog(context, state, status: name);
+    void addTask() => showNewTaskDialog(context, state, status: name);
+    Widget button(VoidCallback onPress, String tip) => IconAction(
+      compact: true,
+      key: Key('board-add-$name'),
+      tooltip: tip,
+      icon: FLucideIcons.plus,
+      onPress: onPress,
+    );
+    if (!(canNote && canTask)) {
+      return canNote
+          ? button(addNote, 'New note in $name')
+          : button(addTask, 'New task in $name');
+    }
+    return PropertyTrigger(
+      sheetKey: Key('board-add-sheet-$name'),
+      picker: (context, control) => OptionPicker<String>(
+        id: 'board-add',
+        onPick: (v) {
+          control.hide();
+          v == 'note' ? addNote() : addTask();
+        },
+        options: const [
+          PickerOption('note', 'New note', icon: FLucideIcons.filePlus),
+          PickerOption('task', 'New task', icon: FLucideIcons.listPlus),
+        ],
+      ),
+      child: IgnorePointer(child: button(() {}, 'New note or task in $name')),
+    );
   }
 
   /// A column is a drop target that sets the dropped item's status (a task
@@ -186,6 +232,17 @@ class HomeBoard extends StatelessWidget {
                 FLucideIcons.filePlus,
                 () => showNewNoteDialog(context, state, status: name),
                 key: Key('menu-board-new-$name'),
+              ),
+            ],
+          if (state.supportsTasks &&
+              state.tasksEditable &&
+              state.homeKind != HomeKind.notes)
+            [
+              NoteMenuItem(
+                'New task in $name…',
+                FLucideIcons.listPlus,
+                () => showNewTaskDialog(context, state, status: name),
+                key: Key('menu-board-new-task-$name'),
               ),
             ],
         ],

@@ -226,6 +226,8 @@ class MobileBar extends StatelessWidget {
     return DecoratedBox(
       key: const Key('mobile-bar'),
       decoration: BoxDecoration(
+        // The rail's black.
+        color: t.frame,
         border: Border(
           top: BorderSide(color: t.panelBorder, width: t.borders.hairline),
         ),

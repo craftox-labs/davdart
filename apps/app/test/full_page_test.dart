@@ -333,6 +333,9 @@ void main() {
       await _settle(t);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await _settle(t);
+      // The label's toast sits over the header corner until it times out.
+      await t.pump(const Duration(seconds: 10));
+      await _settle(t);
       await t.tap(_k('edit-save-action'));
       await _settle(t);
       expect(s.activeDraft, isNull);

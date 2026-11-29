@@ -256,7 +256,8 @@ void main() {
       expect(_header('Tasks'), findsOneWidget);
       // The panel is peek-only: the main area stays Home.
       expect(s.atHome, isTrue);
-      expect(t.widget<SectionButton>(home).active, isTrue);
+      // Home is not lit while another section's panel shows.
+      expect(t.widget<SectionButton>(home).active, isFalse);
       expect(find.descendant(of: home, matching: railTab), findsNothing);
       expect(
         find.descendant(of: _k('rail-tasks'), matching: railTab),

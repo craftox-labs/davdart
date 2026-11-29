@@ -527,9 +527,12 @@ class _BoardTab extends StatelessWidget {
 
 /// One number for [StatTiles]: [id] is used in its keys.
 class StatTileData {
-  const StatTileData(this.id, this.label, this.value);
+  const StatTileData(this.id, this.label, this.value, {this.onPress});
   final String id, label;
   final int value;
+
+  /// Where a press on the tile goes (its section); null is a plain figure.
+  final VoidCallback? onPress;
 }
 
 /// The metric tiles shared by the project Overview and Home: a row on a wide
@@ -549,29 +552,46 @@ class StatTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    // Phone: all the tiles share one row, equal width.
+    if (narrowLayout(context)) {
+      // Equal height, content at the top.
+      return IntrinsicHeight(
+        child: Row(
+          key: tilesKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.space.sm,
+          children: [
+            for (final s in stats)
+              Expanded(child: _Tile(keyPrefix, s, fill: true)),
+          ],
+        ),
+      );
+    }
     return Wrap(
       key: tilesKey,
       spacing: t.space.sm,
       runSpacing: t.space.sm,
-      children: [
-        for (final s in stats) _Tile(keyPrefix, s.id, s.label, s.value),
-      ],
+      children: [for (final s in stats) _Tile(keyPrefix, s)],
     );
   }
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile(this.keyPrefix, this.id, this.label, this.value);
-  final String keyPrefix, id, label;
-  final int value;
+  const _Tile(this.keyPrefix, this.stat, {this.fill = false});
+  final String keyPrefix;
+  final StatTileData stat;
+
+  /// Fills the width it is given (the phone's single row).
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return CardBox(
+    final id = stat.id;
+    final card = CardBox(
       key: Key('$keyPrefix-$id'),
       variant: CardVariant.tile,
-      constraints: BoxConstraints(minWidth: t.sizes.tileMin),
+      constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
       padding: EdgeInsets.symmetric(
         horizontal: t.space.md,
         vertical: t.space.sm,
@@ -581,13 +601,28 @@ class _Tile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '$value',
+            '${stat.value}',
             key: Key('$keyPrefix-$id-value'),
             style: t.type.titleStyle,
           ),
-          Text(label, style: t.type.captionStyle.copyWith(color: t.muted)),
+          Text(
+            stat.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: t.muted),
+          ),
         ],
       ),
+    );
+    final go = stat.onPress;
+    if (go == null) return card;
+    return FTappable(
+      key: Key('$keyPrefix-$id-go'),
+      behavior: HitTestBehavior.opaque,
+      semanticsLabel: stat.label,
+      onPress: go,
+      // Filling: the card takes the row's height (content stays at the top).
+      child: fill ? SizedBox.expand(child: card) : card,
     );
   }
 }

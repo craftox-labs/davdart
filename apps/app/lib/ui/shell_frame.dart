@@ -361,11 +361,25 @@ class RailButton extends StatelessWidget {
           return SizedBox(
             width: side,
             height: side,
-            child: Surface(
-              color: active ? t.activeItem : null,
-              hovered: hovered,
-              radius: t.radii.control,
-              child: Center(child: glyph),
+            child: DecoratedBox(
+              // An active item outlines in the panel's border tone, like the
+              // tab and the body beside it.
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(t.radii.control),
+                border: active
+                    ? Border.all(
+                        color: t.panelBorder,
+                        width: t.borders.hairline,
+                      )
+                    : null,
+              ),
+              child: Surface(
+                color: active ? t.activeItem : null,
+                hovered: hovered,
+                radius: t.radii.control,
+                child: Center(child: glyph),
+              ),
             ),
           );
         },
@@ -514,7 +528,9 @@ class IconRail extends StatelessWidget {
           // Home has no panel: it is marked while the main area shows it,
           // never as a tab joined to the panel.
           active: s == null
-              ? !strip && state.atHome
+              // Home is lit only when it is the one current place (the panel
+              // folded); with a section's panel showing, that section is.
+              ? !strip && state.atHome && state.sidebarCollapsed
               : !onlyHome &&
                     (active == s ||
                         (s == Section.projects &&
@@ -554,8 +570,14 @@ class IconRail extends StatelessWidget {
       return SizedBox(
         key: const Key('icon-rail'),
         width: t.sizes.rail,
-        child: ColoredBox(
-          color: t.frame,
+        child: DecoratedBox(
+          // The rail's right border, under the Space tab's flare.
+          decoration: BoxDecoration(
+            color: t.frame,
+            border: Border(
+              right: BorderSide(color: t.divider, width: t.borders.hairline),
+            ),
+          ),
           child: Padding(
             padding: EdgeInsets.only(bottom: t.space.lg),
             child: LayoutBuilder(
