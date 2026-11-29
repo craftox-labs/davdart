@@ -188,7 +188,7 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
                       key: Key('property-parent-${widget.id}-more'),
                       padding: EdgeInsets.symmetric(
                         horizontal: t.property.pickerRowPadding,
-                        vertical: t.space.xs,
+                        vertical: t.property.searchGap,
                       ),
                       child: Text(
                         'Showing ${others.length} of ${matches.length}, '
