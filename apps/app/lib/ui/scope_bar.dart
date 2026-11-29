@@ -9,6 +9,7 @@ import 'move_space_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'parts.dart';
+import 'option_keys.dart';
 import 'theme.dart';
 
 /// The breadcrumb in the Home top bar: "[house] Space" or, inside a folder,
@@ -319,7 +320,7 @@ class ScopeActions extends StatelessWidget {
 }
 
 extension on ScopeActions {
-  Widget _menu(BuildContext context, Note folder) => FPopoverMenu(
+  Widget _menu(BuildContext context, Note folder) => KeyPopoverMenu(
     menuAnchor: Alignment.topRight,
     childAnchor: Alignment.bottomRight,
     menuBuilder: (ctx, controller, _) => scopeActionsGroup(

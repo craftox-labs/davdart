@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import 'theme.dart';
 
@@ -217,4 +218,105 @@ class FocusKeys extends StatelessWidget {
     onKeyEvent: (node, e) => _key(context, node, e),
     child: child,
   );
+}
+
+/// An [FPopoverMenu] whose open popup also moves with `j`/`k` (Vim keys on),
+/// like the arrows: it owns the controller so [FocusKeys] knows when the popup
+/// is open.
+class KeyPopoverMenu extends StatefulWidget {
+  const KeyPopoverMenu({
+    super.key,
+    required this.menuBuilder,
+    required this.builder,
+    this.menuAnchor = Alignment.topCenter,
+    this.childAnchor = Alignment.bottomCenter,
+  });
+  final Alignment menuAnchor;
+  final Alignment childAnchor;
+  final List<FItemGroupMixin> Function(
+    BuildContext context,
+    FPopoverController controller,
+    List<FItemGroupMixin>? menu,
+  )
+  menuBuilder;
+  final Widget Function(
+    BuildContext context,
+    FPopoverController controller,
+    Widget? child,
+  )
+  builder;
+
+  @override
+  State<KeyPopoverMenu> createState() => _KeyPopoverMenuState();
+}
+
+class _KeyPopoverMenuState extends State<KeyPopoverMenu>
+    with SingleTickerProviderStateMixin {
+  late final FPopoverController _controller = FPopoverController(vsync: this);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusKeys(
+    scoped: true,
+    active: () => _controller.status.isForwardOrCompleted,
+    child: FPopoverMenu(
+      control: FPopoverControl.managed(controller: _controller),
+      menuAnchor: widget.menuAnchor,
+      childAnchor: widget.childAnchor,
+      menuBuilder: widget.menuBuilder,
+      builder: widget.builder,
+    ),
+  );
+}
+
+/// Vim keys for a grid that already moves its focus with the arrows (the
+/// calendar): with Vim keys on, `h`/`l` step a cell left and right, `k`/`j`
+/// up and down (a week in a calendar). Without them, or in a text field, the
+/// keys pass.
+class GridKeys extends StatelessWidget {
+  const GridKeys({super.key, required this.child});
+  final Widget child;
+
+  KeyEventResult _key(BuildContext context, FocusNode node, KeyEvent e) {
+    if (!VimKeysScope.of(context)) return KeyEventResult.ignored;
+    final step = optionStep(e, vim: true);
+    final k = e.logicalKey;
+    final TraversalDirection? dir = step != null
+        ? (step > 0 ? TraversalDirection.down : TraversalDirection.up)
+        : k == LogicalKeyboardKey.keyH && optionStepFree(e)
+        ? TraversalDirection.left
+        : k == LogicalKeyboardKey.keyL && optionStepFree(e)
+        ? TraversalDirection.right
+        : null;
+    final at = FocusManager.instance.primaryFocus?.context;
+    if (dir == null || at == null) return KeyEventResult.ignored;
+    if (e is KeyDownEvent || e is KeyRepeatEvent) {
+      Actions.maybeInvoke(at, DirectionalFocusIntent(dir));
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (node, e) => _key(context, node, e),
+    child: child,
+  );
+}
+
+/// True for a plain letter press: no chord, no Shift, no text field.
+bool optionStepFree(KeyEvent e) {
+  if (e is KeyUpEvent) return false;
+  final kb = HardwareKeyboard.instance;
+  return !(kb.isControlPressed ||
+      kb.isMetaPressed ||
+      kb.isAltPressed ||
+      kb.isShiftPressed ||
+      typingInField());
 }

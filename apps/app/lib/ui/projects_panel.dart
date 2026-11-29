@@ -17,6 +17,7 @@ import 'placeholder_card.dart';
 import 'side_panel.dart';
 import 'surface.dart';
 import 'empty_state.dart';
+import 'option_keys.dart';
 import 'theme.dart';
 
 /// Names a new project (a folder under the Space's Projects container).
@@ -181,7 +182,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
 
         /// [folder]'s actions, behind its ⋯ (a long press or a right click
         /// opens them on the card too).
-        Widget more(Note folder) => FPopoverMenu(
+        Widget more(Note folder) => KeyPopoverMenu(
           menuAnchor: Alignment.topRight,
           childAnchor: Alignment.bottomRight,
           menuBuilder: (ctx, controller, _) => scopeActionsGroup(

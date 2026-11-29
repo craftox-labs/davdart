@@ -175,5 +175,52 @@ void main() {
       await _key(t, LogicalKeyboardKey.keyJ);
       expect(focused(), const Key('seg-a'));
     });
+
+    for (final vim in [true, false]) {
+      testWidgets('a popover menu moves with j and k only with Vim on: $vim', (
+        t,
+      ) async {
+        await _pump(
+          t,
+          KeyPopoverMenu(
+            menuBuilder: (ctx, c, _) => [
+              FItemGroup(
+                children: [
+                  FItem(
+                    key: const Key('m-a'),
+                    title: const Text('A'),
+                    onPress: () {},
+                  ),
+                  FItem(
+                    key: const Key('m-b'),
+                    title: const Text('B'),
+                    onPress: () {},
+                  ),
+                ],
+              ),
+            ],
+            builder: (ctx, c, _) => FButton(
+              key: const Key('m-open'),
+              onPress: c.toggle,
+              child: const Text('Open'),
+            ),
+          ),
+          vim: vim,
+        );
+        await t.tap(_k('m-open'));
+        await t.pumpAndSettle();
+        bool inB() =>
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<FItem>()
+                ?.key ==
+            const Key('m-b');
+        Focus.of(t.element(find.text('A'))).requestFocus();
+        await t.pump();
+        await _key(t, LogicalKeyboardKey.keyJ);
+        expect(inB(), vim);
+        await _key(t, LogicalKeyboardKey.arrowDown);
+        expect(inB(), !vim);
+      });
+    }
   });
 }
