@@ -593,6 +593,13 @@ class NoteContextMenu extends StatelessWidget {
           noneLabel: Props.noPriority,
           onPick: (v) => state.setNotePriority(note.uid, v),
         ),
+      if (state.isUnseen(note.uid))
+        NoteMenuItem(
+          'Mark as read',
+          FLucideIcons.check,
+          () => state.markSeen(note.uid),
+          key: const Key('menu-mark-read'),
+        ),
       NoteMenuItem(
         'Copy id',
         FLucideIcons.copy,

@@ -13,6 +13,8 @@ import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
+import 'palette_recents.dart';
+import 'seen_store.dart';
 import 'note_draft.dart';
 import 'tab_state.dart';
 import 'event_draft.dart';
@@ -2520,12 +2522,117 @@ class AppState extends ChangeNotifier {
 
   void _dropCaches() {
     _projectIndexCache = null;
+    _unseenCache = null;
   }
 
   @override
   void notifyListeners() {
+    _trackOpened();
     _dropCaches();
     super.notifyListeners();
+  }
+
+  // ---- Unseen items and recently opened items ----------------------------
+  // Items created by someone else (an agent, the CLI, MCP: see
+  // `createdByOther`) carry a quiet dot until opened or marked as read. The
+  // seen set and the recent list live in this device's prefs, per Space.
+
+  late final SeenStore _seenStore = SeenStore(prefs);
+  late final RecentItems _recentItems = RecentItems(prefs);
+  Set<String>? _unseenCache;
+  String? _lastOpened;
+
+  /// The uid of the item open on a full page, else the peek's, else null.
+  String? get openItemUid {
+    final u = mainItemUid ?? (hasPeek ? peekUid : null);
+    return u != null && findItem(u) != null ? u : null;
+  }
+
+  /// Uids of the open Space's notes, tasks and events that someone else
+  /// created and this device has not opened or marked as read.
+  Set<String> get unseenUids => _unseenCache ??= _computeUnseen();
+
+  Set<String> _computeUnseen() {
+    final seen = _seenStore.of(_spaceKey);
+    final out = <String>{};
+    void scan(String uid, List<String> extra) {
+      if (!seen.contains(uid) && createdByOther(extra, actorName)) out.add(uid);
+    }
+
+    for (final n in notes) {
+      if (!isViewNote(n) && !isThreadNote(n)) scan(n.uid, n.extraLines);
+    }
+    for (final t in tasks) {
+      scan(t.uid, t.extraLines);
+    }
+    for (final e in events) {
+      scan(e.uid, e.extraLines);
+    }
+    return out;
+  }
+
+  bool isUnseen(String uid) => unseenUids.contains(uid);
+
+  /// True when the rail button of [s] should carry the dot: an unseen item of
+  /// that kind in the open Space (Projects: one inside a project).
+  bool sectionHasUnseen(Section s) {
+    final u = unseenUids;
+    if (u.isEmpty) return false;
+    switch (s) {
+      case Section.notes:
+        return u.any((id) => tree.find(id) != null);
+      case Section.tasks:
+        return u.any((id) => _taskById(id) != null);
+      case Section.events:
+        return u.any((id) => _eventById(id) != null);
+      case Section.projects:
+        final ix = projectIndex;
+        return u.any((id) => ix.isProject(id) || ix.inProjectsLayer(id));
+      default:
+        return false;
+    }
+  }
+
+  /// Opened items are seen and remembered for the palette. Runs inside
+  /// [notifyListeners], so it never notifies itself.
+  void _trackOpened() {
+    final u = openItemUid;
+    if (u == _lastOpened) return;
+    _lastOpened = u;
+    if (u == null) return;
+    _markSeen([u]);
+    _recentItems.add(_spaceKey, u);
+  }
+
+  bool _markSeen(Iterable<String> uids) {
+    final space = _spaceKey;
+    final changed = _seenStore.add(space, uids);
+    if (changed &&
+        (notes.isNotEmpty || tasks.isNotEmpty || events.isNotEmpty)) {
+      _seenStore.prune(space, (u) => findItem(u) != null);
+    }
+    return changed;
+  }
+
+  /// Clears the dot of [uid] ("Mark as read").
+  void markSeen(String uid) {
+    if (_markSeen([uid])) notifyListeners();
+  }
+
+  /// Clears every dot of the open Space ("Mark all as read").
+  void markAllSeen() {
+    final u = unseenUids;
+    if (u.isNotEmpty && _markSeen(List.of(u))) notifyListeners();
+  }
+
+  /// The items last opened in this Space, newest first, without the ones that
+  /// are gone and the one open now; at most [RecentItems.max].
+  List<String> recentItemUids() {
+    final open = openItemUid;
+    return [
+      for (final u in _recentItems.read(_spaceKey))
+        if (u != open && findItem(u) != null) u,
+    ].take(RecentItems.max).toList();
   }
 
   /// Adds a project folder under the Space's Projects container and opens

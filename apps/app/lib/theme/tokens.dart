@@ -332,6 +332,7 @@ class SizeTokens {
     this.segmentMin = 72,
     this.segmentHeight = 28,
     this.calendarDot = 5,
+    this.unseenDot = 6,
     this.calendarNumber = 22,
     this.calendarNumberRow = 24,
     this.calendarChip = 16,
@@ -441,6 +442,10 @@ class SizeTokens {
       segmentMin,
       segmentHeight;
   final double calendarDot, ring;
+
+  /// Diameter of the quiet dot on an item someone else created and the user
+  /// has not seen (see `DotBadge`).
+  final double unseenDot;
 
   /// Diameter of the circle (or ring) around a day cell's date number, the
   /// height of that number's row at the top of the cell (the bars start under

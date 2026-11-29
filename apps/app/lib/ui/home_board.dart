@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -388,7 +390,12 @@ class _Card extends StatelessWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        title,
+        Row(
+          children: [
+            Expanded(child: title),
+            UnseenDot(state: state, uid: item.uid),
+          ],
+        ),
         if (bodyItems.isNotEmpty) SizedBox(height: t.space.xs),
         for (var i = 0; i < bodyItems.length; i++) ...[
           if (i > 0) SizedBox(height: t.space.xs),

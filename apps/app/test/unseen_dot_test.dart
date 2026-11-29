@@ -1,0 +1,311 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/state/app_action.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/palette_model.dart';
+import 'package:davdart_app/state/palette_recents.dart';
+import 'package:davdart_app/state/seen_store.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/app_actions.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'tasks_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+List<String> _by(String name, String kind) => [
+  'X-DAVDART-CREATOR:$name',
+  'X-DAVDART-CREATOR-KIND:$kind',
+];
+
+Note _note(String uid, {List<String> extra = const []}) =>
+    Note(uid: uid, summary: 'Note $uid', extraLines: extra);
+
+Task _task(String uid, {List<String> extra = const []}) => Task(
+  uid: uid,
+  summary: 'Task $uid',
+  extraLines: extra,
+  lastModified: DateTime.now().toUtc(),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('SeenStore', () {
+    test('keeps a capped set per Space and prunes vanished uids', () {
+      final m = MemoryStorage();
+      final s = SeenStore(m);
+      expect(s.add('a', ['x', 'y']), isTrue);
+      expect(s.add('a', ['x']), isFalse);
+      expect(SeenStore(m).of('a'), {'x', 'y'});
+      expect(SeenStore(m).of('b'), isEmpty);
+      s.prune('a', (u) => u == 'y');
+      expect(SeenStore(m).of('a'), {'y'});
+      s.add('c', [for (var i = 0; i < SeenStore.cap + 10; i++) 'u$i']);
+      final c = SeenStore(m).of('c');
+      expect(c.length, SeenStore.cap);
+      expect(c.contains('u0'), isFalse);
+      expect(c.contains('u${SeenStore.cap + 9}'), isTrue);
+    });
+
+    test('a damaged value reads as empty', () {
+      final m = MemoryStorage()..write(SeenStore.keyFor('a'), '{nope');
+      expect(SeenStore(m).of('a'), isEmpty);
+    });
+  });
+
+  group('the blue dot', () {
+    testWidgets('shows on items made by someone else, not on mine', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          _note('n-agent', extra: _by('claude', 'agent')),
+          _note('n-old'),
+          _note('n-me', extra: _by('tm', 'human')),
+        ],
+        tasks: [
+          _task('t-agent', extra: _by('claude', 'agent')),
+          _task('t-old'),
+        ],
+        events: [
+          mkEvent('e-agent')..extraLines.addAll(_by('cod', 'human')),
+          mkEvent('e-old', summary: 'Old event'),
+        ],
+      );
+      expect(s.unseenUids, {'n-agent', 't-agent', 'e-agent'});
+      expect(s.isUnseen('n-old'), isFalse);
+      expect(s.isUnseen('n-me'), isFalse);
+
+      s.setSection(Section.tasks);
+      await t.pumpAndSettle();
+      expect(_k('unseen-t-agent'), findsWidgets);
+      expect(_k('unseen-t-old'), findsNothing);
+      expect(_k('rail-dot'), findsWidgets);
+
+      s.setSection(Section.notes);
+      await t.pumpAndSettle();
+      expect(_k('unseen-n-agent'), findsOneWidget);
+      expect(_k('unseen-n-old'), findsNothing);
+      expect(_k('unseen-n-me'), findsNothing);
+
+      s.setSection(Section.events);
+      await t.pumpAndSettle();
+      expect(_k('unseen-e-agent'), findsWidgets);
+      expect(_k('unseen-e-old'), findsNothing);
+    });
+
+    testWidgets('no dot, no rail dot, no badge change without any', (t) async {
+      final s = await pumpTasksApp(t, notes: [_note('a')], tasks: [_task('b')]);
+      expect(s.unseenUids, isEmpty);
+      expect(s.sectionHasUnseen(Section.tasks), isFalse);
+      expect(_k('rail-dot'), findsNothing);
+    });
+
+    testWidgets('the rail marks only the sections that hold one', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [_task('t-agent', extra: _by('claude', 'agent'))],
+      );
+      expect(s.sectionHasUnseen(Section.tasks), isTrue);
+      expect(s.sectionHasUnseen(Section.notes), isFalse);
+      expect(s.sectionHasUnseen(Section.events), isFalse);
+      expect(s.sectionHasUnseen(Section.inbox), isFalse);
+      // It never touches the inbox count.
+      expect(s.inboxCount, 0);
+    });
+
+    testWidgets('opening the item clears its dot', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [_note('n1', extra: _by('claude', 'agent'))],
+        tasks: [_task('t1', extra: _by('claude', 'agent'))],
+      );
+      s.setSection(Section.notes);
+      await t.pumpAndSettle();
+      expect(_k('unseen-n1'), findsOneWidget);
+      await s.openNote('n1');
+      await t.pumpAndSettle();
+      expect(s.isUnseen('n1'), isFalse);
+      expect(_k('unseen-n1'), findsNothing);
+      expect(s.isUnseen('t1'), isTrue);
+      expect(s.sectionHasUnseen(Section.notes), isFalse);
+      expect(s.sectionHasUnseen(Section.tasks), isTrue);
+    });
+
+    testWidgets('Mark as read and Mark all as read clear it', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          _note('n1', extra: _by('claude', 'agent')),
+          _note('n2', extra: _by('claude', 'agent')),
+        ],
+        tasks: [_task('t1', extra: _by('claude', 'agent'))],
+      );
+      final mark = buildActions(s).firstWhere((a) => a.id == 'item.mark-read');
+      final all = buildActions(s).firstWhere((a) => a.id == 'seen.mark-all');
+      expect(all.enabled(s), isTrue);
+      s.markSeen('n1');
+      expect(s.unseenUids, {'n2', 't1'});
+      // Mark as read is only offered for an item that has a dot.
+      expect(mark.enabled(s), isFalse);
+      await s.openNote('n2');
+      await t.pumpAndSettle();
+      expect(s.unseenUids, {'t1'});
+      all.run(ActionContext(s, t.element(find.byType(Shell))));
+      await t.pumpAndSettle();
+      expect(s.unseenUids, isEmpty);
+      expect(
+        buildActions(s).firstWhere((a) => a.id == 'seen.mark-all').enabled(s),
+        isFalse,
+      );
+    });
+
+    testWidgets('the context menu offers Mark as read on a dotted row', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [_task('t1', extra: _by('claude', 'agent'))],
+      );
+      s.setSection(Section.tasks);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Task t1').first, buttons: kSecondaryButton);
+      await t.pumpAndSettle();
+      expect(_k('menu-mark-read'), findsOneWidget);
+      await t.tap(_k('menu-mark-read'));
+      await t.pumpAndSettle();
+      expect(s.isUnseen('t1'), isFalse);
+      expect(_k('unseen-t1'), findsNothing);
+    });
+
+    testWidgets('seen state is per device', (t) async {
+      final extra = _by('claude', 'agent');
+      final dev1 = MemoryStorage();
+      var s = await pumpTasksApp(
+        t,
+        notes: [_note('n1', extra: extra)],
+        prefs: dev1,
+      );
+      await s.openNote('n1');
+      await t.pumpAndSettle();
+      expect(s.isUnseen('n1'), isFalse);
+      // The same device after a restart still has it seen.
+      await t.pumpWidget(const SizedBox());
+      s = await pumpTasksApp(
+        t,
+        notes: [_note('n1', extra: extra)],
+        prefs: dev1,
+      );
+      expect(s.isUnseen('n1'), isFalse);
+      // Another device (other prefs) sees the dot.
+      await t.pumpWidget(const SizedBox());
+      s = await pumpTasksApp(
+        t,
+        notes: [_note('n1', extra: extra)],
+        prefs: MemoryStorage(),
+      );
+      expect(s.isUnseen('n1'), isTrue);
+    });
+
+    testWidgets('a gone item is forgotten', (t) async {
+      final m = MemoryStorage();
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          _note('n1', extra: _by('claude', 'agent')),
+          _note('n2', extra: _by('claude', 'agent')),
+        ],
+        prefs: m,
+      );
+      m.write(SeenStore.keyFor('s'), '["ghost"]');
+      final fresh = SeenStore(m);
+      expect(fresh.of('s'), {'ghost'});
+      fresh.prune('s', (u) => s.findItem(u) != null);
+      expect(fresh.of('s'), isEmpty);
+    });
+  });
+
+  group('palette recent items', () {
+    test('the store keeps the newest first, per Space', () {
+      final r = RecentItems(MemoryStorage());
+      for (final u in ['a', 'b', 'c', 'a']) {
+        r.add('s1', u);
+      }
+      r.add('s2', 'z');
+      expect(r.read('s1'), ['a', 'c', 'b']);
+      expect(r.read('s2'), ['z']);
+    });
+
+    testWidgets('empty query lists opened items, newest first, skipping gone '
+        'and the open one', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [_note('n1'), _note('n2'), _note('n3')],
+        tasks: [_task('t1')],
+      );
+      for (final u in ['n1', 't1', 'n2', 'n3']) {
+        await s.openNote(u);
+        await t.pumpAndSettle();
+      }
+      List<String> recent() => [
+        for (final e in paletteEntries(s, buildActions(s), ''))
+          if (e.group == 'Recent items') e.uid!,
+      ];
+      // n3 is open now, so it is left out of the list.
+      expect(recent(), ['n2', 't1', 'n1']);
+      // Selecting one opens it like a search hit.
+      final hit = paletteEntries(
+        s,
+        buildActions(s),
+        '',
+      ).firstWhere((e) => e.group == 'Recent items');
+      await hit.run(ActionContext(s, t.element(find.byType(Shell))));
+      await t.pumpAndSettle();
+      expect(s.openItemUid, 'n2');
+      expect(recent().first, 'n3');
+    });
+
+    testWidgets('persists in the prefs and caps at eight', (t) async {
+      final m = MemoryStorage();
+      final notes = [for (var i = 0; i < 12; i++) _note('n$i')];
+      final s = await pumpTasksApp(t, notes: notes, prefs: m);
+      for (final n in notes) {
+        await s.openNote(n.uid);
+        await t.pumpAndSettle();
+      }
+      // n11 is open: the eight before it.
+      expect(s.recentItemUids(), [for (var i = 10; i > 2; i--) 'n$i']);
+      expect(RecentItems(m).read('default').first, 'n11');
+    });
+
+    testWidgets('an open item brings its actions ahead of the global ones', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [_task('t1', extra: _by('claude', 'agent'))],
+      );
+      var rows = paletteEntries(s, buildActions(s), '');
+      expect(rows.where((e) => e.group == 'This item'), isEmpty);
+      await s.openNote('t1');
+      await t.pumpAndSettle();
+      rows = paletteEntries(s, buildActions(s), '');
+      final ids = [
+        for (final e in rows)
+          if (e.group == 'This item') e.id,
+      ];
+      expect(ids, contains('item.edit'));
+      expect(ids, contains('task.toggle'));
+      expect(ids, contains('item.delete'));
+      expect(rows.first.group, 'This item');
+      // Not repeated further down.
+      expect(rows.where((e) => e.id == 'item.delete'), hasLength(1));
+      // A query still ranks the same: no context group, no recent items.
+      final q = paletteEntries(s, buildActions(s), 'delete');
+      expect(q.where((e) => e.group == 'This item'), isEmpty);
+      expect(q.first.id, 'item.delete');
+    });
+  });
+}

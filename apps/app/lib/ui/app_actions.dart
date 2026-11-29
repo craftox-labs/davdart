@@ -534,6 +534,28 @@ List<AppAction> buildActions(AppState state) {
       },
     ),
     AppAction(
+      id: 'item.mark-read',
+      title: 'Mark selected item as read',
+      group: 'Selected item',
+      keywords: const ['seen', 'dot', 'unread', 'new', 'clear'],
+      enabled: (s) {
+        final u = actionTargetUid(s);
+        return u != null && s.isUnseen(u);
+      },
+      run: (c) {
+        final u = actionTargetUid(c.state);
+        if (u != null) c.state.markSeen(u);
+      },
+    ),
+    AppAction(
+      id: 'seen.mark-all',
+      title: 'Mark all as read',
+      group: 'App',
+      keywords: const ['seen', 'dot', 'unread', 'new', 'clear', 'everything'],
+      enabled: (s) => s.unseenUids.isNotEmpty,
+      run: (c) => c.state.markAllSeen(),
+    ),
+    AppAction(
       id: 'item.edit',
       title: 'Edit selected item',
       group: 'Selected item',

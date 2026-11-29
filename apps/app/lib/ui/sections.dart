@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -592,6 +594,7 @@ class NotesSection extends _Section {
                   Expanded(
                     child: OverflowTip(n.note.summary, style: t.type.bodyStyle),
                   ),
+                  UnseenDot(state: state, uid: n.note.uid),
                 ],
               ),
             ),
@@ -734,6 +737,7 @@ class NotesSection extends _Section {
                   Expanded(
                     child: OverflowTip(n.summary, style: t.type.bodyStyle),
                   ),
+                  UnseenDot(state: state, uid: n.uid),
                 ],
               ),
             ),

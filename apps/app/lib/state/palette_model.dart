@@ -35,8 +35,20 @@ class PaletteEntry {
 
 const maxItemHits = 5;
 
-/// The rows for [query]: with no query, the enabled actions with the
-/// [recents] first (grouped by their own group); with one, matching actions
+/// Ids of the actions offered up front for the open item, in this order
+/// (the existing 'Selected item' entries; each also needs to be enabled).
+const contextActionIds = [
+  'item.mark-read',
+  'item.edit',
+  'task.toggle',
+  'item.move-space',
+  'note.move-folder',
+  'item.delete',
+];
+
+/// The rows for [query]: with no query, the actions for the open item, the
+/// recently opened items, then the enabled actions with the [recents] first
+/// (grouped by their own group); with one, matching actions
 /// then matching notes, tasks and events of the open Space. Opening an item
 /// goes through [AppState.openMode].
 List<PaletteEntry> paletteEntries(
@@ -60,14 +72,23 @@ List<PaletteEntry> paletteEntries(
   final q = query.trim();
   if (q.isEmpty) {
     final byId = {for (final a in on) a.id: a};
+    final context = state.openItemUid == null
+        ? const <AppAction>[]
+        : [
+            for (final id in contextActionIds)
+              if (byId[id] != null) byId[id]!,
+          ];
     final recent = [
       for (final id in recents)
-        if (byId[id] != null) byId[id]!,
+        if (byId[id] != null && !context.contains(byId[id])) byId[id]!,
     ];
     return [
+      for (final a in context) of(a, 'This item'),
+      for (final uid in state.recentItemUids())
+        _itemHit('Recent items', uid, state.findItem(uid)),
       for (final a in recent) of(a, 'Recent'),
       for (final a in on)
-        if (!recent.contains(a)) of(a, a.group),
+        if (!recent.contains(a) && !context.contains(a)) of(a, a.group),
     ];
   }
   final out = <PaletteEntry>[
@@ -79,12 +100,8 @@ List<PaletteEntry> paletteEntries(
     ))
       of(a, 'Actions'),
   ];
-  PaletteEntry hit(String group, String uid, String title) => PaletteEntry(
-    group: group,
-    title: title,
-    uid: uid,
-    run: (c) => c.state.openNote(uid),
-  );
+  PaletteEntry hit(String group, String uid, String title) =>
+      _hit(group, uid, title);
   out.addAll(
     rankBy(
       q,
@@ -114,3 +131,19 @@ List<PaletteEntry> paletteEntries(
   );
   return out;
 }
+
+PaletteEntry _hit(String group, String uid, String title) => PaletteEntry(
+  group: group,
+  title: title,
+  uid: uid,
+  run: (c) => c.state.openNote(uid),
+);
+
+/// A row that opens [item] (a note, task or event) like a search hit.
+PaletteEntry _itemHit(String group, String uid, Object? item) =>
+    _hit(group, uid, switch (item) {
+      final Note n => n.summary,
+      final Task t => t.summary,
+      final Event e => e.summary,
+      _ => '',
+    });

@@ -135,6 +135,13 @@ class TaskContextMenu extends StatelessWidget {
           () => showMoveTaskDialog(context, state, task),
           key: const Key('menu-move-space'),
         ),
+      if (state.isUnseen(uid))
+        NoteMenuItem(
+          'Mark as read',
+          FLucideIcons.check,
+          () => state.markSeen(uid),
+          key: const Key('menu-mark-read'),
+        ),
       NoteMenuItem(
         'Copy id',
         FLucideIcons.copy,

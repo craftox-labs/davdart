@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -477,6 +479,7 @@ class EventRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                UnseenDot(state: state, uid: uid),
                 if (o.event.isRecurring) ...[
                   SizedBox(width: t.space.sm),
                   Padding(

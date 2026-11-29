@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -87,6 +89,7 @@ class NoteListView extends StatelessWidget {
                 StatusDot(p.status),
                 SizedBox(width: t.space.rowInset),
                 Expanded(child: OverflowTip(n.summary)),
+                UnseenDot(state: state, uid: n.uid),
                 if (p.owner != null)
                   Text(
                     p.owner!,

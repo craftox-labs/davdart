@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -279,6 +281,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                         Expanded(
                           child: OverflowTip(name(p), style: t.type.bodyStyle),
                         ),
+                        UnseenDot(state: state, uid: p.uid),
                         // Always laid out, shown only on the open project:
                         // the card keeps its height when it is picked.
                         Visibility(

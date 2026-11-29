@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -257,6 +259,7 @@ class TaskRow extends StatelessWidget {
                         : null,
                   ),
                 ),
+                UnseenDot(state: state, uid: task.uid),
                 for (final tag in tags.take(2)) ...[
                   SizedBox(width: t.space.sm),
                   Flexible(

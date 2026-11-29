@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -184,6 +186,7 @@ class _Card extends StatelessWidget {
                           ],
                         ),
                 ),
+                UnseenDot(state: state, uid: note.uid),
                 // The same properties popover the unified board's cards have.
                 if (state.editable) ...[
                   SizedBox(width: t.space.xs),

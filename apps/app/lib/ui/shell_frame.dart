@@ -1,3 +1,5 @@
+import 'dot_badge.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
 
@@ -302,7 +304,12 @@ class RailButton extends StatelessWidget {
     this.tipRight = false,
     this.mirror = false,
     this.badge = 0,
+    this.dot = false,
   });
+
+  /// A still dot on the button's corner (something unseen in that section);
+  /// a count [badge] takes its place when both are set.
+  final bool dot;
 
   /// A count shown as a small accent pill on the button's corner; 0 hides it.
   final int badge;
@@ -345,7 +352,7 @@ class RailButton extends StatelessWidget {
             size: t.icons.rail,
             color: active ? t.onActiveItem : t.rail,
           );
-          Widget flag(Widget body) => badge <= 0
+          Widget flag(Widget body) => badge <= 0 && !dot
               ? body
               : Stack(
                   clipBehavior: Clip.none,
@@ -355,11 +362,13 @@ class RailButton extends StatelessWidget {
                       top: t.space.xxs,
                       right: t.space.xxs,
                       child: IgnorePointer(
-                        child: CountBadge(
-                          badge,
-                          key: const Key('rail-badge'),
-                          tone: BadgeTone.accent,
-                        ),
+                        child: badge > 0
+                            ? CountBadge(
+                                badge,
+                                key: const Key('rail-badge'),
+                                tone: BadgeTone.accent,
+                              )
+                            : const DotBadge(key: Key('rail-dot')),
                       ),
                     ),
                   ],
@@ -429,9 +438,11 @@ class SectionButton extends StatelessWidget {
     this.tipRight = false,
     this.mirror = false,
     this.badge = 0,
+    this.dot = false,
   });
   final SectionDef def;
   final int badge;
+  final bool dot;
   final bool active;
   final VoidCallback onPress;
   final bool tab;
@@ -455,6 +466,7 @@ class SectionButton extends StatelessWidget {
       tipRight: tipRight,
       mirror: mirror,
       badge: badge,
+      dot: dot,
     );
   }
 }
@@ -572,6 +584,7 @@ class IconRail extends StatelessWidget {
           tipRight: !strip,
           mirror: mirror,
           badge: s == Section.inbox ? state.inboxCount : 0,
+          dot: s != null && state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );

@@ -93,6 +93,13 @@ class EventContextMenu extends StatelessWidget {
           () => showMoveEventDialog(context, state, event),
           key: const Key('menu-move-space'),
         ),
+      if (state.isUnseen(event.uid))
+        NoteMenuItem(
+          'Mark as read',
+          FLucideIcons.check,
+          () => state.markSeen(event.uid),
+          key: const Key('menu-mark-read'),
+        ),
       NoteMenuItem(
         'Copy id',
         FLucideIcons.copy,
