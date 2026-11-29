@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show TextEditingController;
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
+import 'activity_log.dart';
 import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
@@ -549,10 +550,6 @@ class AppState extends ChangeNotifier {
   }
 
   static const doubleClickWindow = Duration(milliseconds: 400);
-
-  /// The time source of double-click detection (a test sets a fake one: a
-  /// loaded machine can take longer than the window between two taps).
-  DateTime Function() clickClock = DateTime.now;
 
   static const _detailWidthKey = 'davdart.detail.width.v1';
   static const _layoutSideKey = 'davdart.layout.side.v1';
@@ -1404,6 +1401,7 @@ class AppState extends ChangeNotifier {
       );
       await _notifyMentions(src, to, who, targetUid, uid, text);
     });
+    if (error == null) _logComment('comment', targetUid);
     return error == null;
   }
 
@@ -1462,6 +1460,7 @@ class AppState extends ChangeNotifier {
       await src.save(edit);
       await _notifyMentions(src, fresh, old.author, old.targetUid, id, text);
     });
+    if (error == null) _logComment('comment-edit', old.targetUid);
     return error == null;
   }
 
@@ -1484,6 +1483,143 @@ class AppState extends ChangeNotifier {
       await src.delete(id);
     });
     return error == null;
+  }
+
+  // ---- Activity ------------------------------------------------------------
+
+  final _activityStores = <String, PrefsActivityStore>{};
+  int _activitySeq = 0;
+  String? _revertOf;
+
+  /// This Space's activity log (kept on this device, see
+  /// [PrefsActivityStore]).
+  PrefsActivityStore get activityLog => _activityStores.putIfAbsent(
+    _spaceKey,
+    () => PrefsActivityStore(prefs, _spaceKey),
+  );
+
+  String _activityId() =>
+      '${DateTime.now().toUtc().microsecondsSinceEpoch.toRadixString(36)}'
+      '${(_activitySeq++).toRadixString(36)}';
+
+  /// Records what changed between [before] and [after] (the Space's notes,
+  /// tasks or events around one of this app's own saves) as the app user.
+  /// Never called for sync results, so other writers' changes are not
+  /// attributed to this user. Never throws.
+  void _logActivity(Iterable<Object> before, Iterable<Object> after) {
+    try {
+      for (final e in activityDiff(
+        before,
+        after,
+        actor: meName,
+        newId: _activityId,
+        now: DateTime.now(),
+        revertOf: _revertOf,
+      )) {
+        activityLog.addNow(e);
+      }
+    } catch (_) {}
+  }
+
+  void _logComment(String action, String targetUid) {
+    try {
+      activityLog.addNow(
+        ActivityEntry(
+          id: _activityId(),
+          time: DateTime.now().toUtc(),
+          actor: meName,
+          actorKind: 'human',
+          uid: targetUid,
+          itemKind: 'note',
+          title: _titleOf(targetUid),
+          action: action,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Entries about [uid] (this item's own feed), newest first.
+  List<ActivityEntry> activityFor(String uid, {int limit = 50}) =>
+      activityLog.recent(uid: uid, limit: limit);
+
+  /// Entries about [uid] and everything under it (a project's feed).
+  List<ActivityEntry> activityUnder(String uid, {int limit = 50}) {
+    final uids = <String>{uid, for (final n in tree.descendants(uid)) n.uid};
+    var grew = true;
+    while (grew) {
+      final n = uids.length;
+      for (final t in tasks) {
+        if (t.parentUid != null && uids.contains(t.parentUid)) uids.add(t.uid);
+      }
+      for (final e in events) {
+        if (e.parentUid != null && uids.contains(e.parentUid)) uids.add(e.uid);
+      }
+      grew = uids.length != n;
+    }
+    return activityLog.recent(uids: uids, limit: limit);
+  }
+
+  /// Undoes activity entry [id]: puts back the old value of the fields it
+  /// changed. When an item has changed since (a field no longer holds the
+  /// value the entry set) nothing is written and the result carries the
+  /// conflict; call again with [force] to override. Null when the entry or
+  /// item is gone, or the entry cannot be reverted.
+  Future<RevertResult?> revertActivity(String id, {bool force = false}) async {
+    final entry = await activityLog.byId(id);
+    if (entry == null || !entry.revertable || !editable) return null;
+    final uid = entry.uid;
+    final Object? raw =
+        _taskById(uid) ?? _eventById(uid) ?? tree.find(uid)?.note;
+    if (raw == null) return null;
+    final now = activityItemData(raw);
+    final conflict = [
+      for (final c in entry.changes)
+        if (activityFieldValue(now, c.field) != c.newValue)
+          ActivityChange(c.field, activityFieldValue(now, c.field), c.newValue),
+    ];
+    if (conflict.isNotEmpty && !force) {
+      return RevertResult(entry: entry, reverted: false, conflict: conflict);
+    }
+    final parent = entry.changes.where((c) => c.field == 'parent').firstOrNull;
+    if (parent != null &&
+        parent.oldValue != null &&
+        !(raw is Task
+            ? canMoveTask(uid, parent.oldValue)
+            : raw is Note
+            ? tree.canMove(uid, parent.oldValue)
+            : true)) {
+      reportNotSaved('the move is no longer possible');
+      return RevertResult(entry: entry, reverted: false);
+    }
+    final Object copy = switch (raw) {
+      Task t => t.copyWith(),
+      Event e => e.copyWith(),
+      _ => (raw as Note).copyWith(),
+    };
+    try {
+      for (final c in entry.changes) {
+        restoreActivityField(copy, c.field, c.oldValue);
+      }
+    } on ItemServiceException catch (e) {
+      reportNotSaved(e.message);
+      return RevertResult(entry: entry, reverted: false);
+    }
+    _revertOf = entry.id;
+    try {
+      final bool ok;
+      if (copy is Task) {
+        ok = await _taskEdit((src) => src.saveTask(copy));
+      } else if (copy is Event) {
+        ok = await _eventEdit((src) => src.saveEvent(copy));
+      } else {
+        error = null;
+        await _edit((src) => src.save(copy as Note));
+        ok = error == null;
+      }
+      return RevertResult(entry: entry, reverted: ok, conflict: conflict);
+    } finally {
+      _revertOf = null;
+    }
   }
 
   // ---- end Comments --------------------------------------------------------
@@ -3049,6 +3185,12 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.load();
       if (src != source) return;
+      if (_notesLoaded) {
+        _logActivity(notes, [
+          for (final n in loaded)
+            if (!isViewNote(n) && !isThreadNote(n)) n,
+        ]);
+      }
       _setNotes(loaded);
       error = notSaved;
     } catch (e) {
@@ -4078,6 +4220,7 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.loadTasks();
       if (src != source) return true;
+      if (_tasksLoaded) _logActivity(tasks, loaded);
       _setTasks(loaded);
       error = notSaved;
     } catch (e) {
@@ -4771,6 +4914,7 @@ class AppState extends ChangeNotifier {
       }
       final loaded = await src.loadEvents();
       if (src != source) return true;
+      if (_eventsLoaded) _logActivity(events, loaded);
       _setEvents(loaded);
       error = notSaved;
     } catch (e) {

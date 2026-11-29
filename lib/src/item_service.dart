@@ -688,6 +688,20 @@ class _Ref {
       };
 }
 
+/// The plain [ItemData] of a Note, Task or Event (for the activity log).
+ItemData activityItemData(Object raw) => _Ref(raw).toData();
+
+/// Puts [value] (the text [activityFieldValue] gives) into [field] of the
+/// Note, Task or Event [raw], in place: pass a copy. Throws
+/// [ItemServiceException] when the field does not apply to that kind.
+void restoreActivityField(
+  Object raw,
+  String field,
+  String? value, {
+  DateTime? now,
+}) =>
+    ItemService._applyField(_Ref(raw), field, value, now ?? DateTime.now());
+
 /// Parses `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS][Z]` or the compact iCalendar
 /// forms into an [ICalDate]. A timed value without Z is floating.
 ICalDate parseWhen(String s) {
@@ -1457,14 +1471,14 @@ class ItemService {
   }
 
   /// Puts [v] (the text [activityFieldValue] gives) into [field] of [e].
-  void _applyField(_Ref e, List<_Ref> all, String field, String? v) {
+  static void _applyField(_Ref e, String field, String? v, DateTime now) {
     switch (field) {
       case 'title':
         e.title = v ?? '';
       case 'body':
         _setBody(e, v ?? '');
       case 'status':
-        _setStatus(e, v, _now());
+        _setStatus(e, v, now);
       case 'due':
         if (e.raw is! Task) throw ItemServiceException('due is for tasks');
         (e.raw as Task).due = v == null ? null : parseWhen(v);
@@ -1486,9 +1500,6 @@ class ItemService {
           if (v != null && v.isNotEmpty) ...v.split(','),
         ];
       case 'parent':
-        if (!_tree(all).canMove(e.uid, v)) {
-          throw ItemServiceException('cannot move "${e.title}" back there');
-        }
         e.parentUid = v;
       case 'assignee':
         setAssigneeLine(e._extra, v);
@@ -1561,7 +1572,10 @@ class ItemService {
       (e, all) {
         final ch = <String>[];
         for (final x in entry.changes) {
-          _applyField(e, all, x.field, x.oldValue);
+          if (x.field == 'parent' && !_tree(all).canMove(e.uid, x.oldValue)) {
+            throw ItemServiceException('cannot move "${e.title}" back there');
+          }
+          _applyField(e, x.field, x.oldValue, _now());
           ch.add('${x.field}: ${x.newValue ?? '-'} -> ${x.oldValue ?? '-'}');
         }
         return ch;
@@ -1655,7 +1669,7 @@ class ItemService {
   static bool _same(List<String> a, List<String> b) =>
       a.length == b.length && a.toSet().containsAll(b);
 
-  void _setStatus(_Ref e, String? word, DateTime now) {
+  static void _setStatus(_Ref e, String? word, DateTime now) {
     var w = word?.trim().toLowerCase();
     if (w != null && w.isNotEmpty) {
       w = canonicalStatus(w);
