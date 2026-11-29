@@ -181,4 +181,12 @@ void main() {
     await t.pumpAndSettle();
     _noError(t);
   });
+
+  testWidgets('own comment actions are larger on the phone', (t) async {
+    await _open(t);
+    final wide = t.getSize(_k('comment-edit-c1'));
+    await _open(t, size: const Size(320, 640));
+    final narrow = t.getSize(_k('comment-edit-c1'));
+    expect(narrow.height, greaterThan(wide.height));
+  });
 }

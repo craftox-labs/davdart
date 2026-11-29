@@ -110,4 +110,18 @@ void main() {
     expect(s.commentsFor('p').map((c) => c.uid), ['cm1']);
     expect(s.commentsFor('p').single.body, 'thread on the project');
   });
+
+  testWidgets('a second undo does not duplicate the restored comments', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await s.deleteProject('p');
+    await t.pumpAndSettle();
+    final undo = s.pendingUndo!;
+    await s.undoBoard(undo);
+    await t.pumpAndSettle();
+    await s.undoBoard(undo);
+    await t.pumpAndSettle();
+    expect(s.commentsFor('p').map((c) => c.uid), ['cm1']);
+  });
 }
