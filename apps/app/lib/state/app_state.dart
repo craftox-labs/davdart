@@ -1542,6 +1542,23 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Changes a captured item's title and text (before it is filed).
+  Future<bool> editInboxItem(String uid, String title, String body) async {
+    final n = _inboxNotes[uid];
+    final t = title.trim();
+    if (n == null || t.isEmpty || !inboxEditable) return false;
+    if (InboxItem.fromNote(n).reason != InboxReason.captured) return false;
+    error = null;
+    await _save(
+      n.copyWith(
+        summary: t,
+        description: body.trim(),
+        lastModified: DateTime.now().toUtc(),
+      ),
+    );
+    return error == null;
+  }
+
   Future<void> _setInboxClosed(String uid, bool closed) async {
     final n = _inboxNotes[uid];
     if (n == null || !inboxEditable) return;

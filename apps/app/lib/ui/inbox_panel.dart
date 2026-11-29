@@ -101,6 +101,8 @@ class InboxEntry extends StatelessWidget {
     }
 
     final captured = item.reason == InboxReason.captured;
+    // A captured item has no target: a press edits it instead.
+    final canEdit = captured && state.inboxEditable;
     final ago = relativeAgo(item.created, now);
     final head = Row(
       children: [
@@ -146,7 +148,11 @@ class InboxEntry extends StatelessWidget {
     final tap = FTappable(
       key: Key('$prefix-item-$uid'),
       behavior: HitTestBehavior.opaque,
-      onPress: hasTarget ? open : null,
+      onPress: hasTarget
+          ? open
+          : canEdit
+          ? () => showEditCaptureDialog(context, state, item)
+          : null,
       child: body,
     );
     if (!actions || !state.inboxEditable) return tap;
@@ -168,6 +174,13 @@ class InboxEntry extends StatelessWidget {
                   onPress: open,
                 ),
               if (captured) ...[
+                IconAction(
+                  key: Key('$prefix-edit-$uid'),
+                  compact: !narrowLayout(context),
+                  tooltip: 'Edit',
+                  icon: FLucideIcons.pencil,
+                  onPress: () => showEditCaptureDialog(context, state, item),
+                ),
                 if (state.tasksEditable)
                   IconAction(
                     key: Key('$prefix-task-$uid'),
@@ -275,6 +288,57 @@ Future<void> showCaptureDialog(BuildContext context, AppState state) {
     actions: [
       const CancelButton(),
       ActionButton('Add', key: const Key('capture-add'), onPress: submit),
+    ],
+  );
+}
+
+/// Edits a captured item's title and text, before it is filed as a task or
+/// note.
+Future<void> showEditCaptureDialog(
+  BuildContext context,
+  AppState state,
+  InboxItem item,
+) {
+  final title = TextEditingController(text: item.title);
+  final body = TextEditingController(text: item.body);
+  void submit(BuildContext ctx) {
+    if (title.text.trim().isEmpty) return;
+    Navigator.of(ctx).pop();
+    state.editInboxItem(item.uid, title.text, body.text);
+  }
+
+  return showAppDialog(
+    context,
+    title: 'Edit capture',
+    width: tokensOf(context).sizes.dialog,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: tokensOf(context).space.md,
+      children: [
+        field(
+          key: const Key('capture-edit-title'),
+          controller: title,
+          autofocus: true,
+          hint: 'Title',
+          onSubmit: (_) => submit(context),
+        ),
+        field(
+          key: const Key('capture-edit-body'),
+          controller: body,
+          hint: 'Details',
+          minLines: 3,
+          maxLines: 8,
+        ),
+      ],
+    ),
+    actions: [
+      const CancelButton(),
+      ActionButton(
+        'Save',
+        key: const Key('capture-edit-save'),
+        onPress: submit,
+      ),
     ],
   );
 }

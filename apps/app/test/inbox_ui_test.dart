@@ -183,6 +183,21 @@ void main() {
     expect(_ids(s), ['i1']);
   });
 
+  testWidgets('a captured item can be edited before filing', (t) async {
+    final s = await _app(t);
+    await t.tap(_k('home-inbox-item-i1'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('capture-edit-title'), 'Call the printer today');
+    await t.enterText(_k('capture-edit-body'), 'Ask about the quote');
+    await t.tap(_k('capture-edit-save'));
+    await t.pumpAndSettle();
+    final item = s.inboxOpen.firstWhere((i) => i.uid == 'i1');
+    expect(item.title, 'Call the printer today');
+    expect(item.body, 'Ask about the quote');
+    // An assigned item is not editable here.
+    expect(await s.editInboxItem('i2', 'x', ''), isFalse);
+  });
+
   testWidgets('Archive and File as note close a captured item', (t) async {
     final s = await _app(
       t,

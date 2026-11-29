@@ -119,33 +119,36 @@ class HomePage extends StatelessWidget {
       keyPrefix: 'home-tile',
       tilesKey: const Key('home-tiles'),
       stats: [
-        StatTileData(
-          'projects',
-          'Projects',
-          ix.projects().length,
-          onPress: () => state.guarded(() async {
-            state.openPanel(Section.projects);
-            if (!state.narrow) state.setSidebarCollapsed(false);
-          }),
-        ),
-        StatTileData(
-          'open',
-          'Open tasks',
-          open.length,
-          onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
-        ),
-        StatTileData(
-          'overdue',
-          'Overdue',
-          state.personalOverdue(clock).length,
-          onPress: () => toTasks({'overdue'}),
-        ),
-        StatTileData(
-          'done',
-          'Done this week',
-          state.personalDoneThisWeek(clock).length,
-          onPress: () => toTasks({'completed'}),
-        ),
+        if (state.supportsSection(Section.projects))
+          StatTileData(
+            'projects',
+            'Projects',
+            ix.projects().length,
+            onPress: () => state.guarded(() async {
+              state.openPanel(Section.projects);
+              if (!state.narrow) state.setSidebarCollapsed(false);
+            }),
+          ),
+        if (state.supportsTasks) ...[
+          StatTileData(
+            'open',
+            'Open tasks',
+            open.length,
+            onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
+          ),
+          StatTileData(
+            'overdue',
+            'Overdue',
+            state.personalOverdue(clock).length,
+            onPress: () => toTasks({'overdue'}),
+          ),
+          StatTileData(
+            'done',
+            'Done this week',
+            state.personalDoneThisWeek(clock).length,
+            onPress: () => toTasks({'completed'}),
+          ),
+        ],
       ],
     );
 
@@ -468,7 +471,7 @@ class HomePage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: t.space.lg,
                           children: [
-                            tiles,
+                            if (tiles.stats.isNotEmpty) tiles,
                             Row(
                               key: const Key('home-columns'),
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,7 +488,7 @@ class HomePage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: t.space.lg,
                         children: [
-                          tiles,
+                          if (tiles.stats.isNotEmpty) tiles,
                           ?inbox,
                           tasksCard,
                           calendarCard,
