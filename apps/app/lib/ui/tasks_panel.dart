@@ -146,6 +146,7 @@ class _TasksPanelState extends State<TasksPanel> {
                 ),
                 Expanded(
                   child: InsertScope(
+                    enabled: !state.loading,
                     ids: [
                       for (final g in groups)
                         for (final k in g.$3) k.uid,

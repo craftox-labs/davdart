@@ -119,36 +119,41 @@ void main() {
           ),
           reduced: reduced,
         );
-    double h(WidgetTester t) => t.getSize(find.byKey(const Key('c'))).height;
     double box(WidgetTester t) =>
         t.getSize(find.byType(SizeTransition).first).height;
 
-    testWidgets('grows in on insert', (t) async {
+    testWidgets('grows in on insert, then is the bare child', (t) async {
       await t.pumpWidget(host(true));
       await t.pump(_m.medium ~/ 4);
       expect(box(t), lessThan(40));
       await t.pumpAndSettle();
-      expect(box(t), 40);
-      expect(h(t), 40);
+      expect(find.byType(SizeTransition), findsNothing);
+      expect(find.byType(ClipRect), findsNothing);
+      expect(t.getSize(find.byKey(const Key('c'))).height, 40);
     });
 
-    testWidgets('appear false is there at once', (t) async {
+    testWidgets('appear false is bare from the start', (t) async {
       await t.pumpWidget(host(true, appear: false));
-      expect(box(t), 40);
+      expect(find.byType(SizeTransition), findsNothing);
+      expect(find.byKey(const Key('c')), findsOneWidget);
     });
 
-    testWidgets('shrinks out and leaves the tree', (t) async {
+    testWidgets('shrinks out inert and leaves the tree', (t) async {
       await t.pumpWidget(host(true, appear: false));
       await t.pumpWidget(host(false, appear: false));
       await t.pump(_m.medium ~/ 4);
       expect(box(t), lessThan(40));
+      expect(
+        t.widget<IgnorePointer>(find.byType(IgnorePointer).first).ignoring,
+        isTrue,
+      );
       await t.pumpAndSettle();
       expect(find.byKey(const Key('c')), findsNothing);
     });
 
     testWidgets('reduced motion: instant in and out', (t) async {
       await t.pumpWidget(host(true, reduced: true));
-      expect(box(t), 40);
+      expect(find.byKey(const Key('c')), findsOneWidget);
       await t.pumpWidget(host(false, reduced: true));
       expect(find.byKey(const Key('c')), findsNothing);
     });
@@ -185,25 +190,27 @@ void main() {
           ArrivalHighlight(
             active: active,
             trigger: trigger,
-            child: const SizedBox(width: 40, height: 40),
+            child: const SizedBox(key: Key('c'), width: 40, height: 40),
           ),
           reduced: reduced,
         );
-    double alpha(WidgetTester t) {
-      final box = t.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byType(IgnorePointer),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      return ((box.decoration as BoxDecoration).color!).a;
-    }
+    Finder tint() => find.descendant(
+      of: find.byType(IgnorePointer),
+      matching: find.byType(DecoratedBox),
+    );
+    double alpha(WidgetTester t) =>
+        ((t.widget<DecoratedBox>(tint()).decoration as BoxDecoration).color!).a;
 
-    testWidgets('tints then fades out', (t) async {
+    testWidgets('tints, fades out, then is the bare child', (t) async {
       await t.pumpWidget(host());
       expect(alpha(t), greaterThan(0));
       await t.pumpAndSettle();
-      expect(alpha(t), 0);
+      expect(tint(), findsNothing);
+      expect(
+        find.byType(RepaintBoundary).evaluate().length,
+        lessThanOrEqualTo(1),
+      );
+      expect(find.byKey(const Key('c')), findsOneWidget);
     });
 
     testWidgets('replays when the trigger changes', (t) async {
@@ -216,16 +223,17 @@ void main() {
 
     testWidgets('inactive or reduced motion: never shows', (t) async {
       await t.pumpWidget(host(active: false));
-      expect(alpha(t), 0);
+      expect(tint(), findsNothing);
       await t.pumpWidget(host(reduced: true));
-      expect(alpha(t), 0);
+      expect(tint(), findsNothing);
     });
   });
 
   group('InsertScope', () {
-    Widget list(List<String> ids, {bool reduced = false}) => _app(
+    Widget list(List<String> ids, {bool enabled = true}) => _app(
       InsertScope(
         ids: ids,
+        enabled: enabled,
         child: Column(
           children: [
             for (final id in ids)
@@ -237,32 +245,51 @@ void main() {
           ],
         ),
       ),
-      reduced: reduced,
     );
-    double h(WidgetTester t, String id) => t
-        .getSize(
-          find.ancestor(
-            of: find.byKey(Key('row-$id')),
-            matching: find.byType(SizeTransition),
-          ),
+    bool animating(WidgetTester t, String id) => find
+        .ancestor(
+          of: find.byKey(Key('row-$id')),
+          matching: find.byType(SizeTransition),
         )
-        .height;
+        .evaluate()
+        .isNotEmpty;
 
-    testWidgets('first rows are plain, an inserted row grows in', (t) async {
+    testWidgets('first mount and initial load: no animation', (t) async {
       await t.pumpWidget(list(['a', 'b']));
-      expect(h(t, 'a'), 40);
-      await t.pumpWidget(list(['a', 'c', 'b']));
-      await t.pump(_m.medium ~/ 4);
-      expect(h(t, 'a'), 40);
-      expect(h(t, 'c'), lessThan(40));
-      await t.pumpAndSettle();
-      expect(h(t, 'c'), 40);
+      expect(animating(t, 'a'), isFalse);
+      // Data arriving after mount: previous set empty.
+      await t.pumpWidget(list([]));
+      await t.pumpWidget(list(['a', 'b', 'c']));
+      expect(animating(t, 'a'), isFalse);
+      expect(animating(t, 'c'), isFalse);
     });
 
-    testWidgets('reduced motion: inserted row is there at once', (t) async {
-      await t.pumpWidget(list(['a'], reduced: true));
-      await t.pumpWidget(list(['a', 'b'], reduced: true));
-      expect(h(t, 'b'), 40);
+    testWidgets('one real insert animates', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpWidget(list(['a', 'c', 'b']));
+      await t.pump(_m.medium ~/ 4);
+      expect(animating(t, 'a'), isFalse);
+      expect(animating(t, 'c'), isTrue);
+      await t.pumpAndSettle();
+      expect(animating(t, 'c'), isFalse);
+    });
+
+    testWidgets('many new rows (filter change) do not animate', (t) async {
+      await t.pumpWidget(list(['a']));
+      await t.pumpWidget(list(['a', 'b', 'c', 'd', 'e', 'f', 'g']));
+      expect(animating(t, 'g'), isFalse);
+    });
+
+    testWidgets('a wholesale swap (Space switch) does not animate', (t) async {
+      await t.pumpWidget(list(['a', 'b']));
+      await t.pumpWidget(list(['x']));
+      expect(animating(t, 'x'), isFalse);
+    });
+
+    testWidgets('disabled (loading) does not animate', (t) async {
+      await t.pumpWidget(list(['a']));
+      await t.pumpWidget(list(['a', 'b'], enabled: false));
+      expect(animating(t, 'b'), isFalse);
     });
   });
 

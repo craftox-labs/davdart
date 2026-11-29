@@ -344,6 +344,8 @@ class AppState extends ChangeNotifier {
   Future<bool> openNote(String uid, {OpenMode? mode}) async {
     final isItem = _isTask(uid) || _isEvent(uid);
     if (tree.find(uid) == null && !isItem) return false;
+    // Opening something other than the marked item spends the mark.
+    if (_arrivalUid != null && _arrivalUid != uid) _arrivalUid = null;
     // Narrow (phone): there is no peek, every item opens full screen.
     if (narrow || (mode ?? openMode) == OpenMode.main) {
       _openTab(uid);

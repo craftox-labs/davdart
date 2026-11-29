@@ -503,6 +503,7 @@ class _InboxPanelState extends State<InboxPanel> {
               ),
               Expanded(
                 child: InsertScope(
+                  enabled: !state.loading,
                   ids: [for (final i in shown) i.uid],
                   child: ListView(
                     scrollCacheExtent: navCacheExtent,

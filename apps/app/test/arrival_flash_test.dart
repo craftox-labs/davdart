@@ -24,13 +24,13 @@ Future<double> _tint(WidgetTester t, AppState s, String uid) async {
       ),
     ),
   );
-  final box = t.widget<DecoratedBox>(
-    find.descendant(
-      of: find.byType(IgnorePointer),
-      matching: find.byType(DecoratedBox),
-    ),
+  final f = find.descendant(
+    of: find.byType(IgnorePointer),
+    matching: find.byType(DecoratedBox),
   );
-  final tint = (box.decoration as BoxDecoration).color!.a;
+  final tint = f.evaluate().isEmpty
+      ? 0.0
+      : ((t.widget<DecoratedBox>(f).decoration as BoxDecoration).color!).a;
   await t.pumpAndSettle();
   return tint;
 }
