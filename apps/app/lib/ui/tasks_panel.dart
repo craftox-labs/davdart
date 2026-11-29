@@ -98,9 +98,7 @@ class _TasksPanelState extends State<TasksPanel> {
               NavEntry(
                 k.uid,
                 uid: k.uid,
-                hidden: () =>
-                    state.prefs?.read('davdart.tasks.${g.$1}.collapsed.v1') ==
-                    'true',
+                hidden: () => state.taskGroupCollapsed(g.$1),
                 open: (mode) async {
                   await state.openNote(k.uid, mode: mode);
                   onPick?.call();
@@ -171,8 +169,9 @@ class _TasksPanelState extends State<TasksPanel> {
                               title: g.$2,
                               upper: false,
                               count: g.$3.length,
-                              prefs: state.prefs,
-                              prefKey: 'davdart.tasks.${g.$1}.collapsed.v1',
+                              collapsed: state.taskGroupCollapsed(g.$1),
+                              onChanged: (c) =>
+                                  state.setTaskGroupCollapsed(g.$1, c),
                               headerPadding: EdgeInsets.all(t.space.xs),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -108,8 +108,10 @@ class HomePage extends StatelessWidget {
     // The tiles go to the section that lists them; Projects opens the
     // Projects panel (Home has no projects card of its own).
     final open = state.openTasksIn(null, clock);
-    void toTasks() => state.guarded(() {
+    // Each tile opens Tasks with the group it counted expanded.
+    void toTasks(Set<String> groups) => state.guarded(() {
       state.openFolder(null);
+      state.focusTaskGroups(groups);
       state.openPanel(Section.tasks);
       if (!state.narrow) state.setSidebarCollapsed(false);
     });
@@ -126,18 +128,23 @@ class HomePage extends StatelessWidget {
             if (!state.narrow) state.setSidebarCollapsed(false);
           }),
         ),
-        StatTileData('open', 'Open tasks', open.length, onPress: toTasks),
+        StatTileData(
+          'open',
+          'Open tasks',
+          open.length,
+          onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
+        ),
         StatTileData(
           'overdue',
           'Overdue',
           state.overdueIn(null, clock).length,
-          onPress: toTasks,
+          onPress: () => toTasks({'overdue'}),
         ),
         StatTileData(
           'done',
           'Done this week',
           state.doneThisWeekIn(null, clock).length,
-          onPress: toTasks,
+          onPress: () => toTasks({'completed'}),
         ),
       ],
     );

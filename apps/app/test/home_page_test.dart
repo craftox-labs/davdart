@@ -317,6 +317,26 @@ void main() {
     });
   }
 
+  testWidgets('tiles open Tasks with their own group expanded', (t) async {
+    final s = await _app(t);
+    await t.tap(_k('home-tile-overdue-go'));
+    await t.pumpAndSettle();
+    expect(s.section, Section.tasks);
+    expect(s.taskGroupCollapsed('overdue'), isFalse);
+    for (final g in ['today', 'upcoming', 'no-date', 'completed']) {
+      expect(s.taskGroupCollapsed(g), isTrue, reason: g);
+    }
+    await t.tap(_k('home-tile-done-go'));
+    await t.pumpAndSettle();
+    expect(s.taskGroupCollapsed('completed'), isFalse);
+    expect(s.taskGroupCollapsed('overdue'), isTrue);
+    expect(s.taskFilter, isNot(TaskFilter.open));
+    await t.tap(_k('home-tile-open-go'));
+    await t.pumpAndSettle();
+    expect(s.taskGroupCollapsed('completed'), isTrue);
+    expect(s.taskGroupCollapsed('no-date'), isFalse);
+  });
+
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
     t,
   ) async {

@@ -5820,6 +5820,44 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The Tasks panel's groups, top to bottom.
+  static const taskGroups = [
+    'overdue',
+    'today',
+    'upcoming',
+    'no-date',
+    'completed',
+  ];
+
+  String _taskGroupKey(String g) => 'davdart.tasks.$g.collapsed.v1';
+
+  bool taskGroupCollapsed(String g) =>
+      prefs?.read(_taskGroupKey(g)) == 'true' || _taskGroupMemory[g] == true;
+  final Map<String, bool> _taskGroupMemory = {};
+
+  void setTaskGroupCollapsed(String g, bool v) {
+    _taskGroupMemory[g] = v;
+    prefs?.write(_taskGroupKey(g), v ? 'true' : 'false');
+    notifyListeners();
+  }
+
+  /// Shows only the groups in [open] expanded in the Tasks panel (the rest
+  /// fold), so a Home tile lands on the tasks it counted. Completed needs
+  /// the filter to show them.
+  void focusTaskGroups(Set<String> open) {
+    for (final g in taskGroups) {
+      _taskGroupMemory[g] = !open.contains(g);
+      prefs?.write(_taskGroupKey(g), open.contains(g) ? 'false' : 'true');
+    }
+    if (open.contains('completed') && taskFilter == TaskFilter.open) {
+      setTaskFilter(TaskFilter.all);
+    } else if (!open.contains('completed') &&
+        taskFilter == TaskFilter.completed) {
+      setTaskFilter(TaskFilter.all);
+    }
+    notifyListeners();
+  }
+
   void setTaskTagsOpen(bool v) {
     _taskTagsOpen = v;
     _flag(_taskTagsOpenKey, v);
