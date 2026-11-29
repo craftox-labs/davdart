@@ -45,20 +45,25 @@ void main() {
     final c = catalogWithPlanning(storage);
     final other = c.add('Other');
     final open = c.current!;
+    // Seed a scope and recents for both Spaces before loading.
+    storage.write('davdart.scope.v1', '{"${other.id}":"x","$open":"y"}');
+    storage.write(
+      'davdart.recents.v1',
+      '{"${other.id}":["r1"],"$open":["r2"]}',
+    );
     final s = AppState(c.sourceFor(open), prefs: storage, catalog: c);
     await s.load();
-    final scopeKey = storage.keys.firstWhere(
-      (k) => k.contains('scope'),
-      orElse: () => '',
-    );
     storage.write('davdart.tabs.v1.${other.id}', '[]');
     storage.write('davdart.tabs.v1.$open', '["keep"]');
     await s.removeSpace(other.id);
     expect(storage.read('davdart.tabs.v1.${other.id}'), isNull);
     expect(storage.read('davdart.tabs.v1.$open'), '["keep"]');
-    if (scopeKey.isNotEmpty) {
-      expect(storage.read(scopeKey) ?? '', isNot(contains(other.id)));
-    }
+    final scope = storage.read('davdart.scope.v1')!;
+    expect(scope, isNot(contains(other.id)));
+    expect(scope, contains(open));
+    final recents = storage.read('davdart.recents.v1')!;
+    expect(recents, isNot(contains(other.id)));
+    expect(recents, contains(open));
     // Open Space history and tabs are per open Space: untouched.
     expect(s.currentSpaceId, open);
   });
