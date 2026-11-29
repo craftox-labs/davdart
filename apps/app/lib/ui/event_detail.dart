@@ -14,6 +14,7 @@ import 'markdown_lite.dart';
 import 'mobile_item.dart';
 import 'note_editor.dart';
 import 'parts.dart';
+import 'property/assignee_property_picker.dart' show assigneeRow;
 import 'property/inline_text.dart';
 import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart'
@@ -215,6 +216,7 @@ class EventDetail extends StatelessWidget {
           text: tags.isEmpty ? null : tags.join(', '),
           readOnly: true,
         ),
+      assigneeRow(state, uid, edit: edit),
       if (edit && state.projectsByRecent.isNotEmpty)
         PropertyPicker<String>(
           id: Props.parent.id,

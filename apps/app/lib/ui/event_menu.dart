@@ -9,6 +9,8 @@ import '../state/tab_state.dart';
 import 'event_when.dart';
 import 'note_menu.dart';
 import 'parts.dart';
+import 'property/assignee_property_picker.dart'
+    show AssigneePropertyPicker, assigneeLabel;
 import 'property/draft_property_row.dart';
 import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart'
@@ -259,13 +261,20 @@ class _NewEventForm extends ChangeNotifier {
   DateTime start, end;
   String status = '';
   List<String> tags = [];
+  String? assignee;
   String? parent;
 
   DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 
   bool get bad => end.isBefore(start);
 
-  void pick({String? status, List<String>? tags, (String?,)? parent}) {
+  void pick({
+    String? status,
+    List<String>? tags,
+    (String?,)? parent,
+    (String?,)? assignee,
+  }) {
+    if (assignee != null) this.assignee = assignee.$1;
     if (status != null) this.status = status;
     if (tags != null) this.tags = tags;
     if (parent != null) this.parent = parent.$1;
@@ -354,6 +363,9 @@ Future<String?> showNewEventDialog(
     if (uid != null && form.status.isNotEmpty) {
       await state.setEventStatus(uid, form.status);
     }
+    if (uid != null && form.assignee != null) {
+      await state.setAssignee(uid, form.assignee, undoable: false);
+    }
     if (uid != null) nav.pop(uid);
   }
 
@@ -420,6 +432,21 @@ Future<String?> showNewEventDialog(
                       suggestions: state.eventTags,
                       onPick: (v) async {
                         form.pick(tags: v);
+                        return true;
+                      },
+                    ),
+                  ),
+                  DraftPropertyRow(
+                    def: Props.assignee,
+                    text: assigneeLabel(form.assignee, state.meName),
+                    picker: (_, control) => AssigneePropertyPicker(
+                      id: 'new-event-assignee',
+                      me: state.meName,
+                      names: state.assigneeNames,
+                      value: form.assignee,
+                      onPick: (v) async {
+                        control.hide();
+                        form.pick(assignee: (v,));
                         return true;
                       },
                     ),

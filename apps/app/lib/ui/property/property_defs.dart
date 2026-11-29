@@ -39,6 +39,12 @@ abstract final class Props {
     FLucideIcons.folderKanban,
   );
 
+  static const assignee = PropertyDef(
+    'assignee',
+    'assignee',
+    FLucideIcons.user,
+  );
+
   static const project = PropertyDef(
     'project',
     'project',
@@ -53,6 +59,7 @@ abstract final class Props {
   static const noPriority = 'No priority';
   static const noStatus = 'No status';
   static const noProject = 'No project';
+  static const noAssignee = 'Unassigned';
 }
 
 /// The task board statuses as (board word, shown word).

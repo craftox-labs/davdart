@@ -480,6 +480,7 @@ class EventRow extends StatelessWidget {
                   ),
                 ),
                 UnseenDot(state: state, uid: uid),
+                AssigneeLabel(state: state, uid: uid),
                 if (o.event.isRecurring) ...[
                   SizedBox(width: t.space.sm),
                   Padding(

@@ -187,6 +187,7 @@ class _Card extends StatelessWidget {
                         ),
                 ),
                 UnseenDot(state: state, uid: note.uid),
+                AssigneeLabel(state: state, uid: note.uid),
                 // The same properties popover the unified board's cards have.
                 if (state.editable) ...[
                   SizedBox(width: t.space.xs),

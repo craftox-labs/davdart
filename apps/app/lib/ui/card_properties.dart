@@ -5,6 +5,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import 'parts.dart';
 import 'popover_track.dart';
+import 'property/assignee_property_picker.dart';
 import 'property/date_property_picker.dart';
 import 'property/option_picker.dart';
 import 'property/property_defs.dart';
@@ -166,6 +167,23 @@ class _CardPropertiesState extends State<CardProperties>
                         ),
                       ),
                     ],
+                    _label(context, Props.assignee.label),
+                    AssigneePropertyPicker(
+                      id: 'card-assignee',
+                      me: _state.meName,
+                      names: _state.assigneeNames,
+                      value: _state.assigneeOfItem((task ?? note)!),
+                      onPick: (v) async {
+                        c.hide();
+                        final ok = await _state.setAssignee(uid, v);
+                        if (!ok && mounted) {
+                          _state.reportNotSaved(
+                            _state.error ?? 'could not save',
+                          );
+                        }
+                        return ok;
+                      },
+                    ),
                     _label(context, Props.labels.label),
                     TagPropertyPicker(
                       id: 'card-labels',

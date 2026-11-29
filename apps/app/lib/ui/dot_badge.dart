@@ -46,3 +46,33 @@ class UnseenDot extends StatelessWidget {
     );
   }
 }
+
+/// A small muted `@name` after an item's title when the item is assigned to
+/// someone other than the user; nothing for the user's own and unassigned
+/// items. Rows put it right after [UnseenDot]; it takes what room is left
+/// and ellipsises. Must sit directly in a row.
+class AssigneeLabel extends StatelessWidget {
+  const AssigneeLabel({super.key, required this.state, required this.uid});
+  final AppState state;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = state.findItem(uid);
+    final who = item == null ? null : state.assigneeOfItem(item);
+    if (who == null || who == state.meName) return const SizedBox.shrink();
+    final t = tokensOf(context);
+    return Flexible(
+      child: Padding(
+        padding: EdgeInsets.only(left: t.space.sm),
+        child: Text(
+          '@$who',
+          key: Key('assignee-$uid'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.type.captionStyle.copyWith(color: t.muted),
+        ),
+      ),
+    );
+  }
+}

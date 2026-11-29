@@ -394,6 +394,7 @@ class _Card extends StatelessWidget {
           children: [
             Flexible(child: title),
             UnseenDot(state: state, uid: item.uid),
+            AssigneeLabel(state: state, uid: item.uid),
           ],
         ),
         if (bodyItems.isNotEmpty) SizedBox(height: t.space.xs),

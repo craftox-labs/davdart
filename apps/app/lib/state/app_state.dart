@@ -1771,7 +1771,8 @@ class AppState extends ChangeNotifier {
       if (!isFolder(n) &&
           !isViewNote(n) &&
           !isPersonalContainer(n) &&
-          !inProjectsLayer(n.uid))
+          !inProjectsLayer(n.uid) &&
+          isMine(n))
         n,
   ]..sort(NoteTree.byCreated);
 
@@ -1781,6 +1782,7 @@ class AppState extends ChangeNotifier {
       if (!isFolder(n) &&
           !isPersonalContainer(n) &&
           !inProjectsLayer(n.uid) &&
+          isMine(n) &&
           matches(n))
         n,
   ]..sort(NoteTree.byCreated);
@@ -1857,7 +1859,7 @@ class AppState extends ChangeNotifier {
     final n = now ?? DateTime.now();
     return [
       for (final t in tasks)
-        if (!t.isClosed && !inProjectsLayer(t.uid)) t,
+        if (!t.isClosed && !inProjectsLayer(t.uid) && isMine(t)) t,
     ]..sort((a, b) => compareTasks(a, b, n));
   }
 
@@ -1865,7 +1867,8 @@ class AppState extends ChangeNotifier {
   List<Task> get filteredPersonalTasks => [
     for (final t in tasks)
       if ((taskTagFilter == null || t.categories.contains(taskTagFilter)) &&
-          !inProjectsLayer(t.uid))
+          !inProjectsLayer(t.uid) &&
+          isMine(t))
         t,
   ];
 
@@ -1873,7 +1876,8 @@ class AppState extends ChangeNotifier {
   List<Event> get filteredPersonalEvents => [
     for (final e in events)
       if ((eventTagFilter == null || e.categories.contains(eventTagFilter)) &&
-          !inProjectsLayer(e.uid))
+          !inProjectsLayer(e.uid) &&
+          isMine(e))
         e,
   ];
 
@@ -1898,7 +1902,7 @@ class AppState extends ChangeNotifier {
     }
     return [
       for (final n in notes)
-        if (!isFolderNote(n) && !inProjectsLayer(n.uid)) n,
+        if (!isFolderNote(n) && !inProjectsLayer(n.uid) && isMine(n)) n,
     ];
   }
 
@@ -3610,7 +3614,7 @@ class AppState extends ChangeNotifier {
   /// Personal tasks completed this week (from Monday): Home's Done tile.
   List<Task> personalDoneThisWeek([DateTime? now]) => [
     for (final t in doneThisWeekIn(null, now))
-      if (!inProjectsLayer(t.uid)) t,
+      if (!inProjectsLayer(t.uid) && isMine(t)) t,
   ];
 
   /// Tasks after the Tasks view's tag filter and the open scope (status
@@ -3684,11 +3688,147 @@ class AppState extends ChangeNotifier {
   Object? findItem(String uid) =>
       tree.find(uid)?.note ?? _taskById(uid) ?? _eventById(uid);
 
-  /// The one "is this mine" seam Home reads for its personal lists. Today
-  /// everything in the Space is the user's own (true for every item); later
-  /// this reads an assignee or owner tag (a missing owner means everyone, so
-  /// stored data needs no migration). No other multi-user filter exists.
-  bool isMine(Object item) => true;
+  /// The one "is this mine" seam Home and the Personal lists read: an item
+  /// with no assignee is the user's own (so stored data needs no migration),
+  /// and so is one assigned to [meName]; one assigned to anyone else is not.
+  /// The inbox "For me" filter is separate: it means items addressed to me.
+  bool isMine(Object item) => assignedToMe(_extraLines(item), meName);
+
+  /// The user's own name: the one assignments to "me" use, and the inbox
+  /// recipient of this app.
+  String get meName => cleanName(actorName) ?? inboxActor;
+
+  /// Who [item] (a note, task or event) is assigned to, or null.
+  String? assigneeOfItem(Object item) => assigneeOf(_extraLines(item));
+
+  /// Names the Assignee picker offers: me, then every actor seen as a
+  /// creator, comment author or assignee in the open Space, sorted.
+  List<String> get assigneeNames {
+    final out = <String>{meName};
+    void scan(List<String> lines) {
+      final c = creatorOf(lines), a = assigneeOf(lines);
+      if (c != null) out.add(c);
+      if (a != null) out.add(a);
+    }
+
+    for (final n in notes) {
+      if (!isViewNote(n) && !isThreadNote(n)) scan(n.extraLines);
+    }
+    for (final t in tasks) {
+      scan(t.extraLines);
+    }
+    for (final e in events) {
+      scan(e.extraLines);
+    }
+    for (final n in _threadNotes) {
+      if (isCommentNote(n)) {
+        final c = cleanName(Comment.fromNote(n).author);
+        if (c != null) out.add(c);
+      }
+    }
+    return out.toList()..sort();
+  }
+
+  /// Assigns note, task or event [uid] to [name] (null or empty clears it),
+  /// with Undo. Assigning to someone other than [meName] opens an inbox item
+  /// for them (reason assigned, from me, pointing at the item, in its
+  /// project if any); changing or clearing closes the previous assignee's
+  /// open one. False when nothing was written (the reason is [error]).
+  Future<bool> setAssignee(
+    String uid,
+    String? name, {
+    bool undoable = true,
+  }) async {
+    final item = findItem(uid);
+    if (item == null || !editable) return false;
+    String? next;
+    try {
+      next = validAssignee(name);
+    } on FormatException catch (e) {
+      error = e.message;
+      notifyListeners();
+      return false;
+    }
+    final prev = assigneeOf(_extraLines(item));
+    if (prev == next) return true;
+    final title = _titleOf(uid);
+    error = null;
+    switch (item) {
+      case Note n:
+        final copy = n.copyWith();
+        setAssigneeLine(copy.extraLines, next);
+        await _save(copy);
+      case Task t:
+        final copy = t.copyWith();
+        setAssigneeLine(copy.extraLines, next);
+        await _taskEdit((src) => src.saveTask(copy));
+      case Event e:
+        final copy = e.copyWith();
+        setAssigneeLine(copy.extraLines, next);
+        await _eventEdit((src) => src.saveEvent(copy));
+      default:
+        return false;
+    }
+    if (error != null) return false;
+    await _syncAssignInbox(uid, title, prev, next);
+    if (undoable) {
+      _postUndo(
+        next == null ? 'Unassigned "$title"' : 'Assigned "$title" to @$next',
+        () async {
+          await setAssignee(uid, prev, undoable: false);
+        },
+      );
+    }
+    return error == null;
+  }
+
+  /// The inbox side of an assignment change (see [setAssignee]).
+  Future<void> _syncAssignInbox(
+    String uid,
+    String title,
+    String? prev,
+    String? next,
+  ) async {
+    if (!inboxEditable) return;
+    bool open(InboxItem i, String who) =>
+        !i.closed &&
+        i.reason == InboxReason.assigned &&
+        i.targetUid == uid &&
+        i.recipient == who;
+    final toClose = [
+      for (final n in _inboxNotes.values)
+        if (prev != null && open(InboxItem.fromNote(n), prev)) n,
+    ];
+    final me = meName;
+    final needNew =
+        next != null &&
+        next != me &&
+        next != reservedRecipient &&
+        !_inboxNotes.values.any((n) => open(InboxItem.fromNote(n), next));
+    if (toClose.isEmpty && !needNew) return;
+    final now = _utcNow();
+    final project = projectIndex.projectOf(uid)?.uid;
+    await _edit((src) async {
+      for (final n in toClose) {
+        await src.save(n.copyWith(status: 'FINAL', lastModified: now));
+      }
+      if (needNew) {
+        await src.save(
+          buildInboxNote(
+            uid: newUid(),
+            title: '@$me assigned you "$title"',
+            body: '',
+            recipient: next,
+            from: me,
+            reason: InboxReason.assigned,
+            targetUid: uid,
+            projectUid: project,
+            now: now,
+          ),
+        );
+      }
+    });
+  }
 
   // Selectors. [now] defaults to the current time (tests pass their own).
 

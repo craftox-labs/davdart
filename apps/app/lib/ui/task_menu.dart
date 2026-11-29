@@ -9,6 +9,8 @@ import 'note_menu.dart';
 import 'parts.dart';
 import 'chips.dart' show StatusDot;
 import '../state/event_rules.dart' show dayLabel;
+import 'property/assignee_property_picker.dart'
+    show AssigneePropertyPicker, assigneeLabel;
 import 'property/date_property_picker.dart';
 import 'property/draft_property_row.dart';
 import 'property/option_picker.dart';
@@ -318,6 +320,7 @@ Future<void> showNewTaskDialog(
   var dueDay = due?.localDay;
   DateTime? startDay;
   var tags = <String>[];
+  String? assignee;
   var parent = parentUid;
   Future<void> submit(BuildContext ctx) async {
     final text = title.text;
@@ -336,6 +339,9 @@ Future<void> showNewTaskDialog(
       await state.setTaskStatus(uid, status, undoable: false);
     }
     if (startDay != null) await state.setTaskStart(uid, dueOfDay(startDay!));
+    if (assignee != null) {
+      await state.setAssignee(uid, assignee, undoable: false);
+    }
     onCreated?.call(uid);
   }
 
@@ -441,6 +447,21 @@ Future<void> showNewTaskDialog(
                       suggestions: state.taskTags,
                       onPick: (v) async {
                         set(() => tags = v);
+                        return true;
+                      },
+                    ),
+                  ),
+                  DraftPropertyRow(
+                    def: Props.assignee,
+                    text: assigneeLabel(assignee, state.meName),
+                    picker: (_, control) => AssigneePropertyPicker(
+                      id: 'new-assignee',
+                      me: state.meName,
+                      names: state.assigneeNames,
+                      value: assignee,
+                      onPick: (v) async {
+                        control.hide();
+                        set(() => assignee = v);
                         return true;
                       },
                     ),

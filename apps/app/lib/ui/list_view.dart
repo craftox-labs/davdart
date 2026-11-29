@@ -90,6 +90,7 @@ class NoteListView extends StatelessWidget {
                 SizedBox(width: t.space.rowInset),
                 Expanded(child: OverflowTip(n.summary)),
                 UnseenDot(state: state, uid: n.uid),
+                AssigneeLabel(state: state, uid: n.uid),
                 if (p.owner != null)
                   Text(
                     p.owner!,

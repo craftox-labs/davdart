@@ -13,6 +13,7 @@ import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'card_box.dart';
+import 'property/assignee_property_picker.dart' show assigneeRow;
 import 'property/inline_text.dart';
 import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart';
@@ -208,6 +209,7 @@ class DetailView extends StatelessWidget {
           text: tags.isEmpty ? null : tags.join(', '),
           readOnly: true,
         ),
+      assigneeRow(state, uid, edit: edit),
       if (edit && state.projectsByRecent.isNotEmpty)
         PropertyPicker<String>(
           id: Props.parent.id,

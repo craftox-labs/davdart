@@ -260,6 +260,7 @@ class TaskRow extends StatelessWidget {
                   ),
                 ),
                 UnseenDot(state: state, uid: task.uid),
+                AssigneeLabel(state: state, uid: task.uid),
                 for (final tag in tags.take(2)) ...[
                   SizedBox(width: t.space.sm),
                   Flexible(
