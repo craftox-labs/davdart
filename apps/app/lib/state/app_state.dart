@@ -947,7 +947,7 @@ class AppState extends ChangeNotifier {
     if (c == null || !c.spaces.any((s) => s.id == id)) return 0;
     return id == c.current
         ? unsyncedInCurrent()
-        : await c.sourceFor(id).unsyncedCount();
+        : await c.sourceFor(id).localChangeCount();
   }
 
   /// Removes Space [id] from this device only (server data is never

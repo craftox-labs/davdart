@@ -429,8 +429,12 @@ class SpaceNoteSource implements EditableNoteSource {
 
   /// How many notes have local changes the server has not received yet
   /// (0 when not connected: a local Space has no server copy to lag behind).
-  Future<int> unsyncedCount() async {
-    if (!connected) return 0;
+  Future<int> unsyncedCount() async => connected ? localChangeCount() : 0;
+
+  /// Entries with local changes (edited, created or deleted since the last
+  /// sync), counted from the stores, so it works without a connection (a
+  /// Space that is not open has none).
+  Future<int> localChangeCount() async {
     var n = 0;
     for (final e in await space.store.all()) {
       if (e.dirty || e.deleted) n++;
