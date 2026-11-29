@@ -469,6 +469,11 @@ McpServer buildMcpServer({
         'end': JsonSchema.string(),
         'location': JsonSchema.string(),
         'writer': writerS,
+        'actor': JsonSchema.string(
+          description: 'Name recorded as the item\'s creator (kind agent), '
+              'so the app can mark it unseen; default the writer. '
+              'Self-declared.',
+        ),
         'dry_run': dryS,
       },
       ['kind', 'title'],
@@ -493,6 +498,9 @@ McpServer buildMcpServer({
             start: a.string('start'),
             end: a.string('end'),
             location: a.string('location'),
+            // Created through MCP: an agent, named by actor, else writer.
+            creator: cleanName(a.string('actor')) ?? cleanName(w),
+            creatorKind: 'agent',
             dryRun: a.boolean('dry_run') ?? false,
           ))
               .toJson(),

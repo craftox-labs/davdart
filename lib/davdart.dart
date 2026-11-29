@@ -21,6 +21,7 @@ export 'src/ical.dart'
 export 'src/calendar_days.dart';
 export 'src/collection_service.dart';
 export 'src/comment.dart';
+export 'src/creator.dart';
 export 'src/extra_lines.dart' show setExtraValues;
 export 'src/inbox.dart';
 export 'src/event.dart';

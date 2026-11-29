@@ -39,6 +39,7 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
               | rename ID NAME | delete ID --confirm NAME [--non-empty] [--allow-unreadable] [--backup-dir DIR]
 actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or captures.
+  Created items record the actor as creator (--agent marks an agent); the app shows a quiet dot on others'.
 options: --collection HREF|NAME (item commands: another collection under the home; default the configured one),
   --json (machine output), --dry-run (preview a write), --read-only (refuse item writes;
   also DAVDART_READ_ONLY=1), --allow-admin (needed for collections create, rename, delete)
@@ -476,6 +477,10 @@ class _Ctx {
     return a ?? 'tm';
   }
 
+  /// `agent` with `--agent`, else `human`: how the actor is recorded as the
+  /// creator of what `create`, `add`, `new`, `task` and `folder` make.
+  String get creatorKind => p.flag('agent') ? 'agent' : 'human';
+
   static String _firstLine(String s) {
     final t = s.trim();
     final i = t.indexOf('\n');
@@ -717,6 +722,8 @@ class _Ctx {
             start: p.opt('start'),
             end: p.opt('end'),
             location: p.opt('location'),
+            creator: actor,
+            creatorKind: creatorKind,
             dryRun: dry);
         done(c, 'created ${c.item.kind.name} ${c.item.uid}');
       case 'update':
@@ -860,7 +867,10 @@ class _Ctx {
         done(c, 'deleted $uid');
       case 'add':
         final c = await svc.create(ItemKind.note, _need(rest, 0, 'a title'),
-            body: rest.length > 1 ? rest[1] : '', dryRun: dry);
+            body: rest.length > 1 ? rest[1] : '',
+            creator: actor,
+            creatorKind: creatorKind,
+            dryRun: dry);
         done(c, 'created ${c.item.uid}');
       case 'new':
         final body = await readStdin();
@@ -894,6 +904,8 @@ class _Ctx {
             body: tmp.description,
             tags: tmp.categories,
             parent: parent,
+            creator: actor,
+            creatorKind: creatorKind,
             dryRun: dry);
         done(c, 'created ${c.item.uid}');
       case 'append':
@@ -921,6 +933,8 @@ class _Ctx {
             body: await readStdin(),
             tags: _csv(p.opt('tags')),
             status: p.opt('status'),
+            creator: actor,
+            creatorKind: creatorKind,
             dryRun: dry);
         done(c, 'created task ${c.item.uid}');
       case 'folder':
@@ -931,6 +945,8 @@ class _Ctx {
             parent: p.opt('under') == null
                 ? null
                 : (await resolve(p.opt('under')!)).uid,
+            creator: actor,
+            creatorKind: creatorKind,
             dryRun: dry);
         done(c, 'folder ${c.item.uid}');
       case 'board':

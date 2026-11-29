@@ -6,6 +6,7 @@ import 'collection_backup_stub.dart'
     if (dart.library.io) 'collection_backup_io.dart';
 import 'collection_service.dart' show BackupWriter;
 import 'comment.dart';
+import 'creator.dart';
 import 'extra_lines.dart';
 import 'inbox.dart';
 import 'event.dart';
@@ -960,6 +961,7 @@ class ItemService {
 
   /// Creates an item. [due] and [priority] apply to tasks; [start], [end] and
   /// [location] to events (start required); [folder] makes a note a folder.
+  /// [creator] (and [creatorKind], human or agent) records who made it.
   Future<ItemChange> create(
     ItemKind kind,
     String title, {
@@ -974,6 +976,8 @@ class ItemService {
     String? end,
     String? location,
     String? writer,
+    String? creator,
+    String creatorKind = 'human',
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) throw ItemServiceException('title is empty');
@@ -1045,6 +1049,8 @@ class ItemService {
         if (status != null) _setStatus(ref, status, now);
     }
     ref.stampWriter(writer);
+    // Provenance: who created it, when known (see creator.dart).
+    stampCreator(ref._extra, creator, creatorKind);
     final desc = ['create ${folder ? 'folder' : kind.name} "$title"'];
     if (dryRun) return ItemChange('create', true, desc, ref.toData());
     return ItemChange(
