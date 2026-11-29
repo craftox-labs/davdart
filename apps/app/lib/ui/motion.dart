@@ -294,20 +294,30 @@ class _ArrivalHighlightState extends State<ArrivalHighlight>
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final fade = CurvedAnimation(parent: _c, curve: t.motion.exitCurve);
-    return AnimatedBuilder(
-      animation: fade,
-      builder: (context, child) {
-        final a = (1 - fade.value) * t.motion.highlightAlpha;
-        return DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            color: t.accent.withValues(alpha: a),
-            borderRadius: BorderRadius.circular(widget.radius ?? t.radii.small),
+    // The child is cached behind a repaint boundary; only the thin tint layer
+    // above it repaints while it fades, and it takes no pointer or focus.
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        RepaintBoundary(child: widget.child),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: fade,
+              builder: (context, _) => DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.accent.withValues(
+                    alpha: (1 - fade.value) * t.motion.highlightAlpha,
+                  ),
+                  borderRadius: BorderRadius.circular(
+                    widget.radius ?? t.radii.small,
+                  ),
+                ),
+              ),
+            ),
           ),
-          child: child,
-        );
-      },
-      child: widget.child,
+        ),
+      ],
     );
   }
 }

@@ -543,6 +543,35 @@ class AppState extends ChangeNotifier {
 
   static const doubleClickWindow = Duration(milliseconds: 400);
 
+  // --- Arrival highlight ---
+
+  /// How long a [markArrival] stays valid: the page it announces mounts within
+  /// a frame or two, so an older mark is stale (the item was already open).
+  static const arrivalWindow = Duration(seconds: 2);
+  String? _arrivalUid;
+  DateTime? _arrivalAt;
+
+  /// Marks [uid] as about to be opened from a Home row or an inbox link, so
+  /// its page flashes once on arrival. Does not notify.
+  void markArrival(String uid) {
+    _arrivalUid = uid;
+    _arrivalAt = DateTime.now();
+  }
+
+  /// True once, when [uid] was marked just now; clears the mark.
+  bool takeArrival(String uid) {
+    final at = _arrivalAt;
+    final hit =
+        _arrivalUid == uid &&
+        at != null &&
+        DateTime.now().difference(at) < arrivalWindow;
+    if (hit || (at != null && DateTime.now().difference(at) >= arrivalWindow)) {
+      _arrivalUid = null;
+      _arrivalAt = null;
+    }
+    return hit;
+  }
+
   static const _detailWidthKey = 'davdart.detail.width.v1';
   static const _layoutSideKey = 'davdart.layout.side.v1';
 
@@ -1662,6 +1691,7 @@ class AppState extends ChangeNotifier {
   Future<bool> openInboxTarget(InboxItem item, {OpenMode? mode}) async {
     final target = item.targetUid;
     if (target == null || findItem(target) == null) return false;
+    markArrival(target);
     return openNote(target, mode: mode);
   }
 

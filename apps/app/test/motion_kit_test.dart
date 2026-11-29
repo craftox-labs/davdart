@@ -190,7 +190,12 @@ void main() {
           reduced: reduced,
         );
     double alpha(WidgetTester t) {
-      final box = t.widget<DecoratedBox>(find.byType(DecoratedBox));
+      final box = t.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(IgnorePointer),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
       return ((box.decoration as BoxDecoration).color!).a;
     }
 
