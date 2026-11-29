@@ -489,6 +489,9 @@ class _Ctx {
 
   /// `agent` with `--agent`, else `human`: how the actor is recorded as the
   /// creator of what `create`, `add`, `new`, `task` and `folder` make.
+  /// `me` in a filter is the actor.
+  String? _meAlias(String? v) => v?.toLowerCase() == 'me' ? actor : v;
+
   String get creatorKind => p.flag('agent') ? 'agent' : 'human';
 
   static String _firstLine(String s) {
@@ -662,7 +665,7 @@ class _Ctx {
             tag: tags.isEmpty ? null : tags.first,
             status: p.opt('status'),
             under: p.opt('under'),
-            assignee: p.opt('assignee'),
+            assignee: _meAlias(p.opt('assignee')),
             includeFolders: !p.flag('no-folders'),
             limit: _int(p.opt('limit'), 50, 'limit'),
             offset: _int(p.opt('offset'), 0, 'offset'));
@@ -675,7 +678,7 @@ class _Ctx {
               tag: tags.first,
               status: p.opt('status'),
               under: p.opt('under'),
-              assignee: p.opt('assignee'),
+              assignee: _meAlias(p.opt('assignee')),
               includeFolders: !p.flag('no-folders'),
               limit: 500);
           final items =

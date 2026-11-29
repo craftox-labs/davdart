@@ -1016,7 +1016,7 @@ class ItemService {
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) throw ItemServiceException('title is empty');
-    final who = _validAssignee(assignee);
+    final who = _validAssignee(assignee, cleanName(creator ?? writer) ?? 'tm');
     if (folder && kind != ItemKind.note) {
       throw ItemServiceException('only notes can be folders');
     }
@@ -1104,9 +1104,11 @@ class ItemService {
   }
 
   /// [validAssignee], as a service error.
-  static String? _validAssignee(String? name) {
+  /// The alias `me` stands for [actor], the person making the change.
+  static String? _validAssignee(String? name, String actor) {
     try {
-      return validAssignee(name);
+      final v = validAssignee(name);
+      return v == 'me' ? actor : v;
     } on FormatException catch (e) {
       throw ItemServiceException(e.message);
     }
@@ -1126,7 +1128,7 @@ class ItemService {
     String? actor,
     bool dryRun = false,
   }) async {
-    final next = _validAssignee(name);
+    final next = _validAssignee(name, cleanName(actor ?? writer) ?? 'tm');
     String? prev;
     final c = await _edit(id, 'assignee', kind, dryRun, (e, _) {
       prev = assigneeOf(e._extra);
@@ -1197,6 +1199,7 @@ class ItemService {
           if (isInboxNote(n) && mine(InboxItem.fromNote(n), next)) n,
       ];
       if (has.isEmpty) {
+        // Built per new assignment (a rare, single write), not cached.
         String? project;
         try {
           project = ProjectIndex(
@@ -1266,7 +1269,9 @@ class ItemService {
     bool dryRun = false,
   }) async {
     // Null leaves the assignee; an empty string clears it.
-    final next = assignee == null ? null : _validAssignee(assignee);
+    final next = assignee == null
+        ? null
+        : _validAssignee(assignee, cleanName(actor ?? writer) ?? 'tm');
     String? prev;
     var changed = false;
     final c = await _edit(id, 'update', kind, dryRun, (e, _) {

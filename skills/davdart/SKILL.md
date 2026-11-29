@@ -32,7 +32,10 @@ due, priority, start, end, body). Lists leave out bodies.
   Assigning to someone other than you opens an inbox item for them (reason `assigned`, from you, target the
   item, in the item's project if it has one); it stays until closed. Reassigning or unassigning closes the
   previous assignee's open item for that item; assigning to yourself opens none. Unassigned items count as
-  the app user's own; items assigned to others leave their Home and Personal lists. `none` is not a name.
+  the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
+  ones in a folded "Assigned to others" group; search still finds them). Names: letters, digits, `.` `_` `-`
+  (max 64, lower-cased, a leading `@` is dropped). `me` means you (the actor) in `create`, `update`, `assign` and
+  `list --assignee`; `none` is not a name (it lists or clears).
 - `move ID TARGET|top` (refuses loops), `tag ID --add a,b --remove c --set a,b`,
   `status ID WORD|none`, `rank ID top|bottom|before OTHER|after OTHER|none`, `due ID DATE|none`, `priority ID N|high|medium|low|none`, `delete ID [--no-adopt]`.
 - Dates: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS][Z]`.

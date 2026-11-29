@@ -65,12 +65,16 @@ class AssigneeLabel extends StatelessWidget {
     return Flexible(
       child: Padding(
         padding: EdgeInsets.only(left: t.space.sm),
-        child: Text(
-          '@$who',
-          key: Key('assignee-$uid'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: t.type.captionStyle.copyWith(color: t.muted),
+        child: Semantics(
+          label: 'Assigned to $who',
+          excludeSemantics: true,
+          child: Text(
+            '@$who',
+            key: Key('assignee-$uid'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: t.muted),
+          ),
         ),
       ),
     );

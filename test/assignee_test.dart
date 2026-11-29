@@ -204,6 +204,16 @@ void main() {
       expect((await svc.update(n.uid, assignee: null)).changes, isEmpty);
     });
 
+    test('the alias me is the acting person', () async {
+      final t = (await svc.create(ItemKind.task, 'T',
+              creator: 'claude', assignee: 'me'))
+          .item;
+      expect(t.assignee, 'claude');
+      final a = await svc.setAssignee(t.uid, 'me', actor: 'cod');
+      expect(a.item.assignee, 'cod');
+      expect(a.inbox, isEmpty);
+    });
+
     test('deleting the item closes its assigned inbox item', () async {
       final t = (await svc.create(ItemKind.task, 'Gone')).item;
       await svc.setAssignee(t.uid, 'claude', actor: 'tm');

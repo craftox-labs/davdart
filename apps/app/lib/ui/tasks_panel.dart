@@ -79,6 +79,7 @@ class _TasksPanelState extends State<TasksPanel> {
           for (final k in open)
             if (k.due == null || taskDueDay(k) == null) k,
         ];
+        final others = state.personalOtherTasks(clock);
         final closed = [
           ...pick(state.completedTasks()),
           for (final k in state.filteredPersonalTasks)
@@ -91,6 +92,7 @@ class _TasksPanelState extends State<TasksPanel> {
             ('today', 'Today', due),
             ('upcoming', 'Upcoming', upcoming),
             ('no-date', 'No date', undated),
+            if (others.isNotEmpty) ('others', 'Assigned to others', others),
           ],
           if (f != TaskFilter.open) ('completed', 'Completed', closed),
         ];

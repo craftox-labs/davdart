@@ -1540,7 +1540,11 @@ class AppState extends ChangeNotifier {
   // ======================================================================
 
   /// The acting person: whose inbox the UI shows and who captures.
-  static const inboxActor = 'tm';
+  static const defaultActor = 'tm';
+
+  /// The inbox recipient of this app is the user's own name ([meName]), so
+  /// assignments, mentions and capture can never address different people.
+  String get inboxActor => meName;
 
   final Map<String, Note> _inboxNotes = {};
 
@@ -1782,7 +1786,6 @@ class AppState extends ChangeNotifier {
       if (!isFolder(n) &&
           !isPersonalContainer(n) &&
           !inProjectsLayer(n.uid) &&
-          isMine(n) &&
           matches(n))
         n,
   ]..sort(NoteTree.byCreated);
@@ -1863,6 +1866,20 @@ class AppState extends ChangeNotifier {
     ]..sort((a, b) => compareTasks(a, b, n));
   }
 
+  /// Open loose tasks assigned to someone else, after the tag filter: the
+  /// Tasks panel's collapsed "Assigned to others" group. Not on Home.
+  List<Task> personalOtherTasks([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    return [
+      for (final t in tasks)
+        if (!t.isClosed &&
+            !inProjectsLayer(t.uid) &&
+            !isMine(t) &&
+            (taskTagFilter == null || t.categories.contains(taskTagFilter)))
+          t,
+    ]..sort((a, b) => compareTasks(a, b, n));
+  }
+
   /// Personal tasks after the tag filter (status is the panel's own filter).
   List<Task> get filteredPersonalTasks => [
     for (final t in tasks)
@@ -1902,7 +1919,7 @@ class AppState extends ChangeNotifier {
     }
     return [
       for (final n in notes)
-        if (!isFolderNote(n) && !inProjectsLayer(n.uid) && isMine(n)) n,
+        if (!isFolderNote(n) && !inProjectsLayer(n.uid)) n,
     ];
   }
 
@@ -3696,7 +3713,7 @@ class AppState extends ChangeNotifier {
 
   /// The user's own name: the one assignments to "me" use, and the inbox
   /// recipient of this app.
-  String get meName => cleanName(actorName) ?? inboxActor;
+  String get meName => cleanName(actorName) ?? defaultActor;
 
   /// Who [item] (a note, task or event) is assigned to, or null.
   String? assigneeOfItem(Object item) => assigneeOf(_extraLines(item));
@@ -3738,12 +3755,14 @@ class AppState extends ChangeNotifier {
     String uid,
     String? name, {
     bool undoable = true,
+    bool syncInbox = true,
   }) async {
     final item = findItem(uid);
     if (item == null || !editable) return false;
     String? next;
     try {
       next = validAssignee(name);
+      if (next == 'me') next = meName;
     } on FormatException catch (e) {
       error = e.message;
       notifyListeners();
@@ -3770,26 +3789,52 @@ class AppState extends ChangeNotifier {
         return false;
     }
     if (error != null) return false;
-    await _syncAssignInbox(uid, title, prev, next);
+    final inbox = syncInbox
+        ? await _syncAssignInbox(uid, title, prev, next)
+        : (<String>[], null);
     if (undoable) {
       _postUndo(
         next == null ? 'Unassigned "$title"' : 'Assigned "$title" to @$next',
+        // An exact restore: the same inbox items come back (the previous
+        // assignee's reopened, the new assignee's removed).
         () async {
-          await setAssignee(uid, prev, undoable: false);
+          if (!await setAssignee(
+            uid,
+            prev,
+            undoable: false,
+            syncInbox: false,
+          )) {
+            return;
+          }
+          if (!inboxEditable) return;
+          final now = _utcNow();
+          await _edit((src) async {
+            for (final id in inbox.$1) {
+              final n = _inboxNotes[id];
+              if (n != null) {
+                await src.save(n.copyWith(status: 'DRAFT', lastModified: now));
+              }
+            }
+            final made = inbox.$2;
+            if (made != null && _inboxNotes.containsKey(made)) {
+              await src.delete(made);
+            }
+          });
         },
       );
     }
     return error == null;
   }
 
-  /// The inbox side of an assignment change (see [setAssignee]).
-  Future<void> _syncAssignInbox(
+  /// The inbox side of an assignment change (see [setAssignee]). Returns the
+  /// uids of the items it closed and of the one it opened, for Undo.
+  Future<(List<String>, String?)> _syncAssignInbox(
     String uid,
     String title,
     String? prev,
     String? next,
   ) async {
-    if (!inboxEditable) return;
+    if (!inboxEditable) return (<String>[], null);
     bool open(InboxItem i, String who) =>
         !i.closed &&
         i.reason == InboxReason.assigned &&
@@ -3805,9 +3850,10 @@ class AppState extends ChangeNotifier {
         next != me &&
         next != reservedRecipient &&
         !_inboxNotes.values.any((n) => open(InboxItem.fromNote(n), next));
-    if (toClose.isEmpty && !needNew) return;
+    if (toClose.isEmpty && !needNew) return (<String>[], null);
     final now = _utcNow();
     final project = projectIndex.projectOf(uid)?.uid;
+    final madeUid = needNew ? newUid() : null;
     await _edit((src) async {
       for (final n in toClose) {
         await src.save(n.copyWith(status: 'FINAL', lastModified: now));
@@ -3815,7 +3861,7 @@ class AppState extends ChangeNotifier {
       if (needNew) {
         await src.save(
           buildInboxNote(
-            uid: newUid(),
+            uid: madeUid!,
             title: '@$me assigned you "$title"',
             body: '',
             recipient: next,
@@ -3828,6 +3874,7 @@ class AppState extends ChangeNotifier {
         );
       }
     });
+    return ([for (final n in toClose) n.uid], madeUid);
   }
 
   // Selectors. [now] defaults to the current time (tests pass their own).
@@ -6284,13 +6331,20 @@ class AppState extends ChangeNotifier {
     'today',
     'upcoming',
     'no-date',
+    'others',
     'completed',
   ];
 
   String _taskGroupKey(String g) => 'davdart.tasks.$g.collapsed.v1';
 
+  /// "Assigned to others" starts folded; the rest start open.
   bool taskGroupCollapsed(String g) =>
-      _taskGroupMemory[g] ?? prefs?.read(_taskGroupKey(g)) == 'true';
+      _taskGroupMemory[g] ??
+      switch (prefs?.read(_taskGroupKey(g))) {
+        'true' => true,
+        'false' => false,
+        _ => g == 'others',
+      };
   final Map<String, bool> _taskGroupMemory = {};
 
   void setTaskGroupCollapsed(String g, bool v) {
