@@ -1,0 +1,176 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'tasks_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+Note _comment(
+  String uid,
+  String target,
+  String author,
+  String body,
+  int min, {
+  String kind = 'human',
+}) {
+  return buildCommentNote(
+    uid: uid,
+    targetUid: target,
+    asParent: true,
+    author: author,
+    authorKind: kind,
+    body: body,
+    mentions: const [],
+    now: DateTime.now().toUtc().subtract(Duration(minutes: min)),
+  );
+}
+
+List<Note> _seed() => [
+  Note(
+    uid: 'n1',
+    summary: 'Alpha',
+    description: 'Body',
+    lastModified: DateTime.now().toUtc(),
+  ),
+  _comment('c2', 'n1', 'claude', 'second', 5, kind: 'agent'),
+  _comment('c1', 'n1', 'tm', 'first', 30),
+];
+
+Future<AppState> _open(WidgetTester t, {Size? size}) async {
+  final s = await pumpTasksApp(
+    t,
+    notes: _seed(),
+    size: size ?? const Size(1280, 900),
+  );
+  await s.openNote('n1');
+  await t.pumpAndSettle();
+  return s;
+}
+
+void _noError(WidgetTester t) {
+  final ex = t.takeException();
+  expect(ex, isNull, reason: '$ex');
+}
+
+void main() {
+  testWidgets('thread renders oldest first with marks and own actions', (
+    t,
+  ) async {
+    await _open(t);
+    expect(find.text('Comments'.toUpperCase()), findsWidgets);
+    final first = t.getTopLeft(_k('comment-c1')).dy;
+    final second = t.getTopLeft(_k('comment-c2')).dy;
+    expect(first, lessThan(second));
+    expect(find.text('first'), findsOneWidget);
+    expect(find.text('claude'), findsOneWidget);
+    expect(_k('comment-edit-c1'), findsOneWidget);
+    expect(_k('comment-edit-c2'), findsNothing);
+    expect(find.textContaining('30 min ago'), findsOneWidget);
+    _noError(t);
+  });
+
+  testWidgets('add by button and by Ctrl+Enter; mention makes inbox item', (
+    t,
+  ) async {
+    final s = await _open(t);
+    await t.enterText(_k('comment-field'), 'hello @claude');
+    await t.tap(_k('comment-send'));
+    await t.pumpAndSettle();
+    expect(s.commentsFor('n1').map((c) => c.body), [
+      'first',
+      'second',
+      'hello @claude',
+    ]);
+    expect(s.commentsFor('n1').last.mentions, ['claude']);
+    expect(s.notes.any(isThreadNote), isFalse);
+    expect(find.text('hello @claude'), findsOneWidget);
+
+    await t.enterText(_k('comment-field'), 'via keys');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(s.commentsFor('n1').last.body, 'via keys');
+    _noError(t);
+  });
+
+  testWidgets('edit and delete own comment', (t) async {
+    final s = await _open(t);
+    await t.tap(_k('comment-edit-c1'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('comment-editor-c1'),
+        matching: _k('comment-field'),
+      ),
+      'changed',
+    );
+    await t.tap(
+      find.descendant(
+        of: _k('comment-editor-c1'),
+        matching: _k('comment-send'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(s.commentsFor('n1').first.body, 'changed');
+    expect(find.text('changed'), findsOneWidget);
+
+    await t.tap(_k('comment-delete-c1'));
+    await t.pumpAndSettle();
+    await t.tap(_k('comment-delete-confirm'));
+    await t.pumpAndSettle();
+    expect(s.commentsFor('n1').map((c) => c.uid), ['c2']);
+    _noError(t);
+  });
+
+  testWidgets('@ suggests known names and authors, tap completes', (t) async {
+    await _open(t);
+    await t.enterText(_k('comment-field'), 'ping @c');
+    await t.pumpAndSettle();
+    expect(_k('mention-claude'), findsOneWidget);
+    expect(_k('mention-cod'), findsOneWidget);
+    expect(_k('mention-tm'), findsNothing);
+    await t.tap(_k('mention-cod'));
+    await t.pumpAndSettle();
+    expect(find.text('ping @cod '), findsOneWidget);
+    expect(_k('mention-suggestions'), findsNothing);
+  });
+
+  testWidgets('deleting an item removes its comments and closes inbox', (
+    t,
+  ) async {
+    final inbox = buildInboxNote(
+      uid: 'i1',
+      title: 'Look at Alpha',
+      body: '',
+      recipient: 'tm',
+      from: 'claude',
+      reason: InboxReason.notify,
+      targetUid: 'n1',
+      now: DateTime.now().toUtc(),
+    );
+    final s = await pumpTasksApp(
+      t,
+      notes: [..._seed(), inbox],
+      size: const Size(1280, 900),
+    );
+    expect(s.commentsFor('n1'), hasLength(2));
+    expect(s.inboxOpen, hasLength(1));
+    await s.deleteNote('n1');
+    await t.pumpAndSettle();
+    expect(s.commentsFor('n1'), isEmpty);
+    expect(s.inboxOpen, isEmpty);
+  });
+
+  testWidgets('phone width 320 does not overflow', (t) async {
+    await _open(t, size: const Size(320, 640));
+    await t.ensureVisible(_k('comment-send'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('comment-field'), 'x @c');
+    await t.pumpAndSettle();
+    _noError(t);
+  });
+}

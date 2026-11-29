@@ -166,7 +166,10 @@ void main() {
           expect(_k('tasks-view'), findsOneWidget);
           await _section(t, 'events');
           expect(_k('events-panel'), findsOneWidget);
-          // Account and Settings are on the strip, below the sections.
+          // Account and Settings are on the strip, below the sections (the
+          // strip scrolls on a short screen, so bring Settings into view).
+          await t.ensureVisible(_k('rail-settings'));
+          await t.pumpAndSettle();
           await t.tap(_k('rail-settings'));
           await t.pumpAndSettle();
           expect(s.section, Section.settings);
@@ -390,6 +393,7 @@ void main() {
         final ys = [
           for (final k in [
             'rail-home',
+            'rail-inbox',
             'rail-notes',
             'rail-tasks',
             'rail-events',
@@ -404,8 +408,8 @@ void main() {
         // Set apart: bigger gaps between the groups (the lists, the tools)
         // than between two items of one group.
         final step = ys[1] - ys[0];
-        expect(ys[4] - ys[3], greaterThan(step)); // lists -> tools
-        expect(ys[5] - ys[4], step); // within the tools
+        expect(ys[5] - ys[4], greaterThan(step)); // lists -> tools
+        expect(ys[6] - ys[5], step); // within the tools
         // The strip is 44dp targets.
         expect(t.getRect(_k('rail-notes')).height, 44);
         // Spaces is a section of its own, like the others (one fixed source
@@ -414,6 +418,8 @@ void main() {
         await t.pumpAndSettle();
         expect(find.text('One fixed notes source'), findsOneWidget);
         expect(find.text('MANAGE'), findsNothing);
+        await t.ensureVisible(_k('rail-settings'));
+        await t.pumpAndSettle();
         await t.tap(_k('rail-settings'));
         await t.pumpAndSettle();
         expect(s.section, Section.settings);

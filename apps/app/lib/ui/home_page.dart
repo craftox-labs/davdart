@@ -12,7 +12,7 @@ import 'events_panel.dart';
 import 'key_nav_ui.dart';
 import 'overflow_tip.dart';
 import 'project_overview.dart';
-import 'placeholder_card.dart';
+import 'inbox_panel.dart';
 import 'empty_state.dart';
 import 'section_card.dart';
 import 'segmented.dart';
@@ -168,6 +168,44 @@ class HomePage extends StatelessWidget {
       state.openFolder(null);
       state.setSection(section);
     });
+
+    // --- Inbox: a capture box and the open items, newest first ---
+    final inboxOpen = state.inboxOpen;
+    final inboxCard = SectionCard(
+      key: const Key('home-inbox'),
+      title: inboxOpen.isEmpty ? 'Inbox' : 'Inbox (${inboxOpen.length})',
+      action: _SeeAll(
+        key: const Key('home-inbox-all'),
+        label: 'See all',
+        onPress: () => state.guarded(() {
+          state.openFolder(null);
+          state.setSection(Section.inbox);
+        }),
+      ),
+      children: [
+        if (state.inboxEditable)
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space.xs),
+            child: InboxCapture(state: state, prefix: 'home-inbox'),
+          ),
+        if (inboxOpen.isEmpty)
+          EmptyState('Nothing to sort', key: const Key('home-inbox-empty'))
+        else
+          for (final i in inboxOpen.take(preview))
+            row(
+              'home-inbox-${i.uid}',
+              null,
+              'inbox',
+              (mode) => state.openInboxTarget(i, mode: mode),
+              InboxEntry(
+                state: state,
+                item: i,
+                now: clock,
+                prefix: 'home-inbox',
+              ),
+            ),
+      ],
+    );
 
     Widget taskRow(Task k) {
       final day = taskDueDay(k);
@@ -345,10 +383,10 @@ class HomePage extends StatelessWidget {
     state.nav.homeStacked = true;
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
-    /// Recent in the left column and Tasks, Calendar in the right.
+    /// Inbox and Recent in the left column and Tasks, Calendar in the right.
     void publishNav({required bool wide}) {
       const columns = [
-        ['recent'],
+        ['inbox', 'recent'],
         ['tasks', 'calendar'],
       ];
       state.nav.homeColumns = wide ? columns : const [];
@@ -406,13 +444,7 @@ class HomePage extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, box) {
                       publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
-                      final inbox = PlaceholderCard(
-                        name: 'inbox',
-                        title: 'Inbox',
-                        willBe:
-                            'Unfiled captures you assign onwards (to a project, a '
-                            'task, or a note). Capture box now, share-to-app later.',
-                      );
+                      final inbox = inboxCard;
                       // Wide: the tiles across the top, then Inbox and Recent
                       // on the left, Tasks and Calendar on the right. The
                       // phone keeps one column: Inbox, Tasks, Calendar,

@@ -303,8 +303,10 @@ Future<void> showNewTaskDialog(
   ICalDate? due,
   bool personal = false,
   String status = 'todo',
+  String? initialTitle,
+  void Function(String uid)? onCreated,
 }) {
-  final title = TextEditingController();
+  final title = TextEditingController(text: initialTitle);
   int? priority;
   var dueDay = due?.localDay;
   DateTime? startDay;
@@ -327,6 +329,7 @@ Future<void> showNewTaskDialog(
       await state.setTaskStatus(uid, status, undoable: false);
     }
     if (startDay != null) await state.setTaskStart(uid, dueOfDay(startDay!));
+    onCreated?.call(uid);
   }
 
   return showAppDialog(

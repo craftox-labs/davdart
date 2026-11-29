@@ -9,6 +9,7 @@ import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'command_palette.dart';
 import 'event_menu.dart';
+import 'inbox_panel.dart';
 import 'key_nav_ui.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
@@ -67,6 +68,15 @@ List<AddEntry> addEntries(AppState state) {
         );
         if (uid != null) await state.clickEvent(uid);
       }, Section.events),
+    // Quick capture: a line into the Inbox.
+    if (state.inboxEditable)
+      AddEntry(
+        'add-capture',
+        'Capture',
+        FLucideIcons.inbox,
+        (c) => showCaptureDialog(c, state),
+        Section.inbox,
+      ),
   ];
   final first = visibleSection(state);
   return [

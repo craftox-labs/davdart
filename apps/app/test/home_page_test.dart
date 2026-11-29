@@ -242,14 +242,11 @@ void main() {
     expect(s.section, Section.notes);
   });
 
-  testWidgets('the Inbox is a marked placeholder', (t) async {
+  testWidgets('the Inbox is a real card with a capture box', (t) async {
     await _app(t);
-    expect(_k('placeholder-inbox'), findsOneWidget);
-    expect(_k('placeholder-inbox-label'), findsOneWidget);
-    expect(
-      find.textContaining('Unfiled captures you assign onwards'),
-      findsOneWidget,
-    );
+    expect(_k('home-inbox'), findsOneWidget);
+    expect(_k('home-inbox-capture'), findsOneWidget);
+    expect(_k('placeholder-inbox'), findsNothing);
   });
 
   testWidgets('an empty Space hides Projects and shows empty lists', (t) async {

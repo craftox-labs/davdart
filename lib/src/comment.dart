@@ -50,6 +50,10 @@ String? cleanName(String? name) {
   return s.isEmpty ? null : s;
 }
 
+/// Reserved name: `inbox list --for all` means everyone, so it is never a
+/// mention or a recipient.
+const reservedRecipient = 'all';
+
 final _mention = RegExp(r'(?<![\w@.])@([A-Za-z0-9][A-Za-z0-9._-]*)');
 
 /// The `@name` mentions in [text], cleaned, without duplicates, in order of
@@ -58,7 +62,7 @@ List<String> mentionsIn(String text) {
   final out = <String>[];
   for (final m in _mention.allMatches(text)) {
     final n = cleanName(m.group(1)!.replaceAll(RegExp(r'[._-]+$'), ''));
-    if (n != null && !out.contains(n)) out.add(n);
+    if (n != null && n != reservedRecipient && !out.contains(n)) out.add(n);
   }
   return out;
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:test/test.dart';
 
@@ -231,6 +232,31 @@ void main() {
       expect(await cli(['inbox', 'list', '--read-only']), 0);
       expect(
           await cli(['inbox', 'add', 'x'], env: {'DAVDART_READ_ONLY': '1'}), 3);
+    });
+  });
+
+  group('reserved all and export', () {
+    test('@all makes no item and --to all is refused', () async {
+      final n = await note('T');
+      final a = await jcli(['comment', 'add', n, 'hi @all and @cod']);
+      expect((a['notified'] as List).map((i) => i['recipient']), ['cod']);
+      expect(await cli(['inbox', 'add', 'x', '--to', 'all']), isNot(0));
+      expect((await jcli(['inbox', 'list', '--for', 'all']))['count'], 1);
+    });
+
+    test('export keeps threads unless --no-threads', () async {
+      final n = await note('T');
+      await jcli(['comment', 'add', n, 'hi @cod']);
+      final d1 = Directory.systemTemp.createTempSync('exp1');
+      final d2 = Directory.systemTemp.createTempSync('exp2');
+      addTearDown(() {
+        d1.deleteSync(recursive: true);
+        d2.deleteSync(recursive: true);
+      });
+      expect(await cli(['export', d1.path]), 0, reason: '$err');
+      expect(d1.listSync(), hasLength(3));
+      expect(await cli(['export', d2.path, '--no-threads']), 0, reason: '$err');
+      expect(d2.listSync(), hasLength(1));
     });
   });
 }

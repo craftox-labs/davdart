@@ -1639,7 +1639,7 @@ class ItemService {
 
   static List<String> _recipients(Iterable<String> names, String author) => [
         for (final n in {...names.map(cleanName).nonNulls})
-          if (n != author) n,
+          if (n != author && n != reservedRecipient) n,
       ];
 
   Future<List<InboxItem>> _notify(
@@ -1771,6 +1771,11 @@ class ItemService {
     if (title.trim().isEmpty) throw ItemServiceException('title is empty');
     final f = cleanName(from) ?? 'tm';
     final r = cleanName(recipient) ?? f;
+    if (r == reservedRecipient) {
+      throw ItemServiceException(
+        '"$reservedRecipient" is reserved (it means everyone in a listing)',
+      );
+    }
     final t = target == null ? null : await _target(target, external);
     final n = buildInboxNote(
       uid: _newUid(),
@@ -1958,6 +1963,14 @@ class ItemService {
         if (inSet.contains(v.parentUid)) v,
     ];
     final fresh = {for (final r in set) r.uid: target._newUid()};
+    // Comments and inbox items on the moved set travel with it.
+    final threadSet = [
+      for (final n in await _loadThread())
+        if (inSet.contains(n.parentUid) ||
+            inSet.contains(extraValue(n.extraLines, commentTargetProperty)))
+          n,
+    ];
+    final threadFresh = {for (final n in threadSet) n.uid: target._newUid()};
     final kids =
         subtree ? <_Ref>[] : all.where((r) => r.parentUid == root.uid).toList();
     final entries = [
@@ -1989,6 +2002,8 @@ class ItemService {
       for (final k in kids)
         'children left behind: "${k.title}" moves to '
             '${root.parentUid ?? 'top'}',
+      if (threadSet.isNotEmpty)
+        '${threadSet.length} comment/inbox note(s) move with the items',
       if (views.isNotEmpty)
         'left behind, ${views.length} view notes: they are re-parented to '
             '${root.parentUid ?? 'top level'}, not moved',
@@ -2003,14 +2018,17 @@ class ItemService {
     // Backup of the raw source set.
     final rawByPath = {for (final r in raw) client.pathOf(r.href): r};
     final files = <String, String>{};
-    final width = '${set.length}'.length;
+    final total = set.length + threadSet.length;
+    final width = '$total'.length;
     var i = 0;
-    for (final r in set) {
-      final h = r.href;
+    for (final (title, h) in [
+      for (final r in set) (r.title, r.href),
+      for (final n in threadSet) ('thread note ${n.uid}', n.href),
+    ]) {
       final body = h == null ? null : rawByPath[client.pathOf(h)]?.data;
       if (h == null || body == null || body.trim().isEmpty) {
         throw ItemServiceException(
-          'cannot back up "${r.title}": no raw copy or it is empty; '
+          'cannot back up "$title": no raw copy or it is empty; '
           'nothing was moved',
         );
       }
@@ -2021,10 +2039,9 @@ class ItemService {
       files['${'${++i}'.padLeft(width, '0')}-$safe'
           '${safe.endsWith('.ics') ? '' : '.ics'}'] = body;
     }
-    if (files.length != set.length ||
-        files.values.any((t) => t.trim().isEmpty)) {
+    if (files.length != total || files.values.any((t) => t.trim().isEmpty)) {
       throw ItemServiceException(
-        'backup set is incomplete (${files.length} of ${set.length}, or an '
+        'backup set is incomplete (${files.length} of $total, or an '
         'empty file); nothing was moved',
       );
     }
@@ -2046,6 +2063,25 @@ class ItemService {
         copy.stampWriter(writer);
         await copy.putNew(target.client);
         made.add(x.newUid);
+      }
+      for (final n in threadSet) {
+        final nu = threadFresh[n.uid]!;
+        final tgt = extraValue(n.extraLines, commentTargetProperty);
+        final copy = _Ref(n).reuid(
+          nu,
+          inSet.contains(n.parentUid) ? fresh[n.parentUid] : null,
+        );
+        final cn = copy.raw as Note;
+        if (tgt != null && fresh.containsKey(tgt)) {
+          setExtraValue(cn.extraLines, commentTargetProperty, fresh[tgt]);
+        }
+        final cu = extraValue(n.extraLines, inboxCommentProperty);
+        if (cu != null && threadFresh.containsKey(cu)) {
+          setExtraValue(cn.extraLines, inboxCommentProperty, threadFresh[cu]);
+        }
+        copy.stampWriter(writer);
+        await copy.putNew(target.client);
+        made.add(nu);
       }
     } catch (e) {
       throw ItemServiceException(
@@ -2081,10 +2117,10 @@ class ItemService {
         );
       }
     }
-    if (made.length != set.length) {
+    if (made.length != total) {
       throw ItemServiceException(
         'verification failed: ${made.length} copies '
-        'for ${set.length} items; the originals were kept; ${madeText()}',
+        'for $total items; the originals were kept; ${madeText()}',
       );
     }
     // The originals must be unchanged since they were read.
@@ -2123,6 +2159,9 @@ class ItemService {
       );
     }
     try {
+      for (final n in threadSet) {
+        await client.deleteNote(n);
+      }
       for (final r in set.reversed) {
         await r.delete(client);
         deleted++;

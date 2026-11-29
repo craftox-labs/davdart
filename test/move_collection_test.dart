@@ -619,4 +619,35 @@ void main() {
       expect(b, hasLength(6));
     });
   });
+
+  test('comments and inbox items move with their target', () async {
+    final a = await mk(ItemKind.note, 'Proj');
+    final b = await mk(ItemKind.task, 'Sub', parent: a);
+    final ev = await mk(ItemKind.event, 'Meet');
+    final out = await mk(ItemKind.note, 'Outside');
+    await src.addComment(a, 'hi @cod', author: 'tm');
+    await src.addComment(b, 'sub note', author: 'tm');
+    await src.addComment(ev, 'event note @cod', author: 'tm');
+    await src.addComment(out, 'stays', author: 'tm');
+    await src.moveToCollection(dst, 'Proj', backupDir: '/b',
+        backupWriter: (d, f) => f.length);
+    await src.moveToCollection(dst, 'Meet', backupDir: '/b',
+        backupWriter: (d, f) => f.length);
+    final left = await src.listInbox(recipient: 'cod');
+    expect(left, isEmpty);
+    final moved = await dst.listInbox(recipient: 'cod');
+    expect(moved, hasLength(2));
+    final dItems = (await dst.list()).items;
+    final uids = {for (final i in dItems) i.uid};
+    for (final i in moved) {
+      expect(uids, contains(i.targetUid));
+      final c = await dst.listComments(i.targetUid!);
+      expect(c.map((x) => x.uid), contains(i.commentUid));
+    }
+    final srcLeft = (await src.list()).items;
+    expect(srcLeft.single.uid, out);
+    expect(await src.listComments(out), hasLength(1));
+    expect(work.ics, hasLength(2));
+    expect(other.ics, hasLength(dItems.length + 5));
+  });
 }

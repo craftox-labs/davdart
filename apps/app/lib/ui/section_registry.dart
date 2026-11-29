@@ -60,6 +60,13 @@ const List<SectionDef> sectionDefs = [
     group: SectionGroup.personal,
   ),
   SectionDef(
+    id: 'inbox',
+    label: 'Inbox',
+    icon: FLucideIcons.inbox,
+    group: SectionGroup.personal,
+    section: Section.inbox,
+  ),
+  SectionDef(
     id: 'notes',
     label: 'Notes',
     icon: FLucideIcons.fileText,

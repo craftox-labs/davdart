@@ -32,6 +32,9 @@ enum ViewMode { board, list }
 enum Section {
   /// The Spaces list: switch, add and manage. On the rail in place of a popup.
   spaces,
+
+  /// Captured items and items addressed to you; closed by hand.
+  inbox,
   notes,
   tasks,
   events,
@@ -1280,6 +1283,177 @@ class AppState extends ChangeNotifier {
     await _edit((src) => src.delete(v.uid));
   }
 
+  // ---- Comments (build step 3: the Comments section on item pages) --------
+  // Kept apart from the rest of the state: the thread notes come in through
+  // [_setNotes] (one call), everything else is here.
+
+  /// Who the comments written here are by (`tm` unless configured).
+  String actorName = 'tm';
+
+  List<Note> _threadNotes = const [];
+
+  void _setThreadNotes(List<Note> loaded) {
+    _threadNotes = [
+      for (final n in loaded)
+        if (isThreadNote(n)) n,
+    ];
+  }
+
+  /// Comments on item [uid] (a note or a task), oldest first.
+  List<Comment> commentsFor(String uid) {
+    final out = [
+      for (final n in _threadNotes)
+        if (isCommentNote(n)) Comment.fromNote(n),
+    ].where((c) => c.targetUid == uid).toList();
+    out.sort((a, b) {
+      final c = (a.created ?? DateTime.utc(1970)).compareTo(
+        b.created ?? DateTime.utc(1970),
+      );
+      return c != 0 ? c : a.uid.compareTo(b.uid);
+    });
+    return out;
+  }
+
+  /// True when [c] was written by the current actor (only those can be
+  /// edited or deleted here).
+  bool isOwnComment(Comment c) => c.author == (cleanName(actorName) ?? 'tm');
+
+  /// Names an `@mention` can complete to: tm, claude, cod and every comment
+  /// author seen so far.
+  List<String> get mentionNames => {
+    'tm',
+    'claude',
+    'cod',
+    for (final n in _threadNotes)
+      if (isCommentNote(n)) ?cleanName(Comment.fromNote(n).author),
+  }.toList()..sort();
+
+  String _titleOf(String uid) =>
+      tree.find(uid)?.note.summary ?? taskById(uid)?.summary ?? uid;
+
+  /// Adds a comment by [actorName] on [targetUid]; `@names` in it notify the
+  /// recipients (one inbox item each, never the author). False if nothing was
+  /// written.
+  Future<bool> addComment(String targetUid, String body) async {
+    final text = body.trim();
+    if (text.isEmpty || !editable) return false;
+    final who = cleanName(actorName) ?? 'tm';
+    final now = DateTime.now().toUtc();
+    final to = [
+      for (final m in mentionsIn(text))
+        if (m != who) m,
+    ];
+    final uid = newUid();
+    error = null;
+    await _edit((src) async {
+      await src.save(
+        buildCommentNote(
+          uid: uid,
+          targetUid: targetUid,
+          asParent: true,
+          author: who,
+          authorKind: 'human',
+          body: text,
+          mentions: to,
+          now: now,
+        ),
+      );
+      await _notifyMentions(src, to, who, targetUid, uid, text);
+    });
+    return error == null;
+  }
+
+  Future<void> _notifyMentions(
+    EditableNoteSource src,
+    List<String> to,
+    String who,
+    String targetUid,
+    String commentUid,
+    String body,
+  ) async {
+    for (final r in to) {
+      await src.save(
+        buildInboxNote(
+          uid: newUid(),
+          title: '@$who mentioned you on "${_titleOf(targetUid)}"',
+          body: body,
+          recipient: r,
+          from: who,
+          reason: InboxReason.mention,
+          targetUid: targetUid,
+          commentUid: commentUid,
+          now: DateTime.now().toUtc(),
+        ),
+      );
+    }
+  }
+
+  Note? _commentNote(String id) {
+    for (final n in _threadNotes) {
+      if (n.uid == id && isCommentNote(n)) return n;
+    }
+    return null;
+  }
+
+  /// Changes the text of own comment [id]; names new in it are notified.
+  Future<bool> editComment(String id, String body) async {
+    final base = _commentNote(id);
+    final text = body.trim();
+    if (base == null || text.isEmpty || !editable) return false;
+    final old = Comment.fromNote(base);
+    if (!isOwnComment(old)) return false;
+    if (text == old.body) return true;
+    final all = {
+      ...old.mentions,
+      for (final m in mentionsIn(text))
+        if (m != old.author) m,
+    }.toList();
+    final fresh = [
+      for (final m in all)
+        if (!old.mentions.contains(m)) m,
+    ];
+    final now = DateTime.now().toUtc();
+    final edit = buildCommentNote(
+      uid: id,
+      targetUid: old.targetUid,
+      asParent: base.parentUid != null,
+      author: old.author,
+      authorKind: old.authorKind,
+      body: text,
+      mentions: all,
+      now: old.created ?? now,
+    ).copyWith(lastModified: now);
+    error = null;
+    await _edit((src) async {
+      await src.save(edit);
+      await _notifyMentions(src, fresh, old.author, old.targetUid, id, text);
+    });
+    return error == null;
+  }
+
+  /// Deletes own comment [id]; open inbox items pointing at it are closed.
+  Future<bool> deleteComment(String id) async {
+    final base = _commentNote(id);
+    if (base == null || !editable) return false;
+    if (!isOwnComment(Comment.fromNote(base))) return false;
+    error = null;
+    await _edit((src) async {
+      for (final n in _threadNotes) {
+        if (isInboxNote(n) &&
+            n.status?.toUpperCase() != 'FINAL' &&
+            InboxItem.fromNote(n).commentUid == id) {
+          await src.save(
+            n.copyWith(status: 'FINAL', lastModified: DateTime.now().toUtc()),
+          );
+        }
+      }
+      await src.delete(id);
+    });
+    return error == null;
+  }
+
+  // ---- end Comments --------------------------------------------------------
+
   List<Note> notes = [];
   NoteTree tree = NoteTree.build(const []);
 
@@ -1290,6 +1464,13 @@ class AppState extends ChangeNotifier {
       for (final n in loaded)
         if (!isViewNote(n) && !isThreadNote(n)) n,
     ];
+    _setThreadNotes(loaded);
+    _inboxNotes
+      ..clear()
+      ..addEntries([
+        for (final n in loaded)
+          if (isInboxNote(n)) MapEntry(n.uid, n),
+      ]);
     _viewNotes
       ..clear()
       ..addEntries([
@@ -1316,6 +1497,103 @@ class AppState extends ChangeNotifier {
     if (peekUid == null) peekCollapsed = false;
     _drafts.removeWhere((u, d) => !d.dirty && tree.find(u) == null);
   }
+
+  // ======================================================================
+  // INBOX (build step 4). Inbox items are VJOURNAL notes tagged `kind-inbox`
+  // (see lib/src/inbox.dart). The app keeps its Space's notes in a local
+  // store with its own sync, not behind an `ItemService` (that needs a
+  // CalDavClient), so these methods read and write the same notes through
+  // the note source and use the core builders and `InboxItem`, which keeps
+  // the records identical to what the CLI and MCP write. Everything for the
+  // inbox lives in this block (plus one stash in [_setNotes]).
+  // ======================================================================
+
+  /// The acting person: whose inbox the UI shows and who captures.
+  static const inboxActor = 'tm';
+
+  final Map<String, Note> _inboxNotes = {};
+
+  /// Open items for [inboxActor] in the current Space, newest first.
+  List<InboxItem> get inboxOpen =>
+      [
+        for (final n in _inboxNotes.values)
+          if (InboxItem.fromNote(n) case final i
+              when !i.closed && i.recipient == inboxActor)
+            i,
+      ]..sort(
+        (a, b) =>
+            (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)),
+      );
+
+  /// The count the rail badge shows.
+  int get inboxCount => inboxOpen.length;
+
+  /// Whether the Space can take inbox writes.
+  bool get inboxEditable => source is EditableNoteSource;
+
+  /// Captures [title] as an item for [inboxActor] (reason captured).
+  Future<void> captureInbox(String title, {String body = ''}) async {
+    final t = title.trim();
+    if (t.isEmpty || !inboxEditable) return;
+    await _save(
+      buildInboxNote(
+        uid: newUid(),
+        title: t,
+        body: body,
+        recipient: inboxActor,
+        from: inboxActor,
+        reason: InboxReason.captured,
+        now: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<void> _setInboxClosed(String uid, bool closed) async {
+    final n = _inboxNotes[uid];
+    if (n == null || !inboxEditable) return;
+    await _save(
+      n.copyWith(
+        status: closed ? 'FINAL' : 'DRAFT',
+        lastModified: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  /// Closes an item (kept for [inboxKeepDays] days, then purged by the core).
+  Future<void> closeInboxItem(String uid) => _setInboxClosed(uid, true);
+
+  Future<void> reopenInboxItem(String uid) => _setInboxClosed(uid, false);
+
+  /// Archive: a captured item put away without filing; the same close.
+  Future<void> archiveInboxItem(String uid) => closeInboxItem(uid);
+
+  /// Files a captured item as a note titled like it, then closes it.
+  Future<void> fileInboxAsNote(String uid) async {
+    final n = _inboxNotes[uid];
+    if (n == null) return;
+    await addNote(n.summary, personal: true);
+    await closeInboxItem(uid);
+  }
+
+  /// Files a captured item as a loose task (no dialog), then closes it. The
+  /// Inbox panel goes through the New task dialog instead and calls
+  /// [closeInboxItem] when the task is made.
+  Future<void> fileInboxAsTask(String uid) async {
+    final n = _inboxNotes[uid];
+    if (n == null) return;
+    final made = await addTask(n.summary, personal: true);
+    if (made != null) await closeInboxItem(uid);
+  }
+
+  /// Opens what an item points to (its target item); false when it has none
+  /// or the target is gone.
+  Future<bool> openInboxTarget(InboxItem item, {OpenMode? mode}) async {
+    final target = item.targetUid;
+    if (target == null || findItem(target) == null) return false;
+    return openNote(target, mode: mode);
+  }
+
+  // ====================== end of INBOX block ============================
 
   /// Notes with this tag are folders: containers that may carry text (for
   /// example instructions for an agent). The `kind-` prefix is hidden from
@@ -2794,8 +3072,33 @@ class AppState extends ChangeNotifier {
     if (error == null) {
       _drafts.remove(uid);
       if (peekUid == uid) _setPeek(null);
+      await _dropThread(uid);
     }
     notifyListeners();
+  }
+
+  /// A deleted item takes its comments with it and closes the inbox items
+  /// that point at it, so nothing is left orphaned.
+  Future<void> _dropThread(String uid) async {
+    final comments = [
+      for (final n in _threadNotes)
+        if (isCommentNote(n) && Comment.fromNote(n).targetUid == uid) n.uid,
+    ];
+    final items = [
+      for (final n in _inboxNotes.values)
+        if (InboxItem.fromNote(n) case final i
+            when !i.closed && i.targetUid == uid)
+          n.copyWith(status: 'FINAL', lastModified: DateTime.now().toUtc()),
+    ];
+    if (comments.isEmpty && items.isEmpty) return;
+    await _edit((src) async {
+      for (final c in comments) {
+        await src.delete(c);
+      }
+      for (final i in items) {
+        await src.save(i);
+      }
+    });
   }
 
   /// Deletes project [uid]. Its notes, tasks and events are kept: they move
@@ -3731,6 +4034,7 @@ class AppState extends ChangeNotifier {
     });
     if (ok) {
       _taskDrafts.remove(uid);
+      await _dropThread(uid);
       if (kidNotes.isNotEmpty && source is SpaceNoteSource) {
         try {
           _setNotes(await (source as SpaceNoteSource).load());

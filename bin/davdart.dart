@@ -44,7 +44,7 @@ options: --collection HREF|NAME (item commands: another collection under the hom
 aliases (old output kept): list, board, show TEXT, add TITLE [BODY], new TITLE [--id I --status S
   --owner O --decided-by D --github-ref R --tags a,b --under ID] (body on stdin), set-status MATCH STATUS,
   append MATCH (text on stdin), task TITLE [--tags a,b --status S] (description on stdin),
-  folder TITLE [--under MATCH] (text on stdin), export DIR, rm UID
+  folder TITLE [--under MATCH] (text on stdin), export DIR [--no-threads] (backup: includes comment/inbox notes), rm UID
 dates: YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z]
 exit codes: 0 ok, 1 failed, 2 usage, 3 refused by an access flag
 config: url (the collection), user, password, optional home (calendar home for collections) in
@@ -77,6 +77,7 @@ const _boolFlags = {
   'agent',
   'external',
   'all',
+  'no-threads',
 };
 
 /// Parsed command line: positionals, value options (repeatable) and flags.
@@ -934,6 +935,7 @@ class _Ctx {
         Directory(dir).createSync(recursive: true);
         var count = 0;
         for (final n in await client.listNotes()) {
+          if (p.flag('no-threads') && isThreadNote(n)) continue;
           File('$dir/${Uri.encodeComponent(n.uid)}.ics')
               .writeAsStringSync(serializeNote(n));
           count++;

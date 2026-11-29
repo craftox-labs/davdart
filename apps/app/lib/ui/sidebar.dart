@@ -5,6 +5,7 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'key_nav_ui.dart';
 import 'events_panel.dart';
+import 'inbox_panel.dart';
 import 'projects_panel.dart';
 import 'resize_handle.dart';
 import 'sections.dart';
@@ -83,6 +84,7 @@ Section visibleSection(AppState state) {
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
       Section.spaces => SpacesSection(state: state, onPick: onPick),
+      Section.inbox => InboxPanel(state: state, onPick: onPick),
       Section.notes => NotesSection(state: state, onPick: onPick),
       Section.tasks => TasksPanel(state: state, onPick: onPick),
       Section.events => EventsPanel(state: state, onPick: onPick),

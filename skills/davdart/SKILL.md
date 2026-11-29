@@ -50,6 +50,10 @@ counts, only through these commands. Names are lower case, without `@`.
 - `comment list TARGET`: oldest first. `comment edit UID TEXT|--stdin` and `comment delete UID` work
   only on your own comments (use `--as` to act as the author). Editing notifies only newly named
   recipients. Deleting a comment closes the inbox items that point at it.
+- `@all` is reserved (it is no mention, makes no item); `inbox add --to all` is refused, since
+  `inbox list --for all` means everyone.
+- `export DIR` is a backup and includes comment and inbox notes; `--no-threads` leaves them out.
+- Moving items to another collection moves their comments and inbox items along (uids remapped).
 - `inbox add TITLE [--body T|--stdin] [--to NAME] [--target ID]`: with `--to` someone else the reason
   is notify, otherwise captured (an item for yourself).
 - `inbox list [--for NAME|all] [--all]`: open items for NAME (default you), newest first; `--all`

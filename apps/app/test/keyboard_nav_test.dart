@@ -411,7 +411,8 @@ void main() {
       expect(s.nav.area, NavArea.rail);
       // Home leads the rail, then the Space's lists.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      // Home, Notes, Tasks, Calendar: the personal group comes first.
+      // Home, Inbox, Notes, Tasks, Calendar: the personal group comes first.
+      await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
@@ -1092,6 +1093,7 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
       expect(s.nav.cursorId(KeyNav.railList), 'home');
+      await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'tasks');

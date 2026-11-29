@@ -9,6 +9,7 @@ import '../state/key_nav.dart';
 import '../state/task_rules.dart' show isTaskOverdue;
 import '../state/task_draft.dart';
 import 'chips.dart';
+import 'comments_section.dart';
 import 'markdown_lite.dart';
 import 'mobile_item.dart';
 import 'note_editor.dart';
@@ -401,6 +402,8 @@ class TaskDetail extends StatelessWidget {
                       _description(context, task, draft, edit, bodyTap),
                       SizedBox(height: t.space.xxl),
                       ChildTasks(state: state, parentUid: uid),
+                      SizedBox(height: t.space.xxl),
+                      CommentsSection(state: state, uid: uid),
                     ],
                   ),
                 ),

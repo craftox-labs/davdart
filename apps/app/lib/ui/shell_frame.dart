@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import 'app_actions.dart';
+import 'count_badge.dart';
 import 'key_nav_ui.dart';
 import '../theme/tokens.dart';
 import 'logo.dart';
@@ -300,7 +301,11 @@ class RailButton extends StatelessWidget {
     this.size,
     this.tipRight = false,
     this.mirror = false,
+    this.badge = 0,
   });
+
+  /// A count shown as a small accent pill on the button's corner; 0 hides it.
+  final int badge;
   final IconData icon;
   final String label;
   final bool active;
@@ -340,45 +345,68 @@ class RailButton extends StatelessWidget {
             size: t.icons.rail,
             color: active ? t.onActiveItem : t.rail,
           );
+          Widget flag(Widget body) => badge <= 0
+              ? body
+              : Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    body,
+                    Positioned(
+                      top: t.space.xxs,
+                      right: t.space.xxs,
+                      child: IgnorePointer(
+                        child: CountBadge(
+                          badge,
+                          key: const Key('rail-badge'),
+                          tone: BadgeTone.accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
           if (asTab) {
-            return SizedBox(
-              width: side,
-              height: side,
-              child: CustomPaint(
-                key: const Key('rail-tab'),
-                painter: RailTabPainter(
-                  fill: t.activeItem,
-                  border: t.panelBorder,
-                  borderWidth: t.borders.hairline,
-                  radius: t.radii.tab,
-                  margin: tabMargin,
-                  flip: mirror,
+            return flag(
+              SizedBox(
+                width: side,
+                height: side,
+                child: CustomPaint(
+                  key: const Key('rail-tab'),
+                  painter: RailTabPainter(
+                    fill: t.activeItem,
+                    border: t.panelBorder,
+                    borderWidth: t.borders.hairline,
+                    radius: t.radii.tab,
+                    margin: tabMargin,
+                    flip: mirror,
+                  ),
+                  child: Center(child: glyph),
                 ),
-                child: Center(child: glyph),
               ),
             );
           }
-          return SizedBox(
-            width: side,
-            height: side,
-            child: DecoratedBox(
-              // An active item outlines in the panel's border tone, like the
-              // tab and the body beside it.
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(t.radii.control),
-                border: active
-                    ? Border.all(
-                        color: t.panelBorder,
-                        width: t.borders.hairline,
-                      )
-                    : null,
-              ),
-              child: Surface(
-                color: active ? t.activeItem : null,
-                hovered: hovered,
-                radius: t.radii.control,
-                child: Center(child: glyph),
+          return flag(
+            SizedBox(
+              width: side,
+              height: side,
+              child: DecoratedBox(
+                // An active item outlines in the panel's border tone, like the
+                // tab and the body beside it.
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(t.radii.control),
+                  border: active
+                      ? Border.all(
+                          color: t.panelBorder,
+                          width: t.borders.hairline,
+                        )
+                      : null,
+                ),
+                child: Surface(
+                  color: active ? t.activeItem : null,
+                  hovered: hovered,
+                  radius: t.radii.control,
+                  child: Center(child: glyph),
+                ),
               ),
             ),
           );
@@ -400,8 +428,10 @@ class SectionButton extends StatelessWidget {
     this.size,
     this.tipRight = false,
     this.mirror = false,
+    this.badge = 0,
   });
   final SectionDef def;
+  final int badge;
   final bool active;
   final VoidCallback onPress;
   final bool tab;
@@ -424,6 +454,7 @@ class SectionButton extends StatelessWidget {
       size: size,
       tipRight: tipRight,
       mirror: mirror,
+      badge: badge,
     );
   }
 }
@@ -540,6 +571,7 @@ class IconRail extends StatelessWidget {
           size: item,
           tipRight: !strip,
           mirror: mirror,
+          badge: s == Section.inbox ? state.inboxCount : 0,
           onPress: () => open(d),
         ),
       );

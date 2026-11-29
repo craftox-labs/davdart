@@ -8,6 +8,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'chips.dart';
+import 'comments_section.dart';
 import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'markdown_lite.dart';
 import 'parts.dart';
@@ -347,6 +348,11 @@ class DetailView extends StatelessWidget {
                         Padding(
                           padding: EdgeInsets.only(top: t.space.xxl),
                           child: ChildTasks(state: state, parentUid: note.uid),
+                        ),
+                      if (draft == null && !folder)
+                        Padding(
+                          padding: EdgeInsets.only(top: t.space.xxl),
+                          child: CommentsSection(state: state, uid: uid),
                         ),
                       FutureBuilder<List<Revision>>(
                         key: ValueKey('rev-${note.uid}-${note.lastModified}'),
