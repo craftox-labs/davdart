@@ -17,6 +17,7 @@ import 'sections.dart' show NotesSection;
 import 'segmented.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
+import 'comments_section.dart';
 import 'note_inline.dart';
 import 'property/property_defs.dart';
 import 'property/property_row.dart';
@@ -254,6 +255,8 @@ class _OverviewTab extends StatelessWidget {
                 comingUp,
                 recent,
               ],
+              if (state.scopeUid case final id?)
+                CommentsSection(state: state, uid: id),
             ],
           );
         },

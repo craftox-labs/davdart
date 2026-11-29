@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../state/event_draft.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
+import 'comments_section.dart';
 import 'event_menu.dart';
 import 'event_when.dart';
 import 'markdown_lite.dart';
@@ -353,6 +354,11 @@ class EventDetail extends StatelessWidget {
                           child: SectionLabel('Description'),
                         ),
                       _description(context, event, draft, edit, bodyTap),
+                      if (draft == null)
+                        Padding(
+                          padding: EdgeInsets.only(top: t.space.xxl),
+                          child: CommentsSection(state: state, uid: uid),
+                        ),
                     ],
                   ),
                 ),

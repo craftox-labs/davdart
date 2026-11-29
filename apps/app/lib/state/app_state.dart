@@ -1299,7 +1299,7 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Comments on item [uid] (a note or a task), oldest first.
+  /// Comments on item [uid] (a note, task, event or project), oldest first.
   List<Comment> commentsFor(String uid) {
     final out = [
       for (final n in _threadNotes)
@@ -1329,7 +1329,10 @@ class AppState extends ChangeNotifier {
   }.toList()..sort();
 
   String _titleOf(String uid) =>
-      tree.find(uid)?.note.summary ?? taskById(uid)?.summary ?? uid;
+      tree.find(uid)?.note.summary ??
+      taskById(uid)?.summary ??
+      _eventById(uid)?.summary ??
+      uid;
 
   /// Adds a comment by [actorName] on [targetUid]; `@names` in it notify the
   /// recipients (one inbox item each, the author too when named). False if nothing was
@@ -1339,9 +1342,7 @@ class AppState extends ChangeNotifier {
     if (text.isEmpty || !editable) return false;
     final who = cleanName(actorName) ?? 'tm';
     final now = DateTime.now().toUtc();
-    final to = [
-      for (final m in mentionsIn(text)) m,
-    ];
+    final to = [for (final m in mentionsIn(text)) m];
     final uid = newUid();
     error = null;
     await _edit((src) async {
@@ -1349,7 +1350,9 @@ class AppState extends ChangeNotifier {
         buildCommentNote(
           uid: uid,
           targetUid: targetUid,
-          asParent: true,
+          // Events live in another collection: point at them with the
+          // target property instead of RELATED-TO.
+          asParent: _eventById(targetUid) == null,
           author: who,
           authorKind: 'human',
           body: text,
@@ -1402,10 +1405,7 @@ class AppState extends ChangeNotifier {
     final old = Comment.fromNote(base);
     if (!isOwnComment(old)) return false;
     if (text == old.body) return true;
-    final all = {
-      ...old.mentions,
-      for (final m in mentionsIn(text)) m,
-    }.toList();
+    final all = {...old.mentions, for (final m in mentionsIn(text)) m}.toList();
     final fresh = [
       for (final m in all)
         if (!old.mentions.contains(m)) m,
@@ -4454,6 +4454,7 @@ class AppState extends ChangeNotifier {
     });
     if (ok) {
       _eventDrafts.remove(uid);
+      await _dropThread(uid);
       if (kidTasks.isNotEmpty && source is SpaceNoteSource) {
         try {
           _setTasks(await (source as SpaceNoteSource).loadTasks());
