@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo/davdart.svg" alt="davdart" width="96"></p>
+<p align="left"><img src="assets/logo/davdart.svg" alt="davdart" width="96"></p>
 
 # davdart
 
