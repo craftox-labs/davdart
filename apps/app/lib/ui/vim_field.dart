@@ -168,8 +168,9 @@ class _VimFieldState extends State<VimEditor> {
     final n = widget.focusNode;
     if (n == null || n.hasFocus || !mounted) return;
     if (engine.mode == VimMode.normal && engine.pending.isEmpty) return;
+    final reg = engine.register;
     engine.dispose();
-    setState(() => engine = _newEngine());
+    setState(() => engine = _newEngine()..carryRegister(reg));
   }
 
   @override
@@ -392,57 +393,62 @@ class _VimFieldState extends State<VimEditor> {
               ),
             ),
           ),
-          if (widget.showFooter)
-            Padding(
-              padding: EdgeInsets.only(top: t.space.xs),
-              child: ListenableBuilder(
-                listenable: engine,
-                builder: (context, _) {
-                  final line = engine.lineText;
-                  final pending = engine.pending;
-                  final msg = engine.message;
-                  final insert = engine.mode == VimMode.insert;
-                  return Row(
-                    children: [
-                      Text(
-                        engine.modeLabel,
-                        key: const Key('vim-mode'),
-                        style: t.type.captionStrong.copyWith(
-                          color: insert ? t.muted : t.accent,
-                        ),
-                      ),
-                      SizedBox(width: t.space.md),
-                      if (line != null)
-                        Flexible(
-                          child: Text(
-                            line,
-                            key: const Key('vim-ex'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.type.monoStyle,
+          Padding(
+            padding: EdgeInsets.only(top: t.space.xs),
+            child: !widget.showFooter
+                // The row stays (blank) so the field does not shift when the
+                // mode line appears.
+                ? Text(' ', style: t.type.captionStrong)
+                : ListenableBuilder(
+                    listenable: engine,
+                    builder: (context, _) {
+                      final line = engine.lineText;
+                      final pending = engine.pending;
+                      final msg = engine.message;
+                      final insert = engine.mode == VimMode.insert;
+                      return Row(
+                        children: [
+                          Text(
+                            engine.modeLabel,
+                            key: const Key('vim-mode'),
+                            style: t.type.captionStrong.copyWith(
+                              color: insert ? t.muted : t.accent,
+                            ),
                           ),
-                        )
-                      else if (msg.isNotEmpty)
-                        Flexible(
-                          child: Text(
-                            msg,
-                            key: const Key('vim-message'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.type.captionStyle.copyWith(color: t.error),
-                          ),
-                        )
-                      else if (pending.isNotEmpty)
-                        Text(
-                          pending,
-                          key: const Key('vim-pending'),
-                          style: t.type.monoStyle.copyWith(color: t.muted),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
+                          SizedBox(width: t.space.md),
+                          if (line != null)
+                            Flexible(
+                              child: Text(
+                                line,
+                                key: const Key('vim-ex'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.type.monoStyle,
+                              ),
+                            )
+                          else if (msg.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                msg,
+                                key: const Key('vim-message'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.type.captionStyle.copyWith(
+                                  color: t.error,
+                                ),
+                              ),
+                            )
+                          else if (pending.isNotEmpty)
+                            Text(
+                              pending,
+                              key: const Key('vim-pending'),
+                              style: t.type.monoStyle.copyWith(color: t.muted),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
         ],
       );
     },

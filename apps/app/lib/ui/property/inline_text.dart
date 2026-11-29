@@ -103,6 +103,7 @@ class _InlineTextState extends State<InlineText> {
 
   /// A write is in flight; Esc waits for it instead of reverting under it.
   var _writing = false;
+  Future<bool>? _write;
   var _failed = false;
 
   /// Text typed while a write ran: it commits once that write is done.
@@ -220,7 +221,8 @@ class _InlineTextState extends State<InlineText> {
     _writing = true;
     final bool ok;
     try {
-      ok = await widget.onCommit(text);
+      final w = _write = widget.onCommit(text);
+      ok = await w;
     } finally {
       _writing = false;
     }
@@ -348,6 +350,10 @@ class _InlineTextState extends State<InlineText> {
 
   /// `:w` saves, `:q` / `:wq` / `ZZ` save and leave, `:q!` / `ZQ` revert.
   Future<String?> _vimAction(VimAction a) async {
+    // A write already running finishes first: its result is not a failure of
+    // this command.
+    await _settled();
+    if (!mounted) return null;
     switch (a) {
       case VimAction.write:
         return await _commit() ? null : 'E: save failed';
@@ -359,6 +365,18 @@ class _InlineTextState extends State<InlineText> {
         _revert();
     }
     return null;
+  }
+
+  /// Waits until no write is running (a write that queued another counts).
+  Future<void> _settled() async {
+    while (_writing) {
+      try {
+        await _write;
+      } on Object {
+        // The write's own handler reports it.
+      }
+      await Future<void>.value();
+    }
   }
 
   /// Esc in NORMAL: commits and leaves the field (after the key event, like
