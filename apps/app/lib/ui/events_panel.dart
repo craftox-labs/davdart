@@ -134,11 +134,11 @@ class EventsPanel extends StatelessWidget {
         final pinned = homeDay == null || dayIsToday
             ? null
             : bucketByDay(
-                // The individual's own loose items, the seam Home's grid
-                // draws from (see AppState.isMine).
+                // The individual's loose events (those assigned to others
+                // too, labelled) and own loose tasks (see AppState.isMine).
                 events: [
                   for (final e in state.events)
-                    if (!state.inProjectsLayer(e.uid) && state.isMine(e)) e,
+                    if (!state.inProjectsLayer(e.uid)) e,
                 ],
                 tasks: [
                   for (final k in state.tasks)

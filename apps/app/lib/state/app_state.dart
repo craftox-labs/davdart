@@ -2029,12 +2029,12 @@ class AppState extends ChangeNotifier {
         t,
   ];
 
-  /// Personal events after the tag filter.
+  /// Loose events after the tag filter, including those assigned to others
+  /// (shown with their '@name'; Home's counts stay mine-only).
   List<Event> get filteredPersonalEvents => [
     for (final e in events)
       if ((eventTagFilter == null || e.categories.contains(eventTagFilter)) &&
-          !inProjectsLayer(e.uid) &&
-          isMine(e))
+          !inProjectsLayer(e.uid))
         e,
   ];
 
