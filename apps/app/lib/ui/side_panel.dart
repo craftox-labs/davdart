@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'motion.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -51,5 +52,7 @@ class SidePanelTitle extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => PaneTitle(text);
+  // Only the heading fades in on a section switch: a small layer, never the
+  // whole panel.
+  Widget build(BuildContext context) => FadeIn(child: PaneTitle(text));
 }

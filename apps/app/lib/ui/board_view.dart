@@ -53,6 +53,7 @@ class BoardView extends StatelessWidget {
       embedded: embedded,
       dot: (n) => n == 'notes' || n == otherColumn ? null : n,
       wrap: (name, child) => _drop(name, context, child),
+      idOf: (n) => n.uid,
       itemBuilder: (name, n, compact) =>
           _Card(state: state, note: n, column: name, compact: compact),
     );

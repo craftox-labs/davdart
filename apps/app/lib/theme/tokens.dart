@@ -206,17 +206,49 @@ class RadiusTokens {
   final double pill;
 }
 
-/// Motion: how the side panes slide open and shut.
+/// Motion: every duration and curve of the app. Wrappers in lib/ui/motion.dart
+/// read these (and zero them under reduced motion); nothing else may spell a
+/// literal Duration or Curve.
 class MotionTokens {
   const MotionTokens({
-    this.slide = const Duration(milliseconds: 200),
+    this.fast = const Duration(milliseconds: 120),
+    this.medium = const Duration(milliseconds: 200),
+    this.slow = const Duration(milliseconds: 280),
+    this.highlight = const Duration(milliseconds: 1200),
+    this.spin = const Duration(seconds: 1),
     this.curve = Curves.easeOutCubic,
+    this.exitCurve = Curves.easeInCubic,
+    this.slideOffset = 0.15,
+    this.highlightAlpha = 0.18,
     this.dragGhost = 0.4,
   });
 
-  /// Time for a pane to slide between closed and open.
-  final Duration slide;
+  /// Hover, press and selection fills.
+  final Duration fast;
+
+  /// Panels, tabs, list inserts and removals, toasts.
+  final Duration medium;
+
+  /// Page level changes (section switches).
+  final Duration slow;
+
+  /// How long an arrival highlight takes to fade out.
+  final Duration highlight;
+
+  /// One turn of a busy spinner.
+  final Duration spin;
+
+  /// The standard curve: things entering or changing.
   final Curve curve;
+
+  /// Things leaving.
+  final Curve exitCurve;
+
+  /// How far a slide+fade travels, as a fraction of the widget's own size.
+  final double slideOffset;
+
+  /// Peak opacity of the arrival highlight's accent tint.
+  final double highlightAlpha;
 
   /// Opacity of a tab left behind while it is dragged.
   final double dragGhost;

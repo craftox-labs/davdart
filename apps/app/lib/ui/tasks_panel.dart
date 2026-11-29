@@ -17,6 +17,7 @@ import 'segmented.dart';
 import 'side_panel.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// The Tasks side panel section: every task of the Space in collapsible
@@ -144,59 +145,71 @@ class _TasksPanelState extends State<TasksPanel> {
                   ),
                 ),
                 Expanded(
-                  child: ListView(
-                    scrollCacheExtent: navCacheExtent,
-                    padding: EdgeInsets.fromLTRB(
-                      t.space.lg,
-                      0,
-                      t.space.lg,
-                      t.space.huge,
-                    ),
-                    children: [
-                      if (state.tasks.isEmpty)
-                        _Note('No tasks yet', key: const Key('tasks-empty'))
-                      else if (shown.isEmpty)
-                        _Note(
-                          'No tasks match',
-                          key: const Key('tasks-no-match'),
-                        ),
+                  child: InsertScope(
+                    enabled: !state.loading,
+                    ids: [
                       for (final g in groups)
-                        if (g.$3.isNotEmpty)
-                          Padding(
-                            padding: EdgeInsets.only(top: t.space.md),
-                            child: CollapsibleSection(
-                              id: 'tasks-${g.$1}',
-                              title: g.$2,
-                              upper: false,
-                              count: g.$3.length,
-                              collapsed: state.taskGroupCollapsed(g.$1),
-                              onChanged: (c) =>
-                                  state.setTaskGroupCollapsed(g.$1, c),
-                              headerPadding: EdgeInsets.all(t.space.xs),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (final k in g.$3)
-                                    NavRow(
-                                      key: ValueKey('nav-tasks-${k.uid}'),
-                                      nav: state.nav,
-                                      list: 'tasks',
-                                      id: k.uid,
-                                      child: TaskRow(
-                                        key: Key('task-row-${k.uid}'),
-                                        state: state,
-                                        task: k,
-                                        now: clock,
-                                        showTags: true,
-                                        source: NoteDragSource.list,
-                                        onOpen: onPick,
+                        for (final k in g.$3) k.uid,
+                    ],
+                    child: ListView(
+                      scrollCacheExtent: navCacheExtent,
+                      padding: EdgeInsets.fromLTRB(
+                        t.space.lg,
+                        0,
+                        t.space.lg,
+                        t.space.huge,
+                      ),
+                      children: [
+                        if (state.tasks.isEmpty)
+                          _Note('No tasks yet', key: const Key('tasks-empty'))
+                        else if (shown.isEmpty)
+                          _Note(
+                            'No tasks match',
+                            key: const Key('tasks-no-match'),
+                          ),
+                        for (final g in groups)
+                          if (g.$3.isNotEmpty)
+                            Padding(
+                              padding: EdgeInsets.only(top: t.space.md),
+                              child: CollapsibleSection(
+                                id: 'tasks-${g.$1}',
+                                title: g.$2,
+                                upper: false,
+                                count: g.$3.length,
+                                collapsed: state.taskGroupCollapsed(g.$1),
+                                onChanged: (c) =>
+                                    state.setTaskGroupCollapsed(g.$1, c),
+                                headerPadding: EdgeInsets.all(t.space.xs),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (final k in g.$3)
+                                      InsertItem(
+                                        key: ValueKey('ins-tasks-${k.uid}'),
+                                        id: k.uid,
+                                        child: NavRow(
+                                          key: ValueKey('nav-tasks-${k.uid}'),
+                                          nav: state.nav,
+                                          list: 'tasks',
+                                          id: k.uid,
+                                          child: TaskRow(
+                                            key: Key('task-row-${k.uid}'),
+                                            state: state,
+                                            task: k,
+                                            now: clock,
+                                            showTags: true,
+                                            source: NoteDragSource.list,
+                                            onOpen: onPick,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

@@ -57,14 +57,12 @@ class SpinIcon extends StatefulWidget {
 
 class _SpinIconState extends State<SpinIcon>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1),
-  );
+  late final AnimationController _c = AnimationController(vsync: this);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _c.duration = tokensOf(context).motion.spin;
     if (MediaQuery.disableAnimationsOf(context)) {
       _c.stop();
     } else if (!_c.isAnimating) {

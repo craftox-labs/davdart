@@ -26,6 +26,7 @@ import 'parts.dart';
 import 'section_label.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -912,7 +913,7 @@ class _CalendarViewState extends State<CalendarView> {
                     style: t.type.sectionLabelStyle.copyWith(color: t.muted),
                   ),
                 ),
-                Container(
+                MotionFill(
                   key: Key('calendar-head-number-$id'),
                   width: t.sizes.calendarNumber,
                   height: t.sizes.calendarNumber,
@@ -1847,7 +1848,7 @@ class _CalendarViewState extends State<CalendarView> {
     final isSelected = day == selected;
     final isToday = day == today;
     final weekend = day.weekday >= DateTime.saturday;
-    final number = Container(
+    final number = MotionFill(
       key: Key('calendar-number-$id'),
       width: t.sizes.calendarNumber,
       height: t.sizes.calendarNumber,
@@ -2007,7 +2008,7 @@ class _CalendarViewState extends State<CalendarView> {
                   excluding: !showAdd,
                   child: ExcludeSemantics(
                     excluding: !showAdd,
-                    child: Opacity(
+                    child: MotionOpacity(
                       opacity: showAdd ? 1 : 0,
                       child: LayoutBuilder(
                         builder: (context, box) => Align(

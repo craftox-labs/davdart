@@ -4,6 +4,7 @@ import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/motion.dart';
 import 'package:davdart_app/ui/sidebar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,11 +33,14 @@ Future<AppState> _pump(WidgetTester t, {LayoutSide? side}) async {
 }
 
 Finder _k(String k) => find.byKey(Key(k));
-final _slide = Tokens.light.motion.slide;
+final _slide = Tokens.light.motion.medium;
 final _z = Tokens.light.sizes;
 Duration get _half => Duration(microseconds: _slide.inMicroseconds ~/ 2);
 
 void main() {
+  // This file measures the slide, so motion is on.
+  setUp(() => Motion.off = false);
+  tearDown(() => Motion.off = true);
   group('top bar belongs to the main section', () {
     testWidgets('with a peek open the bar ends before the peek', (t) async {
       final s = await _pump(t);
@@ -210,8 +214,9 @@ void main() {
       await t.pump();
       final w = t.getSize(_k('dock-pane')).width;
       expect(w, sidebarWidthOf(t.element(_k('dock-pane')), s));
-      // Nothing is animating: a settle needs no further frames.
-      expect(await t.pumpAndSettle(), 1);
+      // The dock keeps its width (the panel's light fade-in is not a slide).
+      await t.pump(const Duration(milliseconds: 50));
+      expect(t.getSize(_k('dock-pane')).width, w);
     });
   });
 }

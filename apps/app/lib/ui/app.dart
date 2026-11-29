@@ -34,6 +34,8 @@ import 'scope_bar.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
+import 'arrival_flash.dart';
+import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
 import 'theme.dart';
@@ -311,7 +313,7 @@ class _ShellState extends State<Shell>
 
   /// Drives [c] to open or shut: animated, or at once when [animate] is off.
   void _drive(AnimationController c, bool open, Tokens t, bool animate) {
-    c.duration = animate ? t.motion.slide : Duration.zero;
+    c.duration = animate ? t.motion.medium : Duration.zero;
     if (!animate) {
       c.value = open ? 1 : 0;
     } else if (open && !c.isForwardOrCompleted) {
@@ -335,7 +337,7 @@ class _ShellState extends State<Shell>
           // collapsed peek shows again.
           final collapsedPeek = wide && state.hasPeek && state.peekCollapsed;
           final hasDetail = state.hasPeek && !collapsedPeek;
-          final animate = !MediaQuery.disableAnimationsOf(context);
+          final animate = !motionOff(context);
           if (state.peekUid != null) _heldPeek = state.peekUid;
           // Crossing the wide breakpoint jumps; only a toggle slides.
           final crossed = _wasWide != null && _wasWide != wide;
@@ -409,13 +411,17 @@ class _ShellState extends State<Shell>
         // A project's page is its own tab.
         ? ProjectOverviewPage(state: state)
         : mainNote != null
-        ? DetailView(
-            key: const Key('main-note'),
+        ? ArrivalFlash(
             state: state,
             uid: mainNote,
-            // Below wide there is no strip: Back returns home.
-            onClose: () => state.activateTab(null),
-            full: wide,
+            child: DetailView(
+              key: const Key('main-note'),
+              state: state,
+              uid: mainNote,
+              // Below wide there is no strip: Back returns home.
+              onClose: () => state.activateTab(null),
+              full: wide,
+            ),
           )
         : Column(
             children: [
@@ -441,13 +447,17 @@ class _ShellState extends State<Shell>
     Widget peekView({bool header = false}) => AreaMark(
       nav: state.nav,
       area: NavArea.peek,
-      child: DetailView(
-        key: const Key('peek-view'),
+      child: ArrivalFlash(
         state: state,
         uid: peekUid!,
-        onClose: () => state.guarded(() => state.select(null)),
-        inHeader: header,
-        area: NavArea.peek,
+        child: DetailView(
+          key: const Key('peek-view'),
+          state: state,
+          uid: peekUid,
+          onClose: () => state.guarded(() => state.select(null)),
+          inHeader: header,
+          area: NavArea.peek,
+        ),
       ),
     );
 
@@ -631,9 +641,12 @@ class _ShellState extends State<Shell>
                 ],
                 if (_menuOpen)
                   Positioned.fill(
-                    child: SideMenuPage(
-                      state: state,
-                      onClose: () => setState(() => _menuOpen = false),
+                    child: SlideFade(
+                      from: AxisDirection.left,
+                      child: SideMenuPage(
+                        state: state,
+                        onClose: () => setState(() => _menuOpen = false),
+                      ),
                     ),
                   ),
               ],

@@ -53,7 +53,13 @@ Future<AppState> _pump(
 }
 
 Finder _k(String k) => find.byKey(Key(k));
-Future<void> _settle(WidgetTester t) => t.pumpAndSettle();
+
+/// Settles, then lets forui's 300 ms tooltip-exit timer of a removed button
+/// run out (motion is off in tests, so nothing else keeps frames coming).
+Future<void> _settle(WidgetTester t) async {
+  await t.pumpAndSettle();
+  await t.pump(const Duration(milliseconds: 400));
+}
 
 Future<void> _type(WidgetTester t, String key, String text) async {
   await t.enterText(_k(key), text);

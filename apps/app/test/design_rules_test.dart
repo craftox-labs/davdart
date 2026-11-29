@@ -251,6 +251,19 @@ final _rules = <_Rule>[
     bad: "Text('No notes'),",
   ),
   _Rule(
+    'durations and curves are motion tokens',
+    // Date arithmetic (hours, days, minutes) is not motion.
+    RegExp(
+      r'Duration\(\s*(?:milli|micro)?seconds:|\bCurves\.|\bCubic\(|'
+      r'\bCurve\b',
+    ),
+    exempt: {_tokens},
+    allow: {
+      'lib/ui/calendar_view.dart': 1, // an end-of-day second, not motion
+    },
+    bad: 'duration: const Duration(milliseconds: 150),',
+  ),
+  _Rule(
     'taps go through FTappable',
     RegExp(r'GestureDetector\(|InkWell\('),
     allow: {

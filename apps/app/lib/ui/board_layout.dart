@@ -6,6 +6,7 @@ import 'chips.dart';
 import 'collapsible_section.dart';
 import 'content_grid.dart';
 import 'key_nav_ui.dart';
+import 'motion.dart';
 import 'section_label.dart';
 import 'theme.dart';
 
@@ -56,6 +57,7 @@ class BoardLayout<T> extends StatefulWidget {
     super.key,
     required this.cols,
     required this.itemBuilder,
+    required this.idOf,
     required this.openMap,
     required this.modified,
     this.wrap,
@@ -68,6 +70,9 @@ class BoardLayout<T> extends StatefulWidget {
 
   final List<(String, List<T>)> cols;
   final Widget Function(String column, T item, bool compact) itemBuilder;
+
+  /// A stable id of an item, so an item new to a column animates in.
+  final String Function(T item) idOf;
   final Map<String, bool> openMap;
 
   /// Last-modified time of an item; orders the done column.
@@ -126,12 +131,25 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => InsertScope(
+    ids: [
+      for (final (n, items) in widget.cols)
+        for (final i in items) '$n/${widget.idOf(i)}',
+    ],
+    child: Builder(builder: _layout),
+  );
+
+  Widget _layout(BuildContext context) {
     final t = tokensOf(context);
     final onAccordion = widget.onAccordion;
     final embedded = widget.embedded;
     final openMap = widget.openMap;
-    final itemBuilder = widget.itemBuilder;
+    final idOf = widget.idOf;
+    Widget itemBuilder(String column, T item, bool compact) => InsertItem(
+      key: ValueKey('ins-$column-${idOf(item)}'),
+      id: '$column/${idOf(item)}',
+      child: widget.itemBuilder(column, item, compact),
+    );
     final dot = widget.dot;
     // Empty Backlog stays hidden by the callers; done is capped here. A done
     // column back at the cap or under it forgets "Show all".

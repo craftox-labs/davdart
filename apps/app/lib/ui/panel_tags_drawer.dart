@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
 import 'overflow_tip.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// A tags drawer pinned to the bottom of a left panel section: [body] (the
@@ -96,8 +97,10 @@ class PanelTagsDrawer extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (expanded)
-                      ConstrainedBox(
+                    FadeSize(
+                      visible: expanded,
+                      appear: false,
+                      child: ConstrainedBox(
                         constraints: BoxConstraints(maxHeight: cap),
                         child: LayoutBuilder(
                           builder: (context, box) => SingleChildScrollView(
@@ -118,6 +121,7 @@ class PanelTagsDrawer extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),

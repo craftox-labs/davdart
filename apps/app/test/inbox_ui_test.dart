@@ -215,6 +215,8 @@ void main() {
     await t.pumpAndSettle();
     expect(_ids(s), ['i2']);
     expect(s.notes.any((n) => n.summary == 'Idea for a note'), isTrue);
+    // The removed button's tooltip leaves with a 300 ms timer (forui).
+    await t.pump(const Duration(milliseconds: 400));
   });
 
   testWidgets('File as task opens the dialog with the title; creating closes', (

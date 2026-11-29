@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import '../data/key_value_storage.dart';
 import 'count_badge.dart';
 import 'section_label.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// A section with a small heading row (chevron, muted label, optional count)
@@ -151,7 +152,10 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             ],
           ),
         ),
-        if (!_isCollapsed) fill ? Expanded(child: widget.child) : widget.child,
+        if (fill && !_isCollapsed)
+          Expanded(child: widget.child)
+        else if (!fill)
+          FadeSize(visible: !_isCollapsed, appear: false, child: widget.child),
       ],
     );
   }

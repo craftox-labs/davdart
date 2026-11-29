@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
+import 'motion.dart';
 import 'theme.dart';
 
 /// The one fill of a selected or hovered row (list row, tree row, nav row,
@@ -45,7 +46,7 @@ class Surface extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final fill = color ?? (selected ? t.selected : (hovered ? t.hover : null));
-    Widget box = DecoratedBox(
+    Widget box = MotionFill(
       decoration: BoxDecoration(
         color: fill,
         borderRadius: square
