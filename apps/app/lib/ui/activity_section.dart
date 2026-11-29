@@ -146,10 +146,10 @@ class ActivityRow extends StatelessWidget {
               if (!can &&
                   (entry.action == 'change' || entry.action == 'revert') &&
                   why != null)
-                Text(
+                EmptyState(
                   why,
                   key: Key('activity-why-${entry.id}'),
-                  style: t.type.microStyle.copyWith(color: t.muted),
+                  padding: EdgeInsets.zero,
                 ),
             ],
           ),

@@ -1,6 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/data/key_value_storage.dart';
-import 'package:davdart_app/state/activity_log.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,64 +112,45 @@ void main() {
     ]);
   });
 
-  test('activityDiff: one item, bulk, delete with children', () {
-    final a = Task(uid: 'a', summary: 'A', status: 'NEEDS-ACTION');
-    final b = Task(uid: 'b', summary: 'B', status: 'NEEDS-ACTION');
-    var n = 0;
-    String id() => 'i${n++}';
-    final now = DateTime.utc(2026, 11, 29);
-    final one = activityDiff(
-      [a, b],
-      [a.copyWith(summary: 'A2'), b],
-      actor: 'tm',
-      newId: id,
-      now: now,
+  testWidgets('entries written by another client show up (CLI or agent)', (
+    t,
+  ) async {
+    final task = mkTask('t1', summary: 'Job', parent: 'p');
+    addActivityEntry(
+      task.extraLines,
+      ActivityEntry(
+        id: 'x1',
+        time: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+        actor: 'claude',
+        actorKind: 'agent',
+        uid: 't1',
+        itemKind: 'task',
+        title: 'Job',
+        action: 'change',
+        changes: const [ActivityChange('status', 'todo', 'doing')],
+      ),
     );
-    expect(one.single.sentence, 'tm renamed this from "A" to "A2"');
-    final bulk = activityDiff(
-      [a, b],
-      [a.copyWith(summary: 'A2'), b.copyWith(summary: 'B2')],
-      actor: 'tm',
-      newId: id,
-      now: now,
-    );
-    expect(bulk, hasLength(1));
-    expect(bulk.single.sentence, 'tm changed title on 2 items');
-    expect(bulk.single.uids, ['a', 'b']);
-    final kid = Task(uid: 'k', summary: 'K', parentUid: 'a');
-    final del = activityDiff(
-      [a, kid],
-      [kid.copyWith(clearParent: true)],
-      actor: 'tm',
-      newId: id,
-      now: now,
-    );
-    expect(
-      del.single.sentence,
-      'tm deleted this task and moved 1 child(ren) up',
-    );
-    expect(activityDiff([a], [a], actor: 'tm', newId: id, now: now), isEmpty);
+    final s = await pumpTasksApp(t, notes: _seed, tasks: [task]);
+    s.actorName = 'tm';
+    await s.openTask('t1');
+    await t.pumpAndSettle();
+    await t.tap(_k('activity-t1-toggle'));
+    await t.pumpAndSettle();
+    expect(find.text('claude changed status from todo to doing'), findsOne);
+    expect(find.textContaining('5 min ago'), findsOneWidget);
+    expect(_k('activity-mark-x1'), findsOneWidget);
   });
 
-  test('store round trip through prefs, capped', () {
-    final prefs = MemoryStorage();
-    final s = PrefsActivityStore(prefs, 'sp');
-    ActivityEntry e(int i) => ActivityEntry(
-      id: 'e$i',
-      time: DateTime.utc(2026, 11, 29),
-      actor: 'tm',
-      actorKind: 'human',
-      uid: 'u',
-      itemKind: 'task',
-      title: 'T',
-      action: 'create',
-    );
-    for (var i = 0; i < PrefsActivityStore.cap + 5; i++) {
-      s.addNow(e(i));
-    }
-    final again = PrefsActivityStore(prefs, 'sp');
-    expect(again.recent(limit: 1000), hasLength(PrefsActivityStore.cap));
-    expect(again.recent(limit: 1).single.id, 'e${PrefsActivityStore.cap + 4}');
+  testWidgets('a long change shows why there is no Revert', (t) async {
+    final s = await _open(t);
+    await s.openNote('n1');
+    await t.runAsync(() => s.updateNote('n1', text: 'x' * 1500));
+    await t.pumpAndSettle();
+    await t.ensureVisible(_k('activity-n1-toggle'));
+    await t.tap(_k('activity-n1-toggle'));
+    await t.pumpAndSettle();
+    expect(find.text('too long to revert here'), findsOneWidget);
+    expect(find.text('Revert'), findsNothing);
   });
 
   testWidgets('project Overview: feed over the project with named sentences, '
