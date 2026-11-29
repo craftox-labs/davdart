@@ -1029,7 +1029,11 @@ class AppState extends ChangeNotifier {
       final isProjTab =
           k.startsWith(projTab) &&
           !lookalikes.any((o) => k.startsWith('davdart.proj.tab.v1.$o.'));
-      if (exact || isProjTab) p.remove(k);
+      final calScale = 'davdart.cal.scale.v1.$id.';
+      final isCalScale =
+          k.startsWith(calScale) &&
+          !lookalikes.any((o) => k.startsWith('davdart.cal.scale.v1.$o.'));
+      if (exact || isProjTab || isCalScale) p.remove(k);
     }
   }
 
@@ -3263,6 +3267,12 @@ class AppState extends ChangeNotifier {
       for (final i in _inboxNotes.values.map(InboxItem.fromNote))
         if (i.projectUid == uid) i.uid,
     ];
+    // The project's own comment thread goes with it; Undo re-creates it.
+    final thread = [
+      for (final n in _threadNotes)
+        if (isCommentNote(n) && Comment.fromNote(n).targetUid == uid)
+          n.copyWith(),
+    ];
     await deleteNote(uid);
     if (error != null) return;
     // One Undo puts the folder and everything that was under it back. The
@@ -3285,6 +3295,19 @@ class AppState extends ChangeNotifier {
         }
       });
       if (error != null) return;
+      final have = {for (final n in _threadNotes) n.uid};
+      final lost = [
+        for (final n in thread)
+          if (!have.contains(n.uid)) n,
+      ];
+      if (lost.isNotEmpty) {
+        await _edit((src) async {
+          for (final n in lost) {
+            await src.save(n);
+          }
+        });
+        if (error != null) return;
+      }
       for (final id in filed) {
         // Only items still in no project: a later assignment is left alone.
         final n = _inboxNotes[id];

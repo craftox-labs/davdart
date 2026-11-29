@@ -189,33 +189,28 @@ class _TasksPanelState extends State<TasksPanel> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    MotionRows(
-                                      onIdle: onIdle,
-                                      rows: [
-                                        for (final k in g.$3)
-                                          MotionRow(
-                                            k.uid,
-                                            ValueKey('ins-tasks-${k.uid}'),
-                                            NavRow(
-                                              key: ValueKey(
-                                                'nav-tasks-${k.uid}',
-                                              ),
-                                              nav: state.nav,
-                                              list: 'tasks',
-                                              id: k.uid,
-                                              child: TaskRow(
-                                                key: Key('task-row-${k.uid}'),
-                                                state: state,
-                                                task: k,
-                                                now: clock,
-                                                showTags: true,
-                                                source: NoteDragSource.list,
-                                                onOpen: onPick,
-                                              ),
+                                    ...motionRowList(onIdle: onIdle, [
+                                      for (final k in g.$3)
+                                        MotionRow(
+                                          k.uid,
+                                          ValueKey('ins-tasks-${k.uid}'),
+                                          NavRow(
+                                            key: ValueKey('nav-tasks-${k.uid}'),
+                                            nav: state.nav,
+                                            list: 'tasks',
+                                            id: k.uid,
+                                            child: TaskRow(
+                                              key: Key('task-row-${k.uid}'),
+                                              state: state,
+                                              task: k,
+                                              now: clock,
+                                              showTags: true,
+                                              source: NoteDragSource.list,
+                                              onOpen: onPick,
                                             ),
                                           ),
-                                      ],
-                                    ),
+                                        ),
+                                    ]),
                                   ],
                                 ),
                               ),

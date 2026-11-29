@@ -150,8 +150,16 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
     super.didUpdateWidget(old);
     if (widget.visible == old.visible) return;
     if (!widget.animate || motionOff(context)) {
+      final leaving = _c != null && !widget.visible;
       _c?.dispose();
       _c = null;
+      // A row leaving when motion turns off still reports gone, or its ghost
+      // would stay and hold its group open.
+      if (leaving) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onGone?.call();
+        });
+      }
       return;
     }
     // A change mid-run resumes from where the animation is, no jump.
@@ -433,9 +441,10 @@ class MotionRow {
 /// The children for a lazy list ([ListView] children, spread in): a
 /// [MotionRows] column up to [Motion.maxRows] rows, and above that plain
 /// [InsertItem]s, so a long list stays lazy and has no removal animation.
-List<Widget> motionRowList(List<MotionRow> rows) => rows.length > Motion.maxRows
+List<Widget> motionRowList(List<MotionRow> rows, {VoidCallback? onIdle}) =>
+    rows.length > Motion.maxRows
     ? [for (final r in rows) InsertItem(key: r.key, id: r.id, child: r.child)]
-    : [MotionRows(rows: rows)];
+    : [MotionRows(rows: rows, onIdle: onIdle)];
 
 /// The rows of a list under an [InsertScope], as a column of [InsertItem]s
 /// that also animates removal: a row the scope reports as really gone stays as
@@ -486,16 +495,24 @@ class _MotionRowsState extends State<MotionRows> {
     for (final r in widget.rows) {
       _last[r.id] = r;
     }
-    final merged = [...live];
-    String? before;
+    // Ghosts keep their place after the live row that preceded them.
+    final after = <String?, List<String>>{};
+    String? anchor;
     for (final id in _order) {
       if (ghosts.contains(id)) {
-        final at = before == null ? 0 : merged.indexOf(before) + 1;
-        merged.insert(at, id);
+        (after[anchor] ??= []).add(id);
+      } else if (liveSet.contains(id)) {
+        anchor = id;
       }
-      if (merged.contains(id)) before = id;
     }
-    _last.removeWhere((id, _) => !merged.contains(id));
+    final merged = <String>[...?after[null]];
+    for (final id in live) {
+      merged.add(id);
+      final g = after[id];
+      if (g != null) merged.addAll(g);
+    }
+    final mergedSet = merged.toSet();
+    _last.removeWhere((id, _) => !mergedSet.contains(id));
     _ghosts
       ..clear()
       ..addAll(ghosts);

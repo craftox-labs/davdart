@@ -30,11 +30,13 @@ void main() {
       final s = AppState(c.sourceFor(only), prefs: storage, catalog: c);
       await s.load();
       storage.write('davdart.tabs.v1.$only', '[]');
+      storage.write('davdart.cal.scale.v1.$only.events', 'week');
       storage.write('davdart.activetab.v1.$only', 'x');
       await s.removeSpace(only);
       expect(c.spaces, isEmpty);
       expect(c.current, isNull);
       expect(storage.read('davdart.tabs.v1.$only'), isNull);
+      expect(storage.read('davdart.cal.scale.v1.$only.events'), isNull);
       expect(storage.read('davdart.activetab.v1.$only'), isNull);
       expect(s.navHistory.isEmpty, isTrue);
     },
