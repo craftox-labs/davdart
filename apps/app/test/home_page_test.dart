@@ -99,12 +99,12 @@ void main() {
     expect(_k('home-new-note'), findsNothing);
     expect(_k('home-new-project'), findsNothing);
     expect(_k('home-tiles'), findsOneWidget);
-    // The whole Space, not the open project scope.
+    // Personal tasks only, whatever the open project scope.
     s.openFolder('a');
     await t.pumpAndSettle();
     expect(_k('home-page'), findsOneWidget);
     expect(_value(t, 'projects'), '2');
-    expect(_value(t, 'open'), '3'); // lt, late, pt
+    expect(_value(t, 'open'), '2'); // lt, late (pt is a project task)
     expect(_value(t, 'overdue'), '1');
     expect(_value(t, 'done'), '1');
     expect(s.isMine(_tasks.first), isTrue);

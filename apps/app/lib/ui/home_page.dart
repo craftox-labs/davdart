@@ -107,7 +107,7 @@ class HomePage extends StatelessWidget {
     // --- Space metrics (the whole Space, whatever the project scope) ---
     // The tiles go to the section that lists them; Projects opens the
     // Projects panel (Home has no projects card of its own).
-    final open = state.openTasksIn(null, clock);
+    final open = state.personalOpenTasks(clock);
     // Each tile opens Tasks with the group it counted expanded.
     void toTasks(Set<String> groups) => state.guarded(() {
       state.openFolder(null);
@@ -137,13 +137,13 @@ class HomePage extends StatelessWidget {
         StatTileData(
           'overdue',
           'Overdue',
-          state.overdueIn(null, clock).length,
+          state.personalOverdue(clock).length,
           onPress: () => toTasks({'overdue'}),
         ),
         StatTileData(
           'done',
           'Done this week',
-          state.doneThisWeekIn(null, clock).length,
+          state.personalDoneThisWeek(clock).length,
           onPress: () => toTasks({'completed'}),
         ),
       ],

@@ -3325,6 +3325,22 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// Personal tasks past due: Home's Overdue tile, the group the Tasks panel
+  /// shows. Project tasks count only once assigned to you (not built yet).
+  List<Task> personalOverdue([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    return [
+      for (final t in personalOpenTasks(n))
+        if (isTaskOverdue(t, n)) t,
+    ];
+  }
+
+  /// Personal tasks completed this week (from Monday): Home's Done tile.
+  List<Task> personalDoneThisWeek([DateTime? now]) => [
+    for (final t in doneThisWeekIn(null, now))
+      if (!inProjectsLayer(t.uid)) t,
+  ];
+
   /// Tasks after the Tasks view's tag filter and the open scope (status
   /// filter not applied; see [taskFilter]).
   List<Task> get filteredTasks => [
