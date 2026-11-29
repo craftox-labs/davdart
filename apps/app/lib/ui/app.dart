@@ -311,7 +311,7 @@ class _ShellState extends State<Shell>
 
   /// Drives [c] to open or shut: animated, or at once when [animate] is off.
   void _drive(AnimationController c, bool open, Tokens t, bool animate) {
-    c.duration = animate ? t.motion.slide : Duration.zero;
+    c.duration = animate ? t.motion.medium : Duration.zero;
     if (!animate) {
       c.value = open ? 1 : 0;
     } else if (open && !c.isForwardOrCompleted) {
