@@ -478,39 +478,42 @@ void main() {
     expect(_circle(t, day).color, isNull);
   });
 
-  testWidgets('Home Calendar reads the isMine seam for its loose items', (
-    t,
-  ) async {
-    final s = await _mineApp(
-      t,
-      {'hidden', 'htask'},
-      events: [
-        mkEvent('hidden', summary: 'Not mine', days: 0),
-        mkEvent('shown', summary: 'Mine', days: 0),
-      ],
-      tasks: [mkTask('htask', summary: 'Not my task', days: 0)],
-    );
-    s.setHomeView(HomeView.calendar);
-    await t.pumpAndSettle();
-    expect(find.text('Mine'), findsWidgets);
-    expect(find.text('Not mine'), findsNothing);
-    // The grid's own rows read the seam: the hidden task leaves no chip.
-    expect(
-      find.descendant(
-        of: _k('calendar-view'),
-        matching: find.text('Not my task'),
-      ),
-      findsNothing,
-    );
-    final today = wallDay(wallNow(DateTime.now()));
-    await _pressDay(t, today);
-    await t.pumpAndSettle();
-    // Picking today makes the agenda's own Today section the selection.
-    expect(
-      find.descendant(of: _k('events-panel'), matching: find.text('Mine')),
-      findsOneWidget,
-    );
-  });
+  testWidgets(
+    'Home Calendar reads the isMine seam: tasks of others hide, events show',
+    (t) async {
+      final s = await _mineApp(
+        t,
+        {'hidden', 'htask'},
+        events: [
+          mkEvent('hidden', summary: 'Not mine', days: 0),
+          mkEvent('shown', summary: 'Mine', days: 0),
+        ],
+        tasks: [mkTask('htask', summary: 'Not my task', days: 0)],
+      );
+      s.setHomeView(HomeView.calendar);
+      await t.pumpAndSettle();
+      expect(find.text('Mine'), findsWidgets);
+      // Events assigned to others stay visible (they are shared plans); the
+      // seam still hides other people's tasks.
+      expect(find.text('Not mine'), findsWidgets);
+      // The grid's own rows read the seam: the hidden task leaves no chip.
+      expect(
+        find.descendant(
+          of: _k('calendar-view'),
+          matching: find.text('Not my task'),
+        ),
+        findsNothing,
+      );
+      final today = wallDay(wallNow(DateTime.now()));
+      await _pressDay(t, today);
+      await t.pumpAndSettle();
+      // Picking today makes the agenda's own Today section the selection.
+      expect(
+        find.descendant(of: _k('events-panel'), matching: find.text('Mine')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
     'a project Calendar takes its subfolders, never another project',
