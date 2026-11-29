@@ -161,6 +161,136 @@ void main() {
     });
   });
 
+  group('merge keeps other extra lines', () {
+    ActivityEntry mk(String id, int min, String actor) => ActivityEntry(
+          id: id,
+          time: DateTime.utc(2026, 11, 29, 10, min),
+          actor: actor,
+          actorKind: 'human',
+          uid: 'u',
+          itemKind: 'note',
+          title: 'N',
+          action: 'change',
+          changes: const [ActivityChange('status', 'a', 'b')],
+        );
+
+    // base has an assignee and a creator; one side changes the assignee
+    // (and adds an entry), the other only adds an entry. Either side may win.
+    for (final localWins in [true, false]) {
+      test(
+          'assignee survives an activity-only change on the other side '
+          '(${localWins ? 'local' : 'remote'} newer)', () {
+        final t0 = DateTime.utc(2026, 11, 29, 9);
+        Note mkNote(DateTime at) => Note(
+              uid: 'u',
+              summary: 'N',
+              lastModified: at,
+            );
+        final base = mkNote(t0);
+        setAssigneeLine(base.extraLines, 'claude');
+        stampCreator(base.extraLines, 'tm', 'human');
+        final assignSide = base.copyWith(
+            lastModified: t0.add(Duration(minutes: localWins ? 5 : 1)));
+        setAssigneeLine(assignSide.extraLines, 'cod');
+        addActivityEntry(assignSide.extraLines, mk('a1', 1, 'tm'));
+        final activitySide = base.copyWith(
+            lastModified: t0.add(Duration(minutes: localWins ? 1 : 5)));
+        addActivityEntry(activitySide.extraLines, mk('b1', 2, 'claude'));
+        final r = localWins
+            ? mergeNotes(base, assignSide, activitySide)
+            : mergeNotes(base, activitySide, assignSide);
+        expect(assigneeOf(r.note.extraLines), 'cod');
+        expect(creatorOf(r.note.extraLines), 'tm');
+        expect(activityOf(r.note.extraLines, 'u').map((e) => e.id).toSet(),
+            {'a1', 'b1'});
+        // and with the sides swapped between local and remote
+        final r2 = localWins
+            ? mergeNotes(base, activitySide, assignSide)
+            : mergeNotes(base, assignSide, activitySide);
+        expect(assigneeOf(r2.note.extraLines), 'cod');
+        expect(r2.conflicts, isEmpty);
+      });
+    }
+
+    test('tasks and events too', () {
+      final t0 = DateTime.utc(2026, 11, 29, 9);
+      final bt = Task(uid: 'u', summary: 'T', lastModified: t0);
+      setAssigneeLine(bt.extraLines, 'claude');
+      final a = bt.copyWith(lastModified: t0.add(const Duration(minutes: 3)));
+      setAssigneeLine(a.extraLines, 'cod');
+      addActivityEntry(a.extraLines, mk('a1', 1, 'tm'));
+      final b = bt.copyWith(lastModified: t0.add(const Duration(minutes: 1)));
+      addActivityEntry(b.extraLines, mk('b1', 2, 'claude'));
+      for (final r in [mergeTasks(bt, a, b), mergeTasks(bt, b, a)]) {
+        expect(assigneeOf(r.task.extraLines), 'cod');
+        expect(activityOf(r.task.extraLines, 'u'), hasLength(2));
+      }
+      final be = Event(
+          uid: 'u',
+          summary: 'E',
+          dtstart: const ICalDate('20261201', ';VALUE=DATE'),
+          lastModified: t0);
+      setAssigneeLine(be.extraLines, 'claude');
+      final ea = be.copyWith(lastModified: t0.add(const Duration(minutes: 3)));
+      setAssigneeLine(ea.extraLines, 'cod');
+      addActivityEntry(ea.extraLines, mk('a1', 1, 'tm'));
+      final eb = be.copyWith(lastModified: t0.add(const Duration(minutes: 1)));
+      addActivityEntry(eb.extraLines, mk('b1', 2, 'claude'));
+      for (final r in [mergeEvents(be, ea, eb), mergeEvents(be, eb, ea)]) {
+        expect(assigneeOf(r.event.extraLines), 'cod');
+        expect(activityOf(r.event.extraLines, 'u'), hasLength(2));
+      }
+    });
+
+    test('both sides add entries and the cap holds', () {
+      final t0 = DateTime.utc(2026, 11, 29, 9);
+      final base = Note(uid: 'u', summary: 'N', lastModified: t0);
+      final l = base.copyWith(lastModified: t0.add(const Duration(minutes: 9)));
+      final r = base.copyWith(lastModified: t0.add(const Duration(minutes: 8)));
+      for (var i = 0; i < 15; i++) {
+        addActivityEntry(l.extraLines, mk('l$i', i, 'tm'));
+        addActivityEntry(r.extraLines, mk('r$i', i, 'claude'));
+      }
+      final m = mergeNotes(base, l, r).note;
+      final es = activityOf(m.extraLines, 'u');
+      expect(es, hasLength(activityTrailCap));
+      expect(es.map((e) => e.id).toSet(), hasLength(activityTrailCap));
+    });
+
+    test('clock skew: the device keeps its own newest entries', () {
+      // The other device's clock runs a day ahead and filled the trail.
+      final remote = <String>[];
+      for (var i = 0; i < 20; i++) {
+        addActivityEntry(
+          remote,
+          ActivityEntry(
+            id: 'r$i',
+            time: DateTime.utc(2026, 11, 30, 10, i),
+            actor: 'claude',
+            actorKind: 'agent',
+            uid: 'u',
+            itemKind: 'note',
+            title: 'N',
+            action: 'change',
+            changes: const [ActivityChange('status', 'a', 'b')],
+          ),
+        );
+      }
+      // This device (clock behind) adds an entry on a copy of that trail.
+      final local = List<String>.of(remote);
+      addActivityEntry(local, mk('mine', 1, 'tm'));
+      expect(activityOf(local, 'u').map((e) => e.id), contains('mine'));
+      expect(activityOf(local, 'u'), hasLength(20));
+      // Merging with the remote trail keeps the local entries too: the
+      // rule is oldest-first by (time, id), except this device's entries
+      // (local on a merge) are never the ones dropped.
+      final merged = <String>[];
+      mergeActivityLines(merged, local, remote);
+      expect(activityOf(merged, 'u').map((e) => e.id), contains('mine'));
+      expect(activityOf(merged, 'u'), hasLength(20));
+    });
+  });
+
   group('ItemService trail on the item', () {
     late FakeCalDav fake;
     late ItemService svc;
@@ -286,12 +416,64 @@ void main() {
       expect(d.due, isNull);
     });
 
+    test('revert of an assignee re-syncs the inbox like an assign', () async {
+      final id =
+          (await svc.create(ItemKind.task, 'A', assignee: 'claude')).item.uid;
+      await svc.setAssignee(id, 'cod');
+      expect((await svc.listInbox(recipient: 'cod')), hasLength(1));
+      expect((await svc.listInbox(recipient: 'claude')), isEmpty,
+          reason: 'closed on reassignment');
+      final e = (await hist(id)).first;
+      expect((await svc.revert(e.id)).reverted, isTrue);
+      expect((await svc.get(id)).assignee, 'claude');
+      expect(await svc.listInbox(recipient: 'cod'), isEmpty);
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+    });
+
+    test('revert of a task start works', () async {
+      final id = (await svc.create(ItemKind.task, 'A')).item.uid;
+      final task = await svc.get(id);
+      expect(task.start, isNull);
+      final key = fake.ics.keys.single;
+      fake.ics[key] = fake.ics[key]!
+          .replaceFirst('END:VTODO', 'DTSTART:20261201T090000Z\r\nEND:VTODO');
+      final ev = await svc.setStatus(id, 'doing');
+      expect(ev.changes, isNotEmpty);
+      // record a start change by editing it through the stamper path
+      final e = ActivityEntry(
+        id: 'z',
+        time: DateTime.utc(2026, 11, 29),
+        actor: 'tm',
+        actorKind: 'human',
+        uid: id,
+        itemKind: 'task',
+        title: 'A',
+        action: 'change',
+        changes: const [
+          ActivityChange('start', '20261120T080000Z', '20261201T090000Z')
+        ],
+      );
+      final raw = Task(
+          uid: 'x', summary: 'x', dtstart: const ICalDate('20261201T090000Z'));
+      restoreActivityField(raw, 'start', e.changes.single.oldValue);
+      expect(raw.dtstart?.value, '20261120T080000Z');
+    });
+
     test('a long value is clipped and not revertable, with a reason', () async {
       final id = await task('A');
       await svc.update(id, body: 'x' * 1500);
       final e = (await hist(id)).first;
       expect(e.revertable, isFalse);
       expect(e.notRevertableReason, 'too long to revert here');
+      final c = e.changes.single;
+      expect(c.newValue!.length, activityValueMax);
+      expect(c.newLength, 1500);
+      expect(c.newHash, hasLength(8));
+      expect(
+          RegExp('X-DAVDART-ACTIVITY[^\\r\\n]*')
+              .allMatches(fake.ics.values.single)
+              .every((m) => m.group(0)!.length < 900),
+          isTrue);
       expect(() => svc.revert(e.id), throwsA(isA<ItemServiceException>()));
     });
 

@@ -1483,6 +1483,10 @@ class ItemService {
         setAssigneeLine(e._extra, v);
       case 'location' || 'start' || 'end':
         final ev = e.raw;
+        if (ev is Task && field == 'start') {
+          ev.dtstart = _restoreDate(v);
+          return;
+        }
         if (ev is! Event) {
           throw ItemServiceException('$field applies to events only');
         }
@@ -1545,7 +1549,7 @@ class ItemService {
         dryRun: dryRun,
       );
     }
-    await _edit(
+    final rc = await _edit(
       entry.uid,
       'revert',
       null,
@@ -1565,6 +1569,18 @@ class ItemService {
       actor,
       entry.id,
     );
+    final asg = entry.changes.where((x) => x.field == 'assignee').firstOrNull;
+    if (asg != null && !dryRun) {
+      // Same inbox sync as a normal assign: the previous assignee's item
+      // closes, the restored assignee's opens.
+      await _withAssignInbox(
+        rc,
+        now.assignee,
+        asg.oldValue,
+        actor ?? writer,
+        false,
+      );
+    }
     return RevertResult(
       entry: entry,
       reverted: !dryRun,

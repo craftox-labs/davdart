@@ -17,7 +17,7 @@ import 'theme.dart';
 ///
 /// With [project] the feed covers the item and everything under it and the
 /// sentences name the item; otherwise it is the item's own feed ("this").
-class ActivitySection extends StatelessWidget {
+class ActivitySection extends StatefulWidget {
   const ActivitySection({
     super.key,
     required this.state,
@@ -29,12 +29,24 @@ class ActivitySection extends StatelessWidget {
   final bool project;
 
   @override
+  State<ActivitySection> createState() => _ActivitySectionState();
+}
+
+class _ActivitySectionState extends State<ActivitySection> {
+  // Folded by default. The feed is only worked out while open.
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final state = widget.state;
+    final uid = widget.uid;
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final entries = project
+        final entries = !_open
+            ? const <ActivityEntry>[]
+            : widget.project
             ? state.activityUnder(uid)
             : state.activityFor(uid);
         final now = DateTime.now();
@@ -42,11 +54,14 @@ class ActivitySection extends StatelessWidget {
           key: Key('activity-$uid'),
           id: 'activity-$uid',
           title: 'Activity',
-          initiallyCollapsed: true,
+          collapsed: !_open,
+          onChanged: (c) => setState(() => _open = !c),
           count: entries.isEmpty ? null : entries.length,
-          child: entries.isEmpty
+          child: !_open
+              ? const SizedBox.shrink()
+              : entries.isEmpty
               ? EmptyState(
-                  'No changes recorded on this device yet.',
+                  'No changes recorded yet.',
                   key: Key('activity-empty-$uid'),
                 )
               : Column(
@@ -60,7 +75,7 @@ class ActivitySection extends StatelessWidget {
                           state: state,
                           entry: e,
                           now: now,
-                          named: project,
+                          named: widget.project,
                         ),
                       ),
                   ],
@@ -88,7 +103,7 @@ class ActivityRow extends StatelessWidget {
   Future<void> _revert(BuildContext context) async {
     final r = await state.revertActivity(entry);
     if (r == null || !context.mounted || r.reverted || !r.hasConflict) return;
-    await showAppDialog(
+    final force = await showAppDialog<bool>(
       context,
       title: 'Changed since',
       content: Text(
@@ -99,13 +114,11 @@ class ActivityRow extends StatelessWidget {
         const CancelButton(),
         ActionButton(
           'Revert anyway',
-          onPress: (ctx) {
-            Navigator.of(ctx).pop();
-            state.revertActivity(entry, force: true);
-          },
+          onPress: (ctx) => Navigator.of(ctx).pop(true),
         ),
       ],
     );
+    if (force == true) await state.revertActivity(entry, force: true);
   }
 
   @override
@@ -125,6 +138,7 @@ class ActivityRow extends StatelessWidget {
           child: Icon(
             agent ? FLucideIcons.bot : FLucideIcons.user,
             key: Key('activity-mark-${entry.id}'),
+            semanticLabel: agent ? 'agent' : 'human',
             size: t.icons.sm,
             color: t.muted,
           ),

@@ -69,7 +69,8 @@ class InboxItem {
         recipient: extraValue(n.extraLines, inboxRecipientProperty) ?? '',
         from: extraValue(n.extraLines, inboxFromProperty) ?? '',
         reason: InboxReason.tryParse(
-                extraValue(n.extraLines, inboxReasonProperty)) ??
+              extraValue(n.extraLines, inboxReasonProperty),
+            ) ??
             InboxReason.notify,
         targetUid: extraValue(n.extraLines, commentTargetProperty),
         commentUid: extraValue(n.extraLines, inboxCommentProperty),

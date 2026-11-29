@@ -6,12 +6,12 @@ import 'item_service.dart' show ItemData, activityItemData;
 import 'note.dart';
 import 'task.dart';
 
-/// Activity log: one entry per write, with who did it (actor name and kind),
-/// the old and new value of every changed field and ONE sentence built by
-/// [activitySentence]. Storage is behind [ActivityStore]: the CLI and MCP
-/// server keep it in their JSONL history file (local to that machine), the
-/// app keeps its own in local storage. Nothing here is written to the
-/// calendar items, so sync formats are untouched.
+/// Activity trail: one entry per write, with who did it (actor name and
+/// kind), the old and new value of every changed field and ONE sentence
+/// built by [activitySentence]. Entries live on the item itself as
+/// [activityProperty] extra lines (last [activityTrailCap]), written in the
+/// same save as the change, so every client (app, CLI, MCP) sees them and
+/// they sync through CalDAV like any field.
 
 /// Fields an activity entry can record and Revert can restore.
 const activityFields = [
@@ -30,7 +30,7 @@ const activityFields = [
 
 /// Longest old or new value kept in an entry. A longer one is clipped,
 /// flagged, and that change cannot be reverted ("too long to revert").
-const activityValueMax = 1000;
+const activityValueMax = 200;
 
 /// Entry actions. `change` carries [ActivityEntry.changes]; the rest carry a
 /// [ActivityEntry.detail] or nothing.
@@ -55,7 +55,16 @@ class ActivityChange {
     this.newValue, {
     this.newLabel,
     this.clipped = false,
+    this.oldLength,
+    this.newLength,
+    this.newHash,
   });
+
+  /// For a clipped value: the full length of the old and new value and a
+  /// short hash of the new one (the values themselves are cut to
+  /// [activityValueMax]).
+  final int? oldLength, newLength;
+  final String? newHash;
 
   final String field;
   final String? oldValue;
@@ -73,6 +82,9 @@ class ActivityChange {
         if (newValue != null) 'new': newValue,
         if (newLabel != null) 'newLabel': newLabel,
         if (clipped) 'clipped': true,
+        if (oldLength != null) 'ol': oldLength,
+        if (newLength != null) 'nl': newLength,
+        if (newHash != null) 'nh': newHash,
       };
 
   static ActivityChange fromJson(Map<String, dynamic> j) => ActivityChange(
@@ -81,6 +93,9 @@ class ActivityChange {
         j['new'] as String?,
         newLabel: j['newLabel'] as String?,
         clipped: j['clipped'] == true,
+        oldLength: j['ol'] as int?,
+        newLength: j['nl'] as int?,
+        newHash: j['nh'] as String?,
       );
 }
 
@@ -260,6 +275,21 @@ List<String> _parts(String v) {
   return out;
 }
 
+/// FNV-1a, 8 hex digits.
+String _shortHash(String v) {
+  var h = 0x811c9dc5;
+  for (final c in v.codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  return h.toRadixString(16).padLeft(8, '0');
+}
+
+/// [lines] without the activity trail lines (for merging the rest).
+List<String> linesWithoutActivity(List<String> lines) => [
+      for (final l in lines)
+        if (!_isActivity(l)) l,
+    ];
+
 bool _isActivity(String l) => l.toUpperCase().startsWith('$activityProperty:');
 
 ActivityEntry? _parseLine(String line, String uid) {
@@ -303,7 +333,16 @@ List<ActivityEntry> activityOf(List<String> lines, String uid) {
 
 /// Puts [entries] (any order, duplicates by id dropped) into [lines] as the
 /// item's trail: the newest [activityTrailCap], oldest first.
-void setActivityTrail(List<String> lines, Iterable<ActivityEntry> entries) {
+///
+/// Which entries a full trail drops: the oldest by (time, id), but never an
+/// id in [keep] (the entries this device just wrote or already had). A
+/// device whose clock is behind another's would otherwise lose its own new
+/// entries to the other device's older-looking ones.
+void setActivityTrail(
+  List<String> lines,
+  Iterable<ActivityEntry> entries, {
+  Set<String> keep = const {},
+}) {
   final byId = <String, ActivityEntry>{};
   for (final e in entries) {
     byId.putIfAbsent(e.id, () => e);
@@ -313,18 +352,23 @@ void setActivityTrail(List<String> lines, Iterable<ActivityEntry> entries) {
       final c = a.time.compareTo(b.time);
       return c != 0 ? c : a.id.compareTo(b.id);
     });
-  final keep = all.length > activityTrailCap
-      ? all.sublist(all.length - activityTrailCap)
-      : all;
+  var over = all.length - activityTrailCap;
+  all.removeWhere((e) {
+    if (over > 0 && !keep.contains(e.id)) {
+      over--;
+      return true;
+    }
+    return false;
+  });
   lines.removeWhere(_isActivity);
-  for (final e in keep) {
+  for (final e in all) {
     lines.add(activityLine(e));
   }
 }
 
 /// Appends [e] to the trail in [lines].
 void addActivityEntry(List<String> lines, ActivityEntry e) =>
-    setActivityTrail(lines, [...activityOf(lines, e.uid), e]);
+    setActivityTrail(lines, [...activityOf(lines, e.uid), e], keep: {e.id});
 
 /// Sets the trail of [merged] to the union by id of the trails of [local]
 /// and [remote], capped (two devices that each added entries).
@@ -335,7 +379,8 @@ void mergeActivityLines(
 ) {
   final l = activityOf(local, ''), r = activityOf(remote, '');
   if (l.isEmpty && r.isEmpty) return;
-  setActivityTrail(merged, [...l, ...r]);
+  // This device's own entries win the cap over the other device's.
+  setActivityTrail(merged, [...l, ...r], keep: {for (final e in l) e.id});
 }
 
 /// Turns one save of an item into a trail entry on the item itself, in the
@@ -409,15 +454,14 @@ List<ActivityEntry> activityFeed(
 }) {
   final out = <ActivityEntry>[];
   for (final o in items) {
-    final d = activityItemData(o);
-    if (uids != null && !uids.contains(d.uid)) continue;
-    final lines = switch (o) {
-      Note n => n.extraLines,
-      Task t => t.extraLines,
-      Event e => e.extraLines,
-      _ => const <String>[],
+    final (uid, lines) = switch (o) {
+      Note n => (n.uid, n.extraLines),
+      Task t => (t.uid, t.extraLines),
+      Event e => (e.uid, e.extraLines),
+      _ => ('', const <String>[]),
     };
-    for (final e in activityOf(lines, d.uid)) {
+    if (uids != null && !uids.contains(uid)) continue;
+    for (final e in activityOf(lines, uid)) {
       if (actor == null || e.actor == actor) out.add(e);
     }
   }
@@ -575,13 +619,15 @@ List<ActivityChange> activityChanges(
     if (o == n) continue;
     var clipped = false;
     var ov = o, nv = n;
-    if ((o?.length ?? 0) > activityValueMax) {
+    if ((o?.length ?? 0) > activityValueMax ||
+        (n?.length ?? 0) > activityValueMax) {
       clipped = true;
-      ov = o!.substring(0, activityValueMax);
-    }
-    if ((n?.length ?? 0) > activityValueMax) {
-      clipped = true;
-      nv = n!.substring(0, activityValueMax);
+      if (o != null && o.length > activityValueMax) {
+        ov = o.substring(0, activityValueMax);
+      }
+      if (n != null && n.length > activityValueMax) {
+        nv = n.substring(0, activityValueMax);
+      }
     }
     out.add(
       ActivityChange(
@@ -590,6 +636,9 @@ List<ActivityChange> activityChanges(
         nv,
         newLabel: f == 'parent' && n != null ? labelOf?.call(n) : null,
         clipped: clipped,
+        oldLength: clipped ? o?.length : null,
+        newLength: clipped ? n?.length : null,
+        newHash: clipped && n != null ? _shortHash(n) : null,
       ),
     );
   }

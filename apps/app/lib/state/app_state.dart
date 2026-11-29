@@ -1489,29 +1489,58 @@ class AppState extends ChangeNotifier {
   ActivityStamper get _stamper =>
       ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
 
-  Iterable<Object> get _allItems => [...notes, ...tasks, ...events];
+  final _trailCache = <String, (int, List<ActivityEntry>)>{};
 
   /// The item's own trail (newest first): what the app, the CLI and agents
-  /// changed on it, read from the item itself.
-  List<ActivityEntry> activityFor(String uid, {int limit = 20}) =>
-      activityFeed(_allItems, uids: {uid}, limit: limit);
+  /// changed on it, read from the item itself. Only that item's lines are
+  /// parsed, and only when they changed since the last call.
+  List<ActivityEntry> activityFor(String uid, {int limit = 20}) {
+    final item = findItem(uid);
+    if (item == null) return const [];
+    final lines = _extraLines(item);
+    final sig = Object.hashAll([
+      for (final l in lines)
+        if (l.startsWith(activityProperty)) l,
+    ]);
+    final hit = _trailCache[uid];
+    final es = hit != null && hit.$1 == sig
+        ? hit.$2
+        : (_trailCache[uid] = (
+            sig,
+            activityFeed([item], limit: activityTrailCap),
+          )).$2;
+    return es.take(limit).toList();
+  }
 
   /// A project's feed: its own trail and everything under it, merged and
-  /// newest first, at most [limit].
+  /// newest first, at most [limit]. One pass over the items; call it only
+  /// while the section is open.
   List<ActivityEntry> activityUnder(String uid, {int limit = 30}) {
-    final uids = <String>{uid, for (final n in tree.descendants(uid)) n.uid};
-    var grew = true;
-    while (grew) {
-      final n = uids.length;
-      for (final t in tasks) {
-        if (t.parentUid != null && uids.contains(t.parentUid)) uids.add(t.uid);
-      }
-      for (final e in events) {
-        if (e.parentUid != null && uids.contains(e.parentUid)) uids.add(e.uid);
-      }
-      grew = uids.length != n;
+    final kids = <String, List<String>>{};
+    void add(String? parent, String child) {
+      if (parent != null) (kids[parent] ??= []).add(child);
     }
-    return activityFeed(_allItems, uids: uids, limit: limit);
+
+    for (final n in notes) {
+      add(n.parentUid, n.uid);
+    }
+    for (final t in tasks) {
+      add(t.parentUid, t.uid);
+    }
+    for (final e in events) {
+      add(e.parentUid, e.uid);
+    }
+    final uids = <String>{};
+    final todo = [uid];
+    while (todo.isNotEmpty) {
+      final id = todo.removeLast();
+      if (uids.add(id)) todo.addAll(kids[id] ?? const []);
+    }
+    return activityFeed(
+      [...notes, ...tasks, ...events],
+      uids: uids,
+      limit: limit,
+    );
   }
 
   /// Undoes activity entry [id]: puts back the old value of the fields it
@@ -1572,6 +1601,16 @@ class AppState extends ChangeNotifier {
         error = null;
         await _edit((src) => src.save(copy as Note));
         ok = error == null;
+      }
+      final asg = entry.changes.where((x) => x.field == 'assignee').firstOrNull;
+      if (ok && asg != null) {
+        // Same inbox sync as a normal assignment.
+        await _syncAssignInbox(
+          uid,
+          _titleOf(uid),
+          assigneeOf(_extraLines(raw)),
+          asg.oldValue,
+        );
       }
       return RevertResult(entry: entry, reverted: ok, conflict: conflict);
     } finally {

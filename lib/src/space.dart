@@ -76,6 +76,7 @@ class Space {
   );
 
   Future<List<Note>> notes() => (_engine ?? _local).notes();
+
   /// When set, every [save] of an item adds its change to the item's
   /// activity trail (same save; see [ActivityStamper]). Comments, inbox
   /// items and saved views are not items and get no trail.
@@ -90,6 +91,7 @@ class Space {
     }
     return (_engine ?? _local).save(n);
   }
+
   Future<void> delete(String uid) => (_engine ?? _local).delete(uid);
 
   /// Syncs with the attached server. Local-only Spaces have nothing to do.

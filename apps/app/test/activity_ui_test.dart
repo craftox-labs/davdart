@@ -153,6 +153,44 @@ void main() {
     expect(find.text('Revert'), findsNothing);
   });
 
+  testWidgets('many items: the feed filters by uid first, trail is memoised, '
+      'a folded section does no work', (t) async {
+    final many = [
+      for (var i = 0; i < 1600; i++) mkTask('m$i', summary: 'T$i', parent: 'p'),
+    ];
+    addActivityEntry(
+      many[7].extraLines,
+      ActivityEntry(
+        id: 'x7',
+        time: DateTime.utc(2026, 11, 29),
+        actor: 'claude',
+        actorKind: 'agent',
+        uid: 'm7',
+        itemKind: 'task',
+        title: 'T7',
+        action: 'change',
+        changes: const [ActivityChange('status', 'todo', 'doing')],
+      ),
+    );
+    final s = await pumpTasksApp(t, notes: _seed, tasks: many);
+    final sw = Stopwatch()..start();
+    for (var i = 0; i < 200; i++) {
+      expect(s.activityFor('m7').single.id, 'x7');
+    }
+    expect(sw.elapsedMilliseconds, lessThan(1500));
+    expect(s.activityFor('m8'), isEmpty);
+    expect(s.activityUnder('p').map((e) => e.id), ['x7']);
+    // folded: opening the page builds no rows and works nothing out
+    await s.openTask('m7');
+    await t.pumpAndSettle();
+    expect(_k('activity-sentence-x7'), findsNothing);
+    await t.ensureVisible(_k('activity-m7-toggle'));
+    await t.tap(_k('activity-m7-toggle'));
+    await t.pumpAndSettle();
+    expect(_k('activity-sentence-x7'), findsOneWidget);
+    expect(find.bySemanticsLabel('agent'), findsWidgets);
+  });
+
   testWidgets('project Overview: feed over the project with named sentences, '
       'phone too', (t) async {
     final s = await _open(t, size: const Size(390, 844));
