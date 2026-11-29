@@ -936,13 +936,35 @@ class AppState extends ChangeNotifier {
   /// touched). The nearest remaining Space opens, or the first-run screen
   /// shows when none is left.
   Future<void> deleteSpace() async {
+    final id = catalog?.current;
+    if (id != null) await removeSpace(id);
+  }
+
+  /// Unsynced work [removeSpace] would lose for Space [id] (see
+  /// [unsyncedInCurrent]; another Space has no open drafts).
+  Future<int> unsyncedIn(String id) async {
     final c = catalog;
-    final id = c?.current;
-    if (c == null || id == null) return;
-    final viewsKey = _viewsKeyNow;
+    if (c == null || !c.spaces.any((s) => s.id == id)) return 0;
+    return id == c.current
+        ? unsyncedInCurrent()
+        : await c.sourceFor(id).unsyncedCount();
+  }
+
+  /// Removes Space [id] from this device only (server data is never
+  /// touched; no request is made). Removing the open Space opens the
+  /// nearest remaining one; removing another leaves the open Space alone.
+  Future<void> removeSpace(String id) async {
+    final c = catalog;
+    if (c == null || !c.spaces.any((s) => s.id == id)) return;
+    final isCurrent = c.current == id;
+    final viewsKey = id == SpaceCatalog.planningId
+        ? _viewsKey
+        : '$_viewsKey.$id';
     // Open the neighbour first so nothing writes to the doomed Space after.
-    final next = c.neighbourOf(id);
-    if (next != null) {
+    final next = isCurrent ? c.neighbourOf(id) : c.current;
+    if (!isCurrent) {
+      // The open Space stays as it is.
+    } else if (next != null) {
       if (!await switchSpace(next)) return;
     } else {
       if (!await _settleDrafts(_allDraftUids())) return;
@@ -961,7 +983,7 @@ class AppState extends ChangeNotifier {
       prefs?.write(_recentsKey, jsonEncode(_recents));
     }
     c.remove(id);
-    if (next == null) {
+    if (isCurrent && next == null) {
       navHistory.clear();
       await _openCurrent();
     }

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import '../data/space_catalog.dart' show SpaceCatalog;
+import '../data/space_catalog.dart' show SpaceCatalog, SpaceInfo;
 import '../state/app_state.dart';
 import 'parts.dart';
 import 'theme.dart';
@@ -143,6 +143,42 @@ Future<void> showDeleteSpaceDialog(BuildContext context, AppState state) async {
         onPress: (ctx) {
           Navigator.of(ctx).pop();
           state.deleteSpace();
+        },
+      ),
+    ],
+  );
+}
+
+/// Confirms removing Space [id], whose collection is gone from the server,
+/// from this device. Local only: nothing is sent to the server. Warns when
+/// the Space holds changes that were never synced.
+Future<void> showRemoveGoneSpaceDialog(
+  BuildContext context,
+  AppState state,
+  SpaceInfo sp,
+) async {
+  final unsynced = await state.unsyncedIn(sp.id);
+  if (!context.mounted) return;
+  final warn = unsynced == 0
+      ? ''
+      : ' Warning: $unsynced note${unsynced == 1 ? ' has' : 's have'} '
+            'changes that are not synced and will be lost.';
+  return showAppDialog(
+    context,
+    title: 'Remove ${sp.name} from this device?',
+    content: Text(
+      'This Space is not on the server any more. This removes only this '
+      'device\'s copy; nothing on the server is touched.$warn',
+      key: const Key('space-remove-text'),
+    ),
+    actions: [
+      const CancelButton(),
+      ActionButton(
+        'Remove',
+        key: const Key('space-remove-confirm'),
+        onPress: (ctx) {
+          Navigator.of(ctx).pop();
+          state.removeSpace(sp.id);
         },
       ),
     ],

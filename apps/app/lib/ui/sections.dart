@@ -249,6 +249,13 @@ class SpacesSection extends _Section {
               ),
               key: Key('menu-space-rename-${sp.id}'),
             ),
+            if (state.catalog?.gone.contains(sp.id) ?? false)
+              NoteMenuItem(
+                'Remove from this device…',
+                FLucideIcons.trash2,
+                () => showRemoveGoneSpaceDialog(context, state, sp),
+                key: Key('menu-space-remove-${sp.id}'),
+              ),
           ],
         ],
         child: rowWidget,
