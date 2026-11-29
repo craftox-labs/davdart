@@ -35,11 +35,11 @@ class _Env {
   late final CollectionService collections;
 
   McpServer server(Set<ToolGroup> g, {String? backup}) => buildMcpServer(
-    items: items,
-    collections: collections,
-    groups: g,
-    backupDir: backup,
-  );
+        items: items,
+        collections: collections,
+        groups: g,
+        backupDir: backup,
+      );
 }
 
 /// Connects a client to [server] over in-memory pipes.
@@ -76,11 +76,13 @@ void main() {
   group('tool listing', () {
     test('read group', () async {
       final c = await connect(env.server({ToolGroup.read}));
-      expect(await toolNames(c), ['collections', 'get', 'list', 'overview']);
+      expect(await toolNames(c),
+          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
     });
     test('write group', () async {
       final c = await connect(env.server({ToolGroup.write}));
-      expect(await toolNames(c), ['create', 'move', 'rank', 'update']);
+      expect(await toolNames(c),
+          ['comment', 'create', 'inbox', 'move', 'rank', 'update']);
     });
     test('delete group is only delete', () async {
       final c = await connect(env.server({ToolGroup.delete}));
@@ -90,8 +92,10 @@ void main() {
       final c = await connect(env.server({ToolGroup.read, ToolGroup.write}));
       expect(await toolNames(c), [
         'collections',
+        'comment',
         'create',
         'get',
+        'inbox',
         'list',
         'move',
         'overview',
@@ -113,8 +117,10 @@ void main() {
       );
       expect(await toolNames(c), [
         'collections',
+        'comment',
         'get',
         'history',
+        'inbox',
         'list',
         'overview',
       ]);
@@ -127,15 +133,17 @@ void main() {
         returnsNormally,
       );
     });
-    test('all groups give nine tools', () async {
+    test('all groups give eleven tools', () async {
       final c = await connect(
         env.server(ToolGroup.values.toSet(), backup: Directory.systemTemp.path),
       );
       expect(await toolNames(c), [
         'collections',
+        'comment',
         'create',
         'delete',
         'get',
+        'inbox',
         'list',
         'move',
         'overview',
@@ -300,7 +308,8 @@ void main() {
 
     test('read-only and tool groups are unaffected', () async {
       final c = await connect(make({ToolGroup.read}));
-      expect(await toolNames(c), ['collections', 'get', 'list', 'overview']);
+      expect(await toolNames(c),
+          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
       await expectLater(
         call(c, 'create', {
           'collection': 'Other',
@@ -576,9 +585,9 @@ void main() {
     }
 
     List<Map<String, dynamic>> lines() => [
-      for (final l in file.readAsLinesSync())
-        if (l.isNotEmpty) jsonDecode(l) as Map<String, dynamic>,
-    ];
+          for (final l in file.readAsLinesSync())
+            if (l.isNotEmpty) jsonDecode(l) as Map<String, dynamic>,
+        ];
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('hist');
@@ -854,7 +863,8 @@ void main() {
       final names = [
         for (final t in list!['result']['tools'] as List) t['name'],
       ]..sort();
-      expect(names, ['collections', 'get', 'list', 'overview']);
+      expect(names,
+          ['collections', 'comment', 'get', 'inbox', 'list', 'overview']);
 
       final (_, res, _) = await post(
         {

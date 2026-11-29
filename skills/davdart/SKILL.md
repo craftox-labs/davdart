@@ -35,6 +35,32 @@ due, priority, start, end, body). Lists leave out bodies.
 - A write on an item the app changed meanwhile is merged and retried once, then fails with
   a conflict: re-read and retry.
 
+## Comments and inbox
+
+Comments leave notes for people and agents on any note, task or event; the inbox holds items
+addressed to a name (`tm`, `claude`, `cod`) that stay until closed by hand. Both are stored as hidden
+notes (tags `kind-comment`, `kind-inbox`): they never show in `list`, `overview`, `get`, boards or
+counts, only through these commands. Names are lower case, without `@`.
+
+- Who you are: `--as NAME`, else `actor=` in the config file, else `DAVDART_ACTOR`, else `tm`.
+  Add `--agent` to mark a comment as written by an agent. Self-declared, not authentication.
+- `comment add TARGET TEXT|--stdin [--mention a,b] [--agent]`: every `@name` in the text and every
+  `--mention` name gets an inbox item (reason mention) with a link to the target and the comment;
+  the author never gets one for their own comment.
+- `comment list TARGET`: oldest first. `comment edit UID TEXT|--stdin` and `comment delete UID` work
+  only on your own comments (use `--as` to act as the author). Editing notifies only newly named
+  recipients. Deleting a comment closes the inbox items that point at it.
+- `inbox add TITLE [--body T|--stdin] [--to NAME] [--target ID]`: with `--to` someone else the reason
+  is notify, otherwise captured (an item for yourself).
+- `inbox list [--for NAME|all] [--all]`: open items for NAME (default you), newest first; `--all`
+  adds closed ones. `inbox close UID`, `inbox open UID` (undo). Closed items are kept 30 days, then
+  purged (`inbox purge` does it on demand; adding and closing also purge).
+- TARGET is a uid, href or exact title. `--external` takes a bare uid of an item in another collection
+  (for example an event); events are targeted by `X-DAVDART-TARGET`, tasks and notes by their parent link.
+- Deleting an item deletes its comments and closes the inbox items that point at it.
+- `--dry-run`, `--json` and `--read-only` work as elsewhere (`--read-only` refuses add, edit, delete,
+  close, open and purge).
+
 ## Conventions (follow them, do not invent new ones)
 
 - Folders are notes tagged `kind-folder` (`create --folder`). They hold items of any kind.
@@ -117,8 +143,9 @@ work with their old output. Prefer the generic commands above.
 
 ## MCP server (`davdart_mcp`)
 
-Tool groups (`--tools`, default `read`): `read` (overview, list, get, collections list, and `history`
-when a log is set), `write` (create, update, move, rank), `delete` (delete one item, separate on purpose:
+Tool groups (`--tools`, default `read`): `read` (overview, list, get, collections list, comment list,
+inbox list, and `history` when a log is set), `write` (create, update, move, rank, comment add, edit
+and delete, inbox add, close and open), `delete` (delete one item, separate on purpose:
 `write` cannot delete), `admin` (collection create, rename, delete). `--read-only` is the same as
 `--tools read` and conflicts with any other group.
 
@@ -128,3 +155,11 @@ self-declared, not authentication. `--history-file PATH` appends one JSONL entry
 (not dry runs): time, tool, collection, item, writer, arguments and a BEFORE snapshot of the item as
 ICS. If the log cannot be written, update, move and delete are refused. The `history` tool returns
 entries newest first without the snapshots unless `include_bodies`.
+
+The `comment` and `inbox` tools take an `action` (only the actions of the enabled groups work), an
+`actor` name (default: the server's `--default-writer`, else `tm`) and `dry_run`. `comment`: `list` and
+`add` take `target`; `add` and `edit` take `text`, `mentions`, `author_kind` (default agent for MCP);
+`edit` and `delete` take `id` and only touch the actor's own comments. Replies carry the target and the
+whole thread, so one call gives full context. `inbox`: `list` (`recipient`, default the actor, or
+`all`; `include_closed`; `context` adds each target's thread), `add` (`title`, `body`, `to`, `target`),
+`close` and `open` (`id`). Both accept `external` for a target in another collection.

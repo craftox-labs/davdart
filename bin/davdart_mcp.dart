@@ -14,7 +14,7 @@ const _usage = '''davdart_mcp: MCP server over davdart notes, tasks and events.
   --allow-host NAME            HTTP: extra Host header to accept (repeatable)
   --tools read,write,delete,admin
                                tool groups to expose (default: read).
-                               write = create, update, move (no delete);
+                               write = create, update, move, comments and inbox (no delete);
                                delete = delete one item; admin = collection
                                create, rename, delete
   --read-only                  same as --tools read (refuses every other group)

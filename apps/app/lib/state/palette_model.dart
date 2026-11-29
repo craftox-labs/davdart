@@ -90,7 +90,7 @@ List<PaletteEntry> paletteEntries(
       q,
       [
         for (final n in state.notes)
-          if (!isViewNote(n) && !AppState.isFolder(n)) n,
+          if (!isViewNote(n) && !isThreadNote(n) && !AppState.isFolder(n)) n,
       ],
       (n) => n.summary,
       (n) => [n.description],

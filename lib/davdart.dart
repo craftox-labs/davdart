@@ -20,6 +20,8 @@ export 'src/ical.dart'
         serializeTasks;
 export 'src/calendar_days.dart';
 export 'src/collection_service.dart';
+export 'src/comment.dart';
+export 'src/inbox.dart';
 export 'src/event.dart';
 export 'src/event_recurrence.dart';
 export 'src/repeat_rule.dart';

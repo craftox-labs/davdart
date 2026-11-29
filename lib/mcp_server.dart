@@ -665,6 +665,238 @@ McpServer buildMcpServer({
     );
   }
 
+  if (read || write) {
+    final actorS = JsonSchema.string(
+      description: 'Name of who is acting (a person or agent label such as '
+          'tm, claude, cod); default is the server\'s default writer, else '
+          'tm. Self-declared: not authentication.',
+    );
+    final externalS = JsonSchema.boolean(
+      description: 'The target is an item of another collection (for '
+          'example an event): pass its uid and it is used as given',
+    );
+    String actor(_A a) =>
+        cleanName(a.string('actor')) ?? cleanName(defaultWriter) ?? 'tm';
+
+    Future<Map<String, Object?>> targetBrief(
+        ItemService svc, String? uid) async {
+      if (uid == null) return {};
+      try {
+        final t = await svc.get(uid);
+        return {
+          'target': {
+            'uid': t.uid,
+            'kind': t.kind.name,
+            'title': t.title,
+            if (t.status != null) 'status': t.status,
+          },
+        };
+      } on ItemServiceException {
+        return {
+          'target': {'uid': uid},
+        };
+      }
+    }
+
+    final cActions = [
+      if (read) 'list',
+      if (write) ...['add', 'edit', 'delete'],
+    ];
+    tool(
+      'comment',
+      'Comments on an item (note, task or event), for leaving notes for '
+          'people and agents. action: ${cActions.join(', ')}. list needs '
+          'target (uid, href or exact title) and returns the target with its '
+          'thread, oldest first. add needs target and text; every @name in '
+          'the text, and every name in mentions, gets an inbox item (never '
+          'the author). edit and delete need id (the comment uid) and only '
+          'work on the actor\'s own comments. Replies carry the target and '
+          'the thread.$_collNote',
+      {
+        'collection': collS,
+        'action': JsonSchema.string(
+          enumValues: ['list', 'add', 'edit', 'delete'],
+        ),
+        'target': JsonSchema.string(
+          description: 'list, add: uid, href or exact title of the item',
+        ),
+        'id': JsonSchema.string(description: 'edit, delete: comment uid'),
+        'text': JsonSchema.string(description: 'add, edit: comment body'),
+        'mentions': JsonSchema.array(
+          items: JsonSchema.string(),
+          description: 'Extra recipients to notify (names without @)',
+        ),
+        'author_kind': JsonSchema.string(
+          enumValues: authorKinds,
+          description: 'add: human or agent (default agent)',
+        ),
+        'actor': actorS,
+        'external': externalS,
+        'writer': writerS,
+        'dry_run': dryS,
+      },
+      ['action'],
+      !write,
+      (a) async {
+        final act = a.req('action');
+        if (!cActions.contains(act)) {
+          throw ItemServiceException(
+            'action "$act" is not available (${cActions.join(', ')})',
+          );
+        }
+        final svc = await svcFor(a);
+        final ext = a.boolean('external') ?? false;
+        if (act == 'list') {
+          return (await svc.getThread(a.req('target'), external: ext)).toJson();
+        }
+        final dry = a.boolean('dry_run') ?? false;
+        return logged('comment.$act', a, svc, (w) async {
+          final CommentResult r;
+          switch (act) {
+            case 'add':
+              r = await svc.addComment(
+                a.req('target'),
+                a.req('text'),
+                author: actor(a),
+                authorKind: a.string('author_kind') ?? 'agent',
+                mentions: a.strings('mentions'),
+                external: ext,
+                dryRun: dry,
+              );
+            case 'edit':
+              r = await svc.editComment(
+                a.req('id'),
+                body: a.req('text'),
+                mentions: a.strings('mentions'),
+                actor: actor(a),
+                dryRun: dry,
+              );
+            default:
+              r = await svc.deleteComment(
+                a.req('id'),
+                actor: actor(a),
+                dryRun: dry,
+              );
+          }
+          final uid = r.comment.targetUid;
+          return {
+            ...r.toJson(),
+            ...await targetBrief(svc, uid),
+            if (!dry)
+              'thread': [
+                for (final c in await svc.listComments(uid, external: true))
+                  c.toJson(),
+              ],
+          };
+        });
+      },
+      destructive: write,
+    );
+
+    final iActions = [
+      if (read) 'list',
+      if (write) ...['add', 'close', 'open'],
+    ];
+    tool(
+      'inbox',
+      'The inbox: items addressed to a person or agent that stay open until '
+          'closed by hand. action: ${iActions.join(', ')}. list: open items '
+          'for recipient (default the actor; "all" for everyone), newest '
+          'first, each with its target; include_closed adds closed ones; '
+          'context adds the target\'s comment thread. add: title (and body, '
+          'to, target) leaves an item; it is for the actor (captured) unless '
+          'to names someone else (notify). close and open need id (the inbox '
+          'item uid). Closed items are purged after 30 days.$_collNote',
+      {
+        'collection': collS,
+        'action': JsonSchema.string(
+          enumValues: ['list', 'add', 'close', 'open'],
+        ),
+        'recipient': JsonSchema.string(description: 'list: whose items'),
+        'include_closed': JsonSchema.boolean(),
+        'context': JsonSchema.boolean(
+          description: 'list: include each target\'s comment thread',
+        ),
+        'title': JsonSchema.string(description: 'add'),
+        'body': JsonSchema.string(description: 'add'),
+        'to': JsonSchema.string(description: 'add: recipient name'),
+        'target': JsonSchema.string(
+          description: 'add: item the entry points at (uid, href or title)',
+        ),
+        'id': JsonSchema.string(description: 'close, open: inbox item uid'),
+        'actor': actorS,
+        'external': externalS,
+        'writer': writerS,
+        'dry_run': dryS,
+      },
+      ['action'],
+      !write,
+      (a) async {
+        final act = a.req('action');
+        if (!iActions.contains(act)) {
+          throw ItemServiceException(
+            'action "$act" is not available (${iActions.join(', ')})',
+          );
+        }
+        final svc = await svcFor(a);
+        Future<Map<String, Object?>> withTarget(InboxItem i) async => {
+              ...i.toJson(),
+              ...await targetBrief(svc, i.targetUid),
+            };
+        if (act == 'list') {
+          final who = a.string('recipient') ?? actor(a);
+          final items = await svc.listInbox(
+            recipient: who.toLowerCase() == 'all' ? null : who,
+            includeClosed: a.boolean('include_closed') ?? false,
+          );
+          final ctx = a.boolean('context') ?? false;
+          return {
+            'count': items.length,
+            'items': [
+              for (final i in items)
+                {
+                  ...await withTarget(i),
+                  if (ctx && i.targetUid != null)
+                    'thread': [
+                      for (final c in await svc.listComments(
+                        i.targetUid!,
+                        external: true,
+                      ))
+                        c.toJson(),
+                    ],
+                },
+            ],
+          };
+        }
+        final dry = a.boolean('dry_run') ?? false;
+        return logged('inbox.$act', a, svc, (w) async {
+          final InboxChange c;
+          switch (act) {
+            case 'add':
+              c = await svc.addInboxItem(
+                a.req('title'),
+                body: a.string('body') ?? '',
+                recipient: a.string('to'),
+                from: actor(a),
+                target: a.string('target'),
+                external: a.boolean('external') ?? false,
+                dryRun: dry,
+              );
+            case 'close':
+              c = await svc.closeInbox(a.req('id'), dryRun: dry);
+            default:
+              c = await svc.reopenInbox(a.req('id'), dryRun: dry);
+          }
+          return {
+            'action': c.action,
+            'dryRun': c.dryRun,
+            'item': await withTarget(c.item),
+          };
+        });
+      },
+    );
+  }
+
   if (read || admin) {
     final svc = collections;
     final actions = [

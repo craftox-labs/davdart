@@ -171,6 +171,44 @@ void main() {
       },
     );
 
+    test('comment and inbox notes are hidden from every listing', () async {
+      final src = MemSource([
+        ...sample,
+        buildCommentNote(
+          uid: 'c1',
+          targetUid: 'b',
+          asParent: true,
+          author: 'tm',
+          authorKind: 'human',
+          body: 'planning body text',
+          mentions: const [],
+          now: DateTime.utc(2026, 11, 29),
+        ),
+        buildInboxNote(
+          uid: 'i1',
+          title: 'planning inbox',
+          body: 'planning body',
+          recipient: 'tm',
+          from: 'claude',
+          reason: InboxReason.notify,
+          now: DateTime.utc(2026, 11, 29),
+        ),
+      ]);
+      final a = AppState(src);
+      await a.load();
+      expect(a.notes.any(isThreadNote), isFalse);
+      expect(a.notes, hasLength(sample.length));
+      expect(a.tree.find('c1'), isNull);
+      expect(a.tree.find('i1'), isNull);
+      expect(a.tree.find('b')!.children, isEmpty);
+      expect(a.filtered.any(isThreadNote), isFalse);
+      expect(a.columns().expand((c) => c.$2).any(isThreadNote), isFalse);
+      expect(a.tags, isNot(contains(commentTag)));
+      expect(a.tags, isNot(contains(inboxTag)));
+      a.setQuery('planning');
+      expect(a.filtered.any(isThreadNote), isFalse);
+    });
+
     test('saved views are notes: hidden, round trip, apply, update', () async {
       final src = MemSource(sample);
       final a = AppState(src);

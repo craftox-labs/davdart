@@ -1052,7 +1052,7 @@ class AppState extends ChangeNotifier {
         }
       }
       for (final n in list) {
-        if (isViewNote(n)) continue;
+        if (isViewNote(n) || isThreadNote(n)) continue;
         if (sp.id == cur && scoped != null && !scoped.contains(n.uid)) {
           continue;
         }
@@ -1284,11 +1284,11 @@ class AppState extends ChangeNotifier {
   NoteTree tree = NoteTree.build(const []);
 
   void _setNotes(List<Note> loaded) {
-    // Saved views are notes too, but they are not content: keep them out of
-    // the tree, lists and search.
+    // Saved views, comments and inbox items are notes too, but they are not
+    // content: keep them out of the tree, lists and search.
     notes = [
       for (final n in loaded)
-        if (!isViewNote(n)) n,
+        if (!isViewNote(n) && !isThreadNote(n)) n,
     ];
     _viewNotes
       ..clear()

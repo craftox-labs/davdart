@@ -5,6 +5,9 @@ import 'caldav.dart';
 import 'collection_backup_stub.dart'
     if (dart.library.io) 'collection_backup_io.dart';
 import 'collection_service.dart' show BackupWriter;
+import 'comment.dart';
+import 'extra_lines.dart';
+import 'inbox.dart';
 import 'event.dart';
 import 'ical.dart' show serializeEvent, serializeNote, serializeTask;
 import 'merge.dart';
@@ -700,9 +703,22 @@ class ItemService {
       out.addAll((await client.listEvents()).map(_Ref.new));
     }
     return out
-        .where((r) => !(r.raw is Note && isViewNote(r.raw as Note)))
+        .where(
+          (r) => !(r.raw is Note &&
+              (isViewNote(r.raw as Note) || isThreadNote(r.raw as Note))),
+        )
         .toList();
   }
+
+  /// Comment and inbox notes (hidden by [_load]).
+  Future<List<Note>> _loadThread() async => [
+        for (final n in await client.listNotes())
+          if (isThreadNote(n)) n,
+      ];
+
+  static bool _pointsAt(Note n, String uid) =>
+      n.parentUid == uid ||
+      extraValue(n.extraLines, commentTargetProperty) == uid;
 
   /// Saved-view notes (hidden by [_load]).
   Future<List<_Ref>> _loadViews() async => [
@@ -1446,15 +1462,413 @@ class ItemService {
       'delete ${ref.kind.name} "${ref.title}"',
       for (final k in kids) 'move "${k.title}" to ${ref.parentUid ?? 'top'}',
     ];
+    final thread = await _loadThread();
+    final comments = [
+      for (final n in thread)
+        if (isCommentNote(n) && _pointsAt(n, ref.uid)) n,
+    ];
+    final openInbox = [
+      for (final n in thread)
+        if (isInboxNote(n) &&
+            n.status?.toUpperCase() != 'FINAL' &&
+            extraValue(n.extraLines, commentTargetProperty) == ref.uid)
+          n,
+    ];
+    if (comments.isNotEmpty) {
+      changes.add('delete ${comments.length} comment(s)');
+    }
+    if (openInbox.isNotEmpty) {
+      changes.add('close ${openInbox.length} inbox item(s)');
+    }
     if (!dryRun) {
       for (final k in kids) {
         final edit = k.clone()..parentUid = ref.parentUid;
         edit.stampWriter(writer);
         await edit.put(client, k);
       }
+      // Comments and inbox items first: if the target delete then fails, a
+      // retry still finds the target.
+      for (final c in comments) {
+        await client.deleteNote(c);
+      }
+      for (final n in openInbox) {
+        await _setClosed(n, true);
+      }
       await ref.delete(client);
     }
     return ItemChange('delete', dryRun, changes, ref.toData());
+  }
+
+  // ---- comments and inbox ----
+
+  /// The target of a comment or inbox item: an item of this collection found
+  /// like any other id, or, with [external], a bare uid of an item that lives
+  /// elsewhere (an event in another collection).
+  Future<({String uid, String title, bool local, bool asParent})> _target(
+    String id,
+    bool external,
+  ) async {
+    try {
+      final r = _find(await _load(), id);
+      return (
+        uid: r.uid,
+        title: r.title,
+        local: true,
+        asParent: r.kind != ItemKind.event,
+      );
+    } on ItemServiceException catch (x) {
+      if (!external || !x.message.startsWith('no item matches')) rethrow;
+      return (uid: id, title: id, local: false, asParent: false);
+    }
+  }
+
+  Future<Note> _findThread(
+    String id,
+    bool Function(Note) isKind,
+    String what,
+  ) async {
+    final hits = [
+      for (final n in await _loadThread())
+        if (isKind(n) && (n.uid == id || n.href == id)) n,
+    ];
+    if (hits.isEmpty) throw ItemServiceException('no $what matches "$id"');
+    return hits.first;
+  }
+
+  /// Writes a comment or inbox note with the service clock as its change
+  /// time (the client would stamp the wall clock), merging once on a lost
+  /// race like [_Ref.put].
+  Future<Note> _putThread(Note edit, Note base) async {
+    try {
+      return await client.putNote(edit, touch: false);
+    } on ConflictException {
+      final remote = await client.getNote(edit.href!);
+      final m = mergeNotes(base, edit, remote).note
+        ..lastModified = edit.lastModified;
+      return client.putNote(m, touch: false);
+    }
+  }
+
+  Future<Note> _setClosed(Note base, bool closed) {
+    final edit = base.copyWith(
+      status: closed ? 'FINAL' : 'DRAFT',
+      lastModified: _now(),
+    );
+    return _putThread(edit, base);
+  }
+
+  /// Comments on [target] (uid, href or title of an item here; with
+  /// [external] any uid), oldest first.
+  Future<List<Comment>> listComments(
+    String target, {
+    bool external = false,
+  }) async {
+    final t = await _target(target, external);
+    return [
+      for (final n in await _loadThread())
+        if (isCommentNote(n) && _pointsAt(n, t.uid)) Comment.fromNote(n),
+    ]..sort(_byCreated);
+  }
+
+  static int _byCreated(Comment a, Comment b) {
+    final c = (a.created ?? DateTime.utc(1970))
+        .compareTo(b.created ?? DateTime.utc(1970));
+    return c != 0 ? c : a.uid.compareTo(b.uid);
+  }
+
+  /// The target and its comments, for a front-end that shows both. The item
+  /// is null for an [external] target.
+  Future<CommentThread> getThread(
+    String target, {
+    bool external = false,
+  }) async {
+    final t = await _target(target, external);
+    final item = t.local ? await get(t.uid) : null;
+    return CommentThread(item, await listComments(t.uid, external: true));
+  }
+
+  /// Adds a comment by [author] on [target]. Every recipient in [mentions]
+  /// and every `@name` in [body] other than the author gets one inbox item
+  /// (reason mention) pointing at the target and the comment.
+  Future<CommentResult> addComment(
+    String target,
+    String body, {
+    String? author,
+    String authorKind = 'human',
+    List<String> mentions = const [],
+    bool external = false,
+    bool dryRun = false,
+  }) async {
+    if (body.trim().isEmpty) throw ItemServiceException('comment is empty');
+    if (!authorKinds.contains(authorKind)) {
+      throw ItemServiceException(
+        'author kind must be ${authorKinds.join(' or ')}',
+      );
+    }
+    final who = cleanName(author) ?? 'tm';
+    final t = await _target(target, external);
+    final now = _now();
+    final to = _recipients([...mentions, ...mentionsIn(body)], who);
+    final note = buildCommentNote(
+      uid: _newUid(),
+      targetUid: t.uid,
+      asParent: t.asParent,
+      author: who,
+      authorKind: authorKind,
+      body: body,
+      mentions: to,
+      now: now,
+    );
+    final saved = dryRun ? note : await client.putNote(note, touch: false);
+    final notified = await _notify(
+      to,
+      who,
+      t.title,
+      t.uid,
+      saved.uid,
+      body,
+      dryRun,
+    );
+    return CommentResult(
+      'add',
+      dryRun,
+      Comment.fromNote(saved),
+      notified,
+    );
+  }
+
+  static List<String> _recipients(Iterable<String> names, String author) => [
+        for (final n in {...names.map(cleanName).nonNulls})
+          if (n != author) n,
+      ];
+
+  Future<List<InboxItem>> _notify(
+    List<String> recipients,
+    String author,
+    String targetTitle,
+    String targetUid,
+    String commentUid,
+    String body,
+    bool dryRun,
+  ) async {
+    final out = <InboxItem>[];
+    for (final r in recipients) {
+      final n = buildInboxNote(
+        uid: _newUid(),
+        title: '@$author mentioned you on "$targetTitle"',
+        body: body,
+        recipient: r,
+        from: author,
+        reason: InboxReason.mention,
+        targetUid: targetUid,
+        commentUid: commentUid,
+        now: _now(),
+      );
+      out.add(
+        InboxItem.fromNote(dryRun ? n : await client.putNote(n, touch: false)),
+      );
+    }
+    return out;
+  }
+
+  void _ownOnly(String? actor, Comment c, String verb) {
+    final a = cleanName(actor);
+    if (a != null && a != c.author) {
+      throw ItemServiceException(
+        'only the author (${c.author}) can $verb this comment; '
+        'you are $a',
+      );
+    }
+  }
+
+  /// Changes a comment's body and adds [mentions]. With [actor] only the
+  /// author may do it. A recipient not mentioned before (by the stored list
+  /// or an earlier edit) gets an inbox item; earlier mentions are kept.
+  Future<CommentResult> editComment(
+    String id, {
+    String? body,
+    List<String> mentions = const [],
+    String? actor,
+    bool dryRun = false,
+  }) async {
+    final base = await _findThread(id, isCommentNote, 'comment');
+    final old = Comment.fromNote(base);
+    _ownOnly(actor, old, 'edit');
+    final text = body ?? old.body;
+    if (text.trim().isEmpty) throw ItemServiceException('comment is empty');
+    final all = _recipients(
+      [...old.mentions, ...mentions, ...mentionsIn(text)],
+      old.author,
+    );
+    final fresh = [
+      for (final m in all)
+        if (!old.mentions.contains(m)) m,
+    ];
+    final edit = base.copyWith(description: text, lastModified: _now());
+    setExtraValues(edit.extraLines, commentMentionProperty, all);
+    final changed = text != old.body || fresh.isNotEmpty;
+    final saved = dryRun || !changed ? edit : await _putThread(edit, base);
+    final titleOf = {
+      for (final r in await _load()) r.uid: r.title,
+    };
+    final notified = changed
+        ? await _notify(
+            fresh,
+            old.author,
+            titleOf[old.targetUid] ?? old.targetUid,
+            old.targetUid,
+            old.uid,
+            text,
+            dryRun,
+          )
+        : <InboxItem>[];
+    return CommentResult(
+      'edit',
+      dryRun,
+      Comment.fromNote(changed ? saved : base),
+      notified,
+    );
+  }
+
+  /// Deletes a comment (with [actor], only its author may). Inbox items that
+  /// point at the comment are closed.
+  Future<CommentResult> deleteComment(
+    String id, {
+    String? actor,
+    bool dryRun = false,
+  }) async {
+    final base = await _findThread(id, isCommentNote, 'comment');
+    final c = Comment.fromNote(base);
+    _ownOnly(actor, c, 'delete');
+    if (!dryRun) {
+      for (final n in await _loadThread()) {
+        if (isInboxNote(n) &&
+            n.status?.toUpperCase() != 'FINAL' &&
+            extraValue(n.extraLines, inboxCommentProperty) == base.uid) {
+          await _setClosed(n, true);
+        }
+      }
+      await client.deleteNote(base);
+    }
+    return CommentResult('delete', dryRun, c, const []);
+  }
+
+  /// Adds an inbox item for [recipient], from [from]. [reason] defaults to
+  /// captured when the item is for its creator, else notify. [target] is an
+  /// item the entry points at (uid, href or title; with [external] any uid).
+  /// Also purges closed items past [inboxKeepDays].
+  Future<InboxChange> addInboxItem(
+    String title, {
+    String body = '',
+    String? recipient,
+    String? from,
+    InboxReason? reason,
+    String? target,
+    String? commentUid,
+    bool external = false,
+    bool dryRun = false,
+  }) async {
+    if (title.trim().isEmpty) throw ItemServiceException('title is empty');
+    final f = cleanName(from) ?? 'tm';
+    final r = cleanName(recipient) ?? f;
+    final t = target == null ? null : await _target(target, external);
+    final n = buildInboxNote(
+      uid: _newUid(),
+      title: title.trim(),
+      body: body,
+      recipient: r,
+      from: f,
+      reason: reason ?? (r == f ? InboxReason.captured : InboxReason.notify),
+      targetUid: t?.uid,
+      commentUid: commentUid,
+      now: _now(),
+    );
+    if (dryRun) return InboxChange('add', true, InboxItem.fromNote(n));
+    final saved = await client.putNote(n, touch: false);
+    await _purgeQuietly();
+    return InboxChange('add', false, InboxItem.fromNote(saved));
+  }
+
+  /// Inbox items, newest first. [recipient] limits to one person (case
+  /// ignored); closed items are left out unless [includeClosed]; [reason]
+  /// limits to one reason.
+  Future<List<InboxItem>> listInbox({
+    String? recipient,
+    bool includeClosed = false,
+    InboxReason? reason,
+  }) async {
+    final who = cleanName(recipient);
+    return [
+      for (final n in await _loadThread())
+        if (isInboxNote(n)) InboxItem.fromNote(n),
+    ]
+        .where(
+          (i) =>
+              (who == null || i.recipient == who) &&
+              (includeClosed || !i.closed) &&
+              (reason == null || i.reason == reason),
+        )
+        .toList()
+      ..sort((a, b) {
+        final c = (b.created ?? DateTime.utc(1970))
+            .compareTo(a.created ?? DateTime.utc(1970));
+        return c != 0 ? c : b.uid.compareTo(a.uid);
+      });
+  }
+
+  /// Closes an inbox item (it stays for [inboxKeepDays] days, then is purged).
+  Future<InboxChange> closeInbox(String id, {bool dryRun = false}) =>
+      _setInbox(id, true, dryRun);
+
+  /// Reopens a closed inbox item.
+  Future<InboxChange> reopenInbox(String id, {bool dryRun = false}) =>
+      _setInbox(id, false, dryRun);
+
+  Future<InboxChange> _setInbox(String id, bool closed, bool dryRun) async {
+    final base = await _findThread(id, isInboxNote, 'inbox item');
+    final was = InboxItem.fromNote(base);
+    final action = closed ? 'close' : 'open';
+    if (was.closed == closed) return InboxChange(action, dryRun, was);
+    if (dryRun) {
+      return InboxChange(
+        action,
+        true,
+        InboxItem.fromNote(
+          base.copyWith(status: closed ? 'FINAL' : 'DRAFT'),
+        ),
+      );
+    }
+    final saved = await _setClosed(base, closed);
+    if (closed) await _purgeQuietly();
+    return InboxChange(action, false, InboxItem.fromNote(saved));
+  }
+
+  /// Deletes closed inbox items closed more than [olderThan] ago (default
+  /// [inboxKeepDays] days). Items with no known close time are kept. Returns
+  /// the purged items.
+  Future<List<InboxItem>> purgeInbox({
+    Duration olderThan = const Duration(days: inboxKeepDays),
+    bool dryRun = false,
+  }) async {
+    final cutoff = _now().subtract(olderThan);
+    final out = <InboxItem>[];
+    for (final n in await _loadThread()) {
+      if (!isInboxNote(n)) continue;
+      final i = InboxItem.fromNote(n);
+      final at = i.modified ?? i.created;
+      if (!i.closed || at == null || !at.isBefore(cutoff)) continue;
+      if (!dryRun) await client.deleteNote(n);
+      out.add(i);
+    }
+    return out;
+  }
+
+  Future<void> _purgeQuietly() async {
+    try {
+      await purgeInbox();
+    } catch (_) {
+      // housekeeping must never fail the write that triggered it
+    }
   }
 
   /// Moves an item, and with [subtree] (default) everything below it, into
@@ -1721,6 +2135,47 @@ class ItemService {
     }
     return MoveResult(false, plan, entries, dir, true, views.length);
   }
+}
+
+/// A comment target and its comments, oldest first. [item] is null for a
+/// target that lives in another collection.
+class CommentThread {
+  const CommentThread(this.item, this.comments);
+  final ItemData? item;
+  final List<Comment> comments;
+  Map<String, Object?> toJson() => {
+        'target': item?.toJson(),
+        'comments': [for (final c in comments) c.toJson()],
+      };
+}
+
+/// Outcome of a comment write: the comment and the inbox items it created.
+/// With [dryRun] nothing was written.
+class CommentResult {
+  const CommentResult(this.action, this.dryRun, this.comment, this.notified);
+  final String action;
+  final bool dryRun;
+  final Comment comment;
+  final List<InboxItem> notified;
+  Map<String, Object?> toJson() => {
+        'action': action,
+        'dryRun': dryRun,
+        'comment': comment.toJson(),
+        'notified': [for (final i in notified) i.toJson()],
+      };
+}
+
+/// Outcome of an inbox write.
+class InboxChange {
+  const InboxChange(this.action, this.dryRun, this.item);
+  final String action;
+  final bool dryRun;
+  final InboxItem item;
+  Map<String, Object?> toJson() => {
+        'action': action,
+        'dryRun': dryRun,
+        'item': item.toJson(),
+      };
 }
 
 /// One item of a cross-collection move: kind, old and new uid, title and the

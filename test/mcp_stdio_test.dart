@@ -63,7 +63,8 @@ void main() {
   test('default is read only; read tools work over stdio', () async {
     final c = await spawn([]);
     final names = (await c.listTools()).tools.map((t) => t.name).toSet();
-    expect(names, {'overview', 'list', 'get', 'collections'});
+    expect(
+        names, {'overview', 'list', 'get', 'collections', 'comment', 'inbox'});
     expect((await call(c, 'overview', {}))['total'], 0);
     final cols = await call(c, 'collections', {'action': 'list'});
     expect(cols['collections'].single['name'], 'Work');
@@ -119,11 +120,14 @@ void main() {
         ['--http', '0'],
         ['--http', '0', '--token-env', 'NOPE_UNSET'],
       ]) {
-        final r = await Process.run(Platform.resolvedExecutable, [
-          'run',
-          'bin/davdart_mcp.dart',
-          ...args,
-        ], environment: env);
+        final r = await Process.run(
+            Platform.resolvedExecutable,
+            [
+              'run',
+              'bin/davdart_mcp.dart',
+              ...args,
+            ],
+            environment: env);
         expect(r.exitCode, 2);
         expect(r.stderr, contains('token'));
         expect('${r.stderr}${r.stdout}', isNot(contains('p-secret')));

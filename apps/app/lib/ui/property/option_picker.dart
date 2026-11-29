@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../chips.dart';
+import '../option_keys.dart';
 import '../surface.dart';
 import '../theme.dart';
 
@@ -37,8 +38,12 @@ class PickerRow extends StatefulWidget {
     this.enabled = true,
     this.hint,
     this.depth = 0,
+    this.cursor = false,
     this.onPress,
   });
+
+  /// The keyboard cursor is on this row (see [OptionKeys]).
+  final bool cursor;
   final String label;
   final IconData? icon;
   final String? dot;
@@ -58,6 +63,22 @@ class _PickerRowState extends State<PickerRow> {
   var _hover = false;
 
   @override
+  void didUpdateWidget(PickerRow old) {
+    super.didUpdateWidget(old);
+    // The keyboard cursor arrived: keep it in view in a scrolling list.
+    if (widget.cursor && !old.cursor) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Scrollable.maybeOf(context)?.position.ensureVisible(
+            context.findRenderObject()!,
+            duration: Duration.zero,
+          );
+        }
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final on = widget.enabled && widget.onPress != null;
@@ -66,54 +87,57 @@ class _PickerRowState extends State<PickerRow> {
       onExit: (_) => setState(() => _hover = false),
       child: FTappable(
         onPress: on ? widget.onPress : null,
-        child: Surface(
-          hovered: on && _hover,
-          child: SizedBox(
-            height: t.property.pickerRowHeight,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: t.property.pickerRowPadding,
-              ),
-              child: Row(
-                children: [
-                  SizedBox(width: widget.depth * t.property.pickerIndent),
-                  if (widget.dot != null)
-                    StatusDot(widget.dot)
-                  else if (widget.icon != null)
-                    Icon(
-                      widget.icon,
-                      size: t.property.pickerIcon,
-                      color: widget.enabled ? t.muted : t.faint,
-                    ),
-                  SizedBox(width: t.property.pickerRowGap),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.type.bodyStyle.copyWith(
-                        color: widget.enabled ? null : t.faint,
+        child: KeyCursor(
+          on: widget.cursor,
+          child: Surface(
+            hovered: on && _hover,
+            child: SizedBox(
+              height: t.property.pickerRowHeight,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: t.property.pickerRowPadding,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(width: widget.depth * t.property.pickerIndent),
+                    if (widget.dot != null)
+                      StatusDot(widget.dot)
+                    else if (widget.icon != null)
+                      Icon(
+                        widget.icon,
+                        size: t.property.pickerIcon,
+                        color: widget.enabled ? t.muted : t.faint,
+                      ),
+                    SizedBox(width: t.property.pickerRowGap),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.bodyStyle.copyWith(
+                          color: widget.enabled ? null : t.faint,
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.hint != null) ...[
-                    SizedBox(width: t.property.pickerHintGap),
-                    Text(
-                      widget.hint!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.type.captionStyle.copyWith(color: t.muted),
-                    ),
+                    if (widget.hint != null) ...[
+                      SizedBox(width: t.property.pickerHintGap),
+                      Text(
+                        widget.hint!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      ),
+                    ],
+                    if (widget.selected) ...[
+                      SizedBox(width: t.property.pickerHintGap),
+                      Icon(
+                        FLucideIcons.check,
+                        size: t.property.pickerIcon,
+                        color: t.accent,
+                      ),
+                    ],
                   ],
-                  if (widget.selected) ...[
-                    SizedBox(width: t.property.pickerHintGap),
-                    Icon(
-                      FLucideIcons.check,
-                      size: t.property.pickerIcon,
-                      color: t.accent,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -146,31 +170,43 @@ class OptionPicker<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return Padding(
-      padding: EdgeInsets.all(t.property.pickerPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final o in options)
-            PickerRow(
-              key: Key('property-option-$id-${o.value}'),
-              label: o.label,
-              icon: o.icon,
-              dot: o.dot,
-              hint: o.hint,
-              enabled: o.enabled,
-              selected: o.value == value,
-              onPress: o.enabled ? () => onPick(o.value) : null,
-            ),
-          if (clearable)
-            PickerRow(
-              key: Key('property-option-$id-clear'),
-              label: clearLabel,
-              icon: FLucideIcons.x,
-              selected: value == null,
-              onPress: () => onPick(null),
-            ),
-        ],
+    // The options, then the Clear row: the keyboard cursor runs over them.
+    final current = value == null
+        ? (clearable ? options.length : -1)
+        : options.indexWhere((o) => o.value == value);
+    return OptionKeys(
+      count: options.length + (clearable ? 1 : 0),
+      initial: current,
+      enabled: (i) => i >= options.length || options[i].enabled,
+      onSelect: (i) => onPick(i < options.length ? options[i].value : null),
+      builder: (context, cursor) => Padding(
+        padding: EdgeInsets.all(t.property.pickerPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, o) in options.indexed)
+              PickerRow(
+                key: Key('property-option-$id-${o.value}'),
+                label: o.label,
+                icon: o.icon,
+                dot: o.dot,
+                hint: o.hint,
+                enabled: o.enabled,
+                selected: o.value == value,
+                cursor: i == cursor,
+                onPress: o.enabled ? () => onPick(o.value) : null,
+              ),
+            if (clearable)
+              PickerRow(
+                key: Key('property-option-$id-clear'),
+                label: clearLabel,
+                icon: FLucideIcons.x,
+                selected: value == null,
+                cursor: cursor == options.length,
+                onPress: () => onPick(null),
+              ),
+          ],
+        ),
       ),
     );
   }

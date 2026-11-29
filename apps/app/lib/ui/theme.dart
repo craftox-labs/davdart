@@ -21,6 +21,14 @@ Tokens tokensOf(BuildContext context) =>
         ? Tokens.dark
         : Tokens.light);
 
+/// The keyboard cursor's look: an accent outline and tint over a row (shared
+/// by key-list rows and the option pickers).
+BoxDecoration keyCursorDecoration(Tokens t, {double? radius}) => BoxDecoration(
+  color: t.accentTint,
+  border: Border.all(color: t.accent, width: t.borders.hairline),
+  borderRadius: BorderRadius.circular(radius ?? t.radii.small),
+);
+
 /// True below [Tokens.wideBreakpoint]: the narrow (drawer, phone) layout,
 /// where controls get touch-sized hit targets. Desktop is unaffected.
 bool narrowLayout(BuildContext context) =>

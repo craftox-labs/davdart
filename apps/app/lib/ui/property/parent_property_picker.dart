@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../../state/app_state.dart';
 import '../../state/parent_targets.dart';
+import '../option_keys.dart';
 import '../parts.dart';
 import '../theme.dart';
 import 'option_picker.dart';
@@ -80,68 +81,100 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
             ? null
             : state.tree.find(p.parentUid!)?.note.summary,
     };
-    return Padding(
-      padding: EdgeInsets.all(t.property.formPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.property.searchGap,
-        children: [
-          field(
-            key: Key('property-parent-${widget.id}-search'),
-            controller: _search,
-            hint: 'Search notes, folders and tasks…',
-            prefixIcon: FLucideIcons.search,
-            onChange: (v) => setState(() => _query = v),
+    // One entry per row, in order: the keyboard cursor runs over them.
+    final rows =
+        <
+          ({
+            String key,
+            String label,
+            String? hint,
+            IconData icon,
+            int depth,
+            bool selected,
+            String? uid,
+          })
+        >[
+          (
+            key: 'top',
+            label: 'Personal (top level)',
+            hint: null,
+            icon: FLucideIcons.circleUser,
+            depth: 0,
+            selected: parentUid == null,
+            uid: null,
           ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: t.property.pickerListMaxHeight,
+          for (final p in projects)
+            (
+              key: p.uid,
+              label: p.summary,
+              hint: folderOf[p.uid],
+              icon: FLucideIcons.folderKanban,
+              depth: 0,
+              selected: parentUid == p.uid,
+              uid: p.uid,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  PickerRow(
-                    key: Key('property-parent-${widget.id}-top'),
-                    label: 'Personal (top level)',
-                    icon: FLucideIcons.circleUser,
-                    selected: parentUid == null,
-                    onPress: () => widget.onPick(null),
-                  ),
-                  for (final p in projects)
-                    PickerRow(
-                      key: Key('property-parent-${widget.id}-${p.uid}'),
-                      label: p.summary,
-                      hint: folderOf[p.uid],
-                      icon: FLucideIcons.folderKanban,
-                      selected: parentUid == p.uid,
-                      onPress: () => widget.onPick(p.uid),
-                    ),
-                  for (final o in others)
-                    PickerRow(
-                      key: Key('property-parent-${widget.id}-${o.uid}'),
-                      label: o.label,
-                      hint: switch (o.kind) {
-                        ParentKind.folder => 'folder',
-                        ParentKind.task => 'task',
-                        ParentKind.note || ParentKind.top => null,
-                      },
-                      icon: switch (o.kind) {
-                        ParentKind.folder => FLucideIcons.folder,
-                        ParentKind.task => FLucideIcons.circleCheck,
-                        ParentKind.note ||
-                        ParentKind.top => FLucideIcons.fileText,
-                      },
-                      depth: o.depth,
-                      selected: o.uid == parentUid,
-                      onPress: () => widget.onPick(o.uid),
-                    ),
-                ],
+          for (final o in others)
+            (
+              key: o.uid!,
+              label: o.label,
+              hint: switch (o.kind) {
+                ParentKind.folder => 'folder',
+                ParentKind.task => 'task',
+                ParentKind.note || ParentKind.top => null,
+              },
+              icon: switch (o.kind) {
+                ParentKind.folder => FLucideIcons.folder,
+                ParentKind.task => FLucideIcons.circleCheck,
+                ParentKind.note || ParentKind.top => FLucideIcons.fileText,
+              },
+              depth: o.depth,
+              selected: o.uid == parentUid,
+              uid: o.uid,
+            ),
+        ];
+    return OptionKeys(
+      count: rows.length,
+      initial: rows.indexWhere((r) => r.selected),
+      onSelect: (i) => widget.onPick(rows[i].uid),
+      builder: (context, cursor) => Padding(
+        padding: EdgeInsets.all(t.property.formPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.property.searchGap,
+          children: [
+            field(
+              key: Key('property-parent-${widget.id}-search'),
+              controller: _search,
+              hint: 'Search notes, folders and tasks…',
+              prefixIcon: FLucideIcons.search,
+              onChange: (v) => setState(() => _query = v),
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: t.property.pickerListMaxHeight,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (i, r) in rows.indexed)
+                      PickerRow(
+                        key: Key('property-parent-${widget.id}-${r.key}'),
+                        label: r.label,
+                        hint: r.hint,
+                        icon: r.icon,
+                        depth: r.depth,
+                        selected: r.selected,
+                        cursor: i == cursor,
+                        onPress: () => widget.onPick(r.uid),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

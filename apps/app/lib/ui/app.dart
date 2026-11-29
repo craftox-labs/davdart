@@ -24,6 +24,7 @@ import '../state/key_nav.dart';
 import 'list_view.dart';
 import '../state/tab_state.dart';
 import 'logo.dart';
+import 'option_keys.dart';
 import 'mobile_nav.dart';
 import 'page_header.dart';
 import 'parts.dart';
@@ -121,9 +122,17 @@ class DavdartApp extends StatelessWidget {
           ),
         );
         final custom = tokens;
-        return custom == null
+        final scoped = custom == null
             ? themed
             : TokensScope(tokens: custom, child: themed);
+        // Popups and sheets are routes of their own: they read the Vim-keys
+        // setting from here.
+        return ListenableBuilder(
+          listenable: state,
+          child: scoped,
+          builder: (context, child) =>
+              VimKeysScope(vim: state.vimKeys, child: child!),
+        );
       },
       home: PaletteShortcuts(
         state: state,

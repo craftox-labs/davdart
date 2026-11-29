@@ -343,12 +343,32 @@ class HomePage extends StatelessWidget {
     );
 
     state.nav.homeStacked = true;
+
+    /// Publishes the keyboard rows in the order the cards show: wide puts
+    /// Recent in the left column and Tasks, Calendar in the right.
+    void publishNav({required bool wide}) {
+      const columns = [
+        ['recent'],
+        ['tasks', 'calendar'],
+      ];
+      state.nav.homeColumns = wide ? columns : const [];
+      final order = [for (final c in columns) ...c];
+      final rows = wide
+          ? [
+              for (final b in order)
+                for (final r in navRows)
+                  if (r.block == b) r,
+            ]
+          : navRows;
+      state.nav.publish(KeyNav.homeList, rows);
+    }
+
     // Only the visible view publishes rows: the calendar grid has no keyboard
     // cursor of its own yet.
-    state.nav.publish(
-      KeyNav.homeList,
-      state.homeView == HomeView.calendar ? const [] : navRows,
-    );
+    if (state.homeView == HomeView.calendar) {
+      state.nav.homeColumns = const [];
+      state.nav.publish(KeyNav.homeList, const []);
+    }
 
     // Wide: the view switcher sits in the page header row (beside the page
     // actions), so this page starts straight with its content; the phone
@@ -385,6 +405,7 @@ class HomePage extends StatelessWidget {
                   ),
                   child: LayoutBuilder(
                     builder: (context, box) {
+                      publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
                       final inbox = PlaceholderCard(
                         name: 'inbox',
                         title: 'Inbox',

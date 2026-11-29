@@ -520,6 +520,7 @@ class _BoardTab extends StatelessWidget {
     builder: (context, _) {
       publishBoardNav(state);
       state.nav.homeStacked = false;
+      state.nav.homeColumns = const [];
       return HomeBoard(state: state);
     },
   );

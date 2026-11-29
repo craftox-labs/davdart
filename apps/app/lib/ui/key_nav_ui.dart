@@ -534,13 +534,7 @@ class _NavRowState extends State<NavRow> {
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: _on
-            ? BoxDecoration(
-                color: t.accentTint,
-                border: Border.all(color: t.accent, width: t.borders.hairline),
-                borderRadius: BorderRadius.circular(
-                  widget.radius ?? t.radii.small,
-                ),
-              )
+            ? keyCursorDecoration(t, radius: widget.radius)
             : const BoxDecoration(),
         child: widget.child,
       ),

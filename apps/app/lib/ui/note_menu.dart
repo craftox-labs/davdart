@@ -11,6 +11,7 @@ import 'move_space_dialog.dart';
 import 'parts.dart' show AppSheetSurface;
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
+import 'option_keys.dart';
 import 'property/property_defs.dart';
 import 'property/property_dialog.dart';
 import 'property/property_menu.dart';
@@ -316,6 +317,12 @@ class _ExclusiveContextMenuState extends State<ExclusiveContextMenu>
         child: menu,
       );
     }
+    // j and k (Vim keys on) move through the open popup like the arrows.
+    menu = FocusKeys(
+      scoped: true,
+      active: () => _controller.status.isForwardOrCompleted,
+      child: menu,
+    );
     return Listener(onPointerDown: _down, child: menu);
   }
 }

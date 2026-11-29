@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../chips.dart';
 import '../empty_state.dart';
+import '../option_keys.dart';
 import '../parts.dart';
 import '../theme.dart';
 
@@ -80,40 +81,47 @@ class _TagPropertyPickerState extends State<TagPropertyPicker> {
       for (final s in widget.suggestions)
         if (s.isNotEmpty) s,
     }.toList()..sort();
-    return Padding(
-      padding: EdgeInsets.all(t.property.formPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: t.property.formGap,
-        children: [
-          if (all.isEmpty)
-            const EmptyState('No labels yet')
-          else
-            Wrap(
-              spacing: t.property.chipGap,
-              runSpacing: t.property.chipGap,
-              children: [
-                for (final tag in all)
-                  FTappable(
-                    key: Key('property-tag-${widget.id}-$tag'),
-                    onPress: () => _commit(
-                      tags.contains(tag)
-                          ? [...tags.where((v) => v != tag)]
-                          : [...tags, tag],
+    void toggle(String tag) => _commit(
+      tags.contains(tag) ? [...tags.where((v) => v != tag)] : [...tags, tag],
+    );
+    return OptionKeys(
+      count: all.length,
+      initial: all.indexWhere(tags.contains),
+      onSelect: (i) => toggle(all[i]),
+      builder: (context, cursor) => Padding(
+        padding: EdgeInsets.all(t.property.formPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: t.property.formGap,
+          children: [
+            if (all.isEmpty)
+              const EmptyState('No labels yet')
+            else
+              Wrap(
+                spacing: t.property.chipGap,
+                runSpacing: t.property.chipGap,
+                children: [
+                  for (final (i, tag) in all.indexed)
+                    KeyCursor(
+                      on: i == cursor,
+                      child: FTappable(
+                        key: Key('property-tag-${widget.id}-$tag'),
+                        onPress: () => toggle(tag),
+                        child: TagChip(tag, selected: tags.contains(tag)),
+                      ),
                     ),
-                    child: TagChip(tag, selected: tags.contains(tag)),
-                  ),
-              ],
+                ],
+              ),
+            field(
+              key: Key('property-tag-${widget.id}-field'),
+              controller: _controller,
+              hint: 'Add a label…',
+              prefixIcon: FLucideIcons.plus,
+              onSubmit: _add,
             ),
-          field(
-            key: Key('property-tag-${widget.id}-field'),
-            controller: _controller,
-            hint: 'Add a label…',
-            prefixIcon: FLucideIcons.plus,
-            onSubmit: _add,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -28,9 +28,16 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   due ID DATE|none            (tasks)
   priority ID N|none          (tasks and notes; notes: high|medium|low or 1/5/9)
   rank ID top|bottom|before OTHER|after OTHER|none   (order inside the item's status column)
+  comment add TARGET TEXT|--stdin [--mention a,b] [--agent] [--external]
+  comment list TARGET [--external]      comment edit UID TEXT|--stdin [--mention a,b]
+  comment delete UID                    (edit and delete: only the author's own comments)
+  inbox add TITLE [--body TEXT|--stdin] [--to NAME] [--target ID] [--external]
+  inbox list [--for NAME|all] [--all]   (--all includes closed; default for: the actor)
+  inbox close UID | open UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
   collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
               | rename ID NAME | delete ID --confirm NAME [--non-empty] [--allow-unreadable] [--backup-dir DIR]
+actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or captures.
 options: --collection HREF|NAME (item commands: another collection under the home; default the configured one),
   --json (machine output), --dry-run (preview a write), --read-only (refuse item writes;
   also DAVDART_READ_ONLY=1), --allow-admin (needed for collections create, rename, delete)
@@ -67,6 +74,9 @@ const _boolFlags = {
   'non-empty',
   'allow-unreadable',
   'no-subtree',
+  'agent',
+  'external',
+  'all',
 };
 
 /// Parsed command line: positionals, value options (repeatable) and flags.
@@ -125,6 +135,9 @@ const _itemWrites = {
   'add', 'new', 'set-status', 'append', 'task', 'folder', 'rm',
 };
 
+const _commentWrites = {'add', 'edit', 'delete'};
+const _inboxWrites = {'add', 'close', 'open', 'purge'};
+
 /// Runs the CLI and returns the exit code. [config], [env], [out], [err],
 /// [readStdin] and [httpClient] are injectable for tests.
 Future<int> runCli(
@@ -167,6 +180,8 @@ Future<int> runCli(
     'board',
     'show',
     'export',
+    'comment',
+    'inbox',
     ..._itemWrites,
   };
   if (!known.contains(cmd)) {
@@ -182,7 +197,9 @@ Future<int> runCli(
   final isAdmin = (cmd == 'collections' &&
           const {'create', 'rename', 'delete'}.contains(sub)) ||
       cmd == 'move-to';
-  if (_itemWrites.contains(cmd) && ro) {
+  final threadWrite = (cmd == 'comment' && _commentWrites.contains(sub)) ||
+      (cmd == 'inbox' && _inboxWrites.contains(sub));
+  if ((_itemWrites.contains(cmd) || threadWrite) && ro) {
     return fail(3,
         'refused: read-only mode (--read-only or DAVDART_READ_ONLY=1) forbids "$cmd"');
   }
@@ -450,8 +467,153 @@ class _Ctx {
     }
   }
 
+  /// Who is acting: `--as`, else the config key `actor`, else DAVDART_ACTOR,
+  /// else `tm`.
+  String get actor {
+    final a = cleanName(p.opt('as') ?? cfg['actor'] ?? env['DAVDART_ACTOR']);
+    return a ?? 'tm';
+  }
+
+  static String _firstLine(String s) {
+    final t = s.trim();
+    final i = t.indexOf('\n');
+    return i < 0 ? t : '${t.substring(0, i)} ...';
+  }
+
+  String _commentLine(Comment c) => [
+        c.uid,
+        c.created?.toIso8601String() ?? '-',
+        '${c.author}${c.authorKind == 'agent' ? ' (agent)' : ''}${c.edited ? ' (edited)' : ''}',
+        _firstLine(c.body),
+      ].join('\t');
+
+  String _inboxLine(InboxItem i) => [
+        i.uid,
+        i.closed ? 'closed' : 'open',
+        i.reason.name,
+        i.recipient,
+        i.from,
+        i.created?.toIso8601String() ?? '-',
+        i.title,
+      ].join('\t');
+
+  void _showResult(CommentResult r, String text) {
+    if (json) {
+      emit(r.toJson());
+      return;
+    }
+    if (r.dryRun) o.writeln('dry run, nothing changed:');
+    o.writeln(text);
+    for (final i in r.notified) {
+      o.writeln('  inbox ${i.uid} for ${i.recipient}');
+    }
+  }
+
+  Future<void> comment(List<String> rest) async {
+    final sub = _need(rest, 0, 'add, list, edit or delete');
+    final ext = p.flag('external');
+    switch (sub) {
+      case 'add':
+        final target = _need(rest, 1, 'a TARGET');
+        final text =
+            p.flag('stdin') ? await readStdin() : _need(rest, 2, 'TEXT');
+        final r = await svc.addComment(target, text,
+            author: actor,
+            authorKind: p.flag('agent') ? 'agent' : 'human',
+            mentions: _csv(p.opt('mention')),
+            external: ext,
+            dryRun: dry);
+        _showResult(r, 'commented ${r.comment.uid}');
+      case 'list':
+        final t =
+            await svc.getThread(_need(rest, 1, 'a TARGET'), external: ext);
+        if (json) {
+          emit(t.toJson());
+        } else {
+          for (final c in t.comments) {
+            o.writeln(_commentLine(c));
+          }
+        }
+      case 'edit':
+        final text =
+            p.flag('stdin') ? await readStdin() : _need(rest, 2, 'TEXT');
+        final r = await svc.editComment(_need(rest, 1, 'a comment UID'),
+            body: text,
+            mentions: _csv(p.opt('mention')),
+            actor: actor,
+            dryRun: dry);
+        _showResult(r, 'edited ${r.comment.uid}');
+      case 'delete':
+        final r = await svc.deleteComment(_need(rest, 1, 'a comment UID'),
+            actor: actor, dryRun: dry);
+        _showResult(r, 'deleted ${r.comment.uid}');
+      default:
+        throw UsageError('comment needs add, list, edit or delete');
+    }
+  }
+
+  Future<void> inbox(List<String> rest) async {
+    final sub = _need(rest, 0, 'add, list, close, open or purge');
+    void show(InboxChange c) {
+      if (json) {
+        emit(c.toJson());
+      } else {
+        if (c.dryRun) o.writeln('dry run, nothing changed:');
+        o.writeln('${c.action} ${c.item.uid}');
+      }
+    }
+
+    switch (sub) {
+      case 'add':
+        final title = _need(rest, 1, 'a TITLE');
+        show(await svc.addInboxItem(title,
+            body: await _body() ?? '',
+            recipient: p.opt('to'),
+            from: actor,
+            target: p.opt('target'),
+            external: p.flag('external'),
+            dryRun: dry));
+      case 'list':
+        final f = p.opt('for') ?? actor;
+        final items = await svc.listInbox(
+            recipient: f.toLowerCase() == 'all' ? null : f,
+            includeClosed: p.flag('all'));
+        if (json) {
+          emit({
+            'count': items.length,
+            'items': [for (final i in items) i.toJson()],
+          });
+        } else {
+          for (final i in items) {
+            o.writeln(_inboxLine(i));
+          }
+        }
+      case 'close':
+        show(await svc.closeInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
+      case 'open':
+        show(
+            await svc.reopenInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
+      case 'purge':
+        final gone = await svc.purgeInbox(dryRun: dry);
+        if (json) {
+          emit({
+            'dryRun': dry,
+            'purged': [for (final i in gone) i.toJson()],
+          });
+        } else {
+          o.writeln('${dry ? 'would purge' : 'purged'} ${gone.length} item(s)');
+        }
+      default:
+        throw UsageError('inbox needs add, list, close, open or purge');
+    }
+  }
+
   Future<void> run(String cmd, List<String> rest) async {
     switch (cmd) {
+      case 'comment':
+        await comment(rest);
+      case 'inbox':
+        await inbox(rest);
       case 'overview':
         final ov = await svc.overview(
             maxDepth: _int(p.opt('depth'), 2, 'depth'), under: p.opt('under'));
@@ -665,8 +827,7 @@ class _Ctx {
               ? 'dry run, nothing changed (${r.status} column after):'
               : '${it.title}: ${r.status} column now:');
           for (final x in r.order) {
-            o.writeln(
-                '  ${x.rank ?? '-'}  ${x.title}  ${x.uid}');
+            o.writeln('  ${x.rank ?? '-'}  ${x.title}  ${x.uid}');
           }
         }
       case 'delete':

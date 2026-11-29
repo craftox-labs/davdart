@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'option_keys.dart';
 import 'surface.dart';
 import 'theme.dart';
 
@@ -114,16 +115,18 @@ class Segmented<T> extends StatelessWidget {
       return Expanded(child: tap);
     }
 
-    final box = DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: t.cardBorder),
-        borderRadius: BorderRadius.circular(t.radii.card),
+    final box = FocusKeys(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: t.cardBorder),
+          borderRadius: BorderRadius.circular(t.radii.card),
+        ),
+        child: fullWidth
+            ? Row(children: [for (final s in segments) seg(s)])
+            : IntrinsicWidth(
+                child: Row(children: [for (final s in segments) seg(s)]),
+              ),
       ),
-      child: fullWidth
-          ? Row(children: [for (final s in segments) seg(s)])
-          : IntrinsicWidth(
-              child: Row(children: [for (final s in segments) seg(s)]),
-            ),
     );
     // Full width spans its parent; otherwise it sits at the start, never
     // centred by whatever Column or Row it happens to be in.

@@ -157,6 +157,9 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyL); // no peek: stays
       expect(s.nav.area, NavArea.main);
+      // Wide Home has two columns: the first H crosses back to the left one.
+      await _press(t, LogicalKeyboardKey.keyH);
+      expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyH);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
@@ -372,10 +375,34 @@ void main() {
       await t.pumpAndSettle();
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
-      // Home's rows: personal tasks first, then the calendar preview.
-      expect(s.nav.cursorId(KeyNav.homeList), 'home-task-a');
+      // Wide Home: the left column (Recent) comes first.
+      expect(s.nav.cursorId(KeyNav.homeList), 'home-recent-a');
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, 'a');
+    });
+
+    testWidgets('wide Home: j and k stay in a column, l crosses', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        tasks: [mkTask('a', days: 0), mkTask('b', days: 0)],
+        events: [mkEvent('e1', days: 0)],
+        size: const Size(1700, 900),
+      );
+      await s.activateTab(null);
+      await t.pumpAndSettle();
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+      await t.pump();
+      String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
+      expect(block(), 'recent');
+      for (var i = 0; i < 6; i++) {
+        await _press(t, LogicalKeyboardKey.keyJ);
+      }
+      // Never leaves the left column however far j goes.
+      expect(block(), 'recent');
+      await _press(t, LogicalKeyboardKey.keyL);
+      expect(block(), 'tasks');
+      await _press(t, LogicalKeyboardKey.keyH);
+      expect(block(), 'recent');
     });
 
     testWidgets('rail: j k move over sections, Enter picks one', (t) async {

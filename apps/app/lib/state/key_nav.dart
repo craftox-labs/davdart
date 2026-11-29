@@ -47,6 +47,14 @@ class KeyNav extends ChangeNotifier {
   /// The Home day sections are one stacked column (true while they show).
   bool homeStacked = false;
 
+  /// Home's side-by-side columns (wide): the block names of each column, top
+  /// to bottom. Empty while the cards are stacked. j/k stay in a column, h/l
+  /// cross to the next.
+  List<List<String>> homeColumns = const [];
+
+  int _columnOf(String? block) =>
+      homeColumns.indexWhere((c) => c.contains(block));
+
   /// The Home board is a status accordion (narrow); set by the board each
   /// build. [boardOpen] holds the sections the user opened or closed, by
   /// status; a status not in it follows the default (see boardDefaultOpen).
@@ -337,6 +345,26 @@ class KeyNav extends ChangeNotifier {
       setCursor(homeList, blocks[b][j].id, dir: dir);
       return;
     }
+    if (homeColumns.isNotEmpty &&
+        _sectionOf(blocks[b].first.block) != 'board') {
+      // Wide Home: flow down or up inside this column only.
+      final col = _columnOf(blocks[b].first.block);
+      if (col < 0) return;
+      final chain = [
+        for (final name in homeColumns[col])
+          for (final bl in blocks)
+            if (bl.first.block == name) bl,
+      ];
+      final at = chain.indexWhere((bl) => identical(bl, blocks[b]));
+      final k = at + dir;
+      if (at < 0 || k < 0 || k >= chain.length) return;
+      setCursor(
+        homeList,
+        (dir > 0 ? chain[k].first : chain[k].last).id,
+        dir: dir,
+      );
+      return;
+    }
     if (!homeStacked) return;
     // The vertical chain when stacked: the card blocks, then the first board
     // column (any column's top leads back up to the last card).
@@ -363,6 +391,20 @@ class KeyNav extends ChangeNotifier {
     final (b, i) = _homePos(blocks);
     if (b < 0) return false;
     final sec = _sectionOf(blocks[b].first.block);
+    if (homeColumns.isNotEmpty && sec != 'board') {
+      final col = _columnOf(blocks[b].first.block);
+      final next = col + dir;
+      if (col < 0 || next < 0 || next >= homeColumns.length) return false;
+      for (final name in homeColumns[next]) {
+        for (final bl in blocks) {
+          if (bl.first.block == name) {
+            setCursor(homeList, bl[i.clamp(0, bl.length - 1)].id);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
     final peers = [
       for (var k = 0; k < blocks.length; k++)
         if (sec == 'board'
