@@ -5,7 +5,9 @@ import '../../state/app_state.dart';
 import '../move_folder_dialog.dart';
 import '../parts.dart';
 import '../theme.dart';
+import 'assignee_property_picker.dart';
 import 'date_property_picker.dart';
+import 'option_picker.dart';
 import 'parent_property_picker.dart';
 import 'property_defs.dart';
 
@@ -77,3 +79,115 @@ Future<void> showDateDialog(
   ),
   actions: [const CancelButton()],
 );
+
+String _bulkTitle(PropertyDef def, AppState state) =>
+    '${def.setLabel} · ${state.selectedCount} selected';
+
+/// Status for every picked item, in the shared option picker; the dialog
+/// closes on a pick.
+Future<void> showBulkStatusDialog(BuildContext context, AppState state) =>
+    showAppDialog(
+      context,
+      title: _bulkTitle(Props.status, state),
+      width: tokensOf(context).property.dialogWidth,
+      content: Builder(
+        builder: (ctx) => OptionPicker<String>(
+          id: 'bulk-status',
+          options: taskStatusOptions(),
+          onPick: (v) {
+            Navigator.of(ctx).pop();
+            if (v != null) state.bulkSetStatus(v);
+          },
+        ),
+      ),
+      actions: [const CancelButton()],
+    );
+
+/// Priority for every picked item (the first row clears it).
+Future<void> showBulkPriorityDialog(BuildContext context, AppState state) =>
+    showAppDialog(
+      context,
+      title: _bulkTitle(Props.priority, state),
+      width: tokensOf(context).property.dialogWidth,
+      content: Builder(
+        builder: (ctx) => OptionPicker<String>(
+          id: 'bulk-priority',
+          clearable: true,
+          clearLabel: Props.noPriority,
+          options: priorityOptions<String>((b) => b),
+          onPick: (v) {
+            Navigator.of(ctx).pop();
+            state.bulkSetPriority(v);
+          },
+        ),
+      ),
+      actions: [const CancelButton()],
+    );
+
+/// An assignee for every picked item, in the shared assignee picker (`me` is
+/// the user's own name; anyone else gets an inbox item, as a single
+/// assignment does).
+Future<void> showBulkAssignDialog(BuildContext context, AppState state) =>
+    showAppDialog(
+      context,
+      title: _bulkTitle(Props.assignee, state),
+      width: tokensOf(context).property.dialogWidth,
+      content: Builder(
+        builder: (ctx) => AssigneePropertyPicker(
+          id: 'bulk-assignee',
+          me: state.meName,
+          names: state.assigneeNames,
+          onPick: (v) async {
+            Navigator.of(ctx).pop();
+            await state.bulkAssign(v);
+            return true;
+          },
+        ),
+      ),
+      actions: [const CancelButton()],
+    );
+
+/// A project (or other parent) for every picked item, in the shared parent
+/// picker.
+Future<void> showBulkMoveDialog(BuildContext context, AppState state) =>
+    showAppDialog(
+      context,
+      title: '${Props.moveLabel} · ${state.selectedCount} selected',
+      width: tokensOf(context).property.dialogWidth,
+      content: Builder(
+        builder: (ctx) => ParentPropertyPicker(
+          id: 'bulk-move',
+          state: state,
+          uid: '',
+          onPick: (v) async {
+            Navigator.of(ctx).pop();
+            await state.bulkMove(v);
+            return true;
+          },
+        ),
+      ),
+      actions: [const CancelButton()],
+    );
+
+/// Asks before deleting every picked item; one Undo brings them back.
+Future<void> confirmBulkDelete(BuildContext context, AppState state) {
+  final n = state.selectedCount;
+  return showAppDialog(
+    context,
+    title: 'Delete $n item${n == 1 ? '' : 's'}?',
+    content: const Text(
+      'Tasks and notes under them move up. Undo restores them.',
+    ),
+    actions: [
+      const CancelButton(),
+      ActionButton(
+        'Delete',
+        key: const Key('bulk-delete-confirm'),
+        onPress: (ctx) {
+          Navigator.of(ctx).pop();
+          state.bulkDelete();
+        },
+      ),
+    ],
+  );
+}

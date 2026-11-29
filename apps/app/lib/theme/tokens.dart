@@ -311,6 +311,7 @@ class SizeTokens {
     this.helpColumn = 320,
     this.helpRow = 28,
     this.narrowBar = 440,
+    this.bulkBar = 520,
     this.pageMax = 1160,
     this.editorLines = 10,
     this.editorLinesFull = 26,
@@ -412,6 +413,9 @@ class SizeTokens {
 
   /// Width below which the top bar swaps its view toggle for one icon.
   final double narrowBar;
+
+  /// Widest the bulk action bar grows.
+  final double bulkBar;
 
   /// Widest the full-page note grows (the text stays readable), and the
   /// body editor's least height in lines in the peek pane and the full page.

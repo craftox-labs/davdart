@@ -134,6 +134,7 @@ class ExclusiveContextMenu extends StatefulWidget {
     required this.menuBuilder,
     required this.child,
     this.touchMenu = true,
+    this.onTouchSelect,
   });
   final List<FItemGroupMixin> Function(
     BuildContext context,
@@ -147,6 +148,10 @@ class ExclusiveContextMenu extends StatefulWidget {
   /// uses the long press for something else (board cards drag); a mouse
   /// right-click still opens the popup.
   final bool touchMenu;
+
+  /// Narrow layouts: a long press enters selection mode instead of opening
+  /// the sheet (the row's menu stays on a right-click and in the tap).
+  final VoidCallback? onTouchSelect;
 
   @override
   State<ExclusiveContextMenu> createState() => _ExclusiveContextMenuState();
@@ -319,11 +324,13 @@ class _ExclusiveContextMenuState extends State<ExclusiveContextMenu>
     );
     if (sheet && widget.touchMenu) {
       menu = GestureDetector(
-        onLongPress: () => showMenuSheet(
-          context,
-          this,
-          (ctx, c) => widget.menuBuilder(ctx, c, null),
-        ),
+        onLongPress:
+            widget.onTouchSelect ??
+            () => showMenuSheet(
+              context,
+              this,
+              (ctx, c) => widget.menuBuilder(ctx, c, null),
+            ),
         child: menu,
       );
     }
@@ -406,6 +413,9 @@ class NoteContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExclusiveContextMenu(
     touchMenu: touchMenu,
+    onTouchSelect: surface == NoteSurface.entry && hit == null
+        ? state.touchSelect(uid)
+        : null,
     menuBuilder: (ctx, controller, _) => _groups(context, ctx, controller),
     child: child,
   );
@@ -592,6 +602,13 @@ class NoteContextMenu extends StatelessWidget {
           value: priority,
           noneLabel: Props.noPriority,
           onPick: (v) => state.setNotePriority(note.uid, v),
+        ),
+      if (!folder && state.selectable(note.uid))
+        NoteMenuItem(
+          'Select',
+          FLucideIcons.squareCheck,
+          () => state.toggleSelected(note.uid),
+          key: const Key('menu-select'),
         ),
       if (state.isUnseen(note.uid))
         NoteMenuItem(

@@ -26,6 +26,20 @@ extension BulkActions on AppState {
     _bulkChanged();
   }
 
+  /// A click on a row or card: with Shift held, or while selecting, it picks
+  /// the item instead of opening it. True when the click was taken. (Ctrl or
+  /// Cmd keep their meaning: open in the other pane.)
+  bool selectClick(String uid) {
+    if (!selecting && !HardwareKeyboard.instance.isShiftPressed) return false;
+    toggleSelected(uid);
+    return true;
+  }
+
+  /// The long-press handler of a row on a phone: enters selection mode with
+  /// the item picked; null where the item cannot be picked (the menu stays).
+  VoidCallback? touchSelect(String uid) =>
+      selectable(uid) ? () => toggleSelected(uid) : null;
+
   /// Picks every selectable id of [uids] (Select all in view).
   void selectAll(Iterable<String> uids) {
     if (bulk.addAll(uids.where(selectable))) _bulkChanged();
@@ -39,10 +53,19 @@ extension BulkActions on AppState {
   /// board cards (the cards of an open Board tab), as the lists published
   /// them. Empty elsewhere.
   List<String> viewUids() {
-    final list = navListId(this, nav.area) ?? navListId(this, NavArea.main);
-    if (list != 'tasks' && list != KeyNav.homeList) return const [];
+    final area = navListId(this, nav.area);
+    final list = area == 'tasks' || area == KeyNav.homeList
+        ? area!
+        : section == Section.tasks && nav.area == NavArea.panel
+        ? 'tasks'
+        : navListId(this, NavArea.main) == KeyNav.homeList
+        ? KeyNav.homeList
+        : section == Section.tasks
+        ? 'tasks'
+        : null;
+    if (list == null) return const [];
     return [
-      for (final e in nav.rowsOf(list!))
+      for (final e in nav.rowsOf(list))
         if (e.uid != null &&
             (list == 'tasks' || e.block?.startsWith('col:') == true))
           e.uid!,
