@@ -446,7 +446,7 @@ class _Card extends StatelessWidget {
             child: draggable,
           );
     return Padding(
-      padding: EdgeInsets.only(bottom: t.space.md),
+      padding: EdgeInsets.only(bottom: t.space.cardGap),
       child: Opacity(
         opacity: item.canceled || column == 'canceled' ? t.dimmed : 1,
         // The grip sits beside the menu, not inside it: a press on the grip
