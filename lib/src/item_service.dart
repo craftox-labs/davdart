@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'assignee.dart';
 import 'board_order.dart';
 import 'caldav.dart';
 import 'collection_backup_stub.dart'
@@ -73,6 +74,7 @@ class ItemData {
     this.modified,
     this.writer,
     this.rank,
+    this.assignee,
   });
 
   final ItemKind kind;
@@ -102,6 +104,9 @@ class ItemData {
   /// Manual board order (lower first), or null; notes and tasks only.
   final double? rank;
 
+  /// Who the item is assigned to (its `X-DAVDART-ASSIGNEE`), or null.
+  final String? assignee;
+
   /// [full] false leaves out the body, for lists.
   Map<String, Object?> toJson({bool full = true}) => {
         'kind': kind.name,
@@ -123,6 +128,7 @@ class ItemData {
         if (modified != null) 'modified': modified!.toIso8601String(),
         if (writer != null) 'writer': writer,
         if (rank != null) 'rank': rank,
+        if (assignee != null) 'assignee': assignee,
       };
 }
 
@@ -188,16 +194,31 @@ class Overview {
 /// Outcome of a write. With [dryRun] nothing was changed: [item] is what the
 /// item would look like and [changes] what would be done.
 class ItemChange {
-  const ItemChange(this.action, this.dryRun, this.changes, this.item);
+  const ItemChange(
+    this.action,
+    this.dryRun,
+    this.changes,
+    this.item, {
+    this.inbox = const [],
+    this.inboxClosed = const [],
+  });
   final String action;
   final bool dryRun;
   final List<String> changes;
   final ItemData item;
+
+  /// Inbox items an assignment opened (reason assigned), and the previous
+  /// assignee's items it closed.
+  final List<InboxItem> inbox;
+  final List<InboxItem> inboxClosed;
   Map<String, Object?> toJson() => {
         'action': action,
         'dryRun': dryRun,
         'changes': changes,
         'item': item.toJson(),
+        if (inbox.isNotEmpty) 'inbox': [for (final i in inbox) i.toJson()],
+        if (inboxClosed.isNotEmpty)
+          'inboxClosed': [for (final i in inboxClosed) i.toJson()],
       };
 }
 
@@ -530,6 +551,7 @@ class _Ref {
       modified: d.modified,
       writer: d.writer,
       rank: d.rank,
+      assignee: d.assignee,
     );
   }
 
@@ -558,6 +580,7 @@ class _Ref {
       modified: d.modified,
       writer: w,
       rank: d.rank,
+      assignee: d.assignee,
     );
   }
 
@@ -579,6 +602,7 @@ class _Ref {
           created: n.created,
           modified: n.lastModified,
           rank: n.rank,
+          assignee: assigneeOf(n.extraLines),
         );
       case Task t:
         return ItemData(
@@ -597,6 +621,7 @@ class _Ref {
           created: t.created,
           modified: t.lastModified,
           rank: t.rank,
+          assignee: assigneeOf(t.extraLines),
         );
       default:
         final e = raw as Event;
@@ -615,6 +640,7 @@ class _Ref {
           location: e.location,
           created: e.created,
           modified: e.lastModified,
+          assignee: assigneeOf(e.extraLines),
         );
     }
   }
@@ -838,11 +864,15 @@ class ItemService {
     String? tag,
     String? status,
     String? under,
+    String? assignee,
     bool includeFolders = false,
     int limit = 50,
     int offset = 0,
   }) async {
     final refs = await _load(kind);
+    // `none` lists the unassigned.
+    final who = assignee == null ? null : cleanName(assignee);
+    final unassigned = who == 'none';
     Set<String>? below;
     if (under != null) {
       final all = kind == null ? refs : await _load();
@@ -862,6 +892,10 @@ class ItemService {
       if (tag != null && !r.tags.contains(tag)) return false;
       if (low != null && r.status != low && r.status != raw) return false;
       if (below != null && !below.contains(r.uid)) return false;
+      if (who != null) {
+        final a = assigneeOf(r._extra);
+        if (unassigned ? a != null : a != who) return false;
+      }
       return true;
     }).toList()
       ..sort((a, b) {
@@ -978,9 +1012,11 @@ class ItemService {
     String? writer,
     String? creator,
     String creatorKind = 'human',
+    String? assignee,
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) throw ItemServiceException('title is empty');
+    final who = _validAssignee(assignee);
     if (folder && kind != ItemKind.note) {
       throw ItemServiceException('only notes can be folders');
     }
@@ -1051,14 +1087,143 @@ class ItemService {
     ref.stampWriter(writer);
     // Provenance: who created it, when known (see creator.dart).
     stampCreator(ref._extra, creator, creatorKind);
-    final desc = ['create ${folder ? 'folder' : kind.name} "$title"'];
-    if (dryRun) return ItemChange('create', true, desc, ref.toData());
-    return ItemChange(
-      'create',
-      false,
-      desc,
-      (await ref.put(client, ref)).toData(client.collection),
+    if (who != null) setAssigneeLine(ref._extra, who);
+    final desc = [
+      'create ${folder ? 'folder' : kind.name} "$title"',
+      if (who != null) 'assignee: - -> $who',
+    ];
+    final by = cleanName(creator ?? writer) ?? 'tm';
+    if (dryRun) {
+      final d = ref.toData();
+      final r = await _syncAssignInbox(d, null, who, by, true);
+      return ItemChange('create', true, desc, d, inbox: r.$1);
+    }
+    final saved = (await ref.put(client, ref)).toData(client.collection);
+    final r = await _syncAssignInbox(saved, null, who, by, false);
+    return ItemChange('create', false, desc, saved, inbox: r.$1);
+  }
+
+  /// [validAssignee], as a service error.
+  static String? _validAssignee(String? name) {
+    try {
+      return validAssignee(name);
+    } on FormatException catch (e) {
+      throw ItemServiceException(e.message);
+    }
+  }
+
+  /// Sets or clears (null or empty [name]) who an item is assigned to, for a
+  /// note, task or event. [actor] (default [writer], else `tm`) is the
+  /// person making the change. Assigning to someone other than [actor] opens
+  /// an inbox item for them (reason assigned, from [actor], pointing at the
+  /// item, in the item's project when it has one); clearing or changing the
+  /// assignee closes the previous assignee's open item for the item.
+  Future<ItemChange> setAssignee(
+    String id,
+    String? name, {
+    ItemKind? kind,
+    String? writer,
+    String? actor,
+    bool dryRun = false,
+  }) async {
+    final next = _validAssignee(name);
+    String? prev;
+    final c = await _edit(id, 'assignee', kind, dryRun, (e, _) {
+      prev = assigneeOf(e._extra);
+      if (prev == next) return [];
+      setAssigneeLine(e._extra, next);
+      return ['assignee: ${prev ?? '-'} -> ${next ?? '-'}'];
+    }, writer);
+    return _withAssignInbox(c, prev, next, actor ?? writer, dryRun);
+  }
+
+  Future<ItemChange> _withAssignInbox(
+    ItemChange c,
+    String? prev,
+    String? next,
+    String? actor,
+    bool dryRun,
+  ) async {
+    final r = await _syncAssignInbox(
+      c.item,
+      prev,
+      next,
+      cleanName(actor) ?? 'tm',
+      dryRun,
     );
+    if (r.$1.isEmpty && r.$2.isEmpty) return c;
+    return ItemChange(
+      c.action,
+      c.dryRun,
+      c.changes,
+      c.item,
+      inbox: r.$1,
+      inboxClosed: r.$2,
+    );
+  }
+
+  /// The inbox side of an assignment change from [prev] to [next] by
+  /// [actor] on [item]: closes [prev]'s open assigned items for it and opens
+  /// one for [next] (none when [next] is the actor or already has one).
+  /// Returns (opened, closed); nothing is written for [dryRun].
+  Future<(List<InboxItem>, List<InboxItem>)> _syncAssignInbox(
+    ItemData item,
+    String? prev,
+    String? next,
+    String actor,
+    bool dryRun,
+  ) async {
+    if (prev == next) return (<InboxItem>[], <InboxItem>[]);
+    final opened = <InboxItem>[], closed = <InboxItem>[];
+    final thread = await _loadThread();
+    bool mine(InboxItem i, String who) =>
+        !i.closed &&
+        i.reason == InboxReason.assigned &&
+        i.targetUid == item.uid &&
+        i.recipient == who;
+    if (prev != null) {
+      for (final n in thread) {
+        if (!isInboxNote(n) || !mine(InboxItem.fromNote(n), prev)) continue;
+        closed.add(
+          InboxItem.fromNote(
+            dryRun ? n.copyWith(status: 'FINAL') : await _setClosed(n, true),
+          ),
+        );
+      }
+    }
+    if (next != null && next != actor && next != reservedRecipient) {
+      final has = [
+        for (final n in thread)
+          if (isInboxNote(n) && mine(InboxItem.fromNote(n), next)) n,
+      ];
+      if (has.isEmpty) {
+        String? project;
+        try {
+          project = ProjectIndex(
+            await client.listNotes(),
+            await client.listTasks(),
+            await client.listEvents(),
+          ).projectOf(item.uid)?.uid;
+        } catch (_) {
+          project = null;
+        }
+        final n = buildInboxNote(
+          uid: _newUid(),
+          title: '@$actor assigned you "${item.title}"',
+          body: '',
+          recipient: next,
+          from: actor,
+          reason: InboxReason.assigned,
+          targetUid: item.uid,
+          projectUid: project,
+          now: _now(),
+        );
+        final saved = dryRun ? n : await client.putNote(n, touch: false);
+        opened.add(InboxItem.fromNote(saved));
+      }
+    }
+    if (!dryRun && closed.isNotEmpty) await _purgeQuietly();
+    return (opened, closed);
   }
 
   Future<ItemChange> _edit(
@@ -1095,56 +1260,74 @@ class ItemService {
     String? location,
     String? start,
     String? end,
+    String? assignee,
+    String? actor,
     String? writer,
     bool dryRun = false,
-  }) =>
-      _edit(id, 'update', kind, dryRun, (e, _) {
-        final ch = <String>[];
-        if (title != null && title != e.title) {
-          ch.add('title: "${e.title}" -> "$title"');
-          e.title = title;
+  }) async {
+    // Null leaves the assignee; an empty string clears it.
+    final next = assignee == null ? null : _validAssignee(assignee);
+    String? prev;
+    var changed = false;
+    final c = await _edit(id, 'update', kind, dryRun, (e, _) {
+      final ch = <String>[];
+      if (assignee != null) {
+        prev = assigneeOf(e._extra);
+        if (prev != next) {
+          changed = true;
+          setAssigneeLine(e._extra, next);
+          ch.add('assignee: ${prev ?? '-'} -> ${next ?? '-'}');
         }
-        if (body != null && body != e.body) {
-          ch.add('body: ${e.body.length} -> ${body.length} chars');
-          final raw = e.raw;
-          if (raw is Note) {
-            // Keep the managed header lines the new body does not carry.
-            final old = PlanItem.fromNote(raw).fields;
-            raw.description = body;
-            final p = PlanItem.fromNote(raw);
-            for (final k in const ['priority', 'status']) {
-              if (old[k] != null && !p.fields.containsKey(k)) {
-                p.fields[k] = old[k]!;
-              }
-            }
-            p.apply();
-          } else {
-            e.body = body;
-          }
-        }
+      }
+      if (title != null && title != e.title) {
+        ch.add('title: "${e.title}" -> "$title"');
+        e.title = title;
+      }
+      if (body != null && body != e.body) {
+        ch.add('body: ${e.body.length} -> ${body.length} chars');
         final raw = e.raw;
-        if (location != null || start != null || end != null) {
-          if (raw is! Event) {
-            throw ItemServiceException(
-              'location, start and end apply to events only',
-            );
+        if (raw is Note) {
+          // Keep the managed header lines the new body does not carry.
+          final old = PlanItem.fromNote(raw).fields;
+          raw.description = body;
+          final p = PlanItem.fromNote(raw);
+          for (final k in const ['priority', 'status']) {
+            if (old[k] != null && !p.fields.containsKey(k)) {
+              p.fields[k] = old[k]!;
+            }
           }
-          if (location != null && location != raw.location) {
-            ch.add('location: "${raw.location}" -> "$location"');
-            raw.location = location;
-          }
-          if (start != null) {
-            ch.add('start: ${raw.dtstart?.value} -> $start');
-            raw.dtstart = parseWhen(start);
-          }
-          if (end != null) {
-            ch.add('end: ${raw.dtend?.value} -> $end');
-            raw.dtend = parseWhen(end);
-            raw.duration = null;
-          }
+          p.apply();
+        } else {
+          e.body = body;
         }
-        return ch;
-      }, writer);
+      }
+      final raw = e.raw;
+      if (location != null || start != null || end != null) {
+        if (raw is! Event) {
+          throw ItemServiceException(
+            'location, start and end apply to events only',
+          );
+        }
+        if (location != null && location != raw.location) {
+          ch.add('location: "${raw.location}" -> "$location"');
+          raw.location = location;
+        }
+        if (start != null) {
+          ch.add('start: ${raw.dtstart?.value} -> $start');
+          raw.dtstart = parseWhen(start);
+        }
+        if (end != null) {
+          ch.add('end: ${raw.dtend?.value} -> $end');
+          raw.dtend = parseWhen(end);
+          raw.duration = null;
+        }
+      }
+      return ch;
+    }, writer);
+    return changed
+        ? _withAssignInbox(c, prev, next, actor ?? writer, dryRun)
+        : c;
+  }
 
   /// Moves an item under [parent] (uid or title), or to the top level when
   /// [parent] is null. Refuses a move that would make a loop.
@@ -1589,8 +1772,9 @@ class ItemService {
   }
 
   static int _byCreated(Comment a, Comment b) {
-    final c = (a.created ?? DateTime.utc(1970))
-        .compareTo(b.created ?? DateTime.utc(1970));
+    final c = (a.created ?? DateTime.utc(1970)).compareTo(
+      b.created ?? DateTime.utc(1970),
+    );
     return c != 0 ? c : a.uid.compareTo(b.uid);
   }
 
@@ -1647,12 +1831,7 @@ class ItemService {
       body,
       dryRun,
     );
-    return CommentResult(
-      'add',
-      dryRun,
-      Comment.fromNote(saved),
-      notified,
-    );
+    return CommentResult('add', dryRun, Comment.fromNote(saved), notified);
   }
 
   static List<String> _recipients(Iterable<String> names, String author) => [
@@ -1714,10 +1893,11 @@ class ItemService {
     _ownOnly(actor, old, 'edit');
     final text = body ?? old.body;
     if (text.trim().isEmpty) throw ItemServiceException('comment is empty');
-    final all = _recipients(
-      [...old.mentions, ...mentions, ...mentionsIn(text)],
-      old.author,
-    );
+    final all = _recipients([
+      ...old.mentions,
+      ...mentions,
+      ...mentionsIn(text),
+    ], old.author);
     final fresh = [
       for (final m in all)
         if (!old.mentions.contains(m)) m,
@@ -1726,9 +1906,7 @@ class ItemService {
     setExtraValues(edit.extraLines, commentMentionProperty, all);
     final changed = text != old.body || fresh.isNotEmpty;
     final saved = dryRun || !changed ? edit : await _putThread(edit, base);
-    final titleOf = {
-      for (final r in await _load()) r.uid: r.title,
-    };
+    final titleOf = {for (final r in await _load()) r.uid: r.title};
     final notified = changed
         ? await _notify(
             fresh,
@@ -1836,8 +2014,9 @@ class ItemService {
         )
         .toList()
       ..sort((a, b) {
-        final c = (b.created ?? DateTime.utc(1970))
-            .compareTo(a.created ?? DateTime.utc(1970));
+        final c = (b.created ?? DateTime.utc(1970)).compareTo(
+          a.created ?? DateTime.utc(1970),
+        );
         return c != 0 ? c : b.uid.compareTo(a.uid);
       });
   }
@@ -1914,9 +2093,7 @@ class ItemService {
       return InboxChange(
         action,
         true,
-        InboxItem.fromNote(
-          base.copyWith(status: closed ? 'FINAL' : 'DRAFT'),
-        ),
+        InboxItem.fromNote(base.copyWith(status: closed ? 'FINAL' : 'DRAFT')),
       );
     }
     final saved = await _setClosed(base, closed);
@@ -2143,10 +2320,8 @@ class ItemService {
       for (final n in threadSet) {
         final nu = threadFresh[n.uid]!;
         final tgt = extraValue(n.extraLines, commentTargetProperty);
-        final copy = _Ref(n).reuid(
-          nu,
-          inSet.contains(n.parentUid) ? fresh[n.parentUid] : null,
-        );
+        final copy = _Ref(n)
+            .reuid(nu, inSet.contains(n.parentUid) ? fresh[n.parentUid] : null);
         final cn = copy.raw as Note;
         if (tgt != null && fresh.containsKey(tgt)) {
           setExtraValue(cn.extraLines, commentTargetProperty, fresh[tgt]);
@@ -2158,11 +2333,7 @@ class ItemService {
         // A project outside the copied set stays behind: the copy is unassigned.
         final pj = extraValue(n.extraLines, inboxProjectProperty);
         if (pj != null) {
-          setExtraValue(
-            cn.extraLines,
-            inboxProjectProperty,
-            fresh[pj],
-          );
+          setExtraValue(cn.extraLines, inboxProjectProperty, fresh[pj]);
         }
         copy.stampWriter(writer);
         await copy.putNew(target.client);

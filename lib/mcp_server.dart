@@ -361,13 +361,17 @@ McpServer buildMcpServer({
     tool(
       'list',
       'Page through items (without bodies), oldest first. Filter by kind, '
-          'tag, status ($_statusNote) or subtree. Use get for the body.'
+          'tag, status ($_statusNote), assignee (a name, or "none" for the '
+          'unassigned) or subtree. Use get for the body.'
           '$_collNote',
       {
         'collection': collS,
         'kind': kindS,
         'tag': JsonSchema.string(),
         'status': JsonSchema.string(),
+        'assignee': JsonSchema.string(
+          description: 'Only items assigned to this name, or "none"',
+        ),
         'under': JsonSchema.string(
           description: 'Only items below this folder or item',
         ),
@@ -386,6 +390,7 @@ McpServer buildMcpServer({
         tag: a.string('tag'),
         status: a.string('status'),
         under: a.string('under'),
+        assignee: a.string('assignee'),
         includeFolders: a.boolean('folders') ?? false,
         limit: a.integer('limit') ?? 50,
         offset: a.integer('offset') ?? 0,
@@ -452,8 +457,9 @@ McpServer buildMcpServer({
       'Create a note, task or event. Folders are notes with folder=true. '
           'due is for tasks; priority for tasks and notes (1-4 high, 5 medium, '
           '6-9 low); start, end and location for events (an event needs '
-          'start). status: $_statusNote. Dates: YYYY-MM-DD or '
-          'YYYY-MM-DDTHH:MM[:SS][Z].$_collNote',
+          'start). status: $_statusNote. assignee: a name the item is for '
+          '(opens an inbox item for them unless it is the actor). Dates: '
+          'YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z].$_collNote',
       {
         'collection': collS,
         'kind': kindS,
@@ -468,6 +474,7 @@ McpServer buildMcpServer({
         'start': JsonSchema.string(),
         'end': JsonSchema.string(),
         'location': JsonSchema.string(),
+        'assignee': JsonSchema.string(),
         'writer': writerS,
         'actor': JsonSchema.string(
           description: 'Name recorded as the item\'s creator (kind agent), '
@@ -501,6 +508,7 @@ McpServer buildMcpServer({
             // Created through MCP: an agent, named by actor, else writer.
             creator: cleanName(a.string('actor')) ?? cleanName(w),
             creatorKind: 'agent',
+            assignee: a.string('assignee'),
             dryRun: a.boolean('dry_run') ?? false,
           ))
               .toJson(),
@@ -515,7 +523,10 @@ McpServer buildMcpServer({
           'string clears it on notes and events). due is for tasks (empty '
           'clears); priority for tasks and notes (1-4 high, 5 medium, 6-9 '
           'low; -1 clears; a note keeps it as a "priority: high|medium|low" '
-          'body line); start, end and location for events.$_collNote',
+          'body line); start, end and location for events. assignee: a name '
+          '(empty clears); assigning to someone other than the actor (default '
+          'the writer) opens an inbox item for them, and changing or clearing '
+          'it closes the previous assignee\'s.$_collNote',
       {
         'collection': collS,
         'id': idS,
@@ -531,6 +542,11 @@ McpServer buildMcpServer({
         'start': JsonSchema.string(),
         'end': JsonSchema.string(),
         'location': JsonSchema.string(),
+        'assignee': JsonSchema.string(),
+        'actor': JsonSchema.string(
+          description: 'Who makes an assignment (the inbox item\'s sender); '
+              'default the writer. Self-declared.',
+        ),
         'writer': writerS,
         'dry_run': dryS,
       },
@@ -1039,9 +1055,12 @@ Future<Object?> _update(ItemService items, _A a, String? writer) async {
     );
   }
   final changes = <String>[];
+  final opened = <InboxItem>[], closed = <InboxItem>[];
   var last = item;
   void take(ItemChange c) {
     changes.addAll(c.changes);
+    opened.addAll(c.inbox);
+    closed.addAll(c.inboxClosed);
     last = c.item;
   }
 
@@ -1107,7 +1126,27 @@ Future<Object?> _update(ItemService items, _A a, String? writer) async {
       ),
     );
   }
-  return ItemChange('update', dry, changes, last).toJson();
+  if (has('assignee')) {
+    final who = a.string('assignee')!;
+    take(
+      await items.setAssignee(
+        id,
+        who.isEmpty ? null : who,
+        kind: kind,
+        writer: writer,
+        actor: cleanName(a.string('actor')) ?? cleanName(writer),
+        dryRun: dry,
+      ),
+    );
+  }
+  return ItemChange(
+    'update',
+    dry,
+    changes,
+    last,
+    inbox: opened,
+    inboxClosed: closed,
+  ).toJson();
 }
 
 CallToolResult _ok(Object? v) =>

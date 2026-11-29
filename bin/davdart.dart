@@ -15,11 +15,13 @@ Future<void> main(List<String> args) async {
 const usageText = '''usage: davdart COMMAND [ARGS] [OPTIONS]
 generic commands (a "kind" is note, task or event; ID is a uid, href or exact title):
   overview [--depth N] [--under ID]          compact tree and counts
-  list [--kind K|all] [--tag T]... [--status S] [--under ID] [--no-folders] [--limit N] [--offset N]
+  list [--kind K|all] [--tag T]... [--status S] [--assignee NAME|none] [--under ID] [--no-folders] [--limit N] [--offset N]
   get ID [--kind K]
   create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder]
-         [--due DATE] [--priority 0-9] [--start WHEN] [--end WHEN] [--location TEXT]
-  update ID [--kind K] [--title T] [--body TEXT|--stdin] [--location L] [--start W] [--end W]
+         [--due DATE] [--priority 0-9] [--start WHEN] [--end WHEN] [--location TEXT] [--assignee NAME]
+  update ID [--kind K] [--title T] [--body TEXT|--stdin] [--location L] [--start W] [--end W] [--assignee NAME|none]
+  assign ID NAME | unassign ID   (tasks, notes, events: who the item is for; assigning to someone
+                                  other than the actor opens an inbox item for them, reason assigned)
   move ID TARGET|top
   move-to ID --to-collection HREF|NAME --backup-dir DIR --allow-admin [--under FOLDER] [--no-subtree]
           [--allow-unreadable]   (copy to another collection, verify, delete originals; use --dry-run first)
@@ -133,7 +135,7 @@ List<String> _csv(String? s) => (s ?? '')
 
 const _itemWrites = {
   'create', 'update', 'move', 'move-to', 'tag', 'status', 'due', 'priority',
-  'rank', 'delete',
+  'rank', 'delete', 'assign', 'unassign',
   // aliases
   'add', 'new', 'set-status', 'append', 'task', 'folder', 'rm',
 };
@@ -408,6 +410,13 @@ class _Ctx {
     } else {
       o.writeln(text);
     }
+    if (json) return;
+    for (final i in c.inbox) {
+      o.writeln('  inbox ${i.uid} for ${i.recipient} (assigned)');
+    }
+    for (final i in c.inboxClosed) {
+      o.writeln('  closed inbox ${i.uid} for ${i.recipient}');
+    }
   }
 
   String listLine(ItemData i, {required bool withKind}) => [
@@ -428,6 +437,7 @@ class _Ctx {
     if (i.due != null) o.writeln('due: ${i.due}');
     if (i.priority != null) o.writeln('priority: ${i.priority}');
     if (i.rank != null) o.writeln('rank: ${i.rank}');
+    if (i.assignee != null) o.writeln('assignee: ${i.assignee}');
     if (i.start != null) o.writeln('start: ${i.start}');
     if (i.end != null) o.writeln('end: ${i.end}');
     if (i.location != null && i.location!.isNotEmpty) {
@@ -652,6 +662,7 @@ class _Ctx {
             tag: tags.isEmpty ? null : tags.first,
             status: p.opt('status'),
             under: p.opt('under'),
+            assignee: p.opt('assignee'),
             includeFolders: !p.flag('no-folders'),
             limit: _int(p.opt('limit'), 50, 'limit'),
             offset: _int(p.opt('offset'), 0, 'offset'));
@@ -664,6 +675,7 @@ class _Ctx {
               tag: tags.first,
               status: p.opt('status'),
               under: p.opt('under'),
+              assignee: p.opt('assignee'),
               includeFolders: !p.flag('no-folders'),
               limit: 500);
           final items =
@@ -724,6 +736,7 @@ class _Ctx {
             location: p.opt('location'),
             creator: actor,
             creatorKind: creatorKind,
+            assignee: p.opt('assignee'),
             dryRun: dry);
         done(c, 'created ${c.item.kind.name} ${c.item.uid}');
       case 'update':
@@ -735,8 +748,21 @@ class _Ctx {
             location: p.opt('location'),
             start: p.opt('start'),
             end: p.opt('end'),
+            assignee: p.opt('assignee') == 'none' ? '' : p.opt('assignee'),
+            actor: actor,
             dryRun: dry);
         done(c, c.changes.isEmpty ? 'no change' : 'updated ${c.item.uid}');
+      case 'assign':
+        final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
+        final who = _need(rest, 1, 'a NAME (or "none")');
+        final c = await svc.setAssignee(it.uid, who == 'none' ? null : who,
+            kind: it.kind, actor: actor, dryRun: dry);
+        done(c, '${it.title}: assignee ${c.item.assignee ?? '-'}');
+      case 'unassign':
+        final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
+        final c = await svc.setAssignee(it.uid, null,
+            kind: it.kind, actor: actor, dryRun: dry);
+        done(c, '${it.title}: assignee -');
       case 'move':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
         final t = _need(rest, 1, 'a TARGET (an item, or "top")');
@@ -935,6 +961,7 @@ class _Ctx {
             status: p.opt('status'),
             creator: actor,
             creatorKind: creatorKind,
+            assignee: p.opt('assignee'),
             dryRun: dry);
         done(c, 'created task ${c.item.uid}');
       case 'folder':

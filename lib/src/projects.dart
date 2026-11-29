@@ -48,9 +48,9 @@ class ProjectIndex {
     Iterable<Note> notes, [
     Iterable<Task> tasks = const [],
     Iterable<Event> events = const [],
-  ]) : _notes = notes.toList(),
-       _tasks = tasks.toList(),
-       _events = events.toList() {
+  ])  : _notes = notes.toList(),
+        _tasks = tasks.toList(),
+        _events = events.toList() {
     for (final n in _notes) {
       _parent[n.uid] = n.parentUid;
       _byUid[n.uid] = n;

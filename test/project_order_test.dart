@@ -18,12 +18,12 @@ Note _f(String uid, String name, {String? parent, bool container = false}) =>
     );
 
 Note _n(String uid, {String? parent, DateTime? at}) => Note(
-  uid: uid,
-  summary: uid,
-  parentUid: parent,
-  lastModified: at,
-  dtstamp: at,
-);
+      uid: uid,
+      summary: uid,
+      parentUid: parent,
+      lastModified: at,
+      dtstamp: at,
+    );
 
 Task _t(String uid, {String? parent, DateTime? at}) =>
     Task(uid: uid, summary: uid, parentUid: parent, lastModified: at);

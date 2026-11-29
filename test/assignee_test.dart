@@ -1,0 +1,354 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:davdart/davdart.dart';
+import 'package:davdart/mcp_server.dart';
+import 'package:mcp_dart/mcp_dart.dart' hide Task;
+import 'package:test/test.dart';
+
+import '../bin/davdart.dart';
+import 'support/fake_caldav.dart';
+import 'support/fake_dav_server.dart';
+
+void main() {
+  late FakeCalDav fake;
+  late CalDavClient client;
+  late ItemService svc;
+  var clock = DateTime.utc(2026, 11, 29, 9);
+  DateTime tick() => clock = clock.add(const Duration(minutes: 1));
+
+  setUp(() {
+    fake = FakeCalDav();
+    clock = DateTime.utc(2026, 11, 29, 9);
+    client = CalDavClient(
+      collection: FakeCalDav.collection,
+      username: 'u',
+      password: 'p',
+      client: withHome(fake),
+    );
+    svc = ItemService(client, now: tick);
+  });
+
+  group('assignee lines', () {
+    test('set, read, clear, validate, mine rule', () {
+      final l = <String>[];
+      expect(assigneeOf(l), isNull);
+      expect(assignedToMe(l, 'tm'), isTrue);
+      setAssigneeLine(l, ' @Claude ');
+      expect(l, ['X-DAVDART-ASSIGNEE:claude']);
+      expect(assigneeOf(l), 'claude');
+      expect(assignedToMe(l, 'tm'), isFalse);
+      setAssigneeLine(l, 'tm');
+      expect(assignedToMe(l, 'tm'), isTrue);
+      setAssigneeLine(l, null);
+      expect(l, isEmpty);
+      expect(validAssignee('  @Cod '), 'cod');
+      expect(validAssignee('  '), isNull);
+      expect(() => validAssignee('a b'), throwsFormatException);
+      expect(() => validAssignee('none'), throwsFormatException);
+    });
+
+    test('survives a parse and serialize round trip on all kinds', () {
+      final n = Note(uid: 'n', summary: 'N');
+      final t = Task(uid: 't', summary: 'T');
+      final e = Event(
+        uid: 'e',
+        summary: 'E',
+        dtstart: parseWhen('2026-11-30T10:00'),
+      );
+      for (final l in [n.extraLines, t.extraLines, e.extraLines]) {
+        setAssigneeLine(l, 'claude');
+      }
+      expect(assigneeOf(parseNote(serializeNote(n)).extraLines), 'claude');
+      expect(assigneeOf(parseTask(serializeTask(t)).extraLines), 'claude');
+      expect(assigneeOf(parseEvent(serializeEvent(e)).extraLines), 'claude');
+    });
+
+    test('merge: an assignee set on one side survives a concurrent edit', () {
+      final base = Task(uid: 't', summary: 'T');
+      final local = base.copyWith(summary: 'T2');
+      final remote = base.copyWith();
+      setAssigneeLine(remote.extraLines, 'cod');
+      final m = mergeTasks(base, local, remote).task;
+      expect(m.summary, 'T2');
+      expect(assigneeOf(m.extraLines), 'cod');
+    });
+  });
+
+  group('service', () {
+    test('create with an assignee for each kind; stored and listed', () async {
+      final n = (await svc.create(ItemKind.note, 'N', assignee: 'Claude')).item;
+      final t = (await svc.create(ItemKind.task, 'T', assignee: 'cod')).item;
+      final e = (await svc.create(ItemKind.event, 'E',
+              start: '2026-11-30T10:00', assignee: 'claude'))
+          .item;
+      await svc.create(ItemKind.task, 'Free');
+      expect(n.assignee, 'claude');
+      expect(t.toJson()['assignee'], 'cod');
+      expect(e.assignee, 'claude');
+      expect((await svc.get(n.uid)).assignee, 'claude');
+      expect((await svc.list(assignee: 'claude')).items.map((i) => i.title),
+          ['N', 'E']);
+      final all = await svc.list(assignee: 'claude', kind: ItemKind.event);
+      expect(all.items.map((i) => i.title), ['E']);
+      expect(
+          (await svc.list(assignee: 'none', kind: ItemKind.task))
+              .items
+              .map((i) => i.title),
+          ['Free']);
+      expect(() => svc.create(ItemKind.note, 'x', assignee: 'a b'),
+          throwsA(isA<ItemServiceException>()));
+    });
+
+    test('assign opens an inbox item from the actor, closes on reassign',
+        () async {
+      final t = (await svc.create(ItemKind.task, 'Fix it')).item;
+      final a = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(a.item.assignee, 'claude');
+      expect(a.changes.single, 'assignee: - -> claude');
+      final i = a.inbox.single;
+      expect(i.recipient, 'claude');
+      expect(i.from, 'tm');
+      expect(i.reason, InboxReason.assigned);
+      expect(i.targetUid, t.uid);
+      expect(i.closed, isFalse);
+      expect(i.title, contains('Fix it'));
+
+      // Same value again: nothing new.
+      final same = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(same.changes, isEmpty);
+      expect(same.inbox, isEmpty);
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+
+      final r = await svc.setAssignee(t.uid, 'cod', actor: 'tm');
+      expect(r.inboxClosed.single.recipient, 'claude');
+      expect(r.inbox.single.recipient, 'cod');
+      expect(await svc.listInbox(recipient: 'claude'), isEmpty);
+      expect(await svc.listInbox(recipient: 'cod'), hasLength(1));
+
+      final u = await svc.setAssignee(t.uid, null, actor: 'tm');
+      expect(u.item.assignee, isNull);
+      expect(u.inboxClosed.single.recipient, 'cod');
+      expect(u.inbox, isEmpty);
+      expect(await svc.listInbox(), isEmpty);
+      // Closed items stay (undo window).
+      expect(await svc.listInbox(includeClosed: true), hasLength(2));
+    });
+
+    test('assigning to yourself creates no inbox item', () async {
+      final t = (await svc.create(ItemKind.task, 'Mine')).item;
+      final a = await svc.setAssignee(t.uid, 'tm', actor: 'tm');
+      expect(a.item.assignee, 'tm');
+      expect(a.inbox, isEmpty);
+      expect(await svc.listInbox(includeClosed: true), isEmpty);
+      // From claude to claude as well, through the writer.
+      final b = await svc.setAssignee(t.uid, 'claude', writer: 'claude');
+      expect(b.inbox, isEmpty);
+    });
+
+    test('the sender defaults to the writer; create uses the creator',
+        () async {
+      final t = (await svc.create(ItemKind.task, 'T',
+              creator: 'claude', creatorKind: 'agent', assignee: 'tm'))
+          .item;
+      final i = (await svc.listInbox(recipient: 'tm')).single;
+      expect(i.from, 'claude');
+      expect(i.targetUid, t.uid);
+      final c = await svc.setAssignee(t.uid, 'cod', writer: 'tm');
+      expect(c.inbox.single.from, 'tm');
+      expect(c.inboxClosed.single.recipient, 'tm');
+    });
+
+    test('the inbox item is filed in the item\'s project', () async {
+      Future<void> put(String uid, String title, List<String> cats,
+          [String? parent]) async {
+        await client.putNote(
+          Note(
+              uid: uid,
+              summary: title,
+              categories: cats,
+              parentUid: parent,
+              created: tick(),
+              lastModified: tick()),
+          touch: false,
+        );
+      }
+
+      await put('pc', 'Projects', [folderTag, projectsTag]);
+      await put('p1', 'Alpha', [folderTag], 'pc');
+      final inP =
+          (await svc.create(ItemKind.task, 'In project', parent: 'p1')).item;
+      final loose = (await svc.create(ItemKind.task, 'Loose')).item;
+      final a = await svc.setAssignee(inP.uid, 'claude', actor: 'tm');
+      expect(a.inbox.single.projectUid, 'p1');
+      final b = await svc.setAssignee(loose.uid, 'claude', actor: 'tm');
+      expect(b.inbox.single.projectUid, isNull);
+    });
+
+    test('update takes an assignee; empty clears; dry run writes nothing',
+        () async {
+      final n = (await svc.create(ItemKind.note, 'N')).item;
+      final d = await svc.update(n.uid,
+          assignee: 'claude', actor: 'tm', dryRun: true);
+      expect(d.inbox.single.recipient, 'claude');
+      expect(await svc.listInbox(), isEmpty);
+      expect((await svc.get(n.uid)).assignee, isNull);
+      final u =
+          await svc.update(n.uid, title: 'N2', assignee: 'claude', actor: 'tm');
+      expect(u.item.assignee, 'claude');
+      expect(u.item.title, 'N2');
+      expect(u.inbox, hasLength(1));
+      final c = await svc.update(n.uid, assignee: '', actor: 'tm');
+      expect(c.item.assignee, isNull);
+      expect(c.inboxClosed, hasLength(1));
+      expect((await svc.update(n.uid, assignee: null)).changes, isEmpty);
+    });
+
+    test('deleting the item closes its assigned inbox item', () async {
+      final t = (await svc.create(ItemKind.task, 'Gone')).item;
+      await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      await svc.delete(t.uid);
+      expect(await svc.listInbox(recipient: 'claude'), isEmpty);
+    });
+  });
+
+  group('cli', () {
+    late StringBuffer out, err;
+    setUp(() {
+      out = StringBuffer();
+      err = StringBuffer();
+    });
+
+    Future<int> cli(List<String> args, {Map<String, String>? env}) {
+      out.clear();
+      err.clear();
+      return runCli(
+        args,
+        config: {
+          'url': FakeCalDav.collection.toString(),
+          'user': 'u',
+          'password': 'p',
+        },
+        env: env ?? const {},
+        out: out,
+        err: err,
+        readStdin: () async => '',
+        httpClient: fake.client,
+      );
+    }
+
+    Future<dynamic> jcli(List<String> args) async {
+      expect(await cli([...args, '--json']), 0, reason: '$err');
+      return jsonDecode(out.toString());
+    }
+
+    test('create --assignee, update, assign, unassign, list, get', () async {
+      final c = await jcli(
+          ['create', 'Task one', '--kind', 'task', '--assignee', 'claude']);
+      final uid = c['item']['uid'] as String;
+      expect(c['item']['assignee'], 'claude');
+      expect(c['inbox'].single['recipient'], 'claude');
+      expect(c['inbox'].single['from'], 'tm');
+
+      expect(await cli(['get', uid]), 0);
+      expect(await cli(['list', '--kind', 'task', '--assignee', 'claude']), 0);
+      expect(out.toString(), contains(uid));
+      expect(await cli(['list', '--kind', 'task', '--assignee', 'cod']), 0);
+      expect(out.toString(), isNot(contains(uid)));
+
+      final a = await jcli(['assign', uid, 'cod', '--as', 'claude']);
+      expect(a['item']['assignee'], 'cod');
+      expect(a['inboxClosed'].single['recipient'], 'claude');
+      expect(a['inbox'].single['from'], 'claude');
+
+      expect(await cli(['get', uid, '--kind', 'task']), 0);
+      expect(await cli(['assign', uid, 'cod']), 0);
+      expect(out.toString(), contains('assignee cod'));
+      expect(await cli(['unassign', uid]), 0, reason: '$err');
+      expect(await cli(['show', 'Task one']), 0);
+
+      final u = await jcli(['update', uid, '--assignee', 'claude']);
+      expect(u['item']['assignee'], 'claude');
+      final n = await jcli(['update', uid, '--assignee', 'none']);
+      expect(n['item'].containsKey('assignee'), isFalse);
+
+      expect(await cli(['assign', uid, 'a b']), 1);
+      expect(err.toString(), contains('assignee'));
+      expect(await cli(['assign', uid]), 2);
+    });
+
+    test('assign is a write: read-only refuses it', () async {
+      final c = await jcli(['create', 'N', '--kind', 'note']);
+      final uid = c['item']['uid'] as String;
+      expect(await cli(['assign', uid, 'x', '--read-only']), 3);
+      expect(await cli(['unassign', uid, '--read-only']), 3);
+    });
+
+    test('inbox assign (a project) is untouched', () async {
+      final r = await jcli(['inbox', 'add', 'cap']);
+      expect(r['item']['uid'], isNotNull);
+    });
+  });
+
+  group('mcp', () {
+    Future<McpClient> connect(McpServer server) async {
+      final c2s = StreamController<List<int>>();
+      final s2c = StreamController<List<int>>();
+      await server
+          .connect(IOStreamTransport(stream: c2s.stream, sink: s2c.sink));
+      final c = McpClient(const Implementation(name: 't', version: '1'));
+      await c.connect(IOStreamTransport(stream: s2c.stream, sink: c2s.sink));
+      addTearDown(() async {
+        await c.close();
+        await server.close();
+      });
+      return c;
+    }
+
+    Future<(bool, dynamic)> call(McpClient c, String name,
+        [Map<String, dynamic> args = const {}]) async {
+      final r = await c.callTool(CallToolRequest(name: name, arguments: args));
+      final text = (r.content.single as TextContent).text;
+      return (r.isError, r.isError ? text : jsonDecode(text));
+    }
+
+    test('create, update, clear and list by assignee', () async {
+      final c = await connect(buildMcpServer(
+        items: svc,
+        groups: {ToolGroup.read, ToolGroup.write},
+        defaultWriter: 'claude',
+      ));
+      final (e1, m1) = await call(c, 'create', {
+        'kind': 'task',
+        'title': 'Do it',
+        'assignee': 'tm',
+        'actor': 'claude',
+      });
+      expect(e1, isFalse, reason: '$m1');
+      expect(m1['item']['assignee'], 'tm');
+      expect(m1['inbox'].single['recipient'], 'tm');
+      expect(m1['inbox'].single['from'], 'claude');
+      final uid = m1['item']['uid'] as String;
+
+      final (e2, m2) = await call(c, 'update', {'id': uid, 'assignee': 'cod'});
+      expect(e2, isFalse, reason: '$m2');
+      expect(m2['item']['assignee'], 'cod');
+      expect(m2['inboxClosed'].single['recipient'], 'tm');
+      expect(m2['inbox'].single['from'], 'claude');
+
+      final (_, l) = await call(c, 'list', {'assignee': 'cod'});
+      expect((l['items'] as List).single['uid'], uid);
+      final (_, none) = await call(c, 'list', {'assignee': 'none'});
+      expect(none['items'], isEmpty);
+
+      final (e3, m3) = await call(c, 'update', {'id': uid, 'assignee': ''});
+      expect(e3, isFalse, reason: '$m3');
+      expect(m3['item'].containsKey('assignee'), isFalse);
+      expect(m3['inboxClosed'], hasLength(1));
+
+      final (e4, m4) = await call(c, 'update', {'id': uid, 'assignee': 'a b'});
+      expect(e4, isTrue);
+      expect(m4, contains('assignee'));
+    });
+  });
+}
