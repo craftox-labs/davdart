@@ -9,6 +9,7 @@ import 'edit_note_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'key_nav_ui.dart';
 import 'note_menu.dart';
+import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
 import 'overflow_tip.dart';
@@ -17,7 +18,6 @@ import 'placeholder_card.dart';
 import 'side_panel.dart';
 import 'surface.dart';
 import 'empty_state.dart';
-import 'option_keys.dart';
 import 'theme.dart';
 
 /// Names a new project (a folder under the Space's Projects container).

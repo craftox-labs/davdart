@@ -231,6 +231,7 @@ Future<void> showMenuSheet(
         // focus starts on the sheet so they work at once.
         child: FocusKeys(
           scoped: true,
+          arrows: false,
           child: Focus(
             autofocus: true,
             skipTraversal: true,
@@ -329,6 +330,7 @@ class _ExclusiveContextMenuState extends State<ExclusiveContextMenu>
     // j and k (Vim keys on) move through the open popup like the arrows.
     menu = FocusKeys(
       scoped: true,
+      arrows: false,
       active: () => _controller.status.isForwardOrCompleted,
       child: menu,
     );

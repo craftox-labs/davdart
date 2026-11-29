@@ -8,8 +8,8 @@ import 'edit_note_dialog.dart';
 import 'move_space_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
-import 'parts.dart';
 import 'option_keys.dart';
+import 'parts.dart';
 import 'theme.dart';
 
 /// The breadcrumb in the Home top bar: "[house] Space" or, inside a folder,

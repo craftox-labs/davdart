@@ -3,8 +3,8 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'count_badge.dart';
-import 'parts.dart';
 import 'option_keys.dart';
+import 'parts.dart';
 import 'theme.dart';
 
 /// Header icon on the Home Board (wide only): a menu of the status
