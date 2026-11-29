@@ -34,6 +34,7 @@ import 'scope_bar.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
+import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
 import 'theme.dart';
@@ -335,7 +336,7 @@ class _ShellState extends State<Shell>
           // collapsed peek shows again.
           final collapsedPeek = wide && state.hasPeek && state.peekCollapsed;
           final hasDetail = state.hasPeek && !collapsedPeek;
-          final animate = !MediaQuery.disableAnimationsOf(context);
+          final animate = !motionOff(context);
           if (state.peekUid != null) _heldPeek = state.peekUid;
           // Crossing the wide breakpoint jumps; only a toggle slides.
           final crossed = _wasWide != null && _wasWide != wide;
@@ -631,9 +632,12 @@ class _ShellState extends State<Shell>
                 ],
                 if (_menuOpen)
                   Positioned.fill(
-                    child: SideMenuPage(
-                      state: state,
-                      onClose: () => setState(() => _menuOpen = false),
+                    child: SlideFade(
+                      from: AxisDirection.left,
+                      child: SideMenuPage(
+                        state: state,
+                        onClose: () => setState(() => _menuOpen = false),
+                      ),
                     ),
                   ),
               ],
