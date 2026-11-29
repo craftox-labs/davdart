@@ -349,16 +349,16 @@ class EventDetail extends StatelessWidget {
                           style: t.type.captionStyle.copyWith(color: t.muted),
                         ),
                       ],
-                      SizedBox(height: t.space.xl),
+                      SizedBox(height: t.space.sectionGap),
                       if (edit || event.description.trim().isNotEmpty)
                         Padding(
-                          padding: EdgeInsets.only(bottom: t.space.sm),
+                          padding: EdgeInsets.only(bottom: t.space.rowGap),
                           child: SectionLabel('Description'),
                         ),
                       _description(context, event, draft, edit, bodyTap),
                       if (draft == null)
                         Padding(
-                          padding: EdgeInsets.only(top: t.space.xxl),
+                          padding: EdgeInsets.only(top: t.space.sectionGap),
                           child: CommentsSection(state: state, uid: uid),
                         ),
                     ],

@@ -339,7 +339,7 @@ class DetailView extends StatelessWidget {
                       if (rows.isNotEmpty) ...[
                         SizedBox(height: t.space.md),
                         PropertySection(rows: rows),
-                        SizedBox(height: t.space.xl),
+                        SizedBox(height: t.space.sectionGap),
                       ],
                       if (draft != null)
                         NoteEditor(state: state, draft: draft, full: full)
@@ -348,12 +348,12 @@ class DetailView extends StatelessWidget {
                       if (draft == null &&
                           state.tasksByParent(note.uid).isNotEmpty)
                         Padding(
-                          padding: EdgeInsets.only(top: t.space.xxl),
+                          padding: EdgeInsets.only(top: t.space.sectionGap),
                           child: ChildTasks(state: state, parentUid: note.uid),
                         ),
                       if (draft == null && !folder)
                         Padding(
-                          padding: EdgeInsets.only(top: t.space.xxl),
+                          padding: EdgeInsets.only(top: t.space.sectionGap),
                           child: CommentsSection(state: state, uid: uid),
                         ),
                       FutureBuilder<List<Revision>>(
@@ -363,7 +363,7 @@ class DetailView extends StatelessWidget {
                           final revs = snap.data ?? const <Revision>[];
                           if (revs.isEmpty) return const SizedBox.shrink();
                           return Padding(
-                            padding: EdgeInsets.only(top: t.space.xxl),
+                            padding: EdgeInsets.only(top: t.space.sectionGap),
                             child: FAccordion(
                               key: const Key('revisions'),
                               children: [

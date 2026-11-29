@@ -184,7 +184,7 @@ class EventsPanel extends StatelessWidget {
         final dayBlock = homeDay == null || dayIsToday
             ? null
             : Padding(
-                padding: EdgeInsets.only(top: t.space.md),
+                padding: EdgeInsets.only(top: t.space.cardGap),
                 child: Column(
                   key: const Key('calendar-day-pin'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
