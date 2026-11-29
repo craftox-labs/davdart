@@ -3230,6 +3230,12 @@ class AppState extends ChangeNotifier {
       });
       if (error != null) return;
     }
+    // Items filed under the project are unassigned by the delete; Undo files
+    // them again.
+    final filed = [
+      for (final i in _inboxNotes.values.map(InboxItem.fromNote))
+        if (i.projectUid == uid) i.uid,
+    ];
     await deleteNote(uid);
     if (error != null) return;
     // One Undo puts the folder and everything that was under it back. The
@@ -3252,6 +3258,13 @@ class AppState extends ChangeNotifier {
         }
       });
       if (error != null) return;
+      for (final id in filed) {
+        // Only items still in no project: a later assignment is left alone.
+        final n = _inboxNotes[id];
+        if (n != null && InboxItem.fromNote(n).projectUid == null) {
+          await setInboxProject(id, uid);
+        }
+      }
       final backTasks = [
         for (final k in tasks)
           if (taskIds.contains(k.uid) && k.parentUid == home) k,

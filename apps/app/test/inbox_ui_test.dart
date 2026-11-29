@@ -364,7 +364,7 @@ void projectTests() {
     ) async {
       final s = await _app(t, notes: _projNotes);
       expect(_ids(s), ['a1', 'b1', 'n1']);
-      expect(t.widget<Text>(_k('home-inbox-project-a1')).data, ' · Alpha');
+      expect(t.widget<Text>(_k('home-inbox-project-a1')).data, '· Alpha');
       expect(_k('home-inbox-project-n1'), findsNothing);
     });
 
@@ -429,6 +429,16 @@ void projectTests() {
       await t.tap(_k('property-option-project-clear'));
       await t.pumpAndSettle();
       expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, isNull);
+    });
+
+    testWidgets('Undo of a project delete files its items again', (t) async {
+      final s = await _app(t, notes: _projNotes);
+      await s.deleteProject('p');
+      await t.pumpAndSettle();
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, isNull);
+      await s.undoBoard(s.pendingUndo!);
+      await t.pumpAndSettle();
+      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, 'p');
     });
 
     testWidgets('deleting a project unassigns its items, open and closed', (

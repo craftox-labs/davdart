@@ -807,8 +807,8 @@ McpServer buildMcpServer({
           'to, target) leaves an item; it is for the actor (captured) unless '
           'to names someone else (notify); project (name or uid of a project '
           'folder) files it under that project. assign sets or, with project '
-          'empty, clears an item\'s project (needs id). close and open need id (the inbox '
-          'item uid). Closed items are purged after 30 days.$_collNote',
+          'empty, clears an item\'s project (needs id). close and open need '
+          'id (the inbox item uid). Closed items are purged after 30 days.$_collNote',
       {
         'collection': collS,
         'action': JsonSchema.string(

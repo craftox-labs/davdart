@@ -654,4 +654,37 @@ void main() {
     expect(work.ics, hasLength(2));
     expect(other.ics, hasLength(dItems.length + 5));
   });
+
+  test('a moved inbox item loses a project that stays behind', () async {
+    final t = DateTime.utc(2026, 11, 1);
+    for (final n in [
+      Note(
+          uid: 'pc',
+          summary: 'Projects',
+          categories: [folderTag, projectsTag],
+          created: t,
+          lastModified: t),
+      Note(
+          uid: 'pr',
+          summary: 'Proj A',
+          categories: [folderTag],
+          parentUid: 'pc',
+          created: t,
+          lastModified: t),
+    ]) {
+      await src.client.putNote(n, touch: false);
+    }
+    final loose = await mk(ItemKind.note, 'Loose');
+    await src.addInboxItem('look', target: loose, project: 'Proj A');
+    expect((await src.listInbox()).single.projectUid, 'pr');
+    await src.moveToCollection(
+      dst,
+      'Loose',
+      backupDir: '/b',
+      backupWriter: (d, f) => f.length,
+    );
+    final moved = await dst.listInbox();
+    expect(moved, hasLength(1));
+    expect(moved.single.projectUid, isNull);
+  });
 }

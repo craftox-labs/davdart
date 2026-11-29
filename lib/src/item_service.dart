@@ -2149,6 +2149,7 @@ class ItemService {
         if (cu != null && threadFresh.containsKey(cu)) {
           setExtraValue(cn.extraLines, inboxCommentProperty, threadFresh[cu]);
         }
+        // A project outside the copied set stays behind: the copy is unassigned.
         final pj = extraValue(n.extraLines, inboxProjectProperty);
         if (pj != null) {
           setExtraValue(

@@ -135,12 +135,14 @@ class InboxEntry extends StatelessWidget {
                   ),
                   if (project != null)
                     Flexible(
-                      child: Text(
-                        ' · ${project.summary}',
-                        key: Key('$prefix-project-$uid'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      child: Padding(
+                        padding: EdgeInsets.only(left: t.space.xs),
+                        child: OverflowTip(
+                          '· ${project.summary}',
+                          tip: project.summary,
+                          textKey: Key('$prefix-project-$uid'),
+                          style: t.type.captionStyle.copyWith(color: t.muted),
+                        ),
                       ),
                     ),
                 ],
