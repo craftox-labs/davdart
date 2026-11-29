@@ -1629,4 +1629,31 @@ void _shellGroups() {
     await t.pumpAndSettle();
     expect(t.binding.hasScheduledFrame, isFalse);
   });
+  testWidgets('an event for someone else shows on the grid with @name, '
+      'mine does not', (t) async {
+    final s = await _state(
+      t,
+      events: [
+        Event(
+          uid: 'theirs',
+          summary: 'Their call',
+          dtstart: const ICalDate('20261120T090000Z'),
+          dtend: const ICalDate('20261120T100000Z'),
+          extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+        ),
+        Event(
+          uid: 'mine',
+          summary: 'Mine',
+          dtstart: const ICalDate('20261121T090000Z'),
+          dtend: const ICalDate('20261121T100000Z'),
+        ),
+      ],
+    );
+    await _pump(t, s);
+    expect(_k('calendar-chip-2026-11-20-0'), findsOneWidget);
+    expect(t.widget<Text>(_k('calendar-assignee-theirs')).data, '@claude');
+    expect(_k('calendar-chip-2026-11-21-0'), findsOneWidget);
+    expect(_k('calendar-assignee-mine'), findsNothing);
+    expect(s.isMine(s.events.firstWhere((e) => e.uid == 'theirs')), isFalse);
+  });
 }

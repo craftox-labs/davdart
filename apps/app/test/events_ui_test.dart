@@ -917,4 +917,22 @@ void main() {
       }
     }
   });
+  testWidgets('an event assigned to others is listed with its @name', (
+    t,
+  ) async {
+    final theirs = Event(
+      uid: 'theirs',
+      summary: 'Their call',
+      dtstart: timedIn(1, 9),
+      dtend: timedIn(1, 10),
+      extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+    );
+    final s = await _panel(t, events: [mkEvent('mine', days: 1), theirs]);
+    expect(_p('event-time-theirs'), findsOneWidget);
+    expect(_p('assignee-theirs'), findsOneWidget);
+    expect(t.widget<Text>(_p('assignee-theirs')).data, '@claude');
+    expect(_p('assignee-mine'), findsNothing);
+    expect(s.isMine(theirs), isFalse);
+    expect(s.filteredPersonalEvents.map((e) => e.uid), contains('theirs'));
+  });
 }

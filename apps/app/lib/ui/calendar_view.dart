@@ -247,7 +247,7 @@ class _CalendarViewState extends State<CalendarView> {
     if (widget.scoped) return state.scopedEvents;
     return [
       for (final e in state.events)
-        if (!state.inProjectsLayer(e.uid) && state.isMine(e)) e,
+        if (!state.inProjectsLayer(e.uid)) e,
     ];
   }
 
@@ -2087,10 +2087,13 @@ class _CalendarViewState extends State<CalendarView> {
   }) {
     final tone = event ? t.accent : t.statusTodo;
     final small = t.type.microStyle.copyWith;
+    final item = state.findItem(uid);
+    final who = item == null ? null : state.assigneeOfItem(item);
+    final other = who != null && who != state.meName ? who : null;
     return FTappable(
       key: key,
       behavior: HitTestBehavior.opaque,
-      semanticsLabel: title,
+      semanticsLabel: other == null ? title : '$title, assigned to $other',
       onPress: () => _openItem(day, uid, event: event),
       child: Padding(
         padding: EdgeInsets.only(top: t.space.xxs),
@@ -2136,6 +2139,18 @@ class _CalendarViewState extends State<CalendarView> {
                               style: small(color: muted ? t.muted : t.fg),
                             ),
                           ),
+                          if (other != null) ...[
+                            SizedBox(width: t.space.xxs),
+                            Flexible(
+                              child: Text(
+                                '@$other',
+                                key: Key('calendar-assignee-$uid'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: small(color: t.muted),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
