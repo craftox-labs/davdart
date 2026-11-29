@@ -65,13 +65,16 @@ void main() {
     await _pump(t, 1280, LayoutSide.start);
     final logo = t.getRect(_k('logo-slot'));
     final home = t.getRect(_k('rail-home'));
+    final inbox = t.getRect(_k('rail-inbox'));
     final notes = t.getRect(_k('rail-notes'));
     final tasks = t.getRect(_k('rail-tasks'));
     final events = t.getRect(_k('rail-events'));
     final search = t.getRect(_k('rail-search'));
     expect(home.top, greaterThanOrEqualTo(logo.bottom));
     // One step inside a group; a wider gap where the tools start.
-    final step = notes.top - home.top;
+    // Inbox sits second, after Home.
+    final step = inbox.top - home.top;
+    expect(notes.top - inbox.top, closeTo(step, 1));
     expect(tasks.top - notes.top, closeTo(step, 1));
     expect(events.top - tasks.top, closeTo(step, 1));
     expect(search.top - events.top, greaterThan(step));

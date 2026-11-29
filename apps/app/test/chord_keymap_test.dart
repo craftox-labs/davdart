@@ -268,6 +268,14 @@ void main() {
       expect(s.sidebarCollapsed, !c);
     });
 
+    // The Home panel beside the detail now has its own Inbox capture field,
+    // so the note's title field is no longer the first EditableText.
+    Finder titleField(AppState s) => find.byWidgetPredicate(
+      (w) =>
+          w is EditableText &&
+          w.controller == s.draftFor('n1')!.titleController,
+    );
+
     Future<AppState> editing(WidgetTester t) async {
       final s = await pumpTasksApp(
         t,
@@ -277,7 +285,7 @@ void main() {
       await t.pumpAndSettle();
       s.startEdit('n1');
       await t.pumpAndSettle();
-      await t.tap(find.byType(EditableText).first);
+      await t.tap(titleField(s));
       await t.pumpAndSettle();
       return s;
     }
@@ -298,7 +306,7 @@ void main() {
       t,
     ) async {
       final s = await editing(t);
-      await t.enterText(find.byType(EditableText).first, 'Changed');
+      await t.enterText(titleField(s), 'Changed');
       await t.pumpAndSettle();
       expect(await _chord(t, _c('ctrl+shift+w')), isTrue);
       expect(_k('leave-discard'), findsOneWidget);
