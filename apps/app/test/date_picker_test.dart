@@ -1,7 +1,9 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/theme/tokens.dart';
+import 'package:davdart_app/ui/option_keys.dart';
 import 'package:davdart_app/ui/property/date_property_picker.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -10,7 +12,12 @@ Finder _k(String k) => find.byKey(Key(k));
 
 const _tokens = Tokens.light;
 
-Future<void> _pump(WidgetTester t, Widget child, {double width = 1000}) async {
+Future<void> _pump(
+  WidgetTester t,
+  Widget child, {
+  double width = 1000,
+  bool vim = true,
+}) async {
   t.view.physicalSize = Size(width, 800);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -21,9 +28,12 @@ Future<void> _pump(WidgetTester t, Widget child, {double width = 1000}) async {
         textDirection: TextDirection.ltr,
         child: MediaQuery(
           data: MediaQueryData(size: Size(width, 800)),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(width: width, child: child),
+          child: VimKeysScope(
+            vim: vim,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, child: child),
+            ),
           ),
         ),
       ),
@@ -42,6 +52,62 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('DatePropertyPicker', () {
+    // Focuses the 10th and returns a function that presses keys and then
+    // Enter, giving the day picked.
+    Future<Future<DateTime?> Function(List<LogicalKeyboardKey>)> calendar(
+      WidgetTester t, {
+      required bool vim,
+    }) async {
+      DateTime? picked;
+      await _pump(
+        t,
+        DatePropertyPicker(id: 'd', onPick: (d) => picked = d),
+        vim: vim,
+      );
+      Focus.of(
+        t.element(
+          find
+              .descendant(
+                of: _k('property-date-d-calendar'),
+                matching: find.text('10'),
+              )
+              .first,
+        ),
+      ).requestFocus();
+      await t.pump();
+      // The test font overflows the calendar header.
+      while (t.takeException() != null) {}
+      return (keys) async {
+        for (final k in [...keys, LogicalKeyboardKey.enter]) {
+          await t.sendKeyEvent(k);
+          await t.pump();
+        }
+        while (t.takeException() != null) {}
+        return picked;
+      };
+    }
+
+    testWidgets('the calendar moves with h/j/k/l like the arrows', (t) async {
+      final press = await calendar(t, vim: true);
+      final moved = await press([LogicalKeyboardKey.keyH]);
+      // A day and a week away and back again, by arrows and letters.
+      expect(await press([LogicalKeyboardKey.arrowRight]), isNot(moved));
+      expect(await press([LogicalKeyboardKey.keyH]), moved);
+      expect(await press([LogicalKeyboardKey.keyK]), isNot(moved));
+      expect(await press([LogicalKeyboardKey.keyJ]), moved);
+      expect(await press([LogicalKeyboardKey.arrowUp]), isNot(moved));
+      expect(await press([LogicalKeyboardKey.keyJ]), moved);
+      expect(await press([LogicalKeyboardKey.keyL]), isNot(moved));
+    });
+
+    testWidgets('with Vim off the calendar ignores the letters', (t) async {
+      final press = await calendar(t, vim: false);
+      final first = await press([LogicalKeyboardKey.keyH]);
+      expect(await press([LogicalKeyboardKey.keyJ]), first);
+      expect(await press([LogicalKeyboardKey.keyL]), first);
+      expect(await press([LogicalKeyboardKey.arrowLeft]), isNot(first));
+    });
+
     testWidgets('the relative days, then the week, a calendar and Clear', (
       t,
     ) async {

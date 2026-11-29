@@ -79,15 +79,17 @@ class DatePropertyPicker extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: SizedBox(
                     width: t.property.datePickerWidth,
-                    child: FCalendar.grid(
-                      key: Key('property-date-$id-calendar'),
-                      selectionControl: FDateSelectionControl.managedSingle(
-                        initial: value,
-                        onChange: (d) {
-                          if (d != null) {
-                            onPick(DateTime.utc(d.year, d.month, d.day));
-                          }
-                        },
+                    child: GridKeys(
+                      child: FCalendar.grid(
+                        key: Key('property-date-$id-calendar'),
+                        selectionControl: FDateSelectionControl.managedSingle(
+                          initial: value,
+                          onChange: (d) {
+                            if (d != null) {
+                              onPick(DateTime.utc(d.year, d.month, d.day));
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ),
