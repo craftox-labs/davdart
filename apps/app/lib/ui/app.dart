@@ -909,14 +909,14 @@ class TopBar extends StatelessWidget {
         icon: spacesIcon,
         label: state.currentSpaceName ?? 'Spaces',
         labelKey: const Key('scope-pill-space'),
-        onPress: () => state.openPanel(Section.projects),
+        onPress: () => state.openPanel(state.resolveSection(Section.projects)),
       );
     }
     final tab = state.activeTab;
     return TopTabPill(
       icon: tab == null ? homeTabIcon : tabStripIcon(state, tab),
       label: state.mainPageTitle,
-      onPress: () => state.openPanel(Section.projects),
+      onPress: () => state.openPanel(state.resolveSection(Section.projects)),
     );
   }
 

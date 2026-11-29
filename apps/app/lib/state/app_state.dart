@@ -5891,7 +5891,7 @@ class AppState extends ChangeNotifier {
   String _taskGroupKey(String g) => 'davdart.tasks.$g.collapsed.v1';
 
   bool taskGroupCollapsed(String g) =>
-      prefs?.read(_taskGroupKey(g)) == 'true' || _taskGroupMemory[g] == true;
+      _taskGroupMemory[g] ?? prefs?.read(_taskGroupKey(g)) == 'true';
   final Map<String, bool> _taskGroupMemory = {};
 
   void setTaskGroupCollapsed(String g, bool v) {
