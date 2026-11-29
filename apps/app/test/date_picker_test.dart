@@ -87,25 +87,70 @@ void main() {
       };
     }
 
-    testWidgets('the calendar moves with h/j/k/l like the arrows', (t) async {
+    testWidgets('the calendar moves by exact days with h/j/k/l', (t) async {
       final press = await calendar(t, vim: true);
-      final moved = await press([LogicalKeyboardKey.keyH]);
-      // A day and a week away and back again, by arrows and letters.
-      expect(await press([LogicalKeyboardKey.arrowRight]), isNot(moved));
-      expect(await press([LogicalKeyboardKey.keyH]), moved);
-      expect(await press([LogicalKeyboardKey.keyK]), isNot(moved));
-      expect(await press([LogicalKeyboardKey.keyJ]), moved);
-      expect(await press([LogicalKeyboardKey.arrowUp]), isNot(moved));
-      expect(await press([LogicalKeyboardKey.keyJ]), moved);
-      expect(await press([LogicalKeyboardKey.keyL]), isNot(moved));
+      // The first arrow enters the grid (on today); that day is the start.
+      final base = (await press([LogicalKeyboardKey.arrowLeft]))!;
+      final d = Duration(days: 1);
+      final w = Duration(days: 7);
+      // Stay inside the month: step back first late in it, else forward.
+      final (day, week, undoDay, undoWeek) = base.day > 7
+          ? (
+              LogicalKeyboardKey.keyH,
+              LogicalKeyboardKey.keyK,
+              LogicalKeyboardKey.keyL,
+              LogicalKeyboardKey.keyJ,
+            )
+          : (
+              LogicalKeyboardKey.keyL,
+              LogicalKeyboardKey.keyJ,
+              LogicalKeyboardKey.keyH,
+              LogicalKeyboardKey.keyK,
+            );
+      final sign = base.day > 7 ? -1 : 1;
+      DateTime off(Duration x) => sign < 0 ? base.subtract(x) : base.add(x);
+      expect(await press([day]), off(d));
+      expect(await press([undoDay]), base);
+      expect(await press([week]), off(w));
+      expect(await press([undoWeek]), base);
     });
 
-    testWidgets('with Vim off the calendar ignores the letters', (t) async {
-      final press = await calendar(t, vim: false);
-      final first = await press([LogicalKeyboardKey.keyH]);
-      expect(await press([LogicalKeyboardKey.keyJ]), first);
-      expect(await press([LogicalKeyboardKey.keyL]), first);
-      expect(await press([LogicalKeyboardKey.arrowLeft]), isNot(first));
+    testWidgets('a text field below keeps the letters', (t) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await _pump(
+        t,
+        GridKeys(
+          child: Column(
+            children: [
+              EditableText(
+                controller: TextEditingController(),
+                focusNode: field,
+                style: const TextStyle(),
+                cursorColor: const Color(0xFF000000),
+                backgroundCursorColor: const Color(0xFF000000),
+              ),
+              const SizedBox(
+                width: 40,
+                height: 40,
+                child: Focus(child: Text('x')),
+              ),
+            ],
+          ),
+        ),
+      );
+      field.requestFocus();
+      await t.pump();
+      for (final k in [
+        LogicalKeyboardKey.keyJ,
+        LogicalKeyboardKey.keyK,
+        LogicalKeyboardKey.keyH,
+        LogicalKeyboardKey.keyL,
+      ]) {
+        await t.sendKeyEvent(k);
+        await t.pump();
+        expect(field.hasPrimaryFocus, isTrue);
+      }
     });
 
     testWidgets('the relative days, then the week, a calendar and Clear', (

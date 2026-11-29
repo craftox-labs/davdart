@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/note_menu.dart';
 import 'package:davdart_app/ui/option_keys.dart';
 import 'package:davdart_app/ui/parts.dart' show field;
 import 'package:davdart_app/ui/property/option_picker.dart';
@@ -176,8 +177,13 @@ void main() {
       expect(focused(), const Key('seg-a'));
     });
 
+    // The key of the menu row the focus is in.
+    Key? row() => FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<FItem>()
+        ?.key;
+
     for (final vim in [true, false]) {
-      testWidgets('a popover menu moves with j and k only with Vim on: $vim', (
+      testWidgets('a popover menu: j/k only with Vim on ($vim), arrows once', (
         t,
       ) async {
         await _pump(
@@ -186,16 +192,8 @@ void main() {
             menuBuilder: (ctx, c, _) => [
               FItemGroup(
                 children: [
-                  FItem(
-                    key: const Key('m-a'),
-                    title: const Text('A'),
-                    onPress: () {},
-                  ),
-                  FItem(
-                    key: const Key('m-b'),
-                    title: const Text('B'),
-                    onPress: () {},
-                  ),
+                  for (final n in ['a', 'b', 'c'])
+                    FItem(key: Key('m-$n'), title: Text(n), onPress: () {}),
                 ],
               ),
             ],
@@ -209,18 +207,124 @@ void main() {
         );
         await t.tap(_k('m-open'));
         await t.pumpAndSettle();
-        bool inB() =>
-            FocusManager.instance.primaryFocus?.context
-                ?.findAncestorWidgetOfExactType<FItem>()
-                ?.key ==
-            const Key('m-b');
-        Focus.of(t.element(find.text('A'))).requestFocus();
+        Focus.of(t.element(find.text('a'))).requestFocus();
         await t.pump();
         await _key(t, LogicalKeyboardKey.keyJ);
-        expect(inB(), vim);
+        expect(row(), vim ? const Key('m-b') : const Key('m-a'));
         await _key(t, LogicalKeyboardKey.arrowDown);
-        expect(inB(), !vim);
+        expect(row(), vim ? const Key('m-c') : const Key('m-b'));
+        await _key(t, LogicalKeyboardKey.keyK);
+        expect(row(), const Key('m-b'));
+      });
+
+      testWidgets('a menu sheet: j/k only with Vim on ($vim), arrows once', (
+        t,
+      ) async {
+        await _sheet(t, vim: vim);
+        await _key(t, LogicalKeyboardKey.keyJ);
+        expect(row(), vim ? const Key('s-a') : null);
+        await _key(t, LogicalKeyboardKey.arrowDown);
+        // One step: the first row (Vim off: none yet, Down is forui's).
+        expect(row(), isNot(const Key('s-c')));
+        if (vim) {
+          expect(row(), const Key('s-b'));
+          await _key(t, LogicalKeyboardKey.keyK);
+          expect(row(), const Key('s-a'));
+        }
       });
     }
+
+    testWidgets('a menu sheet: a submenu swap starts j on its first row', (
+      t,
+    ) async {
+      await _sheet(t, vim: true);
+      await t.tap(_k('s-sub'));
+      await t.pumpAndSettle();
+      expect(_k('menu-back'), findsOneWidget);
+      await _key(t, LogicalKeyboardKey.keyJ);
+      expect(row(), const Key('menu-back'));
+      await _key(t, LogicalKeyboardKey.keyJ);
+      expect(row(), const Key('s-x'));
+    });
   });
+}
+
+/// Opens a menu sheet of rows a, b and a submenu (x) and settles.
+Future<void> _sheet(WidgetTester t, {required bool vim}) async {
+  t.view.physicalSize = const Size(600, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    FTheme(
+      data: buildTheme(Brightness.light, touch: false),
+      child: VimKeysScope(
+        vim: vim,
+        child: WidgetsApp(
+          color: const Color(0xFF000000),
+          pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+            settings: settings,
+            pageBuilder: (c, _, _) => builder(c),
+          ),
+          home: const _SheetHost(),
+        ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+  await t.tap(_k('open-sheet'));
+  await t.pumpAndSettle();
+}
+
+class _SheetHost extends StatefulWidget {
+  const _SheetHost();
+  @override
+  State<_SheetHost> createState() => _SheetHostState();
+}
+
+class _SheetHostState extends State<_SheetHost> with TickerProviderStateMixin {
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topLeft,
+    child: GestureDetector(
+      key: const Key('open-sheet'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showMenuSheet(
+        context,
+        this,
+        (ctx, c) => [
+          FItemGroup(
+            children: menuRows(ctx, c, [
+              NoteMenuItem(
+                'a',
+                FLucideIcons.pencil,
+                () {},
+                key: const Key('s-a'),
+              ),
+              NoteMenuItem(
+                'b',
+                FLucideIcons.pencil,
+                () {},
+                key: const Key('s-b'),
+              ),
+              NoteMenuItem(
+                'sub',
+                FLucideIcons.pencil,
+                () {},
+                key: const Key('s-sub'),
+                children: [
+                  NoteMenuItem(
+                    'x',
+                    FLucideIcons.pencil,
+                    () {},
+                    key: const Key('s-x'),
+                  ),
+                ],
+              ),
+            ]),
+          ),
+        ],
+      ),
+      child: const SizedBox(width: 40, height: 40),
+    ),
+  );
 }
