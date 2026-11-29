@@ -110,7 +110,7 @@ List<PaletteEntry> paletteEntries(
       state.events,
       (e) => e.summary,
       (e) => [e.description, e.location],
-    ).take(maxItemHits).map((e) => hit('Calendar', e.uid, e.summary)),
+    ).take(maxItemHits).map((e) => hit('Events', e.uid, e.summary)),
   );
   return out;
 }

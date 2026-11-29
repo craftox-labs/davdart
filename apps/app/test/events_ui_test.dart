@@ -135,7 +135,7 @@ void main() {
       expect(_k('events-panel'), findsOneWidget);
       expect(_k('events-view'), findsOneWidget);
       expect(
-        find.descendant(of: _k('side-header'), matching: find.text('Calendar')),
+        find.descendant(of: _k('side-header'), matching: find.text('Events')),
         findsOneWidget,
       );
       expect(_k('new-event'), findsOneWidget);

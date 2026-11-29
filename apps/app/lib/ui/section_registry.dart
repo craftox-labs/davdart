@@ -8,7 +8,7 @@ import '../state/app_state.dart';
 /// place. The palette's `go.*` entries are listed by hand in `app_actions`.
 ///
 /// Keys stay tied to the [Section] names (`rail-notes`, `drop-…`), so a
-/// renamed label ('Calendar' for [Section.events]) keeps its keys.
+/// renamed label ('Events' for [Section.events]) keeps its keys.
 
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
@@ -80,10 +80,10 @@ const List<SectionDef> sectionDefs = [
     group: SectionGroup.personal,
     section: Section.tasks,
   ),
-  // The section keeps its enum value and keys; only the name says Calendar.
+  // The Events section lists the agenda; the calendar grids live on Home and in projects.
   SectionDef(
     id: 'events',
-    label: 'Calendar',
+    label: 'Events',
     icon: FLucideIcons.calendar,
     group: SectionGroup.personal,
     section: Section.events,
@@ -151,7 +151,7 @@ projectViews = [
   ),
   (
     id: 'events',
-    label: 'Calendar',
+    label: 'Events',
     icon: FLucideIcons.calendar,
     section: Section.events,
   ),
