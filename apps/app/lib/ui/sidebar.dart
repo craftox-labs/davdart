@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'key_nav_ui.dart';
+import 'motion.dart';
 import 'events_panel.dart';
 import 'inbox_panel.dart';
 import 'projects_panel.dart';
@@ -82,6 +83,12 @@ Section visibleSection(AppState state) {
 /// The panel of [section]; [onPick] runs after an action that should close
 /// the narrow sheet.
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
+    FadeIn(
+      key: ValueKey(section),
+      child: _sectionPanel(state, section, onPick),
+    );
+
+Widget _sectionPanel(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
       Section.spaces => SpacesSection(state: state, onPick: onPick),
       Section.inbox => InboxPanel(state: state, onPick: onPick),

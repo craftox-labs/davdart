@@ -382,3 +382,46 @@ class InsertItem extends StatelessWidget {
     return FadeSize(appear: scope?.fresh.contains(id) ?? false, child: child);
   }
 }
+
+/// A light fade-in of [child] on first build, for a page-level switch (a
+/// section's panel). Only opacity moves: the child is laid out, hit-tested and
+/// focusable from the first frame, so input and key navigation are never
+/// delayed. Give it a key per page so a switch remounts it and fades again.
+class FadeIn extends StatefulWidget {
+  const FadeIn({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this);
+  bool _init = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_init) return;
+    _init = true;
+    final m = tokensOf(context).motion;
+    _c.duration = motionDuration(context, m.slow);
+    if (motionOff(context)) {
+      _c.value = 1;
+    } else {
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: CurvedAnimation(parent: _c, curve: tokensOf(context).motion.curve),
+    child: widget.child,
+  );
+}

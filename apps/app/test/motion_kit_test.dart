@@ -265,4 +265,30 @@ void main() {
       expect(h(t, 'b'), 40);
     });
   });
+
+  group('FadeIn', () {
+    Widget host({bool reduced = false}) => _app(
+      FadeIn(child: SizedBox(key: const Key('c'), width: 40, height: 40)),
+      reduced: reduced,
+    );
+    double op(WidgetTester t) => t
+        .widget<FadeTransition>(find.byType(FadeTransition).last)
+        .opacity
+        .value;
+
+    testWidgets('fades in but is laid out and tappable at once', (t) async {
+      await t.pumpWidget(host());
+      expect(op(t), 0);
+      expect(t.getSize(find.byKey(const Key('c'))), const Size(40, 40));
+      await t.pump(_m.slow ~/ 2);
+      expect(op(t), inInclusiveRange(0.01, 0.99));
+      await t.pumpAndSettle();
+      expect(op(t), 1);
+    });
+
+    testWidgets('reduced motion: opaque at once', (t) async {
+      await t.pumpWidget(host(reduced: true));
+      expect(op(t), 1);
+    });
+  });
 }
