@@ -376,6 +376,33 @@ void main() {
       expect(find.byType(MotionRows), findsOneWidget);
     });
 
+    testWidgets('MotionRows sync stays linear: 500 rows add and remove', (
+      t,
+    ) async {
+      Widget host(int n) => _app(
+        SingleChildScrollView(
+          child: InsertScope(
+            ids: [for (var i = 0; i < n; i++) '$i'],
+            child: MotionRows(
+              rows: [
+                for (var i = 0; i < n; i++)
+                  MotionRow('$i', ValueKey('r$i'), const SizedBox(height: 1)),
+              ],
+            ),
+          ),
+        ),
+      );
+      final sw = Stopwatch()..start();
+      await t.pumpWidget(host(500));
+      await t.pumpWidget(host(250));
+      await t.pumpWidget(host(500));
+      await t.pumpAndSettle();
+      await t.pumpWidget(host(0));
+      await t.pumpAndSettle();
+      expect(find.byType(InsertItem), findsNothing);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     testWidgets('FadeSize resumes mid-run, no jump', (t) async {
       Widget host(bool v) => _app(
         FadeSize(
