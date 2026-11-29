@@ -550,10 +550,6 @@ class AppState extends ChangeNotifier {
 
   static const doubleClickWindow = Duration(milliseconds: 400);
 
-  /// The time source of double-click detection (a test sets a fake one: a
-  /// loaded machine can take longer than the window between two taps).
-  DateTime Function() clickClock = DateTime.now;
-
   static const _detailWidthKey = 'davdart.detail.width.v1';
   static const _layoutSideKey = 'davdart.layout.side.v1';
 
@@ -1893,12 +1889,12 @@ class AppState extends ChangeNotifier {
         t,
   ];
 
-  /// Personal events after the tag filter.
+  /// Loose events after the tag filter, including those assigned to others
+  /// (shown with their '@name'; Home's counts stay mine-only).
   List<Event> get filteredPersonalEvents => [
     for (final e in events)
       if ((eventTagFilter == null || e.categories.contains(eventTagFilter)) &&
-          !inProjectsLayer(e.uid) &&
-          isMine(e))
+          !inProjectsLayer(e.uid))
         e,
   ];
 
