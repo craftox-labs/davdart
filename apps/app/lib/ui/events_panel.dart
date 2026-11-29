@@ -21,6 +21,7 @@ import 'section_label.dart';
 import 'surface.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
+import 'page_layout.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
 
@@ -279,12 +280,7 @@ class EventsPanel extends StatelessWidget {
             body: ListView(
               key: const Key('events-view'),
               scrollCacheExtent: navCacheExtent,
-              padding: EdgeInsets.fromLTRB(
-                t.space.lg,
-                t.space.md,
-                t.space.lg,
-                t.space.huge,
-              ),
+              padding: pagePadding(context),
               children: [
                 ?dayBlock,
                 // Nothing to list at all: no events and no dated tasks
@@ -310,7 +306,7 @@ class EventsPanel extends StatelessWidget {
                       tasks[s.$1]!.isNotEmpty ||
                       s.$1 == selectedSection)
                     Padding(
-                      padding: EdgeInsets.only(top: t.space.md),
+                      padding: EdgeInsets.only(top: t.space.cardGap),
                       child: CollapsibleSection(
                         id: 'events-${s.$1}',
                         title: s.$2,
