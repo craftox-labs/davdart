@@ -189,9 +189,9 @@ class _TasksPanelState extends State<TasksPanel> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    MotionRows(
+                                    ...motionRowList(
                                       onIdle: onIdle,
-                                      rows: [
+                                      [
                                         for (final k in g.$3)
                                           MotionRow(
                                             k.uid,

@@ -35,6 +35,16 @@ Future<AppState> _app(WidgetTester t) => pumpTasksApp(
     _note('pn', 'Project note', parent: 'p'),
     _note('deep', 'Deep note', parent: 'pn'),
     _note('loose', 'Loose note'),
+    buildCommentNote(
+      uid: 'cm1',
+      targetUid: 'p',
+      asParent: true,
+      author: 'tm',
+      authorKind: 'human',
+      body: 'thread on the project',
+      mentions: const [],
+      now: DateTime.now().toUtc(),
+    ),
   ],
   tasks: [mkTask('pt', summary: 'Project task', parent: 'p')],
   events: [mkEvent('pe', summary: 'Project event', parent: 'p')],
@@ -85,5 +95,19 @@ void main() {
       s.notes.map((n) => '${n.uid}:${n.parentUid}').toList()..sort(),
       before,
     );
+  });
+
+  testWidgets('undo of a deleted project restores its comment thread', (
+    t,
+  ) async {
+    final s = await _app(t);
+    expect(s.commentsFor('p').map((c) => c.uid), ['cm1']);
+    await s.deleteProject('p');
+    await t.pumpAndSettle();
+    expect(s.commentsFor('p'), isEmpty);
+    await s.undoBoard(s.pendingUndo!);
+    await t.pumpAndSettle();
+    expect(s.commentsFor('p').map((c) => c.uid), ['cm1']);
+    expect(s.commentsFor('p').single.body, 'thread on the project');
   });
 }
