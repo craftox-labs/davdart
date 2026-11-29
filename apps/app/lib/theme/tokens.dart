@@ -170,6 +170,37 @@ class SpaceTokens {
 
   /// Start inset of a pane header (xl + xxs).
   final double paneInset;
+
+  // Roles: what a screen asks for, aliased onto the scale above. Tune a
+  // role's value here and every screen using it follows. A screen with a
+  // fab adds `fabInset(context)` to [pagePaddingBottom] separately.
+
+  /// Left and right padding of a page or panel.
+  double get pagePaddingH => xl;
+
+  /// Top padding of a page or panel.
+  double get pagePaddingTop => lg;
+
+  /// Bottom padding of a page or panel (before any fab inset).
+  double get pagePaddingBottom => xl;
+
+  /// Gap between stacked cards (and card columns).
+  double get cardGap => lg;
+
+  /// Gap between sections of a page (a label and its content group).
+  double get sectionGap => xxl;
+
+  /// Padding inside a card.
+  double get cardPadding => md;
+
+  /// Gap between rows or lines inside a card.
+  double get rowGap => sm;
+
+  /// Gap between items in a line (icon and text, chips in a wrap).
+  double get inlineGap => sm;
+
+  /// Gap between items in a tight line.
+  double get inlineGapTight => xs;
 }
 
 /// Corner radii.
