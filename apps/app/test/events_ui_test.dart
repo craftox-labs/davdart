@@ -276,6 +276,8 @@ void main() {
       t,
     ) async {
       final s = await _panel(t);
+      // Fake time: a slow machine cannot stretch the gap between clicks.
+      s.clickClock = t.binding.clock.now;
       await t.tap(_panelText('Lunch'));
       await t.pumpAndSettle();
       expect(s.peekUid, 'lunch');

@@ -235,4 +235,22 @@ void main() {
       expect(_k('property-option-status-todo'), findsOneWidget);
     });
   });
+
+  testWidgets('PickerRow announces selected and button', (t) async {
+    final h = t.ensureSemantics();
+    await _pump(t, PickerRow(label: 'Alpha', selected: true, onPress: () {}));
+    expect(
+      find.descendant(
+        of: find.byType(PickerRow),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              w.properties.selected == true &&
+              w.properties.button == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    h.dispose();
+  });
 }

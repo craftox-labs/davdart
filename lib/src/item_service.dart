@@ -1606,7 +1606,7 @@ class ItemService {
   }
 
   /// Adds a comment by [author] on [target]. Every recipient in [mentions]
-  /// and every `@name` in [body] other than the author gets one inbox item
+  /// and every `@name` in [body] (the author included) gets one inbox item
   /// (reason mention) pointing at the target and the comment.
   Future<CommentResult> addComment(
     String target,

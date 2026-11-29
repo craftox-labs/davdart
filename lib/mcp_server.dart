@@ -716,8 +716,8 @@ McpServer buildMcpServer({
           'people and agents. action: ${cActions.join(', ')}. list needs '
           'target (uid, href or exact title) and returns the target with its '
           'thread, oldest first. add needs target and text; every @name in '
-          'the text, and every name in mentions, gets an inbox item (never '
-          'the author). edit and delete need id (the comment uid) and only '
+          'the text, and every name in mentions, gets an inbox item (the '
+          'author too, for a self mention). edit and delete need id (the comment uid) and only '
           'work on the actor\'s own comments. Replies carry the target and '
           'the thread.$_collNote',
       {

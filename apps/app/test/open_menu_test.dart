@@ -151,6 +151,8 @@ void main() {
 
     testWidgets('a quick second click promotes to main', (t) async {
       final s = await _pump(t);
+      // Fake time: a slow machine cannot stretch the gap between clicks.
+      s.clickClock = t.binding.clock.now;
       final row = find.descendant(
         of: find.byType(HomeBoard),
         matching: find.text('Alpha'),
@@ -165,6 +167,8 @@ void main() {
 
     testWidgets('double-clicking the peek tab promotes it', (t) async {
       final s = await _pump(t);
+      // Fake time: a slow machine cannot stretch the gap between clicks.
+      s.clickClock = t.binding.clock.now;
       s.select('a');
       await t.pumpAndSettle();
       await t.tap(_k('detail-tab'));

@@ -165,14 +165,14 @@ class _CommentRowState extends State<CommentRow> {
               if (own && !_editing) ...[
                 IconAction(
                   key: Key('comment-edit-${c.uid}'),
-                  compact: true,
+                  compact: !narrowLayout(context),
                   tooltip: 'Edit comment',
                   icon: FLucideIcons.pencil,
                   onPress: () => setState(() => _editing = true),
                 ),
                 IconAction(
                   key: Key('comment-delete-${c.uid}'),
-                  compact: true,
+                  compact: !narrowLayout(context),
                   tooltip: 'Delete comment',
                   icon: FLucideIcons.trash2,
                   onPress: _delete,

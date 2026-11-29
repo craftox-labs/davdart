@@ -122,6 +122,23 @@ void main() {
     double box(WidgetTester t) =>
         t.getSize(find.byType(SizeTransition).first).height;
 
+    testWidgets('leaving under reduced motion still reports gone', (t) async {
+      var gone = 0;
+      Widget h(bool v, {bool reduced = false}) => _app(
+        FadeSize(
+          visible: v,
+          onGone: () => gone++,
+          child: const SizedBox(width: 40, height: 40),
+        ),
+        reduced: reduced,
+      );
+      await t.pumpWidget(h(true));
+      await t.pump(_m.medium ~/ 4);
+      await t.pumpWidget(h(false, reduced: true));
+      await t.pump();
+      expect(gone, 1);
+    });
+
     testWidgets('grows in on insert, then is the bare child', (t) async {
       await t.pumpWidget(host(true));
       await t.pump(_m.medium ~/ 4);
@@ -374,6 +391,33 @@ void main() {
       expect(find.byKey(const Key('row-90')), findsNothing);
       await t.pumpWidget(host(5));
       expect(find.byType(MotionRows), findsOneWidget);
+    });
+
+    testWidgets('MotionRows sync stays linear: 500 rows add and remove', (
+      t,
+    ) async {
+      Widget host(int n) => _app(
+        SingleChildScrollView(
+          child: InsertScope(
+            ids: [for (var i = 0; i < n; i++) '$i'],
+            child: MotionRows(
+              rows: [
+                for (var i = 0; i < n; i++)
+                  MotionRow('$i', ValueKey('r$i'), const SizedBox(height: 1)),
+              ],
+            ),
+          ),
+        ),
+      );
+      final sw = Stopwatch()..start();
+      await t.pumpWidget(host(500));
+      await t.pumpWidget(host(250));
+      await t.pumpWidget(host(500));
+      await t.pumpAndSettle();
+      await t.pumpWidget(host(0));
+      await t.pumpAndSettle();
+      expect(find.byType(InsertItem), findsNothing);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
     testWidgets('FadeSize resumes mid-run, no jump', (t) async {
