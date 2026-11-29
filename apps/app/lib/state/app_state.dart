@@ -503,6 +503,11 @@ class AppState extends ChangeNotifier {
   String? _clickSurface;
   DateTime? _clickAt;
 
+  /// Time source for the double-click window; tests swap in a fake clock so
+  /// a slow machine cannot stretch the gap between two simulated clicks.
+  @visibleForTesting
+  DateTime Function() clickClock = DateTime.now;
+
   /// A click on a note entry: opens it per [openMode] (the opposite with
   /// Ctrl or Cmd held), and a second
   /// click on the same note within [doubleClickWindow] promotes it to main.
@@ -513,7 +518,7 @@ class AppState extends ChangeNotifier {
       _clickAt = null;
       return openNote(uid, mode: opposite);
     }
-    final now = DateTime.now();
+    final now = clickClock();
     final dbl =
         _clickUid == uid &&
         _clickSurface == 'entry' &&
@@ -529,7 +534,7 @@ class AppState extends ChangeNotifier {
   /// promotes it when it is a double click.
   void clickOpenNote(String uid) {
     if (uid.isEmpty) return;
-    final now = DateTime.now();
+    final now = clickClock();
     final dbl =
         _clickUid == uid &&
         _clickSurface == 'peek' &&
