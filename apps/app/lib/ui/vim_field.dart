@@ -18,15 +18,9 @@ import 'theme.dart';
 /// The long-text field of an editor (note body, task or event description)
 /// with modal Vim editing (see [VimEngine]).
 ///
-/// Entering edit mode starts in NORMAL. A mouse click into the field enters
-/// INSERT at the click position (a drag keeps its selection). The caret in
-/// NORMAL is a one-character selection (the engine's [VimEngine.value]), the
-/// field is read-only outside INSERT so no stray character can be typed, and
-/// keys are taken only in NORMAL, VISUAL and the Ex/search line; INSERT passes
-/// every key to the text input except Esc, undo/redo and the chords. A
-/// composing IME is never intercepted. With the setting off (or on a touch
-/// platform) this is the plain field, exactly as before.
-class VimField extends StatefulWidget {
+/// A thin host of [VimEditor]: the Vim layer is shared, so every long-text
+/// field (note body, inline task and event descriptions) behaves the same.
+class VimField extends StatelessWidget {
   const VimField({
     super.key,
     required this.state,
@@ -47,11 +41,105 @@ class VimField extends StatefulWidget {
   final String label;
   final int? minLines;
 
+  /// Runs an Ex exit for the item; the text is the reason it did not go
+  /// through (shown in the footer).
+  Future<String?> _action(VimAction a) async {
+    final s = state;
+    switch (a) {
+      case VimAction.write:
+        return _saved(s.saveEdit(uid));
+      case VimAction.quit:
+        unawaited(s.leaveEdit(uid));
+      case VimAction.forceQuit:
+        s.discardEdit(uid);
+      case VimAction.writeQuit:
+        // saveAndLeave keeps edit mode when the save fails.
+        return _saved(s.saveAndLeave(uid));
+    }
+    return null;
+  }
+
+  /// The reason a `:w` / `:wq` did not save.
+  Future<String?> _saved(Future<bool> result) async {
+    if (await result) return null;
+    return state.draftFor(uid)?.titleEmpty == true
+        ? 'E: title is required'
+        : 'E: save failed';
+  }
+
   @override
-  State<VimField> createState() => _VimFieldState();
+  Widget build(BuildContext context) => VimEditor(
+    state: state,
+    controller: controller,
+    onAction: _action,
+    builder: (context, {required readOnly, showCursor}) => field(
+      key: fieldKey,
+      controller: controller,
+      minLines: minLines,
+      maxLines: null,
+      label: label,
+      readOnly: readOnly,
+      showCursor: showCursor,
+    ),
+  );
 }
 
-class _VimFieldState extends State<VimField> {
+/// Builds the text input of a [VimEditor]: [readOnly] outside INSERT.
+typedef VimInputBuilder = Widget Function(
+  BuildContext context, {
+  required bool readOnly,
+  bool? showCursor,
+});
+
+/// The shared Vim layer around one text input: the engine, key handling, the
+/// click-to-INSERT rule and the NORMAL/INSERT footer.
+///
+/// Entering starts in NORMAL. A mouse click into the field enters INSERT at
+/// the click position (a drag keeps its selection). The caret in NORMAL is a
+/// one-character selection (the engine's [VimEngine.value]), the input is
+/// read-only outside INSERT so no stray character can be typed, and keys are
+/// taken only in NORMAL, VISUAL and the Ex/search line; INSERT passes every
+/// key to the text input except Esc, undo/redo and the chords. A composing
+/// IME is never intercepted. With the setting off (or on a touch platform)
+/// this is just [builder] with a writable input.
+class VimEditor extends StatefulWidget {
+  const VimEditor({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.builder,
+    required this.onAction,
+    this.onNormalEscape,
+    this.focusNode,
+    this.showFooter = true,
+  });
+  final AppState state;
+  final TextEditingController controller;
+  final VimInputBuilder builder;
+
+  /// An Ex exit (`:w`, `:q`, `:wq`, `:q!`, `ZZ`, `ZQ`); a returned text is
+  /// shown in the footer as the reason it failed.
+  final FutureOr<String?> Function(VimAction action) onAction;
+
+  /// Esc in NORMAL with nothing pending (the host leaves the field). Null:
+  /// Esc does nothing there.
+  final VoidCallback? onNormalEscape;
+
+  /// When given, the engine starts afresh (NORMAL) each time the field
+  /// loses focus.
+  final FocusNode? focusNode;
+
+  /// The mode line under the input.
+  final bool showFooter;
+
+  /// Whether Vim editing applies (the setting on, not a touch platform).
+  static bool active(AppState s) => s.vimEditor && !isTouchPlatform;
+
+  @override
+  State<VimEditor> createState() => _VimFieldState();
+}
+
+class _VimFieldState extends State<VimEditor> {
   late VimEngine engine = _newEngine();
 
   VimEngine _newEngine() => VimEngine(
@@ -61,20 +149,34 @@ class _VimFieldState extends State<VimField> {
   );
   bool _pushing = false;
 
-  bool get _active => widget.state.vimEditor && !isTouchPlatform;
+  bool get _active => VimEditor.active(widget.state);
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_ctl);
+    widget.focusNode?.addListener(_focusChanged);
+  }
+
+  /// A field that lost the focus starts the next edit in NORMAL.
+  void _focusChanged() {
+    final n = widget.focusNode;
+    if (n == null || n.hasFocus || !mounted) return;
+    if (engine.mode == VimMode.normal && engine.pending.isEmpty) return;
+    engine.dispose();
+    setState(() => engine = _newEngine());
   }
 
   @override
-  void didUpdateWidget(VimField old) {
+  void didUpdateWidget(VimEditor old) {
     super.didUpdateWidget(old);
     // The callers key this widget by item uid, so another item builds a new
     // State (fresh engine; the register is not carried across items). Only a
     // swapped controller reaches here.
+    if (old.focusNode != widget.focusNode) {
+      old.focusNode?.removeListener(_focusChanged);
+      widget.focusNode?.addListener(_focusChanged);
+    }
     if (old.controller != widget.controller) {
       old.controller.removeListener(_ctl);
       widget.controller.addListener(_ctl);
@@ -85,6 +187,7 @@ class _VimFieldState extends State<VimField> {
 
   @override
   void dispose() {
+    widget.focusNode?.removeListener(_focusChanged);
     widget.controller.removeListener(_ctl);
     engine.dispose();
     super.dispose();
@@ -105,31 +208,11 @@ class _VimFieldState extends State<VimField> {
     _pushing = false;
   }
 
-  void _action(VimAction a) {
-    final s = widget.state;
-    final u = widget.uid;
-    switch (a) {
-      case VimAction.write:
-        unawaited(_saved(s.saveEdit(u)));
-      case VimAction.quit:
-        unawaited(s.leaveEdit(u));
-      case VimAction.forceQuit:
-        s.discardEdit(u);
-      case VimAction.writeQuit:
-        // saveAndLeave keeps edit mode when the save fails.
-        unawaited(_saved(s.saveAndLeave(u)));
-    }
-  }
+  void _action(VimAction a) => unawaited(_run(a));
 
-  /// Shows why a `:w` / `:wq` did not save.
-  Future<void> _saved(Future<bool> result) async {
-    final ok = await result;
-    if (ok || !mounted) return;
-    final s = widget.state;
-    final note = s.draftFor(widget.uid);
-    engine.fail(
-      note?.titleEmpty == true ? 'E: title is required' : 'E: save failed',
-    );
+  Future<void> _run(VimAction a) async {
+    final why = await widget.onAction(a);
+    if (why != null && mounted) engine.fail(why);
   }
 
   /// `<Space>` then keys: the bare-key app layer (`g t`), `<Space>` or `:`
@@ -192,12 +275,12 @@ class _VimFieldState extends State<VimField> {
         return _feed('C-r');
       }
       if (kb.isControlPressed && key == LogicalKeyboardKey.bracketLeft) {
-        return _feed('Esc');
+        return _escape();
       }
       return KeyEventResult.ignored;
     }
     if (kb.isAltPressed && !altGr) return KeyEventResult.ignored;
-    if (key == LogicalKeyboardKey.escape) return _feed('Esc');
+    if (key == LogicalKeyboardKey.escape) return _escape();
     if (engine.mode == VimMode.insert &&
         engine.lineText == null &&
         engine.crlf &&
@@ -223,6 +306,20 @@ class _VimFieldState extends State<VimField> {
     final token = keyToken(e, shift: kb.isShiftPressed);
     if (token == null) return KeyEventResult.ignored;
     return _feed(token);
+  }
+
+  /// Esc: INSERT/VISUAL go to NORMAL and a half-typed command is dropped; in
+  /// plain NORMAL the host decides ([VimEditor.onNormalEscape]).
+  KeyEventResult _escape() {
+    final leave = widget.onNormalEscape;
+    if (leave != null &&
+        engine.mode == VimMode.normal &&
+        engine.pending.isEmpty &&
+        engine.lineText == null) {
+      leave();
+      return KeyEventResult.handled;
+    }
+    return _feed('Esc');
   }
 
   KeyEventResult _feed(String token) {
@@ -259,15 +356,8 @@ class _VimFieldState extends State<VimField> {
     });
   }
 
-  Widget _plain({bool readOnly = false, bool? showCursor}) => field(
-    key: widget.fieldKey,
-    controller: widget.controller,
-    minLines: widget.minLines,
-    maxLines: null,
-    label: widget.label,
-    readOnly: readOnly,
-    showCursor: showCursor,
-  );
+  Widget _plain({bool readOnly = false, bool? showCursor}) =>
+      widget.builder(context, readOnly: readOnly, showCursor: showCursor);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -295,56 +385,57 @@ class _VimFieldState extends State<VimField> {
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.only(top: t.space.xs),
-            child: ListenableBuilder(
-              listenable: engine,
-              builder: (context, _) {
-                final line = engine.lineText;
-                final pending = engine.pending;
-                final msg = engine.message;
-                final insert = engine.mode == VimMode.insert;
-                return Row(
-                  children: [
-                    Text(
-                      engine.modeLabel,
-                      key: const Key('vim-mode'),
-                      style: t.type.captionStrong.copyWith(
-                        color: insert ? t.muted : t.accent,
-                      ),
-                    ),
-                    SizedBox(width: t.space.md),
-                    if (line != null)
-                      Flexible(
-                        child: Text(
-                          line,
-                          key: const Key('vim-ex'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.type.monoStyle,
-                        ),
-                      )
-                    else if (msg.isNotEmpty)
-                      Flexible(
-                        child: Text(
-                          msg,
-                          key: const Key('vim-message'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.type.captionStyle.copyWith(color: t.error),
-                        ),
-                      )
-                    else if (pending.isNotEmpty)
+          if (widget.showFooter)
+            Padding(
+              padding: EdgeInsets.only(top: t.space.xs),
+              child: ListenableBuilder(
+                listenable: engine,
+                builder: (context, _) {
+                  final line = engine.lineText;
+                  final pending = engine.pending;
+                  final msg = engine.message;
+                  final insert = engine.mode == VimMode.insert;
+                  return Row(
+                    children: [
                       Text(
-                        pending,
-                        key: const Key('vim-pending'),
-                        style: t.type.monoStyle.copyWith(color: t.muted),
+                        engine.modeLabel,
+                        key: const Key('vim-mode'),
+                        style: t.type.captionStrong.copyWith(
+                          color: insert ? t.muted : t.accent,
+                        ),
                       ),
-                  ],
-                );
-              },
+                      SizedBox(width: t.space.md),
+                      if (line != null)
+                        Flexible(
+                          child: Text(
+                            line,
+                            key: const Key('vim-ex'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.type.monoStyle,
+                          ),
+                        )
+                      else if (msg.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            msg,
+                            key: const Key('vim-message'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.type.captionStyle.copyWith(color: t.error),
+                          ),
+                        )
+                      else if (pending.isNotEmpty)
+                        Text(
+                          pending,
+                          key: const Key('vim-pending'),
+                          style: t.type.monoStyle.copyWith(color: t.muted),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
         ],
       );
     },
