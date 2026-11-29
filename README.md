@@ -19,7 +19,7 @@ Notes, tasks and events over CalDAV, local-first with sync. Notes are stored as 
 </tr>
 <tr>
 <td><img src="assets/screenshots/settings.png" alt="Settings, including Vim keys and Vim editing" width="420"></td>
-<td><img src="assets/screenshots/home-dark.png" alt="Home in the dark theme" width="420"></td>
+<td><img src="assets/screenshots/home-light.png" alt="Home in the light theme" width="420"></td>
 </tr>
 </table>
 
