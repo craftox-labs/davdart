@@ -23,6 +23,7 @@ import 'surface.dart';
 import 'empty_state.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
+import 'motion.dart';
 import 'panel_tags_drawer.dart';
 import 'section_registry.dart' show spacesLabel;
 import 'space_actions.dart';
@@ -373,7 +374,11 @@ class NotesSection extends _Section {
     );
 
     if (view == NotesView.tree) {
-      void walk(List<NoteNode> nodes, int depth) {
+      // Rows of [nodes] and (folded in a FadeSize) of their subtrees. [live] is
+      // false inside a collapsed folder: those rows are built so a fold can
+      // animate, but are not in the keyboard list.
+      List<Widget> walk(List<NoteNode> nodes, int depth, bool live) {
+        final out = <Widget>[];
         for (final n in nodes) {
           final kids = n.children.isNotEmpty;
           final open = !state.collapsed.contains(n.note.uid);
@@ -431,20 +436,22 @@ class NotesSection extends _Section {
             );
           }
           final uid = n.note.uid;
-          rows.add(
-            NavEntry(
-              uid,
-              uid: uid,
-              open: (mode) async {
-                if (AppState.isFolder(n.note)) {
-                  await state.guarded(() => state.openFolder(uid));
-                } else {
-                  await state.openNote(uid, mode: mode);
-                }
-              },
-            ),
-          );
-          body.add(
+          if (live) {
+            rows.add(
+              NavEntry(
+                uid,
+                uid: uid,
+                open: (mode) async {
+                  if (AppState.isFolder(n.note)) {
+                    await state.guarded(() => state.openFolder(uid));
+                  } else {
+                    await state.openNote(uid, mode: mode);
+                  }
+                },
+              ),
+            );
+          }
+          out.add(
             NavRow(
               key: ValueKey('nav-notes-$uid'),
               nav: state.nav,
@@ -453,11 +460,26 @@ class NotesSection extends _Section {
               child: row,
             ),
           );
-          if (kids && open) walk(n.children, depth + 1);
+          if (kids) {
+            out.add(
+              FadeSize(
+                key: ValueKey('fold-$uid'),
+                visible: open,
+                appear: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: walk(n.children, depth + 1, live && open),
+                ),
+              ),
+            );
+          }
         }
+        return out;
       }
 
-      walk(scoped ? state.noteTreeRoots : state.personalTreeRoots, 0);
+      body.addAll(
+        walk(scoped ? state.noteTreeRoots : state.personalTreeRoots, 0, true),
+      );
     } else {
       // The list: the scope's notes grouped under the folder they sit in.
       final scopeNotes =
