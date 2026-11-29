@@ -131,68 +131,122 @@ Widget _item(IconData icon, String text, VoidCallback tap, {bool on = false}) =>
       onPress: tap,
     );
 
-/// A settings row that picks one of [options] in the shared picker.
+/// A settings row that picks one of [options] in the shared picker. The
+/// [hint] shows under the row and is part of the row's own semantics.
 Widget _choiceRow<T>(
   BuildContext context, {
   required String id,
   required IconData icon,
   required String label,
+  required String hint,
   required T value,
   required List<PickerOption<T>> options,
   required ValueChanged<T> onPick,
-}) => Padding(
-  padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
-  child: PropertyTrigger(
-    sheetKey: Key('property-sheet-$id'),
-    picker: (context, control) => OptionPicker<T>(
-      id: id,
-      options: options,
-      value: value,
-      onPick: (v) {
-        control.hide();
-        if (v != null) onPick(v);
-      },
+}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    Padding(
+      padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
+      child: PropertyTrigger(
+        sheetKey: Key('property-sheet-$id'),
+        hint: hint,
+        picker: (context, control) => OptionPicker<T>(
+          id: id,
+          options: options,
+          value: value,
+          onPick: (v) {
+            control.hide();
+            if (v != null) onPick(v);
+          },
+        ),
+        child: PropertyRow(
+          key: Key(id),
+          icon: icon,
+          label: label,
+          text: options.firstWhere((o) => o.value == value).label,
+          interactive: true,
+        ),
+      ),
     ),
-    child: PropertyRow(
-      key: Key(id),
-      icon: icon,
-      label: label,
-      text: options.firstWhere((o) => o.value == value).label,
-      interactive: true,
-    ),
-  ),
+    ExcludeSemantics(child: _Muted(hint)),
+  ],
 );
 
+/// A disabled toggle is one node of its own (the enabled one gets it from its
+/// tap node): label, unchecked, disabled, with the hint.
+Widget _semantic({
+  required bool on,
+  required String label,
+  required String hint,
+  required bool checked,
+  required Widget child,
+}) => on
+    ? child
+    : Semantics(
+        container: true,
+        excludeSemantics: true,
+        enabled: false,
+        checked: checked,
+        label: label,
+        hint: hint,
+        child: child,
+      );
+
 /// A settings row that flips a flag: the shared checkbox as the value, the
-/// row itself the tap target. A null [onChange] leaves it off and inert.
+/// row itself the tap target (focusable, Enter and Space toggle it). One
+/// semantics node carries the label, the checked state and the [hint]. A null
+/// [onChange] leaves it off, inert and dimmed.
 Widget _toggleRow(
   BuildContext context, {
   required String id,
   required IconData icon,
   required String label,
+  required String hint,
   required bool value,
   required ValueChanged<bool>? onChange,
-}) => Padding(
-  padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
-  child: PropertyRow(
-    key: Key(id),
-    icon: icon,
-    label: label,
-    onTap: onChange == null ? null : () => onChange(!value),
-    readOnly: onChange == null,
-    value: Align(
-      alignment: Alignment.centerLeft,
-      child: IgnorePointer(
-        child: FCheckbox(
-          semanticsLabel: label,
-          value: value,
-          enabled: onChange != null,
-          onChange: (_) {},
+}) {
+  final t = tokensOf(context);
+  final on = onChange != null;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: t.space.md),
+        child: Opacity(
+          opacity: on ? 1 : t.dimmed,
+          child: _semantic(
+            on: on,
+            label: label,
+            hint: hint,
+            checked: value,
+            child: PropertyRow(
+              key: Key(id),
+              icon: icon,
+              label: label,
+              hint: hint,
+              checked: value,
+              onTap: on ? () => onChange(!value) : null,
+              readOnly: !on,
+              value: Align(
+                alignment: Alignment.centerLeft,
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: FCheckbox(
+                      value: value,
+                      enabled: on,
+                      onChange: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
-    ),
-  ),
-);
+      ExcludeSemantics(child: _Muted(hint)),
+    ],
+  );
+}
 
 abstract class _Section extends StatelessWidget {
   const _Section({super.key, required this.state, required this.onPick});
@@ -1188,6 +1242,7 @@ class SettingsSection extends _Section {
         id: 'layout-side',
         icon: FLucideIcons.panelLeft,
         label: 'Layout side',
+        hint: 'Which edge the icon rail sits on.',
         value: state.layoutSide,
         options: const [
           PickerOption(LayoutSide.start, 'Start'),
@@ -1195,13 +1250,13 @@ class SettingsSection extends _Section {
         ],
         onPick: state.setLayoutSide,
       ),
-      const _Muted('Which edge the icon rail sits on.'),
       _label(context, 'NOTES'),
       _choiceRow<OpenMode>(
         context,
         id: 'open-mode',
         icon: FLucideIcons.panelRight,
         label: 'Open notes in',
+        hint: 'What a click on a note does.',
         value: state.openMode,
         options: const [
           PickerOption(OpenMode.peek, 'Peek'),
@@ -1209,30 +1264,27 @@ class SettingsSection extends _Section {
         ],
         onPick: state.setOpenMode,
       ),
-      const _Muted('What a click on a note does.'),
       _label(context, 'KEYBOARD'),
       _toggleRow(
         context,
         id: 'vim-keys',
         icon: FLucideIcons.keyboard,
         label: 'Vim keys',
+        hint: 'Letter keys move and open things (press ? for the list).',
         value: state.vimKeys,
         onChange: state.setVimKeys,
       ),
-      const _Muted('Letter keys move and open things (press ? for the list).'),
       _toggleRow(
         context,
         id: 'vim-editor',
         icon: FLucideIcons.squareTerminal,
         label: 'Vim editing',
-        value: state.vimEditor && !isTouchPlatform,
-        onChange: isTouchPlatform ? null : state.setVimEditor,
-      ),
-      _Muted(
-        isTouchPlatform
+        hint: isTouchPlatform
             ? 'Needs a keyboard: off on phones and tablets.'
             : 'Modal editing (Normal, Insert, Visual) in text bodies; '
                   'press ? for the keys.',
+        value: state.vimEditor && !isTouchPlatform,
+        onChange: isTouchPlatform ? null : state.setVimEditor,
       ),
       _label(context, 'ABOUT'),
       const _Muted('davdart: notes and plans, kept in Spaces.'),
