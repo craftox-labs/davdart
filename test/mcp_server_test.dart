@@ -586,7 +586,8 @@ void main() {
 
     List<Map<String, dynamic>> lines() => [
           for (final l in file.readAsLinesSync())
-            if (l.isNotEmpty) jsonDecode(l) as Map<String, dynamic>,
+            if (l.isNotEmpty && !l.contains('"tool":"activity"'))
+              jsonDecode(l) as Map<String, dynamic>,
         ];
 
     setUp(() {

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'activity.dart';
 import 'assignee.dart';
 import 'board_order.dart';
 import 'caldav.dart';
@@ -712,11 +713,97 @@ ICalDate parseWhen(String s) {
 /// [CalDavClient] (ETag preconditions; a lost race is merged and retried once)
 /// and has a `dryRun` option that changes nothing.
 class ItemService {
-  ItemService(this.client, {DateTime Function()? now})
-      : _now = now ?? DateTime.now;
+  ItemService(
+    this.client, {
+    DateTime Function()? now,
+    this.activity,
+    String? actor,
+    String actorKind = 'human',
+  })  : _now = now ?? DateTime.now,
+        defaultActor = cleanName(actor) ?? 'tm',
+        defaultActorKind =
+            authorKinds.contains(actorKind) ? actorKind : 'human';
 
   final CalDavClient client;
   final DateTime Function() _now;
+
+  /// This service with [activity] recording to [store] (for front-ends that
+  /// are handed a ready service). Actor defaults as given.
+  ItemService withActivity(
+    ActivityStore store, {
+    String? actor,
+    String actorKind = 'agent',
+  }) =>
+      ItemService(
+        client,
+        now: _now,
+        activity: store,
+        actor: actor ?? defaultActor,
+        actorKind: actorKind,
+      );
+
+  /// Where every write is recorded (who, what, old and new value), or null
+  /// for no activity log.
+  final ActivityStore? activity;
+
+  /// Actor recorded when a call names neither `actor` nor `writer`, and its
+  /// kind (`human` or `agent`).
+  final String defaultActor;
+  final String defaultActorKind;
+
+  int _entrySeq = 0;
+
+  String _entryId() =>
+      '${_now().toUtc().microsecondsSinceEpoch.toRadixString(36)}'
+      '${(_entrySeq++).toRadixString(36)}${_rand.nextInt(1 << 20).toRadixString(36)}';
+
+  static final _rand = Random.secure();
+
+  /// Writes one activity entry (best effort: a failing log never undoes or
+  /// fails the write it describes). Returns the entry, or null.
+  Future<ActivityEntry?> _record(
+    String action,
+    ItemData item, {
+    String? actor,
+    String? writer,
+    List<ActivityChange> changes = const [],
+    String? detail,
+    List<String> uids = const [],
+    String? revertOf,
+  }) async {
+    final log = activity;
+    if (log == null) return null;
+    final named = cleanName(actor ?? writer);
+    final e = ActivityEntry(
+      id: _entryId(),
+      time: _now().toUtc(),
+      actor: named ?? defaultActor,
+      actorKind: defaultActorKind,
+      uid: item.uid,
+      itemKind: activityKindName(item),
+      title: item.title,
+      action: action,
+      changes: changes,
+      detail: detail,
+      uids: uids,
+      revertOf: revertOf,
+    );
+    try {
+      await log.add(e);
+      return e;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> _titleOfUid(String uid) async {
+    try {
+      for (final r in await _load()) {
+        if (r.uid == uid) return r.title;
+      }
+    } catch (_) {}
+    return '';
+  }
 
   Future<List<_Ref>> _load([ItemKind? only]) async {
     final out = <_Ref>[];
@@ -1099,6 +1186,7 @@ class ItemService {
       return ItemChange('create', true, desc, d, inbox: r.$1);
     }
     final saved = (await ref.put(client, ref)).toData(client.collection);
+    await _record('create', saved, actor: creator, writer: writer);
     final r = await _syncAssignInbox(saved, null, who, by, false);
     return ItemChange('create', false, desc, saved, inbox: r.$1);
   }
@@ -1130,12 +1218,20 @@ class ItemService {
   }) async {
     final next = _validAssignee(name, cleanName(actor ?? writer) ?? 'tm');
     String? prev;
-    final c = await _edit(id, 'assignee', kind, dryRun, (e, _) {
-      prev = assigneeOf(e._extra);
-      if (prev == next) return [];
-      setAssigneeLine(e._extra, next);
-      return ['assignee: ${prev ?? '-'} -> ${next ?? '-'}'];
-    }, writer);
+    final c = await _edit(
+      id,
+      'assignee',
+      kind,
+      dryRun,
+      (e, _) {
+        prev = assigneeOf(e._extra);
+        if (prev == next) return [];
+        setAssigneeLine(e._extra, next);
+        return ['assignee: ${prev ?? '-'} -> ${next ?? '-'}'];
+      },
+      writer,
+      actor,
+    );
     return _withAssignInbox(c, prev, next, actor ?? writer, dryRun);
   }
 
@@ -1236,21 +1332,34 @@ class ItemService {
     bool dryRun,
     List<String> Function(_Ref edit, List<_Ref> all) apply, [
     String? writer,
+    String? actor,
+    String? revertOf,
   ]) async {
     final all = await _load(kind);
     final base = _find(all, id, kind: kind);
     final edit = base.clone();
+    final before = base.toData();
     final changes = apply(edit, all);
     edit.stampWriter(writer);
     if (changes.isEmpty || dryRun) {
       return ItemChange(action, dryRun, changes, edit.toData());
     }
-    return ItemChange(
-      action,
-      false,
-      changes,
-      (await edit.put(client, base)).toData(client.collection),
-    );
+    final saved = (await edit.put(client, base)).toData(client.collection);
+    if (activity != null) {
+      final titles = {for (final r in all) r.uid: r.title};
+      final ch = activityChanges(before, saved, labelOf: (u) => titles[u]);
+      if (ch.isNotEmpty) {
+        await _record(
+          revertOf == null ? 'change' : 'revert',
+          saved,
+          actor: actor,
+          writer: writer,
+          changes: ch,
+          revertOf: revertOf,
+        );
+      }
+    }
+    return ItemChange(action, false, changes, saved);
   }
 
   /// Changes title, body, location (events) or start and end (events).
@@ -1274,64 +1383,203 @@ class ItemService {
         : _validAssignee(assignee, cleanName(actor ?? writer) ?? 'tm');
     String? prev;
     var changed = false;
-    final c = await _edit(id, 'update', kind, dryRun, (e, _) {
-      final ch = <String>[];
-      if (assignee != null) {
-        prev = assigneeOf(e._extra);
-        if (prev != next) {
-          changed = true;
-          setAssigneeLine(e._extra, next);
-          ch.add('assignee: ${prev ?? '-'} -> ${next ?? '-'}');
-        }
-      }
-      if (title != null && title != e.title) {
-        ch.add('title: "${e.title}" -> "$title"');
-        e.title = title;
-      }
-      if (body != null && body != e.body) {
-        ch.add('body: ${e.body.length} -> ${body.length} chars');
-        final raw = e.raw;
-        if (raw is Note) {
-          // Keep the managed header lines the new body does not carry.
-          final old = PlanItem.fromNote(raw).fields;
-          raw.description = body;
-          final p = PlanItem.fromNote(raw);
-          for (final k in const ['priority', 'status']) {
-            if (old[k] != null && !p.fields.containsKey(k)) {
-              p.fields[k] = old[k]!;
-            }
+    final c = await _edit(
+      id,
+      'update',
+      kind,
+      dryRun,
+      (e, _) {
+        final ch = <String>[];
+        if (assignee != null) {
+          prev = assigneeOf(e._extra);
+          if (prev != next) {
+            changed = true;
+            setAssigneeLine(e._extra, next);
+            ch.add('assignee: ${prev ?? '-'} -> ${next ?? '-'}');
           }
-          p.apply();
-        } else {
-          e.body = body;
         }
-      }
-      final raw = e.raw;
-      if (location != null || start != null || end != null) {
-        if (raw is! Event) {
-          throw ItemServiceException(
-            'location, start and end apply to events only',
-          );
+        if (title != null && title != e.title) {
+          ch.add('title: "${e.title}" -> "$title"');
+          e.title = title;
         }
-        if (location != null && location != raw.location) {
-          ch.add('location: "${raw.location}" -> "$location"');
-          raw.location = location;
+        if (body != null && body != e.body) {
+          ch.add('body: ${e.body.length} -> ${body.length} chars');
+          _setBody(e, body);
         }
-        if (start != null) {
-          ch.add('start: ${raw.dtstart?.value} -> $start');
-          raw.dtstart = parseWhen(start);
+        final raw = e.raw;
+        if (location != null || start != null || end != null) {
+          if (raw is! Event) {
+            throw ItemServiceException(
+              'location, start and end apply to events only',
+            );
+          }
+          if (location != null && location != raw.location) {
+            ch.add('location: "${raw.location}" -> "$location"');
+            raw.location = location;
+          }
+          if (start != null) {
+            ch.add('start: ${raw.dtstart?.value} -> $start');
+            raw.dtstart = parseWhen(start);
+          }
+          if (end != null) {
+            ch.add('end: ${raw.dtend?.value} -> $end');
+            raw.dtend = parseWhen(end);
+            raw.duration = null;
+          }
         }
-        if (end != null) {
-          ch.add('end: ${raw.dtend?.value} -> $end');
-          raw.dtend = parseWhen(end);
-          raw.duration = null;
-        }
-      }
-      return ch;
-    }, writer);
+        return ch;
+      },
+      writer,
+      actor,
+    );
     return changed
         ? _withAssignInbox(c, prev, next, actor ?? writer, dryRun)
         : c;
+  }
+
+  /// Sets the body. A note keeps the managed header lines (priority,
+  /// status) the new body does not carry.
+  static void _setBody(_Ref e, String body) {
+    final raw = e.raw;
+    if (raw is Note) {
+      final old = PlanItem.fromNote(raw).fields;
+      raw.description = body;
+      final p = PlanItem.fromNote(raw);
+      for (final k in const ['priority', 'status']) {
+        if (old[k] != null && !p.fields.containsKey(k)) {
+          p.fields[k] = old[k]!;
+        }
+      }
+      p.apply();
+    } else {
+      e.body = body;
+    }
+  }
+
+  /// Puts [v] (the text [activityFieldValue] gives) into [field] of [e].
+  void _applyField(_Ref e, List<_Ref> all, String field, String? v) {
+    switch (field) {
+      case 'title':
+        e.title = v ?? '';
+      case 'body':
+        _setBody(e, v ?? '');
+      case 'status':
+        _setStatus(e, v, _now());
+      case 'due':
+        if (e.raw is! Task) throw ItemServiceException('due is for tasks');
+        (e.raw as Task).due = v == null ? null : parseWhen(v);
+      case 'priority':
+        final n = v == null ? null : int.tryParse(v);
+        switch (e.raw) {
+          case Task t:
+            t.priority = n;
+          case Note n2:
+            _setNotePriority(n2, n);
+          default:
+            throw ItemServiceException('events have no priority');
+        }
+      case 'tags':
+        e.tags = [
+          ...e.tags.where(
+            (x) => x.startsWith('status-') || x.startsWith('kind-'),
+          ),
+          if (v != null && v.isNotEmpty) ...v.split(','),
+        ];
+      case 'parent':
+        if (!_tree(all).canMove(e.uid, v)) {
+          throw ItemServiceException('cannot move "${e.title}" back there');
+        }
+        e.parentUid = v;
+      case 'assignee':
+        setAssigneeLine(e._extra, v);
+      case 'location' || 'start' || 'end':
+        final ev = e.raw;
+        if (ev is! Event) {
+          throw ItemServiceException('$field applies to events only');
+        }
+        if (field == 'location') {
+          ev.location = v ?? '';
+        } else if (field == 'start') {
+          ev.dtstart = v == null ? null : parseWhen(v);
+        } else {
+          ev.dtend = v == null ? null : parseWhen(v);
+          ev.duration = null;
+        }
+      default:
+        throw ItemServiceException('cannot restore "$field"');
+    }
+  }
+
+  /// Restores the previous value of the fields entry [entryId] changed. When
+  /// the item no longer has the entry's new value in one of them, nothing is
+  /// written and the result carries the conflict ("changed since"); call
+  /// again with [force] to override. Needs an [activity] log. Not covered:
+  /// deleted items (the delete is final), comments, bulk entries, bodies
+  /// over [activityBodyMax]. The revert is itself logged (and revertable).
+  Future<RevertResult> revert(
+    String entryId, {
+    String? actor,
+    String? writer,
+    bool force = false,
+    bool dryRun = false,
+  }) async {
+    final log = activity;
+    if (log == null) throw ItemServiceException('no activity log');
+    final entry = await log.byId(entryId);
+    if (entry == null) throw ItemServiceException('no activity entry $entryId');
+    if (!entry.revertable) {
+      throw ItemServiceException(
+        entry.action == 'delete'
+            ? 'a deleted item cannot be restored'
+            : 'this entry cannot be reverted (${entry.action})',
+      );
+    }
+    final all = await _load();
+    final hit = all.where((r) => r.uid == entry.uid).firstOrNull;
+    if (hit == null) {
+      throw ItemServiceException('the item no longer exists');
+    }
+    final now = hit.toData();
+    final conflict = [
+      for (final c in entry.changes)
+        if (activityFieldValue(now, c.field) != c.newValue)
+          ActivityChange(c.field, activityFieldValue(now, c.field), c.newValue),
+    ];
+    if (conflict.isNotEmpty && !force) {
+      return RevertResult(
+        entry: entry,
+        reverted: false,
+        conflict: conflict,
+        dryRun: dryRun,
+      );
+    }
+    final c = await _edit(
+      entry.uid,
+      'revert',
+      null,
+      dryRun,
+      (e, all) {
+        final ch = <String>[];
+        for (final x in entry.changes) {
+          _applyField(e, all, x.field, x.oldValue);
+          ch.add('${x.field}: ${x.newValue ?? '-'} -> ${x.oldValue ?? '-'}');
+        }
+        return ch;
+      },
+      writer,
+      actor,
+      entry.id,
+    );
+    final fresh = c.dryRun || activity == null
+        ? null
+        : (await log.read(uid: entry.uid, limit: 1)).firstOrNull;
+    return RevertResult(
+      entry: entry,
+      reverted: !dryRun,
+      conflict: conflict,
+      dryRun: dryRun,
+      newEntry: fresh?.revertOf == entry.id ? fresh : null,
+    );
   }
 
   /// Moves an item under [parent] (uid or title), or to the top level when
@@ -1633,6 +1881,16 @@ class ItemService {
         await en.value.put(client, en.key);
       }
     }
+    if (!dryRun && edits.isNotEmpty) {
+      await _record(
+        'bulk',
+        base.toData(),
+        writer: writer,
+        detail: 'reordered ${edits.length} card(s) in ${col(st)} to place '
+            '"${base.title}"',
+        uids: [for (final r in edits.keys) r.uid],
+      );
+    }
     return RankChange(dryRun, col(st), changes, [
       for (final r in after0) RankedItem(r.uid, r.title, r.rank),
     ]);
@@ -1645,6 +1903,7 @@ class ItemService {
     ItemKind? kind,
     bool adoptChildren = true,
     String? writer,
+    String? actor,
     bool dryRun = false,
   }) async {
     final all = await _load();
@@ -1701,6 +1960,21 @@ class ItemService {
         await _putProject(n, null);
       }
       await ref.delete(client);
+      final d = ref.toData();
+      final moved =
+          kids.isEmpty ? '' : 'and moved ${kids.length} child(ren) up';
+      final gone = [
+        if (moved.isNotEmpty) moved,
+        if (comments.isNotEmpty) 'with ${comments.length} comment(s)',
+      ].join(' ');
+      await _record(
+        'delete',
+        d,
+        writer: writer,
+        actor: actor,
+        detail: gone.isEmpty ? null : gone,
+        uids: [for (final k in kids) k.uid],
+      );
     }
     return ItemChange('delete', dryRun, changes, ref.toData());
   }
@@ -1827,6 +2101,13 @@ class ItemService {
       now: now,
     );
     final saved = dryRun ? note : await client.putNote(note, touch: false);
+    if (!dryRun) {
+      await _record(
+        'comment',
+        ItemData(kind: ItemKind.note, uid: t.uid, title: t.title),
+        actor: who,
+      );
+    }
     final notified = await _notify(
       to,
       who,
@@ -1912,6 +2193,17 @@ class ItemService {
     final changed = text != old.body || fresh.isNotEmpty;
     final saved = dryRun || !changed ? edit : await _putThread(edit, base);
     final titleOf = {for (final r in await _load()) r.uid: r.title};
+    if (!dryRun && changed) {
+      await _record(
+        'comment-edit',
+        ItemData(
+          kind: ItemKind.note,
+          uid: old.targetUid,
+          title: titleOf[old.targetUid] ?? '',
+        ),
+        actor: actor ?? old.author,
+      );
+    }
     final notified = changed
         ? await _notify(
             fresh,
@@ -1950,6 +2242,17 @@ class ItemService {
         }
       }
       await client.deleteNote(base);
+      if (activity != null) {
+        await _record(
+          'comment-delete',
+          ItemData(
+            kind: ItemKind.note,
+            uid: c.targetUid,
+            title: await _titleOfUid(c.targetUid),
+          ),
+          actor: actor ?? c.author,
+        );
+      }
     }
     return CommentResult('delete', dryRun, c, const []);
   }
@@ -2433,6 +2736,14 @@ class ItemService {
         '${set.length} originals ($e); ${pending()}',
       );
     }
+    await _record(
+      'bulk',
+      root.toData(),
+      writer: writer,
+      detail: 'moved ${entries.length} item(s) starting at "${root.title}" '
+          'to ${target.client.collection.path}',
+      uids: [for (final r in set) r.uid],
+    );
     return MoveResult(false, plan, entries, dir, true, views.length);
   }
 }

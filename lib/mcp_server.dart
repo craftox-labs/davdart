@@ -82,6 +82,7 @@ McpServer buildMcpServer({
   HistoryLog? history,
   String? defaultWriter,
 }) {
+  items = _withLog(items, history, defaultWriter);
   if (groups.contains(ToolGroup.admin) && (backupDir ?? '').isEmpty) {
     throw ArgumentError(
       'the admin group needs a backup directory '
@@ -198,13 +199,17 @@ McpServer buildMcpServer({
     if (path == configuredPath) return items;
     return byPath.putIfAbsent(
       path,
-      () => ItemService(
-        CalDavClient(
-          collection: hit!.href,
-          username: svc.username,
-          password: svc.password,
-          client: svc.httpClient,
+      () => _withLog(
+        ItemService(
+          CalDavClient(
+            collection: hit!.href,
+            username: svc.username,
+            password: svc.password,
+            client: svc.httpClient,
+          ),
         ),
+        history,
+        defaultWriter,
       ),
     );
   }
@@ -418,7 +423,10 @@ McpServer buildMcpServer({
             'collection, item, writer, arguments. Filter by collection and '
             'item id (uid, href or exact title). The BEFORE snapshots (ICS '
             'of the item as it was) are left out unless include_bodies. '
-            'Writer names are self-declared.$_collNote',
+            'Writer names are self-declared. With activity_only (or actor) '
+            'it returns the activity log instead: one sentence per change '
+            'with actor, old and new values and the entry id revert takes.'
+            '$_collNote',
         {
           'collection': collS,
           'id': idS,
@@ -430,6 +438,14 @@ McpServer buildMcpServer({
           'include_bodies': JsonSchema.boolean(
             description: 'Include BEFORE snapshots and full arguments',
           ),
+          'activity_only': JsonSchema.boolean(
+            description: 'Only the activity entries (actor, kind, one '
+                'sentence, old and new values, revertable); they carry the '
+                'id that revert takes',
+          ),
+          'actor': JsonSchema.string(
+            description: 'Only activity entries by this actor',
+          ),
         },
         [],
         true,
@@ -438,6 +454,25 @@ McpServer buildMcpServer({
           if (a.string('collection') != null &&
               a.string('collection')!.trim().isNotEmpty) {
             coll = _slash((await svcFor(a)).client.collection.path);
+          }
+          final onlyActivity = (a.boolean('activity_only') ?? false) ||
+              a.string('actor') != null;
+          if (onlyActivity) {
+            final store = HistoryActivityStore(log, collection: coll);
+            String? uid;
+            final id = a.string('id');
+            if (id != null && id.trim().isNotEmpty) {
+              uid = (await (await svcFor(a)).get(id)).uid;
+            }
+            final es = await store.read(
+              uid: uid,
+              actor: a.string('actor'),
+              limit: a.integer('limit') ?? 20,
+            );
+            return {
+              'count': es.length,
+              'entries': [for (final e in es) e.toJson()],
+            };
           }
           final entries = log.read(
             collection: coll,
@@ -564,6 +599,37 @@ McpServer buildMcpServer({
         );
       },
     );
+    if (history != null) {
+      tool(
+        'revert',
+        'Undo one activity entry (an id from the history tool with '
+            'activity_only): restores the previous value of the fields it '
+            'changed. If the item has changed since (a field no longer has '
+            'the value the entry set) nothing is written and the answer says '
+            '"changed since"; call again with force true to override. Not '
+            'covered: deleted items, comments, bulk entries, bodies over '
+            '$activityBodyMax characters.$_collNote',
+        {
+          'collection': collS,
+          'id': JsonSchema.string(description: 'Activity entry id'),
+          'force': JsonSchema.boolean(description: 'Override "changed since"'),
+          'writer': writerS,
+          'dry_run': dryS,
+        },
+        ['id'],
+        false,
+        (a) async {
+          final svc = await svcFor(a);
+          return (await svc.revert(
+            a.req('id'),
+            writer: cleanWriter(a.string('writer')) ?? fallbackWriter,
+            force: a.boolean('force') ?? false,
+            dryRun: a.boolean('dry_run') ?? false,
+          ))
+              .toJson();
+        },
+      );
+    }
     tool(
       'rank',
       'Reorder a note or task inside its status column (the board order: '
@@ -1251,6 +1317,19 @@ class _A {
     collections: CollectionService(home: home, username: user, password: pass),
   );
 }
+
+/// [svc] recording its activity in [history] (when given and not already
+/// recording): actor `defaultWriter` (else `agent`), kind agent.
+ItemService _withLog(ItemService svc, HistoryLog? history, String? writer) =>
+    history == null || svc.activity != null
+        ? svc
+        : svc.withActivity(
+            HistoryActivityStore(
+              history,
+              collection: _slash(svc.client.collection.path),
+            ),
+            actor: cleanWriter(writer) ?? 'agent',
+          );
 
 /// Serves [serverFactory] over Streamable HTTP at `/mcp`, with a bearer token
 /// required on every request. Returns the running server; its `boundPort`

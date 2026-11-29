@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart/io.dart';
+import 'package:davdart/mcp_history.dart';
 import 'package:http/http.dart' as http;
 
 /// Thin command-line front-end over [ItemService] and [CollectionService].
@@ -38,6 +39,11 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   inbox assign UID PROJECT | unassign UID   (PROJECT: name or uid of a project folder)
   inbox close UID | open UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
+  history [ID] [--limit N] [--actor NAME]   (activity log: who changed what, one sentence each, newest first; with ID
+                                              only that item; entries are local to this machine's history file)
+  revert ENTRY [--force]                    (restore the previous value of what that entry changed; answers
+                                              "changed since" when the item moved on, --force overrides;
+                                              deleted items, comments and bulk entries are not revertable)
   collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
               | rename ID NAME | delete ID --confirm NAME [--non-empty] [--allow-unreadable] [--backup-dir DIR]
 actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or captures.
@@ -79,6 +85,7 @@ const _boolFlags = {
   'allow-unreadable',
   'no-subtree',
   'agent',
+  'force',
   'external',
   'all',
   'no-threads',
@@ -135,7 +142,7 @@ List<String> _csv(String? s) => (s ?? '')
 
 const _itemWrites = {
   'create', 'update', 'move', 'move-to', 'tag', 'status', 'due', 'priority',
-  'rank', 'delete', 'assign', 'unassign',
+  'rank', 'delete', 'assign', 'unassign', 'revert',
   // aliases
   'add', 'new', 'set-status', 'append', 'task', 'folder', 'rm',
 };
@@ -187,6 +194,7 @@ Future<int> runCli(
     'export',
     'comment',
     'inbox',
+    'history',
     ..._itemWrites,
   };
   if (!known.contains(cmd)) {
@@ -278,7 +286,29 @@ Future<int> runCli(
   }
   final client = CalDavClient(
       collection: target, username: user, password: pass, client: httpClient);
-  final svc = ItemService(client);
+  // Activity log: the JSONL history file (config `history`, DAVDART_HISTORY,
+  // else ~/.local/share/davdart/history.jsonl), local to this machine.
+  final home = environ['HOME'];
+  final histPath = p.opt('history-file') ??
+      cfg['history'] ??
+      environ['DAVDART_HISTORY'] ??
+      (home == null || home.isEmpty
+          ? null
+          : '$home/.local/share/davdart/history.jsonl');
+  final actorName =
+      cleanName(p.opt('as') ?? cfg['actor'] ?? environ['DAVDART_ACTOR']);
+  final svc = ItemService(
+    client,
+    activity: histPath == null
+        ? null
+        : HistoryActivityStore(
+            HistoryLog(histPath),
+            collection:
+                target.path.endsWith('/') ? target.path : '${target.path}/',
+          ),
+    actor: actorName,
+    actorKind: p.flag('agent') ? 'agent' : 'human',
+  );
   final ctx = _Ctx(
     p: p,
     o: o,
@@ -640,6 +670,42 @@ class _Ctx {
 
   Future<void> run(String cmd, List<String> rest) async {
     switch (cmd) {
+      case 'history':
+        final log = svc.activity;
+        if (log == null) throw UsageError('no history file (DAVDART_HISTORY)');
+        String? uid;
+        if (rest.isNotEmpty) uid = (await resolve(rest[0], kind: kind)).uid;
+        final es = await log.read(
+            uid: uid,
+            actor: p.opt('actor'),
+            limit: _int(p.opt('limit'), 20, 'limit'));
+        if (json) {
+          emit({
+            'count': es.length,
+            'entries': [for (final x in es) x.toJson()]
+          });
+        } else if (es.isEmpty) {
+          o.writeln('no activity');
+        } else {
+          for (final x in es) {
+            o.writeln('${x.time.toIso8601String()}  ${x.id}  '
+                '${uid == null ? x.namedSentence : x.sentence}'
+                '${x.actorKind == 'agent' ? ' (agent)' : ''}');
+          }
+        }
+      case 'revert':
+        final r = await svc.revert(_need(rest, 0, 'an ENTRY id'),
+            actor: actor, force: p.flag('force'), dryRun: dry);
+        if (json) {
+          emit(r.toJson());
+        } else if (r.hasConflict && !r.reverted) {
+          throw ItemServiceException(
+              '${r.conflictText}; use --force to override');
+        } else {
+          o.writeln(r.dryRun
+              ? 'dry run, nothing changed'
+              : 'reverted: ${r.entry.sentence}');
+        }
       case 'comment':
         await comment(rest);
       case 'inbox':

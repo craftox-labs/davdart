@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'src/activity.dart';
+
 /// One JSON object per line. Every write tool call adds an entry (time, tool,
 /// collection, item, writer, arguments and a BEFORE snapshot of the item as
 /// ICS). Nothing here ever sees the bearer token or the CalDAV password.
@@ -109,11 +111,56 @@ class HistoryLog {
         line = jsonEncode(e);
       }
     }
+    if (line.length > maxLine && e['changes'] is List) {
+      // Activity entries: clip long old and new values; such a change
+      // is flagged and cannot be reverted.
+      final cap = maxLine ~/ 8;
+      e['changes'] = [
+        for (final c in e['changes'] as List)
+          if (c is Map)
+            {
+              ...c,
+              for (final k in const ['old', 'new'])
+                if (c[k] is String && (c[k] as String).length > cap)
+                  k: (c[k] as String).substring(0, cap),
+              if ((c['old'] is String && (c['old'] as String).length > cap) ||
+                  (c['new'] is String && (c['new'] as String).length > cap))
+                'clipped': true,
+            }
+          else
+            c,
+      ];
+      line = jsonEncode(e);
+    }
     final f = File(path);
     final fresh = !f.existsSync();
     f.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
     if (fresh) _chmod600();
     return id;
+  }
+
+  /// Every parsed entry in the tail of the file, newest first.
+  Iterable<Map<String, dynamic>> _entries() sync* {
+    final f = File(path);
+    if (!f.existsSync()) return;
+    const tail = 16 * 1024 * 1024;
+    final len = f.lengthSync();
+    final raf = f.openSync();
+    String text;
+    try {
+      final start = len > tail ? len - tail : 0;
+      raf.setPositionSync(start);
+      text = utf8.decode(raf.readSync(len - start), allowMalformed: true);
+      if (start > 0) text = text.substring(text.indexOf('\n') + 1);
+    } finally {
+      raf.closeSync();
+    }
+    for (final l in text.split('\n').reversed) {
+      if (l.trim().isEmpty) continue;
+      try {
+        yield jsonDecode(l) as Map<String, dynamic>;
+      } catch (_) {}
+    }
   }
 
   /// Recent entries, newest first, optionally only those about [collection]
@@ -149,6 +196,7 @@ class HistoryLog {
       } catch (_) {
         continue;
       }
+      if (m['tool'] == 'activity') continue; // see HistoryActivityStore
       if (collection != null && m['collection'] != collection) continue;
       if (low != null &&
           !{
@@ -178,5 +226,57 @@ class HistoryLog {
       if (out.length >= limit) break;
     }
     return out;
+  }
+}
+
+/// The activity log ([ActivityStore]) kept in a [HistoryLog] file: the same
+/// JSONL as the write log, entries marked `"tool":"activity"`, local to the
+/// machine that runs the CLI or MCP server. [collection] tags every entry
+/// and filters reads (null: all).
+class HistoryActivityStore implements ActivityStore {
+  HistoryActivityStore(this.log, {this.collection});
+
+  final HistoryLog log;
+  final String? collection;
+
+  @override
+  Future<void> add(ActivityEntry e) async {
+    log.append({
+      'tool': 'activity',
+      if (collection != null) 'collection': collection,
+      ...e.toJson(),
+    });
+  }
+
+  Iterable<ActivityEntry> _all() sync* {
+    for (final m in log._entries()) {
+      if (m['tool'] != 'activity' || m['sentence'] == null) continue;
+      if (collection != null && m['collection'] != collection) continue;
+      try {
+        yield ActivityEntry.fromJson(m);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Future<List<ActivityEntry>> read({
+    String? uid,
+    Set<String>? uids,
+    String? actor,
+    int limit = 50,
+  }) async =>
+      [
+        for (final e in _all())
+          if ((actor == null || e.actor == actor) &&
+              activityMatches(e, uid: uid, uids: uids))
+            e,
+      ].take(limit).toList();
+
+  @override
+  Future<ActivityEntry?> byId(String id) async {
+    for (final e in _all()) {
+      if (e.id == id) return e;
+    }
+    return null;
   }
 }
