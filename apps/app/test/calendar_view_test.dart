@@ -5,6 +5,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/calendar_view.dart';
+import 'package:davdart_app/ui/motion.dart';
 import 'package:davdart_app/ui/chips.dart';
 import 'package:davdart_app/ui/property/option_picker.dart';
 import 'package:davdart_app/ui/theme.dart';
@@ -30,8 +31,7 @@ List<String> _header(WidgetTester t) {
 /// The circle (or ring) around a day's date number, from its
 /// `calendar-day-<y-m-d>` id.
 BoxDecoration _circle(WidgetTester t, String id) =>
-    t.widget<Container>(find.byKey(Key('calendar-number-$id'))).decoration!
-        as BoxDecoration;
+    t.widget<MotionFill>(find.byKey(Key('calendar-number-$id'))).decoration;
 
 /// A fixed clock: mid-November 2026 (the 1st is a Sunday, 30 days).
 final _now = DateTime.utc(2026, 11, 18, 10);
@@ -178,9 +178,9 @@ double _pitchOf(WidgetTester t) =>
     24;
 
 /// The ring or fill around a Week or Day header's date number.
-BoxDecoration _circle2(WidgetTester t, String id) =>
-    t.widget<Container>(find.byKey(Key('calendar-head-number-$id'))).decoration!
-        as BoxDecoration;
+BoxDecoration _circle2(WidgetTester t, String id) => t
+    .widget<MotionFill>(find.byKey(Key('calendar-head-number-$id')))
+    .decoration;
 
 /// The toolbar's period title.
 String? _title(WidgetTester t) => t.widget<Text>(_k('calendar-month')).data;
@@ -242,10 +242,10 @@ void main() {
   bool plusShown(WidgetTester t, String id) {
     final box = find.ancestor(
       of: _k('calendar-add-$id'),
-      matching: find.byType(Opacity),
+      matching: find.byType(FadeTransition),
     );
     return box.evaluate().isNotEmpty &&
-        t.widget<Opacity>(box.first).opacity > 0;
+        t.widget<FadeTransition>(box.first).opacity.value > 0;
   }
 
   testWidgets('the plus shows on hover, and for today and the picked day', (

@@ -5,6 +5,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/motion.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,13 +61,11 @@ Future<void> _pressDay(WidgetTester t, DateTime d) =>
     t.tap(find.byKey(Key('calendar-number-${d.year}-${d.month}-${d.day}')));
 
 /// The circle (or ring) around a day's date number in the grid.
-BoxDecoration _circle(WidgetTester t, DateTime d) =>
-    t
-            .widget<Container>(
-              find.byKey(Key('calendar-number-${d.year}-${d.month}-${d.day}')),
-            )
-            .decoration!
-        as BoxDecoration;
+BoxDecoration _circle(WidgetTester t, DateTime d) => t
+    .widget<MotionFill>(
+      find.byKey(Key('calendar-number-${d.year}-${d.month}-${d.day}')),
+    )
+    .decoration;
 
 /// Two Spaces: the legacy Planning one (local) and a fresh one.
 Future<(AppState, String, MemoryStorage)> _spaces(WidgetTester t) async {

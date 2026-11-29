@@ -34,10 +34,17 @@ class MotionFill extends StatelessWidget {
     required this.decoration,
     required this.child,
     this.slow = false,
+    this.width,
+    this.height,
+    this.alignment,
   });
 
   final BoxDecoration decoration;
   final Widget child;
+
+  /// Optional box size and child alignment (a round day number).
+  final double? width, height;
+  final AlignmentGeometry? alignment;
 
   /// Use the medium duration (tabs, panels) instead of fast.
   final bool slow;
@@ -48,6 +55,9 @@ class MotionFill extends StatelessWidget {
     return AnimatedContainer(
       duration: motionDuration(context, slow ? m.medium : m.fast),
       curve: m.curve,
+      width: width,
+      height: height,
+      alignment: alignment,
       decoration: decoration,
       child: child,
     );
