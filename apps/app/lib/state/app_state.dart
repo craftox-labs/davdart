@@ -1413,16 +1413,10 @@ class AppState extends ChangeNotifier {
         if (!old.mentions.contains(m)) m,
     ];
     final now = DateTime.now().toUtc();
-    final edit = buildCommentNote(
-      uid: id,
-      targetUid: old.targetUid,
-      asParent: base.parentUid != null,
-      author: old.author,
-      authorKind: old.authorKind,
-      body: text,
-      mentions: all,
-      now: old.created ?? now,
-    ).copyWith(lastModified: now);
+    // Start from the stored note so its etag, href and any properties
+    // other writers added survive; only the text and mentions change.
+    final edit = base.copyWith(description: text, lastModified: now);
+    setExtraValues(edit.extraLines, commentMentionProperty, all);
     error = null;
     await _edit((src) async {
       await src.save(edit);
@@ -1571,9 +1565,19 @@ class AppState extends ChangeNotifier {
   Future<void> fileInboxAsNote(String uid) async {
     final n = _inboxNotes[uid];
     if (n == null) return;
-    await addNote(n.summary, personal: true);
-    await closeInboxItem(uid);
+    if (_filing.contains(uid)) return;
+    _filing.add(uid);
+    try {
+      error = null;
+      await addNote(n.summary, personal: true);
+      if (error == null) await closeInboxItem(uid);
+    } finally {
+      _filing.remove(uid);
+    }
   }
+
+  /// Items being filed right now: a second press does nothing.
+  final Set<String> _filing = {};
 
   /// Files a captured item as a loose task (no dialog), then closes it. The
   /// Inbox panel goes through the New task dialog instead and calls
