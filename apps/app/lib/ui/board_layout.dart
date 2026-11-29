@@ -262,8 +262,8 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
       child: LayoutBuilder(
         builder: (context, c) {
           final avail = c.maxWidth - page.horizontal;
-          final each =
-              (avail - (cols.length - 1) * t.space.cardGap) / cols.length;
+          final colGap = t.space.cardGap;
+          final each = (avail - (cols.length - 1) * colGap) / cols.length;
           final fits = each >= t.sizes.boardColumn;
           if (fits) {
             // Equal columns share the full width; gutters sit between them.

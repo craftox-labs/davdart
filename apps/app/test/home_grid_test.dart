@@ -89,12 +89,13 @@ void main() {
     const three = ['backlog', 'todo', 'doing'];
     await _pump(t, three);
     final cols = _cols(t, three);
-    final gap = _t.space.lg;
+    final gap = _t.space.cardGap;
+    final side = _t.space.pagePaddingH;
     final cap = t.getRect(find.byKey(const Key('content-cap')).first);
-    expect(cols.first.left, cap.left + gap);
+    expect(cols.first.left, cap.left + side);
     final sum = cols.fold<double>(0, (a, r) => a + r.width) + 2 * gap;
-    expect(sum, closeTo(cap.width - 2 * gap, 1));
-    expect(cols.last.right, closeTo(cap.right - gap, 1));
+    expect(sum, closeTo(cap.width - 2 * side, 1));
+    expect(cols.last.right, closeTo(cap.right - side, 1));
     expect(cols[0].width, greaterThan(_t.sizes.boardColumn));
     for (var i = 1; i < 3; i++) {
       expect(cols[i].left - cols[i - 1].right, closeTo(gap, 0.5));
@@ -119,8 +120,8 @@ void main() {
     final cap = t.getRect(find.byKey(const Key('content-cap')).first);
     expect(cap.width, _t.sizes.contentMax);
     final cols = _cols(t);
-    expect(cols.last.right, closeTo(cap.right - _t.space.lg, 1));
-    expect(cols.first.left, cap.left + _t.space.lg);
+    expect(cols.last.right, closeTo(cap.right - _t.space.pagePaddingH, 1));
+    expect(cols.first.left, cap.left + _t.space.pagePaddingH);
     final main = t.getSize(find.byType(FScaffold)).width;
     expect(cap.right < main, isTrue);
   });
