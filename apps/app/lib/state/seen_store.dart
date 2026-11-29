@@ -9,7 +9,7 @@ class SeenStore {
   SeenStore(this.prefs);
   final KeyValueStorage? prefs;
 
-  static const cap = 500;
+  static const cap = 5000;
   static String keyFor(String space) => 'davdart.seen.v1.$space';
 
   final _bySpace = <String, Set<String>>{};
@@ -39,16 +39,28 @@ class SeenStore {
     }
   }
 
-  /// Marks [uids] seen in [space]; true if anything was new.
-  bool add(String space, Iterable<String> uids) {
+  /// Marks [uids] seen in [space]; true if anything was new. With [alive],
+  /// uids it rejects (items that are gone) are dropped first; only then is
+  /// the [cap] applied, oldest first, never dropping a uid in [keep] (the
+  /// ones that would show a dot again).
+  bool add(
+    String space,
+    Iterable<String> uids, {
+    bool Function(String uid)? alive,
+    Set<String> keep = const {},
+  }) {
     final s = of(space);
     final before = s.length;
     s.addAll(uids);
     final changed = s.length != before;
-    while (s.length > cap) {
-      s.remove(s.first);
+    if (alive != null) s.removeWhere((u) => !alive(u));
+    if (s.length > cap) {
+      for (final u in s.toList()) {
+        if (s.length <= cap) break;
+        if (!keep.contains(u)) s.remove(u);
+      }
     }
-    if (changed) _save(space);
+    if (changed || s.length != before) _save(space);
     return changed;
   }
 

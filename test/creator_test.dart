@@ -63,6 +63,18 @@ void main() {
       expect(creatorKindOf(e2.extraLines), 'agent');
     });
 
+    test('a server copy with the lines and foreign properties round trips', () {
+      const raw = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//x//EN\r\n'
+          'BEGIN:VJOURNAL\r\nUID:u1\r\nSUMMARY:S\r\n'
+          'X-DAVDART-CREATOR:claude\r\nX-DAVDART-CREATOR-KIND:agent\r\n'
+          'X-OTHER:keep\r\nEND:VJOURNAL\r\nEND:VCALENDAR\r\n';
+      final n = parseNote(raw);
+      expect(creatorOf(n.extraLines), 'claude');
+      final again = parseNote(serializeNote(n));
+      expect(creatorKindOf(again.extraLines), 'agent');
+      expect(again.extraLines.any((l) => l.startsWith('X-OTHER')), isTrue);
+    });
+
     test('three-way merge keeps the creator while the other side edits', () {
       Note mk(String body, DateTime at) {
         final n = Note(

@@ -8,6 +8,7 @@ import 'package:davdart_app/state/seen_store.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,7 +57,64 @@ void main() {
     });
   });
 
+  group('seen set limits', () {
+    test('dead uids are dropped before the cap applies', () {
+      final s = SeenStore(MemoryStorage());
+      final live = {for (var i = 0; i < SeenStore.cap - 5; i++) 'l$i'};
+      final dead = [for (var i = 0; i < 50; i++) 'dead$i'];
+      // Dead ones sit between the live ones and the new uid; without the
+      // prune-first order the oldest live uids would be trimmed.
+      s.add('a', [
+        ...live,
+        ...dead,
+        'new',
+      ], alive: (u) => u == 'new' || live.contains(u));
+      expect(s.of('a').length, live.length + 1);
+      expect(live.every(s.of('a').contains), isTrue);
+      expect(s.of('a').any((u) => u.startsWith('dead')), isFalse);
+    });
+
+    test('uids to keep survive the cap (mark all with more than the cap)', () {
+      final s = SeenStore(MemoryStorage());
+      final all = [for (var i = 0; i < SeenStore.cap + 100; i++) 'u$i'];
+      s.add('a', all, keep: all.toSet());
+      expect(s.of('a').length, all.length);
+    });
+  });
+
   group('the blue dot', () {
+    testWidgets('browsing own items never fills the seen set', (t) async {
+      final m = MemoryStorage();
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          _note('mine'),
+          _note('theirs', extra: _by('claude', 'agent')),
+        ],
+        prefs: m,
+      );
+      await s.openNote('mine');
+      await t.pumpAndSettle();
+      expect(SeenStore(m).of('default'), isEmpty);
+      await s.openNote('theirs');
+      await t.pumpAndSettle();
+      expect(SeenStore(m).of('default'), {'theirs'});
+    });
+
+    testWidgets('a partial load does not make the seen set forget', (t) async {
+      final m = MemoryStorage()
+        ..write(SeenStore.keyFor('default'), '["t-gone"]');
+      final s = await pumpTasksApp(
+        t,
+        notes: [_note('n1', extra: _by('claude', 'agent'))],
+        prefs: m,
+      );
+      // Pretend tasks have not loaded: nothing may be pruned.
+      s.debugMarkTasksUnloaded();
+      s.markSeen('n1');
+      expect(SeenStore(m).of('default'), {'t-gone', 'n1'});
+    });
+
     testWidgets('shows on items made by someone else, not on mine', (t) async {
       final s = await pumpTasksApp(
         t,
@@ -278,6 +336,38 @@ void main() {
       // n11 is open: the eight before it.
       expect(s.recentItemUids(), [for (var i = 10; i > 2; i--) 'n$i']);
       expect(RecentItems(m).read('default').first, 'n11');
+    });
+
+    testWidgets('Ctrl+K keys and filtering work as before with the new rows', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [_note('n1'), _note('n2')],
+        tasks: [_task('t1')],
+      );
+      await s.openNote('n1');
+      await t.pumpAndSettle();
+      await s.openNote('n2');
+      await t.pumpAndSettle();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(_k('palette'), findsOneWidget);
+      expect(_k('palette-row-n1'), findsOneWidget);
+      // Typing filters to actions and item hits only.
+      await t.enterText(_k('palette-field'), 'Note n1');
+      await t.pump(const Duration(milliseconds: 50));
+      expect(_k('palette-row-n1'), findsOneWidget);
+      expect(_k('palette-row-item.delete'), findsNothing);
+      await t.enterText(_k('palette-field'), '');
+      await t.pump(const Duration(milliseconds: 50));
+      // Down then Enter picks the second row and closes the palette.
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(_k('palette'), findsNothing);
     });
 
     testWidgets('an open item brings its actions ahead of the global ones', (

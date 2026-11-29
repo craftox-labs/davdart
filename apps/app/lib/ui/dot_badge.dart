@@ -9,7 +9,9 @@ import 'theme.dart';
 class DotBadge extends StatelessWidget {
   const DotBadge({super.key, this.semanticsLabel = 'New'});
 
-  /// What assistive tech reads for the dot.
+  /// What assistive tech reads for the dot. The app has no string table;
+  /// the label sits in a plain [Semantics] (no own node), so it merges into
+  /// the row's semantics that holds it.
   final String semanticsLabel;
 
   @override

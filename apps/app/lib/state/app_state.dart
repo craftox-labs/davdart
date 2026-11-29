@@ -775,6 +775,7 @@ class AppState extends ChangeNotifier {
     taskError = null;
     events = [];
     eventError = null;
+    _notesLoaded = _tasksLoaded = _eventsLoaded = false;
     selectedTaskUid = null;
     taskFilter = TaskFilter.open;
     taskTagFilter = null;
@@ -1485,6 +1486,7 @@ class AppState extends ChangeNotifier {
   NoteTree tree = NoteTree.build(const []);
 
   void _setNotes(List<Note> loaded) {
+    _notesLoaded = true;
     // Saved views, comments and inbox items are notes too, but they are not
     // content: keep them out of the tree, lists and search.
     notes = [
@@ -2609,18 +2611,39 @@ class AppState extends ChangeNotifier {
     if (u == _lastOpened) return;
     _lastOpened = u;
     if (u == null) return;
-    _markSeen([u]);
+    // Only items someone else made need a seen mark: browsing never fills it.
+    final item = findItem(u);
+    if (item != null && createdByOther(_extraLines(item), actorName)) {
+      _markSeen([u]);
+    }
     _recentItems.add(_spaceKey, u);
   }
 
+  // What the Space has loaded so far: a partial load must never make the
+  // seen set forget items that are merely not here yet.
+  bool _notesLoaded = false, _tasksLoaded = false, _eventsLoaded = false;
+  @visibleForTesting
+  void debugMarkTasksUnloaded() => _tasksLoaded = false;
+
+  bool get _everythingLoaded => _notesLoaded && _tasksLoaded && _eventsLoaded;
+
+  static List<String> _extraLines(Object item) => switch (item) {
+    Note n => n.extraLines,
+    Task t => t.extraLines,
+    Event e => e.extraLines,
+    _ => const <String>[],
+  };
+
   bool _markSeen(Iterable<String> uids) {
     final space = _spaceKey;
-    final changed = _seenStore.add(space, uids);
-    if (changed &&
-        (notes.isNotEmpty || tasks.isNotEmpty || events.isNotEmpty)) {
-      _seenStore.prune(space, (u) => findItem(u) != null);
-    }
-    return changed;
+    // Dead uids go first, so they never push live ones out of the cap; the
+    // ones still showing a dot are kept whatever the cap says.
+    return _seenStore.add(
+      space,
+      uids,
+      alive: _everythingLoaded ? (u) => findItem(u) != null : null,
+      keep: unseenUids,
+    );
   }
 
   /// Clears the dot of [uid] ("Mark as read").
@@ -3606,6 +3629,7 @@ class AppState extends ChangeNotifier {
   Future<void> _loadTasks(NoteSource src) async {
     if (src is! SpaceNoteSource || !supportsTasks) {
       tasks = [];
+      _tasksLoaded = true;
       return;
     }
     try {
@@ -3616,6 +3640,7 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (src != source) return;
       tasks = [];
+      _tasksLoaded = false;
       _dropCaches();
       taskError = 'Tasks could not be read: $e';
     }
@@ -3623,6 +3648,7 @@ class AppState extends ChangeNotifier {
 
   void _setTasks(List<Task> loaded) {
     tasks = List.unmodifiable(loaded);
+    _tasksLoaded = true;
     _dropCaches();
     _taskDrafts.removeWhere((u, _) => !tasks.any((t) => t.uid == u));
     if (selectedTaskUid != null && _taskById(selectedTaskUid!) == null) {
@@ -4426,6 +4452,7 @@ class AppState extends ChangeNotifier {
   Future<void> _loadEvents(NoteSource src) async {
     if (src is! SpaceNoteSource || !supportsEvents) {
       events = [];
+      _eventsLoaded = true;
       return;
     }
     try {
@@ -4436,6 +4463,7 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (src != source) return;
       events = [];
+      _eventsLoaded = false;
       _dropCaches();
       eventError = 'Calendar could not be read: $e';
     }
@@ -4443,6 +4471,7 @@ class AppState extends ChangeNotifier {
 
   void _setEvents(List<Event> loaded) {
     events = List.unmodifiable(loaded);
+    _eventsLoaded = true;
     _dropCaches();
     if (eventTagFilter != null && !eventTags.contains(eventTagFilter)) {
       eventTagFilter = null;
