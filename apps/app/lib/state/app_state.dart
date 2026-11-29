@@ -22,8 +22,11 @@ import 'event_rules.dart';
 import 'task_draft.dart';
 import 'task_rules.dart';
 import 'uid.dart';
+import 'bulk_selection.dart';
 
 export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
+
+part 'app_state_bulk.dart';
 
 enum ViewMode { board, list }
 
@@ -689,6 +692,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     section = s;
+    bulk.clear();
     prefs?.write(_sectionKey, s.name);
     notifyListeners();
   }
@@ -765,8 +769,9 @@ class AppState extends ChangeNotifier {
   Future<void> _openCurrent() async {
     final c = catalog!;
     final id = c.current;
-    // An Undo belongs to the Space it was posted in.
+    // An Undo belongs to the Space it was posted in; so does a selection.
     pendingUndo = null;
+    bulk.clear();
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
     source = id == null ? const EmptyNoteSource() : c.sourceFor(id);
@@ -1524,6 +1529,7 @@ class AppState extends ChangeNotifier {
       section = _supportedSection(section);
     }
     if (_tabsLoaded) _pruneTabs();
+    _pruneSelection();
     if (peekUid != null && findItem(peekUid!) == null) peekUid = null;
     if (peekUid == null) peekCollapsed = false;
     _drafts.removeWhere((u, d) => !d.dirty && tree.find(u) == null);
@@ -3112,7 +3118,21 @@ class AppState extends ChangeNotifier {
   /// Set by the app shell: shows [u] as a toast with an Undo action.
   void Function(BoardUndo u)? onBoardUndo;
 
+  /// While a bulk change runs: the item undos it collects (see
+  /// [BulkActions]); null otherwise.
+  List<Future<void> Function()>? _undoBatch;
+
+  /// The picked items of a bulk action.
+  final BulkSelection bulk = BulkSelection();
+
+  void _bulkChanged() => notifyListeners();
+
   void _postUndo(String label, Future<void> Function() undo) {
+    final batch = _undoBatch;
+    if (batch != null) {
+      batch.add(undo);
+      return;
+    }
     final u = BoardUndo(label, undo);
     pendingUndo = u;
     onBoardUndo?.call(u);
@@ -3679,10 +3699,19 @@ class AppState extends ChangeNotifier {
     }
     if (peekUid != null && findItem(peekUid!) == null) _setPeek(null);
     if (_tabsLoaded) _pruneTabs();
+    _pruneSelection();
     if (taskTagFilter != null && !taskTags.contains(taskTagFilter)) {
       taskTagFilter = null;
     }
     if (scopeUid != null && tree.find(scopeUid!) == null) scopeUid = null;
+  }
+
+  /// Drops picked items that no longer exist (deleted, moved to another
+  /// Space, a sync that removed them). Callers notify.
+  void _pruneSelection() {
+    if (_notesLoaded && _tasksLoaded) {
+      bulk.retain((u) => findItem(u) != null);
+    }
   }
 
   Task? _taskById(String uid) {
@@ -5511,7 +5540,10 @@ class AppState extends ChangeNotifier {
   void _show(DocTab? t) => _showFrom(activeTab, t);
 
   void _showFrom(DocTab? from, DocTab? t) {
-    if (from != t) _pageScope[from] = scopeUid;
+    if (from != t) {
+      _pageScope[from] = scopeUid;
+      bulk.clear();
+    }
     _showPage(t);
   }
 

@@ -1,0 +1,225 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'tasks_helper.dart';
+
+Note _note(String uid, {String status = 'todo', String? parent}) => Note(
+  uid: uid,
+  summary: 'Note $uid',
+  parentUid: parent,
+  description: 'status: $status\n\nbody',
+  categories: ['status-$status'],
+  lastModified: DateTime.utc(2026, 1, 1),
+);
+
+Future<AppState> _app(WidgetTester t) => pumpTasksApp(
+  t,
+  notes: [
+    Note(uid: 'f', summary: 'Folder', categories: [folderTag]),
+    _note('n1'),
+    _note('n2'),
+  ],
+  tasks: [mkTask('t1'), mkTask('t2'), mkTask('t3', priority: 1)],
+);
+
+String? _status(AppState s, String uid) => s.findItem(uid) is Task
+    ? (s.findItem(uid) as Task).boardStatus
+    : PlanItem.fromNote(s.tree.find(uid)!.note).status;
+
+Future<List<InboxItem>> _open(AppState s) async => [
+  for (final n in await s.source.load())
+    if (isInboxNote(n) && !InboxItem.fromNote(n).closed) InboxItem.fromNote(n),
+];
+
+Future<void> _undo(WidgetTester t, AppState s) async {
+  expect(s.pendingUndo, isNotNull);
+  await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('toggle, select all, clear; folders cannot be picked', (t) async {
+    final s = await _app(t);
+    expect(s.selecting, isFalse);
+    s.toggleSelected('t1');
+    s.toggleSelected('f');
+    expect(s.selectedUids, ['t1']);
+    expect(s.selecting, isTrue);
+    s.selectAll(['t1', 't2', 'n1', 'f', 'nope']);
+    expect(s.selectedUids, ['t1', 't2', 'n1']);
+    s.toggleSelected('t1');
+    expect(s.isSelected('t1'), isFalse);
+    s.clearSelection();
+    expect(s.selecting, isFalse);
+    s.toggleSelected('t1');
+    s.toggleSelected('t1');
+    expect(s.selecting, isFalse, reason: 'mode ends with the last pick');
+  });
+
+  testWidgets('selection clears on a section change and drops vanished items', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't2']);
+    await t.runAsync(() => s.deleteTask('t1'));
+    await t.pumpAndSettle();
+    expect(s.selectedUids, ['t2']);
+    s.setSection(Section.events);
+    expect(s.selecting, isFalse);
+  });
+
+  testWidgets('selection clears on a tab change', (t) async {
+    final s = await _app(t);
+    s.toggleSelected('t1');
+    await s.openNote('n1', mode: OpenMode.main);
+    await t.pumpAndSettle();
+    expect(s.activeTab, isNotNull);
+    expect(s.selecting, isFalse);
+  });
+
+  testWidgets('set status on tasks and notes is one Undo', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't2', 'n1']);
+    final n = await t.runAsync(() => s.bulkSetStatus('doing'));
+    await t.pumpAndSettle();
+    expect(n, 3);
+    expect(s.selecting, isFalse);
+    expect(
+      [
+        for (final u in ['t1', 't2', 'n1']) _status(s, u),
+      ],
+      ['doing', 'doing', 'doing'],
+    );
+    expect(_status(s, 'n2'), 'todo');
+    expect(s.pendingUndo!.label, 'Moved 3 items to doing');
+    await _undo(t, s);
+    expect(_status(s, 't1'), 'todo');
+    expect(_status(s, 't2'), 'todo');
+    expect(_status(s, 'n1'), 'todo');
+  });
+
+  testWidgets('a status already set changes and posts nothing', (t) async {
+    final s = await _app(t);
+    s.selectAll(['n1', 'n2']);
+    final n = await t.runAsync(() => s.bulkSetStatus('todo'));
+    expect(n, 0);
+    expect(s.pendingUndo, isNull);
+  });
+
+  testWidgets('set priority and clear it, one Undo each', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't3', 'n1']);
+    await t.runAsync(() => s.bulkSetPriority('low'));
+    await t.pumpAndSettle();
+    expect((s.findItem('t1') as Task).priority, 9);
+    expect((s.findItem('t3') as Task).priority, 9);
+    expect(PlanItem.fromNote(s.tree.find('n1')!.note).priorityWord, 'low');
+    await _undo(t, s);
+    expect((s.findItem('t1') as Task).priority, isNull);
+    expect((s.findItem('t3') as Task).priority, 1);
+    expect(PlanItem.fromNote(s.tree.find('n1')!.note).priorityWord, isNull);
+    s.selectAll(['t3']);
+    await t.runAsync(() => s.bulkSetPriority(null));
+    expect((s.findItem('t3') as Task).priority, isNull);
+  });
+
+  testWidgets('assign with the me alias; Undo unassigns all', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 'n1']);
+    await t.runAsync(() => s.bulkAssign('me'));
+    await t.pumpAndSettle();
+    expect(s.assigneeOfItem(s.findItem('t1')!), s.meName);
+    expect(s.assigneeOfItem(s.findItem('n1')!), s.meName);
+    expect(s.pendingUndo!.label, startsWith('Assigned 2 items to @'));
+    await _undo(t, s);
+    expect(s.assigneeOfItem(s.findItem('t1')!), isNull);
+    expect(s.assigneeOfItem(s.findItem('n1')!), isNull);
+  });
+
+  testWidgets('assigning to someone else opens one inbox item each; Undo '
+      'removes them', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't2']);
+    await t.runAsync(() => s.bulkAssign('sam'));
+    await t.pumpAndSettle();
+    expect((await t.runAsync(() => _open(s)))!.map((i) => i.targetUid), [
+      't1',
+      't2',
+    ]);
+    await _undo(t, s);
+    expect(await t.runAsync(() => _open(s)), isEmpty);
+    expect(s.assigneeOfItem(s.findItem('t1')!), isNull);
+  });
+
+  testWidgets('move to a project and back with one Undo', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        Note(
+          uid: 'c',
+          summary: 'Projects',
+          categories: [folderTag, projectsTag],
+        ),
+        Note(
+          uid: 'p',
+          summary: 'Alpha',
+          parentUid: 'c',
+          categories: [folderTag],
+        ),
+        _note('n1'),
+      ],
+      tasks: [mkTask('t1')],
+    );
+    s.selectAll(['t1', 'n1']);
+    await t.runAsync(() => s.bulkMove('p'));
+    await t.pumpAndSettle();
+    expect((s.findItem('t1') as Task).parentUid, 'p');
+    expect(s.tree.find('n1')!.note.parentUid, 'p');
+    await _undo(t, s);
+    expect((s.findItem('t1') as Task).parentUid, isNull);
+    expect(s.tree.find('n1')!.note.parentUid, isNull);
+  });
+
+  testWidgets('delete removes all and one Undo restores them with children', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        _note('n1'),
+        _note('kid', parent: 't1'),
+      ],
+      tasks: [mkTask('t1'), mkTask('t2')],
+    );
+    s.selectAll(['t1', 't2', 'n1']);
+    await t.runAsync(() => s.bulkDelete());
+    await t.pumpAndSettle();
+    expect(s.findItem('t1'), isNull);
+    expect(s.findItem('t2'), isNull);
+    expect(s.findItem('n1'), isNull);
+    expect(s.tree.find('kid')!.note.parentUid, isNull);
+    expect(s.pendingUndo!.label, 'Deleted 3 items');
+    await _undo(t, s);
+    expect(s.findItem('t1'), isNotNull);
+    expect(s.findItem('t2'), isNotNull);
+    expect(s.findItem('n1'), isNotNull);
+    expect(s.tree.find('kid')!.note.parentUid, 't1');
+  });
+
+  testWidgets('a stale Undo does nothing after a newer change', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't2']);
+    await t.runAsync(() => s.bulkSetStatus('doing'));
+    final first = s.pendingUndo!;
+    await t.runAsync(() => s.setTaskStatus('t3', 'doing'));
+    await t.runAsync(() => s.undoBoard(first));
+    expect(_status(s, 't1'), 'doing');
+  });
+
+  testWidgets('a read-only Space cannot pick items', (t) async {
+    final s = await pumpTasksApp(t, tasks: [mkTask('t1')], readOnly: true);
+    s.toggleSelected('t1');
+    expect(s.selecting, isFalse);
+  });
+}
