@@ -16,6 +16,9 @@ import 'new_note_dialog.dart';
 import 'new_space_dialog.dart';
 import 'note_menu.dart';
 import 'parts.dart';
+import 'property/option_picker.dart';
+import 'property/property_row.dart';
+import 'property/property_trigger.dart';
 import 'save_view_dialog.dart';
 import 'side_panel.dart';
 import 'segmented.dart';
@@ -127,6 +130,69 @@ Widget _item(IconData icon, String text, VoidCallback tap, {bool on = false}) =>
       selected: on,
       onPress: tap,
     );
+
+/// A settings row that picks one of [options] in the shared picker.
+Widget _choiceRow<T>(
+  BuildContext context, {
+  required String id,
+  required IconData icon,
+  required String label,
+  required T value,
+  required List<PickerOption<T>> options,
+  required ValueChanged<T> onPick,
+}) => Padding(
+  padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
+  child: PropertyTrigger(
+    sheetKey: Key('property-sheet-$id'),
+    picker: (context, control) => OptionPicker<T>(
+      id: id,
+      options: options,
+      value: value,
+      onPick: (v) {
+        control.hide();
+        if (v != null) onPick(v);
+      },
+    ),
+    child: PropertyRow(
+      key: Key(id),
+      icon: icon,
+      label: label,
+      text: options.firstWhere((o) => o.value == value).label,
+      interactive: true,
+    ),
+  ),
+);
+
+/// A settings row that flips a flag: the shared checkbox as the value, the
+/// row itself the tap target. A null [onChange] leaves it off and inert.
+Widget _toggleRow(
+  BuildContext context, {
+  required String id,
+  required IconData icon,
+  required String label,
+  required bool value,
+  required ValueChanged<bool>? onChange,
+}) => Padding(
+  padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
+  child: PropertyRow(
+    key: Key(id),
+    icon: icon,
+    label: label,
+    onTap: onChange == null ? null : () => onChange(!value),
+    readOnly: onChange == null,
+    value: Align(
+      alignment: Alignment.centerLeft,
+      child: IgnorePointer(
+        child: FCheckbox(
+          semanticsLabel: label,
+          value: value,
+          enabled: onChange != null,
+          onChange: (_) {},
+        ),
+      ),
+    ),
+  ),
+);
 
 abstract class _Section extends StatelessWidget {
   const _Section({super.key, required this.state, required this.onPick});
@@ -1117,100 +1183,56 @@ class SettingsSection extends _Section {
       ],
       _label(context, 'APPEARANCE'),
       const _Muted('Theme follows the system.'),
-      Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokensOf(context).space.md,
-          vertical: tokensOf(context).space.xs,
-        ),
-        child: FSelectGroup<LayoutSide>(
-          key: const Key('layout-side'),
-          label: const Text('Layout side'),
-          description: const Text('Which edge the icon rail sits on.'),
-          control: FMultiValueControl.lifted(
-            value: {state.layoutSide},
-            onChange: (v) {
-              // A lifted group adds to the set: take the newly picked one.
-              final picked = v.where((x) => x != state.layoutSide);
-              if (picked.isNotEmpty) state.setLayoutSide(picked.first);
-            },
-          ),
-          children: [
-            FSelectGroupItemMixin.radio<LayoutSide>(
-              value: LayoutSide.start,
-              label: const Text('Start'),
-            ),
-            FSelectGroupItemMixin.radio<LayoutSide>(
-              value: LayoutSide.end,
-              label: const Text('End'),
-            ),
-          ],
-        ),
+      _choiceRow<LayoutSide>(
+        context,
+        id: 'layout-side',
+        icon: FLucideIcons.panelLeft,
+        label: 'Layout side',
+        value: state.layoutSide,
+        options: const [
+          PickerOption(LayoutSide.start, 'Start'),
+          PickerOption(LayoutSide.end, 'End'),
+        ],
+        onPick: state.setLayoutSide,
       ),
+      const _Muted('Which edge the icon rail sits on.'),
       _label(context, 'NOTES'),
-      Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokensOf(context).space.md,
-          vertical: tokensOf(context).space.xs,
-        ),
-        child: FSelectGroup<OpenMode>(
-          key: const Key('open-mode'),
-          label: const Text('Open notes in'),
-          description: const Text('What a click on a note does.'),
-          control: FMultiValueControl.lifted(
-            value: {state.openMode},
-            onChange: (v) {
-              final picked = v.where((x) => x != state.openMode);
-              if (picked.isNotEmpty) state.setOpenMode(picked.first);
-            },
-          ),
-          children: [
-            FSelectGroupItemMixin.radio<OpenMode>(
-              value: OpenMode.peek,
-              label: const Text('Peek'),
-            ),
-            FSelectGroupItemMixin.radio<OpenMode>(
-              value: OpenMode.main,
-              label: const Text('Main'),
-            ),
-          ],
-        ),
+      _choiceRow<OpenMode>(
+        context,
+        id: 'open-mode',
+        icon: FLucideIcons.panelRight,
+        label: 'Open notes in',
+        value: state.openMode,
+        options: const [
+          PickerOption(OpenMode.peek, 'Peek'),
+          PickerOption(OpenMode.main, 'Main'),
+        ],
+        onPick: state.setOpenMode,
       ),
+      const _Muted('What a click on a note does.'),
       _label(context, 'KEYBOARD'),
-      Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokensOf(context).space.md,
-          vertical: tokensOf(context).space.xs,
-        ),
-        child: FCheckbox(
-          key: const Key('vim-keys'),
-          label: const Text('Vim keys'),
-          description: const Text(
-            'Letter keys move and open things (press ? for the list).',
-          ),
-          semanticsLabel: 'Vim keys',
-          value: state.vimKeys,
-          onChange: state.setVimKeys,
-        ),
+      _toggleRow(
+        context,
+        id: 'vim-keys',
+        icon: FLucideIcons.keyboard,
+        label: 'Vim keys',
+        value: state.vimKeys,
+        onChange: state.setVimKeys,
       ),
-      Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokensOf(context).space.md,
-          vertical: tokensOf(context).space.xs,
-        ),
-        child: FCheckbox(
-          key: const Key('vim-editor'),
-          label: const Text('Vim editing'),
-          description: Text(
-            isTouchPlatform
-                ? 'Needs a keyboard: off on phones and tablets.'
-                : 'Modal editing (Normal, Insert, Visual) in text bodies; '
-                      'press ? for the keys.',
-          ),
-          semanticsLabel: 'Vim editing',
-          enabled: !isTouchPlatform,
-          value: state.vimEditor && !isTouchPlatform,
-          onChange: state.setVimEditor,
-        ),
+      const _Muted('Letter keys move and open things (press ? for the list).'),
+      _toggleRow(
+        context,
+        id: 'vim-editor',
+        icon: FLucideIcons.squareTerminal,
+        label: 'Vim editing',
+        value: state.vimEditor && !isTouchPlatform,
+        onChange: isTouchPlatform ? null : state.setVimEditor,
+      ),
+      _Muted(
+        isTouchPlatform
+            ? 'Needs a keyboard: off on phones and tablets.'
+            : 'Modal editing (Normal, Insert, Visual) in text bodies; '
+                  'press ? for the keys.',
       ),
       _label(context, 'ABOUT'),
       const _Muted('davdart: notes and plans, kept in Spaces.'),

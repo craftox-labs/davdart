@@ -172,15 +172,19 @@ void main() {
       state.setSection(Section.settings);
       await t.pumpAndSettle();
       expect(find.text('Layout side'), findsOneWidget);
-      final radios = find.descendant(
-        of: find.byKey(const Key('layout-side')),
-        matching: find.byType(FRadio),
+      await t.tap(find.byKey(const Key('layout-side')));
+      await t.pumpAndSettle();
+      await t.tap(
+        find.byKey(const Key('property-option-layout-side-LayoutSide.end')),
       );
-      await t.tap(radios.last);
       await t.pumpAndSettle();
       expect(state.layoutSide, LayoutSide.end);
       expect(AppState(_Source(), prefs: storage).layoutSide, LayoutSide.end);
-      await t.tap(radios.first);
+      await t.tap(find.byKey(const Key('layout-side')));
+      await t.pumpAndSettle();
+      await t.tap(
+        find.byKey(const Key('property-option-layout-side-LayoutSide.start')),
+      );
       await t.pumpAndSettle();
       expect(state.layoutSide, LayoutSide.start);
       expect(storage.read('davdart.layout.side.v1'), isNull);

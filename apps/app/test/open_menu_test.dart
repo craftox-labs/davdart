@@ -80,11 +80,9 @@ void main() {
       s.setSection(Section.settings);
       await t.pumpAndSettle();
       expect(find.text('Open notes in'), findsOneWidget);
-      final radios = find.descendant(
-        of: _k('open-mode'),
-        matching: find.byType(FRadio),
-      );
-      await t.tap(radios.last);
+      await t.tap(_k('open-mode'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-open-mode-OpenMode.main'));
       await t.pumpAndSettle();
       expect(s.openMode, OpenMode.main);
     });
