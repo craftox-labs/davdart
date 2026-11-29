@@ -19,8 +19,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
 
-import 'package:forui/forui.dart';
-
 class _Seed implements NoteSource {
   @override
   Future<List<Note>> load() async => [
@@ -80,13 +78,28 @@ void main() {
       s.setSection(Section.settings);
       await t.pumpAndSettle();
       expect(find.text('Open notes in'), findsOneWidget);
-      final radios = find.descendant(
-        of: _k('open-mode'),
-        matching: find.byType(FRadio),
-      );
-      await t.tap(radios.last);
+      await t.tap(_k('open-mode'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-open-mode-OpenMode.main'));
       await t.pumpAndSettle();
       expect(s.openMode, OpenMode.main);
+    });
+
+    testWidgets('picking Main persists it; Peek clears it', (t) async {
+      final p = MemoryStorage();
+      final s = await _pump(t, prefs: p);
+      s.setSection(Section.settings);
+      await t.pumpAndSettle();
+      await t.tap(_k('open-mode'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-open-mode-OpenMode.main'));
+      await t.pumpAndSettle();
+      expect(p.read('davdart.open.mode.v1'), isNotNull);
+      await t.tap(_k('open-mode'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-open-mode-OpenMode.peek'));
+      await t.pumpAndSettle();
+      expect(p.read('davdart.open.mode.v1'), isNull);
     });
 
     testWidgets('a board card click follows the setting', (t) async {

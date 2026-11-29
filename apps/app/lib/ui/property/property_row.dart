@@ -48,6 +48,8 @@ class PropertyRow extends StatefulWidget {
     this.readOnly = false,
     this.error = false,
     this.strike = false,
+    this.hint,
+    this.checked,
   });
   final IconData icon;
   final String label;
@@ -61,6 +63,11 @@ class PropertyRow extends StatefulWidget {
   final bool readOnly;
   final bool error;
   final bool strike;
+
+  /// Read out with the row (its tap node), and the row's checked state when it
+  /// is a toggle.
+  final String? hint;
+  final bool? checked;
 
   @override
   State<PropertyRow> createState() => _PropertyRowState();
@@ -141,7 +148,12 @@ class _PropertyRowState extends State<PropertyRow> {
     );
     Widget out = row;
     if (widget.onTap != null && !widget.readOnly) {
-      out = FTappable(onPress: widget.onTap, child: row);
+      out = FTappable(
+        onPress: widget.onTap,
+        semanticsHint: widget.hint,
+        semanticsChecked: widget.checked,
+        child: row,
+      );
     }
     if (!tappable) return out;
     return MouseRegion(

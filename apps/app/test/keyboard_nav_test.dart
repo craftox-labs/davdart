@@ -9,6 +9,7 @@ import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/key_nav_ui.dart';
 import 'package:davdart_app/ui/parts.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -998,6 +999,58 @@ void main() {
   });
 
   group('settings switch', () {
+    testWidgets('on a phone Layout side opens the sheet picker', (t) async {
+      final s = await pumpTasksApp(t, size: const Size(390, 844));
+      s.setSection(Section.settings);
+      await t.pumpAndSettle();
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+      await t.tap(_k('layout-side'));
+      await t.pumpAndSettle();
+      expect(_k('property-sheet-layout-side'), findsOneWidget);
+      await t.tap(_k('property-option-layout-side-LayoutSide.end'));
+      await t.pumpAndSettle();
+      expect(s.layoutSide, LayoutSide.end);
+    });
+
+    testWidgets('Enter and Space on a focused Vim row toggle it', (t) async {
+      final s = await pumpTasksApp(t, size: const Size(1280, 1200));
+      s.setSection(Section.settings);
+      await t.pumpAndSettle();
+      final row = find.descendant(
+        of: _k('vim-keys'),
+        matching: find.text('Vim keys'),
+      );
+      Focus.of(t.element(row.first)).requestFocus();
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(s.vimKeys, isFalse);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pumpAndSettle();
+      expect(s.vimKeys, isTrue);
+    });
+
+    testWidgets('the Vim row is one semantics node with state and hint', (
+      t,
+    ) async {
+      final h = t.ensureSemantics();
+      final s = await pumpTasksApp(t, size: const Size(1280, 1200));
+      s.setSection(Section.settings);
+      await t.pumpAndSettle();
+      final d = t.getSemantics(
+        find.descendant(of: _k('vim-keys'), matching: find.text('Vim keys')),
+      );
+      expect(d.label, contains('Vim keys'));
+      expect(d.hint, contains('Letter keys'));
+      // ignore: deprecated_member_use
+      expect(d.hasFlag(SemanticsFlag.hasCheckedState), isTrue);
+      // ignore: deprecated_member_use
+      expect(d.hasFlag(SemanticsFlag.isChecked), isTrue);
+      expect(d.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      h.dispose();
+    });
+
     testWidgets('the Vim keys control in Settings is compact', (t) async {
       final s = await pumpTasksApp(t, size: const Size(1280, 1200));
       s.setSection(Section.settings);
@@ -1006,8 +1059,8 @@ void main() {
       expect(box.height, lessThan(120));
       expect(box.width, lessThan(400));
       expect(
-        find.descendant(of: _k('vim-keys'), matching: find.byType(FSwitch)),
-        findsNothing,
+        find.descendant(of: _k('vim-keys'), matching: find.byType(FCheckbox)),
+        findsOneWidget,
       );
       expect(t.takeException(), isNull);
     });

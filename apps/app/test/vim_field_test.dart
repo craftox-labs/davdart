@@ -5,6 +5,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/property/inline_text.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -514,6 +515,22 @@ void main() {
       await t.tap(_k('vim-editor'));
       await t.pumpAndSettle();
       expect(s.vimEditor, isTrue);
+      final h = t.ensureSemantics();
+      await t.pumpAndSettle();
+      final d = t.getSemantics(
+        find.descendant(
+          of: _k('vim-editor'),
+          matching: find.text('Vim editing'),
+        ),
+      );
+      expect(d.hint, contains('Needs a keyboard'));
+      // ignore: deprecated_member_use
+      expect(d.hasFlag(SemanticsFlag.hasEnabledState), isTrue);
+      // ignore: deprecated_member_use
+      expect(d.hasFlag(SemanticsFlag.isEnabled), isFalse);
+      // ignore: deprecated_member_use
+      expect(d.hasFlag(SemanticsFlag.isChecked), isFalse);
+      h.dispose();
     });
   });
 
