@@ -1002,6 +1002,8 @@ class AppState extends ChangeNotifier {
   /// before the id and the project tab keys a uid after it.
   static const _spacePrefBases = [
     'davdart.tabs.v1',
+    'davdart.seen.v1',
+    'davdart.palette.items.v1',
     'davdart.activetab.v1',
     'davdart.folders.collapsed.v1',
     'davdart.tags.open.v1',
