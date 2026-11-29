@@ -169,6 +169,9 @@ class ActivityRow extends StatelessWidget {
       ],
     );
     if (can || why == null) return row;
-    return FTooltip(tipBuilder: (_, _) => Text('No Revert: $why'), child: row);
+    return FTooltip(
+      tipBuilder: (_, _) => Text('Revert is off: $why'),
+      child: row,
+    );
   }
 }
