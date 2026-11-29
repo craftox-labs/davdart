@@ -9,6 +9,7 @@ import 'edit_note_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'key_nav_ui.dart';
 import 'note_menu.dart';
+import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
 import 'overflow_tip.dart';
@@ -181,7 +182,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
 
         /// [folder]'s actions, behind its ⋯ (a long press or a right click
         /// opens them on the card too).
-        Widget more(Note folder) => FPopoverMenu(
+        Widget more(Note folder) => KeyPopoverMenu(
           menuAnchor: Alignment.topRight,
           childAnchor: Alignment.bottomRight,
           menuBuilder: (ctx, controller, _) => scopeActionsGroup(

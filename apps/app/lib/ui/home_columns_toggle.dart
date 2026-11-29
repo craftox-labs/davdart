@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'count_badge.dart';
+import 'option_keys.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -17,7 +18,7 @@ class HomeColumnsToggle extends StatelessWidget {
     final t = tokensOf(context);
     final (cols, _, hidden) = state.homeColumnChoices();
     if (cols.length < 2) return const SizedBox.shrink();
-    return FPopoverMenu(
+    return KeyPopoverMenu(
       menuAnchor: Alignment.topRight,
       childAnchor: Alignment.bottomRight,
       menuBuilder: (ctx, controller, _) => [

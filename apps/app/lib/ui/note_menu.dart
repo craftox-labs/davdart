@@ -227,43 +227,53 @@ Future<void> showMenuSheet(
       mainAxisMaxRatio: 0.8,
       useSafeArea: true,
       builder: (_) => AppSheetSurface(
-        child: SheetMenuScope(
-          nav: nav,
-          // Built below the scope: menuRows looks the scope up from this context.
-          child: Builder(
-            builder: (ctx) => ListenableBuilder(
-              listenable: nav,
-              builder: (ctx, _) {
-                final open = nav.current;
-                final tokens = tokensOf(ctx);
-                return SingleChildScrollView(
-                  key: const Key('menu-sheet'),
-                  child: FItemGroup.merge(
-                    children: open == null
-                        ? build(ctx, c)
-                        : [
-                            FItemGroup(
-                              children: [
-                                FItem(
-                                  key: const Key('menu-back'),
-                                  prefix: Icon(
-                                    FLucideIcons.chevronLeft,
-                                    size: tokens.icons.md,
-                                    color: tokens.muted,
-                                  ),
-                                  title: Text(
-                                    open.label,
-                                    style: tokens.type.bodyStrong,
-                                  ),
-                                  onPress: nav.back,
+        // j and k (Vim keys on) move through the rows like the arrows; the
+        // focus starts on the sheet so they work at once.
+        child: FocusKeys(
+          scoped: true,
+          arrows: false,
+          child: Focus(
+            autofocus: true,
+            skipTraversal: true,
+            child: SheetMenuScope(
+              nav: nav,
+              // Built below the scope: menuRows looks the scope up from this context.
+              child: Builder(
+                builder: (ctx) => ListenableBuilder(
+                  listenable: nav,
+                  builder: (ctx, _) {
+                    final open = nav.current;
+                    final tokens = tokensOf(ctx);
+                    return SingleChildScrollView(
+                      key: const Key('menu-sheet'),
+                      child: FItemGroup.merge(
+                        children: open == null
+                            ? build(ctx, c)
+                            : [
+                                FItemGroup(
+                                  children: [
+                                    FItem(
+                                      key: const Key('menu-back'),
+                                      prefix: Icon(
+                                        FLucideIcons.chevronLeft,
+                                        size: tokens.icons.md,
+                                        color: tokens.muted,
+                                      ),
+                                      title: Text(
+                                        open.label,
+                                        style: tokens.type.bodyStrong,
+                                      ),
+                                      onPress: nav.back,
+                                    ),
+                                    ...menuRows(ctx, c, open.children),
+                                  ],
                                 ),
-                                ...menuRows(ctx, c, open.children),
                               ],
-                            ),
-                          ],
-                  ),
-                );
-              },
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -320,6 +330,7 @@ class _ExclusiveContextMenuState extends State<ExclusiveContextMenu>
     // j and k (Vim keys on) move through the open popup like the arrows.
     menu = FocusKeys(
       scoped: true,
+      arrows: false,
       active: () => _controller.status.isForwardOrCompleted,
       child: menu,
     );

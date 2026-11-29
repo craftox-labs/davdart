@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import 'theme.dart';
 
@@ -28,21 +29,46 @@ bool typingInField() {
       c.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
-/// The step a key asks for through options: 1 (Down, `j`), -1 (Up, `k`), or
-/// null. Down and Up always count, the letters only with [vim] and when no
-/// text field holds the focus. Chords with Ctrl, Cmd or Alt are not steps.
-int? optionStep(KeyEvent e, {required bool vim}) {
-  if (e is KeyUpEvent) return null;
+/// True for a key press without a chord (Ctrl, Cmd, Alt) that is not a
+/// release.
+bool _plainPress(KeyEvent e) {
+  if (e is KeyUpEvent) return false;
   final kb = HardwareKeyboard.instance;
-  if (kb.isControlPressed || kb.isMetaPressed || kb.isAltPressed) return null;
+  return !(kb.isControlPressed || kb.isMetaPressed || kb.isAltPressed);
+}
+
+/// True for a plain letter press: no chord, no Shift, no text field.
+bool plainLetter(KeyEvent e) =>
+    _plainPress(e) &&
+    !HardwareKeyboard.instance.isShiftPressed &&
+    !typingInField();
+
+/// The step a key asks for through options: 1 (Down, `j`), -1 (Up, `k`), or
+/// null. Down and Up always count (unless [arrows] is false, for popups whose
+/// own widgets already take them), the letters only with [vim] and when no
+/// text field holds the focus. Chords with Ctrl, Cmd or Alt are not steps.
+int? optionStep(KeyEvent e, {required bool vim, bool arrows = true}) {
+  if (!_plainPress(e)) return null;
   final k = e.logicalKey;
-  if (k == LogicalKeyboardKey.arrowDown) return 1;
-  if (k == LogicalKeyboardKey.arrowUp) return -1;
-  if (!vim || kb.isShiftPressed || typingInField()) return null;
+  if (arrows && k == LogicalKeyboardKey.arrowDown) return 1;
+  if (arrows && k == LogicalKeyboardKey.arrowUp) return -1;
+  if (!vim || !plainLetter(e)) return null;
   if (k == LogicalKeyboardKey.keyJ) return 1;
   if (k == LogicalKeyboardKey.keyK) return -1;
   return null;
 }
+
+/// A non-focusable, non-traversable [Focus] that only listens for keys of its
+/// subtree.
+Widget _keyListener(
+  KeyEventResult Function(FocusNode node, KeyEvent e) onKey,
+  Widget child,
+) => Focus(
+  canRequestFocus: false,
+  skipTraversal: true,
+  onKeyEvent: onKey,
+  child: child,
+);
 
 /// Draws the keyboard cursor (the same look as a key-list row) over [child]
 /// while [on].
@@ -181,13 +207,18 @@ class FocusKeys extends StatelessWidget {
     required this.child,
     this.scoped = false,
     this.active,
+    this.arrows = true,
   });
   final Widget child;
   final bool scoped;
+
+  /// False for forui menus, which move with Up and Down themselves: only
+  /// `j`/`k` are taken, so the arrows count once.
+  final bool arrows;
   final bool Function()? active;
 
   KeyEventResult _key(BuildContext context, FocusNode node, KeyEvent e) {
-    final step = optionStep(e, vim: VimKeysScope.of(context));
+    final step = optionStep(e, vim: VimKeysScope.of(context), arrows: arrows);
     if (step == null) return KeyEventResult.ignored;
     if (active != null && !active!()) return KeyEventResult.ignored;
     final primary = FocusManager.instance.primaryFocus;
@@ -211,10 +242,97 @@ class FocusKeys extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
-    skipTraversal: true,
-    onKeyEvent: (node, e) => _key(context, node, e),
-    child: child,
+  Widget build(BuildContext context) =>
+      _keyListener((node, e) => _key(context, node, e), child);
+}
+
+/// An [FPopoverMenu] whose open popup also moves with `j`/`k` (Vim keys on),
+/// like the arrows: it owns the controller so [FocusKeys] knows when the popup
+/// is open.
+class KeyPopoverMenu extends StatefulWidget {
+  const KeyPopoverMenu({
+    super.key,
+    required this.menuBuilder,
+    required this.builder,
+    this.menuAnchor = Alignment.topCenter,
+    this.childAnchor = Alignment.bottomCenter,
+  });
+  final Alignment menuAnchor;
+  final Alignment childAnchor;
+  final List<FItemGroupMixin> Function(
+    BuildContext context,
+    FPopoverController controller,
+    List<FItemGroupMixin>? menu,
+  )
+  menuBuilder;
+  final Widget Function(
+    BuildContext context,
+    FPopoverController controller,
+    Widget? child,
+  )
+  builder;
+
+  @override
+  State<KeyPopoverMenu> createState() => _KeyPopoverMenuState();
+}
+
+class _KeyPopoverMenuState extends State<KeyPopoverMenu>
+    with SingleTickerProviderStateMixin {
+  late final FPopoverController _controller = FPopoverController(vsync: this);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusKeys(
+    scoped: true,
+    arrows: false,
+    active: () => _controller.status.isForwardOrCompleted,
+    child: FPopoverMenu(
+      control: FPopoverControl.managed(controller: _controller),
+      menuAnchor: widget.menuAnchor,
+      childAnchor: widget.childAnchor,
+      menuBuilder: widget.menuBuilder,
+      builder: widget.builder,
+    ),
   );
+}
+
+/// Vim keys for a grid that already moves its focus with the arrows (the
+/// calendar): with Vim keys on, `h`/`l` step a cell left and right, `k`/`j`
+/// up and down (a week in a calendar). Without them, or in a text field, the
+/// keys pass.
+class GridKeys extends StatelessWidget {
+  const GridKeys({super.key, required this.child});
+  final Widget child;
+
+  KeyEventResult _key(BuildContext context, FocusNode node, KeyEvent e) {
+    if (!VimKeysScope.of(context)) return KeyEventResult.ignored;
+    final step = optionStep(e, vim: true, arrows: false);
+    final k = e.logicalKey;
+    final TraversalDirection? dir = step != null
+        ? (step > 0 ? TraversalDirection.down : TraversalDirection.up)
+        : k == LogicalKeyboardKey.keyH && plainLetter(e)
+        ? TraversalDirection.left
+        : k == LogicalKeyboardKey.keyL && plainLetter(e)
+        ? TraversalDirection.right
+        : null;
+    final from = FocusManager.instance.primaryFocus;
+    if (dir == null || from?.context == null) return KeyEventResult.ignored;
+    if (e is KeyUpEvent) return KeyEventResult.handled;
+    final done = Actions.maybeInvoke(
+      from!.context!,
+      DirectionalFocusIntent(dir),
+    );
+    // Nothing to move (no action, or the edge of the grid): the letter passes.
+    final moved = done != null && FocusManager.instance.primaryFocus != from;
+    return moved ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _keyListener((node, e) => _key(context, node, e), child);
 }

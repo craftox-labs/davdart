@@ -8,6 +8,7 @@ import 'edit_note_dialog.dart';
 import 'move_space_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
+import 'option_keys.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -319,7 +320,7 @@ class ScopeActions extends StatelessWidget {
 }
 
 extension on ScopeActions {
-  Widget _menu(BuildContext context, Note folder) => FPopoverMenu(
+  Widget _menu(BuildContext context, Note folder) => KeyPopoverMenu(
     menuAnchor: Alignment.topRight,
     childAnchor: Alignment.bottomRight,
     menuBuilder: (ctx, controller, _) => scopeActionsGroup(
