@@ -184,51 +184,6 @@ void main() {
     });
   });
 
-  group('ArrivalHighlight', () {
-    Widget host({bool active = true, Object? trigger, bool reduced = false}) =>
-        _app(
-          ArrivalHighlight(
-            active: active,
-            trigger: trigger,
-            child: const SizedBox(key: Key('c'), width: 40, height: 40),
-          ),
-          reduced: reduced,
-        );
-    Finder tint() => find.descendant(
-      of: find.byType(IgnorePointer),
-      matching: find.byType(DecoratedBox),
-    );
-    double alpha(WidgetTester t) =>
-        ((t.widget<DecoratedBox>(tint()).decoration as BoxDecoration).color!).a;
-
-    testWidgets('tints, fades out, then is the bare child', (t) async {
-      await t.pumpWidget(host());
-      expect(alpha(t), greaterThan(0));
-      await t.pumpAndSettle();
-      expect(tint(), findsNothing);
-      expect(
-        find.byType(RepaintBoundary).evaluate().length,
-        lessThanOrEqualTo(1),
-      );
-      expect(find.byKey(const Key('c')), findsOneWidget);
-    });
-
-    testWidgets('replays when the trigger changes', (t) async {
-      await t.pumpWidget(host(trigger: 1));
-      await t.pumpAndSettle();
-      await t.pumpWidget(host(trigger: 2));
-      expect(alpha(t), greaterThan(0));
-      await t.pumpAndSettle();
-    });
-
-    testWidgets('inactive or reduced motion: never shows', (t) async {
-      await t.pumpWidget(host(active: false));
-      expect(tint(), findsNothing);
-      await t.pumpWidget(host(reduced: true));
-      expect(tint(), findsNothing);
-    });
-  });
-
   group('InsertScope', () {
     Widget list(List<String> ids, {bool enabled = true}) => _app(
       InsertScope(

@@ -34,7 +34,6 @@ import 'scope_bar.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
-import 'arrival_flash.dart';
 import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
@@ -411,17 +410,13 @@ class _ShellState extends State<Shell>
         // A project's page is its own tab.
         ? ProjectOverviewPage(state: state)
         : mainNote != null
-        ? ArrivalFlash(
+        ? DetailView(
+            key: const Key('main-note'),
             state: state,
             uid: mainNote,
-            child: DetailView(
-              key: const Key('main-note'),
-              state: state,
-              uid: mainNote,
-              // Below wide there is no strip: Back returns home.
-              onClose: () => state.activateTab(null),
-              full: wide,
-            ),
+            // Below wide there is no strip: Back returns home.
+            onClose: () => state.activateTab(null),
+            full: wide,
           )
         : Column(
             children: [
@@ -447,17 +442,13 @@ class _ShellState extends State<Shell>
     Widget peekView({bool header = false}) => AreaMark(
       nav: state.nav,
       area: NavArea.peek,
-      child: ArrivalFlash(
+      child: DetailView(
+        key: const Key('peek-view'),
         state: state,
         uid: peekUid!,
-        child: DetailView(
-          key: const Key('peek-view'),
-          state: state,
-          uid: peekUid,
-          onClose: () => state.guarded(() => state.select(null)),
-          inHeader: header,
-          area: NavArea.peek,
-        ),
+        onClose: () => state.guarded(() => state.select(null)),
+        inHeader: header,
+        area: NavArea.peek,
       ),
     );
 

@@ -94,19 +94,7 @@ class HomePage extends StatelessWidget {
       Future<void> Function(OpenMode? mode)? open,
       Widget child,
     ) {
-      navRows.add(
-        NavEntry(
-          id,
-          uid: uid,
-          block: block,
-          open: open == null || uid == null
-              ? open
-              : (mode) {
-                  state.markArrival(uid);
-                  return open(mode);
-                },
-        ),
-      );
+      navRows.add(NavEntry(id, uid: uid, block: block, open: open));
       return NavRow(
         key: Key(id),
         nav: state.nav,
@@ -244,7 +232,6 @@ class HomePage extends StatelessWidget {
         (mode) => state.openNote(k.uid, mode: mode),
         FTappable(
           onPress: () {
-            state.markArrival(k.uid);
             state.clickTask(k.uid);
           },
           child: Padding(
@@ -377,7 +364,6 @@ class HomePage extends StatelessWidget {
               (mode) => state.openNote(i.uid, mode: mode),
               FTappable(
                 onPress: () {
-                  state.markArrival(i.uid);
                   state.clickNote(i.uid);
                 },
                 child: Padding(

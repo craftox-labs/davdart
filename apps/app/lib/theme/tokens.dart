@@ -214,12 +214,10 @@ class MotionTokens {
     this.fast = const Duration(milliseconds: 120),
     this.medium = const Duration(milliseconds: 200),
     this.slow = const Duration(milliseconds: 280),
-    this.highlight = const Duration(milliseconds: 1200),
     this.spin = const Duration(seconds: 1),
     this.curve = Curves.easeOutCubic,
     this.exitCurve = Curves.easeInCubic,
     this.slideOffset = 0.15,
-    this.highlightAlpha = 0.18,
     this.dragGhost = 0.4,
   });
 
@@ -232,9 +230,6 @@ class MotionTokens {
   /// Page level changes (section switches).
   final Duration slow;
 
-  /// How long an arrival highlight takes to fade out.
-  final Duration highlight;
-
   /// One turn of a busy spinner.
   final Duration spin;
 
@@ -246,9 +241,6 @@ class MotionTokens {
 
   /// How far a slide+fade travels, as a fraction of the widget's own size.
   final double slideOffset;
-
-  /// Peak opacity of the arrival highlight's accent tint.
-  final double highlightAlpha;
 
   /// Opacity of a tab left behind while it is dragged.
   final double dragGhost;
