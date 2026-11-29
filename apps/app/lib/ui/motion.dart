@@ -99,12 +99,17 @@ class FadeSize extends StatefulWidget {
     this.visible = true,
     this.appear = true,
     this.axis = Axis.vertical,
+    this.onGone,
   });
 
   final Widget child;
   final bool visible;
   final bool appear;
   final Axis axis;
+
+  /// Called once the leave animation has finished and the child is dropped
+  /// (never when motion is off: nothing animates then).
+  final VoidCallback? onGone;
 
   @override
   State<FadeSize> createState() => _FadeSizeState();
@@ -145,7 +150,10 @@ class _FadeSizeState extends State<FadeSize> with TickerProviderStateMixin {
           _c = null;
           // Not inside the controller's own notification.
           WidgetsBinding.instance.addPostFrameCallback((_) => c.dispose());
-          if (mounted) setState(() {});
+          if (mounted) {
+            setState(() {});
+            if (!widget.visible) widget.onGone?.call();
+          }
         }
       }
     });
@@ -263,6 +271,10 @@ class _SlideFadeState extends State<SlideFade>
 /// or a first load is not an insert), there are at most [maxFresh] new ids (a
 /// filter or search change brings many), and [enabled] is true (pass false
 /// while data is loading). [ids] are the ids of every row the list shows now.
+///
+/// It also says which rows really left ([MotionRows] keeps those as a leaving
+/// ghost): the same guard, with at most [maxFresh] ids gone, and a list that
+/// emptied only counts when a single row left it.
 class InsertScope extends StatefulWidget {
   const InsertScope({
     super.key,
@@ -285,6 +297,7 @@ class InsertScope extends StatefulWidget {
 class _InsertScopeState extends State<InsertScope> {
   late Set<String> _known;
   Set<String> _fresh = const {};
+  Set<String> _gone = const {};
 
   @override
   void initState() {
@@ -305,17 +318,26 @@ class _InsertScopeState extends State<InsertScope> {
             added.length <= InsertScope.maxFresh
         ? added
         : const {};
+    final gone = _known.difference(now);
+    _gone =
+        widget.enabled &&
+            _known.isNotEmpty &&
+            gone.isNotEmpty &&
+            gone.length <= InsertScope.maxFresh &&
+            (overlap > 0 || (now.isEmpty && gone.length == 1))
+        ? gone
+        : const {};
     _known = now;
   }
 
   @override
   Widget build(BuildContext context) =>
-      _Fresh(fresh: _fresh, child: widget.child);
+      _Fresh(fresh: _fresh, gone: _gone, child: widget.child);
 }
 
 class _Fresh extends InheritedWidget {
-  const _Fresh({required this.fresh, required super.child});
-  final Set<String> fresh;
+  const _Fresh({required this.fresh, required this.gone, required super.child});
+  final Set<String> fresh, gone;
 
   @override
   bool updateShouldNotify(_Fresh old) => false;
@@ -325,15 +347,119 @@ class _Fresh extends InheritedWidget {
 /// just inserted, otherwise is simply there. Put the row's own key inside,
 /// and a `ValueKey` of the id on this wrapper.
 class InsertItem extends StatelessWidget {
-  const InsertItem({super.key, required this.id, required this.child});
+  const InsertItem({
+    super.key,
+    required this.id,
+    required this.child,
+    this.visible = true,
+    this.onGone,
+  });
 
   final String id;
   final Widget child;
 
+  /// False for a row that is leaving ([MotionRows]); [onGone] fires when its
+  /// fade and collapse are over.
+  final bool visible;
+  final VoidCallback? onGone;
+
   @override
   Widget build(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<_Fresh>();
-    return FadeSize(appear: scope?.fresh.contains(id) ?? false, child: child);
+    return FadeSize(
+      visible: visible,
+      appear: scope?.fresh.contains(id) ?? false,
+      onGone: onGone,
+      child: child,
+    );
+  }
+}
+
+/// One row for [MotionRows]: the scope [id], the wrapper's [key] and content.
+class MotionRow {
+  const MotionRow(this.id, this.key, this.child);
+  final String id;
+  final Key key;
+  final Widget child;
+}
+
+/// The rows of a list under an [InsertScope], as a column of [InsertItem]s
+/// that also animates removal: a row the scope reports as really gone stays as
+/// a ghost (its last content, not hit-testable, focusable or announced) while
+/// it fades and collapses ([FadeSize] reverse), then drops out. Everything
+/// else (Space switch, filter or search change, loading, motion off) removes
+/// rows at once. The ghost holds no data: keep key navigation and counts on
+/// the real rows.
+class MotionRows extends StatefulWidget {
+  const MotionRows({super.key, required this.rows});
+  final List<MotionRow> rows;
+
+  @override
+  State<MotionRows> createState() => _MotionRowsState();
+}
+
+class _MotionRowsState extends State<MotionRows> {
+  List<String> _order = const [];
+  final Map<String, MotionRow> _last = {};
+  final Set<String> _ghosts = {};
+
+  void _drop(String id) {
+    if (!mounted || !_ghosts.remove(id)) return;
+    setState(() {
+      _order = [
+        for (final o in _order)
+          if (o != id) o,
+      ];
+      _last.remove(id);
+    });
+  }
+
+  void _sync(BuildContext context) {
+    final live = [for (final r in widget.rows) r.id];
+    final liveSet = live.toSet();
+    final scope = context.getInheritedWidgetOfExactType<_Fresh>();
+    final off = motionOff(context);
+    _ghosts.removeWhere(liveSet.contains);
+    final ghosts = <String>{..._ghosts};
+    for (final id in _order) {
+      if (liveSet.contains(id) || _ghosts.contains(id)) continue;
+      if (!off && (scope?.gone.contains(id) ?? false)) ghosts.add(id);
+    }
+    for (final r in widget.rows) {
+      _last[r.id] = r;
+    }
+    final merged = [...live];
+    String? before;
+    for (final id in _order) {
+      if (ghosts.contains(id)) {
+        final at = before == null ? 0 : merged.indexOf(before) + 1;
+        merged.insert(at, id);
+      }
+      if (merged.contains(id)) before = id;
+    }
+    _last.removeWhere((id, _) => !merged.contains(id));
+    _ghosts
+      ..clear()
+      ..addAll(ghosts);
+    _order = merged;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _sync(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final id in _order)
+          InsertItem(
+            key: _last[id]!.key,
+            id: id,
+            visible: !_ghosts.contains(id),
+            onGone: _ghosts.contains(id) ? () => _drop(id) : null,
+            child: _last[id]!.child,
+          ),
+      ],
+    );
   }
 }
 
