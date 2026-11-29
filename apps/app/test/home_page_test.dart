@@ -293,17 +293,15 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('phone: the tiles share one row at the same height', (t) async {
+  testWidgets('phone: the tiles sit two by two at the same height', (t) async {
     await _app(t, size: const Size(360, 800));
-    final h = [
-      for (final id in ['projects', 'open', 'overdue', 'done'])
-        t.getSize(_k('home-tile-$id')).height,
-    ];
-    expect(h.toSet().length, 1);
-    expect(
-      t.getTopLeft(_k('home-tile-projects')).dy,
-      t.getTopLeft(_k('home-tile-done')).dy,
-    );
+    double h(String id) => t.getSize(_k('home-tile-$id')).height;
+    double y(String id) => t.getTopLeft(_k('home-tile-$id')).dy;
+    expect(h('projects'), h('open'));
+    expect(h('overdue'), h('done'));
+    expect(y('projects'), y('open'));
+    expect(y('overdue'), y('done'));
+    expect(y('overdue'), greaterThan(y('projects')));
     expect(t.takeException(), isNull);
   });
 

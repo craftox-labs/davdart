@@ -325,7 +325,11 @@ class SizeTokens {
     this.tabStripLine = 35,
     this.tabCloseHit = 22,
     this.tipMax = 280,
+    this.toastMaxWidth = 360,
   });
+
+  /// Widest an undo toast grows; a long title ellipsizes inside it.
+  final double toastMaxWidth;
 
   /// Edge of the logo on the first-run screen (and other large uses).
   final double logoLarge;

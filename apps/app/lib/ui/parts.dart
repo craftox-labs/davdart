@@ -391,38 +391,55 @@ Future<T?> showAppDialog<T>(
   double? width,
 }) => showFDialog<T>(
   context: context,
-  builder: (ctx, style, animation) => FDialog(
-    animation: animation,
-    constraints: BoxConstraints(maxWidth: width ?? tokensOf(ctx).sizes.dialog),
-    builder: (ctx, style) {
-      final t = tokensOf(ctx);
-      return Padding(
-        padding: EdgeInsets.all(t.space.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: style.titleTextStyle),
-            SizedBox(height: t.space.lg),
-            Flexible(
-              child: SingleChildScrollView(
-                child: DefaultTextStyle.merge(
-                  style: style.bodyTextStyle,
-                  child: content,
+  builder: (ctx, style, animation) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: tokensOf(ctx).space.md),
+    child: FDialog(
+      animation: animation,
+      constraints: BoxConstraints(
+        maxWidth: width ?? tokensOf(ctx).sizes.dialog,
+      ),
+      builder: (ctx, style) {
+        final t = tokensOf(ctx);
+        return Padding(
+          padding: EdgeInsets.all(t.space.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: style.titleTextStyle),
+              SizedBox(height: t.space.lg),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: DefaultTextStyle.merge(
+                    style: style.bodyTextStyle,
+                    child: content,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(height: t.space.xl),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: t.space.md,
-              runSpacing: t.space.md,
-              children: actions,
-            ),
-          ],
-        ),
-      );
-    },
+              SizedBox(height: t.space.xl),
+              if (narrowLayout(ctx) && actions.length > 2)
+                // Primary action is last in [actions]; stack it on top.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = actions.length - 1; i >= 0; i--) ...[
+                      actions[i],
+                      if (i > 0) SizedBox(height: t.space.md),
+                    ],
+                  ],
+                )
+              else
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: t.space.md,
+                  runSpacing: t.space.md,
+                  children: actions,
+                ),
+            ],
+          ),
+        );
+      },
+    ),
   ),
 );
 

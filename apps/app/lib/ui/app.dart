@@ -96,6 +96,15 @@ class DavdartApp extends StatelessWidget {
                   MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint
                   ? FToastAlignment.bottomCenter
                   : FToastAlignment.topRight,
+              toastStyles: .delta([
+                .all(
+                  .delta(
+                    constraints: BoxConstraints(
+                      maxWidth: const SizeTokens().toastMaxWidth,
+                    ),
+                  ),
+                ),
+              ]),
               // On a phone the toast clears the bottom tab bar.
               padding: MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint
                   ? .value(
@@ -103,7 +112,7 @@ class DavdartApp extends StatelessWidget {
                         const SpaceTokens().xl,
                         const SpaceTokens().xl,
                         const SpaceTokens().xl,
-                        const SpaceTokens().huge + const SpaceTokens().xxl,
+                        const SizeTokens().fabClearance,
                       ),
                     )
                   : null,
@@ -221,7 +230,7 @@ class _ShellState extends State<Shell>
       _undoToast?.dismiss();
       _undoToast = showFToast(
         context: context,
-        title: Text(u.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+        title: Text(u.label, maxLines: 1, overflow: TextOverflow.ellipsis),
         suffixBuilder: (_, entry) => FButton(
           key: const Key('board-undo'),
           variant: FButtonVariant.outline,

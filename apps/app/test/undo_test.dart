@@ -74,6 +74,25 @@ void main() {
     expect(s.tree.find('a')!.note.rank, 4);
   });
 
+  testWidgets('a long title at 320 px keeps the toast whole, Undo tappable', (
+    t,
+  ) async {
+    final s = await pumpHomeApp(
+      t,
+      size: const Size(320, 700),
+      notes: [_note('a', 'Alpha ' * 40), _note('b', 'Beta')],
+    );
+    await s.placeBoardItem('a', 'doing', index: 0);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final undo = t.getRect(_k('board-undo'));
+    expect(undo.right, lessThanOrEqualTo(320));
+    expect(undo.left, greaterThanOrEqualTo(0));
+    await t.tap(_k('board-undo'));
+    await t.pumpAndSettle();
+    expect(_status(s, 'a'), 'todo');
+  });
+
   testWidgets(
     'rank-only move says "in", Undo restores rank (null stays null)',
     (t) async {

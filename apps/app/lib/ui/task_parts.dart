@@ -324,7 +324,11 @@ class TaskRow extends StatelessWidget {
         if (ok && host.mounted) {
           showFToast(
             context: host,
-            title: Text('Completed "${task.summary}"'),
+            title: Text(
+              'Completed "${task.summary}"',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             suffixBuilder: (_, entry) => FButton(
               key: const Key('swipe-undo'),
               variant: FButtonVariant.outline,

@@ -554,17 +554,25 @@ class StatTiles extends StatelessWidget {
     final t = tokensOf(context);
     // Phone: all the tiles share one row, equal width.
     if (narrowLayout(context)) {
-      // Equal height, content at the top.
-      return IntrinsicHeight(
+      // Two rows of two, equal height, content at the top.
+      Widget row(List<StatTileData> pair) => IntrinsicHeight(
         child: Row(
-          key: tilesKey,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: t.space.sm,
           children: [
-            for (final s in stats)
+            for (final s in pair)
               Expanded(child: _Tile(keyPrefix, s, fill: true)),
+            if (pair.length == 1) const Expanded(child: SizedBox.shrink()),
           ],
         ),
+      );
+      return Column(
+        key: tilesKey,
+        spacing: t.space.sm,
+        children: [
+          for (var i = 0; i < stats.length; i += 2)
+            row(stats.sublist(i, i + 2 > stats.length ? stats.length : i + 2)),
+        ],
       );
     }
     return Wrap(
@@ -590,7 +598,6 @@ class _Tile extends StatelessWidget {
     final id = stat.id;
     final card = CardBox(
       key: Key('$keyPrefix-$id'),
-      variant: CardVariant.tile,
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
       padding: EdgeInsets.symmetric(
         horizontal: t.space.md,
