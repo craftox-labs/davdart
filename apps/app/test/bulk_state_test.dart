@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/task_rules.dart' show priorityOfBucket;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
@@ -157,6 +158,17 @@ void main() {
     s.selectAll(['t3']);
     await t.runAsync(() => s.bulkSetPriority(null));
     expect((s.findItem('t3') as Task).priority, isNull);
+  });
+
+  testWidgets('bulk priority stores the pickers\' bucket numbers', (t) async {
+    final s = await _app(t);
+    for (final b in ['high', 'medium', 'low']) {
+      s.selectAll(['t1']);
+      await t.runAsync(() => s.bulkSetPriority(b));
+      await t.pumpAndSettle();
+      expect((s.findItem('t1') as Task).priority, priorityOfBucket(b));
+    }
+    expect((s.findItem('t1') as Task).priority, 9);
   });
 
   testWidgets('assign with the me alias; Undo unassigns all', (t) async {

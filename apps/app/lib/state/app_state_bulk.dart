@@ -106,7 +106,7 @@ extension BulkActions on AppState {
         ? 'Cleared priority of ${_items(n)}'
         : 'Set priority of ${_items(n)} to $bucket',
     (uid) async => switch (findItem(uid)) {
-      Task _ => await setTaskPriority(uid, _priorityOfBucket(bucket)),
+      Task _ => await setTaskPriority(uid, priorityOfBucket(bucket)),
       Note n when !AppState.isFolder(n) => () async {
         await setNotePriority(uid, bucket);
         return error == null;
@@ -114,13 +114,6 @@ extension BulkActions on AppState {
       _ => false,
     },
   );
-
-  static int? _priorityOfBucket(String? b) => switch (b) {
-    'high' => 1,
-    'medium' => 5,
-    'low' => 9,
-    _ => null,
-  };
 
   /// [name] null or empty clears; `me` is the user's own name. Assigning to
   /// someone else opens their inbox item, as a single assignment does.
