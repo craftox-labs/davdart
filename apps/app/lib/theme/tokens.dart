@@ -314,6 +314,7 @@ class SizeTokens {
     this.pageMax = 1160,
     this.editorLines = 10,
     this.editorLinesFull = 26,
+    this.commentFieldMax = 360,
     this.tabStrip = 34,
     this.tabMin = 88,
     this.tabMax = 180,
@@ -349,6 +350,7 @@ class SizeTokens {
     this.barButton = 50,
     this.tabStripLine = 35,
     this.tabCloseHit = 22,
+    this.vimCaret = 8,
     this.tipMax = 280,
     this.toastMaxWidth = 360,
   });
@@ -418,6 +420,10 @@ class SizeTokens {
   final double pageMax;
   final int editorLines, editorLinesFull;
 
+  /// Tallest the comment field's drag handle on its bottom edge allows; its
+  /// two-line height is the floor.
+  final double commentFieldMax;
+
   /// Document tab strip: its height, the narrowest and widest a tab gets
   /// (tabs shrink towards [tabMin], then the strip scrolls) and the square
   /// of a tab's close button.
@@ -425,6 +431,11 @@ class SizeTokens {
 
   /// Least hit target of an interactive control on the narrow (touch) layout.
   final double touchTarget;
+
+  /// Width of the Vim NORMAL-mode block cursor where there is no character to
+  /// highlight (an empty line, the end of a line), so it stays a block instead
+  /// of shrinking to the thin INSERT caret.
+  final double vimCaret;
 
   /// Square of the outlined count badge in the narrow top bar.
   final double countBox;

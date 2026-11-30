@@ -49,11 +49,13 @@ IconData inboxReasonIcon(InboxReason r) => switch (r) {
   InboxReason.notify => FLucideIcons.bell,
 };
 
-/// The source mark: `Captured`, or who it came from.
+/// The source mark: `Captured`, or who it came from. An assignment you made
+/// to yourself is a reminder, so it is not credited to you as somebody else.
 String inboxSourceLabel(InboxItem i) => switch (i.reason) {
   InboxReason.captured => 'Captured',
   InboxReason.mention => '@${i.from}',
-  InboxReason.assigned => 'Assigned by ${i.from}',
+  InboxReason.assigned =>
+    i.from == i.recipient ? 'Reminder' : 'Assigned by ${i.from}',
   InboxReason.notify => i.from,
 };
 
@@ -101,7 +103,11 @@ class InboxEntry extends StatelessWidget {
     final hasTarget =
         item.targetUid != null && state.findItem(item.targetUid!) != null;
     Future<void> open() async {
-      if (await state.openInboxTarget(item)) onOpen?.call();
+      // Ctrl or Cmd held opens the target the opposite way, like every other
+      // list row (see [AppState.modifierOpenMode]).
+      if (await state.openInboxTarget(item, mode: state.modifierOpenMode)) {
+        onOpen?.call();
+      }
     }
 
     final captured = item.reason == InboxReason.captured;

@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/ui/inbox_panel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -98,35 +99,154 @@ void main() {
       // A name with spaces is refused and says why.
       expect(await t.runAsync(() => s.setAssignee('k', 'a b')), isFalse);
       expect(s.error, contains('assignee'));
+      // `all` means everyone in a listing, so it is no name either.
+      expect(await t.runAsync(() => s.setAssignee('k', 'all')), isFalse);
+      expect(s.error, contains('everyone in an inbox listing'));
+      expect(s.assigneeOfItem(s.taskById('k')!), isNull);
     });
 
-    testWidgets('an inbox item for the assignee; none for myself; closed on '
+    testWidgets('an inbox item for the assignee, mine too, closed on '
         'reassign and unassign', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('k', summary: 'Fix')]);
       await t.runAsync(() => s.setAssignee('k', 'tm'));
-      expect(await t.runAsync(() => _inboxOf(s)), isEmpty);
-
-      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      // My own assignment is a reminder in my own inbox.
       var items = (await t.runAsync(() => _inboxOf(s)))!;
       expect(items, hasLength(1));
-      expect(items.single.recipient, 'claude');
+      expect(items.single.recipient, 'tm');
       expect(items.single.from, 'tm');
       expect(items.single.reason, InboxReason.assigned);
       expect(items.single.targetUid, 'k');
       expect(items.single.closed, isFalse);
-      expect(items.single.title, contains('Fix'));
+      // Neutral: my own reminder does not read as a message from somebody
+      // else (the core writes the same title, see test/assignee_test.dart).
+      expect(items.single.title, 'Assigned to yourself: Fix');
+      expect(inboxSourceLabel(items.single), 'Reminder');
+      expect(s.inboxOpen.single.targetUid, 'k');
+      // The same name again adds nothing.
+      await t.runAsync(() => s.setAssignee('k', 'tm'));
+      items = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(items, hasLength(1));
+
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      items = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(items, hasLength(2));
+      expect(items.where((i) => i.recipient == 'tm').single.closed, isTrue);
+      expect(
+        items.where((i) => i.recipient == 'claude').single.closed,
+        isFalse,
+      );
+      expect(items.where((i) => i.recipient == 'claude').single.from, 'tm');
+      expect(
+        items.where((i) => i.recipient == 'claude').single.title,
+        '@tm assigned you "Fix"',
+      );
+      expect(
+        inboxSourceLabel(items.where((i) => i.recipient == 'claude').single),
+        'Assigned by tm',
+      );
       // The app user's own inbox does not show it.
       expect(s.inboxOpen, isEmpty);
 
       await t.runAsync(() => s.setAssignee('k', 'cod'));
       items = (await t.runAsync(() => _inboxOf(s)))!;
-      expect(items, hasLength(2));
+      expect(items, hasLength(3));
       expect(items.where((i) => i.recipient == 'claude').single.closed, isTrue);
       expect(items.where((i) => i.recipient == 'cod').single.closed, isFalse);
 
       await t.runAsync(() => s.setAssignee('k', null));
       items = (await t.runAsync(() => _inboxOf(s)))!;
       expect(items.every((i) => i.closed), isTrue);
+    });
+
+    testWidgets('two open reminders for the new assignee: all but one go', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          for (final uid in ['dup1', 'dup2'])
+            buildInboxNote(
+              uid: uid,
+              title: 'Reminder',
+              body: '',
+              recipient: 'claude',
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'k',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'k',
+            summary: 'Twice',
+            extraLines: ['X-DAVDART-ASSIGNEE:tm'],
+          ),
+        ],
+      );
+      List<InboxItem> openClaude(List<InboxItem> l) => [
+        for (final i in l)
+          if (i.recipient == 'claude') i,
+      ];
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        hasLength(2),
+      );
+      // Assigning to claude keeps one and closes the other.
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        hasLength(1),
+      );
+      // Unassigning closes that one too.
+      await t.runAsync(() => s.setAssignee('k', null));
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        isEmpty,
+      );
+    });
+
+    testWidgets('the same name again repairs a lost close', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          // Two reminders for claude and a stale one for cod: a failed close
+          // and two writers leave these behind.
+          for (final e in [
+            ('keep', 'claude'),
+            ('dup', 'claude'),
+            ('stale', 'cod'),
+          ])
+            buildInboxNote(
+              uid: e.$1,
+              title: 'Reminder',
+              body: '',
+              recipient: e.$2,
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'k',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'k',
+            summary: 'Twice',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      expect((await t.runAsync(() => _inboxOf(s, closed: false)))!.length, 3);
+      // Already claude: no assignment change, but the duplicate and the
+      // stale item for cod go, and one for claude stays.
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      final open = (await t.runAsync(() => _inboxOf(s, closed: false)))!;
+      expect(open.map((i) => i.uid), ['keep']);
+      // Nothing left to repair: a repeat adds and closes nothing.
+      final all = (await t.runAsync(() => _inboxOf(s)))!;
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      expect((await t.runAsync(() => _inboxOf(s)))!.length, all.length);
+      expect(s.assigneeOfItem(s.taskById('k')!), 'claude');
     });
 
     testWidgets('the inbox item is filed in the item\'s project', (t) async {
@@ -197,6 +317,22 @@ void main() {
       await t.tap(_k('property-option-assignee-clear'));
       await t.pumpAndSettle();
       expect(s.assigneeOfItem(s.taskById('k')!), isNull);
+    });
+
+    testWidgets('the field refuses all: it means everyone', (t) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('k')]);
+      s.select('k');
+      await t.pumpAndSettle();
+      await t.tap(_k('property-assignee'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('property-assignee-assignee-field'), 'all');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(s.assigneeOfItem(s.taskById('k')!), isNull);
+      expect(
+        find.textContaining('everyone in an inbox listing'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('note and event pages carry the row too', (t) async {
@@ -325,9 +461,14 @@ void main() {
       });
       await t.runAsync(() => s.setAssignee('j', 'me'));
       expect(s.assigneeOfItem(s.taskById('j')!), 'claude');
-      // I assign to tm (someone else): no clutter in my own inbox.
+      // Assigning to myself opens a reminder in my own inbox.
+      expect(s.inboxOpen.map((i) => i.targetUid), contains('j'));
+      expect(s.inboxOpen.firstWhere((i) => i.targetUid == 'j').from, 'claude');
+      // I assign to tm (someone else): my own reminder closes, tm's opens.
       await t.runAsync(() => s.setAssignee('j', 'tm'));
       expect(s.isMine(s.taskById('j')!), isFalse);
+      // Only the item set up above to k is left in my own inbox.
+      expect(s.inboxOpen.map((i) => i.targetUid), ['k']);
       final all = (await t.runAsync(() => _inboxOf(s)))!;
       expect(all.where((i) => i.recipient == 'tm'), hasLength(1));
       expect(all.where((i) => i.recipient == 'tm').single.from, 'claude');
@@ -337,6 +478,50 @@ void main() {
   });
 
   group('Undo', () {
+    testWidgets('closes the reminder it kept for the new assignee', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        // An open reminder for me on claude's item, and claude's own: the
+        // sort of pair a duplicate or a stale cache leaves behind.
+        notes: [
+          for (final e in [
+            ('mine', 'tm', 'Assigned to yourself: Other'),
+            ('theirs', 'claude', '@tm assigned you "Other"'),
+          ])
+            buildInboxNote(
+              uid: e.$1,
+              title: e.$3,
+              body: '',
+              recipient: e.$2,
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'j',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'j',
+            summary: 'Other',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      // Assigning to me keeps my reminder (no new one) and closes claude's.
+      await t.runAsync(() => s.setAssignee('j', 'tm'));
+      expect(s.assigneeOfItem(s.taskById('j')!), 'tm');
+      expect(
+        (await t.runAsync(() => _inboxOf(s, closed: false)))!.single.uid,
+        'mine',
+      );
+      await t.runAsync(() => s.pendingUndo!.undo());
+      expect(s.assigneeOfItem(s.taskById('j')!), 'claude');
+      // Mine was kept, so it has to go too, or it outlives the undo as a
+      // reminder for the wrong person; claude's comes back.
+      final open = (await t.runAsync(() => _inboxOf(s, closed: false)))!;
+      expect(open.single.uid, 'theirs');
+    });
+
     testWidgets('restores the same inbox items', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('k', summary: 'Fix')]);
       await t.runAsync(() => s.setAssignee('k', 'claude'));

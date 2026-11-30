@@ -26,6 +26,7 @@ Note _folder(
 final _seed = [
   _folder('c', 'Projects', container: true),
   _folder('p', 'Alpha', parent: 'c'),
+  _folder('design', 'Design', parent: 'p'),
   Note(uid: 'n1', summary: 'Alpha note', parentUid: 'p'),
   Note(uid: 'out', summary: 'Loose note'),
 ];
@@ -287,6 +288,24 @@ void main() {
         await _end(t);
       },
     );
+
+    testWidgets('the notes tab keeps a way back out of a folder', (t) async {
+      final s = await _app(t);
+      await t.tap(_k('proj-tab-notes'));
+      await t.pumpAndSettle();
+      expect(_k('parent-crumb'), findsNothing);
+      // Drill into a folder of the project, as a row press does.
+      s.openFolder('design');
+      await t.pumpAndSettle();
+      expect(_k('parent-crumb'), findsOneWidget);
+      expect(_text(t, 'parent-crumb-label'), 'Alpha');
+      // The crumb goes up one level, back to the project itself.
+      await t.tap(_k('parent-crumb-label'));
+      await t.pumpAndSettle();
+      expect(s.scopeUid, 'p');
+      expect(_k('parent-crumb'), findsNothing);
+      await _end(t);
+    });
 
     testWidgets('the Tasks and Recent blocks list the project items', (
       t,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +10,7 @@ import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
+import 'resize_handle.dart';
 import 'surface.dart';
 import 'theme.dart';
 
@@ -74,6 +77,7 @@ class CommentsSection extends StatelessWidget {
                   child: CommentComposer(
                     key: Key('comment-composer-$uid'),
                     state: state,
+                    draftId: uid,
                     onSubmit: (text) => state.addComment(uid, text),
                   ),
                 ),
@@ -135,33 +139,41 @@ class _CommentRowState extends State<CommentRow> {
         children: [
           Row(
             children: [
-              Icon(
-                agent ? FLucideIcons.bot : FLucideIcons.user,
-                key: Key('comment-mark-${c.uid}'),
-                size: t.icons.sm,
-                color: t.muted,
-              ),
-              SizedBox(width: t.space.sm),
-              Flexible(
-                child: Text(
-                  c.author,
-                  key: Key('comment-author-${c.uid}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.semiboldStyle,
+              // The author and time take the space they need and never push
+              // the actions inwards: the actions stay flush with the card's
+              // right edge.
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      agent ? FLucideIcons.bot : FLucideIcons.user,
+                      key: Key('comment-mark-${c.uid}'),
+                      size: t.icons.sm,
+                      color: t.muted,
+                    ),
+                    SizedBox(width: t.space.sm),
+                    Flexible(
+                      child: Text(
+                        c.author,
+                        key: Key('comment-author-${c.uid}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.semiboldStyle,
+                      ),
+                    ),
+                    SizedBox(width: t.space.md),
+                    Flexible(
+                      child: Text(
+                        c.edited ? '$time (edited)' : time,
+                        key: Key('comment-time-${c.uid}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.microStyle.copyWith(color: t.muted),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(width: t.space.md),
-              Flexible(
-                child: Text(
-                  c.edited ? '$time (edited)' : time,
-                  key: Key('comment-time-${c.uid}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.microStyle.copyWith(color: t.muted),
-                ),
-              ),
-              const Spacer(),
               if (own && !_editing) ...[
                 IconAction(
                   key: Key('comment-edit-${c.uid}'),
@@ -212,8 +224,14 @@ class CommentComposer extends StatefulWidget {
     this.initial = '',
     this.submitLabel = 'Send',
     this.onCancel,
+    this.draftId,
   });
   final AppState state;
+
+  /// Keeps the unsent text under this id (the comment target) in the app
+  /// state, so it survives leaving the item. Null for the editor of an
+  /// existing comment, which has nothing to keep.
+  final String? draftId;
 
   /// Sends the text; true when it was saved (the field then clears).
   final Future<bool> Function(String text) onSubmit;
@@ -226,9 +244,42 @@ class CommentComposer extends StatefulWidget {
 }
 
 class _CommentComposerState extends State<CommentComposer> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _controller = TextEditingController(
+    text: widget.initial.isNotEmpty || widget.draftId == null
+        ? widget.initial
+        : widget.state.commentDraft(widget.draftId!),
+  );
   final _focus = FocusNode();
   var _busy = false;
+
+  final _fieldKey = GlobalKey();
+  final _oneLineKey = GlobalKey();
+  final _twoLineKey = GlobalKey();
+  final _oneLineController = TextEditingController();
+  final _twoLineController = TextEditingController();
+
+  /// The line count the user dragged the field to, two or more; null keeps
+  /// the height the field takes for its own text, up to [_autoLines].
+  int? _lines;
+
+  /// The lines the field grows to on its own: past them it scrolls its text
+  /// rather than pushing the Send button (and on a phone, everything above it)
+  /// off the screen. A drag goes past them.
+  static const _autoLines = 6;
+
+  /// The field's two-line height: its floor whatever the draft's length, so a
+  /// long draft still drags. Measured from bare twins of the field (see
+  /// [_twin]) because the narrow layout gives it more room (touch padding, a
+  /// larger text scale), so it is measured, not assumed; unlike the field's
+  /// own height it does not follow the text.
+  double _floor = 0;
+
+  /// One line of text and the field's padding above and below it, measured the
+  /// same way. A drag is in pixels and the field resizes in whole lines: a
+  /// field shorter than its text lays the text out past its own box, so the
+  /// line count is what makes the text scroll inside the box instead.
+  double _line = 0;
+  double _pad = 0;
 
   @override
   void initState() {
@@ -236,15 +287,75 @@ class _CommentComposerState extends State<CommentComposer> {
     _controller.addListener(_changed);
   }
 
+  void _measure() {
+    if (!mounted) return;
+    double heightOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      return box is RenderBox ? box.size.height : 0;
+    }
+
+    final one = heightOf(_oneLineKey);
+    final two = heightOf(_twoLineKey);
+    if (one <= 0 || two <= one) return;
+    setState(() {
+      _floor = two;
+      _line = two - one;
+      _pad = 2 * one - two;
+    });
+  }
+
+  /// The lines a dragged [height] asks for: whole lines, two at least and no
+  /// more than fit under [ceiling].
+  int _linesFor(double height, double ceiling) {
+    if (_line <= 0) return 2;
+    final most = math.max(2, ((ceiling - _pad) / _line).floor());
+    return ((height - _pad) / _line).round().clamp(2, most);
+  }
+
+  /// A bare copy of the field with [lines] lines and no text: laid out, never
+  /// painted and never focused, it gives the field's own metrics at this width
+  /// and text scale.
+  Widget _twin(Key key, TextEditingController controller, int lines) =>
+      ExcludeFocus(
+        child: Offstage(
+          child: field(
+            key: key,
+            controller: controller,
+            minLines: lines,
+            maxLines: lines,
+          ),
+        ),
+      );
+
+  /// The field's height as rendered now. A drag takes its origin from this, so
+  /// it adds its delta to what is on screen: the field grows while typing, and
+  /// a snapshot from the first frame would pull a long draft back to it.
+  double _fieldHeight() {
+    final box = _fieldKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.size.height > 0) return box.size.height;
+    return _floor;
+  }
+
   @override
   void dispose() {
+    _saveDraft();
     _controller.removeListener(_changed);
+    _oneLineController.dispose();
+    _twoLineController.dispose();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
   }
 
-  void _changed() => setState(() {});
+  void _saveDraft() {
+    final id = widget.draftId;
+    if (id != null) widget.state.setCommentDraft(id, _controller.text);
+  }
+
+  void _changed() {
+    _saveDraft();
+    setState(() {});
+  }
 
   List<String> get _suggestions {
     final m = mentionAt(_controller.text, _controller.selection.baseOffset);
@@ -283,6 +394,12 @@ class _CommentComposerState extends State<CommentComposer> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final names = _suggestions;
+    final ceiling = t.sizes.commentFieldMax;
+    if (_line <= 0) {
+      // The twins need a laid-out field: measure after this frame, and again
+      // after the first frame that has one (a pane or sheet can start hidden).
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -292,13 +409,36 @@ class _CommentComposerState extends State<CommentComposer> {
                 _send,
             const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
           },
-          child: field(
-            key: const Key('comment-field'),
-            controller: _controller,
-            focusNode: _focus,
-            hint: 'Write a comment, @ to mention',
-            minLines: 2,
-            maxLines: 6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KeyedSubtree(
+                key: _fieldKey,
+                child: field(
+                  key: const Key('comment-field'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  hint: 'Write a comment, @ to mention',
+                  minLines: _lines ?? 2,
+                  maxLines: _lines ?? _autoLines,
+                ),
+              ),
+              // The field's metrics: one line of text and its two-line height.
+              _twin(_oneLineKey, _oneLineController, 1),
+              _twin(_twoLineKey, _twoLineController, 2),
+              // Drag the field's bottom edge to make it taller; a double-click
+              // returns it to the height its text takes.
+              ResizeHandle.vertical(
+                key: const Key('comment-resize'),
+                height: _fieldHeight,
+                min: math.min(_floor > 0 ? _floor : _fieldHeight(), ceiling),
+                max: ceiling,
+                grow: 1,
+                onResize: (h) => setState(() => _lines = _linesFor(h, ceiling)),
+                onEnd: () {},
+                onReset: () => setState(() => _lines = null),
+              ),
+            ],
           ),
         ),
         if (names.isNotEmpty)

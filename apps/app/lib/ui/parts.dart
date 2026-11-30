@@ -317,9 +317,18 @@ class ItemHeader extends StatelessWidget {
 /// this item is shown. Muted, one line, ellipsized; the label's own row, so
 /// the title row and its alignment do not change.
 class ParentCrumb extends StatelessWidget {
-  const ParentCrumb({super.key, required this.label, required this.onOpen});
+  const ParentCrumb({
+    super.key,
+    required this.label,
+    required this.onOpen,
+    this.fullWidth = false,
+  });
   final String label;
   final VoidCallback onOpen;
+
+  /// True when the content below spans the pane (a list), so the crumb sits at
+  /// the pane's left edge; false lines it up with the item page's column.
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +337,9 @@ class ParentCrumb extends StatelessWidget {
       key: const Key('parent-crumb'),
       startPad: t.property.crumbInset,
       endPad: t.property.crumbInset,
-      maxContentWidth: narrowLayout(context) ? null : t.sizes.pageMax,
+      maxContentWidth: fullWidth || narrowLayout(context)
+          ? null
+          : t.sizes.pageMax,
       children: [
         Expanded(
           child: Align(
@@ -486,6 +497,7 @@ FTextField field({
   ValueChanged<String>? onSubmit,
   bool readOnly = false,
   bool? showCursor,
+  double? cursorWidth,
 }) {
   var last = controller.text;
   return FTextField(
@@ -514,6 +526,9 @@ FTextField field({
     onSubmit: onSubmit,
     readOnly: readOnly,
     showCursor: showCursor,
+    style: cursorWidth == null
+        ? const FTextFieldStyleDelta.context()
+        : FTextFieldStyleDelta.delta(cursorWidth: cursorWidth),
   );
 }
 
@@ -547,6 +562,26 @@ class _SelectableBodyState extends State<SelectableBody> {
           child: widget.child,
         )
       : widget.child;
+}
+
+/// Keeps the keyboard's cursor row at [context] in view with the least scroll
+/// that makes it fully visible: no centring and no alignment snap, so the
+/// cursor travels inside the visible window and the list only scrolls once the
+/// row reaches the edge. [direction] is the way the cursor moved: positive down
+/// (scroll when the row leaves the bottom edge), negative up; zero means the
+/// cursor was just shown and has no direction, so the row is centred.
+/// Shared by the list cursor (`NavRow`) and the command palette.
+void revealCursorRow(BuildContext context, int direction) {
+  Scrollable.ensureVisible(
+    context,
+    duration: Duration.zero,
+    alignment: 0.5,
+    alignmentPolicy: direction > 0
+        ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+        : direction < 0
+        ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+        : ScrollPositionAlignmentPolicy.explicit,
+  );
 }
 
 /// The surface of a phone sheet (a menu or a property picker): the panel

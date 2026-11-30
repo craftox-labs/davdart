@@ -495,7 +495,7 @@ McpServer buildMcpServer({
           'due is for tasks; priority for tasks and notes (1-4 high, 5 medium, '
           '6-9 low); start, end and location for events (an event needs '
           'start). status: $_statusNote. assignee: a name the item is for '
-          '(opens an inbox item for them unless it is the actor). Dates: '
+          '(opens an inbox item for them, also when it is the actor). Dates: '
           'YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z].$_collNote',
       {
         'collection': collS,
@@ -561,8 +561,8 @@ McpServer buildMcpServer({
           'clears); priority for tasks and notes (1-4 high, 5 medium, 6-9 '
           'low; -1 clears; a note keeps it as a "priority: high|medium|low" '
           'body line); start, end and location for events. assignee: a name '
-          '(empty clears); assigning to someone other than the actor (default '
-          'the writer) opens an inbox item for them, and changing or clearing '
+          '(empty clears); assigning opens an inbox item for the new assignee, '
+          'also when that is the actor (a reminder), and changing or clearing '
           'it closes the previous assignee\'s.$_collNote',
       {
         'collection': collS,

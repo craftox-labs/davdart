@@ -21,6 +21,7 @@ import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
 import 'note_inline.dart';
+import 'parts.dart' show ParentCrumb;
 import 'property/property_defs.dart';
 import 'property/property_row.dart';
 import 'section_card.dart';
@@ -71,6 +72,19 @@ class ProjectOverviewPage extends StatelessWidget {
     final counts = projectUid == null
         ? null
         : state.projectTaskCounts(projectUid, clock);
+    // Inside a folder of the project (the Notes tree drilled into one) the
+    // page keeps the way back up: the item pages' own crumb, to the folder's
+    // parent (the project itself one level down).
+    final scopeParent = scopeUid == null || projectUid == null
+        ? null
+        : scopeUid == projectUid
+        ? null
+        : state.tree.find(scopeUid)?.parent?.note;
+    final scopeParentTitle = scopeParent == null
+        ? null
+        : scopeParent.summary.isEmpty
+        ? 'Untitled'
+        : scopeParent.summary;
 
     Widget tabBody() => switch (tab) {
       ProjectTab.overview => _OverviewTab(
@@ -112,6 +126,12 @@ class ProjectOverviewPage extends StatelessWidget {
       key: const Key('proj-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (tab == ProjectTab.notes && scopeParent != null)
+          ParentCrumb(
+            fullWidth: true,
+            label: scopeParentTitle!,
+            onOpen: () => state.openFolder(scopeParent.uid),
+          ),
         if (narrow) ...[
           Padding(
             padding: EdgeInsets.fromLTRB(t.space.xl, t.space.lg, t.space.xl, 0),

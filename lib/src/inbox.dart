@@ -123,6 +123,88 @@ class InboxItem {
       };
 }
 
+/// The title of the notice an assignment writes to [recipient]'s inbox: from
+/// [actor], or neutral when [actor] assigns the item to themselves (it is a
+/// reminder then, not a message from somebody else).
+String assignNoticeTitle({
+  required String actor,
+  required String recipient,
+  required String itemTitle,
+}) =>
+    actor == recipient
+        ? 'Assigned to yourself: $itemTitle'
+        : '@$actor assigned you "$itemTitle"';
+
+/// What an assignment change does to the open inbox items for the item (see
+/// [planAssignInbox]). The CLI/MCP service and the app both follow the plan
+/// and only differ in how they store it, so the two cannot drift.
+class AssignInboxPlan {
+  const AssignInboxPlan({
+    this.close = const [],
+    this.kept,
+    this.open = false,
+  });
+
+  /// Uids of the open assigned items to close: the previous assignee's, and
+  /// any of the new assignee's beyond the first.
+  final List<String> close;
+
+  /// The open item kept for the new assignee, when one was already there.
+  final String? kept;
+
+  /// Whether a new open item for the new assignee must be written.
+  final bool open;
+
+  /// Nothing to close and nothing to write.
+  bool get isEmpty => close.isEmpty && !open;
+}
+
+/// The inbox side of one assignment, decided without storage: [items] is the
+/// inbox as currently read, [targetUid] the item being assigned, [prev] the
+/// name it was assigned to and [next] the new one (null clears).
+///
+/// Every open item for [prev] goes, and so do all but the first for [next]:
+/// two writers assigning at once can leave a duplicate, and the next
+/// assignment or unassign repairs it (at most one open item per item and
+/// assignee in normal use). Assigning the same name again writes nothing,
+/// but it is the repair path: an open item left behind for another name, or
+/// a duplicate, is closed, so a close that was lost does not stay lost. It
+/// never opens one then (a closed reminder stays closed).
+AssignInboxPlan planAssignInbox({
+  required Iterable<InboxItem> items,
+  required String targetUid,
+  required String? prev,
+  required String? next,
+}) {
+  final same = prev == next;
+  final target = next == reservedRecipient ? null : next;
+  final close = <String>[];
+  InboxItem? keep;
+  for (final i in items) {
+    if (i.closed ||
+        i.reason != InboxReason.assigned ||
+        i.targetUid != targetUid) {
+      continue;
+    }
+    if (target != null && i.recipient == target) {
+      if (keep == null) {
+        keep = i;
+      } else {
+        close.add(i.uid);
+      }
+    } else if (same || (prev != null && i.recipient == prev)) {
+      // The previous assignee's item; on a repeat assignment anything else
+      // still open for the item, since nothing but [next] can be right.
+      close.add(i.uid);
+    }
+  }
+  return AssignInboxPlan(
+    close: close,
+    kept: keep?.uid,
+    open: !same && target != null && keep == null,
+  );
+}
+
 /// The note that stores an inbox item.
 Note buildInboxNote({
   required String uid,

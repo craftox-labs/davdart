@@ -361,6 +361,34 @@ void main() {
       expect(await hist(id), hasLength(1));
     });
 
+    test('a repair on a repeat assignee writes no entry', () async {
+      final id = await task('A');
+      await svc.setAssignee(id, 'claude', actor: 'cod');
+      expect(await hist(id), hasLength(2));
+      // A lost close leaves an item open; the same name again repairs it.
+      final stale = await svc.addInboxItem(
+        'Stale',
+        recipient: 'claude',
+        from: 'tm',
+        reason: InboxReason.assigned,
+        target: id,
+      );
+      final r = await svc.setAssignee(id, 'claude', actor: 'cod');
+      expect(r.changes, isEmpty);
+      expect(r.inboxClosed.single.uid, stale.item.uid);
+      expect(await hist(id), hasLength(2));
+      // update with the same assignee runs the same plan and stays flat.
+      await svc.update(id, assignee: 'claude', actor: 'cod');
+      expect(await hist(id), hasLength(2));
+      // The closed reminder carries no trail of its own either.
+      final ics = fake.ics.values.firstWhere(
+        (v) => v.contains('SUMMARY:Stale'),
+        orElse: () => '',
+      );
+      expect(ics, isNotEmpty);
+      expect(ics, isNot(contains('X-DAVDART-ACTIVITY')));
+    });
+
     test('history filters by actor and limit across items', () async {
       final a = await task('A');
       final b = await task('B');

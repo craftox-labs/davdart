@@ -20,8 +20,8 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder]
          [--due DATE] [--priority 0-9] [--start WHEN] [--end WHEN] [--location TEXT] [--assignee NAME]
   update ID [--kind K] [--title T] [--body TEXT|--stdin] [--location L] [--start W] [--end W] [--assignee NAME|none]
-  assign ID NAME | unassign ID   (tasks, notes, events: who the item is for; assigning to someone
-                                  other than the actor opens an inbox item for them, reason assigned)
+  assign ID NAME | unassign ID   (tasks, notes, events: who the item is for; opens an inbox item
+                                  for the assignee, reason assigned, also for yourself)
   move ID TARGET|top
   move-to ID --to-collection HREF|NAME --backup-dir DIR --allow-admin [--under FOLDER] [--no-subtree]
           [--allow-unreadable]   (copy to another collection, verify, delete originals; use --dry-run first)

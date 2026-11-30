@@ -2,10 +2,11 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/property/inline_text.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -325,6 +326,29 @@ void main() {
       expect(c.selection, const TextSelection(baseOffset: 0, extentOffset: 1));
       await _keys(t, 'l');
       expect(c.selection, const TextSelection(baseOffset: 1, extentOffset: 2));
+    });
+
+    testWidgets('caret keeps the block width on an empty line', (t) async {
+      final s = await _open(t, k);
+      await t.tap(_k('edit-body'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('edit-body'), 'hello\n\nworld');
+      await t.pumpAndSettle();
+      await _esc(t);
+      RenderEditable caret() => t.allRenderObjects
+          .whereType<RenderEditable>()
+          .firstWhere((r) => r.text?.toPlainText() == 'hello\n\nworld');
+      // NORMAL with a character under it is the one-character selection.
+      await _keys(t, 'gg');
+      final c = s.draftFor('n1')!.bodyController;
+      expect(c.selection, const TextSelection(baseOffset: 0, extentOffset: 1));
+      // On the empty line nothing is selected, so the caret is what shows; it
+      // keeps the block width instead of shrinking to the INSERT caret.
+      await _keys(t, 'j');
+      expect(c.selection.isCollapsed, isTrue);
+      expect(caret().cursorWidth, Tokens.light.sizes.vimCaret);
+      await _keys(t, 'i');
+      expect(caret().cursorWidth, lessThan(Tokens.light.sizes.vimCaret));
     });
 
     testWidgets('search and u/Ctrl-r', (t) async {
