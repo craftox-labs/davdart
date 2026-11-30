@@ -21,6 +21,7 @@ import 'task_menu.dart';
 import 'tab_strip.dart' show tabStripIcon;
 import 'card_box.dart';
 import 'count_badge.dart';
+import 'page_layout.dart';
 import 'theme.dart';
 import '../theme/tokens.dart';
 
@@ -438,8 +439,9 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
       child: Column(
         children: [
           Padding(
+            key: const Key('grid-header'),
             padding: EdgeInsets.fromLTRB(
-              t.space.lg,
+              t.space.pagePaddingH,
               t.space.sm,
               t.space.sm,
               t.space.xs,
@@ -484,9 +486,9 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
           Expanded(
             child: GridView.count(
               crossAxisCount: 2,
-              padding: EdgeInsets.all(t.space.lg),
-              mainAxisSpacing: t.space.md,
-              crossAxisSpacing: t.space.md,
+              padding: pagePadding(context),
+              mainAxisSpacing: t.space.cardGap,
+              crossAxisSpacing: t.space.cardGap,
               childAspectRatio: 1.25,
               children: [_homeCard(t), for (final tab in tabs) _card(t, tab)],
             ),

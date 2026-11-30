@@ -28,7 +28,7 @@ Future<void> showNewSpaceDialog(BuildContext context, AppState state) {
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: tokensOf(ctx).space.lg,
+        spacing: tokensOf(ctx).space.cardGap,
         children: [
           field(
             key: const Key('space-name'),
@@ -239,7 +239,7 @@ Future<void> showDeleteFromServerDialog(
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: tokensOf(ctx).space.lg,
+          spacing: tokensOf(ctx).space.cardGap,
           children: [
             Text(
               'This removes the Space from the server for everyone who uses '

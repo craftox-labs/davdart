@@ -395,16 +395,16 @@ class TaskDetail extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       PropertySection(rows: rows),
-                      SizedBox(height: t.space.xl),
+                      SizedBox(height: t.space.sectionGap),
                       if (edit || task.description.trim().isNotEmpty)
                         Padding(
-                          padding: EdgeInsets.only(bottom: t.space.sm),
+                          padding: EdgeInsets.only(bottom: t.space.rowGap),
                           child: SectionLabel('Description'),
                         ),
                       _description(context, task, draft, edit, bodyTap),
-                      SizedBox(height: t.space.xxl),
+                      SizedBox(height: t.space.sectionGap),
                       ChildTasks(state: state, parentUid: uid),
-                      SizedBox(height: t.space.xxl),
+                      SizedBox(height: t.space.sectionGap),
                       CommentsSection(state: state, uid: uid),
                     ],
                   ),

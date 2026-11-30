@@ -137,10 +137,10 @@ class _TasksPanelState extends State<TasksPanel> {
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    t.space.lg,
-                    t.space.md,
-                    t.space.lg,
-                    t.space.sm,
+                    t.space.pagePaddingH,
+                    t.space.pagePaddingTop,
+                    t.space.pagePaddingH,
+                    t.space.rowGap,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,10 +158,10 @@ class _TasksPanelState extends State<TasksPanel> {
                     child: ListView(
                       scrollCacheExtent: navCacheExtent,
                       padding: EdgeInsets.fromLTRB(
-                        t.space.lg,
+                        t.space.pagePaddingH,
                         0,
-                        t.space.lg,
-                        t.space.huge,
+                        t.space.pagePaddingH,
+                        t.space.pagePaddingBottom,
                       ),
                       children: [
                         if (state.tasks.isEmpty)

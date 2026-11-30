@@ -35,7 +35,7 @@ Future<void> showNewFolderDialog(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: tokensOf(ctx).space.lg,
+        spacing: tokensOf(ctx).space.cardGap,
         children: [
           field(
             key: const Key('new-folder-title'),

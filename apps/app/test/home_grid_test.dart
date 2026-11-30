@@ -89,12 +89,13 @@ void main() {
     const three = ['backlog', 'todo', 'doing'];
     await _pump(t, three);
     final cols = _cols(t, three);
-    final gap = _t.space.lg;
+    final gap = _t.space.cardGap;
+    final side = _t.space.pagePaddingH;
     final cap = t.getRect(find.byKey(const Key('content-cap')).first);
-    expect(cols.first.left, cap.left + gap);
+    expect(cols.first.left, cap.left + side);
     final sum = cols.fold<double>(0, (a, r) => a + r.width) + 2 * gap;
-    expect(sum, closeTo(cap.width - 2 * gap, 1));
-    expect(cols.last.right, closeTo(cap.right - gap, 1));
+    expect(sum, closeTo(cap.width - 2 * side, 1));
+    expect(cols.last.right, closeTo(cap.right - side, 1));
     expect(cols[0].width, greaterThan(_t.sizes.boardColumn));
     for (var i = 1; i < 3; i++) {
       expect(cols[i].left - cols[i - 1].right, closeTo(gap, 0.5));
@@ -105,6 +106,10 @@ void main() {
 
   testWidgets('falls back to scrolling below the minimum width', (t) async {
     await _pump(t, _four);
+    final cap = t.getRect(find.byKey(const Key('content-cap')).first);
+    final first = _r(t, 'board-drop-backlog');
+    expect(first.left, closeTo(cap.left + _t.space.pagePaddingH, 1));
+    expect(first.top, closeTo(cap.top + _t.space.pagePaddingTop, 1));
     expect(_r(t, 'board-drop-backlog').width, _t.sizes.boardColumn);
     expect(
       _r(t, 'board-drop-done').right,
@@ -119,8 +124,8 @@ void main() {
     final cap = t.getRect(find.byKey(const Key('content-cap')).first);
     expect(cap.width, _t.sizes.contentMax);
     final cols = _cols(t);
-    expect(cols.last.right, closeTo(cap.right - _t.space.lg, 1));
-    expect(cols.first.left, cap.left + _t.space.lg);
+    expect(cols.last.right, closeTo(cap.right - _t.space.pagePaddingH, 1));
+    expect(cols.first.left, cap.left + _t.space.pagePaddingH);
     final main = t.getSize(find.byType(FScaffold)).width;
     expect(cap.right < main, isTrue);
   });
@@ -136,6 +141,17 @@ void main() {
     expect(_k('board-drop-todo'), findsOneWidget);
     expect(prefs.read('davdart.home.board.collapsed.v1'), isNull);
     expect(prefs.read('davdart.home.today.collapsed.v1'), isNull);
+  });
+
+  testWidgets('accordion columns sit page padding from the edges on a phone', (
+    t,
+  ) async {
+    await _pump(t, _four, w: 560);
+    final list = _r(t, 'board-accordion');
+    final acc = _r(t, 'board-drop-todo');
+    expect(acc.left, closeTo(list.left + _t.space.pagePaddingH, 1));
+    expect(acc.right, closeTo(list.right - _t.space.pagePaddingH, 1));
+    expect(t.takeException(), isNull);
   });
 
   for (final w in [320.0, 480.0, 880.0, 1280.0, 1911.0]) {

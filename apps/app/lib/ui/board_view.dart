@@ -118,7 +118,7 @@ class _Card extends StatelessWidget {
     final p = PlanItem.fromNote(note);
     final selected = state.peekUid == note.uid;
     return Padding(
-      padding: EdgeInsets.only(bottom: t.space.md),
+      padding: EdgeInsets.only(bottom: t.space.cardGap),
       child: NoteContextMenu(
         state: state,
         uid: note.uid,
