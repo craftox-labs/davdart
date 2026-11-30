@@ -80,6 +80,10 @@ class VimField extends StatelessWidget {
       label: label,
       readOnly: readOnly,
       showCursor: showCursor,
+      // NORMAL paints a block over the character under the cursor; where
+      // there is none (an empty line) the caret is the block, so it keeps
+      // that width instead of shrinking to the thin INSERT caret.
+      cursorWidth: readOnly ? tokensOf(context).sizes.vimCaret : null,
     ),
   );
 }

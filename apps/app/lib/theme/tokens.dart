@@ -350,6 +350,7 @@ class SizeTokens {
     this.barButton = 50,
     this.tabStripLine = 35,
     this.tabCloseHit = 22,
+    this.vimCaret = 8,
     this.tipMax = 280,
     this.toastMaxWidth = 360,
   });
@@ -430,6 +431,11 @@ class SizeTokens {
 
   /// Least hit target of an interactive control on the narrow (touch) layout.
   final double touchTarget;
+
+  /// Width of the Vim NORMAL-mode block cursor where there is no character to
+  /// highlight (an empty line, the end of a line), so it stays a block instead
+  /// of shrinking to the thin INSERT caret.
+  final double vimCaret;
 
   /// Square of the outlined count badge in the narrow top bar.
   final double countBox;

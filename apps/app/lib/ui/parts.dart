@@ -486,6 +486,7 @@ FTextField field({
   ValueChanged<String>? onSubmit,
   bool readOnly = false,
   bool? showCursor,
+  double? cursorWidth,
 }) {
   var last = controller.text;
   return FTextField(
@@ -514,6 +515,9 @@ FTextField field({
     onSubmit: onSubmit,
     readOnly: readOnly,
     showCursor: showCursor,
+    style: cursorWidth == null
+        ? const FTextFieldStyleDelta.context()
+        : FTextFieldStyleDelta.delta(cursorWidth: cursorWidth),
   );
 }
 
