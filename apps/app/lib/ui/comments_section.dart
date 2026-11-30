@@ -253,26 +253,74 @@ class _CommentComposerState extends State<CommentComposer> {
   var _busy = false;
 
   final _fieldKey = GlobalKey();
+  final _oneLineKey = GlobalKey();
+  final _twoLineKey = GlobalKey();
+  final _oneLineController = TextEditingController();
+  final _twoLineController = TextEditingController();
 
-  /// The height the user dragged the field to; null keeps the height the
-  /// field takes for its two lines, which the narrow layout gives more room
-  /// (touch padding, a larger text scale), so it is measured, not assumed.
-  double? _height;
-  double _natural = 0;
+  /// The line count the user dragged the field to, two or more; null keeps
+  /// the height the field takes for its own text.
+  int? _lines;
+
+  /// The field's two-line height: its floor whatever the draft's length, so a
+  /// long draft still drags. Measured from bare twins of the field (see
+  /// [_twin]) because the narrow layout gives it more room (touch padding, a
+  /// larger text scale), so it is measured, not assumed; unlike the field's
+  /// own height it does not follow the text.
+  double _floor = 0;
+
+  /// One line of text and the field's padding above and below it, measured the
+  /// same way. A drag is in pixels and the field resizes in whole lines: a
+  /// field shorter than its text lays the text out past its own box, so the
+  /// line count is what makes the text scroll inside the box instead.
+  double _line = 0;
+  double _pad = 0;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_changed);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureNatural());
   }
 
-  void _measureNatural() {
-    if (!mounted || _height != null) return;
-    final box = _fieldKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || box.size.height <= 0) return;
-    setState(() => _natural = box.size.height);
+  void _measure() {
+    if (!mounted) return;
+    double heightOf(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      return box is RenderBox ? box.size.height : 0;
+    }
+
+    final one = heightOf(_oneLineKey);
+    final two = heightOf(_twoLineKey);
+    if (one <= 0 || two <= one) return;
+    setState(() {
+      _floor = two;
+      _line = two - one;
+      _pad = 2 * one - two;
+    });
   }
+
+  /// The lines a dragged [height] asks for: whole lines, two at least and no
+  /// more than fit under [ceiling].
+  int _linesFor(double height, double ceiling) {
+    if (_line <= 0) return 2;
+    final most = math.max(2, ((ceiling - _pad) / _line).floor());
+    return ((height - _pad) / _line).round().clamp(2, most);
+  }
+
+  /// A bare copy of the field with [lines] lines and no text: laid out, never
+  /// painted and never focused, it gives the field's own metrics at this width
+  /// and text scale.
+  Widget _twin(Key key, TextEditingController controller, int lines) =>
+      ExcludeFocus(
+        child: Offstage(
+          child: field(
+            key: key,
+            controller: controller,
+            minLines: lines,
+            maxLines: lines,
+          ),
+        ),
+      );
 
   /// The field's height as rendered now. A drag takes its origin from this, so
   /// it adds its delta to what is on screen: the field grows while typing, and
@@ -280,13 +328,15 @@ class _CommentComposerState extends State<CommentComposer> {
   double _fieldHeight() {
     final box = _fieldKey.currentContext?.findRenderObject();
     if (box is RenderBox && box.size.height > 0) return box.size.height;
-    return _height ?? _natural;
+    return _floor;
   }
 
   @override
   void dispose() {
     _saveDraft();
     _controller.removeListener(_changed);
+    _oneLineController.dispose();
+    _twoLineController.dispose();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -339,6 +389,12 @@ class _CommentComposerState extends State<CommentComposer> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final names = _suggestions;
+    final ceiling = t.sizes.commentFieldMax;
+    if (_line <= 0) {
+      // The twins need a laid-out field: measure after this frame, and again
+      // after the first frame that has one (a pane or sheet can start hidden).
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -351,29 +407,31 @@ class _CommentComposerState extends State<CommentComposer> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
+              KeyedSubtree(
                 key: _fieldKey,
-                height: _height,
                 child: field(
                   key: const Key('comment-field'),
                   controller: _controller,
                   focusNode: _focus,
                   hint: 'Write a comment, @ to mention',
-                  minLines: 2,
-                  maxLines: null,
+                  minLines: _lines ?? 2,
+                  maxLines: _lines,
                 ),
               ),
+              // The field's metrics: one line of text and its two-line height.
+              _twin(_oneLineKey, _oneLineController, 1),
+              _twin(_twoLineKey, _twoLineController, 2),
               // Drag the field's bottom edge to make it taller; a double-click
-              // returns it to its two-line height.
+              // returns it to the height its text takes.
               ResizeHandle.vertical(
                 key: const Key('comment-resize'),
                 height: _fieldHeight,
-                min: _natural,
-                max: math.max(t.sizes.commentFieldMax, _natural),
+                min: math.min(_floor > 0 ? _floor : _fieldHeight(), ceiling),
+                max: ceiling,
                 grow: 1,
-                onResize: (h) => setState(() => _height = h),
+                onResize: (h) => setState(() => _lines = _linesFor(h, ceiling)),
                 onEnd: () {},
-                onReset: () => setState(() => _height = null),
+                onReset: () => setState(() => _lines = null),
               ),
             ],
           ),

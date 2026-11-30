@@ -41,15 +41,27 @@ List<Note> _seed() => [
 ];
 
 Future<AppState> _open(WidgetTester t, {Size? size}) async {
-  final s = await pumpTasksApp(
-    t,
-    notes: _seed(),
-    size: size ?? const Size(1280, 900),
-  );
+  final s = await _pump(t, size: size);
   await s.openNote('n1');
   await t.pumpAndSettle();
   return s;
 }
+
+/// The app at home, with [n2] as a second note that has no comments: its
+/// composer restores whatever draft is set before it is first opened.
+Future<AppState> _pump(WidgetTester t, {Size? size}) => pumpTasksApp(
+  t,
+  notes: [
+    ..._seed(),
+    Note(
+      uid: 'n2',
+      summary: 'Beta',
+      description: 'Other',
+      lastModified: DateTime.now().toUtc(),
+    ),
+  ],
+  size: size ?? const Size(1280, 900),
+);
 
 void _noError(WidgetTester t) {
   final ex = t.takeException();
@@ -230,16 +242,25 @@ void main() {
     await _open(t);
     double height() => t.getSize(_k('comment-field')).height;
     final twoLines = height();
+    // The field's line pitch, from a three-line field.
+    await t.enterText(_k('comment-field'), 'a\nb\nc');
+    await t.pumpAndSettle();
+    final line = height() - twoLines;
+    await t.enterText(_k('comment-field'), '');
+    await t.pumpAndSettle();
+    expect(height(), twoLines);
     await t.drag(_k('comment-resize'), const Offset(0, 60));
     await t.pumpAndSettle();
-    expect(height(), twoLines + 60);
+    expect(height(), greaterThan(twoLines));
     // Its two-line height is the floor, and the token caps the top.
     await t.drag(_k('comment-resize'), const Offset(0, -900));
     await t.pumpAndSettle();
     expect(height(), twoLines);
     await t.drag(_k('comment-resize'), const Offset(0, 900));
     await t.pumpAndSettle();
-    expect(height(), Tokens.light.sizes.commentFieldMax);
+    final top = height();
+    expect(top, lessThanOrEqualTo(Tokens.light.sizes.commentFieldMax));
+    expect(top, greaterThan(Tokens.light.sizes.commentFieldMax - line));
     _noError(t);
   });
 
@@ -256,7 +277,59 @@ void main() {
     await t.drag(_k('comment-resize'), const Offset(0, 20));
     await t.pumpAndSettle();
     // Grows from what is on screen, not from the empty field's height.
-    expect(height(), typed + 20);
+    expect(height(), greaterThan(typed));
+    _noError(t);
+  });
+
+  testWidgets('a restored long draft can still be dragged both ways', (
+    t,
+  ) async {
+    final s = await _pump(t);
+    s.setCommentDraft('n2', List.generate(20, (i) => 'line $i').join('\n'));
+    await s.openNote('n2');
+    await t.pumpAndSettle();
+    double height() => t.getSize(_k('comment-field')).height;
+    final draft = height();
+    // The floor is two lines and the token is the ceiling, so neither end of
+    // the drag is stuck on the draft.
+    await t.drag(_k('comment-resize'), const Offset(0, -900));
+    await t.pumpAndSettle();
+    final floor = height();
+    expect(floor, lessThan(draft));
+    await t.drag(_k('comment-resize'), const Offset(0, 900));
+    await t.pumpAndSettle();
+    final top = height();
+    expect(top, lessThanOrEqualTo(Tokens.light.sizes.commentFieldMax));
+    expect(top, greaterThan(floor));
+    // The token caps it: another drag down changes nothing.
+    await t.drag(_k('comment-resize'), const Offset(0, 900));
+    await t.pumpAndSettle();
+    expect(height(), top);
+    // The floor is the height an empty field takes for its two lines.
+    await s.openNote('n1');
+    await t.pumpAndSettle();
+    expect(floor, height());
+    _noError(t);
+  });
+
+  testWidgets('the first drag after a send does not jump the field up', (
+    t,
+  ) async {
+    final s = await _pump(t);
+    s.setCommentDraft('n2', List.generate(6, (i) => 'line $i').join('\n'));
+    await s.openNote('n2');
+    await t.pumpAndSettle();
+    double height() => t.getSize(_k('comment-field')).height;
+    final draft = height();
+    await t.tap(_k('comment-send'));
+    await t.pumpAndSettle();
+    final cleared = height();
+    expect(cleared, lessThan(draft));
+    await t.drag(_k('comment-resize'), const Offset(0, 30));
+    await t.pumpAndSettle();
+    // Adds a line to the cleared height, not the draft's height.
+    expect(height(), greaterThan(cleared));
+    expect(height(), lessThan(draft));
     _noError(t);
   });
 
