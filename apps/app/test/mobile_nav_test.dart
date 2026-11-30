@@ -666,6 +666,28 @@ void main() {
         _noError(t);
       });
 
+      testWidgets('the grid header shares the cards\' left edge', (t) async {
+        final s = await pumpTasksApp(
+          t,
+          notes: [_note('n1', 'Alpha')],
+          size: size,
+        );
+        s.openNoteTab('n1');
+        await t.pumpAndSettle();
+        await t.tap(_k('bar-count'));
+        await t.pumpAndSettle();
+        // The title row and the first card start at the same page inset.
+        final header = t.getTopLeft(
+          find
+              .descendant(of: _k('grid-header'), matching: find.byType(Row))
+              .first,
+        );
+        expect(header.dx, Tokens.light.space.pagePaddingH);
+        // Home is the first card, so it starts on the header's edge.
+        expect(t.getTopLeft(_k('grid-card-home')).dx, header.dx);
+        _noError(t);
+      });
+
       testWidgets('the grid + adds and closes the grid', (t) async {
         await pumpTasksApp(t, size: size);
         await t.tap(_k('bar-count'));

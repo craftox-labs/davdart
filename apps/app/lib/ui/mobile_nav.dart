@@ -439,8 +439,9 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
       child: Column(
         children: [
           Padding(
+            key: const Key('grid-header'),
             padding: EdgeInsets.fromLTRB(
-              t.space.lg,
+              t.space.pagePaddingH,
               t.space.sm,
               t.space.sm,
               t.space.xs,
