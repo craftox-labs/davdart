@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,6 +47,19 @@ class _BrokenStore extends MemoryTaskStore {
   Future<void> put(String uid, StoredTask s) async {
     if (broken.contains(uid)) throw StateError('store is broken');
     return super.put(uid, s);
+  }
+}
+
+/// A store that keeps a refused write in memory and throws afterwards, the way
+/// PersistentTaskStore does when the disk write fails.
+class _MemoryOnlyStore extends MemoryTaskStore {
+  /// The uids whose writes reach memory but not the disk.
+  final Set<String> unsaved = {};
+
+  @override
+  Future<void> put(String uid, StoredTask s) async {
+    await super.put(uid, s);
+    if (unsaved.contains(uid)) throw const StorageWriteException('tasks.v1');
   }
 }
 
@@ -260,6 +274,36 @@ void main() {
     expect(said.single, '1 of 3 items could not be changed');
     expect(s.pendingUndo!.label, 'Moved 2 items to doing');
     store.broken.clear();
+    await _undo(t, s);
+    expect(_status(s, 't1'), 'todo');
+    expect(_status(s, 't3'), 'todo');
+  });
+
+  testWidgets('a write that only reached memory counts once, as skipped', (
+    t,
+  ) async {
+    final store = _MemoryOnlyStore();
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t1'), mkTask('t2'), mkTask('t3')],
+      taskStore: store,
+    );
+    final said = <String>[];
+    s.onNotSaved = said.add;
+    store.unsaved.add('t2');
+    s.selectAll(['t1', 't2', 't3']);
+    final n = await t.runAsync(() => s.bulkSetStatus('doing'));
+    await t.pumpAndSettle();
+    expect(n, 2, reason: 'the count is what reached the disk');
+    expect(_status(s, 't1'), 'doing');
+    expect(_status(s, 't2'), 'doing', reason: 'it is kept in memory');
+    expect(_status(s, 't3'), 'doing');
+    expect(said.single, startsWith('1 of 3 items could not be changed'));
+    expect(
+      s.pendingUndo!.label,
+      'Moved 2 items to doing',
+      reason: 'it is not counted as changed as well',
+    );
     await _undo(t, s);
     expect(_status(s, 't1'), 'todo');
     expect(_status(s, 't3'), 'todo');

@@ -214,6 +214,7 @@ extension BulkActions on AppState {
           continue;
         }
         error = null;
+        final mark = batch.length;
         var ok = false;
         try {
           ok = await op(uid);
@@ -221,8 +222,11 @@ extension BulkActions on AppState {
           error = '$e';
         }
         // A failed write can leave the item unchanged and still return true
-        // (see `_taskEdit`), so the error is what says it did not go.
+        // (see `_taskEdit`: a store that only kept it in memory), so the error
+        // is what says it did not go. The undo it posted goes with it: the
+        // item counts once, as skipped, not as changed.
         if (!ok || error != null) {
+          if (batch.length > mark) batch.removeRange(mark, batch.length);
           skipped++;
           reason ??= error;
         }
