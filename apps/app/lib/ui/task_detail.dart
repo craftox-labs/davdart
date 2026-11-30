@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart' show dayLabel;
 import '../state/key_nav.dart';
@@ -406,6 +407,8 @@ class TaskDetail extends StatelessWidget {
                       ChildTasks(state: state, parentUid: uid),
                       SizedBox(height: t.space.sectionGap),
                       CommentsSection(state: state, uid: uid),
+                      SizedBox(height: t.space.xl),
+                      ActivitySection(state: state, uid: uid),
                     ],
                   ),
                 ),

@@ -63,8 +63,15 @@ void main() {
   test('default is read only; read tools work over stdio', () async {
     final c = await spawn([]);
     final names = (await c.listTools()).tools.map((t) => t.name).toSet();
-    expect(
-        names, {'overview', 'list', 'get', 'collections', 'comment', 'inbox'});
+    expect(names, {
+      'overview',
+      'list',
+      'get',
+      'collections',
+      'comment',
+      'inbox',
+      'history'
+    });
     expect((await call(c, 'overview', {}))['total'], 0);
     final cols = await call(c, 'collections', {'action': 'list'});
     expect(cols['collections'].single['name'], 'Work');

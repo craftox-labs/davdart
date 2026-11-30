@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_draft.dart';
 import '../state/event_rules.dart';
@@ -360,6 +361,11 @@ class EventDetail extends StatelessWidget {
                         Padding(
                           padding: EdgeInsets.only(top: t.space.sectionGap),
                           child: CommentsSection(state: state, uid: uid),
+                        ),
+                      if (draft == null)
+                        Padding(
+                          padding: EdgeInsets.only(top: t.space.xl),
+                          child: ActivitySection(state: state, uid: uid),
                         ),
                     ],
                   ),

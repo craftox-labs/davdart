@@ -1502,6 +1502,142 @@ class AppState extends ChangeNotifier {
     return error == null;
   }
 
+  // ---- Activity ------------------------------------------------------------
+
+  String? _revertOf;
+
+  ActivityStamper get _stamper =>
+      ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
+
+  final _trailCache = <String, (int, List<ActivityEntry>)>{};
+
+  /// The item's own trail (newest first): what the app, the CLI and agents
+  /// changed on it, read from the item itself. Only that item's lines are
+  /// parsed, and only when they changed since the last call.
+  List<ActivityEntry> activityFor(String uid, {int limit = 20}) {
+    final item = findItem(uid);
+    if (item == null) return const [];
+    final lines = _extraLines(item);
+    final sig = Object.hashAll([
+      for (final l in lines)
+        if (l.startsWith(activityProperty)) l,
+    ]);
+    final hit = _trailCache[uid];
+    final es = hit != null && hit.$1 == sig
+        ? hit.$2
+        : (_trailCache[uid] = (
+            sig,
+            activityFeed([item], limit: activityTrailCap),
+          )).$2;
+    return es.take(limit).toList();
+  }
+
+  /// A project's feed: its own trail and everything under it, merged and
+  /// newest first, at most [limit]. One pass over the items; call it only
+  /// while the section is open.
+  List<ActivityEntry> activityUnder(String uid, {int limit = 30}) {
+    final kids = <String, List<String>>{};
+    void add(String? parent, String child) {
+      if (parent != null) (kids[parent] ??= []).add(child);
+    }
+
+    for (final n in notes) {
+      add(n.parentUid, n.uid);
+    }
+    for (final t in tasks) {
+      add(t.parentUid, t.uid);
+    }
+    for (final e in events) {
+      add(e.parentUid, e.uid);
+    }
+    final uids = <String>{};
+    final todo = [uid];
+    while (todo.isNotEmpty) {
+      final id = todo.removeLast();
+      if (uids.add(id)) todo.addAll(kids[id] ?? const []);
+    }
+    return activityFeed(
+      [...notes, ...tasks, ...events],
+      uids: uids,
+      limit: limit,
+    );
+  }
+
+  /// Undoes activity entry [id]: puts back the old value of the fields it
+  /// changed. When an item has changed since (a field no longer holds the
+  /// value the entry set) nothing is written and the result carries the
+  /// conflict; call again with [force] to override. Null when the entry or
+  /// item is gone, or the entry cannot be reverted.
+  Future<RevertResult?> revertActivity(
+    ActivityEntry entry, {
+    bool force = false,
+  }) async {
+    if (!entry.revertable || !editable) return null;
+    final uid = entry.uid;
+    final Object? raw =
+        _taskById(uid) ?? _eventById(uid) ?? tree.find(uid)?.note;
+    if (raw == null) return null;
+    final now = activityItemData(raw);
+    final conflict = [
+      for (final c in entry.changes)
+        if (activityFieldValue(now, c.field) != c.newValue)
+          ActivityChange(c.field, activityFieldValue(now, c.field), c.newValue),
+    ];
+    if (conflict.isNotEmpty && !force) {
+      return RevertResult(entry: entry, reverted: false, conflict: conflict);
+    }
+    final parent = entry.changes.where((c) => c.field == 'parent').firstOrNull;
+    if (parent != null &&
+        parent.oldValue != null &&
+        !(raw is Task
+            ? canMoveTask(uid, parent.oldValue)
+            : raw is Note
+            ? tree.canMove(uid, parent.oldValue)
+            : true)) {
+      reportNotSaved('the move is no longer possible');
+      return RevertResult(entry: entry, reverted: false);
+    }
+    final Object copy = switch (raw) {
+      Task t => t.copyWith(),
+      Event e => e.copyWith(),
+      _ => (raw as Note).copyWith(),
+    };
+    try {
+      for (final c in entry.changes) {
+        restoreActivityField(copy, c.field, c.oldValue);
+      }
+    } on ItemServiceException catch (e) {
+      reportNotSaved(e.message);
+      return RevertResult(entry: entry, reverted: false);
+    }
+    _revertOf = entry.id;
+    try {
+      final bool ok;
+      if (copy is Task) {
+        ok = await _taskEdit((src) => src.saveTask(copy));
+      } else if (copy is Event) {
+        ok = await _eventEdit((src) => src.saveEvent(copy));
+      } else {
+        error = null;
+        await _edit((src) => src.save(copy as Note));
+        ok = error == null;
+      }
+      final asg = entry.changes.where((x) => x.field == 'assignee').firstOrNull;
+      if (ok && asg != null) {
+        // Same inbox sync as a normal assignment.
+        await _syncAssignInbox(
+          uid,
+          _titleOf(uid),
+          assigneeOf(_extraLines(raw)),
+          asg.oldValue,
+        );
+      }
+      return RevertResult(entry: entry, reverted: ok, conflict: conflict);
+    } finally {
+      _revertOf = null;
+    }
+  }
+
   // ---- end Comments --------------------------------------------------------
 
   List<Note> notes = [];
@@ -3061,6 +3197,7 @@ class AppState extends ChangeNotifier {
       throw StateError('This source is read-only');
     }
     String? notSaved;
+    if (src is SpaceNoteSource) src.stamper = _stamper;
     try {
       try {
         await change(src);
@@ -4145,6 +4282,7 @@ class AppState extends ChangeNotifier {
       return false;
     }
     String? notSaved;
+    src.stamper = _stamper;
     try {
       try {
         await change(src);
@@ -4838,6 +4976,7 @@ class AppState extends ChangeNotifier {
       return false;
     }
     String? notSaved;
+    src.stamper = _stamper;
     try {
       try {
         await change(src);

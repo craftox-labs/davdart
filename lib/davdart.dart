@@ -1,6 +1,7 @@
 /// UI-free core for notes, tasks and events over CalDAV, stored as VJOURNAL.
 library;
 
+export 'src/activity.dart';
 export 'src/board_order.dart';
 export 'src/assignee.dart';
 export 'src/caldav.dart';
