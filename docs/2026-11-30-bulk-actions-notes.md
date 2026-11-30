@@ -6,7 +6,7 @@
   change (`_showFrom`), folder scope change (`openFolder`), and pruned when items
   vanish (`_setNotes`/`_setTasks`).
 - Bulk changes (`BulkActions` extension, lib/state/app_state_bulk.dart, a `part` of app_state.dart): `bulkSetStatus`, `bulkSetPriority`, `bulkAssign`, `bulkMove`, `bulkDelete`. Each calls the existing per-item method (one write each). While a bulk runs, `_postUndo` collects item undos in `_undoBatch`; one combined `BoardUndo` is posted, so one Undo toast restores all. Delete undo re-saves items, their comments and re-parents the items that moved up.
-- UI: `SelectBox` (select_box.dart) shared checkbox; `BulkBar` + `BulkBarHost` (bulk_bar.dart, mounted in the shell: bottom on wide, top on phone; SlideFade, reduced motion respected); pickers are dialogs in property/property_dialog.dart reusing OptionPicker, AssigneePropertyPicker (`me` alias) and ParentPropertyPicker. Token `sizes.bulkBar`.
+- UI: `SelectBox` (select_box.dart) shared checkbox; `BulkBar` + `BulkBarHost` (bulk_bar.dart, mounted in the shell: bottom on wide, top on phone; SlideFade, reduced motion respected); pickers are dialogs in property/property_dialog.dart reusing OptionPicker, AssigneePropertyPicker (`me` alias) and ParentPropertyPicker. Token `sizes.bulkBar`. Move leaves the picked items and their subtrees out of the targets (`exclude`).
 - Wired in: Tasks panel rows (TaskRow) and the unified board cards (Home and project Board tab).
 
 ## Keys and gestures

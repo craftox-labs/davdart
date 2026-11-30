@@ -159,6 +159,9 @@ Future<void> showBulkMoveDialog(BuildContext context, AppState state) =>
           id: 'bulk-move',
           state: state,
           uid: '',
+          // The picked items move together: none of them, and nothing under
+          // them, can be the destination.
+          exclude: state.selectedUids.toSet(),
           onPick: (v) async {
             Navigator.of(ctx).pop();
             await state.bulkMove(v);

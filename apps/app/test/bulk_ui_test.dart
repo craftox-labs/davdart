@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/app_action.dart';
@@ -130,6 +131,43 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('Move to project'), findsWidgets);
       expect(find.textContaining('1 selected'), findsWidgets);
+    });
+
+    testWidgets('Move leaves out the picked items and what is under them', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(uid: 'n', summary: 'Alpha'),
+          Note(uid: 'kid', summary: 'Beta child', parentUid: 'n'),
+          Note(uid: 'other', summary: 'Gamma'),
+        ],
+        tasks: [mkTask('a'), mkTask('b')],
+      );
+      s.setSection(Section.tasks);
+      await t.pumpAndSettle();
+      s.selectAll(['n', 'a']);
+      await t.pumpAndSettle();
+      await t.tap(_k('bulk-move'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('property-parent-bulk-move-search'), 'alpha');
+      await t.pumpAndSettle();
+      expect(
+        _k('property-parent-bulk-move-n'),
+        findsNothing,
+        reason: 'a picked item is not its own destination',
+      );
+      await t.enterText(_k('property-parent-bulk-move-search'), 'beta');
+      await t.pumpAndSettle();
+      expect(
+        _k('property-parent-bulk-move-kid'),
+        findsNothing,
+        reason: 'nor is anything under one',
+      );
+      await t.enterText(_k('property-parent-bulk-move-search'), 'gamma');
+      await t.pumpAndSettle();
+      expect(_k('property-parent-bulk-move-other'), findsOneWidget);
     });
 
     testWidgets('Delete asks first; Undo brings the tasks back', (t) async {
