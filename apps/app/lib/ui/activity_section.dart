@@ -69,7 +69,7 @@ class _ActivitySectionState extends State<ActivitySection> {
                   children: [
                     for (final e in entries)
                       Padding(
-                        padding: EdgeInsets.only(top: t.space.md),
+                        padding: EdgeInsets.only(top: t.space.rowGap),
                         child: ActivityRow(
                           key: Key('activity-row-${e.id}'),
                           state: state,
@@ -134,7 +134,7 @@ class ActivityRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(top: t.space.xs, right: t.space.sm),
+          padding: EdgeInsets.only(top: t.space.xs, right: t.space.inlineGap),
           child: Icon(
             agent ? FLucideIcons.bot : FLucideIcons.user,
             key: Key('activity-mark-${entry.id}'),
