@@ -274,6 +274,15 @@ class _CommentComposerState extends State<CommentComposer> {
     setState(() => _natural = box.size.height);
   }
 
+  /// The field's height as rendered now. A drag takes its origin from this, so
+  /// it adds its delta to what is on screen: the field grows while typing, and
+  /// a snapshot from the first frame would pull a long draft back to it.
+  double _fieldHeight() {
+    final box = _fieldKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.size.height > 0) return box.size.height;
+    return _height ?? _natural;
+  }
+
   @override
   void dispose() {
     _saveDraft();
@@ -358,7 +367,7 @@ class _CommentComposerState extends State<CommentComposer> {
               // returns it to its two-line height.
               ResizeHandle.vertical(
                 key: const Key('comment-resize'),
-                height: _height ?? _natural,
+                height: _fieldHeight,
                 min: _natural,
                 max: math.max(t.sizes.commentFieldMax, _natural),
                 grow: 1,

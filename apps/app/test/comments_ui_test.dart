@@ -243,6 +243,23 @@ void main() {
     _noError(t);
   });
 
+  testWidgets('a drag starts from the height a long draft has grown to', (
+    t,
+  ) async {
+    await _open(t);
+    double height() => t.getSize(_k('comment-field')).height;
+    final twoLines = height();
+    await t.enterText(_k('comment-field'), 'one\ntwo\nthree\nfour\nfive');
+    await t.pumpAndSettle();
+    final typed = height();
+    expect(typed, greaterThan(twoLines));
+    await t.drag(_k('comment-resize'), const Offset(0, 20));
+    await t.pumpAndSettle();
+    // Grows from what is on screen, not from the empty field's height.
+    expect(height(), typed + 20);
+    _noError(t);
+  });
+
   testWidgets('own comment actions sit at the card right edge', (t) async {
     await _open(t);
     final card = t.getRect(_k('comment-c1'));

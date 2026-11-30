@@ -29,7 +29,7 @@ class ResizeHandle extends StatefulWidget {
   /// A pane edge: a vertical line, a horizontal drag.
   const ResizeHandle.horizontal({
     Key? key,
-    required double width,
+    required ValueGetter<double> width,
     required double min,
     required double max,
     required double grow,
@@ -51,7 +51,7 @@ class ResizeHandle extends StatefulWidget {
   /// A field's bottom edge: a horizontal line, a vertical drag.
   const ResizeHandle.vertical({
     Key? key,
-    required double height,
+    required ValueGetter<double> height,
     required double min,
     required double max,
     required double grow,
@@ -72,8 +72,10 @@ class ResizeHandle extends StatefulWidget {
 
   final Axis axis;
 
-  /// The target's size along [axis] when the drag starts.
-  final double size;
+  /// The target's size along [axis], read when a drag starts: a drag adds its
+  /// delta to what is on screen now, not to a build-time snapshot (a field's
+  /// height follows its text, which changes between builds).
+  final ValueGetter<double> size;
   final double min, max, grow;
   final ValueChanged<double> onResize;
   final VoidCallback onEnd, onReset;
@@ -88,9 +90,9 @@ class _ResizeHandleState extends State<ResizeHandle> {
   double _start = 0;
   double _startSize = 0;
 
-  void _begin(double at, double size) {
+  void _begin(double at) {
     _start = at;
-    _startSize = size;
+    _startSize = widget.size();
     setState(() => _drag = true);
   }
 
@@ -119,7 +121,7 @@ class _ResizeHandleState extends State<ResizeHandle> {
         dragStartBehavior: DragStartBehavior.down,
         onDoubleTap: w.onReset,
         onHorizontalDragStart: across
-            ? (d) => _begin(d.globalPosition.dx, w.size)
+            ? (d) => _begin(d.globalPosition.dx)
             : null,
         onHorizontalDragUpdate: across
             ? (d) => _update(d.globalPosition.dx)
@@ -133,9 +135,7 @@ class _ResizeHandleState extends State<ResizeHandle> {
         onHorizontalDragCancel: across
             ? () => setState(() => _drag = false)
             : null,
-        onVerticalDragStart: across
-            ? null
-            : (d) => _begin(d.globalPosition.dy, w.size),
+        onVerticalDragStart: across ? null : (d) => _begin(d.globalPosition.dy),
         onVerticalDragUpdate: across
             ? null
             : (d) => _update(d.globalPosition.dy),
@@ -181,7 +181,7 @@ class PaneResizeHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ResizeHandle.horizontal(
-    width: width,
+    width: () => width,
     min: min,
     max: max,
     grow: grow,
