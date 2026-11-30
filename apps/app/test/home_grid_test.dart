@@ -106,6 +106,10 @@ void main() {
 
   testWidgets('falls back to scrolling below the minimum width', (t) async {
     await _pump(t, _four);
+    final cap = t.getRect(find.byKey(const Key('content-cap')).first);
+    final first = _r(t, 'board-drop-backlog');
+    expect(first.left, closeTo(cap.left + _t.space.pagePaddingH, 1));
+    expect(first.top, closeTo(cap.top + _t.space.pagePaddingTop, 1));
     expect(_r(t, 'board-drop-backlog').width, _t.sizes.boardColumn);
     expect(
       _r(t, 'board-drop-done').right,
@@ -137,6 +141,17 @@ void main() {
     expect(_k('board-drop-todo'), findsOneWidget);
     expect(prefs.read('davdart.home.board.collapsed.v1'), isNull);
     expect(prefs.read('davdart.home.today.collapsed.v1'), isNull);
+  });
+
+  testWidgets('accordion columns sit page padding from the edges on a phone', (
+    t,
+  ) async {
+    await _pump(t, _four, w: 560);
+    final list = _r(t, 'board-accordion');
+    final acc = _r(t, 'board-drop-todo');
+    expect(acc.left, closeTo(list.left + _t.space.pagePaddingH, 1));
+    expect(acc.right, closeTo(list.right - _t.space.pagePaddingH, 1));
+    expect(t.takeException(), isNull);
   });
 
   for (final w in [320.0, 480.0, 880.0, 1280.0, 1911.0]) {
