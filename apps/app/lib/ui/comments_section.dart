@@ -77,6 +77,7 @@ class CommentsSection extends StatelessWidget {
                   child: CommentComposer(
                     key: Key('comment-composer-$uid'),
                     state: state,
+                    draftId: uid,
                     onSubmit: (text) => state.addComment(uid, text),
                   ),
                 ),
@@ -223,8 +224,14 @@ class CommentComposer extends StatefulWidget {
     this.initial = '',
     this.submitLabel = 'Send',
     this.onCancel,
+    this.draftId,
   });
   final AppState state;
+
+  /// Keeps the unsent text under this id (the comment target) in the app
+  /// state, so it survives leaving the item. Null for the editor of an
+  /// existing comment, which has nothing to keep.
+  final String? draftId;
 
   /// Sends the text; true when it was saved (the field then clears).
   final Future<bool> Function(String text) onSubmit;
@@ -237,7 +244,11 @@ class CommentComposer extends StatefulWidget {
 }
 
 class _CommentComposerState extends State<CommentComposer> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _controller = TextEditingController(
+    text: widget.initial.isNotEmpty || widget.draftId == null
+        ? widget.initial
+        : widget.state.commentDraft(widget.draftId!),
+  );
   final _focus = FocusNode();
   var _busy = false;
 
@@ -265,13 +276,22 @@ class _CommentComposerState extends State<CommentComposer> {
 
   @override
   void dispose() {
+    _saveDraft();
     _controller.removeListener(_changed);
     _controller.dispose();
     _focus.dispose();
     super.dispose();
   }
 
-  void _changed() => setState(() {});
+  void _saveDraft() {
+    final id = widget.draftId;
+    if (id != null) widget.state.setCommentDraft(id, _controller.text);
+  }
+
+  void _changed() {
+    _saveDraft();
+    setState(() {});
+  }
 
   List<String> get _suggestions {
     final m = mentionAt(_controller.text, _controller.selection.baseOffset);

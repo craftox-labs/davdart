@@ -183,6 +183,49 @@ void main() {
     _noError(t);
   });
 
+  testWidgets('an unsent draft is kept per item across navigation', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        ..._seed(),
+        Note(
+          uid: 'n2',
+          summary: 'Beta',
+          description: 'Other',
+          lastModified: DateTime.now().toUtc(),
+        ),
+      ],
+    );
+    await s.openNote('n1');
+    await t.pumpAndSettle();
+    await t.enterText(_k('comment-field'), 'half written');
+    await t.pumpAndSettle();
+    expect(s.commentDraft('n1'), 'half written');
+
+    s.showHome();
+    await t.pumpAndSettle();
+    await s.openNote('n1');
+    await t.pumpAndSettle();
+    expect(find.text('half written'), findsOneWidget);
+
+    // Another item has its own, empty, composer.
+    await s.openNote('n2');
+    await t.pumpAndSettle();
+    expect(find.text('half written'), findsNothing);
+    await t.enterText(_k('comment-field'), 'for Beta');
+    await t.pumpAndSettle();
+    await s.openNote('n1');
+    await t.pumpAndSettle();
+    expect(find.text('half written'), findsOneWidget);
+    expect(s.commentDraft('n2'), 'for Beta');
+
+    // Sending the kept draft clears it.
+    await t.tap(_k('comment-send'));
+    await t.pumpAndSettle();
+    expect(s.commentDraft('n1'), '');
+    _noError(t);
+  });
+
   testWidgets('the comment field can be dragged taller', (t) async {
     await _open(t);
     double height() => t.getSize(_k('comment-field')).height;

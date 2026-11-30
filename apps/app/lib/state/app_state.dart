@@ -1356,6 +1356,21 @@ class AppState extends ChangeNotifier {
   /// edited or deleted here).
   bool isOwnComment(Comment c) => c.author == (cleanName(actorName) ?? 'tm');
 
+  /// Unsent comment text per target item, kept while the app runs so leaving
+  /// the item (or its tab) does not throw away a half-written comment. It is
+  /// not saved to storage.
+  final Map<String, String> _commentDrafts = {};
+
+  String commentDraft(String uid) => _commentDrafts[uid] ?? '';
+
+  void setCommentDraft(String uid, String text) {
+    if (text.trim().isEmpty) {
+      _commentDrafts.remove(uid);
+    } else {
+      _commentDrafts[uid] = text;
+    }
+  }
+
   /// Names an `@mention` can complete to: tm, claude, cod and every comment
   /// author seen so far.
   List<String> get mentionNames => {
