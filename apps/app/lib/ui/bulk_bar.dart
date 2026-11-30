@@ -10,9 +10,10 @@ import 'property/property_dialog.dart';
 import 'theme.dart';
 
 /// Puts the [BulkBar] over [child] while items are picked: at the bottom of
-/// the window on a wide layout, across the top on a phone (the bottom bar and
-/// the add button stay usable under it). Mounted once by the shell, so every
-/// list and board view shares it.
+/// the pane on a wide layout, across the top on a phone (the bottom bar and
+/// the add button stay usable under it). Mounted once by the shell inside the
+/// pane, so its side inset is the page's and it lines up with the list under
+/// it.
 class BulkBarHost extends StatelessWidget {
   const BulkBarHost({super.key, required this.state, required this.child});
   final AppState state;
@@ -29,14 +30,12 @@ class BulkBarHost extends StatelessWidget {
           Positioned.fill(child: child),
           if (state.selecting)
             Positioned(
-              left: t.space.lg,
-              right: t.space.lg,
+              left: t.space.pagePaddingH,
+              right: t.space.pagePaddingH,
               top: narrow ? t.space.md : null,
               bottom: narrow ? null : t.space.lg,
               child: Align(
-                alignment: narrow
-                    ? Alignment.topCenter
-                    : Alignment.bottomCenter,
+                alignment: narrow ? Alignment.topLeft : Alignment.bottomLeft,
                 child: SlideFade(
                   from: narrow ? AxisDirection.up : AxisDirection.down,
                   child: BulkBar(state: state),
@@ -123,6 +122,7 @@ class BulkBar extends StatelessWidget {
       ),
     ];
     return CardBox(
+      key: const Key('bulk-bar'),
       padding: EdgeInsets.symmetric(
         horizontal: t.space.cardPadding,
         vertical: t.space.rowGap,

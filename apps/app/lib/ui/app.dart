@@ -769,6 +769,9 @@ class _ShellState extends State<Shell>
       );
     }
 
+    // The bar floats inside the pane, so its inset is the page's and it lines
+    // up with the list under it.
+    final shellContent = BulkBarHost(state: state, child: content);
     return _LeaveGuard(
       state: state,
       child: PopScope(
@@ -779,43 +782,38 @@ class _ShellState extends State<Shell>
           if (!didPop) _back();
         },
         child: SafeArea(
-          child: BulkBarHost(
-            state: state,
-            child: wide
-                ? CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyW,
-                        control: true,
-                      ): state.closeActiveTab,
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyW,
-                        meta: true,
-                      ): state.closeActiveTab,
-                    },
-                    // Focus so the shortcuts work before anything is clicked.
-                    child: Focus(
-                      focusNode: state.nav.node,
-                      autofocus: true,
-                      child: ShellFrame(
-                        state: state,
-                        showRail: true,
-                        header: header,
-                        child: content,
-                      ),
-                    ),
-                  )
-                // Focus so Ctrl/Cmd+K works before anything is clicked.
-                : Focus(
+          child: wide
+              ? CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyW,
+                      control: true,
+                    ): state.closeActiveTab,
+                    const SingleActivator(LogicalKeyboardKey.keyW, meta: true):
+                        state.closeActiveTab,
+                  },
+                  // Focus so the shortcuts work before anything is clicked.
+                  child: Focus(
                     focusNode: state.nav.node,
                     autofocus: true,
                     child: ShellFrame(
                       state: state,
-                      showRail: false,
-                      child: content,
+                      showRail: true,
+                      header: header,
+                      child: shellContent,
                     ),
                   ),
-          ),
+                )
+              // Focus so Ctrl/Cmd+K works before anything is clicked.
+              : Focus(
+                  focusNode: state.nav.node,
+                  autofocus: true,
+                  child: ShellFrame(
+                    state: state,
+                    showRail: false,
+                    child: shellContent,
+                  ),
+                ),
         ),
       ),
     );

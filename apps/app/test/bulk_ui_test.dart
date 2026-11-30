@@ -342,6 +342,46 @@ void main() {
     });
   });
 
+  group('layout', () {
+    testWidgets('the bar starts where the tasks list starts on a wide pane', (
+      t,
+    ) async {
+      final s = await _tasks(t);
+      s.selectAll(['a']);
+      await t.pumpAndSettle();
+      // The pane's list pads the page role; the bar floats over the same pane,
+      // so its left edge is the row's.
+      expect(
+        t.getTopLeft(_k('bulk-bar')).dx,
+        t.getTopLeft(_k('task-row-a')).dx,
+      );
+      expect(t.getTopRight(_k('bulk-bar')).dx, lessThan(1280));
+    });
+
+    testWidgets('the bar starts where the board starts on a phone', (t) async {
+      final s = await pumpHomeApp(
+        t,
+        size: const Size(360, 800),
+        tasks: [mkTask('a', status: 'NEEDS-ACTION')],
+      );
+      if (_k('task-card-a').evaluate().isEmpty) {
+        await t.tap(_k('board-acc-todo-toggle'));
+        await t.pumpAndSettle();
+      }
+      s.selectAll(['a']);
+      await t.pumpAndSettle();
+      expect(
+        t.getTopLeft(_k('bulk-bar')).dx,
+        t.getTopLeft(_k('task-card-a')).dx,
+      );
+      // Still clear of the bar and the add button under it.
+      expect(
+        t.getBottomLeft(_k('bulk-bar')).dy,
+        lessThan(t.getTopLeft(_k('mobile-bar')).dy),
+      );
+    });
+  });
+
   group('clearing', () {
     test('a Space switch clears the selection', () async {
       final storage = MemoryStorage();
