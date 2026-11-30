@@ -72,6 +72,21 @@ void main() {
       expect(_k('task-check-a'), findsOneWidget);
     });
 
+    testWidgets('Ctrl-click while picking opens in the other pane', (t) async {
+      final s = await _tasks(t);
+      // Opening into the peek leaves the panel (and the picks) in place.
+      s.setOpenMode(OpenMode.main);
+      await t.pumpAndSettle();
+      await _shiftTap(t, _k('task-row-a'));
+      expect(s.selectedUids, ['a']);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.tap(_k('task-row-b'));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pumpAndSettle();
+      expect(s.selectedUids, ['a'], reason: 'the click did not pick b');
+      expect(s.peekUid, 'b', reason: 'the main setting opens it in the peek');
+    });
+
     testWidgets('the context menu has Select', (t) async {
       final s = await _tasks(t);
       await t.tap(_k('task-row-a'), buttons: kSecondaryButton);

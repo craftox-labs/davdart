@@ -28,8 +28,9 @@ extension BulkActions on AppState {
 
   /// A click on a row or card: with Shift held, or while selecting, it picks
   /// the item instead of opening it. True when the click was taken. (Ctrl or
-  /// Cmd keep their meaning: open in the other pane.)
+  /// Cmd keep their meaning: open in the other pane, pick or no pick.)
   bool selectClick(String uid) {
+    if (modifierOpenMode != null) return false;
     if (!selecting && !HardwareKeyboard.instance.isShiftPressed) return false;
     toggleSelected(uid);
     return true;
