@@ -302,9 +302,13 @@ final _rules = <_Rule>[
   ),
   _Rule(
     'spacing uses role tokens, not the raw scale',
+    // Any read of a raw scale name, whatever holds the tokens: `t`, `tokens`,
+    // `tokensOf(ctx)` (any argument), `const SpaceTokens()`, or another name
+    // for the same tokens (`final sp = tokensOf(c); sp.space.sm`). The
+    // receiver is left open on purpose so a renamed variable cannot escape.
     RegExp(
-      r'\b(?:t|tokens|tk|tokensOf\(context\))\.space\.'
-      r'(?:xxs|xs|sm|md|lg|xl|xxl|xxxl|huge)\b',
+      r'\.space\.(?:xxs|xs|sm|md|lg|xl|xxl|xxxl|huge)\b|'
+      r'\bSpaceTokens\(\)\.(?:xxs|xs|sm|md|lg|xl|xxl|xxxl|huge)\b',
     ),
     // The shared widgets own the scale; role tokens (pagePaddingH, cardGap,
     // sectionGap, cardPadding, rowGap, inlineGap, ...) are unrestricted.
@@ -318,7 +322,7 @@ final _rules = <_Rule>[
     // Screens not migrated to roles yet: each count is exact and may only
     // shrink; migrate a screen, then lower or remove its entry.
     allow: {
-      'lib/ui/app.dart': 5,
+      'lib/ui/app.dart': 8,
       'lib/ui/app_actions.dart': 12,
       'lib/ui/board_layout.dart': 7,
       'lib/ui/board_view.dart': 4,
@@ -331,10 +335,10 @@ final _rules = <_Rule>[
       'lib/ui/detail_view.dart': 9,
       'lib/ui/dot_badge.dart': 2,
       'lib/ui/drag_drop.dart': 2,
-      'lib/ui/edit_note_dialog.dart': 1,
+      'lib/ui/edit_note_dialog.dart': 3,
       'lib/ui/empty_state.dart': 2,
       'lib/ui/event_detail.dart': 9,
-      'lib/ui/event_menu.dart': 1,
+      'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
       'lib/ui/events_panel.dart': 14,
       'lib/ui/first_run_view.dart': 4,
@@ -350,7 +354,7 @@ final _rules = <_Rule>[
       'lib/ui/note_editor.dart': 3,
       'lib/ui/page_header.dart': 3,
       'lib/ui/panel_tags_drawer.dart': 9,
-      'lib/ui/parts.dart': 18,
+      'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
       'lib/ui/project_overview.dart': 5,
       'lib/ui/projects_panel.dart': 18,
@@ -363,7 +367,7 @@ final _rules = <_Rule>[
       'lib/ui/sidebar.dart': 1,
       'lib/ui/tab_strip.dart': 8,
       'lib/ui/task_detail.dart': 8,
-      'lib/ui/task_menu.dart': 2,
+      'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
       'lib/ui/tasks_panel.dart': 6,
       'lib/ui/top_tab.dart': 2,
@@ -588,6 +592,30 @@ void main() {
         expect(_scaleRead.hasMatch(bad), isTrue, reason: bad);
       }
       expect(_scaleRead.hasMatch('size: t.property.labelIcon'), isFalse);
+    });
+
+    test('the raw-scale rule catches each way the scale is read', () {
+      final rule = _rules.firstWhere(
+        (r) => r.name == 'spacing uses role tokens, not the raw scale',
+      );
+      for (final bad in [
+        'padding: EdgeInsets.all(t.space.md)',
+        'spacing: tk.space.xxl',
+        'spacing: tokensOf(ctx).space.lg',
+        'spacing: tokensOf(menuContext).space.xs',
+        'padding: EdgeInsets.all(const SpaceTokens().xl)',
+        'final sp = tokensOf(c);\nsp.space.huge',
+      ]) {
+        expect(rule.pattern.hasMatch(bad), isTrue, reason: bad);
+      }
+      for (final ok in [
+        'spacing: t.space.cardGap',
+        'spacing: tokensOf(ctx).space.rowGap',
+        'padding: EdgeInsets.all(const SpaceTokens().cardPadding)',
+        r"key: ValueKey('hit:${h.space.id}')",
+      ]) {
+        expect(rule.pattern.hasMatch(ok), isFalse, reason: ok);
+      }
     });
 
     test('the padding rule catches each bad form', () {

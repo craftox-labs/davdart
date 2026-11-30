@@ -23,7 +23,7 @@ Future<void> showAccountDialog(BuildContext context, AppState state) {
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: tokensOf(ctx).space.lg,
+        spacing: tokensOf(ctx).space.cardGap,
         children: [
           field(
             key: const Key('account-user'),

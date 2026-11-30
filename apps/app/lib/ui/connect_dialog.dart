@@ -65,7 +65,7 @@ Future<void> showConnectDialog(BuildContext context, AppState state) {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: tokensOf(ctx).space.lg,
+          spacing: tokensOf(ctx).space.cardGap,
           children: [
             field(
               key: const Key('connect-user'),
