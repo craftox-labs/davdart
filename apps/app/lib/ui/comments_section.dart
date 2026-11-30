@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +10,7 @@ import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
+import 'resize_handle.dart';
 import 'surface.dart';
 import 'theme.dart';
 
@@ -238,10 +241,26 @@ class _CommentComposerState extends State<CommentComposer> {
   final _focus = FocusNode();
   var _busy = false;
 
+  final _fieldKey = GlobalKey();
+
+  /// The height the user dragged the field to; null keeps the height the
+  /// field takes for its two lines, which the narrow layout gives more room
+  /// (touch padding, a larger text scale), so it is measured, not assumed.
+  double? _height;
+  double _natural = 0;
+
   @override
   void initState() {
     super.initState();
     _controller.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureNatural());
+  }
+
+  void _measureNatural() {
+    if (!mounted || _height != null) return;
+    final box = _fieldKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || box.size.height <= 0) return;
+    setState(() => _natural = box.size.height);
   }
 
   @override
@@ -300,13 +319,34 @@ class _CommentComposerState extends State<CommentComposer> {
                 _send,
             const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
           },
-          child: field(
-            key: const Key('comment-field'),
-            controller: _controller,
-            focusNode: _focus,
-            hint: 'Write a comment, @ to mention',
-            minLines: 2,
-            maxLines: 6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                key: _fieldKey,
+                height: _height,
+                child: field(
+                  key: const Key('comment-field'),
+                  controller: _controller,
+                  focusNode: _focus,
+                  hint: 'Write a comment, @ to mention',
+                  minLines: 2,
+                  maxLines: null,
+                ),
+              ),
+              // Drag the field's bottom edge to make it taller; a double-click
+              // returns it to its two-line height.
+              ResizeHandle.vertical(
+                key: const Key('comment-resize'),
+                height: _height ?? _natural,
+                min: _natural,
+                max: math.max(t.sizes.commentFieldMax, _natural),
+                grow: 1,
+                onResize: (h) => setState(() => _height = h),
+                onEnd: () {},
+                onReset: () => setState(() => _height = null),
+              ),
+            ],
           ),
         ),
         if (names.isNotEmpty)

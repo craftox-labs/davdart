@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,6 +180,23 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(_k('comment-field'), 'x @c');
     await t.pumpAndSettle();
+    _noError(t);
+  });
+
+  testWidgets('the comment field can be dragged taller', (t) async {
+    await _open(t);
+    double height() => t.getSize(_k('comment-field')).height;
+    final twoLines = height();
+    await t.drag(_k('comment-resize'), const Offset(0, 60));
+    await t.pumpAndSettle();
+    expect(height(), twoLines + 60);
+    // Its two-line height is the floor, and the token caps the top.
+    await t.drag(_k('comment-resize'), const Offset(0, -900));
+    await t.pumpAndSettle();
+    expect(height(), twoLines);
+    await t.drag(_k('comment-resize'), const Offset(0, 900));
+    await t.pumpAndSettle();
+    expect(height(), Tokens.light.sizes.commentFieldMax);
     _noError(t);
   });
 
