@@ -89,6 +89,16 @@ void main() {
     expect(s.selecting, isFalse);
   });
 
+  testWidgets('selection clears on a folder scope change', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 'n1']);
+    s.openFolder('f');
+    expect(s.selecting, isFalse, reason: 'the scope lists other items');
+    s.selectAll(['t1']);
+    s.openFolder(null);
+    expect(s.selecting, isFalse);
+  });
+
   testWidgets('set status on tasks and notes is one Undo', (t) async {
     final s = await _app(t);
     s.selectAll(['t1', 't2', 'n1']);

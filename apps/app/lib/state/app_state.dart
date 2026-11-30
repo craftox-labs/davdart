@@ -1990,6 +1990,10 @@ class AppState extends ChangeNotifier {
   /// a recent one.
   void openFolder(String? uid) {
     scopeUid = uid;
+    // The panels now list another scope, so a pick of an item that is no
+    // longer on screen would reach a bulk blind: the scope starts clean, as
+    // a section or tab change does.
+    bulk.clear();
     _persistScope();
     if (uid != null) {
       // A project, or a folder inside one, makes that project recent.

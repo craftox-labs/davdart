@@ -1,6 +1,6 @@
 /// The ids picked for a bulk action, in the order they were picked. Plain
-/// Dart: [AppState] owns one and notifies; it clears on a Space switch, a tab
-/// or section change and whenever an item goes away.
+/// Dart: [AppState] owns one and notifies; it clears on a Space switch, a tab,
+/// section or folder scope change and whenever an item goes away.
 class BulkSelection {
   final Set<String> _ids = <String>{};
 
