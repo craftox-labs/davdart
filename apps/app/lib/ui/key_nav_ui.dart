@@ -9,6 +9,7 @@ import '../state/key_nav.dart';
 import 'app_actions.dart';
 import 'command_palette.dart';
 import 'note_editor.dart' show imeComposing;
+import 'parts.dart' show revealCursorRow;
 import 'popover_track.dart';
 import 'theme.dart';
 
@@ -510,17 +511,7 @@ class _NavRowState extends State<NavRow> {
     if (on) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final d = widget.nav.lastDir;
-        Scrollable.ensureVisible(
-          context,
-          duration: Duration.zero,
-          alignment: 0.5,
-          alignmentPolicy: d > 0
-              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-              : d < 0
-              ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
-              : ScrollPositionAlignmentPolicy.explicit,
-        );
+        revealCursorRow(context, widget.nav.lastDir);
       });
     }
   }

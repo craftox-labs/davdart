@@ -136,14 +136,24 @@ class _CommandPaletteState extends State<CommandPalette> {
     );
     _index = 0;
     _keys.clear();
+    // New results start at the top with the cursor on the first one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
+  /// Moves the cursor by [by] rows and keeps it in view: the list scrolls the
+  /// least it can, so the highlight travels down the window and the list only
+  /// follows once it reaches an edge (see [revealCursorRow]).
   void _move(int by) {
     if (_entries.isEmpty) return;
-    setState(() => _index = (_index + by).clamp(0, _entries.length - 1));
+    final next = (_index + by).clamp(0, _entries.length - 1);
+    if (next == _index) return;
+    setState(() => _index = next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final c = _keys[_index]?.currentContext;
-      if (c != null) Scrollable.ensureVisible(c);
+      if (c != null) revealCursorRow(c, by);
     });
   }
 
