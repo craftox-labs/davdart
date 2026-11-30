@@ -38,6 +38,17 @@ Future<void> _undo(WidgetTester t, AppState s) async {
   await t.pumpAndSettle();
 }
 
+class _BrokenStore extends MemoryTaskStore {
+  /// The uids whose writes fail, the way a broken store does.
+  final Set<String> broken = {};
+
+  @override
+  Future<void> put(String uid, StoredTask s) async {
+    if (broken.contains(uid)) throw StateError('store is broken');
+    return super.put(uid, s);
+  }
+}
+
 void main() {
   testWidgets('toggle, select all, clear; folders cannot be picked', (t) async {
     final s = await _app(t);
@@ -215,6 +226,63 @@ void main() {
     await t.runAsync(() => s.setTaskStatus('t3', 'doing'));
     await t.runAsync(() => s.undoBoard(first));
     expect(_status(s, 't1'), 'doing');
+  });
+
+  testWidgets('one failing item still changes the rest, one Undo restores '
+      'those', (t) async {
+    final store = _BrokenStore();
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t1'), mkTask('t2'), mkTask('t3')],
+      taskStore: store,
+    );
+    final said = <String>[];
+    s.onNotSaved = said.add;
+    store.broken.add('t2');
+    s.selectAll(['t1', 't2', 't3']);
+    final n = await t.runAsync(() => s.bulkSetStatus('doing'));
+    await t.pumpAndSettle();
+    expect(n, 2, reason: 'the count is what changed');
+    expect(_status(s, 't1'), 'doing');
+    expect(_status(s, 't2'), 'todo', reason: 'the failed one is untouched');
+    expect(_status(s, 't3'), 'doing', reason: 'the ones after it still run');
+    expect(s.error, contains('broken'), reason: 'the reason is kept');
+    expect(said.single, '1 of 3 items could not be changed');
+    expect(s.pendingUndo!.label, 'Moved 2 items to doing');
+    store.broken.clear();
+    await _undo(t, s);
+    expect(_status(s, 't1'), 'todo');
+    expect(_status(s, 't3'), 'todo');
+  });
+
+  testWidgets('an Undo that cannot put one item back restores the rest and '
+      'says so', (t) async {
+    final store = _BrokenStore();
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t1'), mkTask('t2'), mkTask('t3')],
+      taskStore: store,
+    );
+    s.selectAll(['t1', 't2', 't3']);
+    await t.runAsync(() => s.bulkSetStatus('doing'));
+    await t.pumpAndSettle();
+    final said = <String>[];
+    s.onNotSaved = said.add;
+    store.broken.add('t2');
+    await _undo(t, s);
+    expect(_status(s, 't1'), 'todo');
+    expect(_status(s, 't2'), 'doing', reason: 'it stays as it was');
+    expect(_status(s, 't3'), 'todo', reason: 'the rest still goes back');
+    expect(said.single, '1 of 3 items could not be restored');
+  });
+
+  testWidgets('a save elsewhere keeps the picks', (t) async {
+    final s = await _app(t);
+    s.selectAll(['t1', 't2']);
+    // A write reloads the task list, as a sync does.
+    await t.runAsync(() => s.setTaskStatus('t3', 'doing'));
+    await t.pumpAndSettle();
+    expect(s.selectedUids, ['t1', 't2']);
   });
 
   testWidgets('a read-only Space cannot pick items', (t) async {

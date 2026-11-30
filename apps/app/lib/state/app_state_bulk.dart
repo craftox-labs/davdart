@@ -204,34 +204,63 @@ extension BulkActions on AppState {
     _bulkChanged();
     final batch = _undoBatch = [];
     var skipped = 0;
+    String? reason;
     try {
       for (final uid in uids) {
-        if (findItem(uid) == null) continue;
-        final before = batch.length;
+        // Gone since it was picked (a sync, another window): nothing to do,
+        // but it is still counted, so no pick is dropped in silence.
+        if (findItem(uid) == null) {
+          skipped++;
+          continue;
+        }
+        error = null;
         var ok = false;
         try {
           ok = await op(uid);
         } catch (e) {
           error = '$e';
         }
-        if (!ok && batch.length == before) skipped++;
+        // A failed write can leave the item unchanged and still return true
+        // (see `_taskEdit`), so the error is what says it did not go.
+        if (!ok || error != null) {
+          skipped++;
+          reason ??= error;
+        }
       }
     } finally {
       _undoBatch = null;
     }
-    if (batch.isNotEmpty) {
-      _postUndo(label(batch.length), () async {
-        for (final u in batch.reversed) {
-          await u();
-        }
-      });
-    }
+    error = reason;
+    if (batch.isNotEmpty) _postUndo(label(batch.length), () => _undoAll(batch));
     if (skipped > 0) {
-      reportNotSaved(
-        '$skipped of ${uids.length} item${uids.length == 1 ? '' : 's'} '
-        'could not be changed',
-      );
+      reportNotSaved('$skipped of ${_items(uids.length)} could not be changed');
     }
     return batch.length;
+  }
+
+  /// Runs one change's item undos, newest first, and reports the items that
+  /// could not be put back instead of stopping at the first: the rest of the
+  /// change still goes back.
+  Future<void> _undoAll(List<Future<void> Function()> undos) async {
+    var failed = 0;
+    String? reason;
+    for (final u in undos.reversed) {
+      error = null;
+      try {
+        await u();
+      } catch (e) {
+        error = '$e';
+      }
+      if (error != null) {
+        failed++;
+        reason ??= error;
+      }
+    }
+    error = reason;
+    if (failed > 0) {
+      reportNotSaved(
+        '$failed of ${_items(undos.length)} could not be restored',
+      );
+    }
   }
 }
