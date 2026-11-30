@@ -78,7 +78,7 @@ class BulkBar extends StatelessWidget {
           tooltip: 'Clear selection (Esc)',
           onPress: state.clearSelection,
         ),
-        SizedBox(width: t.space.sm),
+        SizedBox(width: t.space.inlineGap),
         Flexible(
           child: Text(
             '$n selected',
@@ -124,8 +124,8 @@ class BulkBar extends StatelessWidget {
     ];
     return CardBox(
       padding: EdgeInsets.symmetric(
-        horizontal: t.space.md,
-        vertical: t.space.sm,
+        horizontal: t.space.cardPadding,
+        vertical: t.space.rowGap,
       ),
       constraints: BoxConstraints(maxWidth: t.sizes.bulkBar),
       child: narrow

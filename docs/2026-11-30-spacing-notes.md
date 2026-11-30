@@ -30,7 +30,7 @@ Bottom padding in panels dropped from 40 to 16: check that the last row still sc
 
 ## Still on the raw scale
 
-design_rules_test rule "spacing uses role tokens, not the raw scale": raw `t.space.xxs..huge` only in tokens, theme, card_box, section_card, section_label. The rule reads any `.space.<raw name>` whatever holds the tokens (`t`, `tk`, `tokensOf(ctx)`, `const SpaceTokens()`), so a renamed context or a static-scale read is no longer exempt: 50 files with 370 uses sit on an exact-count allowlist (largest: calendar_view 40, sections 34, parts 19, projects_panel 18). Counts must shrink as screens migrate; stale entries fail.
+design_rules_test rule "spacing uses role tokens, not the raw scale": raw `t.space.xxs..huge` only in tokens, theme, card_box, section_card, section_label. The rule reads any `.space.<raw name>` whatever holds the tokens (`t`, `tk`, `tokensOf(ctx)`, `const SpaceTokens()`), so a renamed context or a static-scale read is no longer exempt: 51 files with 374 uses sit on an exact-count allowlist (largest: calendar_view 40, sections 34, parts 19, projects_panel 18). Counts must shrink as screens migrate; stale entries fail. Merging bulk-actions added `bulk_bar.dart` (5): the bar's own edge insets and the count-to-actions gap, not a page or card role.
 
 The six dialogs that named their context `ctx` were migrated: a dialog's block stack (form fields, text over a picker) is a `cardGap` stack, so New note, New Space (both columns), Sign in, Connect and New folder keep their 12, and Move Space's paragraph gap is `rowGap` (4 to 6) and its text-to-picker gap `cardGap` (8 to 12).
 

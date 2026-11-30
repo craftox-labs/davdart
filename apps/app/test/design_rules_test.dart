@@ -337,6 +337,9 @@ final _rules = <_Rule>[
       'lib/ui/app_actions.dart': 12,
       'lib/ui/board_layout.dart': 7,
       'lib/ui/board_view.dart': 4,
+      // The bulk bar floats over the pane: its own edge inset and the gap
+      // between the count and the actions, not a page or card role.
+      'lib/ui/bulk_bar.dart': 5,
       'lib/ui/calendar_view.dart': 40,
       'lib/ui/collapsible_section.dart': 3,
       'lib/ui/command_palette.dart': 15,

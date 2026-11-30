@@ -401,7 +401,7 @@ class _Card extends StatelessWidget {
                 label: item.title,
                 onToggle: () => state.toggleSelected(item.uid),
               ),
-              SizedBox(width: t.space.sm),
+              SizedBox(width: t.space.inlineGap),
             ],
             Flexible(child: title),
             UnseenDot(state: state, uid: item.uid),
