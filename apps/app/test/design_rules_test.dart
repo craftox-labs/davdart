@@ -291,6 +291,17 @@ final _rules = <_Rule>[
     bad: "NoteMenuItem('Set status', FLucideIcons.circleDot, () {}),",
   ),
   _Rule(
+    'the tight line gap is not a vertical gap',
+    // inlineGapTight is for items side by side in a tight line; a gap above,
+    // below or between stacked rows is the vertical role (rowGap).
+    RegExp(
+      r'(?:top|bottom):\s*\w+\.space\.inlineGapTight|'
+      r'SizedBox\(\s*height:\s*\w+\.space\.inlineGapTight|'
+      r'spacing:\s*\w+\.space\.inlineGapTight',
+    ),
+    bad: 'padding: EdgeInsets.only(bottom: t.space.inlineGapTight),',
+  ),
+  _Rule(
     'menus take property strings only from the shared menu helpers',
     RegExp(r'''\.setLabel\b|'Set \$|"Set \$'''),
     exempt: {

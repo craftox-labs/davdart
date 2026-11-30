@@ -196,7 +196,7 @@ class HomePage extends StatelessWidget {
       children: [
         if (state.inboxEditable)
           Padding(
-            padding: EdgeInsets.only(bottom: t.space.inlineGapTight),
+            padding: EdgeInsets.only(bottom: t.space.rowGap),
             child: InboxCapture(state: state, prefix: 'home-inbox'),
           ),
         if (inboxOpen.isEmpty)

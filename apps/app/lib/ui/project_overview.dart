@@ -694,7 +694,7 @@ class _Block extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: t.space.inlineGapTight),
+          padding: EdgeInsets.only(bottom: t.space.rowGap),
           child: Text(
             title.toUpperCase(),
             style: t.type.labelStyle.copyWith(color: t.muted),
@@ -796,7 +796,7 @@ class _Tasks extends StatelessWidget {
           ),
         if (tasks.length > limit)
           Padding(
-            padding: EdgeInsets.only(top: t.space.inlineGapTight),
+            padding: EdgeInsets.only(top: t.space.rowGap),
             child: FTappable(
               key: const Key('overview-tasks-more'),
               onPress: () {
