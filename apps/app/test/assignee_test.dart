@@ -415,6 +415,50 @@ void main() {
   });
 
   group('Undo', () {
+    testWidgets('closes the reminder it kept for the new assignee', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        // An open reminder for me on claude's item, and claude's own: the
+        // sort of pair a duplicate or a stale cache leaves behind.
+        notes: [
+          for (final e in [
+            ('mine', 'tm', 'Assigned to yourself: Other'),
+            ('theirs', 'claude', '@tm assigned you "Other"'),
+          ])
+            buildInboxNote(
+              uid: e.$1,
+              title: e.$3,
+              body: '',
+              recipient: e.$2,
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'j',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'j',
+            summary: 'Other',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      // Assigning to me keeps my reminder (no new one) and closes claude's.
+      await t.runAsync(() => s.setAssignee('j', 'tm'));
+      expect(s.assigneeOfItem(s.taskById('j')!), 'tm');
+      expect(
+        (await t.runAsync(() => _inboxOf(s, closed: false)))!.single.uid,
+        'mine',
+      );
+      await t.runAsync(() => s.pendingUndo!.undo());
+      expect(s.assigneeOfItem(s.taskById('j')!), 'claude');
+      // Mine was kept, so it has to go too, or it outlives the undo as a
+      // reminder for the wrong person; claude's comes back.
+      final open = (await t.runAsync(() => _inboxOf(s, closed: false)))!;
+      expect(open.single.uid, 'theirs');
+    });
+
     testWidgets('restores the same inbox items', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('k', summary: 'Fix')]);
       await t.runAsync(() => s.setAssignee('k', 'claude'));

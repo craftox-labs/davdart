@@ -3796,8 +3796,10 @@ class AppState extends ChangeNotifier {
     if (undoable) {
       _postUndo(
         next == null ? 'Unassigned "$title"' : 'Assigned "$title" to @$next',
-        // An exact restore: the same inbox items come back (the previous
-        // assignee's reopened, the new assignee's removed).
+        // An exact restore: the previous assignee's items come back, and the
+        // new assignee's reminder goes (the one made here, or the one that
+        // was already open for them and kept, so it cannot outlive the
+        // undo).
         () async {
           if (!await setAssignee(
             uid,
@@ -3819,6 +3821,13 @@ class AppState extends ChangeNotifier {
             final made = inbox.$2;
             if (made != null && _inboxNotes.containsKey(made)) {
               await src.delete(made);
+            }
+            final kept = inbox.$3;
+            if (kept != null) {
+              final n = _inboxNotes[kept];
+              if (n != null) {
+                await src.save(n.copyWith(status: 'FINAL', lastModified: now));
+              }
             }
           });
         },
