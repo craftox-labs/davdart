@@ -39,7 +39,8 @@ due, priority, start, end, body). Lists leave out bodies.
   count as the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
   ones in a folded "Assigned to others" group; search still finds them). Names: letters, digits, `.` `_` `-`
   (max 64, lower-cased, a leading `@` is dropped). `me` means you (the actor) in `create`, `update`, `assign` and
-  `list --assignee`; `none` is not a name (it lists or clears).
+  `list --assignee`; `none` is not a name (it lists or clears), nor is `all` (it means
+  everyone in an inbox listing).
 - `move ID TARGET|top` (refuses loops), `tag ID --add a,b --remove c --set a,b`,
   `status ID WORD|none`, `rank ID top|bottom|before OTHER|after OTHER|none`, `due ID DATE|none`, `priority ID N|high|medium|low|none`, `delete ID [--no-adopt]`.
 - Dates: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS][Z]`.

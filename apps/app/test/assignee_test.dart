@@ -99,6 +99,10 @@ void main() {
       // A name with spaces is refused and says why.
       expect(await t.runAsync(() => s.setAssignee('k', 'a b')), isFalse);
       expect(s.error, contains('assignee'));
+      // `all` means everyone in a listing, so it is no name either.
+      expect(await t.runAsync(() => s.setAssignee('k', 'all')), isFalse);
+      expect(s.error, contains('everyone in an inbox listing'));
+      expect(s.assigneeOfItem(s.taskById('k')!), isNull);
     });
 
     testWidgets('an inbox item for the assignee, mine too, closed on '
@@ -270,6 +274,22 @@ void main() {
       await t.tap(_k('property-option-assignee-clear'));
       await t.pumpAndSettle();
       expect(s.assigneeOfItem(s.taskById('k')!), isNull);
+    });
+
+    testWidgets('the field refuses all: it means everyone', (t) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('k')]);
+      s.select('k');
+      await t.pumpAndSettle();
+      await t.tap(_k('property-assignee'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('property-assignee-assignee-field'), 'all');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(s.assigneeOfItem(s.taskById('k')!), isNull);
+      expect(
+        find.textContaining('everyone in an inbox listing'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('note and event pages carry the row too', (t) async {

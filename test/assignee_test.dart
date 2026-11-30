@@ -46,6 +46,9 @@ void main() {
       expect(validAssignee('  '), isNull);
       expect(() => validAssignee('a b'), throwsFormatException);
       expect(() => validAssignee('none'), throwsFormatException);
+      // `all` is a listing, never a person.
+      expect(() => validAssignee('all'), throwsFormatException);
+      expect(() => validAssignee(' @All '), throwsFormatException);
     });
 
     test('survives a parse and serialize round trip on all kinds', () {
@@ -428,6 +431,15 @@ void main() {
 
       expect(await cli(['assign', uid, 'a b']), 1);
       expect(err.toString(), contains('assignee'));
+      // `all` is a listing, not a name, on every write path.
+      expect(await cli(['assign', uid, 'all']), 1);
+      expect(err.toString(), contains('everyone in an inbox listing'));
+      expect(await cli(['update', uid, '--assignee', '@all']), 1);
+      expect(err.toString(), contains('everyone in an inbox listing'));
+      expect(
+          await cli(['create', 'Nope', '--kind', 'task', '--assignee', 'all']),
+          1);
+      expect(err.toString(), contains('everyone in an inbox listing'));
       expect(await cli(['assign', uid]), 2);
     });
 

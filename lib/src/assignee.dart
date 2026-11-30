@@ -1,4 +1,4 @@
-import 'comment.dart' show cleanName;
+import 'comment.dart' show cleanName, reservedRecipient;
 import 'extra_lines.dart';
 
 /// Extra property: the name of who the item is assigned to (an app user, a
@@ -25,8 +25,9 @@ bool assignedToMe(List<String> lines, String? me) {
 
 /// A trimmed assignee name checked for use: empty or null means "none".
 /// Throws [FormatException] for a name with characters outside letters,
-/// digits and `._-` (a leading `@` is allowed and dropped), or for `none`
-/// (the word that means no assignee in a filter).
+/// digits and `._-` (a leading `@` is allowed and dropped), for `none` (the
+/// word that means no assignee in a filter) and for [reservedRecipient]
+/// (`all` means everyone in an inbox listing, so nobody can be it).
 String? validAssignee(String? name) {
   final t = name?.trim();
   if (t == null || t.isEmpty) return null;
@@ -38,5 +39,10 @@ String? validAssignee(String? name) {
   }
   final c = cleanName(bare);
   if (c == 'none') throw const FormatException('"none" is not a name');
+  if (c == reservedRecipient) {
+    throw FormatException(
+      '"$reservedRecipient" is not a name: it means everyone in an inbox listing',
+    );
+  }
   return c;
 }

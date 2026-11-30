@@ -61,8 +61,10 @@ class _AssigneePropertyPickerState extends State<AssigneePropertyPicker> {
     String? name;
     try {
       name = validAssignee(text);
-    } on FormatException {
-      setState(() => _error = 'Letters, digits, . _ - only');
+    } on FormatException catch (e) {
+      // The message names what a name may contain, or why this one is
+      // refused (`none`, `all`).
+      setState(() => _error = e.message);
       return;
     }
     if (name == null) return;
