@@ -182,6 +182,17 @@ void main() {
     _noError(t);
   });
 
+  testWidgets('own comment actions sit at the card right edge', (t) async {
+    await _open(t);
+    final card = t.getRect(_k('comment-c1'));
+    final del = t.getRect(_k('comment-delete-c1'));
+    final time = t.getRect(_k('comment-time-c1'));
+    // Card padding is on the one spacing scale (space.md on every side).
+    expect(card.right - del.right, lessThanOrEqualTo(9));
+    expect(del.right - time.right, greaterThan(40));
+    _noError(t);
+  });
+
   testWidgets('own comment actions are larger on the phone', (t) async {
     await _open(t);
     final wide = t.getSize(_k('comment-edit-c1'));

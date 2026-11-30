@@ -135,33 +135,41 @@ class _CommentRowState extends State<CommentRow> {
         children: [
           Row(
             children: [
-              Icon(
-                agent ? FLucideIcons.bot : FLucideIcons.user,
-                key: Key('comment-mark-${c.uid}'),
-                size: t.icons.sm,
-                color: t.muted,
-              ),
-              SizedBox(width: t.space.sm),
-              Flexible(
-                child: Text(
-                  c.author,
-                  key: Key('comment-author-${c.uid}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.semiboldStyle,
+              // The author and time take the space they need and never push
+              // the actions inwards: the actions stay flush with the card's
+              // right edge.
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      agent ? FLucideIcons.bot : FLucideIcons.user,
+                      key: Key('comment-mark-${c.uid}'),
+                      size: t.icons.sm,
+                      color: t.muted,
+                    ),
+                    SizedBox(width: t.space.sm),
+                    Flexible(
+                      child: Text(
+                        c.author,
+                        key: Key('comment-author-${c.uid}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.semiboldStyle,
+                      ),
+                    ),
+                    SizedBox(width: t.space.md),
+                    Flexible(
+                      child: Text(
+                        c.edited ? '$time (edited)' : time,
+                        key: Key('comment-time-${c.uid}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.microStyle.copyWith(color: t.muted),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              SizedBox(width: t.space.md),
-              Flexible(
-                child: Text(
-                  c.edited ? '$time (edited)' : time,
-                  key: Key('comment-time-${c.uid}'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.microStyle.copyWith(color: t.muted),
-                ),
-              ),
-              const Spacer(),
               if (own && !_editing) ...[
                 IconAction(
                   key: Key('comment-edit-${c.uid}'),
