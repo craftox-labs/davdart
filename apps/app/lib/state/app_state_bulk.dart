@@ -77,13 +77,25 @@ extension BulkActions on AppState {
 
   Future<int> bulkSetStatus(String word) => _bulk(
     (n) => 'Moved ${_items(n)} to ${word == 'todo' ? 'to do' : word}',
-    (uid) async => switch (findItem(uid)) {
-      Task _ => await setTaskStatus(uid, word),
-      Note n when !AppState.isFolder(n) => () async {
-        await setStatus(uid, word);
-        return error == null;
-      }(),
-      _ => false,
+    (uid) async {
+      final item = findItem(uid);
+      // Done refuses a task it cannot complete and sets no error, so say why
+      // here: the notice names it instead of a skip with no reason.
+      final blocked = word == 'done' && item is Task
+          ? taskCompletionBlocker(item)
+          : null;
+      if (blocked != null) {
+        error = blocked;
+        return false;
+      }
+      return switch (item) {
+        Task _ => await setTaskStatus(uid, word),
+        Note n when !AppState.isFolder(n) => () async {
+          await setStatus(uid, word);
+          return error == null;
+        }(),
+        _ => false,
+      };
     },
   );
 
@@ -237,7 +249,11 @@ extension BulkActions on AppState {
     error = reason;
     if (batch.isNotEmpty) _postUndo(label(batch.length), () => _undoAll(batch));
     if (skipped > 0) {
-      reportNotSaved('$skipped of ${_items(uids.length)} could not be changed');
+      // The first reason a change did not go, so a skip is not silent.
+      reportNotSaved(
+        '$skipped of ${_items(uids.length)} could not be changed'
+        '${reason == null ? '' : ': $reason'}',
+      );
     }
     return batch.length;
   }

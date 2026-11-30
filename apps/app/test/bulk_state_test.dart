@@ -297,12 +297,36 @@ void main() {
     expect(_status(s, 't2'), 'todo', reason: 'the failed one is untouched');
     expect(_status(s, 't3'), 'doing', reason: 'the ones after it still run');
     expect(s.error, contains('broken'), reason: 'the reason is kept');
-    expect(said.single, '1 of 3 items could not be changed');
+    expect(said.single, startsWith('1 of 3 items could not be changed'));
+    expect(said.single, contains('broken'), reason: 'and said');
     expect(s.pendingUndo!.label, 'Moved 2 items to doing');
     store.broken.clear();
     await _undo(t, s);
     expect(_status(s, 't1'), 'todo');
     expect(_status(s, 't3'), 'todo');
+  });
+
+  testWidgets('bulk Done skips a repeating task and says why', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      tasks: [
+        mkTask('t1'),
+        mkTask('t2', rrule: 'FREQ=WEEKLY'),
+        mkTask('t3'),
+      ],
+    );
+    final said = <String>[];
+    s.onNotSaved = said.add;
+    s.selectAll(['t1', 't2', 't3']);
+    final n = await t.runAsync(() => s.bulkSetStatus('done'));
+    await t.pumpAndSettle();
+    expect(n, 2);
+    expect(_status(s, 't1'), 'done');
+    expect(_status(s, 't2'), 'todo', reason: 'it repeats and cannot be done');
+    expect(_status(s, 't3'), 'done');
+    expect(said.single, startsWith('1 of 3 items could not be changed: '));
+    expect(said.single, contains('repeats'), reason: 'it says why');
+    expect(s.pendingUndo!.label, 'Moved 2 items to done');
   });
 
   testWidgets('a write that only reached memory counts once, as skipped', (
