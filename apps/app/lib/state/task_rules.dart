@@ -9,6 +9,15 @@ String? taskCompletionBlocker(Task t) => t.isRecurring
     ? 'This task repeats. Completing repeating tasks is not supported yet.'
     : null;
 
+/// The stored priority number of a bucket name (RFC 5545: 1 high, 5 medium,
+/// 9 low), or null for none. The pickers' counterpart is [priorityBucket].
+int? priorityOfBucket(String? b) => switch (b) {
+  'high' => 1,
+  'medium' => 5,
+  'low' => 9,
+  _ => null,
+};
+
 DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 
 /// The calendar day a task is due in the viewer's zone (a UTC-flagged date,

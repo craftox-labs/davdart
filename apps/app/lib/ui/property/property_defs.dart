@@ -5,6 +5,8 @@ import '../../state/app_state.dart' show boardOrder;
 import '../../state/event_rules.dart' show eventStatusWords;
 import 'option_picker.dart';
 
+export '../../state/task_rules.dart' show priorityOfBucket;
+
 /// One property of an item: its [id] (keys and sheet names), the row [label]
 /// and its [icon]. Rows, menus, dialogs and cards all read these, so renaming
 /// a property or changing its icon is one edit here.
@@ -95,13 +97,6 @@ String priorityBucket(int? p) => p == null || p <= 0
 String priorityText(String bucket) => bucket == 'none'
     ? Props.noPriority
     : bucket[0].toUpperCase() + bucket.substring(1);
-
-int? priorityOfBucket(String? b) => switch (b) {
-  'high' => 1,
-  'medium' => 5,
-  'low' => 9,
-  _ => null,
-};
 
 /// The status choices of a task; `done` is off while [blocked] holds it back.
 List<PickerOption<String>> taskStatusOptions({bool blocked = false}) => [

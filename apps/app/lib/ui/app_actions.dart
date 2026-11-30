@@ -587,11 +587,43 @@ List<AppAction> buildActions(AppState state) {
       shortcuts: const ['x'],
       listed: false,
       enabled: (s) =>
+          s.selecting ||
           _canToggleTask(s) ||
           (s.nav.area == NavArea.main && s.activeTab != null),
-      run: (c) => _canToggleTask(c.state)
+      // While items are picked, x picks or drops the row under the cursor.
+      run: (c) => c.state.selecting
+          ? _pickCursor(c.state)
+          : _canToggleTask(c.state)
           ? _toggleTask(c.state)
           : c.state.closeActiveTab(),
+    ),
+    AppAction(
+      id: 'select.toggle',
+      title: 'Select the item under the cursor',
+      group: 'Selected item',
+      keywords: const ['pick', 'bulk', 'multiple', 'check', 'toggle'],
+      shortcuts: const ['v'],
+      enabled: (s) {
+        final u = actionTargetUid(s);
+        return u != null && s.selectable(u);
+      },
+      run: (c) => _pickCursor(c.state),
+    ),
+    AppAction(
+      id: 'select.all',
+      title: 'Select all in view',
+      group: 'Selected item',
+      keywords: const ['pick', 'bulk', 'multiple', 'everything'],
+      enabled: (s) => s.viewUids().any(s.selectable),
+      run: (c) => c.state.selectAll(c.state.viewUids()),
+    ),
+    AppAction(
+      id: 'select.clear',
+      title: 'Clear selection',
+      group: 'Selected item',
+      keywords: const ['pick', 'bulk', 'multiple', 'deselect', 'none'],
+      enabled: (s) => s.selecting,
+      run: (c) => c.state.clearSelection(),
     ),
     AppAction(
       id: 'item.new',
@@ -749,6 +781,10 @@ List<AppAction> buildActions(AppState state) {
       const ['Esc'],
       (c) {
         final s = c.state;
+        if (s.selecting) {
+          s.clearSelection();
+          return;
+        }
         // Nothing shows and the focus is on the key catcher: Esc leaves an
         // open edit before it moves the area focus.
         final u = editingUid(s);
@@ -799,6 +835,11 @@ bool _canToggleTask(AppState s) {
   return t is Task &&
       s.tasksEditable &&
       (t.isClosed || s.taskCompletionBlockerFor(t.uid) == null);
+}
+
+void _pickCursor(AppState s) {
+  final u = actionTargetUid(s);
+  if (u != null) s.toggleSelected(u);
 }
 
 Future<void> _toggleTask(AppState s) async {

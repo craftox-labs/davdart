@@ -28,6 +28,7 @@ class ParentPropertyPicker extends StatefulWidget {
     required this.uid,
     required this.onPick,
     this.currentParent,
+    this.exclude = const {},
   });
 
   /// Names the rows' and field's keys (`property-parent-<id>-...`).
@@ -42,6 +43,10 @@ class ParentPropertyPicker extends StatefulWidget {
   /// a null — the top level — is a value too). Null: the item's parent in the
   /// tree.
   final (String?,)? currentParent;
+
+  /// Items that move together with it (a bulk): they and everything under
+  /// them are not offered.
+  final Set<String> exclude;
 
   @override
   State<ParentPropertyPicker> createState() => _ParentPropertyPickerState();
@@ -60,7 +65,11 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
   List<ParentTarget> _match(String q) {
     final index = widget.state.projectIndex;
     if (_targets == null || !identical(_targetsFor, index)) {
-      _targets = parentTargets(widget.state, forUid: widget.uid);
+      _targets = parentTargets(
+        widget.state,
+        forUid: widget.uid,
+        exclude: widget.exclude,
+      );
       _targetsFor = index;
     }
     final rank = <int, List<ParentTarget>>{0: [], 1: [], 2: []};
@@ -93,7 +102,10 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
     // project of whatever that parent is under.
     final (parentUid,) =
         widget.currentParent ?? (parentUidOfItem(state, widget.uid),);
-    final projects = state.projectsByRecent;
+    final projects = [
+      for (final p in state.projectsByRecent)
+        if (!excludedParentTarget(state, p.uid, widget.exclude)) p,
+    ];
     // Only a search shows the folders and sub-tasks: the projects are the
     // everyday answer, the tree is the exception.
     final matches = q.isEmpty ? const <ParentTarget>[] : _match(q);

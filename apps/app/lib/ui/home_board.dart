@@ -25,6 +25,7 @@ import 'task_menu.dart';
 import 'task_parts.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
+import 'select_box.dart';
 import 'theme.dart';
 
 /// The glyph of a card's kind: a document for a note, a checklist (the rail icon) for a
@@ -340,6 +341,7 @@ class _Card extends StatelessWidget {
     final selected = task != null
         ? state.peekUid == task.uid || state.mainTaskUid == task.uid
         : state.peekUid == note!.uid;
+    final picked = state.isSelected(item.uid);
     final plan = note == null ? null : PlanItem.fromNote(note);
     final allTags = task != null
         ? state.taskTagsOf(task)
@@ -392,6 +394,15 @@ class _Card extends StatelessWidget {
       children: [
         Row(
           children: [
+            if (state.selecting) ...[
+              SelectBox(
+                key: Key('select-${item.uid}'),
+                selected: picked,
+                label: item.title,
+                onToggle: () => state.toggleSelected(item.uid),
+              ),
+              SizedBox(width: t.space.sm),
+            ],
             Flexible(child: title),
             UnseenDot(state: state, uid: item.uid),
             AssigneeLabel(state: state, uid: item.uid),
@@ -407,9 +418,12 @@ class _Card extends StatelessWidget {
       ],
     );
     final card = CardBox(
-      selected: selected,
+      selected: selected || picked,
       tapKey: task == null ? null : Key('task-card-${task.uid}'),
-      onTap: () => state.clickNote(item.uid),
+      onTap: () {
+        if (state.selectClick(item.uid)) return;
+        state.clickNote(item.uid);
+      },
       padding: compact
           ? EdgeInsets.fromLTRB(
               t.space.lg,
@@ -432,6 +446,7 @@ class _Card extends StatelessWidget {
     final menu = task != null
         ? TaskContextMenu(state: state, uid: task.uid, child: draggable)
         : NoteContextMenu(
+            pickable: true,
             state: state,
             uid: item.uid,
             items: [

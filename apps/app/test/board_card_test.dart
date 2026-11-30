@@ -370,9 +370,7 @@ void main() {
     expect(b.rank == null || a.rank! > b.rank!, isTrue);
   });
 
-  testWidgets('phone: a long press on the card opens the menu, no drag', (
-    t,
-  ) async {
+  testWidgets('phone: a long press on the card picks it, no drag', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final s = await pump(t, size: const Size(390, 844));
@@ -382,7 +380,9 @@ void main() {
     }
     await t.longPress(_k('card-kind-n'));
     await t.pumpAndSettle();
-    expect(_k('menu-sheet'), findsOneWidget);
+    // A long press picks the card (selection mode) instead of a menu sheet.
+    expect(_k('menu-sheet'), findsNothing);
+    expect(s.selectedUids, ['n']);
     expect(PlanItem.fromNote(s.findItem('n') as Note).status, 'todo');
   });
 

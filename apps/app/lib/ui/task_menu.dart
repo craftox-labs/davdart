@@ -47,6 +47,7 @@ class TaskContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExclusiveContextMenu(
     touchMenu: touchMenu,
+    onTouchSelect: surface == NoteSurface.entry ? state.touchSelect(uid) : null,
     menuBuilder: (ctx, controller, _) => _groups(context, ctx, controller),
     child: child,
   );
@@ -136,6 +137,13 @@ class TaskContextMenu extends StatelessWidget {
           FLucideIcons.arrowRightToLine,
           () => showMoveTaskDialog(context, state, task),
           key: const Key('menu-move-space'),
+        ),
+      if (state.selectable(uid))
+        NoteMenuItem(
+          'Select',
+          FLucideIcons.squareCheck,
+          () => state.toggleSelected(uid),
+          key: const Key('menu-select'),
         ),
       if (state.isUnseen(uid))
         NoteMenuItem(
