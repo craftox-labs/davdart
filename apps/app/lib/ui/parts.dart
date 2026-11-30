@@ -553,6 +553,26 @@ class _SelectableBodyState extends State<SelectableBody> {
       : widget.child;
 }
 
+/// Keeps the keyboard's cursor row at [context] in view with the least scroll
+/// that makes it fully visible: no centring and no alignment snap, so the
+/// cursor travels inside the visible window and the list only scrolls once the
+/// row reaches the edge. [direction] is the way the cursor moved: positive down
+/// (scroll when the row leaves the bottom edge), negative up; zero means the
+/// cursor was just shown and has no direction, so the row is centred.
+/// Shared by the list cursor (`NavRow`) and the command palette.
+void revealCursorRow(BuildContext context, int direction) {
+  Scrollable.ensureVisible(
+    context,
+    duration: Duration.zero,
+    alignment: 0.5,
+    alignmentPolicy: direction > 0
+        ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+        : direction < 0
+        ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+        : ScrollPositionAlignmentPolicy.explicit,
+  );
+}
+
 /// The surface of a phone sheet (a menu or a property picker): the panel
 /// tone with a hairline and rounded top corners, and the one inset every
 /// sheet shares, so no sheet's rows run into the page behind it or the

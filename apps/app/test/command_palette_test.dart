@@ -8,6 +8,7 @@ import 'package:davdart_app/state/palette_model.dart';
 import 'package:davdart_app/state/palette_recents.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
+import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -549,6 +550,71 @@ void main() {
             .hasFocus,
         isTrue,
       );
+      await _end(t);
+    });
+
+    testWidgets('arrows move the highlight down the list before it scrolls', (
+      t,
+    ) async {
+      await pumpTasksApp(t);
+      await _open(t);
+      await _type(t, 'e');
+      final list = _k('palette-list');
+      final scroll = t.widget<ListView>(list).controller!;
+      final hits = find.descendant(
+        of: list,
+        matching: find.byWidgetPredicate((w) => w is Surface && w.selected),
+      );
+      Finder rows = find.descendant(of: list, matching: find.byType(Surface));
+      double top() => t.getTopLeft(hits).dy;
+      double rowTop(int i) => t.getTopLeft(rows.at(i)).dy;
+
+      Future<void> down() async {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pump();
+        await t.pump();
+      }
+
+      Future<void> up() async {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await t.pump();
+        await t.pump();
+      }
+
+      // More rows than fit, and the cursor starts on the first.
+      final row = t.getSize(hits).height;
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+      expect(scroll.offset, 0);
+      expect(top(), closeTo(rowTop(0), 0.5));
+
+      // Three rows down from the top: the highlight travels, the list stays.
+      final first = top();
+      for (var i = 0; i < 3; i++) {
+        await down();
+      }
+      expect(scroll.offset, 0);
+      expect(top(), closeTo(first + 3 * row, 0.5));
+
+      // Past the last visible row the list follows, by one row at most, and
+      // the highlight is never left half out of the window.
+      final view = t.getRect(list);
+      while (scroll.offset == 0) {
+        await down();
+        expect(t.getRect(hits).bottom, lessThanOrEqualTo(view.bottom + 0.5));
+      }
+      expect(scroll.offset, lessThanOrEqualTo(row + 0.5));
+
+      // Up again: the same, mirrored. The cursor walks back up inside the
+      // window and the list only moves once it reaches the top edge.
+      final scrolled = scroll.offset;
+      var steps = 0;
+      var last = scrolled;
+      while (scroll.offset > 0 && steps++ < 40) {
+        await up();
+        expect(last - scroll.offset, lessThanOrEqualTo(row + 0.5));
+        expect(t.getRect(hits).top, greaterThanOrEqualTo(view.top - 0.5));
+        last = scroll.offset;
+      }
       await _end(t);
     });
 
