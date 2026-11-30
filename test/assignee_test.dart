@@ -112,7 +112,7 @@ void main() {
       expect(i.reason, InboxReason.assigned);
       expect(i.targetUid, t.uid);
       expect(i.closed, isFalse);
-      expect(i.title, contains('Fix it'));
+      expect(i.title, '@tm assigned you "Fix it"');
 
       // Same value again: nothing new.
       final same = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
@@ -135,15 +135,54 @@ void main() {
       expect(await svc.listInbox(includeClosed: true), hasLength(2));
     });
 
-    test('assigning to yourself creates no inbox item', () async {
+    test('assigning to yourself opens one, once, and closes on unassign',
+        () async {
       final t = (await svc.create(ItemKind.task, 'Mine')).item;
       final a = await svc.setAssignee(t.uid, 'tm', actor: 'tm');
       expect(a.item.assignee, 'tm');
-      expect(a.inbox, isEmpty);
-      expect(await svc.listInbox(includeClosed: true), isEmpty);
-      // From claude to claude as well, through the writer.
+      final i = a.inbox.single;
+      expect(i.recipient, 'tm');
+      expect(i.from, 'tm');
+      expect(i.reason, InboxReason.assigned);
+      expect(i.targetUid, t.uid);
+      expect(i.closed, isFalse);
+      // Neutral: a reminder for myself is not a message from somebody else.
+      expect(i.title, 'Assigned to yourself: Mine');
+      expect(await svc.listInbox(recipient: 'tm'), hasLength(1));
+
+      // The same name again does not duplicate it.
+      final same = await svc.setAssignee(t.uid, 'tm', actor: 'tm');
+      expect(same.inbox, isEmpty);
+      expect(await svc.listInbox(recipient: 'tm'), hasLength(1));
+
+      // From claude to claude as well, through the writer: the earlier
+      // assignee's item closes and the self-assignment opens one.
       final b = await svc.setAssignee(t.uid, 'claude', writer: 'claude');
-      expect(b.inbox, isEmpty);
+      expect(b.inbox.single.recipient, 'claude');
+      expect(b.inboxClosed.single.recipient, 'tm');
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+      expect(await svc.listInbox(recipient: 'tm'), isEmpty);
+
+      final u = await svc.setAssignee(t.uid, null, actor: 'claude');
+      expect(u.inboxClosed.single.recipient, 'claude');
+      expect(u.inbox, isEmpty);
+      expect(await svc.listInbox(), isEmpty);
+      expect(await svc.listInbox(includeClosed: true), hasLength(2));
+    });
+
+    test('create assigned to the creator opens its own reminder', () async {
+      final c = await svc.create(ItemKind.task, 'Mine too',
+          creator: 'claude', assignee: 'claude');
+      final i = c.inbox.single;
+      expect(i.recipient, 'claude');
+      expect(i.from, 'claude');
+      expect(i.title, 'Assigned to yourself: Mine too');
+      expect(i.targetUid, c.item.uid);
+      // Assigning the same name again adds nothing.
+      final a = await svc.setAssignee(c.item.uid, 'claude', writer: 'claude');
+      expect(a.changes, isEmpty);
+      expect(a.inbox, isEmpty);
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
     });
 
     test('the sender defaults to the writer; create uses the creator',
@@ -183,6 +222,33 @@ void main() {
       expect(a.inbox.single.projectUid, 'p1');
       final b = await svc.setAssignee(loose.uid, 'claude', actor: 'tm');
       expect(b.inbox.single.projectUid, isNull);
+      // A dry-run create is not saved yet, but still resolves its project.
+      final d = await svc.create(ItemKind.task, 'Planned',
+          parent: 'p1', assignee: 'claude', dryRun: true);
+      expect(d.inbox.single.projectUid, 'p1');
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(2));
+    });
+
+    test('two open items for the new assignee: all but one close', () async {
+      final t = (await svc.create(ItemKind.task, 'Twice')).item;
+      // Open items for claude as two concurrent writers leave them.
+      for (var i = 0; i < 2; i++) {
+        await svc.addInboxItem('Reminder',
+            recipient: 'claude',
+            from: 'tm',
+            reason: InboxReason.assigned,
+            target: t.uid);
+      }
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(2));
+      // Assigning to claude keeps the first and closes the other.
+      final a = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(a.inbox, isEmpty);
+      expect(a.inboxClosed.single.recipient, 'claude');
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+      // Unassigning closes the one that is left.
+      final u = await svc.setAssignee(t.uid, null, actor: 'tm');
+      expect(u.inboxClosed.single.recipient, 'claude');
+      expect(await svc.listInbox(recipient: 'claude'), isEmpty);
     });
 
     test('update takes an assignee; empty clears; dry run writes nothing',
@@ -205,13 +271,22 @@ void main() {
     });
 
     test('the alias me is the acting person', () async {
-      final t = (await svc.create(ItemKind.task, 'T',
-              creator: 'claude', assignee: 'me'))
-          .item;
-      expect(t.assignee, 'claude');
-      final a = await svc.setAssignee(t.uid, 'me', actor: 'cod');
+      final c = await svc.create(ItemKind.task, 'T',
+          creator: 'claude', assignee: 'me');
+      expect(c.item.assignee, 'claude');
+      // `me` in create is the creator: the item is their own reminder.
+      final own = c.inbox.single;
+      expect(own.recipient, 'claude');
+      expect(own.from, 'claude');
+      final a = await svc.setAssignee(c.item.uid, 'me', actor: 'cod');
       expect(a.item.assignee, 'cod');
-      expect(a.inbox, isEmpty);
+      expect(a.inbox.single.recipient, 'cod');
+      expect(a.inboxClosed.single.recipient, 'claude');
+      // `me` in update is the actor as well.
+      final u = await svc.update(c.item.uid, assignee: 'me', actor: 'tm');
+      expect(u.item.assignee, 'tm');
+      expect(u.inbox.single.recipient, 'tm');
+      expect(u.inboxClosed.single.recipient, 'cod');
     });
 
     test('deleting the item closes its assigned inbox item', () async {
@@ -219,6 +294,75 @@ void main() {
       await svc.setAssignee(t.uid, 'claude', actor: 'tm');
       await svc.delete(t.uid);
       expect(await svc.listInbox(recipient: 'claude'), isEmpty);
+    });
+  });
+
+  group('assign plan (the one rule both surfaces follow)', () {
+    InboxItem it(
+      String uid, {
+      String who = 'claude',
+      String target = 't',
+      bool closed = false,
+      InboxReason reason = InboxReason.assigned,
+    }) =>
+        InboxItem(
+          uid: uid,
+          title: 'x',
+          recipient: who,
+          from: 'tm',
+          reason: reason,
+          targetUid: target,
+          closed: closed,
+        );
+
+    test('closes the old assignee and every new one but the first', () {
+      final plan = planAssignInbox(
+        items: [
+          it('old', who: 'tm'),
+          it('keep', who: 'claude'),
+          it('extra', who: 'claude'),
+          it('closed', who: 'claude', closed: true),
+          it('other', who: 'claude', target: 'other-item'),
+          it('noted', who: 'claude', reason: InboxReason.mention),
+        ],
+        targetUid: 't',
+        prev: 'tm',
+        next: 'claude',
+      );
+      expect(plan.close, ['old', 'extra']);
+      expect(plan.kept, 'keep');
+      expect(plan.open, isFalse);
+      expect(plan.isEmpty, isFalse);
+    });
+
+    test('opens for a new assignee; nothing for a clear, all or no change', () {
+      final open = planAssignInbox(
+          items: const [], targetUid: 't', prev: null, next: 'claude');
+      expect(open.open, isTrue);
+      expect(open.kept, isNull);
+      final clear = planAssignInbox(
+          items: [it('a')], targetUid: 't', prev: 'claude', next: null);
+      expect(clear.close, ['a']);
+      expect(clear.open, isFalse);
+      final all = planAssignInbox(
+          items: const [], targetUid: 't', prev: null, next: reservedRecipient);
+      expect(all.isEmpty, isTrue);
+      final same = planAssignInbox(
+          items: [it('a')], targetUid: 't', prev: 'claude', next: 'claude');
+      expect(same.isEmpty, isTrue);
+      expect(same.kept, isNull);
+    });
+
+    test('a self-assignment reads as a reminder, not as a message from you',
+        () {
+      expect(
+        assignNoticeTitle(actor: 'tm', recipient: 'claude', itemTitle: 'Fix'),
+        '@tm assigned you "Fix"',
+      );
+      expect(
+        assignNoticeTitle(actor: 'tm', recipient: 'tm', itemTitle: 'Fix'),
+        'Assigned to yourself: Fix',
+      );
     });
   });
 
@@ -285,6 +429,24 @@ void main() {
       expect(await cli(['assign', uid, 'a b']), 1);
       expect(err.toString(), contains('assignee'));
       expect(await cli(['assign', uid]), 2);
+    });
+
+    test(
+        'assign to yourself opens an inbox item, once, and closes on '
+        'unassign', () async {
+      final c = await jcli(['create', 'Mine', '--kind', 'task']);
+      final uid = c['item']['uid'] as String;
+      final a = await jcli(['assign', uid, 'tm']);
+      expect(a['inbox'].single['recipient'], 'tm');
+      expect(a['inbox'].single['from'], 'tm');
+      expect(a['inbox'].single['reason'], 'assigned');
+      expect(a['inbox'].single['title'], 'Assigned to yourself: Mine');
+      final again = await jcli(['assign', uid, 'tm']);
+      expect(again['inbox'] ?? const [], isEmpty);
+      expect(again['changes'], isEmpty);
+      expect((await jcli(['inbox', 'list']))['count'], 1);
+      expect(await cli(['unassign', uid]), 0, reason: '$err');
+      expect((await jcli(['inbox', 'list']))['count'], 0);
     });
 
     test('assign is a write: read-only refuses it', () async {
@@ -359,6 +521,17 @@ void main() {
       final (e4, m4) = await call(c, 'update', {'id': uid, 'assignee': 'a b'});
       expect(e4, isTrue);
       expect(m4, contains('assignee'));
+
+      // `me` is the actor: an assignment to myself opens a reminder too.
+      final (e5, m5) = await call(c, 'update', {
+        'id': uid,
+        'assignee': 'me',
+        'actor': 'claude',
+      });
+      expect(e5, isFalse, reason: '$m5');
+      expect(m5['item']['assignee'], 'claude');
+      expect(m5['inbox'].single['recipient'], 'claude');
+      expect(m5['inbox'].single['from'], 'claude');
     });
   });
 }

@@ -3762,10 +3762,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// Assigns note, task or event [uid] to [name] (null or empty clears it),
-  /// with Undo. Assigning to someone other than [meName] opens an inbox item
-  /// for them (reason assigned, from me, pointing at the item, in its
-  /// project if any); changing or clearing closes the previous assignee's
-  /// open one. False when nothing was written (the reason is [error]).
+  /// with Undo. Assigning opens an inbox item for the new assignee (reason
+  /// assigned, from me, pointing at the item, in its project if any);
+  /// assigning to [meName] opens one too, as a reminder. Changing or clearing
+  /// closes the previous assignee's open one. False when nothing was written
+  /// (the reason is [error]).
   Future<bool> setAssignee(
     String uid,
     String? name, {
@@ -3806,12 +3807,14 @@ class AppState extends ChangeNotifier {
     if (error != null) return false;
     final inbox = syncInbox
         ? await _syncAssignInbox(uid, title, prev, next)
-        : (<String>[], null);
+        : (<String>[], null, null);
     if (undoable) {
       _postUndo(
         next == null ? 'Unassigned "$title"' : 'Assigned "$title" to @$next',
-        // An exact restore: the same inbox items come back (the previous
-        // assignee's reopened, the new assignee's removed).
+        // An exact restore: the previous assignee's items come back, and the
+        // new assignee's reminder goes (the one made here, or the one that
+        // was already open for them and kept, so it cannot outlive the
+        // undo).
         () async {
           if (!await setAssignee(
             uid,
@@ -3834,6 +3837,13 @@ class AppState extends ChangeNotifier {
             if (made != null && _inboxNotes.containsKey(made)) {
               await src.delete(made);
             }
+            final kept = inbox.$3;
+            if (kept != null) {
+              final n = _inboxNotes[kept];
+              if (n != null) {
+                await src.save(n.copyWith(status: 'FINAL', lastModified: now));
+              }
+            }
           });
         },
       );
@@ -3841,43 +3851,43 @@ class AppState extends ChangeNotifier {
     return error == null;
   }
 
-  /// The inbox side of an assignment change (see [setAssignee]). Returns the
-  /// uids of the items it closed and of the one it opened, for Undo.
-  Future<(List<String>, String?)> _syncAssignInbox(
+  /// The inbox side of an assignment change (see [setAssignee]), following
+  /// [planAssignInbox]. Returns the uids of the items it closed, of the one it
+  /// opened and of the existing one it kept for the new assignee, for Undo.
+  Future<(List<String>, String?, String?)> _syncAssignInbox(
     String uid,
     String title,
     String? prev,
     String? next,
   ) async {
-    if (!inboxEditable) return (<String>[], null);
-    bool open(InboxItem i, String who) =>
-        !i.closed &&
-        i.reason == InboxReason.assigned &&
-        i.targetUid == uid &&
-        i.recipient == who;
-    final toClose = [
-      for (final n in _inboxNotes.values)
-        if (prev != null && open(InboxItem.fromNote(n), prev)) n,
-    ];
+    if (!inboxEditable) return (<String>[], null, null);
+    final plan = planAssignInbox(
+      items: [for (final n in _inboxNotes.values) InboxItem.fromNote(n)],
+      targetUid: uid,
+      prev: prev,
+      next: next,
+    );
+    if (plan.isEmpty) return (plan.close, null, plan.kept);
     final me = meName;
-    final needNew =
-        next != null &&
-        next != me &&
-        next != reservedRecipient &&
-        !_inboxNotes.values.any((n) => open(InboxItem.fromNote(n), next));
-    if (toClose.isEmpty && !needNew) return (<String>[], null);
     final now = _utcNow();
     final project = projectIndex.projectOf(uid)?.uid;
-    final madeUid = needNew ? newUid() : null;
+    final madeUid = plan.open ? newUid() : null;
     await _edit((src) async {
-      for (final n in toClose) {
-        await src.save(n.copyWith(status: 'FINAL', lastModified: now));
+      for (final id in plan.close) {
+        final n = _inboxNotes[id];
+        if (n != null) {
+          await src.save(n.copyWith(status: 'FINAL', lastModified: now));
+        }
       }
-      if (needNew) {
+      if (madeUid != null) {
         await src.save(
           buildInboxNote(
-            uid: madeUid!,
-            title: '@$me assigned you "$title"',
+            uid: madeUid,
+            title: assignNoticeTitle(
+              actor: me,
+              recipient: next!,
+              itemTitle: title,
+            ),
             body: '',
             recipient: next,
             from: me,
@@ -3889,7 +3899,7 @@ class AppState extends ChangeNotifier {
         );
       }
     });
-    return ([for (final n in toClose) n.uid], madeUid);
+    return (plan.close, madeUid, plan.kept);
   }
 
   // Selectors. [now] defaults to the current time (tests pass their own).

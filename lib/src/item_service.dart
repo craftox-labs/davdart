@@ -1116,10 +1116,11 @@ class ItemService {
 
   /// Sets or clears (null or empty [name]) who an item is assigned to, for a
   /// note, task or event. [actor] (default [writer], else `tm`) is the
-  /// person making the change. Assigning to someone other than [actor] opens
-  /// an inbox item for them (reason assigned, from [actor], pointing at the
-  /// item, in the item's project when it has one); clearing or changing the
-  /// assignee closes the previous assignee's open item for the item.
+  /// person making the change. Assigning opens an inbox item for the new
+  /// assignee (reason assigned, from [actor], pointing at the item, in the
+  /// item's project when it has one); assigning to [actor] themself opens one
+  /// too, as a reminder. Clearing or changing the assignee closes the previous
+  /// assignee's open item for the item.
   Future<ItemChange> setAssignee(
     String id,
     String? name, {
@@ -1165,9 +1166,9 @@ class ItemService {
   }
 
   /// The inbox side of an assignment change from [prev] to [next] by
-  /// [actor] on [item]: closes [prev]'s open assigned items for it and opens
-  /// one for [next] (none when [next] is the actor or already has one).
-  /// Returns (opened, closed); nothing is written for [dryRun].
+  /// [actor] on [item], following [planAssignInbox]: closes the open items it
+  /// names and opens one for [next] when the plan says so. Returns (opened,
+  /// closed); nothing is written for [dryRun].
   Future<(List<InboxItem>, List<InboxItem>)> _syncAssignInbox(
     ItemData item,
     String? prev,
@@ -1176,57 +1177,77 @@ class ItemService {
     bool dryRun,
   ) async {
     if (prev == next) return (<InboxItem>[], <InboxItem>[]);
-    final opened = <InboxItem>[], closed = <InboxItem>[];
     final thread = await _loadThread();
-    bool mine(InboxItem i, String who) =>
-        !i.closed &&
-        i.reason == InboxReason.assigned &&
-        i.targetUid == item.uid &&
-        i.recipient == who;
-    if (prev != null) {
-      for (final n in thread) {
-        if (!isInboxNote(n) || !mine(InboxItem.fromNote(n), prev)) continue;
-        closed.add(
-          InboxItem.fromNote(
-            dryRun ? n.copyWith(status: 'FINAL') : await _setClosed(n, true),
-          ),
-        );
-      }
+    final notes = {
+      for (final n in thread)
+        if (isInboxNote(n)) n.uid: n,
+    };
+    final plan = planAssignInbox(
+      items: [for (final n in notes.values) InboxItem.fromNote(n)],
+      targetUid: item.uid,
+      prev: prev,
+      next: next,
+    );
+    final opened = <InboxItem>[], closed = <InboxItem>[];
+    for (final id in plan.close) {
+      final n = notes[id];
+      if (n == null) continue;
+      closed.add(
+        InboxItem.fromNote(
+          dryRun ? n.copyWith(status: 'FINAL') : await _setClosed(n, true),
+        ),
+      );
     }
-    if (next != null && next != actor && next != reservedRecipient) {
-      final has = [
-        for (final n in thread)
-          if (isInboxNote(n) && mine(InboxItem.fromNote(n), next)) n,
-      ];
-      if (has.isEmpty) {
-        // Built per new assignment (a rare, single write), not cached.
-        String? project;
-        try {
-          project = ProjectIndex(
+    if (plan.open) {
+      // Built per new assignment (a rare, single write), not cached.
+      String? project;
+      try {
+        project = _projectUidOf(
+          ProjectIndex(
             await client.listNotes(),
             await client.listTasks(),
             await client.listEvents(),
-          ).projectOf(item.uid)?.uid;
-        } catch (_) {
-          project = null;
-        }
-        final n = buildInboxNote(
-          uid: _newUid(),
-          title: '@$actor assigned you "${item.title}"',
-          body: '',
-          recipient: next,
-          from: actor,
-          reason: InboxReason.assigned,
-          targetUid: item.uid,
-          projectUid: project,
-          now: _now(),
+          ),
+          item,
         );
-        final saved = dryRun ? n : await client.putNote(n, touch: false);
-        opened.add(InboxItem.fromNote(saved));
+      } catch (_) {
+        project = null;
       }
+      final n = buildInboxNote(
+        uid: _newUid(),
+        title: assignNoticeTitle(
+          actor: actor,
+          recipient: next!,
+          itemTitle: item.title,
+        ),
+        body: '',
+        recipient: next,
+        from: actor,
+        reason: InboxReason.assigned,
+        targetUid: item.uid,
+        projectUid: project,
+        now: _now(),
+      );
+      final saved = dryRun ? n : await client.putNote(n, touch: false);
+      opened.add(InboxItem.fromNote(saved));
     }
     if (!dryRun && closed.isNotEmpty) await _purgeQuietly();
     return (opened, closed);
+  }
+
+  /// The project uid for [item]'s assignment notice. An item the index does
+  /// not know yet (a dry-run create) is resolved from where it will live: the
+  /// project above its parent, or itself when it is a folder created directly
+  /// in a Projects container.
+  static String? _projectUidOf(ProjectIndex idx, ItemData item) {
+    final known = idx.projectOf(item.uid);
+    if (known != null) return known.uid;
+    final parent = item.parentUid;
+    if (parent == null) return null;
+    if (item.isFolder && idx.containers().any((c) => c.uid == parent)) {
+      return item.uid;
+    }
+    return idx.projectOf(parent)?.uid;
   }
 
   Future<ItemChange> _edit(

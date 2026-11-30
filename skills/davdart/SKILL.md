@@ -29,10 +29,14 @@ due, priority, start, end, body). Lists leave out bodies.
 - `update ID [--title] [--body|--stdin] [--location --start --end] [--assignee NAME|none]`
 - `assign ID NAME`, `unassign ID`; `list --assignee NAME|none`. Who an item is for (tasks, notes, events; the
   `X-DAVDART-ASSIGNEE` property, `assignee` in JSON). The creator stays as provenance; no assigner is stored.
-  Assigning to someone other than you opens an inbox item for them (reason `assigned`, from you, target the
-  item, in the item's project if it has one); it stays until closed. Reassigning or unassigning closes the
-  previous assignee's open item for that item; assigning to yourself opens none. Unassigned items count as
-  the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
+  Assigning opens an inbox item for the assignee (reason `assigned`, from you, target the item, in the
+  item's project if it has one); it stays until closed. Assigning to yourself opens one too, as a
+  reminder, titled `Assigned to yourself: TITLE` rather than `@you assigned you`. In normal use at
+  most one open item per item and assignee: assigning the same name again adds none. Two writers
+  assigning at the same time can leave a duplicate; the next assignment or unassign closes it, or
+  close it by hand. Reassigning or unassigning closes the previous assignee's open item for that
+  item. Unassigned items
+  count as the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
   ones in a folded "Assigned to others" group; search still finds them). Names: letters, digits, `.` `_` `-`
   (max 64, lower-cased, a leading `@` is dropped). `me` means you (the actor) in `create`, `update`, `assign` and
   `list --assignee`; `none` is not a name (it lists or clears).
