@@ -123,6 +123,71 @@ class InboxItem {
       };
 }
 
+/// What an assignment change does to the open inbox items for the item (see
+/// [planAssignInbox]). The CLI/MCP service and the app both follow the plan
+/// and only differ in how they store it, so the two cannot drift.
+class AssignInboxPlan {
+  const AssignInboxPlan({
+    this.close = const [],
+    this.kept,
+    this.open = false,
+  });
+
+  /// Uids of the open assigned items to close: the previous assignee's, and
+  /// any of the new assignee's beyond the first.
+  final List<String> close;
+
+  /// The open item kept for the new assignee, when one was already there.
+  final String? kept;
+
+  /// Whether a new open item for the new assignee must be written.
+  final bool open;
+
+  /// Nothing to close and nothing to write.
+  bool get isEmpty => close.isEmpty && !open;
+}
+
+/// The inbox side of one assignment, decided without storage: [items] is the
+/// inbox as currently read, [targetUid] the item being assigned, [prev] the
+/// name it was assigned to and [next] the new one (null clears).
+///
+/// Every open item for [prev] goes, and so do all but the first for [next]:
+/// two writers assigning at once can leave a duplicate, and the next
+/// assignment or unassign repairs it (at most one open item per item and
+/// assignee in normal use). Nothing to do when the name does not change.
+AssignInboxPlan planAssignInbox({
+  required Iterable<InboxItem> items,
+  required String targetUid,
+  required String? prev,
+  required String? next,
+}) {
+  if (prev == next) return const AssignInboxPlan();
+  final target = next == reservedRecipient ? null : next;
+  final close = <String>[];
+  InboxItem? keep;
+  for (final i in items) {
+    if (i.closed ||
+        i.reason != InboxReason.assigned ||
+        i.targetUid != targetUid) {
+      continue;
+    }
+    if (prev != null && i.recipient == prev) {
+      close.add(i.uid);
+    } else if (target != null && i.recipient == target) {
+      if (keep == null) {
+        keep = i;
+      } else {
+        close.add(i.uid);
+      }
+    }
+  }
+  return AssignInboxPlan(
+    close: close,
+    kept: keep?.uid,
+    open: target != null && keep == null,
+  );
+}
+
 /// The note that stores an inbox item.
 Note buildInboxNote({
   required String uid,

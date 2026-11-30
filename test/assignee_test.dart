@@ -220,6 +220,33 @@ void main() {
       expect(a.inbox.single.projectUid, 'p1');
       final b = await svc.setAssignee(loose.uid, 'claude', actor: 'tm');
       expect(b.inbox.single.projectUid, isNull);
+      // A dry-run create is not saved yet, but still resolves its project.
+      final d = await svc.create(ItemKind.task, 'Planned',
+          parent: 'p1', assignee: 'claude', dryRun: true);
+      expect(d.inbox.single.projectUid, 'p1');
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(2));
+    });
+
+    test('two open items for the new assignee: all but one close', () async {
+      final t = (await svc.create(ItemKind.task, 'Twice')).item;
+      // Open items for claude as two concurrent writers leave them.
+      for (var i = 0; i < 2; i++) {
+        await svc.addInboxItem('Reminder',
+            recipient: 'claude',
+            from: 'tm',
+            reason: InboxReason.assigned,
+            target: t.uid);
+      }
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(2));
+      // Assigning to claude keeps the first and closes the other.
+      final a = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(a.inbox, isEmpty);
+      expect(a.inboxClosed.single.recipient, 'claude');
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+      // Unassigning closes the one that is left.
+      final u = await svc.setAssignee(t.uid, null, actor: 'tm');
+      expect(u.inboxClosed.single.recipient, 'claude');
+      expect(await svc.listInbox(recipient: 'claude'), isEmpty);
     });
 
     test('update takes an assignee; empty clears; dry run writes nothing',
@@ -265,6 +292,63 @@ void main() {
       await svc.setAssignee(t.uid, 'claude', actor: 'tm');
       await svc.delete(t.uid);
       expect(await svc.listInbox(recipient: 'claude'), isEmpty);
+    });
+  });
+
+  group('assign plan (the one rule both surfaces follow)', () {
+    InboxItem it(
+      String uid, {
+      String who = 'claude',
+      String target = 't',
+      bool closed = false,
+      InboxReason reason = InboxReason.assigned,
+    }) =>
+        InboxItem(
+          uid: uid,
+          title: 'x',
+          recipient: who,
+          from: 'tm',
+          reason: reason,
+          targetUid: target,
+          closed: closed,
+        );
+
+    test('closes the old assignee and every new one but the first', () {
+      final plan = planAssignInbox(
+        items: [
+          it('old', who: 'tm'),
+          it('keep', who: 'claude'),
+          it('extra', who: 'claude'),
+          it('closed', who: 'claude', closed: true),
+          it('other', who: 'claude', target: 'other-item'),
+          it('noted', who: 'claude', reason: InboxReason.mention),
+        ],
+        targetUid: 't',
+        prev: 'tm',
+        next: 'claude',
+      );
+      expect(plan.close, ['old', 'extra']);
+      expect(plan.kept, 'keep');
+      expect(plan.open, isFalse);
+      expect(plan.isEmpty, isFalse);
+    });
+
+    test('opens for a new assignee; nothing for a clear, all or no change', () {
+      final open = planAssignInbox(
+          items: const [], targetUid: 't', prev: null, next: 'claude');
+      expect(open.open, isTrue);
+      expect(open.kept, isNull);
+      final clear = planAssignInbox(
+          items: [it('a')], targetUid: 't', prev: 'claude', next: null);
+      expect(clear.close, ['a']);
+      expect(clear.open, isFalse);
+      final all = planAssignInbox(
+          items: const [], targetUid: 't', prev: null, next: reservedRecipient);
+      expect(all.isEmpty, isTrue);
+      final same = planAssignInbox(
+          items: [it('a')], targetUid: 't', prev: 'claude', next: 'claude');
+      expect(same.isEmpty, isTrue);
+      expect(same.kept, isNull);
     });
   });
 

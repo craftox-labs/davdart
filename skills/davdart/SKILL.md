@@ -31,8 +31,10 @@ due, priority, start, end, body). Lists leave out bodies.
   `X-DAVDART-ASSIGNEE` property, `assignee` in JSON). The creator stays as provenance; no assigner is stored.
   Assigning opens an inbox item for the assignee (reason `assigned`, from you, target the item, in the
   item's project if it has one); it stays until closed. Assigning to yourself opens one too, as a
-  reminder. Exactly one open item per item and assignee: assigning the same name again adds none.
-  Reassigning or unassigning closes the previous assignee's open item for that item. Unassigned items
+  reminder. In normal use at most one open item per item and assignee: assigning the same name again
+  adds none. Two writers assigning at the same time can leave a duplicate; the next assignment or
+  unassign closes it, or close it by hand. Reassigning or unassigning closes the previous
+  assignee's open item for that item. Unassigned items
   count as the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
   ones in a folded "Assigned to others" group; search still finds them). Names: letters, digits, `.` `_` `-`
   (max 64, lower-cased, a leading `@` is dropped). `me` means you (the actor) in `create`, `update`, `assign` and

@@ -142,6 +142,54 @@ void main() {
       expect(items.every((i) => i.closed), isTrue);
     });
 
+    testWidgets('two open reminders for the new assignee: all but one go', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          for (final uid in ['dup1', 'dup2'])
+            buildInboxNote(
+              uid: uid,
+              title: 'Reminder',
+              body: '',
+              recipient: 'claude',
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'k',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'k',
+            summary: 'Twice',
+            extraLines: ['X-DAVDART-ASSIGNEE:tm'],
+          ),
+        ],
+      );
+      List<InboxItem> openClaude(List<InboxItem> l) => [
+        for (final i in l)
+          if (i.recipient == 'claude') i,
+      ];
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        hasLength(2),
+      );
+      // Assigning to claude keeps one and closes the other.
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        hasLength(1),
+      );
+      // Unassigning closes that one too.
+      await t.runAsync(() => s.setAssignee('k', null));
+      expect(
+        openClaude((await t.runAsync(() => _inboxOf(s, closed: false)))!),
+        isEmpty,
+      );
+    });
+
     testWidgets('the inbox item is filed in the item\'s project', (t) async {
       final s = await pumpTasksApp(
         t,
