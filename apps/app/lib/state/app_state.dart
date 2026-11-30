@@ -3336,12 +3336,29 @@ class AppState extends ChangeNotifier {
     return error == null;
   }
 
-  /// Deletes a note; its children move up to its parent so none are lost.
+  /// Deletes a note; its children (notes and tasks) move up to its parent so
+  /// none are lost and none are left pointing at a note that is gone.
   Future<void> deleteNote(String uid) async {
     final node = tree.find(uid);
     if (node == null) return;
     final parent = node.note.parentUid;
     final kids = [for (final c in node.children) c.note.copyWith()];
+    final kidTasks = [
+      for (final k in tasks)
+        if (k.parentUid == uid) k.copyWith(),
+    ];
+    if (kidTasks.isNotEmpty) {
+      await _taskEdit((src) async {
+        for (final k in kidTasks) {
+          await src.saveTask(
+            parent == null
+                ? k.copyWith(clearParent: true)
+                : k.copyWith(parentUid: parent),
+          );
+        }
+      });
+      if (error != null) return;
+    }
     await _edit((src) async {
       for (final k in kids) {
         k.parentUid = parent;

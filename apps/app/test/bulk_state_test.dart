@@ -242,6 +242,32 @@ void main() {
     expect(s.tree.find('kid')!.note.parentUid, 't1');
   });
 
+  testWidgets('a note delete moves its tasks up; bulk Undo files them back', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [_note('n1'), _note('n2')],
+      tasks: [
+        mkTask('t1', parent: 'n1'),
+        mkTask('t2'),
+      ],
+    );
+    // A single delete: no undo, and the task is not left pointing at a note
+    // that is gone.
+    await t.runAsync(() => s.deleteNote('n2'));
+    await t.pumpAndSettle();
+    s.selectAll(['n1']);
+    await t.runAsync(() => s.bulkDelete());
+    await t.pumpAndSettle();
+    expect(s.tree.find('n1'), isNull);
+    expect((s.findItem('t1') as Task).parentUid, isNull);
+    expect(s.pendingUndo!.label, 'Deleted 1 item');
+    await _undo(t, s);
+    expect(s.tree.find('n1'), isNotNull);
+    expect((s.findItem('t1') as Task).parentUid, 'n1');
+  });
+
   testWidgets('a stale Undo does nothing after a newer change', (t) async {
     final s = await _app(t);
     s.selectAll(['t1', 't2']);
