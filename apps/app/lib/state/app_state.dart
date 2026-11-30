@@ -3785,30 +3785,34 @@ class AppState extends ChangeNotifier {
       return false;
     }
     final prev = assigneeOf(_extraLines(item));
-    if (prev == next) return true;
     final title = _titleOf(uid);
     error = null;
-    switch (item) {
-      case Note n:
-        final copy = n.copyWith();
-        setAssigneeLine(copy.extraLines, next);
-        await _save(copy);
-      case Task t:
-        final copy = t.copyWith();
-        setAssigneeLine(copy.extraLines, next);
-        await _taskEdit((src) => src.saveTask(copy));
-      case Event e:
-        final copy = e.copyWith();
-        setAssigneeLine(copy.extraLines, next);
-        await _eventEdit((src) => src.saveEvent(copy));
-      default:
-        return false;
+    if (prev != next) {
+      switch (item) {
+        case Note n:
+          final copy = n.copyWith();
+          setAssigneeLine(copy.extraLines, next);
+          await _save(copy);
+        case Task t:
+          final copy = t.copyWith();
+          setAssigneeLine(copy.extraLines, next);
+          await _taskEdit((src) => src.saveTask(copy));
+        case Event e:
+          final copy = e.copyWith();
+          setAssigneeLine(copy.extraLines, next);
+          await _eventEdit((src) => src.saveEvent(copy));
+        default:
+          return false;
+      }
+      if (error != null) return false;
     }
-    if (error != null) return false;
+    // The same name again writes nothing, but runs the plan: it closes an
+    // item left open for another name and duplicates, which is how a lost
+    // close gets repaired. Nothing to undo then (no assignment changed).
     final inbox = syncInbox
         ? await _syncAssignInbox(uid, title, prev, next)
         : (<String>[], null, null);
-    if (undoable) {
+    if (undoable && prev != next) {
       _postUndo(
         next == null ? 'Unassigned "$title"' : 'Assigned "$title" to @$next',
         // An exact restore: the previous assignee's items come back, and the

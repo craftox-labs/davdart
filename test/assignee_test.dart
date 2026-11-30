@@ -254,6 +254,53 @@ void main() {
       expect(await svc.listInbox(recipient: 'claude'), isEmpty);
     });
 
+    test('the same name again repairs a lost close', () async {
+      final t = (await svc.create(ItemKind.task, 'Repair')).item;
+      await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      // What a failed close and two writers leave behind: an open item for
+      // another name, and a second one for claude.
+      for (final e in [('cod', 'Stale'), ('claude', 'Reminder')]) {
+        await svc.addInboxItem(
+          e.$2,
+          recipient: e.$1,
+          from: 'tm',
+          reason: InboxReason.assigned,
+          target: t.uid,
+        );
+      }
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(2));
+      // Assigning the same name again changes nothing, but closes them both
+      // and keeps one for claude.
+      final a = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(a.changes, isEmpty);
+      expect(a.inbox, isEmpty);
+      expect(a.inboxClosed, hasLength(2));
+      expect(await svc.listInbox(recipient: 'claude'), hasLength(1));
+      expect(await svc.listInbox(recipient: 'cod'), isEmpty);
+      // Nothing left to repair: no write.
+      final b = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(b.inbox, isEmpty);
+      expect(b.inboxClosed, isEmpty);
+      // A reminder closed by hand stays closed.
+      await svc
+          .closeInbox((await svc.listInbox(recipient: 'claude')).single.uid);
+      final c = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
+      expect(c.inbox, isEmpty);
+      expect(await svc.listInbox(recipient: 'claude'), isEmpty);
+      // update with the same assignee runs the same repair.
+      await svc.addInboxItem(
+        'Stale again',
+        recipient: 'cod',
+        from: 'tm',
+        reason: InboxReason.assigned,
+        target: t.uid,
+      );
+      final d = await svc.update(t.uid, assignee: 'claude', actor: 'tm');
+      expect(d.changes, isEmpty);
+      expect(d.inboxClosed.single.recipient, 'cod');
+      expect(await svc.listInbox(recipient: 'cod'), isEmpty);
+    });
+
     test('update takes an assignee; empty clears; dry run writes nothing',
         () async {
       final n = (await svc.create(ItemKind.note, 'N')).item;
@@ -353,7 +400,42 @@ void main() {
       final same = planAssignInbox(
           items: [it('a')], targetUid: 't', prev: 'claude', next: 'claude');
       expect(same.isEmpty, isTrue);
-      expect(same.kept, isNull);
+      expect(same.kept, 'a');
+    });
+
+    test('the same name again closes a stale one and duplicates', () {
+      final fix = planAssignInbox(
+        items: [
+          it('keep', who: 'claude'),
+          it('dup', who: 'claude'),
+          it('stale', who: 'cod'),
+          it('closedStale', who: 'cod', closed: true),
+          it('other', who: 'cod', target: 'other-item'),
+        ],
+        targetUid: 't',
+        prev: 'claude',
+        next: 'claude',
+      );
+      expect(fix.close, ['dup', 'stale']);
+      expect(fix.kept, 'keep');
+      expect(fix.open, isFalse);
+      // A hand-closed reminder is not reopened by a repeat assignment.
+      final closedOnly = planAssignInbox(
+        items: [it('gone', who: 'claude', closed: true)],
+        targetUid: 't',
+        prev: 'claude',
+        next: 'claude',
+      );
+      expect(closedOnly.isEmpty, isTrue);
+      // Unassigning twice clears anything left open.
+      final none = planAssignInbox(
+        items: [it('left', who: 'cod')],
+        targetUid: 't',
+        prev: null,
+        next: null,
+      );
+      expect(none.close, ['left']);
+      expect(none.open, isFalse);
     });
 
     test('a self-assignment reads as a reminder, not as a message from you',

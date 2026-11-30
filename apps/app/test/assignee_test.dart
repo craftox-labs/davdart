@@ -206,6 +206,49 @@ void main() {
       );
     });
 
+    testWidgets('the same name again repairs a lost close', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          // Two reminders for claude and a stale one for cod: a failed close
+          // and two writers leave these behind.
+          for (final e in [
+            ('keep', 'claude'),
+            ('dup', 'claude'),
+            ('stale', 'cod'),
+          ])
+            buildInboxNote(
+              uid: e.$1,
+              title: 'Reminder',
+              body: '',
+              recipient: e.$2,
+              from: 'tm',
+              reason: InboxReason.assigned,
+              targetUid: 'k',
+              now: DateTime.now().toUtc(),
+            ),
+        ],
+        tasks: [
+          Task(
+            uid: 'k',
+            summary: 'Twice',
+            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
+          ),
+        ],
+      );
+      expect((await t.runAsync(() => _inboxOf(s, closed: false)))!.length, 3);
+      // Already claude: no assignment change, but the duplicate and the
+      // stale item for cod go, and one for claude stays.
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      final open = (await t.runAsync(() => _inboxOf(s, closed: false)))!;
+      expect(open.map((i) => i.uid), ['keep']);
+      // Nothing left to repair: a repeat adds and closes nothing.
+      final all = (await t.runAsync(() => _inboxOf(s)))!;
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      expect((await t.runAsync(() => _inboxOf(s)))!.length, all.length);
+      expect(s.assigneeOfItem(s.taskById('k')!), 'claude');
+    });
+
     testWidgets('the inbox item is filed in the item\'s project', (t) async {
       final s = await pumpTasksApp(
         t,

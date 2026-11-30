@@ -1168,7 +1168,8 @@ class ItemService {
   /// The inbox side of an assignment change from [prev] to [next] by
   /// [actor] on [item], following [planAssignInbox]: closes the open items it
   /// names and opens one for [next] when the plan says so. Returns (opened,
-  /// closed); nothing is written for [dryRun].
+  /// closed); nothing is written for [dryRun]. A repeat assignment of the same
+  /// name still runs the plan, which is how a lost close gets repaired.
   Future<(List<InboxItem>, List<InboxItem>)> _syncAssignInbox(
     ItemData item,
     String? prev,
@@ -1176,7 +1177,6 @@ class ItemService {
     String actor,
     bool dryRun,
   ) async {
-    if (prev == next) return (<InboxItem>[], <InboxItem>[]);
     final thread = await _loadThread();
     final notes = {
       for (final n in thread)
@@ -1350,7 +1350,7 @@ class ItemService {
       }
       return ch;
     }, writer);
-    return changed
+    return changed || assignee != null
         ? _withAssignInbox(c, prev, next, actor ?? writer, dryRun)
         : c;
   }

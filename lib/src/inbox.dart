@@ -166,14 +166,17 @@ class AssignInboxPlan {
 /// Every open item for [prev] goes, and so do all but the first for [next]:
 /// two writers assigning at once can leave a duplicate, and the next
 /// assignment or unassign repairs it (at most one open item per item and
-/// assignee in normal use). Nothing to do when the name does not change.
+/// assignee in normal use). Assigning the same name again writes nothing,
+/// but it is the repair path: an open item left behind for another name, or
+/// a duplicate, is closed, so a close that was lost does not stay lost. It
+/// never opens one then (a closed reminder stays closed).
 AssignInboxPlan planAssignInbox({
   required Iterable<InboxItem> items,
   required String targetUid,
   required String? prev,
   required String? next,
 }) {
-  if (prev == next) return const AssignInboxPlan();
+  final same = prev == next;
   final target = next == reservedRecipient ? null : next;
   final close = <String>[];
   InboxItem? keep;
@@ -183,20 +186,22 @@ AssignInboxPlan planAssignInbox({
         i.targetUid != targetUid) {
       continue;
     }
-    if (prev != null && i.recipient == prev) {
-      close.add(i.uid);
-    } else if (target != null && i.recipient == target) {
+    if (target != null && i.recipient == target) {
       if (keep == null) {
         keep = i;
       } else {
         close.add(i.uid);
       }
+    } else if (same || (prev != null && i.recipient == prev)) {
+      // The previous assignee's item; on a repeat assignment anything else
+      // still open for the item, since nothing but [next] can be right.
+      close.add(i.uid);
     }
   }
   return AssignInboxPlan(
     close: close,
     kept: keep?.uid,
-    open: target != null && keep == null,
+    open: !same && target != null && keep == null,
   );
 }
 
