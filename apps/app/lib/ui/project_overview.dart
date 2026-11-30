@@ -127,6 +127,7 @@ class ProjectOverviewPage extends StatelessWidget {
       children: [
         if (tab == ProjectTab.notes && scopeParent != null)
           ParentCrumb(
+            fullWidth: true,
             label: scopeParentTitle!,
             onOpen: () => state.openFolder(scopeParent.uid),
           ),

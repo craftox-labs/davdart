@@ -317,9 +317,18 @@ class ItemHeader extends StatelessWidget {
 /// this item is shown. Muted, one line, ellipsized; the label's own row, so
 /// the title row and its alignment do not change.
 class ParentCrumb extends StatelessWidget {
-  const ParentCrumb({super.key, required this.label, required this.onOpen});
+  const ParentCrumb({
+    super.key,
+    required this.label,
+    required this.onOpen,
+    this.fullWidth = false,
+  });
   final String label;
   final VoidCallback onOpen;
+
+  /// True when the content below spans the pane (a list), so the crumb sits at
+  /// the pane's left edge; false lines it up with the item page's column.
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +337,9 @@ class ParentCrumb extends StatelessWidget {
       key: const Key('parent-crumb'),
       startPad: t.property.crumbInset,
       endPad: t.property.crumbInset,
-      maxContentWidth: narrowLayout(context) ? null : t.sizes.pageMax,
+      maxContentWidth: fullWidth || narrowLayout(context)
+          ? null
+          : t.sizes.pageMax,
       children: [
         Expanded(
           child: Align(
