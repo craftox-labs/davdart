@@ -259,8 +259,13 @@ class _CommentComposerState extends State<CommentComposer> {
   final _twoLineController = TextEditingController();
 
   /// The line count the user dragged the field to, two or more; null keeps
-  /// the height the field takes for its own text.
+  /// the height the field takes for its own text, up to [_autoLines].
   int? _lines;
+
+  /// The lines the field grows to on its own: past them it scrolls its text
+  /// rather than pushing the Send button (and on a phone, everything above it)
+  /// off the screen. A drag goes past them.
+  static const _autoLines = 6;
 
   /// The field's two-line height: its floor whatever the draft's length, so a
   /// long draft still drags. Measured from bare twins of the field (see
@@ -415,7 +420,7 @@ class _CommentComposerState extends State<CommentComposer> {
                   focusNode: _focus,
                   hint: 'Write a comment, @ to mention',
                   minLines: _lines ?? 2,
-                  maxLines: _lines,
+                  maxLines: _lines ?? _autoLines,
                 ),
               ),
               // The field's metrics: one line of text and its two-line height.

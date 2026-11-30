@@ -333,6 +333,26 @@ void main() {
     _noError(t);
   });
 
+  testWidgets('the field stops growing on its own after six lines', (t) async {
+    await _open(t);
+    double height() => t.getSize(_k('comment-field')).height;
+    await t.enterText(
+      _k('comment-field'),
+      List.generate(6, (i) => 'l$i').join('\n'),
+    );
+    await t.pumpAndSettle();
+    final six = height();
+    await t.enterText(
+      _k('comment-field'),
+      List.generate(20, (i) => 'l$i').join('\n'),
+    );
+    await t.pumpAndSettle();
+    // It scrolls its text instead: the composer does not push the page down.
+    expect(height(), six);
+    expect(six, lessThan(Tokens.light.sizes.commentFieldMax));
+    _noError(t);
+  });
+
   testWidgets('own comment actions sit at the card right edge', (t) async {
     await _open(t);
     final card = t.getRect(_k('comment-c1'));
