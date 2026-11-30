@@ -30,7 +30,7 @@ Bottom padding in panels dropped from 40 to 16: check that the last row still sc
 
 ## Still on the raw scale
 
-design_rules_test rule "spacing uses role tokens, not the raw scale": raw `t.space.xxs..huge` only in tokens, theme, card_box, section_card, section_label. 49 files with 362 uses sit on an exact-count allowlist (largest: calendar_view 40, sections 34, parts 18, projects_panel 18). Counts must shrink as screens migrate; stale entries fail.
+design_rules_test rule "spacing uses role tokens, not the raw scale": raw `t.space.xxs..huge` only in tokens, theme, card_box, section_card, section_label. 50 files with 362 uses sit on an exact-count allowlist (largest: calendar_view 40, sections 34, parts 18, projects_panel 18). Counts must shrink as screens migrate; stale entries fail.
 
 ## Not done
 
@@ -39,3 +39,5 @@ Scale collapse and off-scale insets (rowInset etc.), PropertyTokens merge, item-
 ## Tests updated
 
 test/home_grid_test.dart (two board-width tests): columns now sit pagePaddingH (16) from the cap edges and cardGap (12) apart, instead of 12 all round. design_rules_test gained the raw-scale rule. Full `flutter test -j 1`: all other tests passed.
+
+Verified 2026-12-01: analyze clean, the changed and migrated-screen tests pass. Page padding is now asserted through the roles: test/page_spacing_test.dart (Home and Project Overview scroll padding with the fab inset, panel list ending one pagePaddingBottom above the pane, and the Inbox last row clear of the mobile bar on a phone); home_grid_test also checks the scrolling and accordion board columns sit pagePaddingH from the edges.
