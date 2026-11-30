@@ -100,27 +100,40 @@ void main() {
       expect(s.error, contains('assignee'));
     });
 
-    testWidgets('an inbox item for the assignee; none for myself; closed on '
+    testWidgets('an inbox item for the assignee, mine too, closed on '
         'reassign and unassign', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('k', summary: 'Fix')]);
       await t.runAsync(() => s.setAssignee('k', 'tm'));
-      expect(await t.runAsync(() => _inboxOf(s)), isEmpty);
-
-      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      // My own assignment is a reminder in my own inbox.
       var items = (await t.runAsync(() => _inboxOf(s)))!;
       expect(items, hasLength(1));
-      expect(items.single.recipient, 'claude');
+      expect(items.single.recipient, 'tm');
       expect(items.single.from, 'tm');
       expect(items.single.reason, InboxReason.assigned);
       expect(items.single.targetUid, 'k');
       expect(items.single.closed, isFalse);
       expect(items.single.title, contains('Fix'));
+      expect(s.inboxOpen.single.targetUid, 'k');
+      // The same name again adds nothing.
+      await t.runAsync(() => s.setAssignee('k', 'tm'));
+      items = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(items, hasLength(1));
+
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      items = (await t.runAsync(() => _inboxOf(s)))!;
+      expect(items, hasLength(2));
+      expect(items.where((i) => i.recipient == 'tm').single.closed, isTrue);
+      expect(
+        items.where((i) => i.recipient == 'claude').single.closed,
+        isFalse,
+      );
+      expect(items.where((i) => i.recipient == 'claude').single.from, 'tm');
       // The app user's own inbox does not show it.
       expect(s.inboxOpen, isEmpty);
 
       await t.runAsync(() => s.setAssignee('k', 'cod'));
       items = (await t.runAsync(() => _inboxOf(s)))!;
-      expect(items, hasLength(2));
+      expect(items, hasLength(3));
       expect(items.where((i) => i.recipient == 'claude').single.closed, isTrue);
       expect(items.where((i) => i.recipient == 'cod').single.closed, isFalse);
 
@@ -325,9 +338,14 @@ void main() {
       });
       await t.runAsync(() => s.setAssignee('j', 'me'));
       expect(s.assigneeOfItem(s.taskById('j')!), 'claude');
-      // I assign to tm (someone else): no clutter in my own inbox.
+      // Assigning to myself opens a reminder in my own inbox.
+      expect(s.inboxOpen.map((i) => i.targetUid), contains('j'));
+      expect(s.inboxOpen.firstWhere((i) => i.targetUid == 'j').from, 'claude');
+      // I assign to tm (someone else): my own reminder closes, tm's opens.
       await t.runAsync(() => s.setAssignee('j', 'tm'));
       expect(s.isMine(s.taskById('j')!), isFalse);
+      // Only the item set up above to k is left in my own inbox.
+      expect(s.inboxOpen.map((i) => i.targetUid), ['k']);
       final all = (await t.runAsync(() => _inboxOf(s)))!;
       expect(all.where((i) => i.recipient == 'tm'), hasLength(1));
       expect(all.where((i) => i.recipient == 'tm').single.from, 'claude');

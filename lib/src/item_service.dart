@@ -1116,10 +1116,11 @@ class ItemService {
 
   /// Sets or clears (null or empty [name]) who an item is assigned to, for a
   /// note, task or event. [actor] (default [writer], else `tm`) is the
-  /// person making the change. Assigning to someone other than [actor] opens
-  /// an inbox item for them (reason assigned, from [actor], pointing at the
-  /// item, in the item's project when it has one); clearing or changing the
-  /// assignee closes the previous assignee's open item for the item.
+  /// person making the change. Assigning opens an inbox item for the new
+  /// assignee (reason assigned, from [actor], pointing at the item, in the
+  /// item's project when it has one); assigning to [actor] themself opens one
+  /// too, as a reminder. Clearing or changing the assignee closes the previous
+  /// assignee's open item for the item.
   Future<ItemChange> setAssignee(
     String id,
     String? name, {
@@ -1166,7 +1167,7 @@ class ItemService {
 
   /// The inbox side of an assignment change from [prev] to [next] by
   /// [actor] on [item]: closes [prev]'s open assigned items for it and opens
-  /// one for [next] (none when [next] is the actor or already has one).
+  /// one for [next] (one open item per assignee, so not again while one is).
   /// Returns (opened, closed); nothing is written for [dryRun].
   Future<(List<InboxItem>, List<InboxItem>)> _syncAssignInbox(
     ItemData item,
@@ -1193,7 +1194,7 @@ class ItemService {
         );
       }
     }
-    if (next != null && next != actor && next != reservedRecipient) {
+    if (next != null && next != reservedRecipient) {
       final has = [
         for (final n in thread)
           if (isInboxNote(n) && mine(InboxItem.fromNote(n), next)) n,

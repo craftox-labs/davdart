@@ -3747,10 +3747,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// Assigns note, task or event [uid] to [name] (null or empty clears it),
-  /// with Undo. Assigning to someone other than [meName] opens an inbox item
-  /// for them (reason assigned, from me, pointing at the item, in its
-  /// project if any); changing or clearing closes the previous assignee's
-  /// open one. False when nothing was written (the reason is [error]).
+  /// with Undo. Assigning opens an inbox item for the new assignee (reason
+  /// assigned, from me, pointing at the item, in its project if any);
+  /// assigning to [meName] opens one too, as a reminder. Changing or clearing
+  /// closes the previous assignee's open one. False when nothing was written
+  /// (the reason is [error]).
   Future<bool> setAssignee(
     String uid,
     String? name, {
@@ -3847,7 +3848,6 @@ class AppState extends ChangeNotifier {
     final me = meName;
     final needNew =
         next != null &&
-        next != me &&
         next != reservedRecipient &&
         !_inboxNotes.values.any((n) => open(InboxItem.fromNote(n), next));
     if (toClose.isEmpty && !needNew) return (<String>[], null);
