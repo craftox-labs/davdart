@@ -101,7 +101,11 @@ class InboxEntry extends StatelessWidget {
     final hasTarget =
         item.targetUid != null && state.findItem(item.targetUid!) != null;
     Future<void> open() async {
-      if (await state.openInboxTarget(item)) onOpen?.call();
+      // Ctrl or Cmd held opens the target the opposite way, like every other
+      // list row (see [AppState.modifierOpenMode]).
+      if (await state.openInboxTarget(item, mode: state.modifierOpenMode)) {
+        onOpen?.call();
+      }
     }
 
     final captured = item.reason == InboxReason.captured;

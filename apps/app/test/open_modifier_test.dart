@@ -82,6 +82,28 @@ Future<(AppState, Finder)> _listRow(WidgetTester t) async {
   );
 }
 
+Future<(AppState, Finder)> _inboxRow(WidgetTester t) async {
+  final s = await pumpTasksApp(
+    t,
+    notes: [
+      Note(uid: 'a', summary: 'Alpha'),
+      buildInboxNote(
+        uid: 'i9',
+        title: 'Look at Alpha',
+        body: '',
+        recipient: 'tm',
+        from: 'claude',
+        reason: InboxReason.notify,
+        targetUid: 'a',
+        now: DateTime.now().toUtc(),
+      ),
+    ],
+  );
+  s.setSection(Section.inbox);
+  await t.pumpAndSettle();
+  return (s, _k('inbox-item-i9'));
+}
+
 Future<(AppState, Finder)> _searchHit(WidgetTester t) async {
   t.view.physicalSize = const Size(1400, 900);
   t.view.devicePixelRatio = 1;
@@ -106,6 +128,7 @@ final _surfaces = <(String, String, _Surface)>[
   ('a tree row', 'a', _treeRow),
   ('a list row', 'a', _listRow),
   ('a search hit', 'a', _searchHit),
+  ('an inbox item', 'a', _inboxRow),
 ];
 
 /// A state whose tasks and events are already stored, without any widgets.
