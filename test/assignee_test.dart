@@ -112,7 +112,7 @@ void main() {
       expect(i.reason, InboxReason.assigned);
       expect(i.targetUid, t.uid);
       expect(i.closed, isFalse);
-      expect(i.title, contains('Fix it'));
+      expect(i.title, '@tm assigned you "Fix it"');
 
       // Same value again: nothing new.
       final same = await svc.setAssignee(t.uid, 'claude', actor: 'tm');
@@ -146,7 +146,8 @@ void main() {
       expect(i.reason, InboxReason.assigned);
       expect(i.targetUid, t.uid);
       expect(i.closed, isFalse);
-      expect(i.title, contains('Mine'));
+      // Neutral: a reminder for myself is not a message from somebody else.
+      expect(i.title, 'Assigned to yourself: Mine');
       expect(await svc.listInbox(recipient: 'tm'), hasLength(1));
 
       // The same name again does not duplicate it.
@@ -175,6 +176,7 @@ void main() {
       final i = c.inbox.single;
       expect(i.recipient, 'claude');
       expect(i.from, 'claude');
+      expect(i.title, 'Assigned to yourself: Mine too');
       expect(i.targetUid, c.item.uid);
       // Assigning the same name again adds nothing.
       final a = await svc.setAssignee(c.item.uid, 'claude', writer: 'claude');
@@ -350,6 +352,18 @@ void main() {
       expect(same.isEmpty, isTrue);
       expect(same.kept, isNull);
     });
+
+    test('a self-assignment reads as a reminder, not as a message from you',
+        () {
+      expect(
+        assignNoticeTitle(actor: 'tm', recipient: 'claude', itemTitle: 'Fix'),
+        '@tm assigned you "Fix"',
+      );
+      expect(
+        assignNoticeTitle(actor: 'tm', recipient: 'tm', itemTitle: 'Fix'),
+        'Assigned to yourself: Fix',
+      );
+    });
   });
 
   group('cli', () {
@@ -426,6 +440,7 @@ void main() {
       expect(a['inbox'].single['recipient'], 'tm');
       expect(a['inbox'].single['from'], 'tm');
       expect(a['inbox'].single['reason'], 'assigned');
+      expect(a['inbox'].single['title'], 'Assigned to yourself: Mine');
       final again = await jcli(['assign', uid, 'tm']);
       expect(again['inbox'] ?? const [], isEmpty);
       expect(again['changes'], isEmpty);

@@ -49,11 +49,13 @@ IconData inboxReasonIcon(InboxReason r) => switch (r) {
   InboxReason.notify => FLucideIcons.bell,
 };
 
-/// The source mark: `Captured`, or who it came from.
+/// The source mark: `Captured`, or who it came from. An assignment you made
+/// to yourself is a reminder, so it is not credited to you as somebody else.
 String inboxSourceLabel(InboxItem i) => switch (i.reason) {
   InboxReason.captured => 'Captured',
   InboxReason.mention => '@${i.from}',
-  InboxReason.assigned => 'Assigned by ${i.from}',
+  InboxReason.assigned =>
+    i.from == i.recipient ? 'Reminder' : 'Assigned by ${i.from}',
   InboxReason.notify => i.from,
 };
 

@@ -1215,9 +1215,13 @@ class ItemService {
       }
       final n = buildInboxNote(
         uid: _newUid(),
-        title: '@$actor assigned you "${item.title}"',
+        title: assignNoticeTitle(
+          actor: actor,
+          recipient: next!,
+          itemTitle: item.title,
+        ),
         body: '',
-        recipient: next!,
+        recipient: next,
         from: actor,
         reason: InboxReason.assigned,
         targetUid: item.uid,

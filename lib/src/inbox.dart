@@ -123,6 +123,18 @@ class InboxItem {
       };
 }
 
+/// The title of the notice an assignment writes to [recipient]'s inbox: from
+/// [actor], or neutral when [actor] assigns the item to themselves (it is a
+/// reminder then, not a message from somebody else).
+String assignNoticeTitle({
+  required String actor,
+  required String recipient,
+  required String itemTitle,
+}) =>
+    actor == recipient
+        ? 'Assigned to yourself: $itemTitle'
+        : '@$actor assigned you "$itemTitle"';
+
 /// What an assignment change does to the open inbox items for the item (see
 /// [planAssignInbox]). The CLI/MCP service and the app both follow the plan
 /// and only differ in how they store it, so the two cannot drift.

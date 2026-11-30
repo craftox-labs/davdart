@@ -3859,9 +3859,13 @@ class AppState extends ChangeNotifier {
         await src.save(
           buildInboxNote(
             uid: madeUid,
-            title: '@$me assigned you "$title"',
+            title: assignNoticeTitle(
+              actor: me,
+              recipient: next!,
+              itemTitle: title,
+            ),
             body: '',
-            recipient: next!,
+            recipient: next,
             from: me,
             reason: InboxReason.assigned,
             targetUid: uid,

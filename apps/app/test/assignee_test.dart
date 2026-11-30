@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/ui/inbox_panel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -112,7 +113,10 @@ void main() {
       expect(items.single.reason, InboxReason.assigned);
       expect(items.single.targetUid, 'k');
       expect(items.single.closed, isFalse);
-      expect(items.single.title, contains('Fix'));
+      // Neutral: my own reminder does not read as a message from somebody
+      // else (the core writes the same title, see test/assignee_test.dart).
+      expect(items.single.title, 'Assigned to yourself: Fix');
+      expect(inboxSourceLabel(items.single), 'Reminder');
       expect(s.inboxOpen.single.targetUid, 'k');
       // The same name again adds nothing.
       await t.runAsync(() => s.setAssignee('k', 'tm'));
@@ -128,6 +132,14 @@ void main() {
         isFalse,
       );
       expect(items.where((i) => i.recipient == 'claude').single.from, 'tm');
+      expect(
+        items.where((i) => i.recipient == 'claude').single.title,
+        '@tm assigned you "Fix"',
+      );
+      expect(
+        inboxSourceLabel(items.where((i) => i.recipient == 'claude').single),
+        'Assigned by tm',
+      );
       // The app user's own inbox does not show it.
       expect(s.inboxOpen, isEmpty);
 
