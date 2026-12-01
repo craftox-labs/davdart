@@ -8,6 +8,8 @@ import 'package:davdart_app/data/persistent_store.dart';
 import 'package:davdart_app/data/persistent_task_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'item_store_fakes.dart';
+
 /// An [ItemStore] that refuses every write, to exercise the fallback path.
 class _RefusingItems implements ItemStore {
   final Map<String, String> data = {};
@@ -150,7 +152,92 @@ void main() {
     expect((await eventsAgain.all()).map((s) => s.local.summary), ['Event A']);
     expect(await eventsAgain.getSyncToken(), 'e');
   });
+
+  test('per-item records win over a legacy blob that is stale', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    // A migrated install: records and a meta record, no legacy blob.
+    final migrated = PersistentNoteStore(storage, items: items);
+    await migrated.put('n1', _stored('n1', 'New'));
+    await migrated.setSyncToken('newtok');
+    expect(storage.read('davdart.space.v1'), isNull);
+
+    // An old tab, still on the blob, writes its older snapshot back.
+    final old = MemoryNoteStore();
+    await old.put('n1', _stored('n1', 'Old'));
+    await old.put('n2', _stored('n2', 'Gone'));
+    storage.data['davdart.space.v1'] = jsonEncode(old.toJson());
+
+    final store = PersistentNoteStore(storage, items: items);
+    expect((await store.all()).map((s) => s.local.summary), ['New']);
+    expect(await store.getSyncToken(), 'newtok');
+  });
+
+  test('records from a partial import are dropped, not resurrected', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    // One record from an import that never finished: no meta record yet.
+    await PersistentNoteStore(
+      storage,
+      items: items,
+    ).put('zombie', _stored('zombie', 'Old copy'));
+    final legacy = MemoryNoteStore();
+    await legacy.put('n1', _stored('n1', 'A'));
+    storage.data['davdart.space.v1'] = jsonEncode(legacy.toJson());
+
+    final store = PersistentNoteStore(storage, items: items);
+    expect((await store.all()).map((s) => s.local.uid), ['n1']);
+    expect(storage.read('davdart.space.v1'), isNull);
+    final again = PersistentNoteStore(storage, items: items);
+    expect((await again.all()).map((s) => s.local.uid), ['n1']);
+  });
+
+  test('an import whose read-back differs keeps the legacy blob', () async {
+    final legacy = MemoryNoteStore();
+    await legacy.put('n1', _stored('n1', 'A'));
+    final storage = MemoryStorage()
+      ..data['davdart.space.v1'] = jsonEncode(legacy.toJson());
+
+    final items = MangledItemStore(MemoryItemStore());
+    final store = PersistentNoteStore(storage, items: items);
+    expect((await store.all()).map((s) => s.local.summary), ['A']);
+    // The store mangles what it stores, so the import is not trusted.
+    expect(storage.read('davdart.space.v1'), isNotNull);
+
+    // The blob is still the source, so an edit lands there and is not lost.
+    await store.put('n2', _stored('n2', 'B'));
+    final reloaded =
+        jsonDecode(storage.read('davdart.space.v1')!) as Map<String, dynamic>;
+    expect((reloaded['notes'] as Map<String, dynamic>).keys.toSet(), {
+      'n1',
+      'n2',
+    });
+    final again = PersistentNoteStore(storage, items: items.inner);
+    expect([for (final s in await again.all()) s.local.summary]..sort(), [
+      'A',
+      'B',
+    ]);
+  });
+
+  test('a damaged legacy blob does not hide the records', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    await PersistentNoteStore(
+      storage,
+      items: items,
+    ).put('n1', _stored('n1', 'Record'));
+    storage.data['davdart.space.v1'] = '{not json';
+
+    final store = PersistentNoteStore(storage, items: items);
+    expect((await store.all()).map((s) => s.local.summary), ['Record']);
+    expect(storage.read('davdart.space.v1.unreadable'), '{not json');
+  });
 }
+
+StoredNote _stored(String uid, String summary) => StoredNote(
+  local: Note(uid: uid, summary: summary, description: ''),
+  dirty: true,
+);
 
 String _ics(String kind, String uid, String summary) =>
     'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//EN\r\n'

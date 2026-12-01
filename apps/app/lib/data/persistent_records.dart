@@ -48,7 +48,7 @@ class PersistentRecords {
     required this.uids,
   }) : _items = items,
        _prefix = prefix ?? key {
-    _loadLegacy();
+    _legacyRaw = storage.read(key);
   }
 
   final KeyValueStorage storage;
@@ -74,7 +74,10 @@ class PersistentRecords {
   /// Every stored uid.
   final Iterable<String> Function() uids;
 
-  bool _loaded = false;
+  /// The legacy blob as read on creation, before anything parsed it: a load
+  /// only spends time on it when no per-item meta record exists.
+  String? _legacyRaw;
+
   bool _legacyFallback = false;
 
   /// The migration as one future. Every caller waits for it, so a write can
@@ -93,32 +96,81 @@ class PersistentRecords {
   Future<void> ensureLoaded() => _ready ??= _loadAndMigrate();
 
   Future<void> _loadAndMigrate() async {
-    if (!_loaded) {
-      await _load();
-      _loaded = true;
+    final meta = await _readMeta();
+    if (meta != null) {
+      // The meta record is the marker that the per-item store is live, so it
+      // is the source of truth and the legacy blob is stale whatever it holds.
+      // It is never imported over newer records, and it is left in place
+      // rather than deleted on the strength of a read.
+      await _loadRecords(meta);
+      _legacyFallback = false;
+      return;
     }
-    await _migrateOnce();
+    if (_loadLegacy()) {
+      // The legacy blob is the source until the import is verified.
+      _legacyFallback = true;
+      await _migrateOnce();
+      return;
+    }
+    // No meta and no usable legacy blob (missing or damaged): the records are
+    // all there is, including those of an earlier partial import.
+    await _loadRecords(null);
   }
 
-  Future<void> _load() async {
-    final metaRaw = await _items.read(_metaKey);
+  /// The legacy blob, parsed into memory; false (after keeping a `.unreadable`
+  /// copy) when it is missing or damaged.
+  bool _loadLegacy() {
+    final raw = _legacyRaw;
+    _legacyRaw = null;
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      loadJson(jsonDecode(raw) as Map<String, dynamic>);
+      return true;
+    } catch (_) {
+      // Keep the damaged value for recovery, then start from the records.
+      storage.write('$key.unreadable', raw);
+      loadJson({
+        'syncToken': null,
+        collection: <String, dynamic>{},
+        'revisions': <dynamic>[],
+      });
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _readMeta() async {
+    final raw = await _items.read(_metaKey);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      // An unreadable meta record is treated as absent; the records it
+      // describes stay where they are.
+      return null;
+    }
+  }
+
+  /// Rebuilds the in-memory state from the per-item records. A record that
+  /// cannot be read is skipped and left in place, so one damaged record cannot
+  /// make the whole store unloadable.
+  Future<void> _loadRecords(Map<String, dynamic>? meta) async {
     final items = <String, dynamic>{};
-    for (final k in await _items.keys()) {
-      if (k.startsWith(_itemPrefix)) {
-        final raw = await _items.read(k);
-        if (raw != null) {
-          items[k.substring(_itemPrefix.length)] = jsonDecode(raw);
-        }
+    for (final k in (await _items.keys()).toList()) {
+      if (!k.startsWith(_itemPrefix)) continue;
+      final raw = await _items.read(k);
+      if (raw == null) continue;
+      try {
+        items[k.substring(_itemPrefix.length)] = jsonDecode(raw);
+      } catch (_) {
+        // Leave it where it is: it may still be recoverable by hand.
       }
     }
-    String? token;
-    var revisions = <dynamic>[];
-    if (metaRaw != null) {
-      final meta = jsonDecode(metaRaw) as Map<String, dynamic>;
-      token = meta['syncToken'] as String?;
-      revisions = meta['revisions'] as List<dynamic>;
-    }
-    loadJson({'syncToken': token, collection: items, 'revisions': revisions});
+    final revisions = meta?['revisions'];
+    loadJson({
+      'syncToken': meta?['syncToken'],
+      collection: items,
+      'revisions': revisions is List ? revisions : <dynamic>[],
+    });
   }
 
   /// Stores one item (or removes its record when it is gone) and, while the
@@ -156,25 +208,6 @@ class PersistentRecords {
 
   void _writeLegacy() => writeOrThrow(storage, key, jsonEncode(toJson()));
 
-  void _loadLegacy() {
-    final raw = storage.read(key);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      loadJson(jsonDecode(raw) as Map<String, dynamic>);
-      _loaded = true;
-      _legacyFallback = true;
-    } catch (_) {
-      // Keep the damaged value for recovery, then start empty.
-      storage.write('$key.unreadable', raw);
-      loadJson({
-        'syncToken': null,
-        collection: <String, dynamic>{},
-        'revisions': <dynamic>[],
-      });
-      _loaded = true;
-    }
-  }
-
   /// Imports the legacy single-JSON entry into the per-item store once, then
   /// removes it only after a successful write-back read. A failed import keeps
   /// the legacy entry and stays on it, so no data is lost.
@@ -185,7 +218,14 @@ class PersistentRecords {
     try {
       await _migrate();
     } catch (_) {
-      // Keep the legacy entry and the whole-blob fallback.
+      // Keep the legacy entry and the whole-blob fallback, and drop the meta
+      // record: it is the marker that the per-item store is live, so a failed
+      // import must not leave one behind and hide the legacy blob for good.
+      try {
+        await _items.remove(_metaKey);
+      } catch (_) {
+        // Best effort: the legacy blob is still there either way.
+      }
     }
   }
 
@@ -197,25 +237,29 @@ class PersistentRecords {
       final encoded = encodeItem(uid);
       if (encoded != null) snapshot[uid] = jsonEncode(encoded);
     }
+    // Records left by an earlier partial import are not in the legacy snapshot
+    // (the blob stayed authoritative), so they are stale and would otherwise
+    // come back as live items once the meta record exists.
+    for (final k in (await _items.keys()).toList()) {
+      if (!k.startsWith(_itemPrefix)) continue;
+      if (!snapshot.containsKey(k.substring(_itemPrefix.length))) {
+        await _items.remove(k);
+      }
+    }
     for (final e in snapshot.entries) {
       await _items.write(_itemKey(e.key), e.value);
     }
-    await _items.write(_metaKey, _metaJson());
-    // Write-back read: every item must come back before the legacy goes.
-    if (await _items.read(_metaKey) == null) {
+    final meta = _metaJson();
+    await _items.write(_metaKey, meta);
+    // Write-back read: the content must come back unchanged, not merely
+    // exist, before the legacy blob is dropped.
+    if (await _items.read(_metaKey) != meta) {
       throw StateError('meta write-back read failed');
     }
-    final seen = <String>{};
-    for (final k in await _items.keys()) {
-      if (k.startsWith(_itemPrefix)) {
-        if (await _items.read(k) == null) {
-          throw StateError('$k write-back read failed');
-        }
-        seen.add(k.substring(_itemPrefix.length));
+    for (final e in snapshot.entries) {
+      if (await _items.read(_itemKey(e.key)) != e.value) {
+        throw StateError('${_itemKey(e.key)} write-back read failed');
       }
-    }
-    if (!snapshot.keys.every(seen.contains)) {
-      throw StateError('item write-back read is incomplete');
     }
     storage.remove(key);
     _legacyFallback = false;

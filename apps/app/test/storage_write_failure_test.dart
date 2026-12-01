@@ -36,9 +36,9 @@ void main() {
     );
   });
 
-  test('a damaged note blob is kept under .unreadable', () {
+  test('a damaged note blob is kept under .unreadable', () async {
     final m = MemoryStorage()..data['davdart.space.v1'] = '{not json';
-    PersistentNoteStore(m);
+    expect(await PersistentNoteStore(m).all(), isEmpty);
     expect(m.data['davdart.space.v1.unreadable'], '{not json');
   });
 
