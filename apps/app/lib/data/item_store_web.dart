@@ -87,6 +87,12 @@ class IndexedDbItemStore implements ItemStore {
     final db = await done.future;
     _db = db;
     _opening = null;
+    // Another tab that upgrades the database would wait for this connection as
+    // long as it stays open, so close it and let the next call reopen.
+    db.onversionchange = ((web.Event _) => _drop(db)).toJS;
+    // Dropped by the browser itself (storage cleared, evicted): the cached
+    // connection is dead and every transaction on it would throw.
+    db.onclose = ((web.Event _) => _drop(db)).toJS;
     return db;
   }
 
@@ -97,12 +103,37 @@ class IndexedDbItemStore implements ItemStore {
   Future<void> _writeMany(Map<String, String> entries) async {
     final db = await _openOrNull();
     if (db == null) return _fallback!.writeMany(entries);
-    final tx = _writableTransaction(db, relaxed: true);
-    final objectStore = tx.objectStore(store);
+    final first = entries.keys.firstOrNull ?? store;
+    final objectStore = _writableFor(db, first, relaxed: true);
+    final tx = objectStore.transaction;
     for (final e in entries.entries) {
       objectStore.put(e.value.toJS, e.key.toJS);
     }
-    await _transactionDone(tx, entries.keys.firstOrNull ?? store);
+    await _transactionDone(tx, first);
+  }
+
+  /// Forgets [db] as the open connection, if it still is the current one.
+  void _drop(web.IDBDatabase db) {
+    try {
+      db.close();
+    } catch (_) {
+      // Already closed.
+    }
+    if (identical(_db, db)) _db = null;
+  }
+
+  /// A readwrite transaction for [key], with a synchronous failure (a closed
+  /// connection, an expired transaction) surfaced like any other write failure.
+  web.IDBObjectStore _writableFor(
+    web.IDBDatabase db,
+    String key, {
+    bool relaxed = false,
+  }) {
+    try {
+      return _writableTransaction(db, relaxed: relaxed).objectStore(store);
+    } catch (_) {
+      throw StorageWriteException(key);
+    }
   }
 
   web.IDBObjectStore _storeOf(
@@ -130,9 +161,6 @@ class IndexedDbItemStore implements ItemStore {
     }
   }
 
-  web.IDBObjectStore _writable(web.IDBDatabase db) =>
-      _writableTransaction(db).objectStore(store);
-
   @override
   Future<String?> read(String key) async {
     final db = await _openOrNull();
@@ -148,7 +176,7 @@ class IndexedDbItemStore implements ItemStore {
   Future<void> _write(String key, String value) async {
     final db = await _openOrNull();
     if (db == null) return _fallback!.write(key, value);
-    final objectStore = _writable(db);
+    final objectStore = _writableFor(db, key);
     final req = objectStore.put(value.toJS, key.toJS);
     await _requestDone(req, objectStore.transaction, key);
   }
@@ -159,7 +187,7 @@ class IndexedDbItemStore implements ItemStore {
   Future<void> _remove(String key) async {
     final db = await _openOrNull();
     if (db == null) return _fallback!.remove(key);
-    final objectStore = _writable(db);
+    final objectStore = _writableFor(db, key);
     final req = objectStore.delete(key.toJS);
     await _requestDone(req, objectStore.transaction, key);
   }
@@ -180,7 +208,7 @@ class IndexedDbItemStore implements ItemStore {
   Future<bool> _writeIfAbsent(String key, String value) async {
     final db = await _openOrNull();
     if (db == null) return _fallback!.writeIfAbsent(key, value);
-    final objectStore = _writable(db);
+    final objectStore = _writableFor(db, key);
     final tx = objectStore.transaction;
     final done = Completer<bool>();
     var settled = false;
