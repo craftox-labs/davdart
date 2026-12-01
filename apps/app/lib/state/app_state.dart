@@ -22,6 +22,7 @@ import 'event_rules.dart';
 import 'task_draft.dart';
 import 'task_rules.dart';
 import 'uid.dart';
+import 'workspace_session.dart';
 
 export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
 
@@ -236,7 +237,9 @@ enum OpenMode { peek, main }
 enum TaskFilter { open, all, completed }
 
 class AppState extends ChangeNotifier {
-  AppState(this.source, {this.prefs, this.catalog}) {
+  AppState(NoteSource source, {this.prefs, this.catalog})
+    : session = WorkspaceSession(source) {
+    session.addListener(notifyListeners);
     // Home collapse prefs of headers that no longer exist.
     prefs?.remove('davdart.home.board.collapsed.v1');
     prefs?.remove('davdart.home.today.collapsed.v1');
@@ -729,7 +732,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  NoteSource source;
+  /// The open Space's state. Public members below forward to it.
+  final WorkspaceSession session;
+
+  NoteSource get source => session.source;
+  set source(NoteSource v) => session.source = v;
 
   /// The Spaces on this device; null when the app has just one fixed source.
   final SpaceCatalog? catalog;
@@ -769,18 +776,13 @@ class AppState extends ChangeNotifier {
     pendingUndo = null;
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
-    source = id == null ? const EmptyNoteSource() : c.sourceFor(id);
-    notes = [];
-    tasks = [];
-    taskError = null;
-    events = [];
-    eventError = null;
-    _notesLoaded = _tasksLoaded = _eventsLoaded = false;
+    session.resetForOpen(
+      id == null ? const EmptyNoteSource() : c.sourceFor(id),
+    );
     selectedTaskUid = null;
     taskFilter = TaskFilter.open;
     taskTagFilter = null;
     eventTagFilter = null;
-    tree = NoteTree.build(const []);
     peekUid = null;
     query = '';
     searchController.text = '';
@@ -793,7 +795,6 @@ class AppState extends ChangeNotifier {
     _taskTagsOpen = false;
     _eventTagsOpen = false;
     scopeUid = null;
-    savedViews.clear();
     homeDay = null;
     calendarSectionCollapsed = const {};
     _resetTabs();
@@ -1148,7 +1149,7 @@ class AppState extends ChangeNotifier {
   static const _viewsKey = 'davdart.views.v1';
 
   /// The saved views of the open Space, read from its `kind-view` notes.
-  final List<SavedView> savedViews = [];
+  List<SavedView> get savedViews => session.savedViews;
 
   String get _viewsKeyNow {
     final id = catalog?.current;
@@ -1283,7 +1284,7 @@ class AppState extends ChangeNotifier {
     return error;
   }
 
-  final Map<String, Note> _viewNotes = {};
+  Map<String, Note> get _viewNotes => session.viewNotes;
 
   // Saved views are notes, so they are off in a Space with no VJOURNAL.
   bool _canEditViews() {
@@ -1328,14 +1329,7 @@ class AppState extends ChangeNotifier {
   /// Who the comments written here are by (`tm` unless configured).
   String actorName = 'tm';
 
-  List<Note> _threadNotes = const [];
-
-  void _setThreadNotes(List<Note> loaded) {
-    _threadNotes = [
-      for (final n in loaded)
-        if (isThreadNote(n)) n,
-    ];
-  }
+  List<Note> get _threadNotes => session.threadNotes;
 
   /// Comments on item [uid] (a note, task, event or project), oldest first.
   List<Comment> commentsFor(String uid) {
@@ -1499,38 +1493,13 @@ class AppState extends ChangeNotifier {
 
   // ---- end Comments --------------------------------------------------------
 
-  List<Note> notes = [];
-  NoteTree tree = NoteTree.build(const []);
+  List<Note> get notes => session.notes;
+  set notes(List<Note> v) => session.notes = v;
+  NoteTree get tree => session.tree;
+  set tree(NoteTree v) => session.tree = v;
 
   void _setNotes(List<Note> loaded) {
-    _notesLoaded = true;
-    // Saved views, comments and inbox items are notes too, but they are not
-    // content: keep them out of the tree, lists and search.
-    notes = [
-      for (final n in loaded)
-        if (!isViewNote(n) && !isThreadNote(n)) n,
-    ];
-    _setThreadNotes(loaded);
-    _inboxNotes
-      ..clear()
-      ..addEntries([
-        for (final n in loaded)
-          if (isInboxNote(n)) MapEntry(n.uid, n),
-      ]);
-    _viewNotes
-      ..clear()
-      ..addEntries([
-        for (final n in loaded)
-          if (isViewNote(n)) MapEntry(n.uid, n),
-      ]);
-    savedViews
-      ..clear()
-      ..addAll(
-        [
-          for (final n in loaded) ?SavedView.fromNote(n),
-        ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
-      );
-    tree = NoteTree.build(notes);
+    session.applyNotes(loaded);
     _dropCaches(); // pruning below reads the index
     if (scopeUid != null && tree.find(scopeUid!) == null) scopeUid = null;
     // A project page left open without its project (a deleted project, a
@@ -1561,7 +1530,7 @@ class AppState extends ChangeNotifier {
   /// assignments, mentions and capture can never address different people.
   String get inboxActor => meName;
 
-  final Map<String, Note> _inboxNotes = {};
+  Map<String, Note> get _inboxNotes => session.inboxNotes;
 
   /// Open items for [inboxActor] in the current Space, newest first.
   List<InboxItem> get inboxOpen =>
@@ -2565,12 +2534,10 @@ class AppState extends ChangeNotifier {
   /// Projects, counts and progress of the open Space, derived on demand.
   ///
   /// Cached until the next notification, so a rebuild reads it once.
-  ProjectIndex get projectIndex =>
-      _projectIndexCache ??= ProjectIndex(notes, tasks, events);
-  ProjectIndex? _projectIndexCache;
+  ProjectIndex get projectIndex => session.projectIndex;
 
   void _dropCaches() {
-    _projectIndexCache = null;
+    session.dropIndexCache();
     _unseenCache = null;
   }
 
@@ -2659,11 +2626,9 @@ class AppState extends ChangeNotifier {
 
   // What the Space has loaded so far: a partial load must never make the
   // seen set forget items that are merely not here yet.
-  bool _notesLoaded = false, _tasksLoaded = false, _eventsLoaded = false;
-  @visibleForTesting
-  void debugMarkTasksUnloaded() => _tasksLoaded = false;
+  void debugMarkTasksUnloaded() => session.tasksLoaded = false;
 
-  bool get _everythingLoaded => _notesLoaded && _tasksLoaded && _eventsLoaded;
+  bool get _everythingLoaded => session.everythingLoaded;
 
   static List<String> _extraLines(Object item) => switch (item) {
     Note n => n.extraLines,
@@ -3556,11 +3521,13 @@ class AppState extends ChangeNotifier {
   // the notes. A Space with no tasks behaves exactly as before.
 
   /// The open Space's tasks (all, including completed and cancelled).
-  List<Task> tasks = [];
+  List<Task> get tasks => session.tasks;
+  set tasks(List<Task> v) => session.tasks = v;
 
   /// A non-fatal task problem (unreadable store, failed task sync); null
   /// when fine. Notes are unaffected by it.
-  String? taskError;
+  String? get taskError => session.taskError;
+  set taskError(String? v) => session.taskError = v;
 
   /// Tasks view filters (not saved): which tasks and a tag. The folder is
   /// the one Home scope ([scopeUid]), shared with notes, Day and Today.
@@ -3667,7 +3634,7 @@ class AppState extends ChangeNotifier {
   Future<void> _loadTasks(NoteSource src) async {
     if (src is! SpaceNoteSource || !supportsTasks) {
       tasks = [];
-      _tasksLoaded = true;
+      session.tasksLoaded = true;
       return;
     }
     try {
@@ -3678,15 +3645,14 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (src != source) return;
       tasks = [];
-      _tasksLoaded = false;
+      session.tasksLoaded = false;
       _dropCaches();
       taskError = 'Tasks could not be read: $e';
     }
   }
 
   void _setTasks(List<Task> loaded) {
-    tasks = List.unmodifiable(loaded);
-    _tasksLoaded = true;
+    session.applyTasks(loaded);
     _dropCaches();
     _taskDrafts.removeWhere((u, _) => !tasks.any((t) => t.uid == u));
     if (selectedTaskUid != null && _taskById(selectedTaskUid!) == null) {
@@ -3700,12 +3666,7 @@ class AppState extends ChangeNotifier {
     if (scopeUid != null && tree.find(scopeUid!) == null) scopeUid = null;
   }
 
-  Task? _taskById(String uid) {
-    for (final t in tasks) {
-      if (t.uid == uid) return t;
-    }
-    return null;
-  }
+  Task? _taskById(String uid) => session.taskById(uid);
 
   Task? taskById(String uid) => _taskById(uid);
 
@@ -3717,8 +3678,7 @@ class AppState extends ChangeNotifier {
 
   /// The item (a [Note], a [Task] or an [Event]) with this uid, or null.
   /// Parents of tasks may be any of them.
-  Object? findItem(String uid) =>
-      tree.find(uid)?.note ?? _taskById(uid) ?? _eventById(uid);
+  Object? findItem(String uid) => session.findItem(uid);
 
   /// The one "is this mine" seam Home and the Personal lists read: an item
   /// with no assignee is the user's own (so stored data needs no migration),
@@ -4658,11 +4618,13 @@ class AppState extends ChangeNotifier {
   // Space with no events behaves exactly as before.
 
   /// The open Space's events.
-  List<Event> events = [];
+  List<Event> get events => session.events;
+  set events(List<Event> v) => session.events = v;
 
   /// A non-fatal event problem (unreadable store, failed event sync); null
   /// when fine.
-  String? eventError;
+  String? get eventError => session.eventError;
+  set eventError(String? v) => session.eventError = v;
 
   /// Events can be written only in a Space (the read-only dev feed rejects).
   bool get eventsEditable => source is SpaceNoteSource && supportsEvents;
@@ -4670,7 +4632,7 @@ class AppState extends ChangeNotifier {
   Future<void> _loadEvents(NoteSource src) async {
     if (src is! SpaceNoteSource || !supportsEvents) {
       events = [];
-      _eventsLoaded = true;
+      session.eventsLoaded = true;
       return;
     }
     try {
@@ -4681,15 +4643,14 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       if (src != source) return;
       events = [];
-      _eventsLoaded = false;
+      session.eventsLoaded = false;
       _dropCaches();
       eventError = 'Calendar could not be read: $e';
     }
   }
 
   void _setEvents(List<Event> loaded) {
-    events = List.unmodifiable(loaded);
-    _eventsLoaded = true;
+    session.applyEvents(loaded);
     _dropCaches();
     if (eventTagFilter != null && !eventTags.contains(eventTagFilter)) {
       eventTagFilter = null;
@@ -4733,12 +4694,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Event? _eventById(String uid) {
-    for (final e in events) {
-      if (e.uid == uid) return e;
-    }
-    return null;
-  }
+  Event? _eventById(String uid) => session.eventById(uid);
 
   Event? eventById(String uid) => _eventById(uid);
 
