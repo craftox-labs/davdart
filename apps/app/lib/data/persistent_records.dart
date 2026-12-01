@@ -47,6 +47,7 @@ class PersistentRecords {
     required this.collection,
     required this.toJson,
     required this.loadJson,
+    required this.decodeItem,
     required this.encodeItem,
     required this.uids,
   }) : _prefix = prefix ?? key {
@@ -69,6 +70,11 @@ class PersistentRecords {
 
   /// Replaces the in-memory state from a whole-store JSON-ready map.
   final void Function(Map<String, dynamic> json) loadJson;
+
+  /// Decodes one item's stored record, so a record that parses but cannot be
+  /// decoded is skipped on load instead of making the whole store unloadable.
+  /// Throws when the record is unusable.
+  final Object? Function(String uid, Map<String, dynamic> record) decodeItem;
 
   /// One item's JSON-ready record, or null when [uid] is no longer stored.
   final Map<String, Object?>? Function(String uid) encodeItem;
@@ -99,8 +105,6 @@ class PersistentRecords {
   /// resuming on the real event loop, which stalls a widget test's second load.
   bool _loading = false;
   bool _loaded = false;
-  Object? _loadError;
-  StackTrace? _loadTrace;
   final List<Completer<void>> _waiters = [];
 
   String get _metaKey => '$_prefix/meta';
@@ -143,9 +147,12 @@ class PersistentRecords {
 
   /// Loads once; a caller that arrives later, or while the load is still
   /// running, waits for the same load through a future of its own.
+  ///
+  /// A failed load is not remembered: everyone waiting on it fails with the
+  /// error, and the next call starts a fresh one, so one transient backend
+  /// failure cannot brick the store for the rest of the session.
   Future<void> ensureLoaded() {
     if (_loaded) return Future.value();
-    if (_loadError != null) return Future.error(_loadError!, _loadTrace);
     final waiter = Completer<void>();
     _waiters.add(waiter);
     if (!_loading) {
@@ -154,12 +161,12 @@ class PersistentRecords {
         _loadAndMigrate().then(
           (_) {
             _loaded = true;
-            _settleWaiters();
+            _loading = false;
+            _settleWaiters(null, null);
           },
           onError: (Object error, StackTrace trace) {
-            _loadError = error;
-            _loadTrace = trace;
-            _settleWaiters();
+            _loading = false;
+            _settleWaiters(error, trace);
           },
         ),
       );
@@ -167,15 +174,15 @@ class PersistentRecords {
     return waiter.future;
   }
 
-  void _settleWaiters() {
+  void _settleWaiters(Object? error, StackTrace? trace) {
     final waiters = List.of(_waiters);
     _waiters.clear();
     for (final waiter in waiters) {
       if (waiter.isCompleted) continue;
-      if (_loadError == null) {
+      if (error == null) {
         waiter.complete();
       } else {
-        waiter.completeError(_loadError!, _loadTrace);
+        waiter.completeError(error, trace);
       }
     }
   }
@@ -230,12 +237,16 @@ class PersistentRecords {
   /// copy) when it is missing or damaged.
   bool _loadLegacy() {
     final raw = _legacyRaw;
-    _legacyRaw = null;
-    if (raw == null || raw.isEmpty) return false;
+    if (raw == null || raw.isEmpty) {
+      _legacyRaw = null;
+      return false;
+    }
     try {
       loadJson(jsonDecode(raw) as Map<String, dynamic>);
+      _legacyRaw = null;
       return true;
     } catch (_) {
+      _legacyRaw = null;
       // Keep the damaged value for recovery, then start from the records.
       storage.write('$key.unreadable', raw);
       loadJson({
@@ -260,16 +271,20 @@ class PersistentRecords {
   }
 
   /// Rebuilds the in-memory state from the per-item records. A record that
-  /// cannot be read is skipped and left in place, so one damaged record cannot
-  /// make the whole store unloadable.
+  /// cannot be read, parsed or decoded is skipped and left in place, so one
+  /// damaged record cannot make the whole store unloadable.
   Future<void> _loadRecords(Map<String, dynamic>? meta) async {
     final records = <String, dynamic>{};
     for (final k in (await items.keys()).toList()) {
       if (!k.startsWith(_itemPrefix)) continue;
       final raw = await items.read(k);
       if (raw == null) continue;
+      final uid = k.substring(_itemPrefix.length);
       try {
-        records[k.substring(_itemPrefix.length)] = jsonDecode(raw);
+        final record = jsonDecode(raw);
+        if (record is! Map<String, dynamic>) continue;
+        decodeItem(uid, record);
+        records[uid] = record;
       } catch (_) {
         // Leave it where it is: it may still be recoverable by hand.
       }

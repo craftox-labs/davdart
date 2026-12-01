@@ -22,6 +22,7 @@ class PersistentTaskStore implements TaskStore {
       collection: 'tasks',
       toJson: toJson,
       loadJson: _loadJson,
+      decodeItem: (_, record) => _decodeItem(record),
       encodeItem: _encodeItemFor,
       uids: () => _tasks.keys,
     );

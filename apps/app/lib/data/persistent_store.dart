@@ -23,6 +23,7 @@ class PersistentNoteStore implements NoteStore {
       collection: 'notes',
       toJson: toJson,
       loadJson: _loadJson,
+      decodeItem: (_, record) => _decodeItem(record),
       encodeItem: _encodeItemFor,
       uids: () => _notes.keys,
     );

@@ -22,6 +22,7 @@ class PersistentEventStore implements EventStore {
       collection: 'events',
       toJson: toJson,
       loadJson: _loadJson,
+      decodeItem: (_, record) => _decodeItem(record),
       encodeItem: _encodeItemFor,
       uids: () => _events.keys,
     );
