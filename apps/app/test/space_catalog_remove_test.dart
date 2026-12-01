@@ -1,8 +1,112 @@
+import 'package:davdart_app/data/item_store.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'item_store_fakes.dart';
+
+/// An [ItemStore] whose record deletes can be made to fail, as a store that is
+/// locked or broken while the Space is being removed does.
+class _FlakyRemoveStore implements ItemStore {
+  _FlakyRemoveStore(this.inner);
+
+  final MemoryItemStore inner;
+  bool failRemoves = false;
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) => inner.read(key);
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) =>
+      inner.writeIfAbsent(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
+  Future<void> remove(String key) async {
+    if (failRemoves) throw StateError('the record store is locked');
+    await inner.remove(key);
+  }
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+}
+
+/// An [ItemStore] where a write that was already in flight lands while the
+/// Space's records are being removed, after the key list was read.
+class _LateWriteStore implements ItemStore {
+  _LateWriteStore(this.inner);
+
+  final MemoryItemStore inner;
+
+  /// Written once, by the first record delete, as that in-flight write would be.
+  String? lateKey;
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) => inner.read(key);
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) =>
+      inner.writeIfAbsent(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
+  Future<void> remove(String key) async {
+    await inner.remove(key);
+    final late = lateKey;
+    if (late != null && late != key) {
+      lateKey = null;
+      await inner.write(late, '{}');
+    }
+  }
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+}
+
+/// A server with one notes collection, for sign-in and re-discovery.
+http.Client _server() => MockClient((r) async {
+  if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+    return http.Response(
+      '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
+      '<response><href>/dav/tm/</href><propstat><prop>'
+      '<resourcetype><collection/></resourcetype></prop></propstat></response>'
+      '<response><href>/dav/notes/</href><propstat><prop>'
+      '<displayname>Notes</displayname>'
+      '<resourcetype><collection/><C:calendar/></resourcetype>'
+      '<C:supported-calendar-component-set><C:comp name="VJOURNAL"/>'
+      '</C:supported-calendar-component-set></prop></propstat></response>'
+      '</multistatus>',
+      207,
+    );
+  }
+  if (r.method == 'REPORT') {
+    return http.Response(
+      '<multistatus xmlns="DAV:"><sync-token>t1</sync-token></multistatus>',
+      207,
+    );
+  }
+  return http.Response('', 404);
+});
 
 void main() {
   test('removing a Space finishes even when its records cannot be', () async {
@@ -41,4 +145,68 @@ void main() {
       expect(c.spaces.map((s) => s.id), [one.id, three.id]);
     },
   );
+
+  test('a record written during the removal is removed too', () async {
+    final storage = MemoryStorage();
+    final items = _LateWriteStore(MemoryItemStore());
+    final c = SpaceCatalog(storage, items: items);
+    final one = c.add('One');
+    final prefix = 'sp.${one.id}.davdart.space.v1';
+    await items.write('$prefix/item/kept', '{}');
+    await items.write('$prefix/meta', '{}');
+    // A save that passed the dead-Space check before the Space went away.
+    items.lateKey = '$prefix/item/late';
+
+    expect(await c.remove(one.id), isTrue);
+
+    expect(await items.read('$prefix/item/late'), isNull);
+    expect(await items.read('$prefix/item/kept'), isNull);
+    expect(await items.read('$prefix/meta'), isNull);
+  });
+
+  test('records a broken store could not delete are cleared later', () async {
+    final storage = MemoryStorage();
+    final items = _FlakyRemoveStore(MemoryItemStore());
+    final c = SpaceCatalog(storage, items: items);
+    final one = c.add('One');
+    final record = 'sp.${one.id}.davdart.space.v1/item/n1';
+    await items.write(record, '{}');
+
+    items.failRemoves = true;
+    expect(await c.remove(one.id), isTrue);
+    expect(await items.read(record), isNotNull);
+
+    // A later session finishes the deletion the first one could not.
+    items.failRemoves = false;
+    final again = SpaceCatalog(storage, items: items);
+    await again.pendingRecordCleanup;
+    expect(await items.read(record), isNull);
+    expect(storage.read('davdart.recordcleanup.v1'), isNot(contains(one.id)));
+  });
+
+  test('a re-created Space does not pick up its old records', () async {
+    final storage = MemoryStorage();
+    final items = _FlakyRemoveStore(MemoryItemStore());
+    final c = SpaceCatalog(
+      storage,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: _server(),
+      items: items,
+    );
+    await c.signIn('tm', 'pw');
+    final id = c.spaces.single.id;
+    final record = 'sp.$id.davdart.space.v1/item/n1';
+    await items.write(record, '{}');
+
+    items.failRemoves = true;
+    expect(await c.remove(id), isTrue);
+    items.failRemoves = false;
+    expect(await items.read(record), isNotNull, reason: 'the delete failed');
+
+    // Signing in again finds the same collection, so the Space gets its id
+    // back: its stores must not load the old records as live data.
+    await c.signIn('tm', 'pw');
+    expect(c.spaces.single.id, id);
+    expect(await items.read(record), isNull);
+  });
 }

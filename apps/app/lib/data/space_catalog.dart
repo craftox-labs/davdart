@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
@@ -91,6 +92,7 @@ class SpaceCatalog {
   }) {
     _load();
     _loadAccount();
+    unawaited(pendingRecordCleanup);
   }
 
   final KeyValueStorage storage;
@@ -167,6 +169,7 @@ class SpaceCatalog {
     // Space in the unprefixed keys; a new install has nothing and no Space.
     if (!hadList && hasLegacyData && !spaces.any((s) => s.id == planningId)) {
       spaces.insert(0, const SpaceInfo(planningId, 'Planning'));
+      _planningRecreated = true;
     }
     final c = storage.read(_currentKey);
     if (c != null && spaces.any((s) => s.id == c)) {
@@ -177,6 +180,55 @@ class SpaceCatalog {
   }
 
   bool _unreadable = false;
+
+  /// Whether this session re-created the Planning Space for an install that
+  /// predates the catalog, so its records may be those of a removed Space.
+  bool _planningRecreated = false;
+
+  static const _pendingKey = 'davdart.recordcleanup.v1';
+
+  /// Ids whose per-item records may still be stored although the Space is gone
+  /// (a failed delete, or a write that landed after the removal listed the
+  /// keys). Persisted so a later session finishes the job, and only ever holds
+  /// ids this device removed, never one another tab has just created.
+  late final Set<String> _pendingIds = _readPending();
+
+  Set<String> _readPending() {
+    try {
+      final raw = storage.read(_pendingKey);
+      if (raw == null || raw.isEmpty) return {};
+      return {
+        for (final id in jsonDecode(raw) as List<dynamic>)
+          if (id is String) id,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _writePending() =>
+      storage.write(_pendingKey, jsonEncode(_pendingIds.toList()));
+
+  /// Finishes the record cleanups an earlier session could not, for the Spaces
+  /// that are still gone. Awaited by tests, best effort in the app.
+  late final Future<void> pendingRecordCleanup = _retryPendingRecordCleanup();
+
+  Future<void> _retryPendingRecordCleanup() async {
+    for (final id in _pendingIds.toList()) {
+      final live = spaces.any((s) => s.id == id);
+      // A Space that is live again is in use: its records are its own, except
+      // for Planning, which this session re-created for an old install.
+      if (live && !(id == planningId && _planningRecreated)) {
+        _pendingIds.remove(id);
+        _writePending();
+        continue;
+      }
+      await _removeItemRecordsBestEffort(id, _recordPrefix(id));
+    }
+  }
+
+  /// The per-Space key prefix: Planning keeps the unprefixed keys.
+  static String _recordPrefix(String id) => id == planningId ? '' : 'sp.$id.';
 
   /// The unprefixed keys the legacy Planning Space stores its own data in.
   static const legacyKeys = [
@@ -265,7 +317,7 @@ class SpaceCatalog {
       _accountKey,
       jsonEncode({'user': user, 'password': password}),
     );
-    return _addFound(found);
+    return await _addFound(found);
   }
 
   /// Finds collections created elsewhere since sign-in.
@@ -273,7 +325,7 @@ class SpaceCatalog {
     final a = account;
     if (a == null) return 0;
     final found = await _discover(a.user, a.password);
-    final added = _addFound(found);
+    final added = await _addFound(found);
     // An empty listing is not trusted as "everything was deleted".
     if (found.isEmpty) return added;
     final here = {for (final f in found) _norm(f.path)};
@@ -323,6 +375,13 @@ class SpaceCatalog {
   KeyValueStorage _scoped(String id) =>
       id == planningId ? storage : PrefixedStorage(storage, 'sp.$id.');
 
+  /// Clears the records of [id] when this device removed a Space with that id
+  /// and the cleanup never finished, so a re-created Space starts empty.
+  Future<void> _clearIfPending(String id) async {
+    if (!_pendingIds.contains(id)) return;
+    await _removeItemRecordsBestEffort(id, _recordPrefix(id));
+  }
+
   /// The per-item store for Space [id], ignoring writes once it is deleted.
   ItemStore _guardedItems(String id) =>
       GuardedItemStore(_itemStore, dead: () => _deleted.contains(id));
@@ -364,7 +423,7 @@ class SpaceCatalog {
     );
   }
 
-  int _addFound(List<FoundCollection> found) {
+  Future<int> _addFound(List<FoundCollection> found) async {
     var added = 0;
     for (final f in found) {
       final id = 'srv-${Uri.encodeComponent(f.path)}';
@@ -397,6 +456,10 @@ class SpaceCatalog {
         added++;
         continue;
       }
+      // The id is derived from the collection path, so a Space removed earlier
+      // for the same collection gets it back: its old records must not be
+      // loaded as live data, so clear them before its stores exist.
+      await _clearIfPending(id);
       spaces.add(
         SpaceInfo(
           id,
@@ -489,6 +552,7 @@ class SpaceCatalog {
       notes: notes,
     );
     _deleted.remove(info.id);
+    await _clearIfPending(info.id);
     spaces.add(info);
     _save();
     return info;
@@ -607,6 +671,10 @@ class SpaceCatalog {
           : spaces[at < spaces.length ? at : spaces.length - 1].id;
     }
     _save();
+    // Marked before the records are touched: if anything below fails, a later
+    // session (or the Space coming back) still knows they may be there.
+    _pendingIds.add(id);
+    _writePending();
     await _removeItemRecordsBestEffort(id, prefix);
     return true;
   }
@@ -618,10 +686,15 @@ class SpaceCatalog {
   Future<void> _removeItemRecordsBestEffort(String id, String prefix) async {
     try {
       await _removeItemRecords(id, prefix);
+      _pendingIds.remove(id);
+      _writePending();
     } catch (_) {
-      // The Space's own records are unreachable; they are garbage now.
+      // Left in the pending set, so the next session or the Space's recreation
+      // tries again; the Space itself is already gone from the lists.
     }
   }
+
+  static const _recordCleanupPasses = 4;
 
   /// Removes the per-item records (items and meta) of Space [id] from the
   /// [ItemStore]; [prefix] is '' for Planning, else `sp.<id>.`.
@@ -631,11 +704,21 @@ class SpaceCatalog {
       id == planningId ? 'davdart.tasks.v1' : '${prefix}tasks.v1',
       id == planningId ? 'davdart.events.v1' : '${prefix}events.v1',
     ];
-    for (final k in (await _itemStore.keys()).toList()) {
-      if (recordPrefixes.any((p) => k.startsWith('$p/'))) {
+    // A write that passed the dead-Space check before the Space went away can
+    // commit after the key list was read, so a pass that removes something is
+    // followed by another. Nothing left after [_recordCleanupPasses] means the
+    // keys are still being written and the cleanup stays pending.
+    for (var pass = 0; pass < _recordCleanupPasses; pass++) {
+      final keys = [
+        for (final k in (await _itemStore.keys()).toList())
+          if (recordPrefixes.any((p) => k.startsWith('$p/'))) k,
+      ];
+      if (keys.isEmpty) return;
+      for (final k in keys) {
         await _itemStore.remove(k);
       }
     }
+    throw StateError('records of Space $id are still stored');
   }
 
   /// The Space [remove] would open after [id] goes, or null.
