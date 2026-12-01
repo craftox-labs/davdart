@@ -78,6 +78,12 @@ class ParkingItemStore implements ItemStore {
     await _enter('keys', '');
     return inner.keys();
   }
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) async {
+    await _enter('writeIfAbsent', key);
+    return inner.writeIfAbsent(key, value);
+  }
 }
 
 /// An [ItemStore] whose key listing fails, as a broken backend would.
@@ -96,6 +102,10 @@ class BrokenItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async =>
+      throw StateError('the item store is unreachable');
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) async =>
       throw StateError('the item store is unreachable');
 }
 
@@ -123,4 +133,8 @@ class MangledItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() => inner.keys();
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) =>
+      inner.writeIfAbsent(key, value);
 }

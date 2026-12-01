@@ -26,6 +26,12 @@ class _RefusingItems implements ItemStore {
   Future<void> remove(String key) async => data.remove(key);
   @override
   Future<Iterable<String>> keys() async => data.keys;
+  @override
+  Future<bool> writeIfAbsent(String key, String value) async {
+    if (data.containsKey(key)) return false;
+    data[key] = value;
+    return true;
+  }
 }
 
 String _legacyJson(MemoryNoteStore memory) => jsonEncode(memory.toJson());

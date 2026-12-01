@@ -42,6 +42,12 @@ abstract class ItemStore {
   /// fallback used while IndexedDB is blocked): importing into it would delete
   /// the one copy the next session can see.
   bool get isDurable => true;
+
+  /// Stores [value] under [key] only when [key] holds nothing yet, and reports
+  /// whether this call was the one that wrote it. Two tabs that both start the
+  /// legacy import use it to elect one of them, so a backend that commits the
+  /// check and the write together must do so in one transaction.
+  Future<bool> writeIfAbsent(String key, String value);
 }
 
 /// Tracks writes that have been issued but not yet committed, so a page can
@@ -91,6 +97,13 @@ class KeyValueItemStore implements ItemStore {
   Future<void> remove(String key) async => storage.remove(key);
 
   @override
+  Future<bool> writeIfAbsent(String key, String value) async {
+    if (storage.read(key) != null) return false;
+    if (!storage.write(key, value)) throw StorageWriteException(key);
+    return true;
+  }
+
+  @override
   Future<Iterable<String>> keys() async => storage.keys;
 }
 
@@ -129,4 +142,8 @@ class GuardedItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async => inner.keys();
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) async =>
+      _ignore ? false : inner.writeIfAbsent(key, value);
 }

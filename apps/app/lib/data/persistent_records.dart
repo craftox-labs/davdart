@@ -101,6 +101,40 @@ class PersistentRecords {
   String get _itemPrefix => '$_prefix/item/';
   String _itemKey(String uid) => '$_itemPrefix$uid';
 
+  /// Marks the tab that is importing the blob, so two tabs that start at once
+  /// do not import it twice. Removed when the import settles; a claim left by a
+  /// tab that was killed is taken as stale after [_importStale].
+  String get _importKey => '$_prefix/import';
+
+  static String _stamp() => DateTime.now().toIso8601String();
+  static const _importPoll = Duration(milliseconds: 20);
+  static const _importWaitTries = 100;
+  static const _importStale = Duration(seconds: 60);
+
+  /// The meta record the importing tab writes, or null when it gave up (or is
+  /// still busy after [_importPoll] × [_importWaitTries]).
+  Future<Map<String, dynamic>?> _waitForPeerImport() async {
+    for (var i = 0; i < _importWaitTries; i++) {
+      await Future<void>.delayed(_importPoll);
+      final meta = await _readMeta();
+      if (meta != null) return meta;
+      final claim = await items.read(_importKey);
+      if (claim == null) return null;
+      if (_isStaleClaim(claim)) {
+        // The tab that held it is gone; drop the claim so a later load imports.
+        await items.remove(_importKey);
+        return null;
+      }
+    }
+    return null;
+  }
+
+  static bool _isStaleClaim(String claim) {
+    final at = DateTime.tryParse(claim);
+    if (at == null) return true;
+    return DateTime.now().difference(at) > _importStale;
+  }
+
   /// Loads once; a caller that arrives later, or while the load is still
   /// running, waits for the same load through a future of its own.
   Future<void> ensureLoaded() {
@@ -166,6 +200,17 @@ class PersistentRecords {
     if (_loadLegacy()) {
       // The legacy blob is the source until the import is verified.
       _legacyFallback = true;
+      if (!await items.writeIfAbsent(_importKey, _stamp())) {
+        // Another tab is importing the same blob. Importing it too would write
+        // this tab's stale snapshot over whatever that tab has stored by then
+        // (and its cleanup would delete the records it added), so wait for its
+        // meta record instead. Nothing is deleted here either way.
+        final meta = await _waitForPeerImport();
+        if (meta == null) return;
+        await _loadRecords(meta);
+        _legacyFallback = false;
+        return;
+      }
       await _migrateOnce();
       return;
     }
@@ -278,6 +323,7 @@ class PersistentRecords {
       // import must not leave one behind and hide the legacy blob for good.
       try {
         await items.remove(_metaKey);
+        await items.remove(_importKey);
       } catch (_) {
         // Best effort: the legacy blob is still there either way.
       }
@@ -317,6 +363,7 @@ class PersistentRecords {
       }
     }
     storage.remove(key);
+    await items.remove(_importKey);
     _legacyFallback = false;
   }
 }

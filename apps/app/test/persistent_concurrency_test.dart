@@ -134,6 +134,67 @@ void main() {
     expect(_uids(await again.all())..sort(), ['n1', 'n2']);
   });
 
+  test('a second tab does not import the blob its peer is importing', () async {
+    final storage = await _legacy({'n1': 'A', 'n2': 'B'});
+    final inner = MemoryItemStore();
+    final items = ParkingItemStore(inner);
+    final first = PersistentNoteStore(storage, items: items);
+    final second = PersistentNoteStore(storage, items: items);
+
+    // The first tab is parked in the middle of its import.
+    items.hold('write', _item('n1'), 1);
+    final loadFirst = first.all();
+    await items.arrived('write', _item('n1'), 1);
+
+    // The second tab starts, finds no meta record, and must not import too.
+    final loadSecond = second.all();
+    await pumpEventQueue();
+    items.releaseAll();
+    await loadFirst;
+    await loadSecond;
+
+    expect(_uids(await first.all())..sort(), ['n1', 'n2']);
+    expect(_uids(await second.all())..sort(), ['n1', 'n2']);
+    expect(
+      items.calls('write', _item('n1')),
+      1,
+      reason: 'one import, not one per tab',
+    );
+    expect(
+      storage.read(_key),
+      isNull,
+      reason: 'the verified import removed it',
+    );
+  });
+
+  test(
+    'a second tab keeps a record its peer added during the import',
+    () async {
+      final storage = await _legacy({'n1': 'A'});
+      final inner = MemoryItemStore();
+      final items = ParkingItemStore(inner);
+      final first = PersistentNoteStore(storage, items: items);
+      final second = PersistentNoteStore(storage, items: items);
+
+      items.hold('write', _item('n1'), 1);
+      final loadFirst = first.all();
+      await items.arrived('write', _item('n1'), 1);
+      final loadSecond = second.all();
+      await pumpEventQueue();
+      // The user adds a note in the importing tab while its peer waits.
+      final add = first.put('n2', _note('n2', 'New'));
+      await pumpEventQueue();
+      items.releaseAll();
+      await loadFirst;
+      await add;
+      await loadSecond;
+
+      final again = PersistentNoteStore(storage, items: inner);
+      expect(_uids(await again.all())..sort(), ['n1', 'n2']);
+      expect(storage.read(_key), isNull);
+    },
+  );
+
   // A widget test's own zone and the zone of `runAsync` are different: a later
   // call must not be left waiting on the first caller's event loop, or a screen
   // that loads twice stays on its spinner and `pumpAndSettle` never settles.
