@@ -38,6 +38,31 @@ abstract class ItemStore {
   Future<Iterable<String>> keys();
 }
 
+/// Tracks writes that have been issued but not yet committed, so a page can
+/// wait for them when it is hidden or closed: the caller usually awaits its own
+/// write, but an unawaited save can still be in flight when the tab goes.
+class PendingWrites {
+  final Set<Future<void>> _pending = {};
+
+  /// How many writes are still in flight.
+  int get count => _pending.length;
+
+  /// Registers [write], which must already have started. The caller still
+  /// awaits its own future for error handling; a failed write is settled here
+  /// without the error escaping.
+  void add(Future<void> write) {
+    final done = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    _pending.add(done);
+    done.whenComplete(() => _pending.remove(done));
+  }
+
+  /// Completes when every write issued so far has settled.
+  Future<void> flush() {
+    if (_pending.isEmpty) return Future.value();
+    return Future.wait(_pending.toList());
+  }
+}
+
 /// An [ItemStore] over a [KeyValueStorage]: each record is one key. Used in
 /// tests and as a fallback so stores keep round-tripping through the same
 /// storage instance.

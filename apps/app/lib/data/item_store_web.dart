@@ -23,6 +23,13 @@ class IndexedDbItemStore implements ItemStore {
   web.IDBDatabase? _db;
   Future<web.IDBDatabase>? _opening;
 
+  /// Writes that have been issued but not yet committed, so the page can wait
+  /// for them when it is hidden or closed.
+  final PendingWrites _pending = PendingWrites();
+
+  /// Waits for every write issued so far to commit.
+  Future<void> flush() => _pending.flush();
+
   Future<web.IDBDatabase> _open() {
     if (_db != null) return Future.value(_db);
     return _opening ??= _doOpen();
@@ -56,6 +63,24 @@ class IndexedDbItemStore implements ItemStore {
     web.IDBTransactionMode mode,
   ) => db.transaction(store.toJS, mode).objectStore(store);
 
+  /// A readwrite transaction that asks for strict durability: a write that
+  /// completed is then on disk, not only in a memory cache the browser may
+  /// drop when the tab goes. Browsers that do not know the options dictionary
+  /// fall back to the default.
+  web.IDBObjectStore _writable(web.IDBDatabase db) {
+    try {
+      return db
+          .transaction(
+            store.toJS,
+            'readwrite',
+            web.IDBTransactionOptions(durability: 'strict'),
+          )
+          .objectStore(store);
+    } catch (_) {
+      return db.transaction(store.toJS, 'readwrite').objectStore(store);
+    }
+  }
+
   @override
   Future<String?> read(String key) async {
     final db = await _open();
@@ -65,21 +90,30 @@ class IndexedDbItemStore implements ItemStore {
   }
 
   @override
-  Future<void> write(String key, String value) async {
+  Future<void> write(String key, String value) => _tracked(_write(key, value));
+
+  Future<void> _write(String key, String value) async {
     final db = await _open();
-    final tx = db.transaction(store.toJS, 'readwrite');
-    final objectStore = tx.objectStore(store);
+    final objectStore = _writable(db);
     final req = objectStore.put(value.toJS, key.toJS);
-    await _requestDone(req, tx, key);
+    await _requestDone(req, objectStore.transaction, key);
   }
 
   @override
-  Future<void> remove(String key) async {
+  Future<void> remove(String key) => _tracked(_remove(key));
+
+  Future<void> _remove(String key) async {
     final db = await _open();
-    final tx = db.transaction(store.toJS, 'readwrite');
-    final objectStore = tx.objectStore(store);
+    final objectStore = _writable(db);
     final req = objectStore.delete(key.toJS);
-    await _requestDone(req, tx, key);
+    await _requestDone(req, objectStore.transaction, key);
+  }
+
+  /// Counts a write as in flight, so [flush] can wait for it; the caller still
+  /// gets the same future, and its error.
+  Future<void> _tracked(Future<void> write) {
+    _pending.add(write);
+    return write;
   }
 
   @override
@@ -133,4 +167,25 @@ class IndexedDbItemStore implements ItemStore {
   }
 }
 
-ItemStore defaultItemStore() => IndexedDbItemStore();
+ItemStore defaultItemStore() {
+  final store = IndexedDbItemStore();
+  _flushWhenHidden(store);
+  return store;
+}
+
+/// Flushes issued writes when the page is hidden or closed. The stores await
+/// their own writes, but an edit's save can pass through an unawaited flush,
+/// and the browser makes no promise about in-flight data on unload.
+void _flushWhenHidden(IndexedDbItemStore store) {
+  void flush(web.Event _) {
+    unawaited(store.flush());
+  }
+
+  web.document.addEventListener(
+    'visibilitychange',
+    ((web.Event event) {
+      if (web.document.visibilityState == 'hidden') flush(event);
+    }).toJS,
+  );
+  web.window.addEventListener('pagehide', flush.toJS);
+}
