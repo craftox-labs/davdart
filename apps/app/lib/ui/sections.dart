@@ -1371,7 +1371,7 @@ class SettingsSection extends _Section {
         onChange: isTouchPlatform ? null : state.setVimEditor,
       ),
       _label(context, 'ABOUT'),
-      const _Muted('davdart: notes and plans, kept in Workspaces.'),
+      const _Muted('davdart: notes and plans, kept in workspaces.'),
     ],
   );
 }
