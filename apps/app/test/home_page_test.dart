@@ -538,6 +538,73 @@ void main() {
         isNotEmpty,
       );
     });
+
+    testWidgets('closed and cancelled assigned tasks are left out', (t) async {
+      final s = await _app(
+        t,
+        tasks: [
+          mkTask('open', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('done', days: 1, status: 'COMPLETED')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('cancelled', days: 1, status: 'CANCELLED')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(s.assignedToMeTasks.map((k) => k.uid), ['open']);
+      expect(_k('home-assigned-task-open'), findsOneWidget);
+      expect(_k('home-assigned-task-done'), findsNothing);
+      expect(_k('home-assigned-task-cancelled'), findsNothing);
+    });
+
+    testWidgets('Overdue and Today labels', (t) async {
+      await _app(
+        t,
+        tasks: [
+          mkTask('over', days: -2)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('today', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(
+        find.descendant(
+          of: _k('home-assigned-task-over'),
+          matching: find.text('Overdue'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('home-assigned-task-today'),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('phone: 320 wide with a long title and Overdue label', (
+      t,
+    ) async {
+      await _app(
+        t,
+        size: const Size(320, 800),
+        tasks: [
+          mkTask(
+            'at',
+            days: -2,
+            summary:
+                'A very long assigned task title that keeps going and going',
+          )..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_k('home-assigned'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _k('home-assigned-task-at'),
+          matching: find.text('Overdue'),
+        ),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    });
   });
 
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
@@ -549,6 +616,7 @@ void main() {
     final right = t.getTopLeft(_k('home-personal-tasks')).dx;
     expect(right, greaterThan(left));
     expect(t.getTopLeft(_k('home-personal-calendar')).dx, right);
+    expect(t.getTopLeft(_k('home-assigned')).dx, left);
     expect(t.takeException(), isNull);
   });
 }
