@@ -162,6 +162,17 @@ class WorkspaceSession extends ChangeNotifier {
   bool eventTagsOpen = false;
   final Map<String, bool> taskGroupMemory = {};
 
+  // ---- Comments and inbox --------------------------------------------------
+
+  /// Unsent comment text per target uid.
+  final Map<String, String> commentDrafts = {};
+
+  /// Inbox items being filed to a project (in flight).
+  final Set<String> filing = {};
+
+  /// The in-flight Personal-container create (the create guard).
+  Future<void>? personalBusy;
+
   /// Resets this group's state for a newly opened Space: the part of
   /// `AppState._openCurrent`'s field-reset list that belongs to the
   /// session, in the same order.

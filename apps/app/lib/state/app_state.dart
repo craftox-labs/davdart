@@ -1340,7 +1340,7 @@ class AppState extends ChangeNotifier {
   /// Unsent comment text per target item, kept while the app runs so leaving
   /// the item (or its tab) does not throw away a half-written comment. It is
   /// not saved to storage.
-  final Map<String, String> _commentDrafts = {};
+  Map<String, String> get _commentDrafts => session.commentDrafts;
 
   String commentDraft(String uid) => _commentDrafts[uid] ?? '';
 
@@ -1657,7 +1657,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Items being filed right now: a second press does nothing.
-  final Set<String> _filing = {};
+  Set<String> get _filing => session.filing;
 
   /// Files a captured item as a loose task (no dialog), then closes it. The
   /// Inbox panel goes through the New task dialog instead and calls
@@ -1739,7 +1739,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void>? _personalBusy;
+  Future<void>? get _personalBusy => session.personalBusy;
+  set _personalBusy(Future<void>? v) => session.personalBusy = v;
 
   /// The personal notes (folders and views left out), oldest first.
   List<Note> get personalNotes => [
