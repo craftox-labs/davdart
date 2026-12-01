@@ -1,0 +1,102 @@
+import 'dart:convert';
+
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/item_store.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/persistent_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'item_store_fakes.dart';
+
+const _key = 'davdart.space.v1';
+String _item(String uid) => '$_key/item/$uid';
+
+StoredNote _note(String uid, String summary) => StoredNote(
+  local: Note(uid: uid, summary: summary, description: ''),
+  dirty: true,
+);
+
+/// A storage holding the legacy single-JSON blob for [notes].
+Future<MemoryStorage> _legacy(Map<String, String> notes) async {
+  final memory = MemoryNoteStore();
+  for (final e in notes.entries) {
+    await memory.put(e.key, _note(e.key, e.value));
+  }
+  await memory.setSyncToken('tok');
+  return MemoryStorage()..data[_key] = jsonEncode(memory.toJson());
+}
+
+List<String> _uids(List<StoredNote> notes) => [
+  for (final s in notes) s.local.uid,
+];
+
+void main() {
+  test('an edit made while the migration runs survives a reload', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final items = ParkingItemStore(MemoryItemStore());
+    final store = PersistentNoteStore(storage, items: items);
+
+    // Hold the import at its first record write.
+    items.hold('write', _item('n1'), 1);
+    final load = store.all();
+    await items.arrived('write', _item('n1'), 1);
+
+    // The user edits while the import is mid-flight.
+    final edit = store.put('n1', _note('n1', 'Edited'));
+    await pumpEventQueue();
+    items.releaseAll();
+    await load;
+    await edit;
+
+    expect(
+      storage.read(_key),
+      isNull,
+      reason: 'the verified import removed it',
+    );
+    final again = PersistentNoteStore(storage, items: items.inner);
+    final notes = await again.all();
+    expect([for (final s in notes) s.local.summary], ['Edited']);
+  });
+
+  test('a note added while the migration runs survives a reload', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final items = ParkingItemStore(MemoryItemStore());
+    final store = PersistentNoteStore(storage, items: items);
+
+    items.hold('write', _item('n1'), 1);
+    final load = store.all();
+    await items.arrived('write', _item('n1'), 1);
+    final add = store.put('n2', _note('n2', 'New'));
+    await pumpEventQueue();
+    items.releaseAll();
+    await load;
+    await add;
+
+    expect(
+      storage.read(_key),
+      isNull,
+      reason: 'the verified import removed it',
+    );
+    final again = PersistentNoteStore(storage, items: items.inner);
+    expect(_uids(await again.all())..sort(), ['n1', 'n2']);
+  });
+
+  test('a note deleted while the migration runs stays deleted', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final items = ParkingItemStore(MemoryItemStore());
+    final store = PersistentNoteStore(storage, items: items);
+
+    items.hold('write', _item('n1'), 1);
+    final load = store.all();
+    await items.arrived('write', _item('n1'), 1);
+    final remove = store.remove('n1');
+    await pumpEventQueue();
+    items.releaseAll();
+    await load;
+    await remove;
+
+    final again = PersistentNoteStore(storage, items: items.inner);
+    expect(await again.get('n1'), isNull);
+    expect(await again.getSyncToken(), 'tok');
+  });
+}

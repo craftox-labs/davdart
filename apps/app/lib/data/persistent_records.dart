@@ -76,17 +76,24 @@ class PersistentRecords {
 
   bool _loaded = false;
   bool _legacyFallback = false;
-  bool _migrationAttempted = false;
+
+  /// The migration as one future. Every caller waits for it, so a write can
+  /// never reach the legacy blob once the migration has started.
+  Future<void>? _migrating;
 
   String get _metaKey => '$_prefix/meta';
   String get _itemPrefix => '$_prefix/item/';
   String _itemKey(String uid) => '$_itemPrefix$uid';
 
   Future<void> ensureLoaded() async {
-    if (_loaded) {
-      await _maybeMigrate();
-      return;
+    if (!_loaded) {
+      await _load();
+      _loaded = true;
     }
+    await _migrateOnce();
+  }
+
+  Future<void> _load() async {
     final metaRaw = await _items.read(_metaKey);
     final items = <String, dynamic>{};
     for (final k in await _items.keys()) {
@@ -105,7 +112,6 @@ class PersistentRecords {
       revisions = meta['revisions'] as List<dynamic>;
     }
     loadJson({'syncToken': token, collection: items, 'revisions': revisions});
-    _loaded = true;
   }
 
   /// Stores one item (or removes its record when it is gone) and, while the
@@ -165,9 +171,10 @@ class PersistentRecords {
   /// Imports the legacy single-JSON entry into the per-item store once, then
   /// removes it only after a successful write-back read. A failed import keeps
   /// the legacy entry and stays on it, so no data is lost.
-  Future<void> _maybeMigrate() async {
-    if (!_legacyFallback || _migrationAttempted) return;
-    _migrationAttempted = true;
+  Future<void> _migrateOnce() => _migrating ??= _migrateIfNeeded();
+
+  Future<void> _migrateIfNeeded() async {
+    if (!_legacyFallback) return;
     try {
       await _migrate();
     } catch (_) {
@@ -176,11 +183,15 @@ class PersistentRecords {
   }
 
   Future<void> _migrate() async {
+    // Snapshot first: nothing else can change the store while this runs,
+    // because every write waits for this migration.
+    final snapshot = <String, String>{};
     for (final uid in uids().toList()) {
       final encoded = encodeItem(uid);
-      if (encoded != null) {
-        await _items.write(_itemKey(uid), jsonEncode(encoded));
-      }
+      if (encoded != null) snapshot[uid] = jsonEncode(encoded);
+    }
+    for (final e in snapshot.entries) {
+      await _items.write(_itemKey(e.key), e.value);
     }
     await _items.write(_metaKey, _metaJson());
     // Write-back read: every item must come back before the legacy goes.
@@ -196,7 +207,7 @@ class PersistentRecords {
         seen.add(k.substring(_itemPrefix.length));
       }
     }
-    if (!uids().every(seen.contains)) {
+    if (!snapshot.keys.every(seen.contains)) {
       throw StateError('item write-back read is incomplete');
     }
     storage.remove(key);
