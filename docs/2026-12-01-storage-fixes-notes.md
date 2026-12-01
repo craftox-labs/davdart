@@ -96,7 +96,12 @@ Space back (`test/space_catalog_remove_test.dart`).
   H3 rule: records win, the damaged blob is kept under `.unreadable`.
 - `test/storage_write_failure_test.dart` now awaits a load before checking
   `.unreadable`, because the blob is read lazily.
-- `test/gone_space_remove_test.dart` has two widget tests that fail with
-  `pumpAndSettle timed out` (an endless loading spinner). They fail the same
-  way on the branch base `c260052` with this work stashed, so they are
-  pre-existing and untouched here.
+- `test/gone_space_remove_test.dart` (two widget tests that load the app twice
+  and timed out on `pumpAndSettle`) was a regression from H1, fixed in the
+  follow-up commit "storage: let each caller wait for the load in its own
+  zone". Cause: the load was memoised as one future, which the first caller
+  owned; a later caller awaiting it resumed in that caller's zone, and inside
+  `flutter_test`'s `runAsync` zone that means the real event loop, which a
+  widget test's pump loop never turns. Every caller now waits through a
+  completer of its own, and `test/persistent_concurrency_test.dart` has a
+  widget test that fails without it.

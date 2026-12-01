@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
@@ -79,20 +80,63 @@ class PersistentRecords {
 
   bool _legacyFallback = false;
 
-  /// The migration as one future. Every caller waits for it, so a write can
-  /// never reach the legacy blob once the migration has started.
-  Future<void>? _migrating;
+  /// The load runs once, and every caller waits for it, so a slow first load
+  /// cannot refill the in-memory copy from its stale snapshot after another
+  /// caller has edited, and no write can reach the legacy blob once the import
+  /// that follows the load has started.
+  ///
+  /// The waiters hold completers of their own rather than a shared future:
+  /// handing a caller a future that another caller created makes it resume in
+  /// that caller's zone, and inside `flutter_test`'s `runAsync` zone that means
+  /// resuming on the real event loop, which stalls a widget test's second load.
+  bool _loading = false;
+  bool _loaded = false;
+  Object? _loadError;
+  StackTrace? _loadTrace;
+  final List<Completer<void>> _waiters = [];
 
   String get _metaKey => '$_prefix/meta';
   String get _itemPrefix => '$_prefix/item/';
   String _itemKey(String uid) => '$_itemPrefix$uid';
 
-  /// The load (and any migration that follows it) as one future: every
-  /// caller awaits the same one, so a slow first load cannot refill the
-  /// in-memory copy from its stale snapshot after another caller has edited.
-  Future<void>? _ready;
+  /// Loads once; a caller that arrives later, or while the load is still
+  /// running, waits for the same load through a future of its own.
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future.value();
+    if (_loadError != null) return Future.error(_loadError!, _loadTrace);
+    final waiter = Completer<void>();
+    _waiters.add(waiter);
+    if (!_loading) {
+      _loading = true;
+      unawaited(
+        _loadAndMigrate().then(
+          (_) {
+            _loaded = true;
+            _settleWaiters();
+          },
+          onError: (Object error, StackTrace trace) {
+            _loadError = error;
+            _loadTrace = trace;
+            _settleWaiters();
+          },
+        ),
+      );
+    }
+    return waiter.future;
+  }
 
-  Future<void> ensureLoaded() => _ready ??= _loadAndMigrate();
+  void _settleWaiters() {
+    final waiters = List.of(_waiters);
+    _waiters.clear();
+    for (final waiter in waiters) {
+      if (waiter.isCompleted) continue;
+      if (_loadError == null) {
+        waiter.complete();
+      } else {
+        waiter.completeError(_loadError!, _loadTrace);
+      }
+    }
+  }
 
   Future<void> _loadAndMigrate() async {
     final meta = await _readMeta();
@@ -210,9 +254,7 @@ class PersistentRecords {
   /// Imports the legacy single-JSON entry into the per-item store once, then
   /// removes it only after a successful write-back read. A failed import keeps
   /// the legacy entry and stays on it, so no data is lost.
-  Future<void> _migrateOnce() => _migrating ??= _migrateIfNeeded();
-
-  Future<void> _migrateIfNeeded() async {
+  Future<void> _migrateOnce() async {
     if (!_legacyFallback) return;
     try {
       await _migrate();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
@@ -131,5 +132,21 @@ void main() {
     expect(_uids(await store.all())..sort(), ['n1', 'n2']);
     final again = PersistentNoteStore(storage, items: inner);
     expect(_uids(await again.all())..sort(), ['n1', 'n2']);
+  });
+
+  // A widget test's own zone and the zone of `runAsync` are different: a later
+  // call must not be left waiting on the first caller's event loop, or a screen
+  // that loads twice stays on its spinner and `pumpAndSettle` never settles.
+  testWidgets('a store first used inside runAsync still answers later', (
+    tester,
+  ) async {
+    final storage = MemoryStorage();
+    final store = PersistentNoteStore(storage);
+    await tester.runAsync(() => store.put('n1', _note('n1', 'A')));
+    var saved = false;
+    unawaited(store.put('n2', _note('n2', 'B')).then((_) => saved = true));
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+    expect(_uids(await store.all())..sort(), ['n1', 'n2']);
   });
 }
