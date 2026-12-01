@@ -350,6 +350,104 @@ void main() {
     expect(AppState(SeedNotes(const [])).homeTitle, 'Home');
   });
 
+  group('Assigned to me', () {
+    Note assignedNote(String uid, String? parent) =>
+        _note(uid, parent)..extraLines.add('X-DAVDART-ASSIGNEE:tm');
+
+    testWidgets('explicit assignments from anywhere in the workspace', (
+      t,
+    ) async {
+      final s = await _app(
+        t,
+        notes: [
+          _folder('c', 'Projects', container: true),
+          _folder('a', 'Alpha', parent: 'c'),
+          assignedNote('an', 'a'), // in a project: still mine to do
+          _note('plain-note', null),
+        ],
+        tasks: [
+          mkTask('at', days: 1, parent: 'a')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('other', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:claude'),
+          mkTask('plain-task', days: 1),
+        ],
+        events: [
+          mkEvent('ae', parent: 'a')..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_k('home-assigned'), findsOneWidget);
+      expect(_k('home-assigned-empty'), findsNothing);
+      expect(_uids(s, 'assigned'), {'at', 'ae', 'an'});
+      // Tasks, then events, then notes.
+      expect(
+        [
+          for (final e in s.nav.rowsOf(KeyNav.homeList))
+            if (e.block == 'assigned') e.uid ?? e.id,
+        ],
+        ['at', 'ae', 'an'],
+      );
+      expect(s.assignedToMeTasks.map((k) => k.uid), ['at']);
+      expect(s.assignedToMeEvents.map((e) => e.uid), ['ae']);
+      expect(s.assignedToMeNotes.map((n) => n.uid), ['an']);
+      // Unassigned items are Home's own lists' business, not this card's.
+      expect(
+        find.descendant(
+          of: _k('home-assigned'),
+          matching: find.byKey(const Key('home-assigned-task-plain-task')),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('nothing assigned: the card says so', (t) async {
+      final s = await _app(t);
+      expect(_k('home-assigned'), findsOneWidget);
+      expect(_k('home-assigned-empty'), findsOneWidget);
+      expect(_uids(s, 'assigned'), isEmpty);
+      expect(s.assignedToMeTasks, isEmpty);
+      expect(s.assignedToMeNotes, isEmpty);
+      expect(s.assignedToMeEvents, isEmpty);
+    });
+
+    testWidgets('five rows at most, the title carries the count', (t) async {
+      final s = await _app(
+        t,
+        tasks: [
+          for (var i = 0; i < 8; i++)
+            mkTask('a$i', days: i)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_uids(s, 'assigned').length, 5);
+      expect(find.text('ASSIGNED TO ME (8)'), findsOneWidget);
+    });
+
+    testWidgets('a row opens its item', (t) async {
+      final s = await _app(
+        t,
+        tasks: [mkTask('at', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:tm')],
+      );
+      await t.tap(_k('home-assigned-task-at'));
+      await t.pumpAndSettle();
+      expect(s.peekUid, 'at');
+    });
+
+    testWidgets('phone: the card sits with Inbox and Recent, no overflow', (
+      t,
+    ) async {
+      final s = await _app(
+        t,
+        size: const Size(360, 800),
+        tasks: [
+          mkTask('at', days: 1, summary: 'A long assigned task title')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_k('home-assigned'), findsOneWidget);
+      expect(_uids(s, 'assigned'), {'at'});
+      expect(t.takeException(), isNull);
+    });
+  });
+
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
     t,
   ) async {

@@ -81,6 +81,56 @@ class _SpinIconState extends State<SpinIcon>
       RotationTransition(turns: _c, child: Icon(widget.icon));
 }
 
+/// The one plain list row: an icon, the title (cut short with a tooltip), a
+/// quiet note on the right; a tap opens the item. Home's cards and a
+/// project's Overview share it.
+class ItemRow extends StatelessWidget {
+  const ItemRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onPress,
+    this.note,
+  });
+  final IconData icon;
+  final String title;
+
+  /// A short right-hand label (a day, "Overdue"); nothing when empty.
+  final String? note;
+  final VoidCallback onPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final note = this.note ?? '';
+    return FTappable(
+      onPress: onPress,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: t.space.xs,
+          vertical: t.space.sm,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: t.icons.md, color: t.muted),
+            SizedBox(width: t.space.sm),
+            Expanded(
+              child: OverflowTip(
+                title.isEmpty ? 'Untitled' : title,
+                style: t.type.bodyStyle,
+              ),
+            ),
+            if (note.isNotEmpty) ...[
+              SizedBox(width: t.space.sm),
+              Text(note, style: t.type.captionStyle.copyWith(color: t.muted)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The one header row every pane starts with (side panel section title, top
 /// bar, peek toolbar): [SizeTokens.paneHeader] tall with a hairline under it and
 /// children centred, so rows side by side share top, centreline and bottom.

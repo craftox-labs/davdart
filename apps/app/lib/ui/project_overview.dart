@@ -11,7 +11,6 @@ import 'events_panel.dart';
 import 'home_board.dart';
 import 'inbox_panel.dart';
 import 'markdown_lite.dart';
-import 'overflow_tip.dart';
 import 'placeholder_card.dart';
 import 'section_registry.dart' show projectViews;
 import 'sections.dart' show NotesSection;
@@ -20,7 +19,7 @@ import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
 import 'note_inline.dart';
-import 'parts.dart' show ParentCrumb;
+import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
 import 'property/property_row.dart';
 import 'section_card.dart';
@@ -728,51 +727,6 @@ class _Block extends StatelessWidget {
   }
 }
 
-/// A plain row: an icon, the title, a quiet second line; a tap opens it.
-class _Row extends StatelessWidget {
-  const _Row({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.note,
-    required this.onPress,
-  });
-  final IconData icon;
-  final String title;
-  final String? note;
-  final VoidCallback onPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return FTappable(
-      onPress: onPress,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.xs,
-          vertical: t.space.sm,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: t.icons.md, color: t.muted),
-            SizedBox(width: t.space.sm),
-            Expanded(
-              child: OverflowTip(
-                title.isEmpty ? 'Untitled' : title,
-                style: t.type.bodyStyle,
-              ),
-            ),
-            if (note != null) ...[
-              SizedBox(width: t.space.sm),
-              Text(note!, style: t.type.captionStyle.copyWith(color: t.muted)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The project's open tasks, soonest due first (the order [AppState.openTasks]
 /// keeps); the first few here, the rest through the Tasks section.
 class _Tasks extends StatelessWidget {
@@ -806,7 +760,7 @@ class _Tasks extends StatelessWidget {
       emptyKey: 'overview-tasks-empty',
       children: [
         for (final k in tasks.take(limit))
-          _Row(
+          ItemRow(
             key: Key('overview-task-${k.uid}'),
             icon: FLucideIcons.listChecks,
             title: k.summary,
@@ -958,7 +912,7 @@ class _Recent extends StatelessWidget {
       emptyKey: 'overview-recent-empty',
       children: [
         for (final i in items.take(limit))
-          _Row(
+          ItemRow(
             key: Key('overview-recent-${i.uid}'),
             icon: i.icon,
             title: i.title,

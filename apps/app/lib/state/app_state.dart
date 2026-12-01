@@ -3732,6 +3732,45 @@ class AppState extends ChangeNotifier {
   /// recipient of this app.
   String get meName => cleanName(actorName) ?? defaultActor;
 
+  /// Items the open workspace holds that are explicitly assigned to
+  /// [meName]: unlike [isMine], unassigned items are left out. A project's
+  /// items are included, wherever they sit; Home's "Assigned to me" card
+  /// reads this.
+  List<Task> get assignedToMeTasks => [
+    for (final t in tasks)
+      if (!t.isClosed && assigneeOfItem(t) == meName) t,
+  ]..sort((a, b) => compareTasks(a, b, DateTime.now()));
+
+  /// Notes assigned to [meName], newest change first; the machinery notes
+  /// (folders, saved views, comments and inbox items, the Personal
+  /// container) are not items of the user's own list.
+  List<Note> get assignedToMeNotes =>
+      [
+        for (final n in notes)
+          if (!isFolder(n) &&
+              !isViewNote(n) &&
+              !isThreadNote(n) &&
+              !isPersonalContainer(n) &&
+              assigneeOfItem(n) == meName)
+            n,
+      ]..sort(
+        (a, b) => (b.lastModified ?? b.dtstamp).compareTo(
+          a.lastModified ?? a.dtstamp,
+        ),
+      );
+
+  /// Events assigned to [meName], soonest first (a recurring event by the
+  /// start of its series).
+  List<Event> get assignedToMeEvents =>
+      [
+        for (final e in events)
+          if (assigneeOfItem(e) == meName) e,
+      ]..sort((a, b) {
+        final x = a.dtstart?.wall, y = b.dtstart?.wall;
+        if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+        return x.compareTo(y);
+      });
+
   /// Who [item] (a note, task or event) is assigned to, or null.
   String? assigneeOfItem(Object item) => assigneeOf(_extraLines(item));
 

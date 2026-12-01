@@ -329,7 +329,6 @@ final _scaleRead = RegExp(
 const _privateWidgets = {
   'lib/ui/home_board.dart:_Card',
   'lib/ui/project_overview.dart:_Tile',
-  'lib/ui/project_overview.dart:_Row',
   'lib/ui/command_palette.dart:_Row',
   'lib/ui/board_view.dart:_Card',
   'lib/ui/sections.dart:_Section',

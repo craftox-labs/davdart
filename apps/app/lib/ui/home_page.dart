@@ -11,6 +11,7 @@ import 'calendar_view.dart';
 import 'events_panel.dart';
 import 'key_nav_ui.dart';
 import 'overflow_tip.dart';
+import 'parts.dart';
 import 'project_overview.dart';
 import 'inbox_panel.dart';
 import 'empty_state.dart';
@@ -362,33 +363,87 @@ class HomePage extends StatelessWidget {
               i.uid,
               'recent',
               (mode) => state.openNote(i.uid, mode: mode),
-              FTappable(
+              ItemRow(
+                icon: i.icon,
+                title: i.title,
+                note: dayLabel(wallDay(wallNow(i.at))),
                 onPress: () {
                   state.clickNote(i.uid);
                 },
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: t.space.xs,
-                    vertical: t.space.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(i.icon, size: t.icons.md, color: t.muted),
-                      SizedBox(width: t.space.sm),
-                      Expanded(
-                        child: OverflowTip(
-                          i.title.isEmpty ? 'Untitled' : i.title,
-                          style: t.type.bodyStyle,
-                        ),
-                      ),
-                      SizedBox(width: t.space.sm),
-                      Text(
-                        dayLabel(wallDay(wallNow(i.at))),
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
-                    ],
-                  ),
-                ),
+              ),
+            ),
+      ],
+    );
+
+    // --- Assigned to me: explicit assignments anywhere in the workspace ---
+    // Unlike the personal lists above, a project's items belong here too: the
+    // card answers "what waits on me", not "what have I filed nowhere".
+    final assignedToday = wallDay(wallNow(clock));
+    String when(DateTime at) {
+      final day = wallDay(wallNow(at));
+      return day == assignedToday ? 'Today' : dayLabel(day);
+    }
+
+    final assigned =
+        <({String id, String uid, IconData icon, String title, String note})>[
+          for (final k in state.assignedToMeTasks)
+            (
+              id: 'home-assigned-task-${k.uid}',
+              uid: k.uid,
+              icon: FLucideIcons.listChecks,
+              title: k.summary,
+              note: switch (taskDueDay(k)) {
+                null => '',
+                _ when isTaskOverdue(k, clock) => 'Overdue',
+                final day => when(day),
+              },
+            ),
+          for (final e in state.assignedToMeEvents)
+            (
+              id: 'home-assigned-event-${e.uid}',
+              uid: e.uid,
+              icon: FLucideIcons.calendar,
+              title: e.summary,
+              note: switch (e.dtstart?.wall) {
+                null => '',
+                final at => when(at),
+              },
+            ),
+          for (final n in state.assignedToMeNotes)
+            (
+              id: 'home-assigned-note-${n.uid}',
+              uid: n.uid,
+              icon: FLucideIcons.fileText,
+              title: n.summary,
+              note: when(n.lastModified ?? n.dtstamp),
+            ),
+        ];
+
+    final assignedCard = SectionCard(
+      key: const Key('home-assigned'),
+      title: assigned.isEmpty
+          ? 'Assigned to me'
+          : 'Assigned to me (${assigned.length})',
+      children: [
+        if (assigned.isEmpty)
+          EmptyState(
+            'Nothing assigned to you',
+            key: const Key('home-assigned-empty'),
+          )
+        else
+          for (final a in assigned.take(preview))
+            row(
+              a.id,
+              a.uid,
+              'assigned',
+              (mode) => state.openNote(a.uid, mode: mode),
+              ItemRow(
+                icon: a.icon,
+                title: a.title,
+                note: a.note,
+                onPress: () {
+                  state.clickNote(a.uid);
+                },
               ),
             ),
       ],
@@ -397,10 +452,11 @@ class HomePage extends StatelessWidget {
     state.nav.homeStacked = true;
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
-    /// Inbox and Recent in the left column and Tasks, Calendar in the right.
+    /// Inbox, Assigned and Recent in the left column and Tasks, Calendar in
+    /// the right.
     void publishNav({required bool wide}) {
       const columns = [
-        ['inbox', 'recent'],
+        ['inbox', 'assigned', 'recent'],
         ['tasks', 'calendar'],
       ];
       state.nav.homeColumns = wide ? columns : const [];
@@ -481,7 +537,7 @@ class HomePage extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: t.space.lg,
                               children: [
-                                column([?inbox, recentCard]),
+                                column([?inbox, assignedCard, recentCard]),
                                 column([tasksCard, calendarCard]),
                               ],
                             ),
@@ -494,6 +550,7 @@ class HomePage extends StatelessWidget {
                         children: [
                           if (tiles.stats.isNotEmpty) tiles,
                           ?inbox,
+                          assignedCard,
                           tasksCard,
                           calendarCard,
                           recentCard,
