@@ -38,6 +38,7 @@ class PersistentNoteStore implements NoteStore {
 
   bool _loaded = false;
   bool _legacyFallback = false;
+  bool _migrationAttempted = false;
 
   String get _metaKey => '$_prefix/meta';
   String _itemKey(String uid) => '$_prefix/item/$uid';
@@ -130,7 +131,10 @@ class PersistentNoteStore implements NoteStore {
   void _writeLegacy() => writeOrThrow(storage, key, jsonEncode(toJson()));
 
   Future<void> _ensureLoaded() async {
-    if (_loaded) return;
+    if (_loaded) {
+      await _maybeMigrate();
+      return;
+    }
     final metaRaw = await _items.read(_metaKey);
     final notes = <String, dynamic>{};
     final prefix = '$_prefix/item/';
@@ -149,6 +153,51 @@ class PersistentNoteStore implements NoteStore {
     }
     _loadJson({'syncToken': token, 'notes': notes, 'revisions': revisions});
     _loaded = true;
+  }
+
+  /// Imports the legacy single-JSON entry into the per-item store once, then
+  /// removes it only after a successful write-back read. A failed import keeps
+  /// the legacy entry and stays on it, so no data is lost.
+  Future<void> _maybeMigrate() async {
+    if (!_legacyFallback || _migrationAttempted) return;
+    _migrationAttempted = true;
+    try {
+      await _migrate();
+    } catch (_) {
+      // Keep the legacy entry and the whole-blob fallback.
+    }
+  }
+
+  Future<void> _migrate() async {
+    for (final e in _notes.entries) {
+      await _items.write(_itemKey(e.key), jsonEncode(_encodeItem(e.value)));
+    }
+    await _items.write(
+      _metaKey,
+      jsonEncode({
+        'syncToken': _token,
+        'revisions': [for (final r in _revisions) _revisionJson(r)],
+      }),
+    );
+    // Write-back read: every item must come back before the legacy goes.
+    if (await _items.read(_metaKey) == null) {
+      throw StateError('meta write-back read failed');
+    }
+    final seen = <String>{};
+    final prefix = '$_prefix/item/';
+    for (final k in await _items.keys()) {
+      if (k.startsWith(prefix)) {
+        if (await _items.read(k) == null) {
+          throw StateError('$k write-back read failed');
+        }
+        seen.add(k.substring(prefix.length));
+      }
+    }
+    if (!_notes.keys.every(seen.contains)) {
+      throw StateError('item write-back read is incomplete');
+    }
+    storage.remove(key);
+    _legacyFallback = false;
   }
 
   Future<void> _writeItem(String uid) async {
