@@ -1,10 +1,38 @@
 import 'dart:convert';
 
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a SpaceInfo built from a Source follows the project-Space rule', () {
+    // A notes collection is a project Space: tasks and events come on, as
+    // the flag constructor and the stored list already do.
+    final notes = SpaceInfo(
+      'a',
+      'A',
+      source: const Source(
+        collection: 'a/',
+        components: ComponentSet(notes: true, tasks: false, events: false),
+      ),
+    );
+    expect(notes.collection, 'a/');
+    expect([notes.notes, notes.tasks, notes.events], [true, true, true]);
+    // A collection without VJOURNAL keeps just what it advertises.
+    final events = SpaceInfo(
+      'b',
+      'B',
+      source: const Source(
+        components: ComponentSet(notes: false, tasks: true, events: false),
+      ),
+    );
+    expect([events.notes, events.tasks, events.events], [false, true, false]);
+    // Renaming keeps the normalised source.
+    final renamed = notes.renamed('Renamed');
+    expect([renamed.notes, renamed.tasks, renamed.events], [true, true, true]);
+  });
+
   test(
     'a legacy-shaped spaces.v1 list reads with the same component flags',
     () {
