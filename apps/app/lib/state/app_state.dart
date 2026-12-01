@@ -3760,10 +3760,10 @@ class AppState extends ChangeNotifier {
       );
 
   /// The next occurrence (today or later) of each event assigned to
-  /// [meName], soonest first. Cancelled events and events whose next
-  /// occurrence is already over are left out; a recurring event expands the
-  /// same way Home's calendar card does, so a row shows its next start, not
-  /// the start of its series.
+  /// [meName], soonest first. Cancelled events, cancelled single instances of
+  /// a recurring event and events whose next occurrence is already over are
+  /// left out; a recurring event expands the same way Home's calendar card
+  /// does, so a row shows its next start, not the start of its series.
   List<EventOccurrence> get assignedToMeEvents {
     final today = wallDay(wallNow(DateTime.now()));
     final out = <EventOccurrence>[];
@@ -3776,14 +3776,15 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  /// The first occurrence of [e] whose end is [today] or later, or null when
-  /// none is left. The window widens until one is found, so a sparse series
-  /// (a yearly event far out) is not missed while a frequent one is not
-  /// expanded farther than needed.
+  /// The first occurrence of [e] that is not cancelled and ends [today] or
+  /// later, or null when none is left. The window widens until one is found,
+  /// so a sparse series (a yearly event far out) is not missed while a
+  /// frequent one is not expanded farther than needed.
   static EventOccurrence? _nextEventOccurrence(Event e, DateTime today) {
     for (final days in const [7, 30, 366, 3660]) {
       final o = e
           .occurrences(today, today.add(Duration(days: days)))
+          .where((o) => !o.isCancelled)
           .firstOrNull;
       if (o != null) return o;
     }

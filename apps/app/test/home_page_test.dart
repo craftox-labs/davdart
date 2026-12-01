@@ -512,6 +512,44 @@ void main() {
       );
     });
 
+    testWidgets('a cancelled instance is not the next occurrence', (t) async {
+      final today = wallDay(wallNow(DateTime.now()));
+      String stamp(DateTime d) =>
+          '${d.year}${'${d.month}'.padLeft(2, '0')}'
+          '${'${d.day}'.padLeft(2, '0')}T090000';
+      // A weekly series on today's weekday, so today's instance is the next
+      // one; a RECURRENCE-ID override cancels just that instance.
+      final s = await _app(
+        t,
+        events: [
+          mkEvent(
+            'rec',
+            days: -98,
+            rrule: 'FREQ=WEEKLY',
+            siblingLines: [
+              'BEGIN:VEVENT',
+              'UID:rec',
+              'RECURRENCE-ID:${stamp(today)}',
+              'DTSTART:${stamp(today)}',
+              'STATUS:CANCELLED',
+              'END:VEVENT',
+            ],
+          )..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      final next = s.assignedToMeEvents.single;
+      expect(next.isCancelled, isFalse);
+      expect(next.start, today.add(const Duration(days: 7, hours: 9)));
+      // The row shows next week, not the cancelled day.
+      expect(
+        find.descendant(
+          of: _k('home-assigned-event-rec'),
+          matching: find.text(dayLabel(today.add(const Duration(days: 7)))),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('mixed kinds share the five rows', (t) async {
       final s = await _app(
         t,
