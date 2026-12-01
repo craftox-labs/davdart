@@ -772,8 +772,6 @@ class AppState extends ChangeNotifier {
   Future<void> _openCurrent() async {
     final c = catalog!;
     final id = c.current;
-    // An Undo belongs to the Space it was posted in.
-    pendingUndo = null;
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
     session.resetForOpen(
@@ -1194,6 +1192,8 @@ class AppState extends ChangeNotifier {
     }
     nav.dispose();
     searchController.dispose();
+    session.removeListener(notifyListeners);
+    session.dispose();
     super.dispose();
   }
 
@@ -3064,7 +3064,8 @@ class AppState extends ChangeNotifier {
 
   /// The one change Undo would revert, shown as a toast by the app shell.
   /// A newer change replaces it.
-  BoardUndo? pendingUndo;
+  BoardUndo? get pendingUndo => session.pendingUndo;
+  set pendingUndo(BoardUndo? v) => session.pendingUndo = v;
 
   /// Set by the app shell: shows [u] as a toast with an Undo action.
   void Function(BoardUndo u)? onBoardUndo;
@@ -4513,7 +4514,7 @@ class AppState extends ChangeNotifier {
 
   // Task drafts: one per task being edited, like the note drafts.
 
-  final Map<String, TaskDraft> _taskDrafts = {};
+  Map<String, TaskDraft> get _taskDrafts => session.taskDrafts;
 
   List<TaskDraft> get taskDrafts => List.unmodifiable(_taskDrafts.values);
   TaskDraft? taskDraftFor(String uid) => _taskDrafts[uid];
@@ -4931,7 +4932,7 @@ class AppState extends ChangeNotifier {
 
   // Event drafts: one per event being edited, like the task drafts.
 
-  final Map<String, EventDraft> _eventDrafts = {};
+  Map<String, EventDraft> get _eventDrafts => session.eventDrafts;
 
   List<EventDraft> get eventDrafts => List.unmodifiable(_eventDrafts.values);
   EventDraft? eventDraftFor(String uid) => _eventDrafts[uid];
@@ -5628,7 +5629,7 @@ class AppState extends ChangeNotifier {
   // One draft per note, kept while the note is open anywhere, so the peek
   // and a main tab never hold two sessions of one note.
 
-  final Map<String, NoteDraft> _drafts = {};
+  Map<String, NoteDraft> get _drafts => session.drafts;
 
   /// Every open edit (the tab strip listens to them for its dirty dots).
   List<NoteDraft> get drafts => List.unmodifiable(_drafts.values);
@@ -5748,10 +5749,11 @@ class AppState extends ChangeNotifier {
   // history), one at a time per item. The wide layout keeps explicit Save.
 
   /// How long typing must pause before the edit saves itself.
-  Duration autosaveDelay = const Duration(milliseconds: 1500);
+  Duration get autosaveDelay => session.autosaveDelay;
+  set autosaveDelay(Duration v) => session.autosaveDelay = v;
 
-  final Map<String, Timer> _autosaveTimers = {};
-  final Map<String, Future<bool>> _flushing = {};
+  Map<String, Timer> get _autosaveTimers => session.autosaveTimers;
+  Map<String, Future<bool>> get _flushing => session.flushing;
 
   /// Whether the open edit of item [uid] (note, task or event) has unsaved
   /// changes.
@@ -5845,49 +5847,16 @@ class AppState extends ChangeNotifier {
   /// next save does not send back a stale copy over a remote change. The note
   /// title is a live field on both layouts (only its body is explicit-Save on
   /// wide), so this runs always, like [_rebaseTaskDrafts].
-  void _rebaseDrafts() {
-    for (final d in _drafts.values) {
-      final n = tree.find(d.uid)?.note;
-      if (n == null || d.dirty) continue;
-      final p = PlanItem.fromNote(n);
-      // Ignore trailing whitespace: the store may normalise it.
-      if (n.summary.trim() == d.originalTitle.trim() &&
-          p.text.trimRight() == d.originalBody.trimRight()) {
-        continue;
-      }
-      d.rebase(title: n.summary, body: p.text);
-    }
-  }
+  void _rebaseDrafts() => session.rebaseDrafts();
 
   /// Like [_rebaseDrafts] for tasks: a buffer with nothing typed takes the
   /// text a sync brought, a buffer with typed text is left alone. The task
   /// text buffer exists on both layouts, so this runs always.
-  void _rebaseTaskDrafts() {
-    for (final d in _taskDrafts.values) {
-      final t = _taskById(d.uid);
-      if (t == null || d.dirty) continue;
-      if (t.summary.trim() == d.originalTitle.trim() &&
-          t.description.trimRight() == d.originalBody.trimRight()) {
-        continue;
-      }
-      d.rebase(title: t.summary, body: t.description);
-    }
-  }
+  void _rebaseTaskDrafts() => session.rebaseTaskDrafts();
 
   /// Like [_rebaseDrafts] for events: a buffer with nothing typed takes the
   /// text a sync brought, a buffer with typed text is left alone.
-  void _rebaseEventDrafts() {
-    for (final d in _eventDrafts.values) {
-      final e = _eventById(d.uid);
-      if (e == null || d.dirty) continue;
-      if (e.summary.trim() == d.originalTitle.trim() &&
-          e.location.trim() == d.originalLocation.trim() &&
-          e.description.trimRight() == d.originalBody.trimRight()) {
-        continue;
-      }
-      d.rebase(title: e.summary, location: e.location, body: e.description);
-    }
-  }
+  void _rebaseEventDrafts() => session.rebaseEventDrafts();
 
   /// Whether [uid] is a task or event whose text is edited in place: it has
   /// no edit mode to leave, only a buffer whose text commits itself.

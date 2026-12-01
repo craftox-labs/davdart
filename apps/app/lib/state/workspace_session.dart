@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/note_source.dart';
 import 'app_state.dart';
+import 'event_draft.dart';
+import 'note_draft.dart';
+import 'task_draft.dart';
 
 /// The state of one open Space (one collection): its note source, its
 /// notes, tasks and events with their derived indexes, and (in later
@@ -251,10 +256,66 @@ class WorkspaceSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- Drafts, autosave and board undo -------------------------------------
+
+  /// Unsaved edit buffers by uid (notes, tasks, events).
+  final Map<String, NoteDraft> drafts = {};
+  final Map<String, TaskDraft> taskDrafts = {};
+  final Map<String, EventDraft> eventDrafts = {};
+
+  /// Autosave timers and in-flight flushes by uid.
+  Duration autosaveDelay = const Duration(milliseconds: 1500);
+  final Map<String, Timer> autosaveTimers = {};
+  final Map<String, Future<bool>> flushing = {};
+
+  /// The last board action's Undo; it belongs to the Space it was posted in.
+  BoardUndo? pendingUndo;
+
+  void rebaseDrafts() {
+    for (final d in drafts.values) {
+      final n = tree.find(d.uid)?.note;
+      if (n == null || d.dirty) continue;
+      final p = PlanItem.fromNote(n);
+      // Ignore trailing whitespace: the store may normalise it.
+      if (n.summary.trim() == d.originalTitle.trim() &&
+          p.text.trimRight() == d.originalBody.trimRight()) {
+        continue;
+      }
+      d.rebase(title: n.summary, body: p.text);
+    }
+  }
+
+  void rebaseTaskDrafts() {
+    for (final d in taskDrafts.values) {
+      final t = taskById(d.uid);
+      if (t == null || d.dirty) continue;
+      if (t.summary.trim() == d.originalTitle.trim() &&
+          t.description.trimRight() == d.originalBody.trimRight()) {
+        continue;
+      }
+      d.rebase(title: t.summary, body: t.description);
+    }
+  }
+
+  void rebaseEventDrafts() {
+    for (final d in eventDrafts.values) {
+      final e = eventById(d.uid);
+      if (e == null || d.dirty) continue;
+      if (e.summary.trim() == d.originalTitle.trim() &&
+          e.location.trim() == d.originalLocation.trim() &&
+          e.description.trimRight() == d.originalBody.trimRight()) {
+        continue;
+      }
+      d.rebase(title: e.summary, location: e.location, body: e.description);
+    }
+  }
+
   /// Resets this group's state for a newly opened Space: the part of
   /// `AppState._openCurrent`'s field-reset list that belongs to the
   /// session, in the same order.
   void resetForOpen(NoteSource src) {
+    // An Undo belongs to the Space it was posted in.
+    pendingUndo = null;
     source = src;
     notes = [];
     tasks = [];
