@@ -781,9 +781,6 @@ class AppState extends ChangeNotifier {
     );
     peekUid = null;
     searchController.text = '';
-    syncMessage = null;
-    syncing = false;
-    _syncAgain = false;
     _resetTabs();
     _restoreScopePending = true;
     await load();
@@ -2701,10 +2698,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void>? _projectsBusy;
+  Future<void>? get _projectsBusy => session.projectsBusy;
+  set _projectsBusy(Future<void>? v) => session.projectsBusy = v;
 
-  bool loading = false;
-  String? error;
+  bool get loading => session.loading;
+  set loading(bool v) => session.loading = v;
+  String? get error => session.error;
+  set error(String? v) => session.error = v;
 
   /// The note shown in the side peek panel: a single slot, never a tab.
   /// Board and List clicks replace it; [promote] moves it to the main area.
@@ -2836,7 +2836,10 @@ class AppState extends ChangeNotifier {
   bool get supportsTasks => (catalog?.currentInfo?.tasks ?? true) || _heldTasks;
   bool get supportsEvents =>
       (catalog?.currentInfo?.events ?? true) || _heldEvents;
-  bool _heldTasks = false, _heldEvents = false;
+  bool get _heldTasks => session.heldTasks;
+  set _heldTasks(bool v) => session.heldTasks = v;
+  bool get _heldEvents => session.heldEvents;
+  set _heldEvents(bool v) => session.heldEvents = v;
 
   /// Notes the items stored locally for a type the collection does not
   /// advertise, so the type stays usable.
@@ -2853,63 +2856,40 @@ class AppState extends ChangeNotifier {
   }
 
   /// Sync state for the sidebar: null when there is no server.
-  bool syncing = false;
-  String? syncMessage;
+  bool get syncing => session.syncing;
+  set syncing(bool v) => session.syncing = v;
+  String? get syncMessage => session.syncMessage;
+  set syncMessage(String? v) => session.syncMessage = v;
 
-  SpaceNoteSource? get _space {
-    final s = source;
-    return s is SpaceNoteSource ? s : null;
-  }
+  SpaceNoteSource? get _space => session.space;
 
   /// Older text saved by sync merges for [uid] (empty if none or read-only).
-  Future<List<Revision>> revisionsFor(String uid) async =>
-      await _space?.revisions(uid) ?? const [];
+  Future<List<Revision>> revisionsFor(String uid) => session.revisionsFor(uid);
 
-  bool get canConnect => _space != null;
-  bool get connected => _space?.connected ?? false;
-  String? get serverLabel => _space?.serverLabel;
+  bool get canConnect => session.canConnect;
+  bool get connected => session.connected;
+  String? get serverLabel => session.serverLabel;
 
   /// Collections [user] can see on the server, for the Connect dialog.
   Future<List<FoundCollection>> discoverCollections(
     String user,
     String password,
-  ) async => await _space?.discover(user.trim(), password) ?? const [];
+  ) => session.discoverCollections(user, password);
 
   Future<void> connect(
     String path,
     String user,
     String password, {
     bool replaceLocal = false,
-  }) async {
-    final s = _space;
-    if (s == null) return;
-    syncing = true;
-    syncMessage = 'Connecting…';
-    notifyListeners();
-    try {
-      await s.connect(
-        path.trim(),
-        user.trim(),
-        password,
-        replaceLocal: replaceLocal,
-      );
-    } catch (e) {
-      if (s != _space) return;
-      syncing = false;
-      syncMessage = 'Could not connect: $e';
-      notifyListeners();
-      return;
-    }
-    if (s != _space) return;
-    syncing = false;
-    await sync();
-  }
+  }) => session.connect(
+    path,
+    user,
+    password,
+    replaceLocal: replaceLocal,
+    thenSync: sync,
+  );
 
-  Future<void> disconnect() async {
-    await _space?.disconnect();
-    syncMessage = null;
-    notifyListeners();
-  }
+  Future<void> disconnect() => session.disconnect();
 
   /// Syncs with the server (if connected), then reloads.
   Future<void> sync() async {
@@ -3002,7 +2982,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  bool _syncAgain = false;
+  bool get _syncAgain => session.syncAgain;
+  set _syncAgain(bool v) => session.syncAgain = v;
 
   Future<void> _save(Note n) => _edit((src) => src.save(n));
 

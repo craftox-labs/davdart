@@ -173,6 +173,84 @@ class WorkspaceSession extends ChangeNotifier {
   /// The in-flight Personal-container create (the create guard).
   Future<void>? personalBusy;
 
+  // ---- Load state, component holds and sync --------------------------------
+
+  /// Transient load/save state of the Space.
+  bool loading = false;
+  String? error;
+  Future<void>? projectsBusy;
+
+  /// A type the collection does not advertise but already holds items of.
+  bool heldTasks = false, heldEvents = false;
+
+  /// Sync state for the sidebar: null when there is no server.
+  bool syncing = false;
+  String? syncMessage;
+
+  /// An edit landed mid-sync: run once more after it.
+  bool syncAgain = false;
+
+  /// The source as a [SpaceNoteSource], the only kind that syncs and
+  /// connects; null for the empty and dev sources.
+  SpaceNoteSource? get space {
+    final s = source;
+    return s is SpaceNoteSource ? s : null;
+  }
+
+  /// Older text saved by sync merges for [uid] (empty if none or read-only).
+  Future<List<Revision>> revisionsFor(String uid) async =>
+      await space?.revisions(uid) ?? const [];
+
+  bool get canConnect => space != null;
+  bool get connected => space?.connected ?? false;
+  String? get serverLabel => space?.serverLabel;
+
+  /// Collections [user] can see on the server, for the Connect dialog.
+  Future<List<FoundCollection>> discoverCollections(
+    String user,
+    String password,
+  ) async => await space?.discover(user.trim(), password) ?? const [];
+
+  /// Connects the Space to a server collection, then runs [thenSync] (the
+  /// owner's sync, which also reloads). Bails when another Space was opened
+  /// meanwhile.
+  Future<void> connect(
+    String path,
+    String user,
+    String password, {
+    bool replaceLocal = false,
+    required Future<void> Function() thenSync,
+  }) async {
+    final s = space;
+    if (s == null) return;
+    syncing = true;
+    syncMessage = 'Connecting…';
+    notifyListeners();
+    try {
+      await s.connect(
+        path.trim(),
+        user.trim(),
+        password,
+        replaceLocal: replaceLocal,
+      );
+    } catch (e) {
+      if (s != space) return;
+      syncing = false;
+      syncMessage = 'Could not connect: $e';
+      notifyListeners();
+      return;
+    }
+    if (s != space) return;
+    syncing = false;
+    await thenSync();
+  }
+
+  Future<void> disconnect() async {
+    await space?.disconnect();
+    syncMessage = null;
+    notifyListeners();
+  }
+
   /// Resets this group's state for a newly opened Space: the part of
   /// `AppState._openCurrent`'s field-reset list that belongs to the
   /// session, in the same order.
@@ -199,5 +277,8 @@ class WorkspaceSession extends ChangeNotifier {
     scopeUid = null;
     homeDay = null;
     calendarSectionCollapsed = const {};
+    syncMessage = null;
+    syncing = false;
+    syncAgain = false;
   }
 }
