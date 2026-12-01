@@ -259,6 +259,70 @@ class WorkspaceSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Loads the Space: first connect, held types, notes, tasks, events and
+  /// the saved-views migration, through the owner's hooks for what touches
+  /// the shell. [onLoaded] runs last, inside the same error handling, and
+  /// is where the owner restores its tabs, scope and prefs. Bails without
+  /// touching state when another Space was opened meanwhile. Returns true
+  /// when the load succeeded and the Space is connected, i.e. the owner
+  /// should sync.
+  Future<bool> load({
+    required bool Function() supportsNotes,
+    required Future<void> Function(NoteSource) checkHeld,
+    required void Function() beforeNotes,
+    required void Function(List<Note>) setNotes,
+    required Future<void> Function(NoteSource) loadTasks,
+    required Future<void> Function(NoteSource) loadEvents,
+    required Future<void> Function(EditableNoteSource) migrateViews,
+    required void Function() onLoaded,
+  }) async {
+    final src = source;
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      if (src is SpaceNoteSource && src.needsFirstConnect) {
+        try {
+          await src.connectAccount();
+        } catch (e) {
+          if (src != source) return false;
+          syncMessage = 'Could not reach the server: $e';
+        }
+      }
+      await checkHeld(src);
+      if (src != source) return false;
+      beforeNotes();
+      var loaded = supportsNotes() ? await src.load() : <Note>[];
+      if (src != source) return false; // another Space was opened meanwhile
+      setNotes(loaded);
+      await loadTasks(src);
+      if (src != source) return false;
+      await loadEvents(src);
+      if (src != source) return false;
+      if (src is EditableNoteSource && supportsNotes()) {
+        try {
+          await migrateViews(src);
+          if (src != source) return false;
+          loaded = await src.load();
+          if (src != source) return false;
+          setNotes(loaded);
+        } catch (_) {
+          // The old views stay in prefs; the next load tries again.
+        }
+      }
+      if (tag != null && !notes.any((n) => n.categories.contains(tag))) {
+        tag = null;
+      }
+      onLoaded();
+    } catch (e) {
+      if (src != source) return false;
+      error = '$e';
+    }
+    loading = false;
+    notifyListeners();
+    return error == null && connected;
+  }
+
   /// One sync pass: syncs notes, tasks and events (each isolated from the
   /// others), reloads them through the owner's `on*` hooks (its shell half
   /// of a load, then draft rebase) and sets the messages. Returns true when

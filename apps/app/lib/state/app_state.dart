@@ -2741,86 +2741,58 @@ class AppState extends ChangeNotifier {
   Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
-    final src = source;
-    loading = true;
-    error = null;
-    notifyListeners();
-    try {
-      if (src is SpaceNoteSource && src.needsFirstConnect) {
-        try {
-          await src.connectAccount();
-        } catch (e) {
-          if (src != source) return;
-          syncMessage = 'Could not reach the server: $e';
-        }
-      }
-      await _checkHeld(src);
-      if (src != source) return;
+    final shouldSync = await session.load(
+      supportsNotes: () => supportsNotes,
+      checkHeld: _checkHeld,
       // A section the collection cannot hold is never loaded or synced.
-      section = _supportedSection(section);
-      var loaded = supportsNotes ? await src.load() : <Note>[];
-      if (src != source) return; // another Space was opened meanwhile
-      _setNotes(loaded);
-      await _loadTasks(src);
-      if (src != source) return;
-      await _loadEvents(src);
-      if (src != source) return;
-      if (src is EditableNoteSource && supportsNotes) {
-        try {
-          await _migrateViews(src);
-          if (src != source) return;
-          loaded = await src.load();
-          if (src != source) return;
-          _setNotes(loaded);
-        } catch (_) {
-          // The old views stay in prefs; the next load tries again.
-        }
+      beforeNotes: () => section = _supportedSection(section),
+      setNotes: _setNotes,
+      loadTasks: _loadTasks,
+      loadEvents: _loadEvents,
+      migrateViews: _migrateViews,
+      onLoaded: _onLoaded,
+    );
+    if (shouldSync) sync();
+  }
+
+  /// The shell half of a load: restores collapse, tag sections, tabs and
+  /// scope from prefs.
+  void _onLoaded() {
+    _restoreCollapsed();
+    _tagsOpen = prefs?.read(_tagsOpenKey) == 'true';
+    _taskTagsOpen = prefs?.read(_taskTagsOpenKey) == 'true';
+    _eventTagsOpen = prefs?.read(_eventTagsOpenKey) == 'true';
+    _restoreTabs();
+    if (_restoreScopePending) {
+      _restoreScopePending = false;
+      _restoreScope();
+      // The active tab owns the scope: a project page reads its project,
+      // Home has none. A stale project scope is dropped, while a loose
+      // folder scope (the panels' own) stays saved.
+      final activeProject = mainProjectUid;
+      final savedScope = scopeUid;
+      final staleProject =
+          activeProject == null &&
+          savedScope != null &&
+          projectIndex.projectOf(savedScope) != null;
+      if (activeProject != null && savedScope != activeProject) {
+        scopeUid = activeProject;
+        _persistScope();
+      } else if (staleProject) {
+        scopeUid = null;
+        _persistScope();
       }
-      if (tag != null && !notes.any((n) => n.categories.contains(tag))) {
-        tag = null;
-      }
-      _restoreCollapsed();
-      _tagsOpen = prefs?.read(_tagsOpenKey) == 'true';
-      _taskTagsOpen = prefs?.read(_taskTagsOpenKey) == 'true';
-      _eventTagsOpen = prefs?.read(_eventTagsOpenKey) == 'true';
-      _restoreTabs();
-      if (_restoreScopePending) {
-        _restoreScopePending = false;
-        _restoreScope();
-        // The active tab owns the scope: a project page reads its project,
-        // Home has none. A stale project scope is dropped, while a loose
-        // folder scope (the panels' own) stays saved.
-        final activeProject = mainProjectUid;
-        final savedScope = scopeUid;
-        final staleProject =
-            activeProject == null &&
-            savedScope != null &&
-            projectIndex.projectOf(savedScope) != null;
-        if (activeProject != null && savedScope != activeProject) {
-          scopeUid = activeProject;
-          _persistScope();
-        } else if (staleProject) {
-          scopeUid = null;
-          _persistScope();
-        }
-        // A restored view tab shows its view, not just its name in the strip.
-        final at = activeTab;
-        final saved = at != null && at.kind == TabKind.view
-            ? _viewByUid(at.id)
-            : null;
-        if (saved != null) applyView(saved);
-        // Home's own scope for this session: the loose folder scope coming
-        // back with it, never a restored project page's project.
-        _pageScope[null] = activeTab == null ? scopeUid : null;
-        if (at != null) _pageScope[at] = scopeUid;
-      }
-    } catch (e) {
-      if (src != source) return;
-      error = '$e';
+      // A restored view tab shows its view, not just its name in the strip.
+      final at = activeTab;
+      final saved = at != null && at.kind == TabKind.view
+          ? _viewByUid(at.id)
+          : null;
+      if (saved != null) applyView(saved);
+      // Home's own scope for this session: the loose folder scope coming
+      // back with it, never a restored project page's project.
+      _pageScope[null] = activeTab == null ? scopeUid : null;
+      if (at != null) _pageScope[at] = scopeUid;
     }
-    loading = false;
-    notifyListeners();
-    if (error == null && connected) sync();
   }
 
   /// Note actions (and saved views, which are notes) are off in a Space
