@@ -605,6 +605,21 @@ void main() {
       );
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('a loose item in two cards keeps distinct nav rows', (t) async {
+      final s = await _app(
+        t,
+        tasks: [mkTask('at', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:tm')],
+      );
+      final rows = [
+        for (final e in s.nav.rowsOf(KeyNav.homeList))
+          if (e.uid == 'at') e,
+      ];
+      expect(rows.length, greaterThan(1));
+      expect(rows.map((r) => r.id).toSet().length, rows.length);
+      s.nav.setCursor(KeyNav.homeList, rows.first.id);
+      expect(s.nav.cursorId(KeyNav.homeList), rows.first.id);
+    });
   });
 
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
