@@ -2894,93 +2894,25 @@ class AppState extends ChangeNotifier {
 
   /// Syncs with the server (if connected), then reloads.
   Future<void> sync() async {
-    final s = _space;
-    if (s == null || !s.connected) return;
-    if (syncing) {
-      _syncAgain = true; // an edit landed mid-sync: run once more after it
-      return;
-    }
-    syncing = true;
-    syncMessage = 'Syncing…';
-    notifyListeners();
-    var message = syncMessage;
-    // Notes, tasks and events sync in the same pass, each isolated from the
-    // others: a failing task or event sync leaves the notes (and their
-    // message) alone and the other way round.
-    try {
-      final r = supportsNotes ? await s.sync() : null;
-      if (s != _space) return;
-      message = !supportsNotes
-          ? 'Synced ${_clock()}'
-          : r == null
-          ? null
-          : r.errors.isNotEmpty
-          ? 'Sync problem: ${r.errors.first}'
-          : r.conflicts.isNotEmpty
-          ? 'Synced; ${r.conflicts.length} overlapping edit(s) resolved, older text kept in history'
-          : 'Synced ${_clock()}';
-      final loaded = supportsNotes ? await s.load() : <Note>[];
-      if (s != _space) return;
-      _setNotes(loaded);
-      _rebaseDrafts();
-    } catch (e) {
-      if (s != _space) return;
-      message = 'Sync failed: $e';
-    }
-    String? taskProblem;
-    try {
-      final tr = supportsTasks ? await s.syncTasks() : null;
-      if (s != _space) return;
-      if (tr != null && tr.errors.isNotEmpty) {
-        taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
-      }
-    } catch (e) {
-      if (s != _space) return;
-      taskProblem = 'Tasks: sync failed: $e';
-    }
-    try {
-      final loaded = supportsTasks ? await s.loadTasks() : <Task>[];
-      if (s != _space) return;
-      _setTasks(loaded);
-      _rebaseTaskDrafts();
-    } catch (e) {
-      if (s != _space) return;
-      taskProblem ??= 'Tasks could not be read: $e';
-    }
-    if (s != _space) return;
-    String? eventProblem;
-    try {
-      final er = supportsEvents ? await s.syncEvents() : null;
-      if (s != _space) return;
-      if (er != null && er.errors.isNotEmpty) {
-        eventProblem = 'Calendar: sync problem: ${er.errors.first}';
-      }
-    } catch (e) {
-      if (s != _space) return;
-      eventProblem = 'Calendar: sync failed: $e';
-    }
-    try {
-      final loaded = supportsEvents ? await s.loadEvents() : <Event>[];
-      if (s != _space) return;
-      _setEvents(loaded);
-      _rebaseEventDrafts();
-    } catch (e) {
-      if (s != _space) return;
-      eventProblem ??= 'Calendar could not be read: $e';
-    }
-    if (s != _space) return;
-    taskError = taskProblem;
-    eventError = eventProblem;
-    for (final p in [?taskProblem, ?eventProblem]) {
-      message = message == null ? p : '$message. $p';
-    }
-    syncMessage = message;
-    syncing = false;
-    notifyListeners();
-    if (_syncAgain) {
-      _syncAgain = false;
-      await sync();
-    }
+    final again = await session.syncPass(
+      supportsNotes: () => supportsNotes,
+      supportsTasks: () => supportsTasks,
+      supportsEvents: () => supportsEvents,
+      onNotes: (loaded) {
+        _setNotes(loaded);
+        _rebaseDrafts();
+      },
+      onTasks: (loaded) {
+        _setTasks(loaded);
+        _rebaseTaskDrafts();
+      },
+      onEvents: (loaded) {
+        _setEvents(loaded);
+        _rebaseEventDrafts();
+      },
+      clock: _clock,
+    );
+    if (again) await sync();
   }
 
   bool get _syncAgain => session.syncAgain;

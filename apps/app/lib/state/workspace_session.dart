@@ -259,6 +259,107 @@ class WorkspaceSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// One sync pass: syncs notes, tasks and events (each isolated from the
+  /// others), reloads them through the owner's `on*` hooks (its shell half
+  /// of a load, then draft rebase) and sets the messages. Returns true when
+  /// an edit landed mid-sync and the owner should run another pass. Bails
+  /// without touching state when another Space was opened meanwhile.
+  Future<bool> syncPass({
+    required bool Function() supportsNotes,
+    required bool Function() supportsTasks,
+    required bool Function() supportsEvents,
+    required void Function(List<Note>) onNotes,
+    required void Function(List<Task>) onTasks,
+    required void Function(List<Event>) onEvents,
+    required String Function() clock,
+  }) async {
+    final s = space;
+    if (s == null || !s.connected) return false;
+    if (syncing) {
+      syncAgain = true; // an edit landed mid-sync: run once more after it
+      return false;
+    }
+    syncing = true;
+    syncMessage = 'Syncing…';
+    notifyListeners();
+    var message = syncMessage;
+    // Notes, tasks and events sync in the same pass, each isolated from the
+    // others: a failing task or event sync leaves the notes (and their
+    // message) alone and the other way round.
+    try {
+      final r = supportsNotes() ? await s.sync() : null;
+      if (s != space) return false;
+      message = !supportsNotes()
+          ? 'Synced ${clock()}'
+          : r == null
+          ? null
+          : r.errors.isNotEmpty
+          ? 'Sync problem: ${r.errors.first}'
+          : r.conflicts.isNotEmpty
+          ? 'Synced; ${r.conflicts.length} overlapping edit(s) resolved, older text kept in history'
+          : 'Synced ${clock()}';
+      final loaded = supportsNotes() ? await s.load() : <Note>[];
+      if (s != space) return false;
+      onNotes(loaded);
+    } catch (e) {
+      if (s != space) return false;
+      message = 'Sync failed: $e';
+    }
+    String? taskProblem;
+    try {
+      final tr = supportsTasks() ? await s.syncTasks() : null;
+      if (s != space) return false;
+      if (tr != null && tr.errors.isNotEmpty) {
+        taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
+      }
+    } catch (e) {
+      if (s != space) return false;
+      taskProblem = 'Tasks: sync failed: $e';
+    }
+    try {
+      final loaded = supportsTasks() ? await s.loadTasks() : <Task>[];
+      if (s != space) return false;
+      onTasks(loaded);
+    } catch (e) {
+      if (s != space) return false;
+      taskProblem ??= 'Tasks could not be read: $e';
+    }
+    if (s != space) return false;
+    String? eventProblem;
+    try {
+      final er = supportsEvents() ? await s.syncEvents() : null;
+      if (s != space) return false;
+      if (er != null && er.errors.isNotEmpty) {
+        eventProblem = 'Calendar: sync problem: ${er.errors.first}';
+      }
+    } catch (e) {
+      if (s != space) return false;
+      eventProblem = 'Calendar: sync failed: $e';
+    }
+    try {
+      final loaded = supportsEvents() ? await s.loadEvents() : <Event>[];
+      if (s != space) return false;
+      onEvents(loaded);
+    } catch (e) {
+      if (s != space) return false;
+      eventProblem ??= 'Calendar could not be read: $e';
+    }
+    if (s != space) return false;
+    taskError = taskProblem;
+    eventError = eventProblem;
+    for (final p in [?taskProblem, ?eventProblem]) {
+      message = message == null ? p : '$message. $p';
+    }
+    syncMessage = message;
+    syncing = false;
+    notifyListeners();
+    if (syncAgain) {
+      syncAgain = false;
+      return true;
+    }
+    return false;
+  }
+
   // ---- Saving: write, reload, apply ---------------------------------------
 
   /// Runs [change] on the source, reloads the notes and hands them to
