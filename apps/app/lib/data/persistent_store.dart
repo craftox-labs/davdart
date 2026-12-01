@@ -93,6 +93,21 @@ class PersistentNoteStore implements NoteStore {
     body: m['body'] as String,
   );
 
+  /// Keeps at most [kRevisionCap] revisions per item, dropping the oldest (the
+  /// merge engine stores the loser of a conflict in history).
+  void _trimRevisions(String uid) {
+    final at = <int>[];
+    for (var i = 0; i < _revisions.length; i++) {
+      if (_revisions[i].uid == uid) at.add(i);
+    }
+    final excess = at.length - kRevisionCap;
+    if (excess <= 0) return;
+    final drop = at.sublist(0, excess).toSet();
+    for (var i = _revisions.length - 1; i >= 0; i--) {
+      if (drop.contains(i)) _revisions.removeAt(i);
+    }
+  }
+
   /// The whole store as a JSON-ready map, in the same shape the previous
   /// single-JSON store used, so legacy data loads unchanged.
   Map<String, Object?> toJson() => {
@@ -271,6 +286,7 @@ class PersistentNoteStore implements NoteStore {
   Future<void> addRevision(Revision r) async {
     await _ensureLoaded();
     _revisions.add(r);
+    _trimRevisions(r.uid);
     await _writeMeta();
   }
 
