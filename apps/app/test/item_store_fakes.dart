@@ -77,6 +77,22 @@ class ParkingItemStore implements ItemStore {
   }
 }
 
+/// An [ItemStore] whose key listing fails, as a broken backend would.
+class BrokenItemStore implements ItemStore {
+  @override
+  Future<String?> read(String key) async => null;
+
+  @override
+  Future<void> write(String key, String value) async {}
+
+  @override
+  Future<void> remove(String key) async {}
+
+  @override
+  Future<Iterable<String>> keys() async =>
+      throw StateError('the item store is unreachable');
+}
+
 /// An [ItemStore] that refuses to store what it is given: a write succeeds but
 /// reads the value back changed, so write-back verification has to notice.
 class MangledItemStore implements ItemStore {

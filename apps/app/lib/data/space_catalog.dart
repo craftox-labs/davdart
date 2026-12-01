@@ -597,7 +597,9 @@ class SpaceCatalog {
         scoped.remove(k);
       }
     }
-    await _removeItemRecords(id, prefix);
+    // The in-memory removal comes first: the Space is gone from the lists and
+    // saved before the record store is asked to do anything, so it is never
+    // listed while already refusing writes.
     spaces.removeAt(at);
     if (current == id) {
       current = spaces.isEmpty
@@ -605,7 +607,20 @@ class SpaceCatalog {
           : spaces[at < spaces.length ? at : spaces.length - 1].id;
     }
     _save();
+    await _removeItemRecordsBestEffort(id, prefix);
     return true;
+  }
+
+  /// Removes the per-item records of a Space that is already gone from the
+  /// lists. Best effort: the Space is deleted even when the record store
+  /// cannot answer, so it can never be left half deleted (listed but ignoring
+  /// its writes, with its keys already removed).
+  Future<void> _removeItemRecordsBestEffort(String id, String prefix) async {
+    try {
+      await _removeItemRecords(id, prefix);
+    } catch (_) {
+      // The Space's own records are unreachable; they are garbage now.
+    }
   }
 
   /// Removes the per-item records (items and meta) of Space [id] from the
