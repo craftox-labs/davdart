@@ -132,8 +132,8 @@ from an earlier session, so a *fresh* store created during a fallback session
 are only visible to fallback sessions.
 
 **M1 — two tabs importing at once** (`2a160c7`). The loading tab claims
-`<prefix>/import` with one atomic write (`writeIfAbsent`: one readwrite
-transaction in IndexedDB, 4 extra minutes could not be added). A tab that
+`<prefix>/import` with one atomic write (`writeIfAbsent`: the check and the
+write in one IndexedDB transaction). A tab that
 loses the claim waits for the winner's meta record and then loads its records,
 so it never writes a stale snapshot, never rewrites the meta and never runs
 the stale-record cleanup. A claim whose timestamp is over 60 s old is treated
