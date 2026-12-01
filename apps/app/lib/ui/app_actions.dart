@@ -245,7 +245,7 @@ List<AppAction> buildActions(AppState state) {
     go('go.spaces', 'Go to Workspaces', Section.spaces, const ['switch'], 'w'),
     go('go.notes', 'Go to Notes', Section.notes, const ['files', 'tree'], 'n'),
     go('go.tasks', 'Go to Tasks', Section.tasks, const ['todo', 'list'], 't'),
-    go('go.events', 'Go to Calendar', Section.events, const [
+    go('go.events', 'Go to Events', Section.events, const [
       'agenda',
       'calendar',
       'events',

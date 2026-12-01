@@ -3013,11 +3013,11 @@ class AppState extends ChangeNotifier {
       final er = supportsEvents ? await s.syncEvents() : null;
       if (s != _space) return;
       if (er != null && er.errors.isNotEmpty) {
-        eventProblem = 'Calendar: sync problem: ${er.errors.first}';
+        eventProblem = 'Events: sync problem: ${er.errors.first}';
       }
     } catch (e) {
       if (s != _space) return;
-      eventProblem = 'Calendar: sync failed: $e';
+      eventProblem = 'Events: sync failed: $e';
     }
     try {
       final loaded = supportsEvents ? await s.loadEvents() : <Event>[];
@@ -3026,7 +3026,7 @@ class AppState extends ChangeNotifier {
       _rebaseEventDrafts();
     } catch (e) {
       if (s != _space) return;
-      eventProblem ??= 'Calendar could not be read: $e';
+      eventProblem ??= 'Events could not be read: $e';
     }
     if (s != _space) return;
     taskError = taskProblem;
@@ -4685,7 +4685,7 @@ class AppState extends ChangeNotifier {
       events = [];
       _eventsLoaded = false;
       _dropCaches();
-      eventError = 'Calendar could not be read: $e';
+      eventError = 'Events could not be read: $e';
     }
   }
 
