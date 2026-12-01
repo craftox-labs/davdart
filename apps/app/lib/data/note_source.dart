@@ -106,17 +106,16 @@ class FoundCollection {
 class SpaceNoteSource implements EditableNoteSource {
   SpaceNoteSource(
     this.space, {
+    Source? source,
+    this.account,
     this.seed,
     this.flags,
     Uri? davBase,
     this.httpClient,
-    this.account,
-    this.pendingPath,
-    this.holdsNotes = true,
-    this.holdsTasks = true,
     TaskStore? taskStore,
     EventStore? eventStore,
-  }) : davBase = davBase ?? Uri.base.resolve('/dav/'),
+  }) : source = source ?? Source(account: account?.user),
+       davBase = davBase ?? Uri.base.resolve('/dav/'),
        taskStore = taskStore ?? MemoryTaskStore(),
        eventStore = eventStore ?? MemoryEventStore() {
     final saved = flags?.read(loginKey);
@@ -128,7 +127,9 @@ class SpaceNoteSource implements EditableNoteSource {
         final pw = j['account'] == true
             ? account!.password
             : j['password'] as String;
-        final user = j['account'] == true ? account!.user : j['user'] as String;
+        final user = j['account'] == true
+            ? this.source.account!
+            : j['user'] as String;
         _login = (j['path'] as String, user);
         final client = _clientFor(j['path'] as String, user, pw);
         space.connectExisting(client);
@@ -141,6 +142,15 @@ class SpaceNoteSource implements EditableNoteSource {
   }
 
   final Space space;
+
+  /// The Space's source: its account, collection, component set and kind in
+  /// one descriptor, shared with the CLI and MCP server.
+  final Source source;
+
+  /// The signed-in account's credential (user and password) this Space
+  /// borrows, or null for a local Space. The user name is also
+  /// [source.account]; the password lives here once per device.
+  final Account? account;
 
   /// The Space's tasks (VTODO in the same collection as its notes).
   final TaskStore taskStore;
@@ -260,15 +270,8 @@ class SpaceNoteSource implements EditableNoteSource {
     await _clearEventToken();
   }
 
-  /// Set for a Space that belongs to the signed-in account.
-  final Account? account;
-
-  /// The collection an account Space syncs with, before its first connect.
-  final String? pendingPath;
-
-  /// Which components the collection takes; the login check asks for one it
-  /// holds (a VJOURNAL REPORT can fail on a VEVENT,VTODO collection).
-  final bool holdsNotes, holdsTasks;
+  /// The read-only seed whose notes are copied in once, when the Space
+  /// starts empty and [flags] has not remembered the seeding.
   final NoteSource? seed;
   final KeyValueStorage? flags;
 
@@ -288,10 +291,14 @@ class SpaceNoteSource implements EditableNoteSource {
 
   /// An account Space that has not synced yet and must attach first.
   bool get needsFirstConnect =>
-      _login == null && account != null && pendingPath != null;
+      _login == null && source.account != null && source.collection != null;
 
-  Future<void> connectAccount() =>
-      connect(pendingPath!, account!.user, account!.password, viaAccount: true);
+  Future<void> connectAccount() => connect(
+    source.collection!,
+    source.account!,
+    account!.password,
+    viaAccount: true,
+  );
 
   /// The server collection path and user, when connected.
   String? get serverLabel =>
@@ -339,9 +346,9 @@ class SpaceNoteSource implements EditableNoteSource {
     bool viaAccount = false,
   }) async {
     final client = _clientFor(path, user, password);
-    if (holdsNotes) {
+    if (source.components.notes) {
       await client.listNotes();
-    } else if (holdsTasks) {
+    } else if (source.components.tasks) {
       await client.listTasks();
     } else {
       await client.listEvents();
