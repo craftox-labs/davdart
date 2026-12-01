@@ -85,7 +85,14 @@ class PersistentRecords {
   String get _itemPrefix => '$_prefix/item/';
   String _itemKey(String uid) => '$_itemPrefix$uid';
 
-  Future<void> ensureLoaded() async {
+  /// The load (and any migration that follows it) as one future: every
+  /// caller awaits the same one, so a slow first load cannot refill the
+  /// in-memory copy from its stale snapshot after another caller has edited.
+  Future<void>? _ready;
+
+  Future<void> ensureLoaded() => _ready ??= _loadAndMigrate();
+
+  Future<void> _loadAndMigrate() async {
     if (!_loaded) {
       await _load();
       _loaded = true;

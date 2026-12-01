@@ -99,4 +99,37 @@ void main() {
     expect(await again.get('n1'), isNull);
     expect(await again.getSyncToken(), 'tok');
   });
+
+  test('a slow first load cannot overwrite a faster one\'s edit', () async {
+    // Records only: no legacy blob, so the load is the first thing to happen.
+    final storage = MemoryStorage();
+    final inner = MemoryItemStore();
+    await PersistentNoteStore(
+      storage,
+      items: inner,
+    ).put('n1', _note('n1', 'A'));
+
+    final items = ParkingItemStore(inner);
+    final store = PersistentNoteStore(storage, items: items);
+
+    // Hold the first load after it has read the meta and the key list.
+    items.hold('read', _item('n1'), 1);
+    final first = store.all();
+    await items.arrived('read', _item('n1'), 1);
+
+    // A second startup call enters the load too, and finishes first.
+    final second = store.getSyncToken();
+    await pumpEventQueue();
+    final edit = store.put('n2', _note('n2', 'B'));
+    await pumpEventQueue();
+
+    items.releaseAll();
+    await first;
+    await second;
+    await edit;
+
+    expect(_uids(await store.all())..sort(), ['n1', 'n2']);
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(_uids(await again.all())..sort(), ['n1', 'n2']);
+  });
 }
