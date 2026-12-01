@@ -383,7 +383,7 @@ class HomePage extends StatelessWidget {
       return day == assignedToday ? 'Today' : dayLabel(day);
     }
 
-    final assigned =
+    final taskRows =
         <({String id, String uid, IconData icon, String title, String note})>[
           for (final k in state.assignedToMeTasks)
             (
@@ -397,6 +397,9 @@ class HomePage extends StatelessWidget {
                 final day => when(day),
               },
             ),
+        ];
+    final eventRows =
+        <({String id, String uid, IconData icon, String title, String note})>[
           for (final o in state.assignedToMeEvents)
             (
               id: 'home-assigned-event-${o.event.uid}',
@@ -405,6 +408,9 @@ class HomePage extends StatelessWidget {
               title: o.summary,
               note: when(wallDay(o.start)),
             ),
+        ];
+    final noteRows =
+        <({String id, String uid, IconData icon, String title, String note})>[
           for (final n in state.assignedToMeNotes)
             (
               id: 'home-assigned-note-${n.uid}',
@@ -415,11 +421,38 @@ class HomePage extends StatelessWidget {
             ),
         ];
 
+    // Up to two of each kind first (round-robin), then fill the remaining
+    // rows from what is left, so one kind cannot starve the others.
+    final assigned =
+        <({String id, String uid, IconData icon, String title, String note})>[];
+    final byKind = [taskRows, eventRows, noteRows];
+    final taken = [0, 0, 0];
+    while (assigned.length < preview) {
+      var added = false;
+      for (var k = 0; k < byKind.length; k++) {
+        if (assigned.length >= preview) break;
+        final list = byKind[k];
+        if (taken[k] >= list.length || taken[k] >= 2) continue;
+        assigned.add(list[taken[k]++]);
+        added = true;
+      }
+      if (!added) break;
+    }
+    if (assigned.length < preview) {
+      for (var k = 0; k < byKind.length; k++) {
+        final list = byKind[k];
+        while (taken[k] < list.length && assigned.length < preview) {
+          assigned.add(list[taken[k]++]);
+        }
+      }
+    }
+
+    final assignedTotal = taskRows.length + eventRows.length + noteRows.length;
     final assignedCard = SectionCard(
       key: const Key('home-assigned'),
-      title: assigned.isEmpty
+      title: assignedTotal == 0
           ? 'Assigned to me'
-          : 'Assigned to me (${assigned.length})',
+          : 'Assigned to me ($assignedTotal)',
       children: [
         if (assigned.isEmpty)
           EmptyState(

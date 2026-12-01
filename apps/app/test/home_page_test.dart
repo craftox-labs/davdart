@@ -511,6 +511,33 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('mixed kinds share the five rows', (t) async {
+      final s = await _app(
+        t,
+        tasks: [
+          for (var i = 0; i < 8; i++)
+            mkTask('t$i', days: i)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+        events: [
+          for (var i = 0; i < 3; i++)
+            mkEvent('e$i', days: i)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+        notes: [
+          for (var i = 0; i < 3; i++)
+            _note('n$i', null, daysAgo: i)
+              ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      final uids = _uids(s, 'assigned');
+      expect(uids.length, 5);
+      expect(uids.intersection({'e0', 'e1', 'e2'}), isNotEmpty);
+      expect(uids.intersection({'n0', 'n1', 'n2'}), isNotEmpty);
+      expect(
+        uids.intersection({'t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7'}),
+        isNotEmpty,
+      );
+    });
   });
 
   testWidgets('wide: Inbox and Recent left, Tasks and Calendar right', (
