@@ -389,7 +389,7 @@ void main() {
         ['at', 'ae', 'an'],
       );
       expect(s.assignedToMeTasks.map((k) => k.uid), ['at']);
-      expect(s.assignedToMeEvents.map((o) => o.event.uid), ['ae']);
+      expect(s.assignedToMeEvents().map((o) => o.event.uid), ['ae']);
       expect(s.assignedToMeNotes.map((n) => n.uid), ['an']);
       // Unassigned items are Home's own lists' business, not this card's.
       expect(
@@ -408,7 +408,7 @@ void main() {
       expect(_uids(s, 'assigned'), isEmpty);
       expect(s.assignedToMeTasks, isEmpty);
       expect(s.assignedToMeNotes, isEmpty);
-      expect(s.assignedToMeEvents, isEmpty);
+      expect(s.assignedToMeEvents(), isEmpty);
     });
 
     testWidgets('five rows at most, the title carries the count', (t) async {
@@ -488,7 +488,24 @@ void main() {
       expect(_k('home-assigned-event-future'), findsOneWidget);
       expect(_k('home-assigned-event-past'), findsNothing);
       expect(_k('home-assigned-event-cancelled'), findsNothing);
-      expect(s.assignedToMeEvents.map((o) => o.event.uid), ['future']);
+      expect(s.assignedToMeEvents().map((o) => o.event.uid), ['future']);
+    });
+
+    testWidgets('the assigned events follow the clock Home passes in', (
+      t,
+    ) async {
+      final s = await _app(
+        t,
+        events: [
+          mkEvent('today', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(s.assignedToMeEvents().map((o) => o.event.uid), ['today']);
+      // A later clock starts the window on a later day, so today's one goes.
+      expect(
+        s.assignedToMeEvents(DateTime.now().add(const Duration(days: 2))),
+        isEmpty,
+      );
     });
 
     testWidgets('a recurring assigned event shows its next start, not the '
@@ -537,7 +554,7 @@ void main() {
           )..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
         ],
       );
-      final next = s.assignedToMeEvents.single;
+      final next = s.assignedToMeEvents().single;
       expect(next.isCancelled, isFalse);
       expect(next.start, today.add(const Duration(days: 7, hours: 9)));
       // The row shows next week, not the cancelled day.

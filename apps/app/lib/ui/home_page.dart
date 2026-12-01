@@ -400,7 +400,7 @@ class HomePage extends StatelessWidget {
         ];
     final eventRows =
         <({String id, String uid, IconData icon, String title, String note})>[
-          for (final o in state.assignedToMeEvents)
+          for (final o in state.assignedToMeEvents(clock))
             (
               id: 'home-assigned-event-${o.event.uid}',
               uid: o.event.uid,

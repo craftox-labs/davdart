@@ -3764,8 +3764,11 @@ class AppState extends ChangeNotifier {
   /// a recurring event and events whose next occurrence is already over are
   /// left out; a recurring event expands the same way Home's calendar card
   /// does, so a row shows its next start, not the start of its series.
-  List<EventOccurrence> get assignedToMeEvents {
-    final today = wallDay(wallNow(DateTime.now()));
+  ///
+  /// [now] is the clock Home passes in, so the day boundary matches the
+  /// labels rendered next to it.
+  List<EventOccurrence> assignedToMeEvents([DateTime? now]) {
+    final today = wallDay(wallNow(now ?? DateTime.now()));
     final out = <EventOccurrence>[];
     for (final e in events) {
       if (e.isCancelled || assigneeOfItem(e) != meName) continue;
