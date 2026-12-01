@@ -9,9 +9,11 @@ import 'event_draft.dart';
 import 'note_draft.dart';
 import 'task_draft.dart';
 
-/// The state of one open Space (one collection): its note source, its
-/// notes, tasks and events with their derived indexes, and (in later
-/// groups) scope, comments, inbox, sync and drafts.
+/// The state of one open Space (one collection): its note source; its
+/// notes, tasks and events with their derived indexes, comment notes and
+/// saved views; the scope, recents, list filters and collapse state; the
+/// comment drafts and inbox filing; its load, component-hold and sync
+/// state; and its unsaved edit drafts, autosave timers and board Undo.
 ///
 /// [AppState] owns one session and forwards its public surface to it, so
 /// the UI reads the same getters as before. Members here are public
