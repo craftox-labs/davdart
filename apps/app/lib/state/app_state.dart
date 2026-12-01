@@ -2617,6 +2617,7 @@ class AppState extends ChangeNotifier {
 
   // What the Space has loaded so far: a partial load must never make the
   // seen set forget items that are merely not here yet.
+  @visibleForTesting
   void debugMarkTasksUnloaded() => session.tasksLoaded = false;
 
   bool get _everythingLoaded => session.everythingLoaded;
