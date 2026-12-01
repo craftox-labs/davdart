@@ -128,7 +128,7 @@ class SpaceNoteSource implements EditableNoteSource {
             ? account!.password
             : j['password'] as String;
         final user = j['account'] == true
-            ? this.source.account!
+            ? this.source.account ?? account!.user
             : j['user'] as String;
         _login = (j['path'] as String, user);
         final client = _clientFor(j['path'] as String, user, pw);
