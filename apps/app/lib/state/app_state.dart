@@ -3759,17 +3759,36 @@ class AppState extends ChangeNotifier {
         ),
       );
 
-  /// Events assigned to [meName], soonest first (a recurring event by the
-  /// start of its series).
-  List<Event> get assignedToMeEvents =>
-      [
-        for (final e in events)
-          if (assigneeOfItem(e) == meName) e,
-      ]..sort((a, b) {
-        final x = a.dtstart?.wall, y = b.dtstart?.wall;
-        if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
-        return x.compareTo(y);
-      });
+  /// The next occurrence (today or later) of each event assigned to
+  /// [meName], soonest first. Cancelled events and events whose next
+  /// occurrence is already over are left out; a recurring event expands the
+  /// same way Home's calendar card does, so a row shows its next start, not
+  /// the start of its series.
+  List<EventOccurrence> get assignedToMeEvents {
+    final today = wallDay(wallNow(DateTime.now()));
+    final out = <EventOccurrence>[];
+    for (final e in events) {
+      if (e.isCancelled || assigneeOfItem(e) != meName) continue;
+      final next = _nextEventOccurrence(e, today);
+      if (next != null) out.add(next);
+    }
+    out.sort((a, b) => a.start.compareTo(b.start));
+    return out;
+  }
+
+  /// The first occurrence of [e] whose end is [today] or later, or null when
+  /// none is left. The window widens until one is found, so a sparse series
+  /// (a yearly event far out) is not missed while a frequent one is not
+  /// expanded farther than needed.
+  static EventOccurrence? _nextEventOccurrence(Event e, DateTime today) {
+    for (final days in const [7, 30, 366, 3660]) {
+      final o = e
+          .occurrences(today, today.add(Duration(days: days)))
+          .firstOrNull;
+      if (o != null) return o;
+    }
+    return null;
+  }
 
   /// Who [item] (a note, task or event) is assigned to, or null.
   String? assigneeOfItem(Object item) => assigneeOf(_extraLines(item));

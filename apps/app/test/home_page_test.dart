@@ -389,7 +389,7 @@ void main() {
         ['at', 'ae', 'an'],
       );
       expect(s.assignedToMeTasks.map((k) => k.uid), ['at']);
-      expect(s.assignedToMeEvents.map((e) => e.uid), ['ae']);
+      expect(s.assignedToMeEvents.map((o) => o.event.uid), ['ae']);
       expect(s.assignedToMeNotes.map((n) => n.uid), ['an']);
       // Unassigned items are Home's own lists' business, not this card's.
       expect(
@@ -470,6 +470,45 @@ void main() {
           matching: find.text(expected),
         ),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('assigned events drop cancelled and finished events', (
+      t,
+    ) async {
+      final s = await _app(
+        t,
+        events: [
+          mkEvent('past', days: -10)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkEvent('cancelled', days: 2, status: 'CANCELLED')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkEvent('future', days: 2)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_k('home-assigned-event-future'), findsOneWidget);
+      expect(_k('home-assigned-event-past'), findsNothing);
+      expect(_k('home-assigned-event-cancelled'), findsNothing);
+      expect(s.assignedToMeEvents.map((o) => o.event.uid), ['future']);
+    });
+
+    testWidgets('a recurring assigned event shows its next start, not the '
+        'series start', (t) async {
+      final seriesStart = DateTime.now().subtract(const Duration(days: 100));
+      final stale = dayLabel(wallDay(seriesStart));
+      await _app(
+        t,
+        events: [
+          mkEvent('rec', days: -100, rrule: 'FREQ=WEEKLY')
+            ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
+      );
+      expect(_k('home-assigned-event-rec'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _k('home-assigned-event-rec'),
+          matching: find.text(stale),
+        ),
+        findsNothing,
       );
     });
   });

@@ -397,16 +397,13 @@ class HomePage extends StatelessWidget {
                 final day => when(day),
               },
             ),
-          for (final e in state.assignedToMeEvents)
+          for (final o in state.assignedToMeEvents)
             (
-              id: 'home-assigned-event-${e.uid}',
-              uid: e.uid,
+              id: 'home-assigned-event-${o.event.uid}',
+              uid: o.event.uid,
               icon: FLucideIcons.calendar,
-              title: e.summary,
-              note: switch (e.startWall) {
-                null => '',
-                final at => when(wallDay(at)),
-              },
+              title: o.summary,
+              note: when(wallDay(o.start)),
             ),
           for (final n in state.assignedToMeNotes)
             (
