@@ -82,6 +82,12 @@ class PersistentRecords {
 
   bool _legacyFallback = false;
 
+  /// Whether the per-item store already holds a meta record. A store that has
+  /// records but no meta looks like an unmigrated one to the next load, which
+  /// would import any blob it finds over them, so the first write of a record
+  /// writes the marker too.
+  bool _metaPresent = false;
+
   /// The load runs once, and every caller waits for it, so a slow first load
   /// cannot refill the in-memory copy from its stale snapshot after another
   /// caller has edited, and no write can reach the legacy blob once the import
@@ -177,6 +183,7 @@ class PersistentRecords {
   Future<void> _loadAndMigrate() async {
     final meta = await _readMeta();
     if (meta != null) {
+      _metaPresent = true;
       // The meta record is the marker that the per-item store is live, so it
       // is the source of truth and the legacy blob is stale whatever it holds.
       // It is never imported over newer records, and it is left in place
@@ -288,6 +295,13 @@ class PersistentRecords {
     } else {
       await items.write(_itemKey(uid), jsonEncode(encoded));
     }
+    if (!_metaPresent) await _writeMarker();
+  }
+
+  /// Writes the meta record that marks the per-item store as live, once.
+  Future<void> _writeMarker() async {
+    await items.write(_metaKey, _metaJson());
+    _metaPresent = true;
   }
 
   /// Stores the sync token and revisions; while the legacy blob is still the
@@ -297,7 +311,7 @@ class PersistentRecords {
       _writeLegacy();
       return;
     }
-    await items.write(_metaKey, _metaJson());
+    await _writeMarker();
   }
 
   String _metaJson() {
@@ -352,6 +366,7 @@ class PersistentRecords {
     }
     final meta = _metaJson();
     await items.write(_metaKey, meta);
+    _metaPresent = true;
     // Write-back read: the content must come back unchanged, not merely
     // exist, before the legacy blob is dropped.
     if (await items.read(_metaKey) != meta) {

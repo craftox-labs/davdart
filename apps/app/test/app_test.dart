@@ -165,12 +165,13 @@ void main() {
         expect(b.notes, hasLength(4));
         expect(PlanItem.fromNote(b.tree.find('b')!.note).status, 'done');
         // A damaged legacy blob never hides the per-item records, which are
-        // the store's source of truth once it has a meta record.
+        // the store's source of truth once it has a meta record: it is not
+        // read at all, so it is not copied aside either.
         storage.write('davdart.space.v1', '{not json');
         final c = AppState(SpaceNoteSource(open(), seed: FakeSource(sample)));
         await c.load();
         expect(c.notes, hasLength(4));
-        expect(storage.read('davdart.space.v1.unreadable'), '{not json');
+        expect(storage.read('davdart.space.v1.unreadable'), isNull);
       },
     );
 

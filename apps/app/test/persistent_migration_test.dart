@@ -184,11 +184,13 @@ void main() {
   test('records from a partial import are dropped, not resurrected', () async {
     final storage = MemoryStorage();
     final items = MemoryItemStore();
-    // One record from an import that never finished: no meta record yet.
+    // One record from an import that a build without the meta marker left
+    // behind: records, no marker.
     await PersistentNoteStore(
       storage,
       items: items,
     ).put('zombie', _stored('zombie', 'Old copy'));
+    await items.remove('davdart.space.v1/meta');
     final legacy = MemoryNoteStore();
     await legacy.put('n1', _stored('n1', 'A'));
     storage.data['davdart.space.v1'] = jsonEncode(legacy.toJson());
@@ -266,6 +268,28 @@ void main() {
     },
   );
 
+  test('records always come with a meta marker', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    final store = PersistentNoteStore(storage, items: items);
+    await store.put('n1', _stored('n1', 'A'));
+    expect(
+      await items.read('davdart.space.v1/meta'),
+      isNotNull,
+      reason: 'without it a blob from anywhere looks like the source',
+    );
+
+    // A tab running an older bundle writes its whole blob back.
+    final old = MemoryNoteStore();
+    await old.put('n1', _stored('n1', 'Old'));
+    await old.put('n2', _stored('n2', 'Older'));
+    storage.data['davdart.space.v1'] = jsonEncode(old.toJson());
+
+    final again = PersistentNoteStore(storage, items: items);
+    expect((await again.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read('davdart.space.v1'), isNotNull);
+  });
+
   test('a damaged legacy blob does not hide the records', () async {
     final storage = MemoryStorage();
     final items = MemoryItemStore();
@@ -273,6 +297,9 @@ void main() {
       storage,
       items: items,
     ).put('n1', _stored('n1', 'Record'));
+    // Records written before the meta marker existed: the marker is added by
+    // the first write now, so the upgrade state is made by hand.
+    await items.remove('davdart.space.v1/meta');
     storage.data['davdart.space.v1'] = '{not json';
 
     final store = PersistentNoteStore(storage, items: items);
