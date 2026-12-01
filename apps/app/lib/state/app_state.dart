@@ -779,24 +779,11 @@ class AppState extends ChangeNotifier {
     session.resetForOpen(
       id == null ? const EmptyNoteSource() : c.sourceFor(id),
     );
-    selectedTaskUid = null;
-    taskFilter = TaskFilter.open;
-    taskTagFilter = null;
-    eventTagFilter = null;
     peekUid = null;
-    query = '';
     searchController.text = '';
-    tag = null;
     syncMessage = null;
     syncing = false;
     _syncAgain = false;
-    collapsed.clear();
-    _tagsOpen = false;
-    _taskTagsOpen = false;
-    _eventTagsOpen = false;
-    scopeUid = null;
-    homeDay = null;
-    calendarSectionCollapsed = const {};
     _resetTabs();
     _restoreScopePending = true;
     await load();
@@ -1699,7 +1686,8 @@ class AppState extends ChangeNotifier {
   static bool isFolder(Note n) => isFolderNote(n);
 
   /// The folder whose notes Board and List show; null means the whole Space.
-  String? scopeUid;
+  String? get scopeUid => session.scopeUid;
+  set scopeUid(String? v) => session.scopeUid = v;
   Note? get scope => scopeUid == null ? null : tree.find(scopeUid!)?.note;
 
   // --- The Notes panel's scope and views ---
@@ -1987,14 +1975,15 @@ class AppState extends ChangeNotifier {
   static const recentsLimit = 5;
 
   /// The saved folder scope per Space id.
-  final Map<String, String> _scopes = {};
+  Map<String, String> get _scopes => session.scopes;
 
   /// The projects opened most recently per Space id, newest first.
-  final Map<String, List<String>> _recents = {};
+  Map<String, List<String>> get _recents => session.recents;
 
   /// Set on app start and on a Space switch: the next load brings back that
   /// Space's saved scope. A plain reload leaves the scope alone.
-  bool _restoreScopePending = true;
+  bool get _restoreScopePending => session.restoreScopePending;
+  set _restoreScopePending(bool v) => session.restoreScopePending = v;
 
   /// The tab a project's page opens on, remembered per project (Overview by
   /// default). Stored per Space, so the same projects in another Space do not
@@ -2030,7 +2019,7 @@ class AppState extends ChangeNotifier {
   /// project uid, or 'home'), so leaving the calendar and coming back keeps
   /// Day, Week, Month or Year (Month by default).
   /// The same choice kept in memory, for when there is no storage.
-  final Map<String, String> _calScale = {};
+  Map<String, String> get _calScale => session.calScale;
 
   CalendarScale calendarScale(String place) {
     final v =
@@ -2054,14 +2043,18 @@ class AppState extends ChangeNotifier {
   /// day's items at its top. Null until a day is picked: the grid shows today
   /// and the panel keeps its usual shape. Reset on a Space switch, like the
   /// grid's own view state.
-  DateTime? homeDay;
+  DateTime? get homeDay => session.homeDay;
+  set homeDay(DateTime? v) => session.homeDay = v;
 
   /// While [homeDay] is picked: the Calendar panel's agenda sections a hand
   /// toggle has opened or shut (id -> collapsed). Layered over the saved
   /// per-section prefs, which are never written from here; cleared by every
   /// day pick, so the next pick puts the sections back where a pick leaves
   /// them.
-  Map<String, bool> calendarSectionCollapsed = const {};
+  Map<String, bool> get calendarSectionCollapsed =>
+      session.calendarSectionCollapsed;
+  set calendarSectionCollapsed(Map<String, bool> v) =>
+      session.calendarSectionCollapsed = v;
 
   void setCalendarSectionCollapsed(String id, bool collapsed) {
     if (calendarSectionCollapsed[id] == collapsed) return;
@@ -2739,9 +2732,11 @@ class AppState extends ChangeNotifier {
   }
 
   ViewMode view = ViewMode.board;
-  String query = '';
-  String? tag;
-  final Set<String> collapsed = {};
+  String get query => session.query;
+  set query(String v) => session.query = v;
+  String? get tag => session.tag;
+  set tag(String? v) => session.tag = v;
+  Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
     final src = source;
@@ -3531,8 +3526,10 @@ class AppState extends ChangeNotifier {
 
   /// Tasks view filters (not saved): which tasks and a tag. The folder is
   /// the one Home scope ([scopeUid]), shared with notes, Day and Today.
-  TaskFilter taskFilter = TaskFilter.open;
-  String? taskTagFilter;
+  TaskFilter get taskFilter => session.taskFilter;
+  set taskFilter(TaskFilter v) => session.taskFilter = v;
+  String? get taskTagFilter => session.taskTagFilter;
+  set taskTagFilter(String? v) => session.taskTagFilter = v;
 
   void setTaskFilter(TaskFilter f) {
     taskFilter = f;
@@ -3626,7 +3623,8 @@ class AppState extends ChangeNotifier {
   ];
 
   /// The task a search hit asked for.
-  String? selectedTaskUid;
+  String? get selectedTaskUid => session.selectedTaskUid;
+  set selectedTaskUid(String? v) => session.selectedTaskUid = v;
 
   /// Tasks can be written only in a Space (the read-only dev feed rejects).
   bool get tasksEditable => source is SpaceNoteSource && supportsTasks;
@@ -4705,7 +4703,8 @@ class AppState extends ChangeNotifier {
   List<String> eventTagsOf(Event e) => _plainTags(e.categories);
 
   /// Events panel tag filter (not saved); null shows every event.
-  String? eventTagFilter;
+  String? get eventTagFilter => session.eventTagFilter;
+  set eventTagFilter(String? v) => session.eventTagFilter = v;
 
   void setEventTagFilter(String? tag) {
     eventTagFilter = eventTagFilter == tag ? null : tag;
@@ -6168,14 +6167,17 @@ class AppState extends ChangeNotifier {
 
   /// Whether the user left the Notes tags list open in this Space.
   bool get tagsOpen => _tagsOpen;
-  bool _tagsOpen = false;
+  bool get _tagsOpen => session.tagsOpen;
+  set _tagsOpen(bool v) => session.tagsOpen = v;
 
   /// The tags list shows open while a tag filter is active, so the active
   /// tag stays visible.
   bool get tagsExpanded => tagsOpen || tag != null;
 
-  bool _taskTagsOpen = false;
-  bool _eventTagsOpen = false;
+  bool get _taskTagsOpen => session.taskTagsOpen;
+  set _taskTagsOpen(bool v) => session.taskTagsOpen = v;
+  bool get _eventTagsOpen => session.eventTagsOpen;
+  set _eventTagsOpen(bool v) => session.eventTagsOpen = v;
 
   /// Tags drawer open flags of the Tasks and Events panels (per Space,
   /// saved); each shows open while its tag filter is active.
@@ -6330,7 +6332,7 @@ class AppState extends ChangeNotifier {
         'false' => false,
         _ => g == 'others',
       };
-  final Map<String, bool> _taskGroupMemory = {};
+  Map<String, bool> get _taskGroupMemory => session.taskGroupMemory;
 
   void setTaskGroupCollapsed(String g, bool v) {
     _taskGroupMemory[g] = v;

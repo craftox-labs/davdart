@@ -129,6 +129,39 @@ class WorkspaceSession extends ChangeNotifier {
     eventsLoaded = true;
   }
 
+  // ---- Scope, recents, list filters and collapse state --------------------
+
+  /// The open folder scope (null: everything); see `AppState.scope`.
+  String? scopeUid;
+
+  /// Remembered scope and recent projects per Space/place (persisted by
+  /// [AppState]); [restoreScopePending] asks the next load to restore it.
+  final Map<String, String> scopes = {};
+  final Map<String, List<String>> recents = {};
+  bool restoreScopePending = true;
+
+  /// The Home calendar's pick and scale (scales kept in memory for when
+  /// there is no storage).
+  final Map<String, String> calScale = {};
+  DateTime? homeDay;
+  Map<String, bool> calendarSectionCollapsed = const {};
+
+  /// Tasks and events list filters (not saved), search text and tag, and
+  /// the collapsed folders.
+  TaskFilter taskFilter = TaskFilter.open;
+  String? taskTagFilter;
+  String? selectedTaskUid;
+  String? eventTagFilter;
+  String query = '';
+  String? tag;
+  final Set<String> collapsed = {};
+
+  /// Tag-section collapse state and the task-group collapse memory.
+  bool tagsOpen = false;
+  bool taskTagsOpen = false;
+  bool eventTagsOpen = false;
+  final Map<String, bool> taskGroupMemory = {};
+
   /// Resets this group's state for a newly opened Space: the part of
   /// `AppState._openCurrent`'s field-reset list that belongs to the
   /// session, in the same order.
@@ -142,5 +175,18 @@ class WorkspaceSession extends ChangeNotifier {
     notesLoaded = tasksLoaded = eventsLoaded = false;
     tree = NoteTree.build(const []);
     savedViews.clear();
+    selectedTaskUid = null;
+    taskFilter = TaskFilter.open;
+    taskTagFilter = null;
+    eventTagFilter = null;
+    query = '';
+    tag = null;
+    collapsed.clear();
+    tagsOpen = false;
+    taskTagsOpen = false;
+    eventTagsOpen = false;
+    scopeUid = null;
+    homeDay = null;
+    calendarSectionCollapsed = const {};
   }
 }
