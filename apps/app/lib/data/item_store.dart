@@ -1,0 +1,78 @@
+import 'key_value_storage.dart';
+
+/// How many earlier versions an item keeps when a sync merge had to pick a
+/// winner. The merge engine stores the loser in history, so trimming drops
+/// only the oldest entries.
+const int kRevisionCap = 20;
+
+/// Async per-item persistence: one record per item uid plus a small meta
+/// record, so editing one item writes only that record instead of the whole
+/// store. The web backs this with IndexedDB; tests and native use memory.
+abstract class ItemStore {
+  Future<String?> read(String key);
+
+  /// Stores [value]; throws [StorageWriteException] when the write is refused
+  /// (full or blocked).
+  Future<void> write(String key, String value);
+
+  Future<void> remove(String key);
+
+  /// Every key currently stored.
+  Future<Iterable<String>> keys();
+}
+
+/// An [ItemStore] over a [KeyValueStorage]: each record is one key. Used in
+/// tests and as a fallback so stores keep round-tripping through the same
+/// storage instance.
+class KeyValueItemStore implements ItemStore {
+  KeyValueItemStore(this.storage);
+  final KeyValueStorage storage;
+
+  @override
+  Future<String?> read(String key) async => storage.read(key);
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (!storage.write(key, value)) throw StorageWriteException(key);
+  }
+
+  @override
+  Future<void> remove(String key) async => storage.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() async => storage.keys;
+}
+
+/// In-memory [ItemStore] for native runs (the app is local-only there).
+class MemoryItemStore extends KeyValueItemStore {
+  MemoryItemStore() : super(MemoryStorage());
+}
+
+/// An [ItemStore] that ignores writes when [dead] returns true (its Space was
+/// deleted while a save or sync was still running), mirroring
+/// [PrefixedStorage].
+class GuardedItemStore implements ItemStore {
+  GuardedItemStore(this.inner, {this.dead});
+  final ItemStore inner;
+  final bool Function()? dead;
+
+  bool get _ignore => dead?.call() ?? false;
+
+  @override
+  Future<String?> read(String key) async => inner.read(key);
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (_ignore) return;
+    await inner.write(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    if (_ignore) return;
+    await inner.remove(key);
+  }
+
+  @override
+  Future<Iterable<String>> keys() async => inner.keys();
+}

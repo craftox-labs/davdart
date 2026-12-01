@@ -39,6 +39,11 @@ Future<AppState> _open(
   return s;
 }
 
+String _stored(MemoryStorage m, String prefix) => m.keys
+    .where((k) => k.startsWith(prefix))
+    .map((k) => m.read(k) ?? '')
+    .join('\n');
+
 final _now = DateTime.utc(2026, 11, 20, 12);
 
 Task _t(String uid, {String? due, String? params, String? rrule}) => Task(
@@ -89,12 +94,12 @@ void main() {
         expect(uid, isNotNull);
         expect(s.tasks.single.summary, 'Pay rent');
         expect(s.tasks.single.categories, ['home']);
-        expect(m.read('davdart.tasks.v1'), contains('Pay rent'));
+        expect(_stored(m, 'davdart.tasks.v1'), contains('Pay rent'));
         await s.createSpace('Other');
         final id = s.currentSpaceId!;
         await s.addTask('Other task');
-        expect(m.read('sp.$id.tasks.v1'), contains('Other task'));
-        expect(m.read('sp.$id.tasks.v1'), isNot(contains('Pay rent')));
+        expect(_stored(m, 'sp.$id.tasks.v1'), contains('Other task'));
+        expect(_stored(m, 'sp.$id.tasks.v1'), isNot(contains('Pay rent')));
         expect(await s.addTask('  '), isNull);
         // restart reloads them
         await s.switchSpace(SpaceCatalog.planningId);
@@ -452,12 +457,12 @@ void main() {
       await s.switchSpace(other);
       await s.deleteSpace();
       expect(m.keys.where((k) => k.startsWith('sp.$other.')), isEmpty);
-      expect(m.read('sp.$sub.tasks.v1'), contains('Sub'));
-      expect(m.read('davdart.tasks.v1'), contains('Legacy'));
+      expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
+      expect(_stored(m, 'davdart.tasks.v1'), contains('Legacy'));
       await s.switchSpace(SpaceCatalog.planningId);
       await s.deleteSpace();
-      expect(m.read('davdart.tasks.v1'), isNull);
-      expect(m.read('sp.$sub.tasks.v1'), contains('Sub'));
+      expect(m.keys.where((k) => k.startsWith('davdart.tasks.v1')), isEmpty);
+      expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
     });
 
     test('search covers every Space with allSpaces', () async {

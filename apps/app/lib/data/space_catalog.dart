@@ -7,6 +7,7 @@ import 'collection_backup_native.dart'
     if (dart.library.js_interop) 'collection_backup_web.dart'
     as backup;
 import 'key_value_storage.dart';
+import 'item_store.dart';
 import 'note_source.dart';
 import 'persistent_store.dart';
 import 'persistent_event_store.dart';
@@ -86,6 +87,7 @@ class SpaceCatalog {
     this.davBase,
     this.httpClient,
     this.backupDir,
+    this.items,
   }) {
     _load();
     _loadAccount();
@@ -98,6 +100,12 @@ class SpaceCatalog {
 
   /// Where a native backup goes; null means the device default.
   final String? backupDir;
+
+  /// The per-item backend the Spaces' stores persist into (web: IndexedDB).
+  /// When null the [storage] itself is used, one record per key, so tests and
+  /// native keep round-tripping through the same storage instance.
+  final ItemStore? items;
+  late final ItemStore _itemStore = items ?? KeyValueItemStore(storage);
 
   static const planningId = 'planning';
   static const _accountKey = 'davdart.account.v1';
@@ -314,6 +322,10 @@ class SpaceCatalog {
 
   KeyValueStorage _scoped(String id) =>
       id == planningId ? storage : PrefixedStorage(storage, 'sp.$id.');
+
+  /// The per-item store for Space [id], ignoring writes once it is deleted.
+  ItemStore _guardedItems(String id) =>
+      GuardedItemStore(_itemStore, dead: () => _deleted.contains(id));
 
   /// The collection path a local Space was connected to by hand, if any.
   String? _connectedPath(String id) {
@@ -561,12 +573,14 @@ class SpaceCatalog {
   /// anything on a server). If it was open, the nearest remaining Space
   /// opens (the next one, else the previous); [current] is null when none
   /// remain. The legacy Planning Space has unprefixed keys: exactly
-  /// [legacyKeys] go, never another Space's keys.
-  bool remove(String id) {
+  /// [legacyKeys] go, never another Space's keys. Per-item records in the
+  /// [ItemStore] are removed too.
+  Future<bool> remove(String id) async {
     final at = spaces.indexWhere((s) => s.id == id);
     if (at < 0) return false;
     gone.remove(id);
     _deleted.add(id);
+    final prefix = id == planningId ? '' : 'sp.$id.';
     if (id == planningId) {
       for (final k in [...legacyKeys, ...legacyTaskKeys, ...legacyEventKeys]) {
         storage.remove(k);
@@ -583,6 +597,7 @@ class SpaceCatalog {
         scoped.remove(k);
       }
     }
+    await _removeItemRecords(id, prefix);
     spaces.removeAt(at);
     if (current == id) {
       current = spaces.isEmpty
@@ -591,6 +606,21 @@ class SpaceCatalog {
     }
     _save();
     return true;
+  }
+
+  /// Removes the per-item records (items and meta) of Space [id] from the
+  /// [ItemStore]; [prefix] is '' for Planning, else `sp.<id>.`.
+  Future<void> _removeItemRecords(String id, String prefix) async {
+    final recordPrefixes = [
+      '${prefix}davdart.space.v1',
+      id == planningId ? 'davdart.tasks.v1' : '${prefix}tasks.v1',
+      id == planningId ? 'davdart.events.v1' : '${prefix}events.v1',
+    ];
+    for (final k in (await _itemStore.keys()).toList()) {
+      if (recordPrefixes.any((p) => k.startsWith('$p/'))) {
+        await _itemStore.remove(k);
+      }
+    }
   }
 
   /// The Space [remove] would open after [id] goes, or null.
@@ -614,16 +644,32 @@ class SpaceCatalog {
       id == planningId ? '' : 'sp.$id.',
       dead: () => _deleted.contains(id),
     );
+    final prefix = id == planningId ? '' : 'sp.$id.';
+    final noteKey = 'davdart.space.v1';
+    final taskKey = id == planningId ? 'davdart.tasks.v1' : 'tasks.v1';
+    final eventKey = id == planningId ? 'davdart.events.v1' : 'events.v1';
     return SpaceNoteSource(
-      Space(SpaceConfig(id: id, name: info.name), PersistentNoteStore(scoped)),
+      Space(
+        SpaceConfig(id: id, name: info.name),
+        PersistentNoteStore(
+          scoped,
+          items: _guardedItems(id),
+          key: noteKey,
+          prefix: '$prefix$noteKey',
+        ),
+      ),
       seed: id == planningId ? planningSeed : null,
       taskStore: PersistentTaskStore(
         scoped,
-        key: id == planningId ? 'davdart.tasks.v1' : 'tasks.v1',
+        items: _guardedItems(id),
+        key: taskKey,
+        prefix: '$prefix$taskKey',
       ),
       eventStore: PersistentEventStore(
         scoped,
-        key: id == planningId ? 'davdart.events.v1' : 'events.v1',
+        items: _guardedItems(id),
+        key: eventKey,
+        prefix: '$prefix$eventKey',
       ),
       account: info.onServer ? account : null,
       pendingPath: info.collection,
