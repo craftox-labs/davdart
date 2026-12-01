@@ -242,7 +242,7 @@ List<AppAction> buildActions(AppState state) {
         WidgetsBinding.instance.addPostFrameCallback((_) => f());
       },
     ),
-    go('go.spaces', 'Go to Spaces', Section.spaces, const ['switch'], 'w'),
+    go('go.spaces', 'Go to Workspaces', Section.spaces, const ['switch'], 'w'),
     go('go.notes', 'Go to Notes', Section.notes, const ['files', 'tree'], 'n'),
     go('go.tasks', 'Go to Tasks', Section.tasks, const ['todo', 'list'], 't'),
     go('go.events', 'Go to Calendar', Section.events, const [
@@ -345,16 +345,16 @@ List<AppAction> buildActions(AppState state) {
     for (final sp in state.spaces)
       AppAction(
         id: 'space.switch.${sp.id}',
-        title: 'Switch to Space: ${sp.name}',
-        group: 'Space',
+        title: 'Switch to workspace: ${sp.name}',
+        group: 'Workspace',
         keywords: const ['space', 'switch', 'change', 'open'],
         enabled: (s) => s.currentSpaceId != sp.id,
         run: (c) => c.state.switchSpace(sp.id),
       ),
     AppAction(
       id: 'space.new',
-      title: 'New Space',
-      group: 'Space',
+      title: 'New Workspace',
+      group: 'Workspace',
       keywords: const ['add', 'create', 'collection'],
       enabled: (s) => s.catalog != null,
       run: (c) => showNewSpaceDialog(c.context, c.state),
@@ -467,7 +467,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'spaces.refresh',
-      title: 'Refresh Spaces',
+      title: 'Refresh Workspaces',
       group: 'Sync',
       keywords: const ['reload', 'collections', 'account', 'server'],
       enabled: (s) => s.accountUser != null,
@@ -509,7 +509,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'item.move-space',
-      title: 'Move selected item to another Space',
+      title: 'Move selected item to another workspace',
       group: 'Selected item',
       keywords: const ['move', 'space', 'transfer'],
       enabled: (s) => s.spaces.length > 1 && _canEditTarget(s),

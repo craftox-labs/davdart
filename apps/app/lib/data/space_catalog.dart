@@ -431,10 +431,10 @@ class SpaceCatalog {
   Future<String?> renameSpace(String id, String name) async {
     final n = name.trim();
     final i = spaces.indexWhere((s) => s.id == id);
-    if (i < 0) return 'No such space';
+    if (i < 0) return 'No such workspace';
     if (n.isEmpty) return 'Enter a name';
     if (spaces.any((s) => s.id != id && s.name == n)) {
-      return 'Another space already has that name';
+      return 'Another workspace already has that name';
     }
     final a = account;
     final path = spaces[i].collection;
@@ -449,7 +449,7 @@ class SpaceCatalog {
     final j = spaces.indexWhere((s) => s.id == id);
     if (j < 0) return null;
     if (spaces.any((s) => s.id != id && s.name == n)) {
-      return 'Another space took that name meanwhile';
+      return 'Another workspace took that name meanwhile';
     }
     spaces[j] = spaces[j].renamed(n);
     _save();
@@ -487,7 +487,7 @@ class SpaceCatalog {
   Future<({String name, int items})> serverCollection(String id) async {
     final a = account;
     final path = spaces.where((s) => s.id == id).firstOrNull?.collection;
-    if (a == null || path == null) throw StateError('Not an account space');
+    if (a == null || path == null) throw StateError('Not an account workspace');
     final svc = _service(a);
     final href = _davBase.resolve(path);
     final hit = (await svc.list())
@@ -522,7 +522,7 @@ class SpaceCatalog {
   }) async {
     final a = account;
     final path = spaces.where((s) => s.id == id).firstOrNull?.collection;
-    if (a == null || path == null) return 'Not an account space';
+    if (a == null || path == null) return 'Not an account workspace';
     try {
       await _service(a).delete(
         _davBase.resolve(path),

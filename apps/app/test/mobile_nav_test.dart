@@ -248,7 +248,7 @@ void main() {
         expect(_text(t, 'top-title'), 'Alpha');
         // The menu keeps its Space heading while it is open.
         await _openMenu(t);
-        expect(_text(t, 'scope-pill-space'), 'Spaces');
+        expect(_text(t, 'scope-pill-space'), 'Workspaces');
         // Back Home updates the closed bar again.
         await t.tap(_k('menu'));
         await t.pumpAndSettle();
@@ -352,7 +352,7 @@ void main() {
         await t.tap(_k('space-chip'));
         await t.pumpAndSettle();
         expect(_k('side-menu'), findsOneWidget);
-        expect(_text(t, 'scope-pill-space'), 'Spaces');
+        expect(_text(t, 'scope-pill-space'), 'Workspaces');
         expect(iconOf(), spacesIcon);
         expect(box().height, homeBox.height);
         expect(t.getSize(icon()), homeIconSize);

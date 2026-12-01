@@ -96,7 +96,7 @@ void main() {
       final title = t.getRect(_k('page-title'));
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
       // Home's heading is its Space; the tab strip still says Home.
-      expect(t.widget<Text>(_k('page-title')).data, 'This Space');
+      expect(t.widget<Text>(_k('page-title')).data, 'This workspace');
       expect(t.widget<Text>(_k('page-title')).style?.color, Tokens.light.fg);
       expect(title.width, greaterThan(0));
       expect(row.height, _z.paneHeader);

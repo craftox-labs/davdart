@@ -214,7 +214,7 @@ void main() {
         await t.pumpWidget(DavdartApp(state: s));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        expect(find.text('Create your first Space'), findsOneWidget);
+        expect(find.text('Create your first workspace'), findsOneWidget);
         expect(find.byKey(const Key('first-run-new')), findsOneWidget);
         expect(find.byKey(const Key('first-run-sign-in')), findsOneWidget);
         // Every sidebar section builds with no Space.
@@ -234,8 +234,8 @@ void main() {
           }
           await t.tap(find.byKey(const Key('rail-spaces')));
           await t.pumpAndSettle();
-          expect(find.text('New Space…'), findsOneWidget);
-          expect(find.text('Delete this Space…'), findsNothing);
+          expect(find.text('New Workspace…'), findsOneWidget);
+          expect(find.text('Delete this workspace…'), findsNothing);
           expect(t.takeException(), isNull);
         }
         // Create the first Space from the screen.
@@ -245,7 +245,7 @@ void main() {
         await t.tap(find.byKey(const Key('space-create')));
         await t.pumpAndSettle();
         expect(s.currentSpaceName, 'Mine');
-        expect(find.text('Create your first Space'), findsNothing);
+        expect(find.text('Create your first workspace'), findsNothing);
         expect(t.takeException(), isNull);
       });
     }
@@ -261,12 +261,12 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-spaces')));
       await t.pumpAndSettle();
-      await t.tap(find.text('Delete this Space…'));
+      await t.tap(find.text('Delete this workspace…'));
       await t.pumpAndSettle();
       expect(find.textContaining('never deleted'), findsOneWidget);
       await t.tap(find.byKey(const Key('space-delete')));
       await t.pumpAndSettle();
-      expect(find.text('Create your first Space'), findsOneWidget);
+      expect(find.text('Create your first workspace'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

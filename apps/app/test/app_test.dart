@@ -1076,7 +1076,7 @@ void main() {
       expect(find.text('Planning'), findsWidgets);
       await t.tap(find.byKey(const Key('rail-spaces')));
       await t.pumpAndSettle();
-      await t.tap(find.text('New Space…'));
+      await t.tap(find.text('New Workspace…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-name')), 'Inbox');
       await t.tap(find.byKey(const Key('space-create')));
@@ -1101,20 +1101,20 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-spaces')));
       await t.pumpAndSettle();
-      expect(find.text('Delete this Space…'), findsOneWidget);
-      await t.tap(find.text('New Space…'));
+      expect(find.text('Delete this workspace…'), findsOneWidget);
+      await t.tap(find.text('New Workspace…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-name')), 'Inbox');
       await t.tap(find.byKey(const Key('space-create')));
       await t.pumpAndSettle();
       // The Spaces panel stays open: no second press (it would fold it).
-      await t.tap(find.text('Rename this Space…'));
+      await t.tap(find.text('Rename this workspace…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-rename-name')), 'Later');
       await t.tap(find.byKey(const Key('space-rename')));
       await t.pumpAndSettle();
       expect(state.currentSpaceName, 'Later');
-      await t.tap(find.text('Delete this Space…'));
+      await t.tap(find.text('Delete this workspace…'));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('space-delete')));
       await t.pumpAndSettle();
@@ -1450,8 +1450,8 @@ void main() {
       await t.pumpAndSettle();
       expect(state.section, Section.spaces);
       expect(find.text('On this device only'), findsNWidgets(2));
-      expect(find.text('New Space…'), findsOneWidget);
-      expect(find.text('Rename this Space…'), findsOneWidget);
+      expect(find.text('New Workspace…'), findsOneWidget);
+      expect(find.text('Rename this workspace…'), findsOneWidget);
       final planning = t.getTopLeft(find.byKey(const Key('space-planning')));
       final inbox = t.getTopLeft(
         find.byKey(Key('space-${state.spaces.last.id}')),
@@ -1477,7 +1477,7 @@ void main() {
       await t.pumpAndSettle();
       expect(state.currentSpaceName, 'Inbox');
       expect(state.section, Section.notes);
-      expect(find.text('New Space…'), findsNothing); // popup closed
+      expect(find.text('New Workspace…'), findsNothing); // popup closed
       await t.tap(find.byKey(const Key('rail-spaces')));
       await t.pumpAndSettle();
       final inbox = t.getTopLeft(find.byKey(Key('space-$inboxId')));
@@ -1533,7 +1533,7 @@ void main() {
         await t.tap(find.byKey(const Key('logo-slot')));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('rail-spaces')), findsOneWidget);
-        expect(find.text('New Space…'), findsNothing);
+        expect(find.text('New Workspace…'), findsNothing);
       },
     );
 

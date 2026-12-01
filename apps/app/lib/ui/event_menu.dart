@@ -90,7 +90,7 @@ class EventContextMenu extends StatelessWidget {
         ),
       if (edit && state.spaces.length > 1)
         NoteMenuItem(
-          'Move to Space…',
+          'Move to Workspace…',
           FLucideIcons.arrowRightToLine,
           () => showMoveEventDialog(context, state, event),
           key: const Key('menu-move-space'),
@@ -224,7 +224,7 @@ Future<void> showMoveEventDialog(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'The event goes to the Space you pick. A moved event gets a '
+            'The event goes to the workspace you pick. A moved event gets a '
             'new id.',
             style: tokensOf(ctx).type.captionStyle,
           ),

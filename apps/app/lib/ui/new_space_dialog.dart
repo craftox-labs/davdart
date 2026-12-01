@@ -23,7 +23,7 @@ Future<void> showNewSpaceDialog(BuildContext context, AppState state) {
 
   return showAppDialog(
     context,
-    title: 'New Space',
+    title: 'New Workspace',
     content: StatefulBuilder(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -90,7 +90,7 @@ Future<void> showRenameSpaceDialog(
 
   return showAppDialog(
     context,
-    title: 'Rename Space',
+    title: 'Rename Workspace',
     content: StatefulBuilder(
       builder: (ctx, setState) {
         setError = setState;
@@ -113,12 +113,12 @@ Future<void> showRenameSpaceDialog(
 /// Confirms deleting the open Space from this device. Says plainly that
 /// server notes are never deleted, and warns about changes not synced yet.
 Future<void> showDeleteSpaceDialog(BuildContext context, AppState state) async {
-  final name = state.currentSpaceName ?? 'this Space';
+  final name = state.currentSpaceName ?? 'this workspace';
   final unsynced = await state.unsyncedInCurrent();
   if (!context.mounted) return;
   final base = state.currentOnServer
-      ? 'This removes only this device\'s copy of the Space. Notes on the '
-            'server are never deleted, and Refresh Spaces brings the Space '
+      ? 'This removes only this device\'s copy of the workspace. Notes on the '
+            'server are never deleted, and Refresh Workspaces brings the workspace '
             'back.'
       : 'This removes only this device\'s copy: its notes and saved views '
             'are deleted from this device. Notes on a server, if it was '
@@ -167,7 +167,7 @@ Future<void> showRemoveGoneSpaceDialog(
     context,
     title: 'Remove ${sp.name} from this device?',
     content: Text(
-      'This Space is not on the server any more. This removes only this '
+      'This workspace is not on the server any more. This removes only this '
       'device\'s copy; nothing on the server is touched.$warn',
       key: const Key('space-remove-text'),
     ),
@@ -242,7 +242,7 @@ Future<void> showDeleteFromServerDialog(
           spacing: tokensOf(ctx).space.lg,
           children: [
             Text(
-              'This removes the Space from the server for everyone who uses '
+              'This removes the workspace from the server for everyone who uses '
               'it, with ${info.items} item${info.items == 1 ? '' : 's'}. '
               'It cannot be undone.',
               key: const Key('server-delete-text'),

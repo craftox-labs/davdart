@@ -29,14 +29,14 @@ class FirstRunView extends StatelessWidget {
             spacing: t.space.lg,
             children: [
               LogoMark(extent: t.sizes.logoLarge),
-              Text('Create your first Space', style: t.type.titleStyle),
+              Text('Create your first workspace', style: t.type.titleStyle),
               Text(
                 signedIn
                     ? 'Signed in as ${state.accountUser}. This account has no '
-                          'Spaces here yet: create one, or refresh to load '
-                          'its Spaces.'
-                    : 'A Space holds your notes. Keep one on this device, or '
-                          'sign in to load the Spaces of your account.',
+                          'workspaces here yet: create one, or refresh to load '
+                          'its workspaces.'
+                    : 'A workspace holds your notes. Keep one on this device, or '
+                          'sign in to load the workspaces of your account.',
                 style: t.type.bodyStyle.copyWith(color: t.muted),
               ),
               Wrap(
@@ -47,7 +47,7 @@ class FirstRunView extends StatelessWidget {
                     key: const Key('first-run-new'),
                     mainAxisSize: MainAxisSize.min,
                     onPress: () => showNewSpaceDialog(context, state),
-                    child: const Text('New local Space'),
+                    child: const Text('New workspace'),
                   ),
                   if (!signedIn)
                     FButton(
@@ -63,7 +63,7 @@ class FirstRunView extends StatelessWidget {
                       variant: FButtonVariant.outline,
                       mainAxisSize: MainAxisSize.min,
                       onPress: state.refreshSpaces,
-                      child: const Text('Refresh Spaces'),
+                      child: const Text('Refresh Workspaces'),
                     ),
                 ],
               ),

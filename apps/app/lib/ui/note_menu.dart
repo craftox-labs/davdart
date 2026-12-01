@@ -568,7 +568,7 @@ class NoteContextMenu extends StatelessWidget {
         ),
       if (edit && state.spaces.length > 1)
         NoteMenuItem(
-          'Move to Space…',
+          'Move to Workspace…',
           FLucideIcons.arrowRightToLine,
           () => showMoveSpaceDialog(context, state, note),
           key: const Key('menu-move-space'),

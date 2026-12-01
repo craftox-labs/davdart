@@ -137,11 +137,11 @@ void main() {
         expect(
           find.descendant(
             of: _k('projects-all'),
-            matching: find.text('Spaces'),
+            matching: find.text('Workspaces'),
           ),
           findsOneWidget,
         );
-        expect(find.text('Space'), findsOneWidget);
+        expect(find.text('Workspace'), findsOneWidget);
         expect(_k('project-p1'), findsOneWidget);
         expect(_k('project-p2'), findsOneWidget);
         expect(
@@ -393,7 +393,7 @@ void main() {
         // Whole space: the loose note is found too.
         await t.tap(_k('search-scope-space'));
         await t.pumpAndSettle();
-        expect(find.text('Search this Space'), findsOneWidget);
+        expect(find.text('Search this workspace'), findsOneWidget);
         expect(
           find.descendant(of: results, matching: find.text('Outside note')),
           findsWidgets,

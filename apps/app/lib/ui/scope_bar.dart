@@ -64,7 +64,7 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
   }
 
   String get _space =>
-      state.currentSpaceName ?? (state.noSpace ? 'No space' : 'Notes');
+      state.currentSpaceName ?? (state.noSpace ? 'No workspace' : 'Notes');
 
   /// Phone breadcrumb inside a folder: house › … › current.
   Widget _compact(BuildContext context, Tokens t, List<Note> path) {
@@ -252,7 +252,7 @@ List<NoteMenuItem> scopeActionItems(
   if (state.editable) ...[
     if (state.spaces.length > 1)
       NoteMenuItem(
-        'Move to Space…',
+        'Move to Workspace…',
         FLucideIcons.folderInput,
         () => showMoveSpaceDialog(context, state, folder),
         key: const Key('scope-move'),

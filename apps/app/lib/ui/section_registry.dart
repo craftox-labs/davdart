@@ -48,7 +48,7 @@ class SectionDef {
 }
 
 const spacesIcon = FLucideIcons.layoutGrid;
-const spacesLabel = 'Spaces';
+const workspacesLabel = 'Workspaces';
 
 /// Every entry, in rail order: the personal group, Projects, then the global
 /// tools.
@@ -111,7 +111,7 @@ const List<SectionDef> sectionDefs = [
   ),
   SectionDef(
     id: 'spaces',
-    label: spacesLabel,
+    label: workspacesLabel,
     icon: spacesIcon,
     group: SectionGroup.global,
     section: Section.spaces,

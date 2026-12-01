@@ -14,6 +14,7 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
+import 'section_registry.dart' show workspacesLabel;
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'placeholder_card.dart';
@@ -222,7 +223,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                 ),
                 if (state.spaces.length > 1)
                   NoteMenuItem(
-                    'Move to Space…',
+                    'Move to Workspace…',
                     FLucideIcons.folderInput,
                     () => showMoveSpaceDialog(context, state, folder),
                     key: const Key('scope-move'),
@@ -380,13 +381,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                     SizedBox(width: t.space.sm),
                     Expanded(
                       child: Text(
-                        state.currentSpaceName ?? 'Spaces',
+                        state.currentSpaceName ?? workspacesLabel,
                         style: t.type.bodyStyle,
                       ),
                     ),
                     if (scope == null)
                       Text(
-                        'Space',
+                        'Workspace',
                         key: const Key('projects-all-mark'),
                         style: t.type.captionStyle.copyWith(color: t.muted),
                       ),

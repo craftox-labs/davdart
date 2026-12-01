@@ -30,7 +30,7 @@ import 'theme.dart';
 import 'overflow_tip.dart';
 import 'motion.dart';
 import 'panel_tags_drawer.dart';
-import 'section_registry.dart' show spacesLabel;
+import 'section_registry.dart' show workspacesLabel;
 import 'space_actions.dart';
 
 // The panels the side panel shows, one per rail section. Each takes
@@ -356,7 +356,7 @@ class SpacesSection extends _Section {
           [
             if (!on)
               NoteMenuItem(
-                'Switch to this Space',
+                'Switch to this workspace',
                 FLucideIcons.arrowRightToLine,
                 open,
                 key: Key('menu-space-switch-${sp.id}'),
@@ -386,14 +386,14 @@ class SpacesSection extends _Section {
     }
 
     return _Panel(
-      heading: _title(spacesLabel),
+      heading: _title(workspacesLabel),
       children: [
         // Only a source with no catalog is a single fixed Space; a real one
         // that happens to be alone says nothing extra.
         if (state.catalog == null)
           const _Muted('One fixed notes source')
         else if (other)
-          const _Muted('A Space holds its own notes, tasks and Calendar.'),
+          const _Muted('A workspace holds its own notes, tasks and Events.'),
         for (final sp in [
           ...state.spaces.where((s) => s.id == state.currentSpaceId),
           ...state.spaces.where((s) => s.id != state.currentSpaceId),
@@ -401,22 +401,22 @@ class SpacesSection extends _Section {
           space(sp),
         if (state.catalog != null) ...[
           _label(context, 'MANAGE'),
-          _item(FLucideIcons.plus, 'New Space…', () {
+          _item(FLucideIcons.plus, 'New Workspace…', () {
             onPick();
             showNewSpaceDialog(context, state);
           }),
           if (state.accountUser != null)
             _item(
               FLucideIcons.refreshCw,
-              'Refresh Spaces',
+              'Refresh Workspaces',
               state.refreshSpaces,
             ),
           if (state.currentSpaceId != null) ...[
-            _item(FLucideIcons.pencil, 'Rename this Space…', () {
+            _item(FLucideIcons.pencil, 'Rename this workspace…', () {
               onPick();
               showRenameSpaceDialog(context, state);
             }),
-            _item(FLucideIcons.trash2, 'Delete this Space…', () {
+            _item(FLucideIcons.trash2, 'Delete this workspace…', () {
               onPick();
               showDeleteSpaceDialog(context, state);
             }),
@@ -1141,7 +1141,9 @@ class _SearchSectionState extends State<SearchSection> {
       key: const Key('search-all-field'),
       focusNode: state.nav.searchNode,
       controller: state.searchController,
-      hint: scoped && _inProject ? 'Search this project' : 'Search this Space',
+      hint: scoped && _inProject
+          ? 'Search this project'
+          : 'Search this workspace',
       prefixIcon: FLucideIcons.search,
       onChange: (v) {
         state.setQuery(v);
@@ -1164,7 +1166,7 @@ class _SearchSectionState extends State<SearchSection> {
                 value: _inProject,
                 segments: const [
                   Segment(true, 'This project', 'search-scope-project'),
-                  Segment(false, 'Whole Space', 'search-scope-space'),
+                  Segment(false, 'Whole workspace', 'search-scope-space'),
                 ],
                 onChanged: (v) {
                   if (v == _inProject) return;
@@ -1307,7 +1309,7 @@ class SettingsSection extends _Section {
         if (!state.connected && state.currentOnServer)
           _item(FLucideIcons.cloudSync, 'Retry connecting', state.load)
         else if (!state.connected)
-          _item(FLucideIcons.cloud, 'Connect a Space by path', () {
+          _item(FLucideIcons.cloud, 'Connect a workspace by path', () {
             onPick();
             showConnectDialog(context, state);
           })
@@ -1369,7 +1371,7 @@ class SettingsSection extends _Section {
         onChange: isTouchPlatform ? null : state.setVimEditor,
       ),
       _label(context, 'ABOUT'),
-      const _Muted('davdart: notes and plans, kept in Spaces.'),
+      const _Muted('davdart: notes and plans, kept in Workspaces.'),
     ],
   );
 }

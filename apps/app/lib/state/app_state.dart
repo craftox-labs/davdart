@@ -839,7 +839,7 @@ class AppState extends ChangeNotifier {
       final n = await c.signIn(user.trim(), password);
       syncMessage = n == 0
           ? 'Signed in; no new collections'
-          : 'Signed in; added $n space${n == 1 ? '' : 's'}';
+          : 'Signed in; added $n workspace${n == 1 ? '' : 's'}';
       // The open Space may just have been linked to the server.
       final src = source;
       if (src is EmptyNoteSource && c.current != null) {
@@ -896,7 +896,7 @@ class AppState extends ChangeNotifier {
   Future<String?> renameSpace(String name, {String? id}) async {
     final c = catalog;
     id ??= c?.current;
-    if (c == null || id == null) return 'No spaces here';
+    if (c == null || id == null) return 'No workspaces here';
     final err = await c.renameSpace(id, name);
     if (err == null) notifyListeners();
     return err;
@@ -906,7 +906,7 @@ class AppState extends ChangeNotifier {
   /// item count); throws when it cannot be read.
   Future<({String name, int items})> serverCollectionOfCurrent() {
     final c = catalog, id = catalog?.current;
-    if (c == null || id == null) throw StateError('No space open');
+    if (c == null || id == null) throw StateError('No workspace open');
     return c.serverCollection(id);
   }
 
@@ -918,7 +918,9 @@ class AppState extends ChangeNotifier {
     bool keepBackup = true,
   }) async {
     final c = catalog, id = catalog?.current;
-    if (c == null || id == null || !currentOnServer) return 'No account space';
+    if (c == null || id == null || !currentOnServer) {
+      return 'No account workspace';
+    }
     final err = await c.deleteOnServer(
       id,
       confirmName: confirmName,
@@ -2476,7 +2478,7 @@ class AppState extends ChangeNotifier {
         if (src == source) {
           error =
               'An item changed while moving. The copies are in the other '
-              'space; the originals were kept.';
+              'workspace; the originals were kept.';
           notifyListeners();
         }
         return null;
@@ -4090,7 +4092,7 @@ class AppState extends ChangeNotifier {
   ) async {
     final src = source;
     if (src is! SpaceNoteSource) {
-      error = 'This space is read-only.';
+      error = 'This workspace is read-only.';
       notifyListeners();
       return false;
     }
@@ -4783,7 +4785,7 @@ class AppState extends ChangeNotifier {
   ) async {
     final src = source;
     if (src is! SpaceNoteSource) {
-      error = 'This space is read-only.';
+      error = 'This workspace is read-only.';
       notifyListeners();
       return false;
     }

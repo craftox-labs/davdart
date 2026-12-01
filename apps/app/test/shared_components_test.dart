@@ -214,7 +214,7 @@ void main() {
       expect(find.byType(TopTabPill), findsNothing);
       expect(
         t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
-        s.currentSpaceName ?? 'This Space',
+        s.currentSpaceName ?? 'This workspace',
       );
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
     });

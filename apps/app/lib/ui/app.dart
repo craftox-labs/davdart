@@ -911,7 +911,7 @@ class TopBar extends StatelessWidget {
     if (menuOpen) {
       return TopTabPill(
         icon: spacesIcon,
-        label: state.currentSpaceName ?? 'Spaces',
+        label: state.currentSpaceName ?? workspacesLabel,
         labelKey: const Key('scope-pill-space'),
         onPress: () => state.openPanel(state.resolveSection(Section.projects)),
       );
@@ -976,7 +976,7 @@ class TopBar extends StatelessWidget {
         key: const Key('top-bar'),
         // Desktop: Home's heading is the Space's name, not the word Home.
         title: state.activeTab == null
-            ? (state.currentSpaceName ?? 'This Space')
+            ? (state.currentSpaceName ?? 'This workspace')
             : state.mainPageTitle,
         textKey: const Key('page-title'),
         // The page's own view switcher, right-aligned beside the actions:

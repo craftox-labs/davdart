@@ -93,7 +93,7 @@ void main() {
     final s = await _app(t);
     expect(_k('home-page'), findsOneWidget);
     // The page header row names the Space; the Home tab says Home.
-    expect(t.widget<Text>(_k('page-title')).data, 'This Space');
+    expect(t.widget<Text>(_k('page-title')).data, 'This workspace');
     // Creation lives in the panel, the palette and the phone + button.
     expect(_k('home-new-task'), findsNothing);
     expect(_k('home-new-note'), findsNothing);

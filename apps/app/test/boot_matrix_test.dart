@@ -44,7 +44,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(find.text('Create your first Space'), findsOneWidget);
+      expect(find.text('Create your first workspace'), findsOneWidget);
     });
   }
 
