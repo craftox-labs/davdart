@@ -379,8 +379,7 @@ class HomePage extends StatelessWidget {
     // Unlike the personal lists above, a project's items belong here too: the
     // card answers "what waits on me", not "what have I filed nowhere".
     final assignedToday = wallDay(wallNow(clock));
-    String when(DateTime at) {
-      final day = wallDay(wallNow(at));
+    String when(DateTime day) {
       return day == assignedToday ? 'Today' : dayLabel(day);
     }
 
@@ -404,9 +403,9 @@ class HomePage extends StatelessWidget {
               uid: e.uid,
               icon: FLucideIcons.calendar,
               title: e.summary,
-              note: switch (e.dtstart?.wall) {
+              note: switch (e.startWall) {
                 null => '',
-                final at => when(at),
+                final at => when(wallDay(at)),
               },
             ),
           for (final n in state.assignedToMeNotes)
@@ -415,7 +414,7 @@ class HomePage extends StatelessWidget {
               uid: n.uid,
               icon: FLucideIcons.fileText,
               title: n.summary,
-              note: when(n.lastModified ?? n.dtstamp),
+              note: when(wallDay(wallNow(n.lastModified ?? n.dtstamp))),
             ),
         ];
 

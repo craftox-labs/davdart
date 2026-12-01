@@ -1,7 +1,9 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/state/task_rules.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -445,6 +447,30 @@ void main() {
       expect(_k('home-assigned'), findsOneWidget);
       expect(_uids(s, 'assigned'), {'at'});
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('day labels are the viewer-zone day, not the written fields', (
+      t,
+    ) async {
+      LocalZone.use('America/New_York');
+      addTearDown(() => LocalZone.use(null));
+      final n = DateTime.now().add(const Duration(days: 20));
+      final task = Task(
+        uid: 'z',
+        summary: 'z',
+        due: ICalDate.date(n.year, n.month, n.day),
+        status: 'NEEDS-ACTION',
+        lastModified: DateTime.now().toUtc(),
+      )..extraLines.add('X-DAVDART-ASSIGNEE:tm');
+      await _app(t, tasks: [task]);
+      final expected = dayLabel(taskDueDay(task)!);
+      expect(
+        find.descendant(
+          of: _k('home-assigned-task-z'),
+          matching: find.text(expected),
+        ),
+        findsOneWidget,
+      );
     });
   });
 
