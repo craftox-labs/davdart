@@ -2834,8 +2834,6 @@ class AppState extends ChangeNotifier {
   String? get syncMessage => session.syncMessage;
   set syncMessage(String? v) => session.syncMessage = v;
 
-  SpaceNoteSource? get _space => session.space;
-
   /// Older text saved by sync merges for [uid] (empty if none or read-only).
   Future<List<Revision>> revisionsFor(String uid) => session.revisionsFor(uid);
 
@@ -2886,9 +2884,6 @@ class AppState extends ChangeNotifier {
     );
     if (again) await sync();
   }
-
-  bool get _syncAgain => session.syncAgain;
-  set _syncAgain(bool v) => session.syncAgain = v;
 
   Future<void> _save(Note n) => _edit((src) => src.save(n));
 
