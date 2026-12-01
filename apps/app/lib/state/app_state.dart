@@ -3761,9 +3761,12 @@ class AppState extends ChangeNotifier {
 
   /// The next occurrence (today or later) of each event assigned to
   /// [meName], soonest first. Cancelled events, cancelled single instances of
-  /// a recurring event and events whose next occurrence is already over are
-  /// left out; a recurring event expands the same way Home's calendar card
-  /// does, so a row shows its next start, not the start of its series.
+  /// a recurring event and events whose next occurrence ended before today
+  /// are left out. The window is a day boundary, not the current instant, so
+  /// an instance that ended earlier today still shows (as Home's label reads
+  /// the day): "waits on me" at the day's granularity. A recurring event
+  /// expands the same way Home's calendar card does, so a row shows its next
+  /// start, not the start of its series.
   ///
   /// [now] is the clock Home passes in, so the day boundary matches the
   /// labels rendered next to it.
