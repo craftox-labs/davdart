@@ -28,6 +28,10 @@ class _FlakyItemStore implements ItemStore {
       inner.writeIfAbsent(key, value);
 
   @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
   Future<void> remove(String key) => inner.remove(key);
 
   @override

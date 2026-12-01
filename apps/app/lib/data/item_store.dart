@@ -48,6 +48,11 @@ abstract class ItemStore {
   /// legacy import use it to elect one of them, so a backend that commits the
   /// check and the write together must do so in one transaction.
   Future<bool> writeIfAbsent(String key, String value);
+
+  /// Stores every entry, in order, so a bulk import pays one transaction
+  /// instead of one per record. Backends may commit them together where they
+  /// can; a backend that cannot still stores each entry in the given order.
+  Future<void> writeMany(Map<String, String> entries);
 }
 
 /// Tracks writes that have been issued but not yet committed, so a page can
@@ -104,6 +109,13 @@ class KeyValueItemStore implements ItemStore {
   }
 
   @override
+  Future<void> writeMany(Map<String, String> entries) async {
+    for (final e in entries.entries) {
+      await write(e.key, e.value);
+    }
+  }
+
+  @override
   Future<Iterable<String>> keys() async => storage.keys;
 }
 
@@ -146,4 +158,10 @@ class GuardedItemStore implements ItemStore {
   @override
   Future<bool> writeIfAbsent(String key, String value) async =>
       _ignore ? false : inner.writeIfAbsent(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) async {
+    if (_ignore) return;
+    await inner.writeMany(entries);
+  }
 }

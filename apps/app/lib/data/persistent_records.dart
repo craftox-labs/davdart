@@ -376,9 +376,11 @@ class PersistentRecords {
         await items.remove(k);
       }
     }
-    for (final e in snapshot.entries) {
-      await items.write(_itemKey(e.key), e.value);
-    }
+    // One bulk write for the whole snapshot: a transaction per record would ask
+    // for an fsync each time and widen the window in which another tab writes.
+    await items.writeMany({
+      for (final e in snapshot.entries) _itemKey(e.key): e.value,
+    });
     final meta = _metaJson();
     await items.write(_metaKey, meta);
     _metaPresent = true;

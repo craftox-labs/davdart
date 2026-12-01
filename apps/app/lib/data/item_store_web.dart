@@ -40,11 +40,15 @@ class IndexedDbItemStore implements ItemStore {
   @override
   bool get isDurable => _fallback == null;
 
-  /// Writes that have been issued but not yet committed, so the page can wait
-  /// for them when it is hidden or closed.
+  /// Writes that have been issued but not yet committed. Every store call
+  /// awaits its own write, so this exists for callers that want to wait for
+  /// writes they did not wait for themselves.
   final PendingWrites _pending = PendingWrites();
 
-  /// Waits for every write issued so far to commit.
+  /// Waits for every write issued so far to commit. Best effort only: nothing
+  /// here can make the browser wait for an unload, and a write that has not
+  /// committed when the tab goes may be lost whatever this does (which is why
+  /// user edits ask for strict durability at write time).
   Future<void> flush() => _pending.flush();
 
   /// The database, or null when IndexedDB cannot be used at all.
@@ -86,6 +90,21 @@ class IndexedDbItemStore implements ItemStore {
     return db;
   }
 
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      _tracked(_writeMany(entries));
+
+  Future<void> _writeMany(Map<String, String> entries) async {
+    final db = await _openOrNull();
+    if (db == null) return _fallback!.writeMany(entries);
+    final tx = _writableTransaction(db, relaxed: true);
+    final objectStore = tx.objectStore(store);
+    for (final e in entries.entries) {
+      objectStore.put(e.value.toJS, e.key.toJS);
+    }
+    await _transactionDone(tx, entries.keys.firstOrNull ?? store);
+  }
+
   web.IDBObjectStore _storeOf(
     web.IDBDatabase db,
     web.IDBTransactionMode mode,
@@ -93,21 +112,26 @@ class IndexedDbItemStore implements ItemStore {
 
   /// A readwrite transaction that asks for strict durability: a write that
   /// completed is then on disk, not only in a memory cache the browser may
-  /// drop when the tab goes. Browsers that do not know the options dictionary
-  /// fall back to the default.
-  web.IDBObjectStore _writable(web.IDBDatabase db) {
+  /// drop when the tab goes. [relaxed] trades that for speed on writes that
+  /// are read back and verified anyway (an import). Browsers that do not know
+  /// the options dictionary fall back to the default.
+  web.IDBTransaction _writableTransaction(
+    web.IDBDatabase db, {
+    bool relaxed = false,
+  }) {
     try {
-      return db
-          .transaction(
-            store.toJS,
-            'readwrite',
-            web.IDBTransactionOptions(durability: 'strict'),
-          )
-          .objectStore(store);
+      return db.transaction(
+        store.toJS,
+        'readwrite',
+        web.IDBTransactionOptions(durability: relaxed ? 'relaxed' : 'strict'),
+      );
     } catch (_) {
-      return db.transaction(store.toJS, 'readwrite').objectStore(store);
+      return db.transaction(store.toJS, 'readwrite');
     }
   }
+
+  web.IDBObjectStore _writable(web.IDBDatabase db) =>
+      _writableTransaction(db).objectStore(store);
 
   @override
   Future<String?> read(String key) async {
@@ -210,6 +234,27 @@ class IndexedDbItemStore implements ItemStore {
     return done.future;
   }
 
+  /// Waits for a transaction to commit; a transaction abort throws
+  /// [StorageWriteException].
+  Future<void> _transactionDone(web.IDBTransaction tx, String key) {
+    final done = Completer<void>();
+    var settled = false;
+    void finish(Object? error) {
+      if (settled) return;
+      settled = true;
+      if (error == null) {
+        done.complete();
+      } else {
+        done.completeError(error);
+      }
+    }
+
+    tx.oncomplete = ((web.Event _) => finish(null)).toJS;
+    tx.onabort = ((web.Event _) => finish(StorageWriteException(key))).toJS;
+    tx.onerror = ((web.Event _) => finish(StorageWriteException(key))).toJS;
+    return done.future;
+  }
+
   /// Waits for a readwrite transaction to commit; a request error or
   /// transaction abort (quota exceeded, blocked) throws
   /// [StorageWriteException], matching the synchronous stores.
@@ -245,23 +290,5 @@ ItemStore defaultItemStore() {
     // Storage blocked before the store could even be built.
     return KeyValueItemStore(defaultStorage(), isDurable: false);
   }
-  _flushWhenHidden(store);
   return store;
-}
-
-/// Flushes issued writes when the page is hidden or closed. The stores await
-/// their own writes, but an edit's save can pass through an unawaited flush,
-/// and the browser makes no promise about in-flight data on unload.
-void _flushWhenHidden(IndexedDbItemStore store) {
-  void flush(web.Event _) {
-    unawaited(store.flush());
-  }
-
-  web.document.addEventListener(
-    'visibilitychange',
-    ((web.Event event) {
-      if (web.document.visibilityState == 'hidden') flush(event);
-    }).toJS,
-  );
-  web.window.addEventListener('pagehide', flush.toJS);
 }

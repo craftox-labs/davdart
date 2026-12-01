@@ -32,6 +32,51 @@ class _RefusingItems implements ItemStore {
     data[key] = value;
     return true;
   }
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) async {
+    for (final e in entries.entries) {
+      await write(e.key, e.value);
+    }
+  }
+}
+
+/// An [ItemStore] that records how the import writes its records.
+class _BulkItems implements ItemStore {
+  final Map<String, String> data = {};
+  final List<Map<String, String>> bulks = [];
+  final List<String> singleWrites = [];
+
+  @override
+  bool get isDurable => true;
+
+  @override
+  Future<String?> read(String key) async => data[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    singleWrites.add(key);
+    data[key] = value;
+  }
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) async {
+    if (data.containsKey(key)) return false;
+    data[key] = value;
+    return true;
+  }
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) async {
+    bulks.add(Map.of(entries));
+    data.addAll(entries);
+  }
+
+  @override
+  Future<void> remove(String key) async => data.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() async => data.keys;
 }
 
 String _legacyJson(MemoryNoteStore memory) => jsonEncode(memory.toJson());
@@ -288,6 +333,37 @@ void main() {
     final again = PersistentNoteStore(storage, items: items);
     expect((await again.all()).map((s) => s.local.summary), ['A']);
     expect(storage.read('davdart.space.v1'), isNotNull);
+  });
+
+  test('the import commits its records in one bulk write', () async {
+    final memory = MemoryNoteStore();
+    await memory.put('n1', _stored('n1', 'A'));
+    await memory.put('n2', _stored('n2', 'B'));
+    final storage = MemoryStorage()
+      ..data['davdart.space.v1'] = _legacyJson(memory);
+
+    final items = _BulkItems();
+    await PersistentNoteStore(storage, items: items).all();
+
+    expect(
+      items.bulks,
+      hasLength(1),
+      reason: 'one transaction for the import, not one per record',
+    );
+    expect(items.bulks.single.keys, [
+      'davdart.space.v1/item/n1',
+      'davdart.space.v1/item/n2',
+    ]);
+    expect(items.singleWrites, [
+      'davdart.space.v1/meta',
+    ], reason: 'the marker goes on its own, after the records');
+  });
+
+  test('a bulk write stores every entry, in order', () async {
+    final items = MemoryItemStore();
+    await items.writeMany({'a': '1', 'b': '2', 'c': '3'});
+    expect((await items.keys()).toList(), ['a', 'b', 'c']);
+    expect(await items.read('c'), '3');
   });
 
   test('a damaged legacy blob does not hide the records', () async {
