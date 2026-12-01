@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:davdart/davdart.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import 'app_state.dart';
 import 'event_draft.dart';
@@ -257,6 +258,83 @@ class WorkspaceSession extends ChangeNotifier {
     syncMessage = null;
     notifyListeners();
   }
+
+  // ---- Saving: write, reload, apply ---------------------------------------
+
+  /// Runs [change] on the source, reloads the notes and hands them to
+  /// [apply] (the owner's shell half of a notes load), setting [error].
+  /// Returns false when another Space was opened meanwhile: the caller
+  /// must then stop without notifying or syncing. Throws on a read-only
+  /// source.
+  Future<bool> editNotes(
+    Future<void> Function(EditableNoteSource) change, {
+    required void Function(List<Note>) apply,
+  }) async {
+    final src = source;
+    if (src is! EditableNoteSource) {
+      throw StateError('This source is read-only');
+    }
+    String? notSaved;
+    try {
+      try {
+        await change(src);
+      } on StorageWriteException catch (e) {
+        // Kept in memory but not on disk: show it, and reload as usual.
+        notSaved = '$e';
+      }
+      final loaded = await src.load();
+      if (src != source) return false;
+      apply(loaded);
+      error = notSaved;
+    } catch (e) {
+      if (src != source) return false;
+      error = 'Save failed: $e';
+    }
+    return true;
+  }
+
+  /// The task/event form of [editNotes]: [load] reads the list back and
+  /// [apply] is the owner's shell half. [ok] is whether anything was
+  /// saved; [stale] means another Space was opened meanwhile (the caller
+  /// returns [ok] without notifying or syncing).
+  Future<({bool ok, bool stale})> _editItems<T>(
+    Future<void> Function(SpaceNoteSource src) change,
+    Future<List<T>> Function(SpaceNoteSource src) load,
+    void Function(List<T>) apply,
+  ) async {
+    final src = source;
+    if (src is! SpaceNoteSource) {
+      error = 'This space is read-only.';
+      return (ok: false, stale: false);
+    }
+    String? notSaved;
+    try {
+      try {
+        await change(src);
+      } on StorageWriteException catch (e) {
+        notSaved = '$e';
+      }
+      final loaded = await load(src);
+      if (src != source) return (ok: true, stale: true);
+      apply(loaded);
+      error = notSaved;
+    } catch (e) {
+      if (src != source) return (ok: false, stale: true);
+      error = 'Save failed: $e';
+      return (ok: false, stale: false);
+    }
+    return (ok: true, stale: false);
+  }
+
+  Future<({bool ok, bool stale})> editTasks(
+    Future<void> Function(SpaceNoteSource src) change, {
+    required void Function(List<Task>) apply,
+  }) => _editItems<Task>(change, (s) => s.loadTasks(), apply);
+
+  Future<({bool ok, bool stale})> editEvents(
+    Future<void> Function(SpaceNoteSource src) change, {
+    required void Function(List<Event>) apply,
+  }) => _editItems<Event>(change, (s) => s.loadEvents(), apply);
 
   // ---- Drafts, autosave and board undo -------------------------------------
 

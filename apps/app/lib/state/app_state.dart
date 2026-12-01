@@ -2989,26 +2989,7 @@ class AppState extends ChangeNotifier {
   Future<void> _save(Note n) => _edit((src) => src.save(n));
 
   Future<void> _edit(Future<void> Function(EditableNoteSource) change) async {
-    final src = source;
-    if (src is! EditableNoteSource) {
-      throw StateError('This source is read-only');
-    }
-    String? notSaved;
-    try {
-      try {
-        await change(src);
-      } on StorageWriteException catch (e) {
-        // Kept in memory but not on disk: show it, and reload as usual.
-        notSaved = '$e';
-      }
-      final loaded = await src.load();
-      if (src != source) return;
-      _setNotes(loaded);
-      error = notSaved;
-    } catch (e) {
-      if (src != source) return;
-      error = 'Save failed: $e';
-    }
+    if (!await session.editNotes(change, apply: _setNotes)) return;
     notifyListeners();
     if (error == null && connected) sync();
   }
@@ -4030,32 +4011,11 @@ class AppState extends ChangeNotifier {
   Future<bool> _taskEdit(
     Future<void> Function(SpaceNoteSource src) change,
   ) async {
-    final src = source;
-    if (src is! SpaceNoteSource) {
-      error = 'This space is read-only.';
-      notifyListeners();
-      return false;
-    }
-    String? notSaved;
-    try {
-      try {
-        await change(src);
-      } on StorageWriteException catch (e) {
-        notSaved = '$e';
-      }
-      final loaded = await src.loadTasks();
-      if (src != source) return true;
-      _setTasks(loaded);
-      error = notSaved;
-    } catch (e) {
-      if (src != source) return false;
-      error = 'Save failed: $e';
-      notifyListeners();
-      return false;
-    }
+    final r = await session.editTasks(change, apply: _setTasks);
+    if (r.stale) return r.ok;
     notifyListeners();
-    if (connected) sync();
-    return true;
+    if (r.ok && connected) sync();
+    return r.ok;
   }
 
   /// Adds a task and returns its uid, or null (empty title, read-only Space,
@@ -4720,32 +4680,11 @@ class AppState extends ChangeNotifier {
   Future<bool> _eventEdit(
     Future<void> Function(SpaceNoteSource src) change,
   ) async {
-    final src = source;
-    if (src is! SpaceNoteSource) {
-      error = 'This space is read-only.';
-      notifyListeners();
-      return false;
-    }
-    String? notSaved;
-    try {
-      try {
-        await change(src);
-      } on StorageWriteException catch (e) {
-        notSaved = '$e';
-      }
-      final loaded = await src.loadEvents();
-      if (src != source) return true;
-      _setEvents(loaded);
-      error = notSaved;
-    } catch (e) {
-      if (src != source) return false;
-      error = 'Save failed: $e';
-      notifyListeners();
-      return false;
-    }
+    final r = await session.editEvents(change, apply: _setEvents);
+    if (r.stale) return r.ok;
     notifyListeners();
-    if (connected) sync();
-    return true;
+    if (r.ok && connected) sync();
+    return r.ok;
   }
 
   /// Adds an event and returns its uid, or null (empty title, read-only
