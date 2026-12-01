@@ -866,7 +866,7 @@ class AppState extends ChangeNotifier {
     source = cur == null ? const EmptyNoteSource() : c.sourceFor(cur);
     syncMessage = null;
     syncing = false;
-    _syncAgain = false;
+    session.syncAgain = false;
     await load();
   }
 
