@@ -1718,7 +1718,7 @@ class AppState extends ChangeNotifier {
     while (_personalBusy != null) {
       await _personalBusy;
     }
-    if (src != source) return null;
+    if (session.stale(src)) return null;
     final existing = personalContainer;
     if (existing != null) return existing.uid;
     final done = Completer<void>();
@@ -1727,7 +1727,7 @@ class AppState extends ChangeNotifier {
       final n = _newFolder(personalTitle, tags: const [personalTag]);
       if (n == null) return null;
       await _save(n);
-      if (src != source || error != null) return null;
+      if (session.stale(src) || error != null) return null;
       // A sync may have landed a container meanwhile: the oldest wins.
       return personalContainer?.uid ?? tree.find(n.uid)?.note.uid;
     } finally {
@@ -2433,7 +2433,7 @@ class AppState extends ChangeNotifier {
         }
       }
       if (changed) {
-        if (src == source) {
+        if (!session.stale(src)) {
           error =
               'An item changed while moving. The copies are in the other '
               'space; the originals were kept.';
@@ -2450,15 +2450,15 @@ class AppState extends ChangeNotifier {
       for (final n in noteGroup.reversed) {
         await src.delete(n.uid);
       }
-      if (src != source) return count;
+      if (session.stale(src)) return count;
       final loaded = await src.load();
-      if (src != source) return count;
+      if (session.stale(src)) return count;
       _setNotes(loaded);
       if (src is SpaceNoteSource) {
         _setTasks(await src.loadTasks());
         _setEvents(await src.loadEvents());
       }
-      if (src != source) return count;
+      if (session.stale(src)) return count;
       if (peekUid != null && findItem(peekUid!) == null) {
         _setPeek(null);
       }
@@ -2468,7 +2468,7 @@ class AppState extends ChangeNotifier {
       if (connected) sync();
       return count;
     } catch (e) {
-      if (src == source) {
+      if (!session.stale(src)) {
         // Some originals may already be gone: show what is really there.
         try {
           _setNotes(await src.load());
@@ -2674,7 +2674,7 @@ class AppState extends ChangeNotifier {
     while (_projectsBusy != null) {
       await _projectsBusy;
     }
-    if (src != source) return null;
+    if (session.stale(src)) return null;
     final done = Completer<void>();
     _projectsBusy = done.future;
     try {
@@ -2682,7 +2682,7 @@ class AppState extends ChangeNotifier {
       if (container == null) {
         final c = _newFolder(projectsTitle, tags: [projectsTag])!;
         await _save(c);
-        if (src != source || error != null) return null;
+        if (session.stale(src) || error != null) return null;
         // A sync may have landed a container meanwhile: the oldest wins.
         container =
             projectIndex.containers().firstOrNull ?? tree.find(c.uid)?.note;
@@ -2690,7 +2690,7 @@ class AppState extends ChangeNotifier {
       }
       final n = _newFolder(title, parentUid: container.uid)!;
       await _save(n);
-      if (src != source || error != null) return null;
+      if (session.stale(src) || error != null) return null;
       openFolder(n.uid);
       return n.uid;
     } finally {
@@ -3506,11 +3506,11 @@ class AppState extends ChangeNotifier {
     }
     try {
       final loaded = await src.loadTasks();
-      if (src != source) return;
+      if (session.stale(src)) return;
       _setTasks(loaded);
       taskError = null;
     } catch (e) {
-      if (src != source) return;
+      if (session.stale(src)) return;
       tasks = [];
       session.tasksLoaded = false;
       _dropCaches();
@@ -4483,11 +4483,11 @@ class AppState extends ChangeNotifier {
     }
     try {
       final loaded = await src.loadEvents();
-      if (src != source) return;
+      if (session.stale(src)) return;
       _setEvents(loaded);
       eventError = null;
     } catch (e) {
-      if (src != source) return;
+      if (session.stale(src)) return;
       events = [];
       session.eventsLoaded = false;
       _dropCaches();

@@ -26,6 +26,12 @@ class WorkspaceSession extends ChangeNotifier {
   /// The Space's note source (the hinge for everything below).
   NoteSource source;
 
+  /// The one guard for async work: capture [src] (the [source]) before an
+  /// await and ask after it. True when another Space was opened meanwhile,
+  /// so the stale result must be dropped. Every `await` in the session and
+  /// in [AppState] asks here.
+  bool stale(NoteSource src) => src != source;
+
   // ---- Note, task and event stores and their indexes ---------------------
 
   List<Note> notes = [];
@@ -242,13 +248,13 @@ class WorkspaceSession extends ChangeNotifier {
         replaceLocal: replaceLocal,
       );
     } catch (e) {
-      if (s != space) return;
+      if (stale(s)) return;
       syncing = false;
       syncMessage = 'Could not connect: $e';
       notifyListeners();
       return;
     }
-    if (s != space) return;
+    if (stale(s)) return;
     syncing = false;
     await thenSync();
   }
@@ -285,26 +291,26 @@ class WorkspaceSession extends ChangeNotifier {
         try {
           await src.connectAccount();
         } catch (e) {
-          if (src != source) return false;
+          if (stale(src)) return false;
           syncMessage = 'Could not reach the server: $e';
         }
       }
       await checkHeld(src);
-      if (src != source) return false;
+      if (stale(src)) return false;
       beforeNotes();
       var loaded = supportsNotes() ? await src.load() : <Note>[];
-      if (src != source) return false; // another Space was opened meanwhile
+      if (stale(src)) return false; // another Space was opened meanwhile
       setNotes(loaded);
       await loadTasks(src);
-      if (src != source) return false;
+      if (stale(src)) return false;
       await loadEvents(src);
-      if (src != source) return false;
+      if (stale(src)) return false;
       if (src is EditableNoteSource && supportsNotes()) {
         try {
           await migrateViews(src);
-          if (src != source) return false;
+          if (stale(src)) return false;
           loaded = await src.load();
-          if (src != source) return false;
+          if (stale(src)) return false;
           setNotes(loaded);
         } catch (_) {
           // The old views stay in prefs; the next load tries again.
@@ -315,7 +321,7 @@ class WorkspaceSession extends ChangeNotifier {
       }
       onLoaded();
     } catch (e) {
-      if (src != source) return false;
+      if (stale(src)) return false;
       error = '$e';
     }
     loading = false;
@@ -352,7 +358,7 @@ class WorkspaceSession extends ChangeNotifier {
     // message) alone and the other way round.
     try {
       final r = supportsNotes() ? await s.sync() : null;
-      if (s != space) return false;
+      if (stale(s)) return false;
       message = !supportsNotes()
           ? 'Synced ${clock()}'
           : r == null
@@ -363,52 +369,52 @@ class WorkspaceSession extends ChangeNotifier {
           ? 'Synced; ${r.conflicts.length} overlapping edit(s) resolved, older text kept in history'
           : 'Synced ${clock()}';
       final loaded = supportsNotes() ? await s.load() : <Note>[];
-      if (s != space) return false;
+      if (stale(s)) return false;
       onNotes(loaded);
     } catch (e) {
-      if (s != space) return false;
+      if (stale(s)) return false;
       message = 'Sync failed: $e';
     }
     String? taskProblem;
     try {
       final tr = supportsTasks() ? await s.syncTasks() : null;
-      if (s != space) return false;
+      if (stale(s)) return false;
       if (tr != null && tr.errors.isNotEmpty) {
         taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
       }
     } catch (e) {
-      if (s != space) return false;
+      if (stale(s)) return false;
       taskProblem = 'Tasks: sync failed: $e';
     }
     try {
       final loaded = supportsTasks() ? await s.loadTasks() : <Task>[];
-      if (s != space) return false;
+      if (stale(s)) return false;
       onTasks(loaded);
     } catch (e) {
-      if (s != space) return false;
+      if (stale(s)) return false;
       taskProblem ??= 'Tasks could not be read: $e';
     }
-    if (s != space) return false;
+    if (stale(s)) return false;
     String? eventProblem;
     try {
       final er = supportsEvents() ? await s.syncEvents() : null;
-      if (s != space) return false;
+      if (stale(s)) return false;
       if (er != null && er.errors.isNotEmpty) {
         eventProblem = 'Calendar: sync problem: ${er.errors.first}';
       }
     } catch (e) {
-      if (s != space) return false;
+      if (stale(s)) return false;
       eventProblem = 'Calendar: sync failed: $e';
     }
     try {
       final loaded = supportsEvents() ? await s.loadEvents() : <Event>[];
-      if (s != space) return false;
+      if (stale(s)) return false;
       onEvents(loaded);
     } catch (e) {
-      if (s != space) return false;
+      if (stale(s)) return false;
       eventProblem ??= 'Calendar could not be read: $e';
     }
-    if (s != space) return false;
+    if (stale(s)) return false;
     taskError = taskProblem;
     eventError = eventProblem;
     for (final p in [?taskProblem, ?eventProblem]) {
@@ -448,11 +454,11 @@ class WorkspaceSession extends ChangeNotifier {
         notSaved = '$e';
       }
       final loaded = await src.load();
-      if (src != source) return false;
+      if (stale(src)) return false;
       apply(loaded);
       error = notSaved;
     } catch (e) {
-      if (src != source) return false;
+      if (stale(src)) return false;
       error = 'Save failed: $e';
     }
     return true;
@@ -480,11 +486,11 @@ class WorkspaceSession extends ChangeNotifier {
         notSaved = '$e';
       }
       final loaded = await load(src);
-      if (src != source) return (ok: true, stale: true);
+      if (stale(src)) return (ok: true, stale: true);
       apply(loaded);
       error = notSaved;
     } catch (e) {
-      if (src != source) return (ok: false, stale: true);
+      if (stale(src)) return (ok: false, stale: true);
       error = 'Save failed: $e';
       return (ok: false, stale: false);
     }

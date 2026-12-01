@@ -163,4 +163,17 @@ void main() {
     expect(session.syncMessage, isNull);
     expect(session.syncing, isFalse);
   });
+
+  test(
+    'stale is true once another Space is opened, false for the open one',
+    () {
+      final a = EmptyNoteSource();
+      final b = EmptyNoteSource();
+      final session = WorkspaceSession(a);
+      expect(session.stale(a), isFalse);
+      session.resetForOpen(b);
+      expect(session.stale(a), isTrue);
+      expect(session.stale(b), isFalse);
+    },
+  );
 }
