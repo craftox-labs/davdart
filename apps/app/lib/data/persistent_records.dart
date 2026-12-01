@@ -38,7 +38,7 @@ Revision revisionFromJson(Map<String, dynamic> m) => Revision(
 class PersistentRecords {
   PersistentRecords({
     required this.storage,
-    required ItemStore items,
+    required this.items,
     required this.key,
     String? prefix,
     required this.collection,
@@ -46,13 +46,12 @@ class PersistentRecords {
     required this.loadJson,
     required this.encodeItem,
     required this.uids,
-  }) : _items = items,
-       _prefix = prefix ?? key {
+  }) : _prefix = prefix ?? key {
     _legacyRaw = storage.read(key);
   }
 
   final KeyValueStorage storage;
-  final ItemStore _items;
+  final ItemStore items;
   final String key;
 
   /// Namespace for per-item records (scoped per Space). Defaults to [key].
@@ -139,7 +138,7 @@ class PersistentRecords {
   }
 
   Future<Map<String, dynamic>?> _readMeta() async {
-    final raw = await _items.read(_metaKey);
+    final raw = await items.read(_metaKey);
     if (raw == null) return null;
     try {
       return jsonDecode(raw) as Map<String, dynamic>;
@@ -154,13 +153,13 @@ class PersistentRecords {
   /// cannot be read is skipped and left in place, so one damaged record cannot
   /// make the whole store unloadable.
   Future<void> _loadRecords(Map<String, dynamic>? meta) async {
-    final items = <String, dynamic>{};
-    for (final k in (await _items.keys()).toList()) {
+    final records = <String, dynamic>{};
+    for (final k in (await items.keys()).toList()) {
       if (!k.startsWith(_itemPrefix)) continue;
-      final raw = await _items.read(k);
+      final raw = await items.read(k);
       if (raw == null) continue;
       try {
-        items[k.substring(_itemPrefix.length)] = jsonDecode(raw);
+        records[k.substring(_itemPrefix.length)] = jsonDecode(raw);
       } catch (_) {
         // Leave it where it is: it may still be recoverable by hand.
       }
@@ -168,7 +167,7 @@ class PersistentRecords {
     final revisions = meta?['revisions'];
     loadJson({
       'syncToken': meta?['syncToken'],
-      collection: items,
+      collection: records,
       'revisions': revisions is List ? revisions : <dynamic>[],
     });
   }
@@ -182,9 +181,9 @@ class PersistentRecords {
     }
     final encoded = encodeItem(uid);
     if (encoded == null) {
-      await _items.remove(_itemKey(uid));
+      await items.remove(_itemKey(uid));
     } else {
-      await _items.write(_itemKey(uid), jsonEncode(encoded));
+      await items.write(_itemKey(uid), jsonEncode(encoded));
     }
   }
 
@@ -195,7 +194,7 @@ class PersistentRecords {
       _writeLegacy();
       return;
     }
-    await _items.write(_metaKey, _metaJson());
+    await items.write(_metaKey, _metaJson());
   }
 
   String _metaJson() {
@@ -222,7 +221,7 @@ class PersistentRecords {
       // record: it is the marker that the per-item store is live, so a failed
       // import must not leave one behind and hide the legacy blob for good.
       try {
-        await _items.remove(_metaKey);
+        await items.remove(_metaKey);
       } catch (_) {
         // Best effort: the legacy blob is still there either way.
       }
@@ -240,24 +239,24 @@ class PersistentRecords {
     // Records left by an earlier partial import are not in the legacy snapshot
     // (the blob stayed authoritative), so they are stale and would otherwise
     // come back as live items once the meta record exists.
-    for (final k in (await _items.keys()).toList()) {
+    for (final k in (await items.keys()).toList()) {
       if (!k.startsWith(_itemPrefix)) continue;
       if (!snapshot.containsKey(k.substring(_itemPrefix.length))) {
-        await _items.remove(k);
+        await items.remove(k);
       }
     }
     for (final e in snapshot.entries) {
-      await _items.write(_itemKey(e.key), e.value);
+      await items.write(_itemKey(e.key), e.value);
     }
     final meta = _metaJson();
-    await _items.write(_metaKey, meta);
+    await items.write(_metaKey, meta);
     // Write-back read: the content must come back unchanged, not merely
     // exist, before the legacy blob is dropped.
-    if (await _items.read(_metaKey) != meta) {
+    if (await items.read(_metaKey) != meta) {
       throw StateError('meta write-back read failed');
     }
     for (final e in snapshot.entries) {
-      if (await _items.read(_itemKey(e.key)) != e.value) {
+      if (await items.read(_itemKey(e.key)) != e.value) {
         throw StateError('${_itemKey(e.key)} write-back read failed');
       }
     }
