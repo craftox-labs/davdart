@@ -1,41 +1,41 @@
-import 'dart:convert';
-
 import 'package:davdart/davdart.dart';
 
 import 'item_store.dart';
 import 'key_value_storage.dart';
+import 'persistent_records.dart';
 
 /// An [EventStore] that persists each event as its own record in an
-/// [ItemStore] plus a small meta record; see [PersistentNoteStore] for the
-/// shared shape and the migration/fallback rules.
+/// [ItemStore] plus a small meta record; see [PersistentRecords] for the load,
+/// migration and fallback rules.
 class PersistentEventStore implements EventStore {
   PersistentEventStore(
     this.storage, {
     ItemStore? items,
     this.key = 'events.v1',
     String? prefix,
-  }) : _prefix = prefix ?? key,
-       _items = items ?? KeyValueItemStore(storage) {
-    _loadLegacy();
+  }) : _items = items ?? KeyValueItemStore(storage) {
+    _records = PersistentRecords(
+      storage: storage,
+      items: _items,
+      key: key,
+      prefix: prefix,
+      collection: 'events',
+      toJson: toJson,
+      loadJson: _loadJson,
+      encodeItem: _encodeItemFor,
+      uids: () => _events.keys,
+    );
   }
 
   final KeyValueStorage storage;
   final ItemStore _items;
   final String key;
 
-  /// Namespace for per-item records (scoped per Space). Defaults to [key].
-  final String _prefix;
+  late final PersistentRecords _records;
 
   final Map<String, StoredEvent> _events = {};
   final List<Revision> _revisions = [];
   String? _token;
-
-  bool _loaded = false;
-  bool _legacyFallback = false;
-  bool _migrationAttempted = false;
-
-  String get _metaKey => '$_prefix/meta';
-  String _itemKey(String uid) => '$_prefix/item/$uid';
 
   static Map<String, Object?> _encodeEvent(Event n) => {
     'ics': serializeEvent(n),
@@ -55,6 +55,11 @@ class PersistentEventStore implements EventStore {
     'deleted': s.deleted,
   };
 
+  Map<String, Object?>? _encodeItemFor(String uid) {
+    final s = _events[uid];
+    return s == null ? null : _encodeItem(s);
+  }
+
   static StoredEvent _decodeItem(Map<String, dynamic> m) => StoredEvent(
     local: _decodeEvent(m['local'] as Map<String, dynamic>),
     base: m['base'] == null
@@ -71,40 +76,13 @@ class PersistentEventStore implements EventStore {
     deleted: s.deleted,
   );
 
-  static Map<String, Object?> _revisionJson(Revision r) => {
-    'uid': r.uid,
-    'at': r.at.toIso8601String(),
-    'reason': r.reason,
-    'summary': r.summary,
-    'body': r.body,
-  };
-
-  static Revision _revisionFromJson(Map<String, dynamic> m) => Revision(
-    uid: m['uid'] as String,
-    at: DateTime.parse(m['at'] as String),
-    reason: m['reason'] as String,
-    summary: m['summary'] as String,
-    body: m['body'] as String,
-  );
-
   /// Keeps at most [kRevisionCap] revisions per item, dropping the oldest.
-  void _trimRevisions(String uid) {
-    final at = <int>[];
-    for (var i = 0; i < _revisions.length; i++) {
-      if (_revisions[i].uid == uid) at.add(i);
-    }
-    final excess = at.length - kRevisionCap;
-    if (excess <= 0) return;
-    final drop = at.sublist(0, excess).toSet();
-    for (var i = _revisions.length - 1; i >= 0; i--) {
-      if (drop.contains(i)) _revisions.removeAt(i);
-    }
-  }
+  void _trimRevisions(String uid) => trimRevisions(_revisions, uid);
 
   Map<String, Object?> toJson() => {
     'syncToken': _token,
     'events': {for (final e in _events.entries) e.key: _encodeItem(e.value)},
-    'revisions': [for (final r in _revisions) _revisionJson(r)],
+    'revisions': [for (final r in _revisions) revisionToJson(r)],
   };
 
   void _loadJson(Map<String, dynamic> j) {
@@ -115,170 +93,61 @@ class PersistentEventStore implements EventStore {
       _events[e.key] = _decodeItem(e.value as Map<String, dynamic>);
     }
     for (final r in j['revisions'] as List<dynamic>) {
-      _revisions.add(_revisionFromJson(r as Map<String, dynamic>));
+      _revisions.add(revisionFromJson(r as Map<String, dynamic>));
     }
-  }
-
-  void _loadLegacy() {
-    final raw = storage.read(key);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      _loadJson(jsonDecode(raw) as Map<String, dynamic>);
-      _loaded = true;
-      _legacyFallback = true;
-    } catch (_) {
-      storage.write('$key.unreadable', raw);
-      _loadJson({'events': <String, dynamic>{}, 'revisions': <dynamic>[]});
-      _loaded = true;
-    }
-  }
-
-  void _writeLegacy() => writeOrThrow(storage, key, jsonEncode(toJson()));
-
-  Future<void> _ensureLoaded() async {
-    if (_loaded) {
-      await _maybeMigrate();
-      return;
-    }
-    final metaRaw = await _items.read(_metaKey);
-    final events = <String, dynamic>{};
-    final prefix = '$_prefix/item/';
-    for (final k in await _items.keys()) {
-      if (k.startsWith(prefix)) {
-        final raw = await _items.read(k);
-        if (raw != null) events[k.substring(prefix.length)] = jsonDecode(raw);
-      }
-    }
-    String? token;
-    var revisions = <dynamic>[];
-    if (metaRaw != null) {
-      final meta = jsonDecode(metaRaw) as Map<String, dynamic>;
-      token = meta['syncToken'] as String?;
-      revisions = meta['revisions'] as List<dynamic>;
-    }
-    _loadJson({'syncToken': token, 'events': events, 'revisions': revisions});
-    _loaded = true;
-  }
-
-  Future<void> _maybeMigrate() async {
-    if (!_legacyFallback || _migrationAttempted) return;
-    _migrationAttempted = true;
-    try {
-      await _migrate();
-    } catch (_) {
-      // Keep the legacy entry and the whole-blob fallback.
-    }
-  }
-
-  Future<void> _migrate() async {
-    for (final e in _events.entries) {
-      await _items.write(_itemKey(e.key), jsonEncode(_encodeItem(e.value)));
-    }
-    await _items.write(
-      _metaKey,
-      jsonEncode({
-        'syncToken': _token,
-        'revisions': [for (final r in _revisions) _revisionJson(r)],
-      }),
-    );
-    if (await _items.read(_metaKey) == null) {
-      throw StateError('meta write-back read failed');
-    }
-    final seen = <String>{};
-    final prefix = '$_prefix/item/';
-    for (final k in await _items.keys()) {
-      if (k.startsWith(prefix)) {
-        if (await _items.read(k) == null) {
-          throw StateError('$k write-back read failed');
-        }
-        seen.add(k.substring(prefix.length));
-      }
-    }
-    if (!_events.keys.every(seen.contains)) {
-      throw StateError('item write-back read is incomplete');
-    }
-    storage.remove(key);
-    _legacyFallback = false;
-  }
-
-  Future<void> _writeItem(String uid) async {
-    if (_legacyFallback) {
-      _writeLegacy();
-      return;
-    }
-    final s = _events[uid];
-    if (s == null) {
-      await _items.remove(_itemKey(uid));
-    } else {
-      await _items.write(_itemKey(uid), jsonEncode(_encodeItem(s)));
-    }
-  }
-
-  Future<void> _writeMeta() async {
-    if (_legacyFallback) {
-      _writeLegacy();
-      return;
-    }
-    await _items.write(
-      _metaKey,
-      jsonEncode({
-        'syncToken': _token,
-        'revisions': [for (final r in _revisions) _revisionJson(r)],
-      }),
-    );
   }
 
   @override
   Future<StoredEvent?> get(String uid) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     final s = _events[uid];
     return s == null ? null : _clone(s);
   }
 
   @override
   Future<List<StoredEvent>> all() async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     return [for (final s in _events.values) _clone(s)];
   }
 
   @override
   Future<void> put(String uid, StoredEvent s) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     _events[uid] = _clone(s);
-    await _writeItem(uid);
+    await _records.writeItem(uid);
   }
 
   @override
   Future<void> remove(String uid) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     _events.remove(uid);
-    await _writeItem(uid);
+    await _records.writeItem(uid);
   }
 
   @override
   Future<String?> getSyncToken() async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     return _token;
   }
 
   @override
   Future<void> setSyncToken(String? token) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     _token = token;
-    await _writeMeta();
+    await _records.writeMeta();
   }
 
   @override
   Future<void> addRevision(Revision r) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     _revisions.add(r);
     _trimRevisions(r.uid);
-    await _writeMeta();
+    await _records.writeMeta();
   }
 
   @override
   Future<List<Revision>> revisions(String uid) async {
-    await _ensureLoaded();
+    await _records.ensureLoaded();
     return [
       for (final r in _revisions)
         if (r.uid == uid) r,

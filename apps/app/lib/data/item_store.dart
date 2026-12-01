@@ -1,9 +1,26 @@
+import 'package:davdart/davdart.dart';
+
 import 'key_value_storage.dart';
 
 /// How many earlier versions an item keeps when a sync merge had to pick a
 /// winner. The merge engine stores the loser in history, so trimming drops
 /// only the oldest entries.
 const int kRevisionCap = 20;
+
+/// Keeps at most [kRevisionCap] revisions per item in [revisions], dropping the
+/// oldest of that item's entries.
+void trimRevisions(List<Revision> revisions, String uid) {
+  final at = <int>[];
+  for (var i = 0; i < revisions.length; i++) {
+    if (revisions[i].uid == uid) at.add(i);
+  }
+  final excess = at.length - kRevisionCap;
+  if (excess <= 0) return;
+  final drop = at.sublist(0, excess).toSet();
+  for (var i = revisions.length - 1; i >= 0; i--) {
+    if (drop.contains(i)) revisions.removeAt(i);
+  }
+}
 
 /// Async per-item persistence: one record per item uid plus a small meta
 /// record, so editing one item writes only that record instead of the whole
