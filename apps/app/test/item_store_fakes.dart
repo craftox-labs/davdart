@@ -11,6 +11,9 @@ class ParkingItemStore implements ItemStore {
 
   final ItemStore inner;
 
+  @override
+  bool get isDurable => inner.isDurable;
+
   final Map<String, int> _calls = {};
   final Map<String, Completer<void>> _parkers = {};
   final Map<String, Completer<void>> _arrivals = {};
@@ -80,6 +83,9 @@ class ParkingItemStore implements ItemStore {
 /// An [ItemStore] whose key listing fails, as a broken backend would.
 class BrokenItemStore implements ItemStore {
   @override
+  bool get isDurable => true;
+
+  @override
   Future<String?> read(String key) async => null;
 
   @override
@@ -99,6 +105,9 @@ class MangledItemStore implements ItemStore {
   MangledItemStore(this.inner);
 
   final ItemStore inner;
+
+  @override
+  bool get isDurable => inner.isDurable;
 
   @override
   Future<String?> read(String key) async {

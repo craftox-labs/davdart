@@ -36,6 +36,12 @@ abstract class ItemStore {
 
   /// Every key currently stored.
   Future<Iterable<String>> keys();
+
+  /// Whether a record written here is read again by a later session. False for
+  /// a backend that is only a stand-in for this session (the localStorage
+  /// fallback used while IndexedDB is blocked): importing into it would delete
+  /// the one copy the next session can see.
+  bool get isDurable => true;
 }
 
 /// Tracks writes that have been issued but not yet committed, so a page can
@@ -67,8 +73,11 @@ class PendingWrites {
 /// tests and as a fallback so stores keep round-tripping through the same
 /// storage instance.
 class KeyValueItemStore implements ItemStore {
-  KeyValueItemStore(this.storage);
+  KeyValueItemStore(this.storage, {this.isDurable = true});
   final KeyValueStorage storage;
+
+  @override
+  final bool isDurable;
 
   @override
   Future<String?> read(String key) async => storage.read(key);
@@ -97,6 +106,9 @@ class GuardedItemStore implements ItemStore {
   GuardedItemStore(this.inner, {this.dead});
   final ItemStore inner;
   final bool Function()? dead;
+
+  @override
+  bool get isDurable => inner.isDurable;
 
   bool get _ignore => dead?.call() ?? false;
 

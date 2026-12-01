@@ -14,6 +14,8 @@ import 'item_store_fakes.dart';
 class _RefusingItems implements ItemStore {
   final Map<String, String> data = {};
   @override
+  bool get isDurable => true;
+  @override
   Future<String?> read(String key) async => data[key];
   @override
   Future<void> write(String key, String value) async {
@@ -218,6 +220,45 @@ void main() {
       'B',
     ]);
   });
+
+  test(
+    'a session on the fallback backend never migrates or deletes the blob',
+    () async {
+      final memory = MemoryNoteStore();
+      await memory.put('n1', _stored('n1', 'A'));
+      final storage = MemoryStorage()
+        ..data['davdart.space.v1'] = jsonEncode(memory.toJson());
+      // IndexedDB failed to open, so records go to localStorage for this
+      // session only: a later session reading IndexedDB would never see them.
+      final items = KeyValueItemStore(MemoryStorage(), isDurable: false);
+
+      final store = PersistentNoteStore(storage, items: items);
+      expect((await store.all()).map((s) => s.local.summary), ['A']);
+      expect(
+        storage.read('davdart.space.v1'),
+        isNotNull,
+        reason: 'the blob is the only copy a later session can see',
+      );
+      expect(
+        await items.keys(),
+        isEmpty,
+        reason: 'nothing is imported into a backend nobody reads later',
+      );
+
+      // Edits keep going to the blob, so they survive the next session too.
+      await store.put('n2', _stored('n2', 'B'));
+      final notes =
+          (jsonDecode(storage.read('davdart.space.v1')!)
+                  as Map<String, dynamic>)['notes']
+              as Map<String, dynamic>;
+      expect(notes.keys.toSet(), {'n1', 'n2'});
+      final next = PersistentNoteStore(storage, items: MemoryItemStore());
+      expect([for (final s in await next.all()) s.local.summary]..sort(), [
+        'A',
+        'B',
+      ]);
+    },
+  );
 
   test('a damaged legacy blob does not hide the records', () async {
     final storage = MemoryStorage();

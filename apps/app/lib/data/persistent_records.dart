@@ -32,7 +32,9 @@ Revision revisionFromJson(Map<String, dynamic> m) => Revision(
 /// the source until it is migrated into the per-item store; a failed import
 /// keeps it, and reads and writes fall back to it, so data is never lost. A
 /// damaged legacy value is kept under `<key>.unreadable` and the store starts
-/// empty, matching the previous behaviour.
+/// empty, matching the previous behaviour. Nothing is imported while the item
+/// store is not [ItemStore.isDurable], because those records would not be read
+/// by the next session: the blob stays the source instead.
 ///
 /// The three persistent stores share this engine, so the load, migration and
 /// fallback rules exist once instead of three times.
@@ -147,6 +149,18 @@ class PersistentRecords {
       // rather than deleted on the strength of a read.
       await _loadRecords(meta);
       _legacyFallback = false;
+      return;
+    }
+    if (!items.isDurable) {
+      // The backend is a stand-in for this session only (the localStorage
+      // fallback while IndexedDB is blocked), so a later session will not read
+      // what is imported here. The blob is the only copy both sessions can
+      // see: keep it, and keep writing to it rather than migrate.
+      if (_loadLegacy()) {
+        _legacyFallback = true;
+        return;
+      }
+      await _loadRecords(null);
       return;
     }
     if (_loadLegacy()) {

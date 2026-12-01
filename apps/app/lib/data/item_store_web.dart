@@ -35,6 +35,11 @@ class IndexedDbItemStore implements ItemStore {
   /// Set once IndexedDB is known to be unusable; every call then goes here.
   ItemStore? _fallback;
 
+  /// True until an open attempt fails: the fallback's records are invisible to
+  /// a later session in which IndexedDB works, so nothing may migrate into it.
+  @override
+  bool get isDurable => _fallback == null;
+
   /// Writes that have been issued but not yet committed, so the page can wait
   /// for them when it is hidden or closed.
   final PendingWrites _pending = PendingWrites();
@@ -52,7 +57,7 @@ class IndexedDbItemStore implements ItemStore {
       // Blocked or broken: one fallback for the rest of the session, so a
       // retry cannot start writing to a second place halfway through.
       _opening = null;
-      _fallback = KeyValueItemStore(defaultStorage());
+      _fallback = KeyValueItemStore(defaultStorage(), isDurable: false);
       return null;
     }
   }
@@ -200,7 +205,7 @@ ItemStore defaultItemStore() {
     store = IndexedDbItemStore();
   } catch (_) {
     // Storage blocked before the store could even be built.
-    return KeyValueItemStore(defaultStorage());
+    return KeyValueItemStore(defaultStorage(), isDurable: false);
   }
   _flushWhenHidden(store);
   return store;
