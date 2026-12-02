@@ -1140,44 +1140,13 @@ class AppState extends ChangeNotifier {
         : '$_viewsKey.$id';
   }
 
-  /// Moves the views of the old prefs key into notes, once per Space, when
-  /// the source is writable. The old key stays until every view is saved,
-  /// then a marker says it is done, so nothing is duplicated (a view whose
-  /// name already exists as a note is skipped, which also covers a retry
-  /// after a partly failed run).
-  Future<void> _migrateViews(EditableNoteSource src) async {
-    final p = prefs;
-    if (p == null) return;
-    final key = _viewsKeyNow;
-    final done = '$key.migrated';
-    if (p.read(done) == '1') return;
-    final raw = p.read(key);
-    final old = <SavedView>[];
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        for (final j in jsonDecode(raw) as List<dynamic>) {
-          final v = SavedView.fromLegacyJson(j);
-          if (v != null) old.add(v);
-        }
-      } catch (_) {
-        // Unreadable old data: nothing to move; mark done below.
-      }
-    }
-    final have = {for (final v in savedViews) v.name};
-    for (final v in old) {
-      if (!have.add(v.name)) continue;
-      await src.save(
-        SavedView(
-          v.name,
-          v.view,
-          v.query,
-          v.tags,
-          uid: newUid(prefix: 'davdart-view'),
-        ).toNote(),
-      );
-    }
-    p.write(done, '1');
-  }
+  /// Moves the views of the old prefs key into notes (see
+  /// [WorkspaceSession.migrateViews]).
+  Future<void> _migrateViews(EditableNoteSource src) => session.migrateViews(
+    src,
+    prefs: () => prefs,
+    viewsKey: () => _viewsKeyNow,
+  );
 
   /// Backs the sidebar search box so applying a saved view shows its text.
   final searchController = TextEditingController();
