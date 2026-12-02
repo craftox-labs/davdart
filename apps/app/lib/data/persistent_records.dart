@@ -236,6 +236,13 @@ class PersistentRecords {
   }
 
   Future<void> _loadAndMigrate() async {
+    // The flags describe an attempt, not the store: a load that fails after
+    // they are set (the read-only copy could not be read, a record listing
+    // failed) is retried, and the retry may take a different branch now that
+    // the tab holding the lock has finished. Starting from clean means a load
+    // that finds the imported records reports ok and accepts writes again.
+    _readOnly = false;
+    _readOnlyWaiting = false;
     final meta = await _readMeta();
     if (meta != null) {
       await _adoptMeta(meta);
