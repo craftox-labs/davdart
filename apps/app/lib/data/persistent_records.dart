@@ -97,8 +97,10 @@ class PersistentRecords {
   /// Every stored uid.
   final Iterable<String> Function() uids;
 
-  /// The legacy blob as read on creation, before anything parsed it: a load
-  /// only spends time on it when no per-item meta record exists.
+  /// The legacy blob as it was last read: on creation, and again under the
+  /// import lock (or before a read-only load), because the copy a waiting tab
+  /// read on creation can be older than the blob it is finally let in on. A
+  /// load only spends time on it when no per-item meta record exists.
   ///
   /// It is kept until a load settles successfully, because a load can still
   /// fail after the blob filled memory (the import failed, a record write
@@ -249,6 +251,11 @@ class PersistentRecords {
       await _adoptMeta(meta);
       return;
     }
+    // The blob is read again now that no other tab can be writing it: the copy
+    // the constructor took can be older. A tab whose import failed stays on the
+    // blob and writes its edits there, so importing the snapshot from creation
+    // would write those edits away and then remove the only copy of them.
+    _legacyRaw = storage.read(key);
     if (!_loadLegacy()) {
       // Damaged (kept under `<key>.unreadable`) and already replaced in memory
       // by an empty store: the records are all there is.
