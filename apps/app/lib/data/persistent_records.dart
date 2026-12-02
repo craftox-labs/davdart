@@ -84,7 +84,17 @@ class PersistentRecords {
 
   /// The legacy blob as read on creation, before anything parsed it: a load
   /// only spends time on it when no per-item meta record exists.
+  ///
+  /// It is kept until a load settles successfully, because a load can still
+  /// fail after the blob filled memory (`writeIfAbsent` refused, a failed poll
+  /// read in the wait loop): a retry must then take the same branch instead of
+  /// finding "no blob" and replacing memory with the records it never got to
+  /// write. See [_loadLegacy].
   String? _legacyRaw;
+
+  /// Whether a damaged legacy value has already been kept under
+  /// `<key>.unreadable`, so a retried load does not write it again.
+  bool _legacyKept = false;
 
   bool _legacyFallback = false;
 
@@ -160,6 +170,9 @@ class PersistentRecords {
       unawaited(
         _loadAndMigrate().then(
           (_) {
+            // The load settled, so the blob is no longer needed to decide what
+            // the source is; a retry can no longer happen.
+            _legacyRaw = null;
             _loaded = true;
             _loading = false;
             _settleWaiters(null, null);
@@ -234,21 +247,21 @@ class PersistentRecords {
   }
 
   /// The legacy blob, parsed into memory; false (after keeping a `.unreadable`
-  /// copy) when it is missing or damaged.
+  /// copy) when it is missing or damaged. The blob itself is not forgotten
+  /// here: the load may still fail after this point, and a retry has to take
+  /// the same branch. [ensureLoaded] drops it once a load settles.
   bool _loadLegacy() {
     final raw = _legacyRaw;
-    if (raw == null || raw.isEmpty) {
-      _legacyRaw = null;
-      return false;
-    }
+    if (raw == null || raw.isEmpty) return false;
     try {
       loadJson(jsonDecode(raw) as Map<String, dynamic>);
-      _legacyRaw = null;
       return true;
     } catch (_) {
-      _legacyRaw = null;
-      // Keep the damaged value for recovery, then start from the records.
-      storage.write('$key.unreadable', raw);
+      if (!_legacyKept) {
+        _legacyKept = true;
+        // Keep the damaged value for recovery, then start from the records.
+        storage.write('$key.unreadable', raw);
+      }
       loadJson({
         'syncToken': null,
         collection: <String, dynamic>{},
