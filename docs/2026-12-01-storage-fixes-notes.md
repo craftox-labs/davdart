@@ -141,7 +141,9 @@ as left by a killed tab and dropped, and the claim is removed when the import
 settles either way. If the winner does not finish within about 2 s the loser
 stays on the blob, which nothing deletes. Tests: one import for two tabs
 (the item write happens once) and a record the winner added mid-import
-survives a reload (`test/persistent_concurrency_test.dart`).
+survives a reload (`test/persistent_concurrency_test.dart`). **Superseded in
+the third round** (`8703208`): the winner does finish and does delete the blob,
+so the loser now fails the load and retries instead of settling on it.
 
 **M2 — no meta marker for a local-only store** (`8fe647f`). The first record
 write also writes the meta record (and so does the import and `writeMeta`), so
@@ -163,8 +165,13 @@ decoder (`decodeItem`), so a record that parses but cannot be decoded is
 skipped and left in place like one that does not parse. Tests: a flaky key
 listing fails the first load and the second succeeds, two waiters both get the
 error, a misshapen record is skipped and left, an unparseable record does not
-stop the ones after it (`test/persistent_load_test.dart`). The legacy blob is
-no longer consumed before it is used, so a retry can still import it.
+stop the ones after it (`test/persistent_load_test.dart`). **The blob is not
+consumed before it is used, but that alone did not make a retry import it:**
+`_loadLegacy` still cleared `_legacyRaw` on success, so a load that failed
+after that point (a refused claim write, a failed poll read) retried into the
+"no blob" path and replaced memory with the records the failed import never
+wrote. Fixed in the third round: the blob is kept until a load settles
+(`b844fe7`).
 
 **M4 — strict durability everywhere, and a flush that did nothing**
 (`48b37a0`). `ItemStore.writeMany` commits the whole import in one transaction
