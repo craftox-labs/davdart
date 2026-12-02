@@ -6,6 +6,8 @@ import 'package:forui/forui.dart';
 
 import '../data/browser_storage_stub.dart'
     if (dart.library.js_interop) '../data/browser_storage_web.dart';
+import '../data/item_store_stub.dart'
+    if (dart.library.js_interop) '../data/item_store_web.dart';
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
@@ -42,8 +44,11 @@ import 'theme.dart';
 /// The real app: Spaces kept in browser storage. `Planning` is filled once
 /// from the board server's feed; edits stay on this device until a server is
 /// connected.
-SpaceCatalog defaultCatalog() =>
-    SpaceCatalog(defaultStorage(), planningSeed: ApiNoteSource());
+SpaceCatalog defaultCatalog() => SpaceCatalog(
+  defaultStorage(),
+  items: defaultItemStore(),
+  planningSeed: ApiNoteSource(),
+);
 
 AppState _fromCatalog(SpaceCatalog c) => AppState(
   c.current == null ? const EmptyNoteSource() : c.sourceFor(c.current!),

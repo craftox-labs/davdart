@@ -56,7 +56,7 @@ void main() {
       expect(SpaceCatalog(m).spaces, isEmpty);
     });
 
-    test('removing a Space removes only its own keys', () {
+    test('removing a Space removes only its own keys', () async {
       final m = MemoryStorage();
       final c = catalogWithPlanning(m);
       final a = c.add('A');
@@ -73,12 +73,12 @@ void main() {
       ]) {
         m.write(k, 'x');
       }
-      c.remove(a.id);
+      await c.remove(a.id);
       expect(m.keys.where((k) => k.startsWith('sp.${a.id}.')), isEmpty);
       expect(m.read('sp.${b.id}.davdart.space.v1'), 'x');
       expect(m.read('davdart.space.v1'), 'x'); // Planning untouched
       expect(m.read('davdart.section.v1'), 'x');
-      c.remove(SpaceCatalog.planningId);
+      await c.remove(SpaceCatalog.planningId);
       for (final k in SpaceCatalog.legacyKeys) {
         expect(m.read(k), isNull, reason: k);
       }
@@ -87,35 +87,38 @@ void main() {
       expect(m.read('davdart.spaces.v1'), isNot(contains('planning')));
     });
 
-    test('a Space id that is a prefix of another keeps the other keys', () {
-      final m = MemoryStorage();
-      final c = SpaceCatalog(m);
-      final a = c.add('A');
-      // Same dotted prefix: id "<a>.x" has keys under "sp.<a>.x.".
-      final longId = '${a.id}.x';
-      m.write(
-        'davdart.spaces.v1',
-        '[{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"}]',
-      );
-      final c2 = SpaceCatalog(m);
-      m.write('sp.$longId.davdart.space.v1', 'keep');
-      m.write('sp.${a.id}.davdart.space.v1', 'gone');
-      c2.remove(a.id);
-      expect(m.read('sp.$longId.davdart.space.v1'), 'keep');
-      expect(m.read('sp.${a.id}.davdart.space.v1'), isNull);
-    });
+    test(
+      'a Space id that is a prefix of another keeps the other keys',
+      () async {
+        final m = MemoryStorage();
+        final c = SpaceCatalog(m);
+        final a = c.add('A');
+        // Same dotted prefix: id "<a>.x" has keys under "sp.<a>.x.".
+        final longId = '${a.id}.x';
+        m.write(
+          'davdart.spaces.v1',
+          '[{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"}]',
+        );
+        final c2 = SpaceCatalog(m);
+        m.write('sp.$longId.davdart.space.v1', 'keep');
+        m.write('sp.${a.id}.davdart.space.v1', 'gone');
+        await c2.remove(a.id);
+        expect(m.read('sp.$longId.davdart.space.v1'), 'keep');
+        expect(m.read('sp.${a.id}.davdart.space.v1'), isNull);
+      },
+    );
 
-    test('removing the open Space opens the next, else the previous', () {
+    test('removing the open Space opens the next, else the previous', () async {
       final c = catalogWithPlanning(MemoryStorage());
       final a = c.add('A');
       final b = c.add('B');
       c.select(SpaceCatalog.planningId);
-      c.remove(SpaceCatalog.planningId);
+      await c.remove(SpaceCatalog.planningId);
       expect(c.current, a.id);
       c.select(b.id);
-      c.remove(b.id);
+      await c.remove(b.id);
       expect(c.current, a.id); // no next: the previous
-      c.remove(a.id);
+      await c.remove(a.id);
       expect(c.current, isNull);
       expect(c.spaces, isEmpty);
     });

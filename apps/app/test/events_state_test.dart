@@ -42,6 +42,11 @@ Future<AppState> _open(
   return s;
 }
 
+String _stored(MemoryStorage m, String prefix) => m.keys
+    .where((k) => k.startsWith(prefix))
+    .map((k) => m.read(k) ?? '')
+    .join('\n');
+
 // 2026-11-20 is a Friday.
 final _noon = DateTime(2026, 11, 20, 12);
 final _day = DateTime.utc(2026, 11, 20);
@@ -122,13 +127,13 @@ void main() {
       expect(e.categories, ['health']);
       expect(e.dtstart!.value, '20261201T073000Z');
       expect(e.dtend!.value, '20261201T081500Z');
-      expect(m.read('davdart.events.v1'), contains('Dentist'));
+      expect(_stored(m, 'davdart.events.v1'), contains('Dentist'));
       expect(m.keys.any((k) => k.contains('tasks')), isFalse);
       await s.createSpace('Other');
       final id = s.currentSpaceId!;
       await s.addEvent('Other event', start: _day);
-      expect(m.read('sp.$id.events.v1'), contains('Other event'));
-      expect(m.read('sp.$id.events.v1'), isNot(contains('Dentist')));
+      expect(_stored(m, 'sp.$id.events.v1'), contains('Other event'));
+      expect(_stored(m, 'sp.$id.events.v1'), isNot(contains('Dentist')));
       expect(await s.addEvent('  ', start: _day), isNull);
       await s.switchSpace(SpaceCatalog.planningId);
       expect(s.events.map((e) => e.summary), ['Dentist']);
@@ -157,8 +162,8 @@ void main() {
       await s.addEvent('Sub', start: _day);
       await s.switchSpace(SpaceCatalog.planningId);
       await s.deleteSpace();
-      expect(m.read('davdart.events.v1'), isNull);
-      expect(m.read('sp.$sub.events.v1'), contains('Sub'));
+      expect(m.keys.where((k) => k.startsWith('davdart.events.v1')), isEmpty);
+      expect(_stored(m, 'sp.$sub.events.v1'), contains('Sub'));
     });
   });
 

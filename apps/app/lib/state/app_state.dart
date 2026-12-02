@@ -975,7 +975,7 @@ class AppState extends ChangeNotifier {
     if (_recents.remove(id) != null) {
       prefs?.write(_recentsKey, jsonEncode(_recents));
     }
-    c.remove(id);
+    await c.remove(id);
     if (isCurrent && next == null) {
       navHistory.clear();
       await _openCurrent();
