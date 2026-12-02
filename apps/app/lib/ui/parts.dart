@@ -107,13 +107,13 @@ class ItemRow extends StatelessWidget {
       onPress: onPress,
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: t.space.xs,
-          vertical: t.space.sm,
+          horizontal: t.space.inlineGapTight,
+          vertical: t.space.rowGap,
         ),
         child: Row(
           children: [
             Icon(icon, size: t.icons.md, color: t.muted),
-            SizedBox(width: t.space.sm),
+            SizedBox(width: t.space.inlineGap),
             Expanded(
               child: OverflowTip(
                 title.isEmpty ? 'Untitled' : title,
@@ -121,7 +121,7 @@ class ItemRow extends StatelessWidget {
               ),
             ),
             if (note.isNotEmpty) ...[
-              SizedBox(width: t.space.sm),
+              SizedBox(width: t.space.inlineGap),
               Text(note, style: t.type.captionStyle.copyWith(color: t.muted)),
             ],
           ],
