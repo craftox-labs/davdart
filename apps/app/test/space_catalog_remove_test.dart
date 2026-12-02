@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/item_store.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -7,13 +10,24 @@ import 'package:http/testing.dart';
 
 import 'item_store_fakes.dart';
 
-/// An [ItemStore] whose record deletes can be made to fail, as a store that is
-/// locked or broken while the Space is being removed does.
+/// An [ItemStore] whose record deletes can be made to fail or to wait, as a
+/// store that is locked or slow while a Space is being removed does.
 class _FlakyRemoveStore implements ItemStore {
   _FlakyRemoveStore(this.inner);
 
   final MemoryItemStore inner;
   bool failRemoves = false;
+
+  /// While set, a delete waits for [release], so a test can act while a
+  /// cleanup is still running.
+  bool parkRemoves = false;
+  Completer<void>? _parked;
+  Completer<void>? _arrival;
+
+  /// Completes when a parked delete has started.
+  Future<void> get arrived => (_arrival ??= Completer<void>()).future;
+
+  void release() => _parked?.complete();
 
   @override
   bool get isDurable => inner.isDurable;
@@ -35,6 +49,11 @@ class _FlakyRemoveStore implements ItemStore {
   @override
   Future<void> remove(String key) async {
     if (failRemoves) throw StateError('the record store is locked');
+    if (parkRemoves) {
+      final arrival = _arrival ??= Completer<void>();
+      if (!arrival.isCompleted) arrival.complete();
+      await (_parked ??= Completer<void>()).future;
+    }
     await inner.remove(key);
   }
 
@@ -182,6 +201,53 @@ void main() {
     await again.pendingRecordCleanup;
     expect(await items.read(record), isNull);
     expect(storage.read('davdart.recordcleanup.v1'), isNot(contains(one.id)));
+  });
+
+  test('a re-created Space is cleared before a zombie can write', () async {
+    final storage = MemoryStorage();
+    final items = _FlakyRemoveStore(MemoryItemStore());
+    final c = SpaceCatalog(
+      storage,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: _server(),
+      items: items,
+    );
+    await c.signIn('tm', 'pw');
+    final id = c.spaces.single.id;
+    final record = 'sp.$id.tasks.v1/item/old';
+    // The Space's own stores, as a save still in flight would hold them.
+    final zombie = c.sourceFor(id);
+    await items.write(record, '{}');
+    items.failRemoves = true;
+    expect(await c.remove(id), isTrue);
+    items.failRemoves = false;
+    expect(await items.read(record), isNotNull, reason: 'the delete failed');
+
+    // Signing in again finds the collection, so the id comes back and its old
+    // records are cleared first. Hold that clear open.
+    items.parkRemoves = true;
+    final again = c.signIn('tm', 'pw');
+    await items.arrived;
+    await zombie.taskStore.put(
+      't2',
+      StoredTask(local: Task(uid: 't2', summary: 'Zombie'), dirty: true),
+    );
+    expect(
+      await items.read(record),
+      isNotNull,
+      reason: 'the record the delete failed on is still there',
+    );
+    expect(
+      await items.read('sp.$id.tasks.v1/item/t2'),
+      isNull,
+      reason: 'the id is not live yet, so a save of the dead Space is ignored',
+    );
+
+    items.release();
+    await again;
+    expect(c.spaces.single.id, id);
+    expect(await items.read(record), isNull);
+    expect(await items.read('sp.$id.tasks.v1/item/t2'), isNull);
   });
 
   test('a re-created Space does not pick up its old records', () async {

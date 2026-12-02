@@ -427,7 +427,6 @@ class SpaceCatalog {
     var added = 0;
     for (final f in found) {
       final id = 'srv-${Uri.encodeComponent(f.path)}';
-      _deleted.remove(id); // a Space removed earlier may come back
       final have = spaces.indexWhere((s) => s.collection == f.path);
       if (have >= 0) {
         _applyName(have, f.name);
@@ -458,8 +457,12 @@ class SpaceCatalog {
       }
       // The id is derived from the collection path, so a Space removed earlier
       // for the same collection gets it back: its old records must not be
-      // loaded as live data, so clear them before its stores exist.
+      // loaded as live data, so clear them before its stores exist. The id
+      // stops being dead only after that, so a save or sync of the removed
+      // Space that is still running is ignored instead of writing records the
+      // clear does not know about.
       await _clearIfPending(id);
+      _deleted.remove(id);
       spaces.add(
         SpaceInfo(
           id,
@@ -551,8 +554,8 @@ class SpaceCatalog {
       collection: path,
       notes: notes,
     );
-    _deleted.remove(info.id);
     await _clearIfPending(info.id);
+    _deleted.remove(info.id);
     spaces.add(info);
     _save();
     return info;
