@@ -313,6 +313,42 @@ void main() {
     },
   );
 
+  test('a blob-only session refuses to write once the records are live', () async {
+    final memory = MemoryNoteStore();
+    await memory.put('n1', _stored('n1', 'A'));
+    final storage = MemoryStorage()
+      ..data['davdart.space.v1'] = jsonEncode(memory.toJson());
+
+    // A tab on the fallback backend: for this session the blob is the source.
+    final blobOnly = PersistentNoteStore(
+      storage,
+      items: KeyValueItemStore(storage, isDurable: false),
+    );
+    expect((await blobOnly.all()).map((s) => s.local.summary), ['A']);
+
+    // Another tab migrates the blob into records and drops it.
+    final other = PersistentNoteStore(
+      storage,
+      items: KeyValueItemStore(storage),
+    );
+    expect((await other.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read('davdart.space.v1'), isNull);
+
+    // The stale tab's edit must fail visibly rather than rebuild a blob that
+    // the next session ignores.
+    await expectLater(
+      blobOnly.put('n2', _stored('n2', 'B')),
+      throwsA(isA<StorageWriteException>()),
+    );
+    expect(
+      storage.read('davdart.space.v1'),
+      isNull,
+      reason: 'never recreate the blob once the records are live',
+    );
+    final again = PersistentNoteStore(storage);
+    expect((await again.all()).map((s) => s.local.summary), ['A']);
+  });
+
   test('records always come with a meta marker', () async {
     final storage = MemoryStorage();
     final items = MemoryItemStore();

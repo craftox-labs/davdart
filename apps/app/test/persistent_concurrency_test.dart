@@ -195,6 +195,39 @@ void main() {
     },
   );
 
+  test('a tab that loses the claim never falls back to the blob', () async {
+    final storage = await _legacy({'n1': 'A', 'n2': 'B'});
+    final inner = MemoryItemStore();
+    final items = ParkingItemStore(inner);
+    final first = PersistentNoteStore(storage, items: items);
+    final second = PersistentNoteStore(storage, items: items);
+
+    // The first tab holds the claim and sits in the middle of its import.
+    items.hold('write', _item('n1'), 1);
+    final loadFirst = first.all();
+    await items.arrived('write', _item('n1'), 1);
+
+    // The second tab loses the claim and its wait runs out. It must not settle
+    // on the blob (the winner is about to delete it), so its load fails.
+    await expectLater(second.all(), throwsA(isA<StateError>()));
+
+    items.releaseAll();
+    await loadFirst;
+
+    // Its next call sees the winner's meta record and loads the records.
+    expect(_uids(await second.all())..sort(), ['n1', 'n2']);
+
+    // An edit from that tab now goes to a record, not to a revived blob.
+    await second.put('n3', _note('n3', 'New'));
+    expect(
+      storage.read(_key),
+      isNull,
+      reason: 'the import removed it and nothing may recreate it',
+    );
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(_uids(await again.all())..sort(), ['n1', 'n2', 'n3']);
+  });
+
   // A widget test's own zone and the zone of `runAsync` are different: a later
   // call must not be left waiting on the first caller's event loop, or a screen
   // that loads twice stays on its spinner and `pumpAndSettle` never settles.

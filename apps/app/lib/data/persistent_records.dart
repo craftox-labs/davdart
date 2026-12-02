@@ -131,22 +131,40 @@ class PersistentRecords {
   static const _importWaitTries = 100;
   static const _importStale = Duration(seconds: 60);
 
-  /// The meta record the importing tab writes, or null when it gave up (or is
-  /// still busy after [_importPoll] × [_importWaitTries]).
+  /// How many times a tab takes over (or competes for) the import claim after
+  /// the tab holding it dropped it without importing. Bounded so a pair of
+  /// tabs that keep failing cannot spin here.
+  static const _importRounds = 3;
+
+  /// Waits for the tab that holds the import claim to publish its meta record.
+  ///
+  /// Null means the claim went away without one, so that tab's import failed
+  /// and the blob is still the source: the caller may claim it itself. Throws
+  /// when the wait runs out with a claim still in place, because that tab may
+  /// delete the blob at any moment: a tab that gave up into blob mode would
+  /// hold stale data for the whole session and rewrite a blob nobody reads.
   Future<Map<String, dynamic>?> _waitForPeerImport() async {
     for (var i = 0; i < _importWaitTries; i++) {
       await Future<void>.delayed(_importPoll);
       final meta = await _readMeta();
       if (meta != null) return meta;
       final claim = await items.read(_importKey);
-      if (claim == null) return null;
+      if (claim == null) {
+        // The winner writes its meta record before it drops the claim, so a
+        // missing claim means either that it finished (re-read: the record may
+        // have landed after the read above) or that it gave up.
+        final settled = await _readMeta();
+        return settled;
+      }
       if (_isStaleClaim(claim)) {
         // The tab that held it is gone; drop the claim so a later load imports.
         await items.remove(_importKey);
         return null;
       }
     }
-    return null;
+    final meta = await _readMeta();
+    if (meta != null) return meta;
+    throw StateError('the legacy import claim of $_prefix is still held');
   }
 
   static bool _isStaleClaim(String claim) {
@@ -227,19 +245,27 @@ class PersistentRecords {
     if (_loadLegacy()) {
       // The legacy blob is the source until the import is verified.
       _legacyFallback = true;
-      if (!await items.writeIfAbsent(_importKey, _stamp())) {
+      for (var round = 0; round < _importRounds; round++) {
+        if (await items.writeIfAbsent(_importKey, _stamp())) {
+          await _migrateOnce();
+          return;
+        }
         // Another tab is importing the same blob. Importing it too would write
         // this tab's stale snapshot over whatever that tab has stored by then
         // (and its cleanup would delete the records it added), so wait for its
         // meta record instead. Nothing is deleted here either way.
         final meta = await _waitForPeerImport();
-        if (meta == null) return;
-        await _loadRecords(meta);
-        _legacyFallback = false;
-        return;
+        if (meta != null) {
+          await _loadRecords(meta);
+          _legacyFallback = false;
+          return;
+        }
+        // The claim went without a meta record: the tab that held it failed
+        // and left the blob in place, so this tab may take it over.
       }
-      await _migrateOnce();
-      return;
+      // No answer can be trusted without a meta record: fail the load (the next
+      // call retries) rather than settle on a blob another tab may delete.
+      throw StateError('the legacy import of $_prefix did not settle');
     }
     // No meta and no usable legacy blob (missing or damaged): the records are
     // all there is, including those of an earlier partial import.
@@ -314,7 +340,7 @@ class PersistentRecords {
   /// legacy blob is still the source, rewrites that blob instead.
   Future<void> writeItem(String uid) async {
     if (_legacyFallback) {
-      _writeLegacy();
+      await _writeLegacy();
       return;
     }
     final encoded = encodeItem(uid);
@@ -336,7 +362,7 @@ class PersistentRecords {
   /// source, rewrites that blob instead.
   Future<void> writeMeta() async {
     if (_legacyFallback) {
-      _writeLegacy();
+      await _writeLegacy();
       return;
     }
     await _writeMarker();
@@ -350,7 +376,14 @@ class PersistentRecords {
     });
   }
 
-  void _writeLegacy() => writeOrThrow(storage, key, jsonEncode(toJson()));
+  /// Rewrites the legacy blob, unless the per-item store became live while
+  /// this tab was on the blob (another tab finished the import): a blob written
+  /// then is ignored by every later session, so the write fails visibly instead
+  /// of recreating a copy that hides the records.
+  Future<void> _writeLegacy() async {
+    if (await items.read(_metaKey) != null) throw StorageWriteException(key);
+    writeOrThrow(storage, key, jsonEncode(toJson()));
+  }
 
   /// Imports the legacy single-JSON entry into the per-item store once, then
   /// removes it only after a successful write-back read. A failed import keeps
