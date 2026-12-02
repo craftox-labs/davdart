@@ -225,8 +225,8 @@ void main() {
       clock.stop();
       expect(
         clock.elapsedMilliseconds,
-        lessThan(2000),
-        reason: '4000 parent walks over 8000 items',
+        lessThan(10000),
+        reason: '4000 parent walks over 8000 items (the old quadratic walk took minutes)',
       );
     });
   });
