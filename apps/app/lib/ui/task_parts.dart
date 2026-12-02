@@ -14,6 +14,7 @@ import 'parts.dart';
 import 'chips.dart' show priorityColorOf;
 import 'task_detail.dart' show priorityBucket;
 import 'task_menu.dart';
+import 'select_box.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
@@ -223,6 +224,7 @@ class TaskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final selected = state.peekUid == task.uid || state.mainTaskUid == task.uid;
+    final picked = state.isSelected(task.uid);
     final tags = showTags ? state.taskTagsOf(task) : const <String>[];
     Widget row = TaskContextMenu(
       state: state,
@@ -234,11 +236,12 @@ class TaskRow extends StatelessWidget {
         label: task.summary,
         child: FTappable(
           onPress: () {
+            if (state.selectClick(task.uid)) return;
             state.clickTask(task.uid);
             onOpen?.call();
           },
           child: Surface(
-            selected: selected,
+            selected: selected || picked,
             square: true,
             constraints: BoxConstraints(
               minHeight: narrowLayout(context) ? t.sizes.touchTarget : 0,
@@ -249,7 +252,15 @@ class TaskRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                TaskCheckbox(state: state, task: task),
+                if (state.selecting)
+                  SelectBox(
+                    key: Key('select-${task.uid}'),
+                    selected: picked,
+                    label: task.summary,
+                    onToggle: () => state.toggleSelected(task.uid),
+                  )
+                else
+                  TaskCheckbox(state: state, task: task),
                 SizedBox(width: t.space.md),
                 Expanded(
                   child: OverflowTip(
@@ -306,6 +317,7 @@ class TaskRow extends StatelessWidget {
   /// checkbox and the menu reopen it.
   Widget swipeable(BuildContext context, Tokens t, Widget row) {
     if (!narrowLayout(context) ||
+        state.selecting ||
         task.isClosed ||
         !state.tasksEditable ||
         state.taskCompletionBlockerFor(task.uid) != null) {

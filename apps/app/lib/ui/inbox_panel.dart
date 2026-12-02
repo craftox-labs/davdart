@@ -498,10 +498,10 @@ class _InboxPanelState extends State<InboxPanel> {
             children: [
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  t.space.lg,
-                  t.space.md,
-                  t.space.lg,
-                  t.space.sm,
+                  t.space.pagePaddingH,
+                  t.space.pagePaddingTop,
+                  t.space.pagePaddingH,
+                  t.space.rowGap,
                 ),
                 child: narrow
                     ? seg
@@ -514,10 +514,10 @@ class _InboxPanelState extends State<InboxPanel> {
                   child: ListView(
                     scrollCacheExtent: navCacheExtent,
                     padding: EdgeInsets.fromLTRB(
-                      t.space.lg,
+                      t.space.pagePaddingH,
                       0,
-                      t.space.lg,
-                      t.space.huge,
+                      t.space.pagePaddingH,
+                      t.space.pagePaddingBottom,
                     ),
                     children: [
                       if (all.isEmpty)

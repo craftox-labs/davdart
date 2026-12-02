@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/task_rules.dart';
@@ -25,6 +26,7 @@ import 'property/property_row.dart';
 import 'section_card.dart';
 import 'section_label.dart';
 import 'count_badge.dart';
+import 'page_layout.dart';
 import 'theme.dart';
 
 /// A project's page in the main area: a switcher across its views (Overview,
@@ -132,10 +134,15 @@ class ProjectOverviewPage extends StatelessWidget {
           ),
         if (narrow) ...[
           Padding(
-            padding: EdgeInsets.fromLTRB(t.space.xl, t.space.lg, t.space.xl, 0),
+            padding: EdgeInsets.fromLTRB(
+              t.space.pagePaddingH,
+              t.space.pagePaddingTop,
+              t.space.pagePaddingH,
+              0,
+            ),
             child: ProjectTabSwitcher(state: state, projectUid: projectUid),
           ),
-          SizedBox(height: t.space.sm),
+          SizedBox(height: t.space.rowGap),
         ],
         Expanded(child: tabBody()),
       ],
@@ -235,7 +242,7 @@ class _OverviewTab extends StatelessWidget {
     final progress = _Progress(counts: counts);
     final comingUp = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.lg,
+      spacing: t.space.cardGap,
       children: [
         _Tasks(state: state, tasks: open, now: clock),
         _Upcoming(state: state, tasks: open, events: events, now: clock),
@@ -254,35 +261,30 @@ class _OverviewTab extends StatelessWidget {
       events: events,
       now: clock,
     );
-    return SingleChildScrollView(
+    return PageScroll(
       key: const Key('overview-page'),
-      padding: EdgeInsets.fromLTRB(
-        t.space.xl,
-        t.space.md,
-        t.space.xl,
-        fabInset(context) + t.space.xl,
-      ),
+      fab: true,
       child: LayoutBuilder(
         builder: (context, c) {
           final twoUp = c.maxWidth >= Tokens.stackBreakpoint;
           final summary = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.lg,
+            spacing: t.space.cardGap,
             children: [about, progress, comingUp, ?inbox],
           );
           final right = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.lg,
+            spacing: t.space.cardGap,
             children: [details, milestones, recent],
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.lg,
+            spacing: t.space.cardGap,
             children: [
               if (twoUp)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: t.space.lg,
+                  spacing: t.space.cardGap,
                   children: [
                     Expanded(child: summary),
                     Expanded(child: right),
@@ -299,6 +301,8 @@ class _OverviewTab extends StatelessWidget {
               ],
               if (state.scopeUid case final id?)
                 CommentsSection(state: state, uid: id),
+              if (state.scopeUid case final id?)
+                ActivitySection(state: state, uid: id, project: true),
             ],
           );
         },
@@ -358,7 +362,7 @@ class _Progress extends StatelessWidget {
               key: const Key('proj-percent'),
               style: t.type.titleStyle,
             ),
-            SizedBox(width: t.space.md),
+            SizedBox(width: t.space.inlineGap),
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(bottom: t.space.xxs),
@@ -381,7 +385,7 @@ class _Progress extends StatelessWidget {
               text: '$overdue overdue',
             ),
           ),
-        SizedBox(height: t.space.sm),
+        SizedBox(height: t.space.rowGap),
         ClipRRect(
           borderRadius: BorderRadius.circular(t.radii.small),
           child: Row(
@@ -399,10 +403,10 @@ class _Progress extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: t.space.xs),
+        SizedBox(height: t.space.rowGap),
         Wrap(
-          spacing: t.space.md,
-          runSpacing: t.space.xxs,
+          spacing: t.space.inlineGap,
+          runSpacing: t.space.inlineGapTight,
           children: [
             for (final s in segments)
               if (s.$4 > 0)
@@ -413,7 +417,7 @@ class _Progress extends StatelessWidget {
                 ),
           ],
         ),
-        SizedBox(height: t.space.xs),
+        SizedBox(height: t.space.rowGap),
         Text(
           'Days until due needs a project due date.',
           key: const Key('proj-placeholder-due'),
@@ -438,7 +442,7 @@ class _About extends StatelessWidget {
     return Column(
       key: const Key('project-about'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.sm,
+      spacing: t.space.rowGap,
       children: [
         SectionLabel('About'),
         if (!state.editable)
@@ -513,7 +517,7 @@ class _Details extends StatelessWidget {
     return Column(
       key: const Key('proj-details'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.sm,
+      spacing: t.space.rowGap,
       children: [
         const SectionLabel('Details'),
         PropertySection(
@@ -606,7 +610,7 @@ class StatTiles extends StatelessWidget {
       Widget row(List<StatTileData> pair) => IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.sm,
+          spacing: t.space.inlineGap,
           children: [
             for (final s in pair)
               Expanded(child: _Tile(keyPrefix, s, fill: true)),
@@ -617,7 +621,7 @@ class StatTiles extends StatelessWidget {
       );
       return Column(
         key: tilesKey,
-        spacing: t.space.sm,
+        spacing: t.space.rowGap,
         children: [
           for (var i = 0; i < stats.length; i += perRow)
             row(
@@ -631,8 +635,8 @@ class StatTiles extends StatelessWidget {
     }
     return Wrap(
       key: tilesKey,
-      spacing: t.space.sm,
-      runSpacing: t.space.sm,
+      spacing: t.space.inlineGap,
+      runSpacing: t.space.inlineGap,
       children: [for (final s in stats) _Tile(keyPrefix, s)],
     );
   }
@@ -712,7 +716,7 @@ class _Block extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: t.space.xs),
+          padding: EdgeInsets.only(bottom: t.space.rowGap),
           child: Text(
             title.toUpperCase(),
             style: t.type.labelStyle.copyWith(color: t.muted),
@@ -769,7 +773,7 @@ class _Tasks extends StatelessWidget {
           ),
         if (tasks.length > limit)
           Padding(
-            padding: EdgeInsets.only(top: t.space.xs),
+            padding: EdgeInsets.only(top: t.space.rowGap),
             child: FTappable(
               key: const Key('overview-tasks-more'),
               onPress: () {
@@ -837,7 +841,7 @@ class _Upcoming extends StatelessWidget {
       if (rows.isEmpty) continue;
       children.add(
         Padding(
-          padding: EdgeInsets.only(top: children.isEmpty ? 0 : t.space.sm),
+          padding: EdgeInsets.only(top: children.isEmpty ? 0 : t.space.rowGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

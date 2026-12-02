@@ -175,7 +175,22 @@ class SpaceNoteSource implements EditableNoteSource {
   );
 
   Future<List<Task>> loadTasks() => _tasks.tasks();
-  Future<Task> saveTask(Task t) => _tasks.save(t);
+
+  /// Who is writing (the app user), so every save of a note, task or event
+  /// adds its change to the item's own activity trail. Set by the app state.
+  ActivityStamper? get stamper => space.stamper;
+  set stamper(ActivityStamper? v) => space.stamper = v;
+
+  Future<Task> saveTask(Task t) async {
+    final st = stamper;
+    if (st != null) {
+      final before = (await taskStore.get(t.uid))?.local;
+      t = t.copyWith();
+      st.stamp(before, t, t.extraLines);
+    }
+    return _tasks.save(t);
+  }
+
   Future<void> deleteTask(String uid) => _tasks.delete(uid);
 
   /// Syncs the tasks with the server; null for a local Space. Independent of
@@ -234,7 +249,16 @@ class SpaceNoteSource implements EditableNoteSource {
   );
 
   Future<List<Event>> loadEvents() => _events.events();
-  Future<Event> saveEvent(Event e) => _events.save(e);
+  Future<Event> saveEvent(Event e) async {
+    final st = stamper;
+    if (st != null) {
+      final before = (await eventStore.get(e.uid))?.local;
+      e = e.copyWith();
+      st.stamp(before, e, e.extraLines);
+    }
+    return _events.save(e);
+  }
+
   Future<void> deleteEvent(String uid) => _events.delete(uid);
 
   /// Syncs the events with the server; null for a local Space. Independent of

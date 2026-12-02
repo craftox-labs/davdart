@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../state/note_draft.dart';
 import '../theme/tokens.dart';
 import 'board_view.dart';
+import 'bulk_bar.dart';
 import 'home_columns_toggle.dart';
 import 'command_palette.dart';
 import 'detail_header.dart';
@@ -773,6 +774,9 @@ class _ShellState extends State<Shell>
       );
     }
 
+    // The bar floats inside the pane, so its inset is the page's and it lines
+    // up with the list under it.
+    final shellContent = BulkBarHost(state: state, child: content);
     return _LeaveGuard(
       state: state,
       child: PopScope(
@@ -801,7 +805,7 @@ class _ShellState extends State<Shell>
                       state: state,
                       showRail: true,
                       header: header,
-                      child: content,
+                      child: shellContent,
                     ),
                   ),
                 )
@@ -812,7 +816,7 @@ class _ShellState extends State<Shell>
                   child: ShellFrame(
                     state: state,
                     showRail: false,
-                    child: content,
+                    child: shellContent,
                   ),
                 ),
         ),

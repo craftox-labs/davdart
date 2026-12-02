@@ -71,13 +71,18 @@ Future<AppState> pumpTasksApp(
   bool readOnly = false,
   bool notesReadOnly = false,
   Space? into,
+  TaskStore? taskStore,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final space =
       into ?? Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-  final src = SpaceNoteSource(space, seed: SeedNotes(notes));
+  final src = SpaceNoteSource(
+    space,
+    seed: SeedNotes(notes),
+    taskStore: taskStore,
+  );
   await t.runAsync(() async {
     for (final k in tasks) {
       await src.saveTask(k);

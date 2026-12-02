@@ -552,6 +552,10 @@ class WorkspaceSession extends ChangeNotifier {
 
   // ---- Saving: write, reload, apply ---------------------------------------
 
+  /// Set by the owner: runs on the source just before every write (the
+  /// activity stamper is attached here).
+  void Function(SpaceNoteSource src)? beforeWrite;
+
   /// Runs [change] on the source, reloads the notes and hands them to
   /// [apply] (the owner's shell half of a notes load), setting [error].
   /// Returns false when another Space was opened meanwhile: the caller
@@ -566,6 +570,7 @@ class WorkspaceSession extends ChangeNotifier {
       throw StateError('This source is read-only');
     }
     String? notSaved;
+    if (src is SpaceNoteSource) beforeWrite?.call(src);
     try {
       try {
         await change(src);
@@ -599,6 +604,7 @@ class WorkspaceSession extends ChangeNotifier {
       return (ok: false, stale: false);
     }
     String? notSaved;
+    beforeWrite?.call(src);
     try {
       try {
         await change(src);

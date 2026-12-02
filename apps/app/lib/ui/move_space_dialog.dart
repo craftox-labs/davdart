@@ -33,13 +33,13 @@ Future<void> showMoveSpaceDialog(
                       'the workspace you pick.',
             style: tokensOf(ctx).type.captionStyle,
           ),
-          SizedBox(height: tokensOf(ctx).space.xs),
+          SizedBox(height: tokensOf(ctx).space.rowGap),
           Text(
             'Moved notes get new ids and leave their earlier versions '
             'behind. A server workspace syncs them when you open it.',
             style: tokensOf(ctx).type.captionStyle,
           ),
-          SizedBox(height: tokensOf(ctx).space.md),
+          SizedBox(height: tokensOf(ctx).space.cardGap),
           for (final s in others)
             FItem(
               key: Key('move-to-${s.id}'),

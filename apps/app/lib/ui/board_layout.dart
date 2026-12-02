@@ -8,6 +8,7 @@ import 'content_grid.dart';
 import 'key_nav_ui.dart';
 import 'motion.dart';
 import 'section_label.dart';
+import 'page_layout.dart';
 import 'theme.dart';
 
 /// The status whose accordion section starts open: doing, else the first
@@ -119,7 +120,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
     final t = tokensOf(context);
     if (name != 'done' || total <= boardDoneCap) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(bottom: t.space.md),
+      padding: EdgeInsets.only(bottom: t.space.cardGap),
       child: FButton(
         key: Key(_all ? 'board-done-show-fewer' : 'board-done-show-all'),
         variant: FButtonVariant.outline,
@@ -172,13 +173,19 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
         (n, boardCapped(n, items, widget.modified, showAll: _all)),
     ];
     final totals = {for (final (n, items) in full) n: items.length};
-    final gap = t.space.lg;
+    final page = EdgeInsets.fromLTRB(
+      t.space.pagePaddingH,
+      t.space.pagePaddingTop,
+      t.space.pagePaddingH,
+      t.space.pagePaddingBottom,
+    );
     String? dotOf(String n) => dot == null ? n : dot(n);
     Widget column(String name, List<T> items) => _wrap(
       name,
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Column header: its own tight inset, not a page or card role.
           Padding(
             padding: EdgeInsets.fromLTRB(
               t.space.xs,
@@ -224,8 +231,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
         key: const Key('board-accordion'),
         shrinkWrap: embedded,
         physics: embedded ? const NeverScrollableScrollPhysics() : null,
-        padding: EdgeInsets.all(gap)
-            .copyWith(bottom: gap + (embedded ? 0 : fabInset(context))),
+        padding: pagePadding(context, fab: !embedded),
         children: [
           for (final (name, items) in cols)
             _wrap(
@@ -255,17 +261,18 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
     return ContentCap(
       child: LayoutBuilder(
         builder: (context, c) {
-          final avail = c.maxWidth - 2 * gap;
-          final each = (avail - (cols.length - 1) * gap) / cols.length;
+          final avail = c.maxWidth - page.horizontal;
+          final colGap = t.space.cardGap;
+          final each = (avail - (cols.length - 1) * colGap) / cols.length;
           final fits = each >= t.sizes.boardColumn;
           if (fits) {
             // Equal columns share the full width; gutters sit between them.
             return Padding(
-              padding: EdgeInsets.all(gap),
+              padding: page,
               child: Row(
                 children: [
                   for (var i = 0; i < cols.length; i++) ...[
-                    if (i > 0) SizedBox(width: gap),
+                    if (i > 0) SizedBox(width: t.space.cardGap),
                     Expanded(child: column(cols[i].$1, cols[i].$2)),
                   ],
                 ],
@@ -275,10 +282,10 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
           // Too narrow for the minimum: fixed-width columns that scroll.
           return ListView(
             scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.all(gap),
+            padding: page,
             children: [
               for (var i = 0; i < cols.length; i++) ...[
-                if (i > 0) SizedBox(width: gap),
+                if (i > 0) SizedBox(width: t.space.cardGap),
                 SizedBox(
                   width: t.sizes.boardColumn,
                   child: column(cols[i].$1, cols[i].$2),

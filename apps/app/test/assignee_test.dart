@@ -249,6 +249,64 @@ void main() {
       expect(s.assigneeOfItem(s.taskById('k')!), 'claude');
     });
 
+    testWidgets('the repair on a repeat assignee writes no trail line', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          // A close that was lost leaves this open for another name.
+          buildInboxNote(
+            uid: 'stale',
+            title: 'Stale',
+            body: '',
+            recipient: 'cod',
+            from: 'tm',
+            reason: InboxReason.assigned,
+            targetUid: 'k',
+            now: DateTime.now().toUtc(),
+          ),
+        ],
+        tasks: [mkTask('k', summary: 'Fix')],
+      );
+      List<String> trailOf(AppState s) => [
+        for (final l in s.taskById('k')!.extraLines)
+          if (l.startsWith(activityProperty)) l,
+      ];
+      Future<List<Note>> inboxNotes() async => [
+        for (final n in await s.source.load())
+          if (isInboxNote(n)) n,
+      ];
+
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      final trail = trailOf(s);
+      expect(trail, hasLength(1));
+      expect(
+        ((await t.runAsync(inboxNotes))!).where((n) => n.status != 'FINAL'),
+        hasLength(2),
+      );
+
+      // The same name again: no assignment changed, so the item is not
+      // written, and the plan that closes the lost item leaves the item's
+      // trail exactly as it was.
+      await t.runAsync(() => s.setAssignee('k', 'claude'));
+      expect(trailOf(s), trail);
+      expect(s.activityFor('k'), hasLength(1));
+      final after = (await t.runAsync(inboxNotes))!;
+      expect(after.where((n) => n.status == 'FINAL').map((n) => n.uid), [
+        'stale',
+      ]);
+      // A closed reminder is a thread note, not an item: it gets no trail of
+      // its own, so the repair adds no line anywhere.
+      for (final n in after) {
+        expect(
+          n.extraLines.where((l) => l.startsWith(activityProperty)),
+          isEmpty,
+          reason: n.uid,
+        );
+      }
+    });
+
     testWidgets('the inbox item is filed in the item\'s project', (t) async {
       final s = await pumpTasksApp(
         t,

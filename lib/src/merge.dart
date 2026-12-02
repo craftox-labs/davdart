@@ -1,3 +1,4 @@
+import 'activity.dart' show linesWithoutActivity, mergeActivityLines;
 import 'event.dart';
 import 'note.dart';
 import 'plan_item.dart';
@@ -226,9 +227,9 @@ NoteMerge mergeNotes(Note base, Note local, Note remote) {
   // both did, the winner's copy.
   // The rank line is a field of its own (last writer wins, no revision), so
   // the comparison ignores it.
-  final lx = linesWithoutRank(local.extraLines),
-      rx = linesWithoutRank(remote.extraLines),
-      bx = linesWithoutRank(base.extraLines);
+  final lx = linesWithoutActivity(linesWithoutRank(local.extraLines)),
+      rx = linesWithoutActivity(linesWithoutRank(remote.extraLines)),
+      bx = linesWithoutActivity(linesWithoutRank(base.extraLines));
   if (!sameList(lx, rx)) {
     final pick = sameList(lx, bx)
         ? rx
@@ -239,6 +240,7 @@ NoteMerge mergeNotes(Note base, Note local, Note remote) {
       ..clear()
       ..addAll(pick);
   }
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final rk = _rankPick(base.rank, local.rank, remote.rank, preferLocal);
   if (rk != remote.rank || !sameList(lx, rx)) merged.rank = rk;
   if (!_sameMap(local.propertyParams, remote.propertyParams)) {
@@ -374,9 +376,9 @@ TaskMerge mergeTasks(Task base, Task local, Task remote) {
 
   // The rank line is a field of its own (last writer wins, no revision), so
   // the comparison ignores it.
-  final lx = linesWithoutRank(local.extraLines),
-      rx = linesWithoutRank(remote.extraLines),
-      bx = linesWithoutRank(base.extraLines);
+  final lx = linesWithoutActivity(linesWithoutRank(local.extraLines)),
+      rx = linesWithoutActivity(linesWithoutRank(remote.extraLines)),
+      bx = linesWithoutActivity(linesWithoutRank(base.extraLines));
   if (!sameList(lx, rx)) {
     final src = sameList(lx, bx)
         ? rx
@@ -387,6 +389,7 @@ TaskMerge mergeTasks(Task base, Task local, Task remote) {
       ..clear()
       ..addAll(src);
   }
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final rk = _rankPick(base.rank, local.rank, remote.rank, preferLocal);
   if (rk != remote.rank || !sameList(lx, rx)) merged.rank = rk;
   if (!_sameMap(local.propertyParams, remote.propertyParams)) {
@@ -509,13 +512,14 @@ EventMerge mergeEvents(Event base, Event local, Event remote) {
   merged.exdates = chooseList(base.exdates, local.exdates, remote.exdates);
   merged.rdates = chooseList(base.rdates, local.rdates, remote.rdates);
   final extra = chooseList(
-    base.extraLines,
-    local.extraLines,
-    remote.extraLines,
+    linesWithoutActivity(base.extraLines),
+    linesWithoutActivity(local.extraLines),
+    linesWithoutActivity(remote.extraLines),
   );
   merged.extraLines
     ..clear()
     ..addAll(extra);
+  mergeActivityLines(merged.extraLines, local.extraLines, remote.extraLines);
   final sib = chooseList(
     base.siblingLines,
     local.siblingLines,

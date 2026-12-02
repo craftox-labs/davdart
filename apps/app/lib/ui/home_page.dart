@@ -14,6 +14,7 @@ import 'overflow_tip.dart';
 import 'parts.dart';
 import 'project_overview.dart';
 import 'inbox_panel.dart';
+import 'page_layout.dart';
 import 'empty_state.dart';
 import 'section_card.dart';
 import 'segmented.dart';
@@ -196,7 +197,7 @@ class HomePage extends StatelessWidget {
       children: [
         if (state.inboxEditable)
           Padding(
-            padding: EdgeInsets.only(bottom: t.space.xs),
+            padding: EdgeInsets.only(bottom: t.space.rowGap),
             child: InboxCapture(state: state, prefix: 'home-inbox'),
           ),
         if (inboxOpen.isEmpty)
@@ -243,7 +244,7 @@ class HomePage extends StatelessWidget {
             child: Row(
               children: [
                 Icon(FLucideIcons.listChecks, size: t.icons.md, color: t.muted),
-                SizedBox(width: t.space.sm),
+                SizedBox(width: t.space.inlineGap),
                 Expanded(
                   child: OverflowTip(
                     k.summary.isEmpty ? 'Untitled' : k.summary,
@@ -251,7 +252,7 @@ class HomePage extends StatelessWidget {
                   ),
                 ),
                 if (when.isNotEmpty) ...[
-                  SizedBox(width: t.space.sm),
+                  SizedBox(width: t.space.inlineGap),
                   Text(
                     when,
                     style: t.type.captionStyle.copyWith(
@@ -516,10 +517,15 @@ class HomePage extends StatelessWidget {
       children: [
         if (narrow) ...[
           Padding(
-            padding: EdgeInsets.fromLTRB(t.space.xl, t.space.lg, t.space.xl, 0),
+            padding: EdgeInsets.fromLTRB(
+              t.space.pagePaddingH,
+              t.space.pagePaddingTop,
+              t.space.pagePaddingH,
+              0,
+            ),
             child: HomeViewSwitcher(state: state, fullWidth: true),
           ),
-          SizedBox(height: t.space.sm),
+          SizedBox(height: t.space.rowGap),
         ],
         Expanded(
           child: state.homeView == HomeView.calendar
@@ -532,14 +538,9 @@ class HomePage extends StatelessWidget {
                   state: state,
                   now: now,
                 )
-              : SingleChildScrollView(
+              : PageScroll(
                   key: const Key('home-page'),
-                  padding: EdgeInsets.fromLTRB(
-                    t.space.xl,
-                    t.space.lg,
-                    t.space.xl,
-                    fabInset(context) + t.space.xl,
-                  ),
+                  fab: true,
                   child: LayoutBuilder(
                     builder: (context, box) {
                       publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
@@ -552,19 +553,19 @@ class HomePage extends StatelessWidget {
                         Widget column(List<Widget> cards) => Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: t.space.lg,
+                            spacing: t.space.cardGap,
                             children: cards,
                           ),
                         );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: t.space.lg,
+                          spacing: t.space.cardGap,
                           children: [
                             if (tiles.stats.isNotEmpty) tiles,
                             Row(
                               key: const Key('home-columns'),
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: t.space.lg,
+                              spacing: t.space.cardGap,
                               children: [
                                 column([?inbox, assignedCard, recentCard]),
                                 column([tasksCard, calendarCard]),
@@ -575,7 +576,7 @@ class HomePage extends StatelessWidget {
                       }
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: t.space.lg,
+                        spacing: t.space.cardGap,
                         children: [
                           if (tiles.stats.isNotEmpty) tiles,
                           ?inbox,

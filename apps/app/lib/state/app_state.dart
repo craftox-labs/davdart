@@ -23,8 +23,11 @@ import 'task_draft.dart';
 import 'task_rules.dart';
 import 'uid.dart';
 import 'workspace_session.dart';
+import 'bulk_selection.dart';
 
 export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
+
+part 'app_state_bulk.dart';
 
 enum ViewMode { board, list }
 
@@ -240,6 +243,7 @@ class AppState extends ChangeNotifier {
   AppState(NoteSource source, {this.prefs, this.catalog})
     : session = WorkspaceSession(source) {
     session.addListener(notifyListeners);
+    session.beforeWrite = (src) => src.stamper = _stamper;
     // Home collapse prefs of headers that no longer exist.
     prefs?.remove('davdart.home.board.collapsed.v1');
     prefs?.remove('davdart.home.today.collapsed.v1');
@@ -692,6 +696,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     section = s;
+    bulk.clear();
     prefs?.write(_sectionKey, s.name);
     notifyListeners();
   }
@@ -772,6 +777,9 @@ class AppState extends ChangeNotifier {
   Future<void> _openCurrent() async {
     final c = catalog!;
     final id = c.current;
+    // A selection belongs to the Space it was made in (the undo is reset
+    // with the session).
+    bulk.clear();
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
     session.resetForOpen(
@@ -1446,6 +1454,142 @@ class AppState extends ChangeNotifier {
     return error == null;
   }
 
+  // ---- Activity ------------------------------------------------------------
+
+  String? _revertOf;
+
+  ActivityStamper get _stamper =>
+      ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
+
+  final _trailCache = <String, (int, List<ActivityEntry>)>{};
+
+  /// The item's own trail (newest first): what the app, the CLI and agents
+  /// changed on it, read from the item itself. Only that item's lines are
+  /// parsed, and only when they changed since the last call.
+  List<ActivityEntry> activityFor(String uid, {int limit = 20}) {
+    final item = findItem(uid);
+    if (item == null) return const [];
+    final lines = _extraLines(item);
+    final sig = Object.hashAll([
+      for (final l in lines)
+        if (l.startsWith(activityProperty)) l,
+    ]);
+    final hit = _trailCache[uid];
+    final es = hit != null && hit.$1 == sig
+        ? hit.$2
+        : (_trailCache[uid] = (
+            sig,
+            activityFeed([item], limit: activityTrailCap),
+          )).$2;
+    return es.take(limit).toList();
+  }
+
+  /// A project's feed: its own trail and everything under it, merged and
+  /// newest first, at most [limit]. One pass over the items; call it only
+  /// while the section is open.
+  List<ActivityEntry> activityUnder(String uid, {int limit = 30}) {
+    final kids = <String, List<String>>{};
+    void add(String? parent, String child) {
+      if (parent != null) (kids[parent] ??= []).add(child);
+    }
+
+    for (final n in notes) {
+      add(n.parentUid, n.uid);
+    }
+    for (final t in tasks) {
+      add(t.parentUid, t.uid);
+    }
+    for (final e in events) {
+      add(e.parentUid, e.uid);
+    }
+    final uids = <String>{};
+    final todo = [uid];
+    while (todo.isNotEmpty) {
+      final id = todo.removeLast();
+      if (uids.add(id)) todo.addAll(kids[id] ?? const []);
+    }
+    return activityFeed(
+      [...notes, ...tasks, ...events],
+      uids: uids,
+      limit: limit,
+    );
+  }
+
+  /// Undoes activity entry [id]: puts back the old value of the fields it
+  /// changed. When an item has changed since (a field no longer holds the
+  /// value the entry set) nothing is written and the result carries the
+  /// conflict; call again with [force] to override. Null when the entry or
+  /// item is gone, or the entry cannot be reverted.
+  Future<RevertResult?> revertActivity(
+    ActivityEntry entry, {
+    bool force = false,
+  }) async {
+    if (!entry.revertable || !editable) return null;
+    final uid = entry.uid;
+    final Object? raw =
+        _taskById(uid) ?? _eventById(uid) ?? tree.find(uid)?.note;
+    if (raw == null) return null;
+    final now = activityItemData(raw);
+    final conflict = [
+      for (final c in entry.changes)
+        if (activityFieldValue(now, c.field) != c.newValue)
+          ActivityChange(c.field, activityFieldValue(now, c.field), c.newValue),
+    ];
+    if (conflict.isNotEmpty && !force) {
+      return RevertResult(entry: entry, reverted: false, conflict: conflict);
+    }
+    final parent = entry.changes.where((c) => c.field == 'parent').firstOrNull;
+    if (parent != null &&
+        parent.oldValue != null &&
+        !(raw is Task
+            ? canMoveTask(uid, parent.oldValue)
+            : raw is Note
+            ? tree.canMove(uid, parent.oldValue)
+            : true)) {
+      reportNotSaved('the move is no longer possible');
+      return RevertResult(entry: entry, reverted: false);
+    }
+    final Object copy = switch (raw) {
+      Task t => t.copyWith(),
+      Event e => e.copyWith(),
+      _ => (raw as Note).copyWith(),
+    };
+    try {
+      for (final c in entry.changes) {
+        restoreActivityField(copy, c.field, c.oldValue);
+      }
+    } on ItemServiceException catch (e) {
+      reportNotSaved(e.message);
+      return RevertResult(entry: entry, reverted: false);
+    }
+    _revertOf = entry.id;
+    try {
+      final bool ok;
+      if (copy is Task) {
+        ok = await _taskEdit((src) => src.saveTask(copy));
+      } else if (copy is Event) {
+        ok = await _eventEdit((src) => src.saveEvent(copy));
+      } else {
+        error = null;
+        await _edit((src) => src.save(copy as Note));
+        ok = error == null;
+      }
+      final asg = entry.changes.where((x) => x.field == 'assignee').firstOrNull;
+      if (ok && asg != null) {
+        // Same inbox sync as a normal assignment.
+        await _syncAssignInbox(
+          uid,
+          _titleOf(uid),
+          assigneeOf(_extraLines(raw)),
+          asg.oldValue,
+        );
+      }
+      return RevertResult(entry: entry, reverted: ok, conflict: conflict);
+    } finally {
+      _revertOf = null;
+    }
+  }
+
   // ---- end Comments --------------------------------------------------------
 
   List<Note> get notes => session.notes;
@@ -1463,6 +1607,7 @@ class AppState extends ChangeNotifier {
       section = _supportedSection(section);
     }
     if (_tabsLoaded) _pruneTabs();
+    _pruneSelection();
     if (peekUid != null && findItem(peekUid!) == null) peekUid = null;
     if (peekUid == null) peekCollapsed = false;
     _drafts.removeWhere((u, d) => !d.dirty && tree.find(u) == null);
@@ -1925,6 +2070,10 @@ class AppState extends ChangeNotifier {
   /// a recent one.
   void openFolder(String? uid) {
     scopeUid = uid;
+    // The panels now list another scope, so a pick of an item that is no
+    // longer on screen would reach a bulk blind: the scope starts clean, as
+    // a section or tab change does.
+    bulk.clear();
     _persistScope();
     if (uid != null) {
       // A project, or a folder inside one, makes that project recent.
@@ -2916,7 +3065,21 @@ class AppState extends ChangeNotifier {
   /// Set by the app shell: shows [u] as a toast with an Undo action.
   void Function(BoardUndo u)? onBoardUndo;
 
+  /// While a bulk change runs: the item undos it collects (see
+  /// [BulkActions]); null otherwise.
+  List<Future<void> Function()>? _undoBatch;
+
+  /// The picked items of a bulk action.
+  final BulkSelection bulk = BulkSelection();
+
+  void _bulkChanged() => notifyListeners();
+
   void _postUndo(String label, Future<void> Function() undo) {
+    final batch = _undoBatch;
+    if (batch != null) {
+      batch.add(undo);
+      return;
+    }
     final u = BoardUndo(label, undo);
     pendingUndo = u;
     onBoardUndo?.call(u);
@@ -3116,12 +3279,29 @@ class AppState extends ChangeNotifier {
     return error == null;
   }
 
-  /// Deletes a note; its children move up to its parent so none are lost.
+  /// Deletes a note; its children (notes and tasks) move up to its parent so
+  /// none are lost and none are left pointing at a note that is gone.
   Future<void> deleteNote(String uid) async {
     final node = tree.find(uid);
     if (node == null) return;
     final parent = node.note.parentUid;
     final kids = [for (final c in node.children) c.note.copyWith()];
+    final kidTasks = [
+      for (final k in tasks)
+        if (k.parentUid == uid) k.copyWith(),
+    ];
+    if (kidTasks.isNotEmpty) {
+      await _taskEdit((src) async {
+        for (final k in kidTasks) {
+          await src.saveTask(
+            parent == null
+                ? k.copyWith(clearParent: true)
+                : k.copyWith(parentUid: parent),
+          );
+        }
+      });
+      if (error != null) return;
+    }
     await _edit((src) async {
       for (final k in kids) {
         k.parentUid = parent;
@@ -3474,10 +3654,19 @@ class AppState extends ChangeNotifier {
     }
     if (peekUid != null && findItem(peekUid!) == null) _setPeek(null);
     if (_tabsLoaded) _pruneTabs();
+    _pruneSelection();
     if (taskTagFilter != null && !taskTags.contains(taskTagFilter)) {
       taskTagFilter = null;
     }
     if (scopeUid != null && tree.find(scopeUid!) == null) scopeUid = null;
+  }
+
+  /// Drops picked items that no longer exist (deleted, moved to another
+  /// Space, a sync that removed them). Callers notify.
+  void _pruneSelection() {
+    if (session.notesLoaded && session.tasksLoaded) {
+      bulk.retain((u) => findItem(u) != null);
+    }
   }
 
   Task? _taskById(String uid) => session.taskById(uid);
@@ -5321,7 +5510,10 @@ class AppState extends ChangeNotifier {
   void _show(DocTab? t) => _showFrom(activeTab, t);
 
   void _showFrom(DocTab? from, DocTab? t) {
-    if (from != t) _pageScope[from] = scopeUid;
+    if (from != t) {
+      _pageScope[from] = scopeUid;
+      bulk.clear();
+    }
     _showPage(t);
   }
 

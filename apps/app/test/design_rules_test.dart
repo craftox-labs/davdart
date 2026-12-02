@@ -291,6 +291,17 @@ final _rules = <_Rule>[
     bad: "NoteMenuItem('Set status', FLucideIcons.circleDot, () {}),",
   ),
   _Rule(
+    'the tight line gap is not a vertical gap',
+    // inlineGapTight is for items side by side in a tight line; a gap above,
+    // below or between stacked rows is the vertical role (rowGap).
+    RegExp(
+      r'(?:top|bottom):\s*\w+\.space\.inlineGapTight|'
+      r'SizedBox\(\s*height:\s*\w+\.space\.inlineGapTight|'
+      r'spacing:\s*\w+\.space\.inlineGapTight',
+    ),
+    bad: 'padding: EdgeInsets.only(bottom: t.space.inlineGapTight),',
+  ),
+  _Rule(
     'menus take property strings only from the shared menu helpers',
     RegExp(r'''\.setLabel\b|'Set \$|"Set \$'''),
     exempt: {
@@ -299,6 +310,86 @@ final _rules = <_Rule>[
       'lib/ui/property/property_dialog.dart',
     },
     bad: 'NoteMenuItem(Props.due.setLabel, Props.due.icon, () {}),',
+  ),
+  _Rule(
+    'spacing uses role tokens, not the raw scale',
+    // Any read of a raw scale name, whatever holds the tokens: `t`, `tokens`,
+    // `tokensOf(ctx)` (any argument), `const SpaceTokens()`, or another name
+    // for the same tokens (`final sp = tokensOf(c); sp.space.sm`). The
+    // receiver is left open on purpose so a renamed variable cannot escape.
+    RegExp(
+      r'\.space\.(?:xxs|xs|sm|md|lg|xl|xxl|xxxl|huge)\b|'
+      r'\bSpaceTokens\(\)\.(?:xxs|xs|sm|md|lg|xl|xxl|xxxl|huge)\b',
+    ),
+    // The shared widgets own the scale; role tokens (pagePaddingH, cardGap,
+    // sectionGap, cardPadding, rowGap, inlineGap, ...) are unrestricted.
+    exempt: {
+      _tokens,
+      _theme,
+      'lib/ui/card_box.dart',
+      'lib/ui/section_card.dart',
+      'lib/ui/section_label.dart',
+    },
+    // Screens not migrated to roles yet: each count is exact and may only
+    // shrink; migrate a screen, then lower or remove its entry.
+    allow: {
+      'lib/ui/app.dart': 8,
+      'lib/ui/app_actions.dart': 12,
+      'lib/ui/board_layout.dart': 7,
+      'lib/ui/board_view.dart': 4,
+      // The bulk bar floats over the pane: its own top and bottom edge
+      // insets and the gap between the count and the actions, not a page or
+      // card role. Its side inset is the page's ([pagePaddingH]).
+      'lib/ui/bulk_bar.dart': 3,
+      'lib/ui/calendar_view.dart': 40,
+      'lib/ui/collapsible_section.dart': 3,
+      'lib/ui/command_palette.dart': 15,
+      'lib/ui/comments_section.dart': 12,
+      'lib/ui/count_badge.dart': 3,
+      'lib/ui/detail_header.dart': 1,
+      'lib/ui/activity_section.dart': 1,
+      'lib/ui/detail_view.dart': 10,
+      'lib/ui/dot_badge.dart': 2,
+      'lib/ui/drag_drop.dart': 2,
+      'lib/ui/edit_note_dialog.dart': 3,
+      'lib/ui/empty_state.dart': 2,
+      'lib/ui/event_detail.dart': 10,
+      'lib/ui/event_menu.dart': 2,
+      'lib/ui/event_when.dart': 3,
+      'lib/ui/events_panel.dart': 14,
+      'lib/ui/first_run_view.dart': 4,
+      'lib/ui/home_board.dart': 13,
+      'lib/ui/home_page.dart': 4,
+      'lib/ui/inbox_panel.dart': 9,
+      'lib/ui/key_nav_ui.dart': 4,
+      'lib/ui/list_view.dart': 2,
+      'lib/ui/markdown_lite.dart': 4,
+      'lib/ui/mobile_item.dart': 2,
+      'lib/ui/mobile_nav.dart': 8,
+      'lib/ui/move_folder_dialog.dart': 1,
+      'lib/ui/note_editor.dart': 3,
+      'lib/ui/page_header.dart': 3,
+      'lib/ui/panel_tags_drawer.dart': 9,
+      'lib/ui/parts.dart': 19,
+      'lib/ui/placeholder_card.dart': 3,
+      'lib/ui/project_overview.dart': 5,
+      'lib/ui/projects_panel.dart': 18,
+      'lib/ui/repeat_fields.dart': 8,
+      'lib/ui/scope_bar.dart': 13,
+      'lib/ui/sections.dart': 34,
+      'lib/ui/segmented.dart': 2,
+      'lib/ui/shell_frame.dart': 7,
+      'lib/ui/side_panel.dart': 2,
+      'lib/ui/sidebar.dart': 1,
+      'lib/ui/tab_strip.dart': 8,
+      'lib/ui/task_detail.dart': 9,
+      'lib/ui/task_menu.dart': 3,
+      'lib/ui/task_parts.dart': 11,
+      'lib/ui/tasks_panel.dart': 6,
+      'lib/ui/top_tab.dart': 2,
+      'lib/ui/vim_field.dart': 2,
+    },
+    bad: 'padding: EdgeInsets.all(t.space.md),',
   ),
 ];
 
@@ -516,6 +607,30 @@ void main() {
         expect(_scaleRead.hasMatch(bad), isTrue, reason: bad);
       }
       expect(_scaleRead.hasMatch('size: t.property.labelIcon'), isFalse);
+    });
+
+    test('the raw-scale rule catches each way the scale is read', () {
+      final rule = _rules.firstWhere(
+        (r) => r.name == 'spacing uses role tokens, not the raw scale',
+      );
+      for (final bad in [
+        'padding: EdgeInsets.all(t.space.md)',
+        'spacing: tk.space.xxl',
+        'spacing: tokensOf(ctx).space.lg',
+        'spacing: tokensOf(menuContext).space.xs',
+        'padding: EdgeInsets.all(const SpaceTokens().xl)',
+        'final sp = tokensOf(c);\nsp.space.huge',
+      ]) {
+        expect(rule.pattern.hasMatch(bad), isTrue, reason: bad);
+      }
+      for (final ok in [
+        'spacing: t.space.cardGap',
+        'spacing: tokensOf(ctx).space.rowGap',
+        'padding: EdgeInsets.all(const SpaceTokens().cardPadding)',
+        r"key: ValueKey('hit:${h.space.id}')",
+      ]) {
+        expect(rule.pattern.hasMatch(ok), isFalse, reason: ok);
+      }
     });
 
     test('the padding rule catches each bad form', () {

@@ -1,5 +1,8 @@
+import 'activity.dart';
 import 'caldav.dart';
+import 'comment.dart' show isThreadNote;
 import 'note.dart';
+import 'saved_view.dart' show isViewNote;
 import 'store.dart';
 import 'sync_engine.dart';
 
@@ -73,7 +76,22 @@ class Space {
   );
 
   Future<List<Note>> notes() => (_engine ?? _local).notes();
-  Future<Note> save(Note n) => (_engine ?? _local).save(n);
+
+  /// When set, every [save] of an item adds its change to the item's
+  /// activity trail (same save; see [ActivityStamper]). Comments, inbox
+  /// items and saved views are not items and get no trail.
+  ActivityStamper? stamper;
+
+  Future<Note> save(Note n) async {
+    final st = stamper;
+    if (st != null && !isViewNote(n) && !isThreadNote(n)) {
+      final before = (await store.get(n.uid))?.local;
+      n = n.copyWith();
+      st.stamp(before, n, n.extraLines);
+    }
+    return (_engine ?? _local).save(n);
+  }
+
   Future<void> delete(String uid) => (_engine ?? _local).delete(uid);
 
   /// Syncs with the attached server. Local-only Spaces have nothing to do.

@@ -147,7 +147,9 @@ Future<void> confirmDeleteNote(
   return showAppDialog(
     context,
     title: 'Delete note?',
-    content: Text('"${note.summary}" will be deleted. Notes under it move up.'),
+    content: Text(
+      '"${note.summary}" will be deleted. Tasks and notes under it move up.',
+    ),
     actions: [
       const CancelButton(),
       ActionButton(

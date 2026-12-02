@@ -257,6 +257,11 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
       final f = FocusManager.instance.primaryFocus;
       final off = f != null && f != nav.node && f is! FocusScopeNode;
       if (PopoverTracker.instance.dismiss()) return KeyEventResult.handled;
+      // Esc drops the picks first (after a half-typed key, before the cursor).
+      if (pending.isEmpty && nav.count == 0 && state.selecting) {
+        state.clearSelection();
+        return KeyEventResult.handled;
+      }
       if (pending.isNotEmpty || nav.count > 0) {
         nav.clearPending();
         if (nav.shown) nav.hide();
