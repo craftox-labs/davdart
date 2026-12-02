@@ -272,7 +272,7 @@ void main() {
     await s.activateTab(null);
     await t.pumpAndSettle();
     expect(s.nav.homeColumns, [
-      ['inbox', 'recent'],
+      ['inbox', 'assigned', 'recent'],
       ['tasks', 'calendar'],
     ]);
     final rows = s.nav.rowsOf(KeyNav.homeList);
