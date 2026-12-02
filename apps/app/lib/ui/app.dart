@@ -11,6 +11,7 @@ import '../data/item_store_stub.dart'
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
+import '../data/storage_status.dart';
 import '../state/app_state.dart';
 import '../state/note_draft.dart';
 import '../theme/tokens.dart';
@@ -29,6 +30,7 @@ import '../state/tab_state.dart';
 import 'logo.dart';
 import 'option_keys.dart';
 import 'mobile_nav.dart';
+import 'notice_bar.dart';
 import 'page_header.dart';
 import 'parts.dart';
 import 'project_overview.dart';
@@ -774,9 +776,24 @@ class _ShellState extends State<Shell>
       );
     }
 
+    // One standing notice for the whole shell, above the panes: a session that
+    // cannot save says so once, instead of the user finding out when an edit
+    // does not come back.
+    final storage = state.storageStatus;
+    final panel = storage == StorageStatus.ok
+        ? content
+        : Column(
+            children: [
+              NoticeBar(
+                key: const Key('storage-notice'),
+                message: storageNotice(storage),
+              ),
+              Expanded(child: content),
+            ],
+          );
     // The bar floats inside the pane, so its inset is the page's and it lines
     // up with the list under it.
-    final shellContent = BulkBarHost(state: state, child: content);
+    final shellContent = BulkBarHost(state: state, child: panel);
     return _LeaveGuard(
       state: state,
       child: PopScope(

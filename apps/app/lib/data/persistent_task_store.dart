@@ -4,11 +4,12 @@ import 'import_lock.dart';
 import 'item_store.dart';
 import 'key_value_storage.dart';
 import 'persistent_records.dart';
+import 'storage_status.dart';
 
 /// A [TaskStore] that persists each task as its own record in an [ItemStore]
 /// plus a small meta record; see [PersistentRecords] for the load, migration
 /// and fallback rules.
-class PersistentTaskStore implements TaskStore {
+class PersistentTaskStore implements TaskStore, StorageStatusSource {
   PersistentTaskStore(
     this.storage, {
     ItemStore? items,
@@ -36,6 +37,11 @@ class PersistentTaskStore implements TaskStore {
   final KeyValueStorage storage;
   final ItemStore _items;
   final String key;
+
+  /// Whether edits are saved where the next session reads them; see
+  /// [PersistentRecords.storageStatus].
+  @override
+  StorageStatus get storageStatus => _records.storageStatus;
 
   late final PersistentRecords _records;
 
