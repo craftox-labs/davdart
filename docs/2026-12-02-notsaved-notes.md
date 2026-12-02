@@ -75,3 +75,36 @@ the web store follows.
   this brief.
 - The notice is a status line, not a fix: a read-only session still shows the
   blob and refuses edits.
+
+## Review fixes (2026-12-02, second pass)
+
+The read-only review found 2 medium and 3 low; the highs did not exist. Fixes:
+
+- M1 (`persistent_records.dart`, `_loadAndMigrate`): `_readOnly` and
+  `_readOnlyWaiting` are cleared at the start of every load attempt. They
+  describe an attempt, not the store, and a failed load is retried: a tab that
+  gave up on the lock and then failed to read its copy kept reporting the
+  warning (and refusing writes) after the retry adopted the holder's import.
+  Test: "a retried load after a lock timeout returns to ok" drives the timeout
+  with `ParkingItemStore` and fails the read-only copy with a one-shot failing
+  `KeyValueStorage`, then checks the retry is ok and a write lands.
+- M2 (`ui/app.dart`): `NoticeBar` is now above the `BulkBarHost` instead of
+  inside its child, so the bar floats over the pane only and cannot cover the
+  notice at narrow width. Same Column and tokens; no spacing allowlist changed.
+  Test: notice and bulk bar do not overlap at 320x640 with a selection active.
+- L1 (`ui/notice_bar.dart`): the unavailable line is "Storage is unavailable in
+  this browser session. Changes may not be saved on this device." The status
+  reads local stores only, so a server-backed Space may still have pushed the
+  edit; "may not" no longer claims loss.
+- L2 (`state/app_state.dart`): `load()` compares `storageStatus` before and
+  after and notifies when it changed, so a flip settled by a load reaches the
+  shell's build without waiting for an unrelated rebuild.
+
+Tests run after the fixes (`flutter test -j 1`): `storage_status_test` (now 8),
+`bulk_ui_test`, `persistent_load_test`, `persistent_migration_test`,
+`persistent_concurrency_test`, `design_rules_test`, `app_test`,
+`boot_matrix_test`, `layout_test`, `mobile_audit_test` — all pass.
+`flutter analyze` (apps/app): only the two pre-existing `deprecated_member_use`
+infos. Nothing seen in a browser; the L2 notify has no dedicated test (its
+change is covered by the notice widget tests, which cannot separate it from the
+session's own notify).
