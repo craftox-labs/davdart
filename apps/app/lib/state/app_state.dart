@@ -3487,25 +3487,12 @@ class AppState extends ChangeNotifier {
   /// Tasks can be written only in a Space (the read-only dev feed rejects).
   bool get tasksEditable => source is SpaceNoteSource && supportsTasks;
 
-  Future<void> _loadTasks(NoteSource src) async {
-    if (src is! SpaceNoteSource || !supportsTasks) {
-      tasks = [];
-      session.tasksLoaded = true;
-      return;
-    }
-    try {
-      final loaded = await src.loadTasks();
-      if (session.stale(src)) return;
-      _setTasks(loaded);
-      taskError = null;
-    } catch (e) {
-      if (session.stale(src)) return;
-      tasks = [];
-      session.tasksLoaded = false;
-      _dropCaches();
-      taskError = 'Tasks could not be read: $e';
-    }
-  }
+  Future<void> _loadTasks(NoteSource src) => session.loadTasks(
+    src,
+    supportsTasks: () => supportsTasks,
+    setTasks: _setTasks,
+    dropCaches: _dropCaches,
+  );
 
   void _setTasks(List<Task> loaded) {
     session.applyTasks(loaded);

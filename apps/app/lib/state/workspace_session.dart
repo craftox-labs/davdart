@@ -348,6 +348,35 @@ class WorkspaceSession extends ChangeNotifier {
     return error == null && connected;
   }
 
+  /// The tasks half of a load: reads the list from [src] and hands it to
+  /// [setTasks] (the owner's apply-plus-shell hook), or sets the error.
+  /// [supportsTasks] and [dropCaches] are the owner's too (its catalog and
+  /// unseen cache).
+  Future<void> loadTasks(
+    NoteSource src, {
+    required bool Function() supportsTasks,
+    required void Function(List<Task>) setTasks,
+    required void Function() dropCaches,
+  }) async {
+    if (src is! SpaceNoteSource || !supportsTasks()) {
+      tasks = [];
+      tasksLoaded = true;
+      return;
+    }
+    try {
+      final loaded = await src.loadTasks();
+      if (stale(src)) return;
+      setTasks(loaded);
+      taskError = null;
+    } catch (e) {
+      if (stale(src)) return;
+      tasks = [];
+      tasksLoaded = false;
+      dropCaches();
+      taskError = 'Tasks could not be read: $e';
+    }
+  }
+
   /// One sync pass: syncs notes, tasks and events (each isolated from the
   /// others), reloads them through the owner's `on*` hooks (its shell half
   /// of a load, then draft rebase) and sets the messages. Returns true when
