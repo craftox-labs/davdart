@@ -4,12 +4,13 @@ import 'import_lock.dart';
 import 'item_store.dart';
 import 'key_value_storage.dart';
 import 'persistent_records.dart';
+import 'storage_status.dart';
 
 /// A [NoteStore] that persists each note as its own record in an [ItemStore]
 /// (IndexedDB on the web, memory in tests) plus a small meta record holding
 /// the sync token and revisions, instead of one whole-store JSON string; see
 /// [PersistentRecords] for the load, migration and fallback rules.
-class PersistentNoteStore implements NoteStore {
+class PersistentNoteStore implements NoteStore, StorageStatusSource {
   PersistentNoteStore(
     this.storage, {
     ItemStore? items,
@@ -37,6 +38,11 @@ class PersistentNoteStore implements NoteStore {
   final KeyValueStorage storage;
   final ItemStore _items;
   final String key;
+
+  /// Whether edits are saved where the next session reads them; see
+  /// [PersistentRecords.storageStatus].
+  @override
+  StorageStatus get storageStatus => _records.storageStatus;
 
   late final PersistentRecords _records;
 

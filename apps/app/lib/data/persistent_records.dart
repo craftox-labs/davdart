@@ -8,6 +8,7 @@ import 'import_lock_stub.dart'
     if (dart.library.js_interop) 'import_lock_web.dart';
 import 'item_store.dart';
 import 'key_value_storage.dart';
+import 'storage_status.dart';
 
 /// One revision as stored in the legacy whole-store JSON and in the meta
 /// record, shared by the three persistent stores.
@@ -163,6 +164,11 @@ class PersistentRecords {
   /// left untouched, so the next browser that can lock still imports it.
   bool _readOnly = false;
 
+  /// Set when [_readOnly] came from a lock wait that ran out rather than from a
+  /// platform with no lock at all: another tab is importing, so a reload can
+  /// pick its records up, which the notice tells the user.
+  bool _readOnlyWaiting = false;
+
   /// Whether a legacy blob is there to import: the raw value read on creation,
   /// which is kept until a load settles (see [_legacyRaw]).
   bool get _hasLegacyBlob => _legacyRaw?.isNotEmpty ?? false;
@@ -199,6 +205,23 @@ class PersistentRecords {
     return waiter.future;
   }
 
+  /// Whether this store's writes are saved where a later session reads them,
+  /// so the shell can show one standing notice rather than leaving the user to
+  /// work out why an edit did not come back. Read once the load has settled:
+  /// the backend is only known to be unusable after it has been tried.
+  StorageStatus get storageStatus {
+    if (_readOnly) {
+      return _readOnlyWaiting
+          ? StorageStatus.readOnlyWaiting
+          : StorageStatus.unavailable;
+    }
+    // A session-only backend that still holds the whole-store blob keeps
+    // saving into it, and a later session imports it, so only the fallback
+    // that found nothing to write back loses the edits.
+    if (!items.isDurable && !_legacyFallback) return StorageStatus.unavailable;
+    return StorageStatus.ok;
+  }
+
   void _settleWaiters(Object? error, StackTrace? trace) {
     final waiters = List.of(_waiters);
     _waiters.clear();
@@ -213,6 +236,13 @@ class PersistentRecords {
   }
 
   Future<void> _loadAndMigrate() async {
+    // The flags describe an attempt, not the store: a load that fails after
+    // they are set (the read-only copy could not be read, a record listing
+    // failed) is retried, and the retry may take a different branch now that
+    // the tab holding the lock has finished. Starting from clean means a load
+    // that finds the imported records reports ok and accepts writes again.
+    _readOnly = false;
+    _readOnlyWaiting = false;
     final meta = await _readMeta();
     if (meta != null) {
       await _adoptMeta(meta);
@@ -245,7 +275,10 @@ class PersistentRecords {
       // The tab holding the lock did not finish in time. It may be stuck rather
       // than slow, and its blob is untouchable until it is done, so this tab
       // stops waiting for it rather than spinning for the session.
-      if (!imported) await _loadBlobReadOnly();
+      if (!imported) {
+        _readOnlyWaiting = true;
+        await _loadBlobReadOnly();
+      }
     } on ImportLockUnavailable {
       await _loadBlobReadOnly();
     }

@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show TextEditingController;
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
+import '../data/storage_status.dart';
 import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
@@ -2662,6 +2663,7 @@ class AppState extends ChangeNotifier {
   Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
+    final before = storageStatus;
     final shouldSync = await session.load(
       supportsNotes: () => supportsNotes,
       checkHeld: _checkHeld,
@@ -2673,6 +2675,11 @@ class AppState extends ChangeNotifier {
       migrateViews: _migrateViews,
       onLoaded: _onLoaded,
     );
+    // Whether a store can save is only known once its load has opened the
+    // backend, and a retried load can settle on a different answer than the
+    // first (a lock timeout the holder has since released). The shell reads
+    // the status in build, so a flip needs a notify of its own.
+    if (storageStatus != before) notifyListeners();
     if (shouldSync) sync();
   }
 
@@ -2723,6 +2730,27 @@ class AppState extends ChangeNotifier {
   /// Which sections the current Space's collection supports (VJOURNAL,
   /// VTODO, VEVENT); all of them without a catalog or for local Spaces.
   bool get supportsNotes => catalog?.currentInfo?.notes ?? true;
+
+  /// Whether the open Space's stores save this session, for the shell's one
+  /// standing storage notice. Notes, tasks and events each load their own
+  /// store over the same backend and lock policy, so the worst of them wins: a
+  /// Space without notes still reports what its tasks and events find.
+  StorageStatus get storageStatus {
+    final src = source;
+    if (src is! SpaceNoteSource) return StorageStatus.ok;
+    var worst = StorageStatus.ok;
+    for (final store in <Object>[
+      src.space.store,
+      src.taskStore,
+      src.eventStore,
+    ]) {
+      if (store is! StorageStatusSource) continue;
+      final status = store.storageStatus;
+      if (status == StorageStatus.readOnlyWaiting) return status;
+      if (status == StorageStatus.unavailable) worst = status;
+    }
+    return worst;
+  }
 
   ///
   /// A type also counts when the Space already holds items of it (a
