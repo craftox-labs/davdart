@@ -6,7 +6,7 @@ import 'package:davdart_app/data/item_store.dart';
 /// observe what a store does while a load or a migration is still in flight.
 ///
 /// Calls are counted per operation and key, 1-based, in the order they start.
-class ParkingItemStore implements ItemStore {
+class ParkingItemStore extends ItemStore {
   ParkingItemStore(this.inner);
 
   final ItemStore inner;
@@ -79,6 +79,18 @@ class ParkingItemStore implements ItemStore {
     return inner.keys();
   }
 
+  /// One bulk read, still entered per key so a test can hold a single
+  /// record's read (the import's write-back) or wait for its arrival.
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final wanted = keys.toList();
+    log.add('readMany ${wanted.length}');
+    for (final key in wanted) {
+      await _enter('read', key);
+    }
+    return inner.readMany(wanted);
+  }
+
   /// One `write` per entry, so a test can still hold a single record of a
   /// bulk write.
   @override
@@ -137,12 +149,16 @@ class BlockedOpenItemStore implements ItemStore {
 }
 
 /// An [ItemStore] whose key listing fails, as a broken backend would.
-class BrokenItemStore implements ItemStore {
+class BrokenItemStore extends ItemStore {
   @override
   bool get isDurable => true;
 
   @override
   Future<String?> read(String key) async => null;
+
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async =>
+      throw StateError('the item store is unreachable');
 
   @override
   Future<void> write(String key, String value) async {}
@@ -161,7 +177,7 @@ class BrokenItemStore implements ItemStore {
 
 /// An [ItemStore] that refuses to store what it is given: a write succeeds but
 /// reads the value back changed, so write-back verification has to notice.
-class MangledItemStore implements ItemStore {
+class MangledItemStore extends ItemStore {
   MangledItemStore(this.inner);
 
   final ItemStore inner;
@@ -173,6 +189,14 @@ class MangledItemStore implements ItemStore {
   Future<String?> read(String key) async {
     final value = await inner.read(key);
     return value == null ? null : '$value ';
+  }
+
+  /// Changed in the bulk read too, so a write-back check that trusts
+  /// [readMany] blindly cannot pass.
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final values = await inner.readMany(keys);
+    return {for (final e in values.entries) e.key: '${e.value} '};
   }
 
   @override

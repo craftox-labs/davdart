@@ -389,14 +389,18 @@ class PersistentRecords {
   /// cannot be read, parsed or decoded is skipped and left in place, so one
   /// damaged record cannot make the whole store unloadable.
   Future<void> _loadRecords(Map<String, dynamic>? meta) async {
+    final itemKeys = [
+      for (final k in (await items.keys()).toList())
+        if (k.startsWith(_itemPrefix)) k,
+    ];
+    // One bulk read: a read per record is one transaction each on the web, and
+    // a cold start pays that cost every time (thousands of records, minutes).
+    final stored = await items.readMany(itemKeys);
     final records = <String, dynamic>{};
-    for (final k in (await items.keys()).toList()) {
-      if (!k.startsWith(_itemPrefix)) continue;
-      final raw = await items.read(k);
-      if (raw == null) continue;
-      final uid = k.substring(_itemPrefix.length);
+    for (final e in stored.entries) {
+      final uid = e.key.substring(_itemPrefix.length);
       try {
-        final record = jsonDecode(raw);
+        final record = jsonDecode(e.value);
         if (record is! Map<String, dynamic>) continue;
         decodeItem(uid, record);
         records[uid] = record;
@@ -520,10 +524,14 @@ class PersistentRecords {
     // Write-back reads: the content must come back unchanged, not merely
     // exist, before the legacy blob is dropped. The records are verified before
     // the meta record goes in, so a marker that a waiting tab can see always
-    // describes records this import checked.
-    for (final e in snapshot.entries) {
-      if (await items.read(_itemKey(e.key)) != e.value) {
-        throw StateError('${_itemKey(e.key)} write-back read failed');
+    // describes records this import checked. One bulk read, like the load: the
+    // verification is worth nothing if it costs longer than the import itself.
+    final itemKeys = [for (final e in snapshot.entries) _itemKey(e.key)];
+    final written = await items.readMany(itemKeys);
+    for (final entry in snapshot.entries) {
+      final at = _itemKey(entry.key);
+      if (written[at] != entry.value) {
+        throw StateError('$at write-back read failed');
       }
     }
     final meta = _metaJson();

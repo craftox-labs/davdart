@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'item_store_fakes.dart';
 
 /// An [ItemStore] that refuses every write, to exercise the fallback path.
-class _RefusingItems implements ItemStore {
+class _RefusingItems extends ItemStore {
   final Map<String, String> data = {};
   @override
   bool get isDurable => true;
@@ -35,7 +35,7 @@ class _RefusingItems implements ItemStore {
 }
 
 /// An [ItemStore] that records how the import writes its records.
-class _BulkItems implements ItemStore {
+class _BulkItems extends ItemStore {
   final Map<String, String> data = {};
   final List<Map<String, String>> bulks = [];
   final List<String> singleWrites = [];
@@ -66,6 +66,46 @@ class _BulkItems implements ItemStore {
 }
 
 String _legacyJson(MemoryNoteStore memory) => jsonEncode(memory.toJson());
+
+/// An [ItemStore] that hands one record back changed in the bulk read, as a
+/// backend that lost part of a record it accepted would, and counts the bulk
+/// reads it was asked for.
+class _MangledBulkItems extends ItemStore {
+  _MangledBulkItems(this.inner, this.mangled);
+
+  final ItemStore inner;
+  final String mangled;
+  final List<List<String>> bulks = [];
+
+  @override
+  bool get isDurable => true;
+
+  @override
+  Future<String?> read(String key) => inner.read(key);
+
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final values = await inner.readMany(keys);
+    final wanted = keys.toList();
+    bulks.add(wanted);
+    final found = Map.of(values);
+    if (found.containsKey(mangled)) found[mangled] = '${found[mangled]} ';
+    return found;
+  }
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
+  Future<void> remove(String key) => inner.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+}
 
 void main() {
   test(
@@ -110,6 +150,45 @@ void main() {
       expect((await again.revisions('n1')).single.reason, 'r');
     },
   );
+
+  test('the import verifies every record in one bulk read', () async {
+    final legacy = MemoryNoteStore();
+    await legacy.put('n1', _stored('n1', 'A'));
+    await legacy.put('n2', _stored('n2', 'B'));
+    final storage = MemoryStorage()
+      ..data['davdart.space.v1'] = _legacyJson(legacy);
+
+    // One record reads back changed: the import must notice and keep the blob,
+    // even though every other record came back unchanged.
+    final items = _MangledBulkItems(
+      MemoryItemStore(),
+      'davdart.space.v1/item/n2',
+    );
+    final store = PersistentNoteStore(storage, items: items);
+    expect([for (final s in await store.all()) s.local.summary]..sort(), [
+      'A',
+      'B',
+    ]);
+    expect(
+      storage.read('davdart.space.v1'),
+      isNotNull,
+      reason: 'an unverified import keeps the only copy of the data',
+    );
+    expect(
+      await items.read('davdart.space.v1/meta'),
+      isNull,
+      reason: 'a failed import must not leave the marker that hides the blob',
+    );
+    expect(
+      items.bulks,
+      hasLength(1),
+      reason: 'the write-back check reads every record in one call',
+    );
+    expect(items.bulks.single, [
+      'davdart.space.v1/item/n1',
+      'davdart.space.v1/item/n2',
+    ]);
+  });
 
   test('a failed import keeps the legacy entry and falls back to it', () async {
     final memory = MemoryNoteStore();
@@ -299,41 +378,44 @@ void main() {
     },
   );
 
-  test('a blob-only session refuses to write once the records are live', () async {
-    final memory = MemoryNoteStore();
-    await memory.put('n1', _stored('n1', 'A'));
-    final storage = MemoryStorage()
-      ..data['davdart.space.v1'] = jsonEncode(memory.toJson());
+  test(
+    'a blob-only session refuses to write once the records are live',
+    () async {
+      final memory = MemoryNoteStore();
+      await memory.put('n1', _stored('n1', 'A'));
+      final storage = MemoryStorage()
+        ..data['davdart.space.v1'] = jsonEncode(memory.toJson());
 
-    // A tab on the fallback backend: for this session the blob is the source.
-    final blobOnly = PersistentNoteStore(
-      storage,
-      items: KeyValueItemStore(storage, isDurable: false),
-    );
-    expect((await blobOnly.all()).map((s) => s.local.summary), ['A']);
+      // A tab on the fallback backend: for this session the blob is the source.
+      final blobOnly = PersistentNoteStore(
+        storage,
+        items: KeyValueItemStore(storage, isDurable: false),
+      );
+      expect((await blobOnly.all()).map((s) => s.local.summary), ['A']);
 
-    // Another tab migrates the blob into records and drops it.
-    final other = PersistentNoteStore(
-      storage,
-      items: KeyValueItemStore(storage),
-    );
-    expect((await other.all()).map((s) => s.local.summary), ['A']);
-    expect(storage.read('davdart.space.v1'), isNull);
+      // Another tab migrates the blob into records and drops it.
+      final other = PersistentNoteStore(
+        storage,
+        items: KeyValueItemStore(storage),
+      );
+      expect((await other.all()).map((s) => s.local.summary), ['A']);
+      expect(storage.read('davdart.space.v1'), isNull);
 
-    // The stale tab's edit must fail visibly rather than rebuild a blob that
-    // the next session ignores.
-    await expectLater(
-      blobOnly.put('n2', _stored('n2', 'B')),
-      throwsA(isA<StorageWriteException>()),
-    );
-    expect(
-      storage.read('davdart.space.v1'),
-      isNull,
-      reason: 'never recreate the blob once the records are live',
-    );
-    final again = PersistentNoteStore(storage);
-    expect((await again.all()).map((s) => s.local.summary), ['A']);
-  });
+      // The stale tab's edit must fail visibly rather than rebuild a blob that
+      // the next session ignores.
+      await expectLater(
+        blobOnly.put('n2', _stored('n2', 'B')),
+        throwsA(isA<StorageWriteException>()),
+      );
+      expect(
+        storage.read('davdart.space.v1'),
+        isNull,
+        reason: 'never recreate the blob once the records are live',
+      );
+      final again = PersistentNoteStore(storage);
+      expect((await again.all()).map((s) => s.local.summary), ['A']);
+    },
+  );
 
   test('records always come with a meta marker', () async {
     final storage = MemoryStorage();

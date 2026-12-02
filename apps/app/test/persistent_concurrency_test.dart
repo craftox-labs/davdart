@@ -16,7 +16,7 @@ String _item(String uid) => '$_key/item/$uid';
 /// An [ItemStore] over another that hands back a changed value for chosen
 /// reads, as a backend that accepted a write but lost part of it would: the
 /// import's write-back read then has to notice.
-class _FailingReads implements ItemStore {
+class _FailingReads extends ItemStore {
   _FailingReads(this.inner);
 
   final ItemStore inner;

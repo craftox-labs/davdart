@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// An [ItemStore] whose key listing fails [failKeys] times, as a backend that
 /// is busy or blocked for a moment does.
-class _FlakyItemStore implements ItemStore {
+class _FlakyItemStore extends ItemStore {
   _FlakyItemStore(this.inner, {this.failKeys = 1});
 
   final ItemStore inner;
@@ -63,6 +63,88 @@ class _FlakyLock implements ImportLock {
   }
 }
 
+/// An [ItemStore] that counts its reads, so a test can tell one bulk read from
+/// a read per record.
+class _CountingItemStore extends ItemStore {
+  _CountingItemStore(this.inner);
+
+  final ItemStore inner;
+
+  /// Every single-key read, in order.
+  final List<String> reads = [];
+
+  /// Every bulk read, as the keys it was given.
+  final List<List<String>> bulks = [];
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) {
+    reads.add(key);
+    return inner.read(key);
+  }
+
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) {
+    final wanted = keys.toList();
+    bulks.add(wanted);
+    return inner.readMany(wanted);
+  }
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
+  Future<void> remove(String key) => inner.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+}
+
+/// An [ItemStore] whose bulk read fails [failures] times, as a backend that is
+/// busy or blocked for a moment does.
+class _FlakyBulkItemStore extends ItemStore {
+  _FlakyBulkItemStore(this.inner);
+
+  final ItemStore inner;
+
+  /// How many bulk reads still fail.
+  int failures = 1;
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) => inner.read(key);
+
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    if (failures > 0) {
+      failures--;
+      throw StateError('the item store is busy');
+    }
+    return inner.readMany(keys);
+  }
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+
+  @override
+  Future<void> remove(String key) => inner.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+}
+
 StoredNote _stored(String uid, String summary) => StoredNote(
   local: Note(uid: uid, summary: summary, description: ''),
   dirty: true,
@@ -83,6 +165,48 @@ Future<MemoryStorage> _legacyBlob(Map<String, String> notes) async {
 }
 
 void main() {
+  test('a load reads its records in one bulk read', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    final seeded = PersistentNoteStore(storage, items: items);
+    await seeded.put('n1', _stored('n1', 'A'));
+    await seeded.put('n2', _stored('n2', 'B'));
+    await seeded.put('n3', _stored('n3', 'C'));
+
+    final counting = _CountingItemStore(items);
+    final store = PersistentNoteStore(storage, items: counting);
+    expect((await store.all()).map((s) => s.local.summary), ['A', 'B', 'C']);
+    expect(
+      counting.bulks,
+      hasLength(1),
+      reason: 'a cold start pays one transaction for its records, not one each',
+    );
+    expect(counting.bulks.single, [
+      _record('n1'),
+      _record('n2'),
+      _record('n3'),
+    ]);
+    expect(counting.reads, [
+      '$_key/meta',
+    ], reason: 'only the meta record is read on its own');
+  });
+
+  test('a load whose bulk read fails is retried', () async {
+    final storage = MemoryStorage();
+    final items = MemoryItemStore();
+    await PersistentNoteStore(
+      storage,
+      items: items,
+    ).put('n1', _stored('n1', 'A'));
+
+    final store = PersistentNoteStore(
+      storage,
+      items: _FlakyBulkItemStore(items),
+    );
+    await expectLater(store.all(), throwsA(isA<StateError>()));
+    expect((await store.all()).map((s) => s.local.summary), ['A']);
+  });
+
   test('a failed load is retried by the next call', () async {
     final storage = MemoryStorage();
     final inner = MemoryItemStore();
@@ -125,11 +249,9 @@ void main() {
     // creation and before it was imported.
     await expectLater(store.all(), throwsA(isA<StateError>()));
 
-    expect(
-      (await store.all()).map((s) => s.local.summary),
-      ['A'],
-      reason: 'the retry must take the blob branch again, not the empty one',
-    );
+    expect((await store.all()).map((s) => s.local.summary), [
+      'A',
+    ], reason: 'the retry must take the blob branch again, not the empty one');
     expect(await inner.read(_record('n1')), isNotNull);
     expect(
       storage.read(_key),
