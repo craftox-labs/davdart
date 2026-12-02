@@ -13,39 +13,63 @@ import 'persistent_event_store.dart';
 import 'persistent_task_store.dart';
 
 class SpaceInfo {
-  const SpaceInfo(
+  SpaceInfo(
     this.id,
     this.name, {
-    this.collection,
-    this.notes = true,
+    Source? source,
+    String? collection,
+    bool notes = true,
     bool tasks = true,
     bool events = true,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
        // tasks and events too, whatever the collection advertises.
-       tasks = tasks || notes,
-       events = events || notes;
+       source = source == null
+           ? Source(
+               collection: collection,
+               components: ComponentSet(
+                 notes: notes,
+                 tasks: tasks || notes,
+                 events: events || notes,
+               ),
+             )
+           : _project(source);
+
+  /// [s] with the same project-Space rule the flag constructor applies.
+  static Source _project(Source s) {
+    final c = s.components;
+    final tasks = c.tasks || c.notes, events = c.events || c.notes;
+    if (tasks == c.tasks && events == c.events) return s;
+    return Source(
+      kind: s.kind,
+      account: s.account,
+      collection: s.collection,
+      components: ComponentSet(notes: c.notes, tasks: tasks, events: events),
+    );
+  }
+
   final String id;
   final String name;
+
+  /// The Space's collection, component set and kind in one descriptor.
+  /// [Source.account] is left null here: the account is device-level and
+  /// applied when the catalog hands out a [SpaceNoteSource]. The component
+  /// set follows the project-Space rule above whatever way it was built.
+  final Source source;
 
   /// Which components the Space's server collection takes. A collection
   /// with no VJOURNAL (events and tasks only) has no Notes section, and
   /// keeps just what it advertises. With VJOURNAL all three are on. Local
   /// Spaces and new Spaces take all three.
-  final bool notes, tasks, events;
+  bool get notes => source.components.notes;
+  bool get tasks => source.components.tasks;
+  bool get events => source.components.events;
 
-  SpaceInfo renamed(String n) => SpaceInfo(
-    id,
-    n,
-    collection: collection,
-    notes: notes,
-    tasks: tasks,
-    events: events,
-  );
+  SpaceInfo renamed(String n) => SpaceInfo(id, n, source: source);
 
   /// The server collection (path under /dav/) of an account Space; null for
   /// a local Space.
-  final String? collection;
-  bool get onServer => collection != null;
+  String? get collection => source.collection;
+  bool get onServer => source.onServer;
 }
 
 /// Storage whose keys all start with [prefix].
@@ -158,7 +182,7 @@ class SpaceCatalog {
     // No stored list: an install from before the catalog has its Planning
     // Space in the unprefixed keys; a new install has nothing and no Space.
     if (!hadList && hasLegacyData && !spaces.any((s) => s.id == planningId)) {
-      spaces.insert(0, const SpaceInfo(planningId, 'Planning'));
+      spaces.insert(0, SpaceInfo(planningId, 'Planning'));
     }
     final c = storage.read(_currentKey);
     if (c != null && spaces.any((s) => s.id == c)) {
@@ -625,10 +649,8 @@ class SpaceCatalog {
         scoped,
         key: id == planningId ? 'davdart.events.v1' : 'events.v1',
       ),
+      source: info.source.withAccount(info.onServer ? account?.user : null),
       account: info.onServer ? account : null,
-      pendingPath: info.collection,
-      holdsNotes: info.notes,
-      holdsTasks: info.tasks,
       flags: scoped,
       davBase: davBase,
       httpClient: httpClient,
