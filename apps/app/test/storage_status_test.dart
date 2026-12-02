@@ -26,13 +26,40 @@ StoredNote _note(String uid) => StoredNote(
   dirty: true,
 );
 
-/// A storage holding the legacy single-JSON blob for `n1`: an install that has
-/// not migrated yet, so the blob is the only copy of its data.
-MemoryStorage _legacy() {
+/// The legacy single-JSON blob for `n1`: an install that has not migrated yet,
+/// so the blob is the only copy of its data.
+String _legacyBlob() {
   final memory = MemoryNoteStore();
   memory.put('n1', _note('n1'));
   memory.setSyncToken('tok');
-  return MemoryStorage()..data[_key] = jsonEncode(memory.toJson());
+  return jsonEncode(memory.toJson());
+}
+
+MemoryStorage _legacy() => MemoryStorage()..data[_key] = _legacyBlob();
+
+/// A view of [inner] whose [read] fails on the [failOn]th call, standing in for
+/// a backend that breaks after a tab has already been told it is read-only.
+class _FlakyReader implements KeyValueStorage {
+  _FlakyReader(this.inner, {required this.failOn});
+
+  final KeyValueStorage inner;
+  final int failOn;
+  int _reads = 0;
+
+  @override
+  String? read(String key) {
+    if (++_reads == failOn) throw StateError('the storage read failed');
+    return inner.read(key);
+  }
+
+  @override
+  bool write(String key, String value) => inner.write(key, value);
+
+  @override
+  void remove(String key) => inner.remove(key);
+
+  @override
+  Iterable<String> get keys => inner.keys;
 }
 
 SpaceNoteSource _source(KeyValueStorage storage, ItemStore items) =>
@@ -136,6 +163,50 @@ void main() {
       final reloaded = PersistentNoteStore(storage, key: _key, items: inner);
       expect([for (final s in await reloaded.all()) s.local.uid], ['n1']);
       expect(reloaded.storageStatus, StorageStatus.ok);
+    });
+
+    test('a retried load after a lock timeout returns to ok', () async {
+      // The flags a load sets describe that attempt only. This tab gives up on
+      // the lock and then its read-only copy fails to read at all, so the load
+      // settles with an error and the next call loads afresh: by then the
+      // holder has finished, and the records it imported are the source.
+      final storage = _legacy();
+      final inner = MemoryItemStore();
+      final items = ParkingItemStore(inner);
+      final lock = MemoryImportLock();
+      final holder = PersistentNoteStore(
+        storage,
+        key: _key,
+        items: items,
+        importLock: lock,
+      );
+      final peer = PersistentNoteStore(
+        _FlakyReader(storage, failOn: 2), // creation reads once, the load next
+        key: _key,
+        items: inner,
+        importLock: lock,
+        importWait: const Duration(milliseconds: 20),
+      );
+
+      items.hold('write', _item('n1'), 1);
+      final holderLoad = holder.all();
+      await items.arrived('write', _item('n1'), 1);
+
+      await expectLater(peer.all(), throwsA(isA<StateError>()));
+      expect(peer.storageStatus, StorageStatus.readOnlyWaiting);
+
+      items.releaseAll();
+      await holderLoad;
+
+      expect([for (final s in await peer.all()) s.local.uid], ['n1']);
+      expect(
+        peer.storageStatus,
+        StorageStatus.ok,
+        reason: 'the retried load adopted the holder\'s import',
+      );
+      // The warning is gone because writes are accepted again.
+      await peer.put('n2', _note('n2'));
+      expect([for (final s in await peer.all()) s.local.uid], ['n1', 'n2']);
     });
   });
 
