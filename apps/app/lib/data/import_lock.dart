@@ -63,15 +63,44 @@ class MemoryImportLock implements ImportLock {
     final released = Completer<void>();
     final tail = released.future;
     _tails[name] = tail;
-    await previous;
-    try {
-      await body();
-      return true;
-    } finally {
-      // The queue, not the body's outcome, decides who holds the lock: a failed
-      // import must not block the next tab for the rest of the session.
-      released.complete();
-      if (identical(_tails[name], tail)) _tails.remove(name);
+
+    final outcome = Completer<bool>();
+    var abandoned = false;
+    Timer? deadline;
+    if (wait != null) {
+      deadline = Timer(wait, () {
+        if (outcome.isCompleted) return;
+        // The caller stops waiting, and keeps the queue moving: the turn it
+        // gave up on is skipped when it comes, so a late grant writes nothing.
+        abandoned = true;
+        outcome.complete(false);
+      });
     }
+
+    // The queue is kept either way, so nobody behind a caller that gave up
+    // waits for a turn that will never be taken.
+    unawaited(() async {
+      await previous;
+      if (abandoned) {
+        released.complete();
+        if (identical(_tails[name], tail)) _tails.remove(name);
+        return;
+      }
+      deadline?.cancel();
+      try {
+        await body();
+        if (!outcome.isCompleted) outcome.complete(true);
+      } catch (error, stack) {
+        if (!outcome.isCompleted) outcome.completeError(error, stack);
+      } finally {
+        // The queue, not the body's outcome, decides who holds the lock: a
+        // failed import must not block the next tab for the rest of the
+        // session.
+        released.complete();
+        if (identical(_tails[name], tail)) _tails.remove(name);
+      }
+    }());
+
+    return outcome.future;
   }
 }

@@ -237,21 +237,35 @@ class PersistentRecords {
       return;
     }
     try {
-      await _importLock.runExclusive(
+      final imported = await _importLock.runExclusive(
         _lockName,
         _importUnderLock,
         wait: _importWait,
       );
+      // The tab holding the lock did not finish in time. It may be stuck rather
+      // than slow, and its blob is untouchable until it is done, so this tab
+      // stops waiting for it rather than spinning for the session.
+      if (!imported) await _loadBlobReadOnly();
     } on ImportLockUnavailable {
-      // An old browser has no lock to elect one importer with, so nothing is
-      // imported and nothing is written: the blob is loaded as it stands, for
-      // this session only, so the user still sees their data. It never becomes
-      // the source the store writes back to, because a blob-mode session writes
-      // its own snapshot over the blob, and a session that cannot lock has no
-      // way to know whether another tab is importing that same blob.
-      _readOnly = true;
-      if (!_loadLegacy()) await _loadRecords(null);
+      await _loadBlobReadOnly();
     }
+  }
+
+  /// The blob for this session only, with every write refused: the platform has
+  /// no lock across tabs (an old browser), or the tab holding it did not let go
+  /// in time.
+  ///
+  /// Nothing is imported and nothing is written. It never becomes the source
+  /// the store writes back to, because a blob-mode session writes its own
+  /// snapshot over the blob, and a session that cannot lock has no way to know
+  /// whether another tab is importing that same blob: a snapshot written then
+  /// would hide the import for every later session.
+  Future<void> _loadBlobReadOnly() async {
+    _readOnly = true;
+    // Read it again: the copy the constructor saw may be older than the blob
+    // the holder wrote since, and this session exists to show what is there.
+    _legacyRaw = storage.read(key);
+    if (!_loadLegacy()) await _loadRecords(null);
   }
 
   /// The load while the import lock is held, so no other tab can import.
