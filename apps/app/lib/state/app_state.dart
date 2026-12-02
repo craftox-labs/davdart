@@ -2810,23 +2810,17 @@ class AppState extends ChangeNotifier {
   bool get supportsEvents =>
       (catalog?.currentInfo?.events ?? true) || _heldEvents;
   bool get _heldTasks => session.heldTasks;
-  set _heldTasks(bool v) => session.heldTasks = v;
   bool get _heldEvents => session.heldEvents;
-  set _heldEvents(bool v) => session.heldEvents = v;
 
   /// Notes the items stored locally for a type the collection does not
   /// advertise, so the type stays usable.
-  Future<void> _checkHeld(NoteSource src) async {
-    _heldTasks = false;
-    _heldEvents = false;
-    if (src is! SpaceNoteSource) return;
-    final info = catalog?.currentInfo;
-    if (info == null) return;
-    try {
-      if (!info.tasks) _heldTasks = (await src.loadTasks()).isNotEmpty;
-      if (!info.events) _heldEvents = (await src.loadEvents()).isNotEmpty;
-    } catch (_) {}
-  }
+  Future<void> _checkHeld(NoteSource src) => session.checkHeld(
+    src,
+    components: () {
+      final info = catalog?.currentInfo;
+      return info == null ? null : (tasks: info.tasks, events: info.events);
+    },
+  );
 
   /// Sync state for the sidebar: null when there is no server.
   bool get syncing => session.syncing;

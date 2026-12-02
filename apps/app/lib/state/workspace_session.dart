@@ -265,6 +265,25 @@ class WorkspaceSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Notes the items stored locally for a type the collection does not
+  /// advertise, so the type stays usable. [components] is the owner's
+  /// catalog answer for this Space (its VTODO and VEVENT flags), or null
+  /// when there is no catalog or no open Space.
+  Future<void> checkHeld(
+    NoteSource src, {
+    required ({bool tasks, bool events})? Function() components,
+  }) async {
+    heldTasks = false;
+    heldEvents = false;
+    if (src is! SpaceNoteSource) return;
+    final info = components();
+    if (info == null) return;
+    try {
+      if (!info.tasks) heldTasks = (await src.loadTasks()).isNotEmpty;
+      if (!info.events) heldEvents = (await src.loadEvents()).isNotEmpty;
+    } catch (_) {}
+  }
+
   /// Loads the Space: first connect, held types, notes, tasks, events and
   /// the saved-views migration, through the owner's hooks for what touches
   /// the shell. [onLoaded] runs last, inside the same error handling, and
