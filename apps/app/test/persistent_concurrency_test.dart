@@ -12,6 +12,49 @@ import 'item_store_fakes.dart';
 const _key = 'davdart.space.v1';
 String _item(String uid) => '$_key/item/$uid';
 
+/// An [ItemStore] over another that hands back a changed value for chosen
+/// reads, as a backend that accepted a write but lost part of it would: the
+/// import's write-back read then has to notice.
+class _FailingReads implements ItemStore {
+  _FailingReads(this.inner);
+
+  final ItemStore inner;
+
+  final Map<String, int> _mangles = {};
+  final Map<String, int> _reads = {};
+
+  /// Makes the [call]th read of [key] (1-based) return a value that differs.
+  void mangle(String key, int call) => _mangles[key] = call;
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) async {
+    final call = _reads[key] = (_reads[key] ?? 0) + 1;
+    final value = await inner.read(key);
+    if (_mangles[key] != call) return value;
+    return value == null ? 'x' : '$value!';
+  }
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<void> remove(String key) => inner.remove(key);
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) =>
+      inner.writeIfAbsent(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+}
+
 StoredNote _note(String uid, String summary) => StoredNote(
   local: Note(uid: uid, summary: summary, description: ''),
   dirty: true,
@@ -226,6 +269,50 @@ void main() {
     );
     final again = PersistentNoteStore(storage, items: inner);
     expect(_uids(await again.all())..sort(), ['n1', 'n2', 'n3']);
+  });
+
+  test('a peer never settles on the records of an import that fails', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final inner = MemoryItemStore();
+    final parking = ParkingItemStore(inner);
+    final items = _FailingReads(parking);
+    final first = PersistentNoteStore(storage, items: items);
+    final second = PersistentNoteStore(storage, items: items);
+
+    // Park the winner in its write-back read of the imported record and make
+    // that read come back changed: the import is about to be disowned.
+    parking.hold('read', _item('n1'), 1);
+    items.mangle(_item('n1'), 1);
+    final loadFirst = first.all();
+    await parking.arrived('read', _item('n1'), 1);
+
+    // The second tab starts while the winner still holds the claim.
+    final loadSecond = second.all();
+    var peerSettled = false;
+    unawaited(
+      loadSecond.then((_) => peerSettled = true, onError: (Object _) {}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(
+      peerSettled,
+      isFalse,
+      reason: 'the winner has not verified its import yet',
+    );
+
+    parking.releaseAll();
+    await loadFirst;
+    await loadSecond;
+
+    // The peer imported the blob itself and verified it, so its own edit is
+    // live rather than sitting next to a blob the next session would import.
+    await second.put('n2', _note('n2', 'New'));
+    expect(storage.read(_key), isNull);
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(
+      _uids(await again.all())..sort(),
+      ['n1', 'n2'],
+      reason: 'a later import must not delete a record a peer wrote',
+    );
   });
 
   // A widget test's own zone and the zone of `runAsync` are different: a later

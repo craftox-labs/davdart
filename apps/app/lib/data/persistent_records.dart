@@ -128,15 +128,25 @@ class PersistentRecords {
 
   static String _stamp() => DateTime.now().toIso8601String();
   static const _importPoll = Duration(milliseconds: 20);
-  static const _importWaitTries = 100;
   static const _importStale = Duration(seconds: 60);
+
+  /// How many polls a tab waiting for another tab's import makes before its
+  /// load fails.
+  static const _importWaitTries = 100;
 
   /// How many times a tab takes over (or competes for) the import claim after
   /// the tab holding it dropped it without importing. Bounded so a pair of
   /// tabs that keep failing cannot spin here.
   static const _importRounds = 3;
 
-  /// Waits for the tab that holds the import claim to publish its meta record.
+  /// Waits for the tab that holds the import claim to finish its import.
+  ///
+  /// The claim is the thing waited on, not the meta record: the winner writes
+  /// its meta record last, after the records it describes read back unchanged,
+  /// and removes that record again when the marker's own read fails, so a meta
+  /// record on its own is not a promise that the records are live. The winner
+  /// drops the claim only once both verifications passed and the blob is gone,
+  /// so a claim that is gone is the completion signal.
   ///
   /// Null means the claim went away without one, so that tab's import failed
   /// and the blob is still the source: the caller may claim it itself. Throws
@@ -146,15 +156,11 @@ class PersistentRecords {
   Future<Map<String, dynamic>?> _waitForPeerImport() async {
     for (var i = 0; i < _importWaitTries; i++) {
       await Future<void>.delayed(_importPoll);
-      final meta = await _readMeta();
-      if (meta != null) return meta;
       final claim = await items.read(_importKey);
       if (claim == null) {
-        // The winner writes its meta record before it drops the claim, so a
-        // missing claim means either that it finished (re-read: the record may
-        // have landed after the read above) or that it gave up.
-        final settled = await _readMeta();
-        return settled;
+        // Read the meta record only once the claim is gone: a record read
+        // before that can be one the winner is about to disown.
+        return _readMeta();
       }
       if (_isStaleClaim(claim)) {
         // The tab that held it is gone; drop the claim so a later load imports.
@@ -162,8 +168,8 @@ class PersistentRecords {
         return null;
       }
     }
-    final meta = await _readMeta();
-    if (meta != null) return meta;
+    // Still held at the deadline: fail the load (the next call retries) rather
+    // than settle on a meta record this tab cannot trust.
     throw StateError('the legacy import claim of $_prefix is still held');
   }
 
@@ -396,11 +402,25 @@ class PersistentRecords {
       // Keep the legacy entry and the whole-blob fallback, and drop the meta
       // record: it is the marker that the per-item store is live, so a failed
       // import must not leave one behind and hide the legacy blob for good.
+      var markerGone = true;
       try {
         await items.remove(_metaKey);
+        markerGone = await _readMeta() == null;
+      } catch (_) {
+        markerGone = false;
+      }
+      if (!markerGone) {
+        // A marker that survived describes records nobody verified, and a tab
+        // that reads it takes those records as live. Keeping the claim makes a
+        // waiting tab time out and retry instead of trusting them; the claim
+        // goes stale on its own if this tab never writes again.
+        return;
+      }
+      try {
         await items.remove(_importKey);
       } catch (_) {
-        // Best effort: the legacy blob is still there either way.
+        // Best effort: the legacy blob is still there either way, and the
+        // claim goes stale on its own.
       }
     }
   }
@@ -427,19 +447,24 @@ class PersistentRecords {
     await items.writeMany({
       for (final e in snapshot.entries) _itemKey(e.key): e.value,
     });
-    final meta = _metaJson();
-    await items.write(_metaKey, meta);
-    _metaPresent = true;
-    // Write-back read: the content must come back unchanged, not merely
-    // exist, before the legacy blob is dropped.
-    if (await items.read(_metaKey) != meta) {
-      throw StateError('meta write-back read failed');
-    }
+    // Write-back reads: the content must come back unchanged, not merely
+    // exist, before the legacy blob is dropped. The records are verified before
+    // the meta record goes in, so a marker that a waiting tab can see always
+    // describes records this import checked.
     for (final e in snapshot.entries) {
       if (await items.read(_itemKey(e.key)) != e.value) {
         throw StateError('${_itemKey(e.key)} write-back read failed');
       }
     }
+    final meta = _metaJson();
+    await items.write(_metaKey, meta);
+    if (await items.read(_metaKey) != meta) {
+      throw StateError('meta write-back read failed');
+    }
+    _metaPresent = true;
+    // The blob goes before the claim, and the claim goes last: a waiting tab
+    // takes a missing claim as "the import settled", so it must not be dropped
+    // while the blob is still there to be imported again.
     storage.remove(key);
     await items.remove(_importKey);
     _legacyFallback = false;
