@@ -507,7 +507,14 @@ class PersistentRecords {
     // takes a missing claim as "the import settled", so it must not be dropped
     // while the blob is still there to be imported again.
     storage.remove(key);
-    await items.remove(_importKey);
+    try {
+      await items.remove(_importKey);
+    } catch (_) {
+      // Best effort: the import is finished and verified, so a failed cleanup
+      // must not disown it (that would drop the meta record and put this tab
+      // back on a blob the import already removed). The claim goes stale on its
+      // own, and a tab that finds it reads the meta record before taking over.
+    }
     _legacyFallback = false;
   }
 }

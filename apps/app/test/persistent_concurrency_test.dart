@@ -55,6 +55,41 @@ class _FailingReads implements ItemStore {
       inner.writeMany(entries);
 }
 
+/// An [ItemStore] whose removal of [broken] throws, as a backend that refused
+/// the cleanup call would.
+class _FailingRemove implements ItemStore {
+  _FailingRemove(this.inner, this.broken);
+
+  final ItemStore inner;
+  final String broken;
+
+  @override
+  bool get isDurable => inner.isDurable;
+
+  @override
+  Future<String?> read(String key) => inner.read(key);
+
+  @override
+  Future<void> write(String key, String value) => inner.write(key, value);
+
+  @override
+  Future<void> remove(String key) async {
+    if (key == broken) throw StateError('$key cannot be removed');
+    await inner.remove(key);
+  }
+
+  @override
+  Future<Iterable<String>> keys() => inner.keys();
+
+  @override
+  Future<bool> writeIfAbsent(String key, String value) =>
+      inner.writeIfAbsent(key, value);
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) =>
+      inner.writeMany(entries);
+}
+
 StoredNote _note(String uid, String summary) => StoredNote(
   local: Note(uid: uid, summary: summary, description: ''),
   dirty: true,
@@ -372,6 +407,30 @@ void main() {
       );
     },
   );
+
+  test('a failed claim removal does not undo a finished import', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final inner = MemoryItemStore();
+    final store = PersistentNoteStore(
+      storage,
+      items: _FailingRemove(inner, '$_key/import'),
+    );
+
+    expect(_uids(await store.all()), ['n1']);
+    expect(storage.read(_key), isNull, reason: 'the import removed the blob');
+
+    // The import is finished and verified, so an edit goes to a record; it must
+    // not revive the blob the import removed.
+    await store.put('n2', _note('n2', 'New'));
+    expect(
+      storage.read(_key),
+      isNull,
+      reason: 'a failed cleanup must not disown the import',
+    );
+
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(_uids(await again.all())..sort(), ['n1', 'n2']);
+  });
 
   test('a peer waits longer than 2 s for a large import', () async {
     final storage = await _legacy({
