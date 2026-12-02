@@ -89,6 +89,53 @@ class ParkingItemStore implements ItemStore {
   }
 }
 
+/// An [ItemStore] standing in for a browser where IndexedDB is blocked before
+/// it ever opens (storage blocked, a private window): it reads as durable
+/// until the first call has tried and failed to open, then as the session-only
+/// fallback the web store switches to, in the same order the web store's own
+/// `isDurable` follows.
+class BlockedOpenItemStore implements ItemStore {
+  BlockedOpenItemStore(this.fallback);
+
+  /// Where the records go once the open has failed.
+  final ItemStore fallback;
+
+  bool _blocked = false;
+
+  @override
+  bool get isDurable => !_blocked;
+
+  @override
+  Future<String?> read(String key) async {
+    _blocked = true;
+    return fallback.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    _blocked = true;
+    await fallback.write(key, value);
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    _blocked = true;
+    await fallback.remove(key);
+  }
+
+  @override
+  Future<Iterable<String>> keys() async {
+    _blocked = true;
+    return fallback.keys();
+  }
+
+  @override
+  Future<void> writeMany(Map<String, String> entries) async {
+    _blocked = true;
+    await fallback.writeMany(entries);
+  }
+}
+
 /// An [ItemStore] whose key listing fails, as a broken backend would.
 class BrokenItemStore implements ItemStore {
   @override
