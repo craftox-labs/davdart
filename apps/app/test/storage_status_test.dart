@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'item_store_fakes.dart';
+import 'tasks_helper.dart';
 
 const _key = 'davdart.space.v1';
 String _item(String uid) => '$_key/item/$uid';
@@ -233,5 +234,45 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('storage-notice')), findsNothing);
     expect(find.text(_unavailable), findsNothing);
+  });
+
+  testWidgets('the notice stays clear of the bulk bar on a phone', (t) async {
+    // At 320 the selection bar floats over the top of the pane, which is
+    // exactly where a session-level notice sits: the standing warning must not
+    // disappear while the user edits in bulk.
+    final storage = MemoryStorage();
+    final space = Space(
+      SpaceConfig(id: 's', name: 'S'),
+      PersistentNoteStore(
+        storage,
+        key: _key,
+        items: KeyValueItemStore(storage, isDurable: false),
+      ),
+    );
+    final s = await pumpTasksApp(
+      t,
+      size: const Size(320, 640),
+      tasks: [mkTask('a'), mkTask('b')],
+      into: space,
+    );
+    s.setSection(Section.tasks);
+    s.openMenu?.call();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('storage-notice')), findsOneWidget);
+
+    s.selectAll(['a']);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('bulk-bar')), findsOneWidget);
+
+    final notice = t.getRect(find.byKey(const Key('storage-notice')));
+    final bar = t.getRect(find.byKey(const Key('bulk-bar')));
+    expect(
+      notice.overlaps(bar),
+      isFalse,
+      reason: 'the notice must stay readable while selecting',
+    );
+    expect(bar.top, greaterThanOrEqualTo(notice.bottom));
+    expect(bar.bottom, lessThanOrEqualTo(640));
+    expect(t.takeException(), isNull);
   });
 }
