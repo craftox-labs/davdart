@@ -13,6 +13,7 @@ class PersistentEventStore implements EventStore {
     this.storage, {
     ItemStore? items,
     ImportLock? importLock,
+    Duration? importWait,
     this.key = 'events.v1',
     String? prefix,
   }) : _items = items ?? KeyValueItemStore(storage) {
@@ -22,6 +23,7 @@ class PersistentEventStore implements EventStore {
       key: key,
       prefix: prefix,
       importLock: importLock,
+      importWait: importWait,
       collection: 'events',
       toJson: toJson,
       loadJson: _loadJson,

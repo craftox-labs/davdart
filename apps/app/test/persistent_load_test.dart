@@ -50,12 +50,16 @@ class _FlakyLock implements ImportLock {
   int failures = 1;
 
   @override
-  Future<void> runExclusive(String name, Future<void> Function() body) async {
+  Future<bool> runExclusive(
+    String name,
+    Future<void> Function() body, {
+    Duration? wait,
+  }) async {
     if (failures > 0) {
       failures--;
       throw StateError('the lock was refused');
     }
-    return inner.runExclusive(name, body);
+    return inner.runExclusive(name, body, wait: wait);
   }
 }
 

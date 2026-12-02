@@ -22,9 +22,20 @@ abstract class ImportLock {
   /// Runs [body] while holding the exclusive lock [name], and releases the lock
   /// when [body] completes or throws; the caller sees the same error.
   ///
+  /// Returns true when [body] ran. With [wait] set, a caller that does not hold
+  /// the lock within [wait] gives up on it instead of queueing for as long as a
+  /// holder that hangs lives: it returns false, [body] never runs, and a grant
+  /// that arrives after the deadline runs nothing. The lock is never stolen and
+  /// the holder is never interrupted, because a second import beside the first
+  /// would write one blob over the other's records.
+  ///
   /// Throws [ImportLockUnavailable] before running [body] where the platform
   /// has no such lock.
-  Future<void> runExclusive(String name, Future<void> Function() body);
+  Future<bool> runExclusive(
+    String name,
+    Future<void> Function() body, {
+    Duration? wait,
+  });
 }
 
 /// An [ImportLock] for one process: the VM, and tests that stand two store
@@ -42,7 +53,11 @@ class MemoryImportLock implements ImportLock {
   final Map<String, Future<void>> _tails = {};
 
   @override
-  Future<void> runExclusive(String name, Future<void> Function() body) async {
+  Future<bool> runExclusive(
+    String name,
+    Future<void> Function() body, {
+    Duration? wait,
+  }) async {
     if (!available) throw const ImportLockUnavailable();
     final previous = _tails[name] ?? Future<void>.value();
     final released = Completer<void>();
@@ -51,6 +66,7 @@ class MemoryImportLock implements ImportLock {
     await previous;
     try {
       await body();
+      return true;
     } finally {
       // The queue, not the body's outcome, decides who holds the lock: a failed
       // import must not block the next tab for the rest of the session.

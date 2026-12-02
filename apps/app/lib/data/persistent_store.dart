@@ -14,6 +14,7 @@ class PersistentNoteStore implements NoteStore {
     this.storage, {
     ItemStore? items,
     ImportLock? importLock,
+    Duration? importWait,
     this.key = 'davdart.space.v1',
     String? prefix,
   }) : _items = items ?? KeyValueItemStore(storage) {
@@ -23,6 +24,7 @@ class PersistentNoteStore implements NoteStore {
       key: key,
       prefix: prefix,
       importLock: importLock,
+      importWait: importWait,
       collection: 'notes',
       toJson: toJson,
       loadJson: _loadJson,

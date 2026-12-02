@@ -12,7 +12,11 @@ import 'import_lock.dart';
 /// test build does not compile this file.
 class WebImportLock implements ImportLock {
   @override
-  Future<void> runExclusive(String name, Future<void> Function() body) async {
+  Future<bool> runExclusive(
+    String name,
+    Future<void> Function() body, {
+    Duration? wait,
+  }) async {
     final locks = _locks();
     if (locks == null) throw const ImportLockUnavailable();
     // The body's error is kept here and rethrown as itself: the lock's promise
@@ -33,6 +37,7 @@ class WebImportLock implements ImportLock {
       // The lock stays held while the promise the callback returns is pending,
       // so the body's own future is what the browser waits on.
       await locks.request(name, ((web.Lock _) => held().toJS).toJS).toDart;
+      return true;
     } catch (_) {
       final error = failure;
       if (error != null) Error.throwWithStackTrace(error, trace!);

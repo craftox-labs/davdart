@@ -13,6 +13,7 @@ class PersistentTaskStore implements TaskStore {
     this.storage, {
     ItemStore? items,
     ImportLock? importLock,
+    Duration? importWait,
     this.key = 'tasks.v1',
     String? prefix,
   }) : _items = items ?? KeyValueItemStore(storage) {
@@ -22,6 +23,7 @@ class PersistentTaskStore implements TaskStore {
       key: key,
       prefix: prefix,
       importLock: importLock,
+      importWait: importWait,
       collection: 'tasks',
       toJson: toJson,
       loadJson: _loadJson,

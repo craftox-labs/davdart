@@ -455,7 +455,52 @@ void main() {
     );
   });
 
-  test('a peer waits for a slow import with no deadline', () async {
+  test('a peer that waits too long for the lock loads read-only', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final inner = MemoryItemStore();
+    final items = ParkingItemStore(inner);
+    final lock = MemoryImportLock();
+    final holder = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
+    final peer = PersistentNoteStore(
+      storage,
+      items: inner,
+      importLock: lock,
+      importWait: const Duration(milliseconds: 50),
+    );
+
+    // The holder is stuck inside its import and holds the lock with it, exactly
+    // as a tab whose IndexedDB request never answers would.
+    items.hold('write', _item('n1'), 1);
+    final loadHolder = holder.all();
+    await items.arrived('write', _item('n1'), 1);
+
+    // The peer stops waiting instead of queueing behind it for the session: the
+    // blob is read for this session only, and nothing is written.
+    expect((await peer.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read(_key), isNotNull, reason: 'the blob is untouched');
+    await expectLater(
+      peer.put('n2', _note('n2', 'B')),
+      throwsA(isA<StorageWriteException>()),
+    );
+    expect(
+      await inner.keys(),
+      isEmpty,
+      reason: 'no import, so no record and no marker',
+    );
+
+    // The holder is unaffected: it finishes its import and drops the blob.
+    items.releaseAll();
+    await loadHolder;
+    expect(storage.read(_key), isNull);
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(_uids(await again.all()), ['n1']);
+  });
+
+  test('a peer waits for a slow import it arrives during', () async {
     final storage = await _legacy({
       for (var i = 0; i < 300; i++) 'n$i': 'N$i',
     });

@@ -51,6 +51,55 @@ void main() {
     expect(ran, isTrue);
   });
 
+  test('a caller that gives up waiting never runs the body', () async {
+    final lock = MemoryImportLock();
+    final held = <String>[];
+    final first = Completer<void>();
+
+    final holder = lock.runExclusive('s', () async {
+      held.add('a');
+      await first.future;
+      held.add('-a');
+    });
+    final late = await lock.runExclusive(
+      's',
+      () async => held.add('b'),
+      wait: const Duration(milliseconds: 20),
+    );
+    expect(late, isFalse, reason: 'the lock never came free in time');
+    expect(held, ['a'], reason: 'the body of a caller that gave up is skipped');
+
+    // The holder is not interrupted, and the grant the caller gave up on runs
+    // nothing when it finally arrives.
+    first.complete();
+    expect(await holder, isTrue);
+    await pumpEventQueue();
+    expect(held, ['a', '-a']);
+
+    // The lock is free again for the next caller.
+    var ran = false;
+    expect(await lock.runExclusive('s', () async => ran = true), isTrue);
+    expect(ran, isTrue);
+  });
+
+  test('a caller inside the deadline holds the lock and runs', () async {
+    final lock = MemoryImportLock();
+    final first = Completer<void>();
+    final holder = lock.runExclusive('s', () => first.future);
+    var ran = false;
+    final second = lock.runExclusive(
+      's',
+      () async => ran = true,
+      wait: const Duration(seconds: 5),
+    );
+    await pumpEventQueue();
+    expect(ran, isFalse);
+    first.complete();
+    expect(await holder, isTrue);
+    expect(await second, isTrue);
+    expect(ran, isTrue);
+  });
+
   test('an unavailable lock refuses before running the body', () async {
     final lock = MemoryImportLock(available: false);
     var ran = false;

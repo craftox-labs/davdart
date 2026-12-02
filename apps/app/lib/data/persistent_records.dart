@@ -27,6 +27,12 @@ Revision revisionFromJson(Map<String, dynamic> m) => Revision(
   body: m['body'] as String,
 );
 
+/// How long a tab waits for another tab's import before it gives up and loads
+/// the blob read-only. Long enough for a large store's import (hundreds of
+/// records, seconds of IndexedDB work), short enough that a tab whose holder
+/// hung on a request that never answers settles instead of spinning.
+const Duration defaultImportWait = Duration(seconds: 15);
+
 /// Persists one collection (notes, tasks or events) as one record per item
 /// plus a meta record holding the sync token and revisions, instead of one
 /// whole-store JSON string.
@@ -55,6 +61,7 @@ class PersistentRecords {
     required this.key,
     String? prefix,
     ImportLock? importLock,
+    Duration? importWait,
     required this.collection,
     required this.toJson,
     required this.loadJson,
@@ -62,7 +69,8 @@ class PersistentRecords {
     required this.encodeItem,
     required this.uids,
   }) : _prefix = prefix ?? key,
-       _importLock = importLock ?? defaultImportLock() {
+       _importLock = importLock ?? defaultImportLock(),
+       _importWait = importWait ?? defaultImportWait {
     _legacyRaw = storage.read(key);
   }
 
@@ -75,6 +83,10 @@ class PersistentRecords {
 
   /// Elects one importing tab across the tabs of the origin; see [ImportLock].
   final ImportLock _importLock;
+
+  /// How long a tab waits for the import lock before it gives up and loads the
+  /// blob read-only; see [_loadBlobReadOnly].
+  final Duration _importWait;
 
   /// Name of the item map in the whole-store JSON (`notes`, `tasks`, ...).
   final String collection;
@@ -225,7 +237,11 @@ class PersistentRecords {
       return;
     }
     try {
-      await _importLock.runExclusive(_lockName, _importUnderLock);
+      await _importLock.runExclusive(
+        _lockName,
+        _importUnderLock,
+        wait: _importWait,
+      );
     } on ImportLockUnavailable {
       // An old browser has no lock to elect one importer with, so nothing is
       // imported and nothing is written: the blob is loaded as it stands, for
