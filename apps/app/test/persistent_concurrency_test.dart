@@ -315,6 +315,29 @@ void main() {
     );
   });
 
+  test('a peer waits longer than 2 s for a large import', () async {
+    final storage = await _legacy({
+      for (var i = 0; i < 300; i++) 'n$i': 'N$i',
+    });
+    final inner = MemoryItemStore();
+    final items = ParkingItemStore(inner);
+    final first = PersistentNoteStore(storage, items: items);
+    final second = PersistentNoteStore(storage, items: items);
+
+    items.hold('write', _item('n0'), 1);
+    final loadFirst = first.all();
+    await items.arrived('write', _item('n0'), 1);
+
+    final loadSecond = second.all();
+    final secondSettles = expectLater(loadSecond, completes);
+    await Future<void>.delayed(const Duration(milliseconds: 2400));
+
+    items.releaseAll();
+    await loadFirst;
+    await secondSettles;
+    expect((await second.all()).length, 300);
+  });
+
   // A widget test's own zone and the zone of `runAsync` are different: a later
   // call must not be left waiting on the first caller's event loop, or a screen
   // that loads twice stays on its spinner and `pumpAndSettle` never settles.

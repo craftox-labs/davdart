@@ -131,9 +131,15 @@ class PersistentRecords {
   static const _importStale = Duration(seconds: 60);
 
   /// How many polls a tab waiting for another tab's import makes before its
-  /// load fails.
-  static const _importWaitTries = 100;
-
+  /// load fails. The wait is scaled by the size of the blob this tab is holding
+  /// (four polls, 80 ms, per record the winner has to write and read back), so
+  /// an import of a few thousand records is not declared stuck after the same
+  /// 2 s a handful of them gets. The cap keeps the wait under [_importStale],
+  /// past which a claim is taken as dead anyway.
+  int get _importWaitTries {
+    final tries = 100 + 4 * uids().length;
+    return tries > 2500 ? 2500 : tries;
+  }
   /// How many times a tab takes over (or competes for) the import claim after
   /// the tab holding it dropped it without importing. Bounded so a pair of
   /// tabs that keep failing cannot spin here.
@@ -154,7 +160,8 @@ class PersistentRecords {
   /// delete the blob at any moment: a tab that gave up into blob mode would
   /// hold stale data for the whole session and rewrite a blob nobody reads.
   Future<Map<String, dynamic>?> _waitForPeerImport() async {
-    for (var i = 0; i < _importWaitTries; i++) {
+    final tries = _importWaitTries;
+    for (var i = 0; i < tries; i++) {
       await Future<void>.delayed(_importPoll);
       final claim = await items.read(_importKey);
       if (claim == null) {
