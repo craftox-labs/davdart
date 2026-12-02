@@ -261,6 +261,13 @@ class PersistentRecords {
   /// whether another tab is importing that same blob: a snapshot written then
   /// would hide the import for every later session.
   Future<void> _loadBlobReadOnly() async {
+    // The holder may have finished just after this tab stopped waiting: a meta
+    // record means the import is done and the records are the source.
+    final meta = await _readMeta();
+    if (meta != null) {
+      await _adoptMeta(meta);
+      return;
+    }
     _readOnly = true;
     // Read it again: the copy the constructor saw may be older than the blob
     // the holder wrote since, and this session exists to show what is there.

@@ -180,16 +180,8 @@ void main() {
     final items = ParkingItemStore(inner);
     // Two stores over one lock stand in for two tabs of one browser.
     final lock = MemoryImportLock();
-    final first = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
-    final second = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
+    final first = PersistentNoteStore(storage, items: items, importLock: lock);
+    final second = PersistentNoteStore(storage, items: items, importLock: lock);
 
     // The first tab is parked in the middle of its import, holding the lock.
     items.hold('write', _item('n1'), 1);
@@ -260,16 +252,8 @@ void main() {
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
-    final first = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
-    final second = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
+    final first = PersistentNoteStore(storage, items: items, importLock: lock);
+    final second = PersistentNoteStore(storage, items: items, importLock: lock);
 
     // The first tab holds the lock and sits in the middle of its import.
     items.hold('write', _item('n1'), 1);
@@ -307,16 +291,8 @@ void main() {
     final parking = ParkingItemStore(inner);
     final items = _FailingReads(parking);
     final lock = MemoryImportLock();
-    final first = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
-    final second = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
+    final first = PersistentNoteStore(storage, items: items, importLock: lock);
+    final second = PersistentNoteStore(storage, items: items, importLock: lock);
 
     // Park the winner in its write-back read of the imported record and make
     // that read come back changed: its import is about to fail.
@@ -350,11 +326,10 @@ void main() {
     await second.put('n2', _note('n2', 'New'));
     expect(storage.read(_key), isNull);
     final again = PersistentNoteStore(storage, items: inner);
-    expect(
-      _uids(await again.all())..sort(),
-      ['n1', 'n2'],
-      reason: 'a later import must not delete a record a peer wrote',
-    );
+    expect(_uids(await again.all())..sort(), [
+      'n1',
+      'n2',
+    ], reason: 'a later import must not delete a record a peer wrote');
   });
 
   test('a peer imports the blob its winner edited after failing', () async {
@@ -373,11 +348,7 @@ void main() {
     final peer = PersistentNoteStore(storage, items: inner, importLock: lock);
 
     expect((await winner.all()).map((s) => s.local.summary), ['A']);
-    expect(
-      storage.read(_key),
-      isNotNull,
-      reason: 'a failed import keeps it',
-    );
+    expect(storage.read(_key), isNotNull, reason: 'a failed import keeps it');
 
     // The winner edits, and with no meta record it writes the blob: the blob is
     // the only copy of an edit its own import never made.
@@ -392,11 +363,10 @@ void main() {
     ]);
     expect(storage.read(_key), isNull);
     final again = PersistentNoteStore(storage, items: inner);
-    expect(
-      _uids(await again.all())..sort(),
-      ['n1', 'n2'],
-      reason: 'the winner\'s edit is in the records, not only in the blob',
-    );
+    expect(_uids(await again.all())..sort(), [
+      'n1',
+      'n2',
+    ], reason: 'the winner\'s edit is in the records, not only in the blob');
   });
 
   test('a failed import does not leave the store locked', () async {
@@ -415,11 +385,7 @@ void main() {
 
     // The next load takes the lock and imports for real, instead of waiting for
     // a lock nobody holds.
-    final next = PersistentNoteStore(
-      storage,
-      items: inner,
-      importLock: lock,
-    );
+    final next = PersistentNoteStore(storage, items: inner, importLock: lock);
     expect((await next.all()).map((s) => s.local.summary), ['A']);
     expect(storage.read(_key), isNull);
     final again = PersistentNoteStore(storage, items: inner);
@@ -460,11 +426,7 @@ void main() {
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
-    final holder = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
+    final holder = PersistentNoteStore(storage, items: items, importLock: lock);
     final peer = PersistentNoteStore(
       storage,
       items: inner,
@@ -500,23 +462,34 @@ void main() {
     expect(_uids(await again.all()), ['n1']);
   });
 
+  test(
+    'a peer that gives up just after the import finished adopts it',
+    () async {
+      final storage = await _legacy({'n1': 'A'});
+      final inner = MemoryItemStore();
+      // The holder finishes its import (records, marker, blob gone) ...
+      final done = PersistentNoteStore(storage, items: inner);
+      expect(_uids(await done.all()), ['n1']);
+      // ... and a peer whose wait ran out only now looks: it must adopt the
+      // finished import and stay writable, not sit read-only until a reload.
+      final peer = PersistentNoteStore(
+        storage,
+        items: inner,
+        importLock: _TimedOutLock(),
+      );
+      expect(_uids(await peer.all()), ['n1']);
+      await peer.put('n2', _note('n2', 'B'));
+      expect(_uids(await peer.all()), containsAll(['n1', 'n2']));
+    },
+  );
+
   test('a peer waits for a slow import it arrives during', () async {
-    final storage = await _legacy({
-      for (var i = 0; i < 300; i++) 'n$i': 'N$i',
-    });
+    final storage = await _legacy({for (var i = 0; i < 300; i++) 'n$i': 'N$i'});
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
-    final first = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
-    final second = PersistentNoteStore(
-      storage,
-      items: items,
-      importLock: lock,
-    );
+    final first = PersistentNoteStore(storage, items: items, importLock: lock);
+    final second = PersistentNoteStore(storage, items: items, importLock: lock);
 
     items.hold('write', _item('n0'), 1);
     final loadFirst = first.all();
@@ -544,4 +517,14 @@ void main() {
     expect(saved, isTrue);
     expect(_uids(await store.all())..sort(), ['n1', 'n2']);
   });
+}
+
+/// A lock whose wait always runs out, as if a stuck holder never let go.
+class _TimedOutLock implements ImportLock {
+  @override
+  Future<bool> runExclusive(
+    String name,
+    Future<void> Function() body, {
+    Duration? wait,
+  }) async => false;
 }
