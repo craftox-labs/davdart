@@ -4451,25 +4451,12 @@ class AppState extends ChangeNotifier {
   /// Events can be written only in a Space (the read-only dev feed rejects).
   bool get eventsEditable => source is SpaceNoteSource && supportsEvents;
 
-  Future<void> _loadEvents(NoteSource src) async {
-    if (src is! SpaceNoteSource || !supportsEvents) {
-      events = [];
-      session.eventsLoaded = true;
-      return;
-    }
-    try {
-      final loaded = await src.loadEvents();
-      if (session.stale(src)) return;
-      _setEvents(loaded);
-      eventError = null;
-    } catch (e) {
-      if (session.stale(src)) return;
-      events = [];
-      session.eventsLoaded = false;
-      _dropCaches();
-      eventError = 'Calendar could not be read: $e';
-    }
-  }
+  Future<void> _loadEvents(NoteSource src) => session.loadEvents(
+    src,
+    supportsEvents: () => supportsEvents,
+    setEvents: _setEvents,
+    dropCaches: _dropCaches,
+  );
 
   void _setEvents(List<Event> loaded) {
     session.applyEvents(loaded);

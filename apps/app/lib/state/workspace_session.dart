@@ -377,6 +377,32 @@ class WorkspaceSession extends ChangeNotifier {
     }
   }
 
+  /// The events half of a load, exactly like [loadTasks].
+  Future<void> loadEvents(
+    NoteSource src, {
+    required bool Function() supportsEvents,
+    required void Function(List<Event>) setEvents,
+    required void Function() dropCaches,
+  }) async {
+    if (src is! SpaceNoteSource || !supportsEvents()) {
+      events = [];
+      eventsLoaded = true;
+      return;
+    }
+    try {
+      final loaded = await src.loadEvents();
+      if (stale(src)) return;
+      setEvents(loaded);
+      eventError = null;
+    } catch (e) {
+      if (stale(src)) return;
+      events = [];
+      eventsLoaded = false;
+      dropCaches();
+      eventError = 'Calendar could not be read: $e';
+    }
+  }
+
   /// One sync pass: syncs notes, tasks and events (each isolated from the
   /// others), reloads them through the owner's `on*` hooks (its shell half
   /// of a load, then draft rebase) and sets the messages. Returns true when
