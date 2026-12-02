@@ -776,24 +776,26 @@ class _ShellState extends State<Shell>
       );
     }
 
+    // The bar floats inside the pane, so its inset is the page's and it lines
+    // up with the list under it.
+    final panel = BulkBarHost(state: state, child: content);
     // One standing notice for the whole shell, above the panes: a session that
     // cannot save says so once, instead of the user finding out when an edit
-    // does not come back.
+    // does not come back. It sits outside the pane, because on a phone the
+    // selection bar floats over the pane's top and would cover it exactly while
+    // the user edits in bulk.
     final storage = state.storageStatus;
-    final panel = storage == StorageStatus.ok
-        ? content
+    final shellContent = storage == StorageStatus.ok
+        ? panel
         : Column(
             children: [
               NoticeBar(
                 key: const Key('storage-notice'),
                 message: storageNotice(storage),
               ),
-              Expanded(child: content),
+              Expanded(child: panel),
             ],
           );
-    // The bar floats inside the pane, so its inset is the page's and it lines
-    // up with the list under it.
-    final shellContent = BulkBarHost(state: state, child: panel);
     return _LeaveGuard(
       state: state,
       child: PopScope(
