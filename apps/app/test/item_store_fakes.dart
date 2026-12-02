@@ -106,7 +106,7 @@ class ParkingItemStore extends ItemStore {
 /// until the first call has tried and failed to open, then as the session-only
 /// fallback the web store switches to, in the same order the web store's own
 /// `isDurable` follows.
-class BlockedOpenItemStore implements ItemStore {
+class BlockedOpenItemStore extends ItemStore {
   BlockedOpenItemStore(this.fallback);
 
   /// Where the records go once the open has failed.
