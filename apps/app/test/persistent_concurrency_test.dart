@@ -357,6 +357,48 @@ void main() {
     );
   });
 
+  test('a peer imports the blob its winner edited after failing', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final inner = MemoryItemStore();
+    final lock = MemoryImportLock();
+    // A store whose reads come back changed: the winner's import fails, so it
+    // stays on the blob and writes there.
+    final winner = PersistentNoteStore(
+      storage,
+      items: MangledItemStore(inner),
+      importLock: lock,
+    );
+    // The peer is built now, so the copy of the blob it sees is the one from
+    // before the winner's edit.
+    final peer = PersistentNoteStore(storage, items: inner, importLock: lock);
+
+    expect((await winner.all()).map((s) => s.local.summary), ['A']);
+    expect(
+      storage.read(_key),
+      isNotNull,
+      reason: 'a failed import keeps it',
+    );
+
+    // The winner edits, and with no meta record it writes the blob: the blob is
+    // the only copy of an edit its own import never made.
+    await winner.put('n2', _note('n2', 'B'));
+    expect(storage.read(_key), contains('B'));
+
+    // The peer takes the lock once the winner is done, and must import the blob
+    // as it stands now, not the copy it read when it was created.
+    expect((await peer.all()).map((s) => s.local.summary).toList()..sort(), [
+      'A',
+      'B',
+    ]);
+    expect(storage.read(_key), isNull);
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(
+      _uids(await again.all())..sort(),
+      ['n1', 'n2'],
+      reason: 'the winner\'s edit is in the records, not only in the blob',
+    );
+  });
+
   test('a failed import does not leave the store locked', () async {
     final storage = await _legacy({'n1': 'A'});
     final inner = MemoryItemStore();
