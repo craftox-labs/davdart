@@ -25,6 +25,10 @@ void trimRevisions(List<Revision> revisions, String uid) {
 /// Async per-item persistence: one record per item uid plus a small meta
 /// record, so editing one item writes only that record instead of the whole
 /// store. The web backs this with IndexedDB; tests and native use memory.
+///
+/// Subclasses extend this rather than implement it, so the default [readMany]
+/// (one [read] per key) comes for free and a backend that can do better
+/// overrides it.
 abstract class ItemStore {
   Future<String?> read(String key);
 
@@ -36,6 +40,20 @@ abstract class ItemStore {
 
   /// Every key currently stored.
   Future<Iterable<String>> keys();
+
+  /// The stored value of every key in [keys] that exists, in one call. Absent
+  /// keys are simply missing from the result; a read that fails throws, as
+  /// [read] does. A whole store's load or a bulk write-back reads thousands of
+  /// keys at once, so a backend that reads them one per transaction (the web
+  /// one) overrides this to fetch them together.
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final found = <String, String>{};
+    for (final key in keys) {
+      final value = await read(key);
+      if (value != null) found[key] = value;
+    }
+    return found;
+  }
 
   /// Whether a record written here is read again by a later session. False for
   /// a backend that is only a stand-in for this session (the localStorage
@@ -77,7 +95,7 @@ class PendingWrites {
 /// An [ItemStore] over a [KeyValueStorage]: each record is one key. Used in
 /// tests and as a fallback so stores keep round-tripping through the same
 /// storage instance.
-class KeyValueItemStore implements ItemStore {
+class KeyValueItemStore extends ItemStore {
   KeyValueItemStore(this.storage, {this.isDurable = true});
   final KeyValueStorage storage;
 
@@ -104,6 +122,16 @@ class KeyValueItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async => storage.keys;
+
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final found = <String, String>{};
+    for (final key in keys) {
+      final value = storage.read(key);
+      if (value != null) found[key] = value;
+    }
+    return found;
+  }
 }
 
 /// In-memory [ItemStore] for native runs (the app is local-only there).
@@ -114,7 +142,7 @@ class MemoryItemStore extends KeyValueItemStore {
 /// An [ItemStore] that ignores writes when [dead] returns true (its Space was
 /// deleted while a save or sync was still running), mirroring
 /// [PrefixedStorage].
-class GuardedItemStore implements ItemStore {
+class GuardedItemStore extends ItemStore {
   GuardedItemStore(this.inner, {this.dead});
   final ItemStore inner;
   final bool Function()? dead;
@@ -141,6 +169,12 @@ class GuardedItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async => inner.keys();
+
+  /// Reads are not guarded (only writes are), so this goes straight to the
+  /// store underneath, which may be able to read them together.
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) =>
+      inner.readMany(keys);
 
   @override
   Future<void> writeMany(Map<String, String> entries) async {

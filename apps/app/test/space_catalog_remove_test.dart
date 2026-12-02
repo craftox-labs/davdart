@@ -12,7 +12,7 @@ import 'item_store_fakes.dart';
 
 /// An [ItemStore] whose record deletes can be made to fail or to wait, as a
 /// store that is locked or slow while a Space is being removed does.
-class _FlakyRemoveStore implements ItemStore {
+class _FlakyRemoveStore extends ItemStore {
   _FlakyRemoveStore(this.inner);
 
   final MemoryItemStore inner;
@@ -59,7 +59,7 @@ class _FlakyRemoveStore implements ItemStore {
 
 /// An [ItemStore] where a write that was already in flight lands while the
 /// Space's records are being removed, after the key list was read.
-class _LateWriteStore implements ItemStore {
+class _LateWriteStore extends ItemStore {
   _LateWriteStore(this.inner);
 
   final MemoryItemStore inner;
@@ -222,7 +222,10 @@ void main() {
     await items.arrived;
     await zombie.taskStore.put(
       't2',
-      StoredTask(local: Task(uid: 't2', summary: 'Zombie'), dirty: true),
+      StoredTask(
+        local: Task(uid: 't2', summary: 'Zombie'),
+        dirty: true,
+      ),
     );
     expect(
       await items.read(record),

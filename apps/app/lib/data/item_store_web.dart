@@ -18,7 +18,7 @@ import 'key_value_storage.dart';
 /// invisible to a session in which IndexedDB does work, so the next real load
 /// uses those. A failure to reopen a backend that already worked is not a
 /// reason to fall back, and the write fails instead.
-class IndexedDbItemStore implements ItemStore {
+class IndexedDbItemStore extends ItemStore {
   IndexedDbItemStore({
     web.IDBFactory? factory,
     this.database = 'davdart',
@@ -191,6 +191,29 @@ class IndexedDbItemStore implements ItemStore {
     final store = _storeOf(db, 'readonly');
     final result = await _requestResult(store.get(key.toJS));
     return (result as JSString?)?.toDart;
+  }
+
+  /// Reads every key that exists in one readonly transaction: all the `get`
+  /// requests are issued up front and awaited together, so a whole store's
+  /// load (or an import's write-back check) costs one transaction instead of
+  /// one per record. The default would await a commit per key, which is what
+  /// made a large legacy import take minutes after its writes were done.
+  @override
+  Future<Map<String, String>> readMany(Iterable<String> keys) async {
+    final wanted = keys.toList();
+    if (wanted.isEmpty) return const {};
+    final db = await _openOrNull();
+    if (db == null) return _fallback!.readMany(wanted);
+    final store = _storeOf(db, 'readonly');
+    final results = await Future.wait([
+      for (final key in wanted) _requestResult(store.get(key.toJS)),
+    ]);
+    final found = <String, String>{};
+    for (var i = 0; i < wanted.length; i++) {
+      final value = (results[i] as JSString?)?.toDart;
+      if (value != null) found[wanted[i]] = value;
+    }
+    return found;
   }
 
   @override
