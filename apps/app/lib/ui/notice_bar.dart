@@ -6,11 +6,15 @@ import 'theme.dart';
 
 /// The one line of the shell's storage notice for [status]: what is wrong, and
 /// the one thing the user can do about it.
+///
+/// The unavailable line does not claim the edits are lost: the notice reads the
+/// local stores only, so a Space whose edits go to a server still syncs, and a
+/// write may well have landed. Only the local copy is known to be in doubt.
 String storageNotice(StorageStatus status) =>
     status == StorageStatus.readOnlyWaiting
     ? 'Another tab is still upgrading your data. Reload to continue.'
     : 'Storage is unavailable in this browser session. '
-          'Changes will not be saved.';
+          'Changes may not be saved on this device.';
 
 /// The one standing notice of the app shell: a tinted strip across the top of
 /// the panel with a warning icon and [message]. It is a bar, not a toast, so a

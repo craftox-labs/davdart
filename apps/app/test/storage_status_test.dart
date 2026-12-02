@@ -20,7 +20,7 @@ String _item(String uid) => '$_key/item/$uid';
 
 const _unavailable =
     'Storage is unavailable in this browser session. '
-    'Changes will not be saved.';
+    'Changes may not be saved on this device.';
 
 StoredNote _note(String uid) => StoredNote(
   local: Note(uid: uid, summary: uid, description: ''),
