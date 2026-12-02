@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 
+import 'import_lock.dart';
 import 'item_store.dart';
 import 'key_value_storage.dart';
 import 'persistent_records.dart';
@@ -11,6 +12,7 @@ class PersistentTaskStore implements TaskStore {
   PersistentTaskStore(
     this.storage, {
     ItemStore? items,
+    ImportLock? importLock,
     this.key = 'tasks.v1',
     String? prefix,
   }) : _items = items ?? KeyValueItemStore(storage) {
@@ -19,6 +21,7 @@ class PersistentTaskStore implements TaskStore {
       items: _items,
       key: key,
       prefix: prefix,
+      importLock: importLock,
       collection: 'tasks',
       toJson: toJson,
       loadJson: _loadJson,

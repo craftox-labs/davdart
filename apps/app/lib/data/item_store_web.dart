@@ -222,44 +222,6 @@ class IndexedDbItemStore implements ItemStore {
     return write;
   }
 
-  /// Elects one writer for [key] in a single readwrite transaction: the check
-  /// and the write cannot interleave with another tab's.
-  @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      _tracked(_writeIfAbsent(key, value));
-
-  Future<bool> _writeIfAbsent(String key, String value) async {
-    final db = await _writeOpen(key);
-    if (db == null) return _fallback!.writeIfAbsent(key, value);
-    final objectStore = _writableFor(db, key);
-    final tx = objectStore.transaction;
-    final done = Completer<bool>();
-    var settled = false;
-    var wrote = false;
-    void finish(Object? error) {
-      if (settled) return;
-      settled = true;
-      if (error == null) {
-        done.complete(wrote);
-      } else {
-        done.completeError(error);
-      }
-    }
-
-    final get = objectStore.get(key.toJS);
-    get.onsuccess = ((web.Event _) {
-      // Still the same transaction, so another tab cannot write between the
-      // check and the write.
-      if (get.result != null) return;
-      wrote = true;
-      objectStore.put(value.toJS, key.toJS);
-    }).toJS;
-    tx.oncomplete = ((web.Event _) => finish(null)).toJS;
-    tx.onabort = ((web.Event _) => finish(StorageWriteException(key))).toJS;
-    tx.onerror = ((web.Event _) => finish(StorageWriteException(key))).toJS;
-    return done.future;
-  }
-
   @override
   Future<Iterable<String>> keys() async {
     final db = await _openOrNull();

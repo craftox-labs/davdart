@@ -43,12 +43,6 @@ abstract class ItemStore {
   /// the one copy the next session can see.
   bool get isDurable => true;
 
-  /// Stores [value] under [key] only when [key] holds nothing yet, and reports
-  /// whether this call was the one that wrote it. Two tabs that both start the
-  /// legacy import use it to elect one of them, so a backend that commits the
-  /// check and the write together must do so in one transaction.
-  Future<bool> writeIfAbsent(String key, String value);
-
   /// Stores every entry, in order, so a bulk import pays one transaction
   /// instead of one per record. Backends may commit them together where they
   /// can; a backend that cannot still stores each entry in the given order.
@@ -102,13 +96,6 @@ class KeyValueItemStore implements ItemStore {
   Future<void> remove(String key) async => storage.remove(key);
 
   @override
-  Future<bool> writeIfAbsent(String key, String value) async {
-    if (storage.read(key) != null) return false;
-    if (!storage.write(key, value)) throw StorageWriteException(key);
-    return true;
-  }
-
-  @override
   Future<void> writeMany(Map<String, String> entries) async {
     for (final e in entries.entries) {
       await write(e.key, e.value);
@@ -154,10 +141,6 @@ class GuardedItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async => inner.keys();
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) async =>
-      _ignore ? false : inner.writeIfAbsent(key, value);
 
   @override
   Future<void> writeMany(Map<String, String> entries) async {

@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 
+import 'import_lock.dart';
 import 'item_store.dart';
 import 'key_value_storage.dart';
 import 'persistent_records.dart';
@@ -12,6 +13,7 @@ class PersistentNoteStore implements NoteStore {
   PersistentNoteStore(
     this.storage, {
     ItemStore? items,
+    ImportLock? importLock,
     this.key = 'davdart.space.v1',
     String? prefix,
   }) : _items = items ?? KeyValueItemStore(storage) {
@@ -20,6 +22,7 @@ class PersistentNoteStore implements NoteStore {
       items: _items,
       key: key,
       prefix: prefix,
+      importLock: importLock,
       collection: 'notes',
       toJson: toJson,
       loadJson: _loadJson,

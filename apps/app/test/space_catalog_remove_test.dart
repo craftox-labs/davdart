@@ -39,10 +39,6 @@ class _FlakyRemoveStore implements ItemStore {
   Future<void> write(String key, String value) => inner.write(key, value);
 
   @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
-
-  @override
   Future<void> writeMany(Map<String, String> entries) =>
       inner.writeMany(entries);
 
@@ -79,10 +75,6 @@ class _LateWriteStore implements ItemStore {
 
   @override
   Future<void> write(String key, String value) => inner.write(key, value);
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
 
   @override
   Future<void> writeMany(Map<String, String> entries) =>

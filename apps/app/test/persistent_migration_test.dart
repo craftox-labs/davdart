@@ -27,13 +27,6 @@ class _RefusingItems implements ItemStore {
   @override
   Future<Iterable<String>> keys() async => data.keys;
   @override
-  Future<bool> writeIfAbsent(String key, String value) async {
-    if (data.containsKey(key)) return false;
-    data[key] = value;
-    return true;
-  }
-
-  @override
   Future<void> writeMany(Map<String, String> entries) async {
     for (final e in entries.entries) {
       await write(e.key, e.value);
@@ -57,13 +50,6 @@ class _BulkItems implements ItemStore {
   Future<void> write(String key, String value) async {
     singleWrites.add(key);
     data[key] = value;
-  }
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) async {
-    if (data.containsKey(key)) return false;
-    data[key] = value;
-    return true;
   }
 
   @override

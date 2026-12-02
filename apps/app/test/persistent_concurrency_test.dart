@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/import_lock.dart';
 import 'package:davdart_app/data/item_store.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/persistent_store.dart';
@@ -47,45 +48,6 @@ class _FailingReads implements ItemStore {
   Future<Iterable<String>> keys() => inner.keys();
 
   @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
-
-  @override
-  Future<void> writeMany(Map<String, String> entries) =>
-      inner.writeMany(entries);
-}
-
-/// An [ItemStore] whose removal of [broken] throws, as a backend that refused
-/// the cleanup call would.
-class _FailingRemove implements ItemStore {
-  _FailingRemove(this.inner, this.broken);
-
-  final ItemStore inner;
-  final String broken;
-
-  @override
-  bool get isDurable => inner.isDurable;
-
-  @override
-  Future<String?> read(String key) => inner.read(key);
-
-  @override
-  Future<void> write(String key, String value) => inner.write(key, value);
-
-  @override
-  Future<void> remove(String key) async {
-    if (key == broken) throw StateError('$key cannot be removed');
-    await inner.remove(key);
-  }
-
-  @override
-  Future<Iterable<String>> keys() => inner.keys();
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
-
-  @override
   Future<void> writeMany(Map<String, String> entries) =>
       inner.writeMany(entries);
 }
@@ -94,20 +56,6 @@ StoredNote _note(String uid, String summary) => StoredNote(
   local: Note(uid: uid, summary: summary, description: ''),
   dirty: true,
 );
-
-/// Every record a tab that imported [notes] would have left in the item store:
-/// the item records plus the meta record.
-Future<Map<String, String>> _records(Map<String, String> notes) async {
-  final memory = MemoryStorage();
-  final store = PersistentNoteStore(
-    MemoryStorage(),
-    items: KeyValueItemStore(memory),
-  );
-  for (final e in notes.entries) {
-    await store.put(e.key, _note(e.key, e.value));
-  }
-  return Map.of(memory.data);
-}
 
 /// A storage holding the legacy single-JSON blob for [notes].
 Future<MemoryStorage> _legacy(Map<String, String> notes) async {
@@ -230,15 +178,26 @@ void main() {
     final storage = await _legacy({'n1': 'A', 'n2': 'B'});
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
-    final first = PersistentNoteStore(storage, items: items);
-    final second = PersistentNoteStore(storage, items: items);
+    // Two stores over one lock stand in for two tabs of one browser.
+    final lock = MemoryImportLock();
+    final first = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
+    final second = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
 
-    // The first tab is parked in the middle of its import.
+    // The first tab is parked in the middle of its import, holding the lock.
     items.hold('write', _item('n1'), 1);
     final loadFirst = first.all();
     await items.arrived('write', _item('n1'), 1);
 
-    // The second tab starts, finds no meta record, and must not import too.
+    // The second tab finds no meta record, so it waits for the lock rather
+    // than importing the same blob.
     final loadSecond = second.all();
     await pumpEventQueue();
     items.releaseAll();
@@ -265,8 +224,17 @@ void main() {
       final storage = await _legacy({'n1': 'A'});
       final inner = MemoryItemStore();
       final items = ParkingItemStore(inner);
-      final first = PersistentNoteStore(storage, items: items);
-      final second = PersistentNoteStore(storage, items: items);
+      final lock = MemoryImportLock();
+      final first = PersistentNoteStore(
+        storage,
+        items: items,
+        importLock: lock,
+      );
+      final second = PersistentNoteStore(
+        storage,
+        items: items,
+        importLock: lock,
+      );
 
       items.hold('write', _item('n1'), 1);
       final loadFirst = first.all();
@@ -287,29 +255,42 @@ void main() {
     },
   );
 
-  test('a tab that loses the claim never falls back to the blob', () async {
+  test('a tab that waits for the lock loads the winner\'s records', () async {
     final storage = await _legacy({'n1': 'A', 'n2': 'B'});
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
-    final first = PersistentNoteStore(storage, items: items);
-    final second = PersistentNoteStore(storage, items: items);
+    final lock = MemoryImportLock();
+    final first = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
+    final second = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
 
-    // The first tab holds the claim and sits in the middle of its import.
+    // The first tab holds the lock and sits in the middle of its import.
     items.hold('write', _item('n1'), 1);
     final loadFirst = first.all();
     await items.arrived('write', _item('n1'), 1);
 
-    // The second tab loses the claim and its wait runs out. It must not settle
-    // on the blob (the winner is about to delete it), so its load fails.
-    await expectLater(second.all(), throwsA(isA<StateError>()));
+    // The second tab waits on the lock, so its load is still pending.
+    final loadSecond = second.all();
+    var secondSettled = false;
+    unawaited(
+      loadSecond.then((_) => secondSettled = true, onError: (Object _) {}),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(secondSettled, isFalse, reason: 'the import lock is held');
 
     items.releaseAll();
     await loadFirst;
-
-    // Its next call sees the winner's meta record and loads the records.
+    await loadSecond;
     expect(_uids(await second.all())..sort(), ['n1', 'n2']);
 
-    // An edit from that tab now goes to a record, not to a revived blob.
+    // An edit from that tab goes to a record, not to a revived blob.
     await second.put('n3', _note('n3', 'New'));
     expect(
       storage.read(_key),
@@ -320,22 +301,32 @@ void main() {
     expect(_uids(await again.all())..sort(), ['n1', 'n2', 'n3']);
   });
 
-  test('a peer never settles on the records of an import that fails', () async {
+  test('a peer imports when the winner\'s import fails', () async {
     final storage = await _legacy({'n1': 'A'});
     final inner = MemoryItemStore();
     final parking = ParkingItemStore(inner);
     final items = _FailingReads(parking);
-    final first = PersistentNoteStore(storage, items: items);
-    final second = PersistentNoteStore(storage, items: items);
+    final lock = MemoryImportLock();
+    final first = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
+    final second = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
 
     // Park the winner in its write-back read of the imported record and make
-    // that read come back changed: the import is about to be disowned.
+    // that read come back changed: its import is about to fail.
     parking.hold('read', _item('n1'), 1);
     items.mangle(_item('n1'), 1);
     final loadFirst = first.all();
     await parking.arrived('read', _item('n1'), 1);
 
-    // The second tab starts while the winner still holds the claim.
+    // The second tab starts while the winner still holds the lock, and cannot
+    // settle before the winner is done.
     final loadSecond = second.all();
     var peerSettled = false;
     unawaited(
@@ -345,15 +336,17 @@ void main() {
     expect(
       peerSettled,
       isFalse,
-      reason: 'the winner has not verified its import yet',
+      reason: 'the winner has not finished its import yet',
     );
 
     parking.releaseAll();
     await loadFirst;
     await loadSecond;
 
-    // The peer imported the blob itself and verified it, so its own edit is
-    // live rather than sitting next to a blob the next session would import.
+    // The peer found no meta record and imported the blob itself, so its own
+    // edit is live rather than sitting next to a blob the next session would
+    // import.
+    expect(storage.read(_key), isNull);
     await second.put('n2', _note('n2', 'New'));
     expect(storage.read(_key), isNull);
     final again = PersistentNoteStore(storage, items: inner);
@@ -364,82 +357,79 @@ void main() {
     );
   });
 
-  test(
-    'a peer keeps the records of an import that finished before its claim '
-    'was dropped',
-    () async {
-      final storage = await _legacy({'n1': 'A'});
-      final inner = MemoryItemStore();
-      final items = ParkingItemStore(inner);
-      final peer = PersistentNoteStore(storage, items: items);
+  test('a failed import does not leave the store locked', () async {
+    final storage = await _legacy({'n1': 'A'});
+    final inner = MemoryItemStore();
+    final lock = MemoryImportLock();
+    // A store that mangles what it stores: the import's read-back fails, so the
+    // tab stays on the blob.
+    final failing = PersistentNoteStore(
+      storage,
+      items: MangledItemStore(inner),
+      importLock: lock,
+    );
+    expect((await failing.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read(_key), isNotNull, reason: 'a failed import keeps it');
 
-      // Another tab holds the import claim, so this tab loses the race.
-      await inner.write('$_key/import', DateTime.now().toIso8601String());
-      items.hold('writeIfAbsent', '$_key/import', 1);
-      final load = peer.all();
-      await items.arrived('writeIfAbsent', '$_key/import', 1);
+    // The next load takes the lock and imports for real, instead of waiting for
+    // a lock nobody holds.
+    final next = PersistentNoteStore(
+      storage,
+      items: inner,
+      importLock: lock,
+    );
+    expect((await next.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read(_key), isNull);
+    final again = PersistentNoteStore(storage, items: inner);
+    expect(_uids(await again.all()), ['n1']);
+  });
 
-      // That tab wrote its verified meta record (with a note edited since) and
-      // died before it dropped the claim, which is now past its stale mark.
-      for (final e in (await _records({'n1': 'A2', 'n2': 'New'})).entries) {
-        await inner.write(e.key, e.value);
-      }
-      await inner.write(
-        '$_key/import',
-        DateTime.now()
-            .subtract(const Duration(seconds: 61))
-            .toIso8601String(),
-      );
-      items.releaseAll();
-      await load;
-
-      expect(
-        [for (final s in await peer.all()) '${s.local.uid}:${s.local.summary}']
-          ..sort(),
-        ['n1:A2', 'n2:New'],
-        reason: 'the import finished, so its records are the source',
-      );
-      final again = PersistentNoteStore(storage, items: inner);
-      expect(
-        _uids(await again.all())..sort(),
-        ['n1', 'n2'],
-        reason: 'a later session must not import the blob over them either',
-      );
-    },
-  );
-
-  test('a failed claim removal does not undo a finished import', () async {
+  test('without a cross-tab lock the blob is loaded read-only', () async {
     final storage = await _legacy({'n1': 'A'});
     final inner = MemoryItemStore();
     final store = PersistentNoteStore(
       storage,
-      items: _FailingRemove(inner, '$_key/import'),
+      items: inner,
+      importLock: MemoryImportLock(available: false),
     );
 
-    expect(_uids(await store.all()), ['n1']);
-    expect(storage.read(_key), isNull, reason: 'the import removed the blob');
+    // Nothing elects one importer, so the blob is only read: the user sees
+    // their data, and no record is written from it.
+    expect((await store.all()).map((s) => s.local.summary), ['A']);
+    expect(storage.read(_key), isNotNull);
+    expect(await inner.keys(), isEmpty);
 
-    // The import is finished and verified, so an edit goes to a record; it must
-    // not revive the blob the import removed.
-    await store.put('n2', _note('n2', 'New'));
+    // The session is read-only: a write must fail visibly instead of marking
+    // the store as live over a blob nobody imported.
+    await expectLater(
+      store.put('n2', _note('n2', 'B')),
+      throwsA(isA<StorageWriteException>()),
+    );
+    expect(storage.read(_key), isNotNull);
     expect(
-      storage.read(_key),
-      isNull,
-      reason: 'a failed cleanup must not disown the import',
+      await inner.keys(),
+      isEmpty,
+      reason: 'no marker, so a later session still sees the blob as the source',
     );
-
-    final again = PersistentNoteStore(storage, items: inner);
-    expect(_uids(await again.all())..sort(), ['n1', 'n2']);
   });
 
-  test('a peer waits longer than 2 s for a large import', () async {
+  test('a peer waits for a slow import with no deadline', () async {
     final storage = await _legacy({
       for (var i = 0; i < 300; i++) 'n$i': 'N$i',
     });
     final inner = MemoryItemStore();
     final items = ParkingItemStore(inner);
-    final first = PersistentNoteStore(storage, items: items);
-    final second = PersistentNoteStore(storage, items: items);
+    final lock = MemoryImportLock();
+    final first = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
+    final second = PersistentNoteStore(
+      storage,
+      items: items,
+      importLock: lock,
+    );
 
     items.hold('write', _item('n0'), 1);
     final loadFirst = first.all();
@@ -455,9 +445,6 @@ void main() {
     expect((await second.all()).length, 300);
   });
 
-  // A widget test's own zone and the zone of `runAsync` are different: a later
-  // call must not be left waiting on the first caller's event loop, or a screen
-  // that loads twice stays on its spinner and `pumpAndSettle` never settles.
   testWidgets('a store first used inside runAsync still answers later', (
     tester,
   ) async {

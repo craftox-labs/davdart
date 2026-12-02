@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/import_lock.dart';
 import 'package:davdart_app/data/item_store.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/persistent_store.dart';
@@ -24,10 +25,6 @@ class _FlakyItemStore implements ItemStore {
   Future<void> write(String key, String value) => inner.write(key, value);
 
   @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
-
-  @override
   Future<void> writeMany(Map<String, String> entries) =>
       inner.writeMany(entries);
 
@@ -44,41 +41,22 @@ class _FlakyItemStore implements ItemStore {
   }
 }
 
-/// An [ItemStore] whose claim write fails [failClaims] times, as a store that
-/// is full or blocked for a moment does.
-class _FlakyClaimStore implements ItemStore {
-  _FlakyClaimStore(this.inner);
+/// An [ImportLock] that refuses the first lock it is asked for, as a browser
+/// that fails to grant one does.
+class _FlakyLock implements ImportLock {
+  _FlakyLock(this.inner);
 
-  final ItemStore inner;
-  int failClaims = 1;
-
-  @override
-  bool get isDurable => inner.isDurable;
+  final ImportLock inner;
+  int failures = 1;
 
   @override
-  Future<String?> read(String key) => inner.read(key);
-
-  @override
-  Future<void> write(String key, String value) => inner.write(key, value);
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) async {
-    if (failClaims > 0) {
-      failClaims--;
-      throw StorageWriteException(key);
+  Future<void> runExclusive(String name, Future<void> Function() body) async {
+    if (failures > 0) {
+      failures--;
+      throw StateError('the lock was refused');
     }
-    return inner.writeIfAbsent(key, value);
+    return inner.runExclusive(name, body);
   }
-
-  @override
-  Future<void> writeMany(Map<String, String> entries) =>
-      inner.writeMany(entries);
-
-  @override
-  Future<void> remove(String key) => inner.remove(key);
-
-  @override
-  Future<Iterable<String>> keys() => inner.keys();
 }
 
 StoredNote _stored(String uid, String summary) => StoredNote(
@@ -135,11 +113,13 @@ void main() {
     final inner = MemoryItemStore();
     final store = PersistentNoteStore(
       storage,
-      items: _FlakyClaimStore(inner),
+      items: inner,
+      importLock: _FlakyLock(MemoryImportLock()),
     );
 
-    // The claim write fails once, after the blob has filled the store.
-    await expectLater(store.all(), throwsA(isA<StorageWriteException>()));
+    // The lock is refused once, so the load fails after the blob was read on
+    // creation and before it was imported.
+    await expectLater(store.all(), throwsA(isA<StateError>()));
 
     expect(
       (await store.all()).map((s) => s.local.summary),

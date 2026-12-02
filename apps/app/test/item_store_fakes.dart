@@ -79,12 +79,6 @@ class ParkingItemStore implements ItemStore {
     return inner.keys();
   }
 
-  @override
-  Future<bool> writeIfAbsent(String key, String value) async {
-    await _enter('writeIfAbsent', key);
-    return inner.writeIfAbsent(key, value);
-  }
-
   /// One `write` per entry, so a test can still hold a single record of a
   /// bulk write.
   @override
@@ -111,10 +105,6 @@ class BrokenItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() async =>
-      throw StateError('the item store is unreachable');
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) async =>
       throw StateError('the item store is unreachable');
 
   @override
@@ -146,10 +136,6 @@ class MangledItemStore implements ItemStore {
 
   @override
   Future<Iterable<String>> keys() => inner.keys();
-
-  @override
-  Future<bool> writeIfAbsent(String key, String value) =>
-      inner.writeIfAbsent(key, value);
 
   @override
   Future<void> writeMany(Map<String, String> entries) =>
