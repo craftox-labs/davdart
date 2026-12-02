@@ -11,11 +11,13 @@ import 'key_value_storage.dart';
 /// (`records`) of the `davdart` database. Not exercised by unit tests here (no
 /// browser); kept thin behind [defaultItemStore] and marked unverified.
 ///
-/// Where IndexedDB is missing or refuses to open (storage blocked, private
-/// windows), the store keeps working over localStorage instead, one record per
-/// key, so nothing is lost and the app behaves as it did before per-item
-/// records. That fallback is a last resort: its records are invisible to a
-/// session in which IndexedDB does work, so the next real load uses those.
+/// Where IndexedDB is missing or refuses to open before it has ever worked
+/// (storage blocked, private windows), the store keeps working over localStorage
+/// instead, one record per key, so nothing is lost and the app behaves as it did
+/// before per-item records. That fallback is a last resort: its records are
+/// invisible to a session in which IndexedDB does work, so the next real load
+/// uses those. A failure to reopen a backend that already worked is not a
+/// reason to fall back, and the write fails instead.
 class IndexedDbItemStore implements ItemStore {
   IndexedDbItemStore({
     web.IDBFactory? factory,
@@ -34,6 +36,14 @@ class IndexedDbItemStore implements ItemStore {
 
   /// Set once IndexedDB is known to be unusable; every call then goes here.
   ItemStore? _fallback;
+
+  /// Whether IndexedDB has opened at least once in this session. After that, a
+  /// failure to reopen is transient (a connection the browser dropped, an
+  /// upgrade another tab is running), so the session must not divert its writes
+  /// to the fallback: the records it holds are read by this session only, and
+  /// the next session would silently ignore them. The write fails instead, and
+  /// the next call retries the open.
+  bool _opened = false;
 
   /// True until an open attempt fails: the fallback's records are invisible to
   /// a later session in which IndexedDB works, so nothing may migrate into it.
@@ -58,11 +68,23 @@ class IndexedDbItemStore implements ItemStore {
     try {
       return await (_opening ??= _doOpen());
     } catch (_) {
-      // Blocked or broken: one fallback for the rest of the session, so a
-      // retry cannot start writing to a second place halfway through.
       _opening = null;
+      if (_opened) rethrow;
+      // Blocked or broken before it ever worked: one fallback for the rest of
+      // the session, so a retry cannot start writing to a second place halfway
+      // through.
       _fallback = KeyValueItemStore(defaultStorage(), isDurable: false);
       return null;
+    }
+  }
+
+  /// The database for a write, with a failure to reopen a backend that worked
+  /// earlier reported as a refused write rather than as a missing one.
+  Future<web.IDBDatabase?> _writeOpen(String key) async {
+    try {
+      return await _openOrNull();
+    } catch (_) {
+      throw StorageWriteException(key);
     }
   }
 
@@ -86,6 +108,7 @@ class IndexedDbItemStore implements ItemStore {
     }).toJS;
     final db = await done.future;
     _db = db;
+    _opened = true;
     _opening = null;
     // Another tab that upgrades the database would wait for this connection as
     // long as it stays open, so close it and let the next call reopen.
@@ -101,9 +124,9 @@ class IndexedDbItemStore implements ItemStore {
       _tracked(_writeMany(entries));
 
   Future<void> _writeMany(Map<String, String> entries) async {
-    final db = await _openOrNull();
-    if (db == null) return _fallback!.writeMany(entries);
     final first = entries.keys.firstOrNull ?? store;
+    final db = await _writeOpen(first);
+    if (db == null) return _fallback!.writeMany(entries);
     final objectStore = _writableFor(db, first, relaxed: true);
     final tx = objectStore.transaction;
     for (final e in entries.entries) {
@@ -174,7 +197,7 @@ class IndexedDbItemStore implements ItemStore {
   Future<void> write(String key, String value) => _tracked(_write(key, value));
 
   Future<void> _write(String key, String value) async {
-    final db = await _openOrNull();
+    final db = await _writeOpen(key);
     if (db == null) return _fallback!.write(key, value);
     final objectStore = _writableFor(db, key);
     final req = objectStore.put(value.toJS, key.toJS);
@@ -185,7 +208,7 @@ class IndexedDbItemStore implements ItemStore {
   Future<void> remove(String key) => _tracked(_remove(key));
 
   Future<void> _remove(String key) async {
-    final db = await _openOrNull();
+    final db = await _writeOpen(key);
     if (db == null) return _fallback!.remove(key);
     final objectStore = _writableFor(db, key);
     final req = objectStore.delete(key.toJS);
@@ -206,7 +229,7 @@ class IndexedDbItemStore implements ItemStore {
       _tracked(_writeIfAbsent(key, value));
 
   Future<bool> _writeIfAbsent(String key, String value) async {
-    final db = await _openOrNull();
+    final db = await _writeOpen(key);
     if (db == null) return _fallback!.writeIfAbsent(key, value);
     final objectStore = _writableFor(db, key);
     final tx = objectStore.transaction;
