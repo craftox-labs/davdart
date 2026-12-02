@@ -2862,6 +2862,7 @@ class AppState extends ChangeNotifier {
   Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
+    final before = storageStatus;
     final shouldSync = await session.load(
       supportsNotes: () => supportsNotes,
       checkHeld: _checkHeld,
@@ -2873,6 +2874,11 @@ class AppState extends ChangeNotifier {
       migrateViews: _migrateViews,
       onLoaded: _onLoaded,
     );
+    // Whether a store can save is only known once its load has opened the
+    // backend, and a retried load can settle on a different answer than the
+    // first (a lock timeout the holder has since released). The shell reads
+    // the status in build, so a flip needs a notify of its own.
+    if (storageStatus != before) notifyListeners();
     if (shouldSync) sync();
   }
 
