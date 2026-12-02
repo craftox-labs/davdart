@@ -134,8 +134,10 @@ class PersistentRecords {
   /// load fails. The wait is scaled by the size of the blob this tab is holding
   /// (four polls, 80 ms, per record the winner has to write and read back), so
   /// an import of a few thousand records is not declared stuck after the same
-  /// 2 s a handful of them gets. The cap keeps the wait under [_importStale],
-  /// past which a claim is taken as dead anyway.
+  /// 2 s a handful of them gets. The cap keeps a small blob's wait bounded
+  /// (2500 polls, 50 s plus read latency, which can pass [_importStale]); open
+  /// item: a crashed claim of a small blob still costs a 60 s stale mark. See
+  /// docs/2026-12-02-storage-fixes3-notes.md, review 5.
   int get _importWaitTries {
     final tries = 100 + 4 * uids().length;
     return tries > 2500 ? 2500 : tries;
@@ -154,11 +156,12 @@ class PersistentRecords {
   /// drops the claim only once both verifications passed and the blob is gone,
   /// so a claim that is gone is the completion signal.
   ///
-  /// Null means the claim went away without one, so that tab's import failed
-  /// and the blob is still the source: the caller may claim it itself. Throws
-  /// when the wait runs out with a claim still in place, because that tab may
-  /// delete the blob at any moment: a tab that gave up into blob mode would
-  /// hold stale data for the whole session and rewrite a blob nobody reads.
+  /// Null means the claim went away without a meta record: that tab's import
+  /// failed and left the blob in place, so the caller may claim it itself.
+  /// Throws when the wait runs out with a live claim and no meta record,
+  /// because that tab may delete the blob at any moment: a tab that gave up
+  /// into blob mode would hold stale data for the whole session and rewrite a
+  /// blob nobody reads.
   Future<Map<String, dynamic>?> _waitForPeerImport() async {
     final tries = _importWaitTries;
     for (var i = 0; i < tries; i++) {
@@ -170,13 +173,26 @@ class PersistentRecords {
         return _readMeta();
       }
       if (_isStaleClaim(claim)) {
-        // The tab that held it is gone; drop the claim so a later load imports.
-        await items.remove(_importKey);
-        return null;
+        // The tab that held the claim may have done its job and died before it
+        // dropped the claim. A meta record is written only once the records it
+        // describes read back unchanged, so a meta record next to a stale claim
+        // means the import finished: importing the blob now would write this
+        // tab's older snapshot over records later tabs have added since.
+        final meta = await _readMeta();
+        try {
+          await items.remove(_importKey);
+        } catch (_) {
+          // Best effort: the next load takes the stale claim over again.
+        }
+        return meta;
       }
     }
-    // Still held at the deadline: fail the load (the next call retries) rather
-    // than settle on a meta record this tab cannot trust.
+    // Held at the deadline: a tab that finished just before it wrote a meta
+    // record, and that record is what a waiting tab must settle on. Otherwise
+    // fail the load (the next call retries) rather than settle on records no
+    // import verified.
+    final meta = await _readMeta();
+    if (meta != null) return meta;
     throw StateError('the legacy import claim of $_prefix is still held');
   }
 
@@ -234,13 +250,7 @@ class PersistentRecords {
   Future<void> _loadAndMigrate() async {
     final meta = await _readMeta();
     if (meta != null) {
-      _metaPresent = true;
-      // The meta record is the marker that the per-item store is live, so it
-      // is the source of truth and the legacy blob is stale whatever it holds.
-      // It is never imported over newer records, and it is left in place
-      // rather than deleted on the strength of a read.
-      await _loadRecords(meta);
-      _legacyFallback = false;
+      await _adoptMeta(meta);
       return;
     }
     if (!items.isDurable) {
@@ -260,6 +270,20 @@ class PersistentRecords {
       _legacyFallback = true;
       for (var round = 0; round < _importRounds; round++) {
         if (await items.writeIfAbsent(_importKey, _stamp())) {
+          // The claim is this tab's now, but a peer may have finished its own
+          // import just before handing it over. Re-read the meta record before
+          // importing: the blob would write this tab's older snapshot over the
+          // verified records, and delete the ones the peer added after them.
+          final meta = await _readMeta();
+          if (meta != null) {
+            try {
+              await items.remove(_importKey);
+            } catch (_) {
+              // Best effort: the claim goes stale on its own.
+            }
+            await _adoptMeta(meta);
+            return;
+          }
           await _migrateOnce();
           return;
         }
@@ -269,8 +293,7 @@ class PersistentRecords {
         // meta record instead. Nothing is deleted here either way.
         final meta = await _waitForPeerImport();
         if (meta != null) {
-          await _loadRecords(meta);
-          _legacyFallback = false;
+          await _adoptMeta(meta);
           return;
         }
         // The claim went without a meta record: the tab that held it failed
@@ -308,6 +331,17 @@ class PersistentRecords {
       });
       return false;
     }
+  }
+
+  /// Takes the per-item records as the source of truth. The meta record is
+  /// written only once an import verified the records it describes, so it is
+  /// the marker that the per-item store is live: the legacy blob is stale
+  /// whatever it holds, it is never imported over these records, and it is left
+  /// in place rather than deleted on the strength of a read.
+  Future<void> _adoptMeta(Map<String, dynamic> meta) async {
+    _metaPresent = true;
+    await _loadRecords(meta);
+    _legacyFallback = false;
   }
 
   Future<Map<String, dynamic>?> _readMeta() async {

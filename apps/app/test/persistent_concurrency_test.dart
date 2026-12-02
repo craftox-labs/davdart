@@ -60,6 +60,20 @@ StoredNote _note(String uid, String summary) => StoredNote(
   dirty: true,
 );
 
+/// Every record a tab that imported [notes] would have left in the item store:
+/// the item records plus the meta record.
+Future<Map<String, String>> _records(Map<String, String> notes) async {
+  final memory = MemoryStorage();
+  final store = PersistentNoteStore(
+    MemoryStorage(),
+    items: KeyValueItemStore(memory),
+  );
+  for (final e in notes.entries) {
+    await store.put(e.key, _note(e.key, e.value));
+  }
+  return Map.of(memory.data);
+}
+
 /// A storage holding the legacy single-JSON blob for [notes].
 Future<MemoryStorage> _legacy(Map<String, String> notes) async {
   final memory = MemoryNoteStore();
@@ -314,6 +328,50 @@ void main() {
       reason: 'a later import must not delete a record a peer wrote',
     );
   });
+
+  test(
+    'a peer keeps the records of an import that finished before its claim '
+    'was dropped',
+    () async {
+      final storage = await _legacy({'n1': 'A'});
+      final inner = MemoryItemStore();
+      final items = ParkingItemStore(inner);
+      final peer = PersistentNoteStore(storage, items: items);
+
+      // Another tab holds the import claim, so this tab loses the race.
+      await inner.write('$_key/import', DateTime.now().toIso8601String());
+      items.hold('writeIfAbsent', '$_key/import', 1);
+      final load = peer.all();
+      await items.arrived('writeIfAbsent', '$_key/import', 1);
+
+      // That tab wrote its verified meta record (with a note edited since) and
+      // died before it dropped the claim, which is now past its stale mark.
+      for (final e in (await _records({'n1': 'A2', 'n2': 'New'})).entries) {
+        await inner.write(e.key, e.value);
+      }
+      await inner.write(
+        '$_key/import',
+        DateTime.now()
+            .subtract(const Duration(seconds: 61))
+            .toIso8601String(),
+      );
+      items.releaseAll();
+      await load;
+
+      expect(
+        [for (final s in await peer.all()) '${s.local.uid}:${s.local.summary}']
+          ..sort(),
+        ['n1:A2', 'n2:New'],
+        reason: 'the import finished, so its records are the source',
+      );
+      final again = PersistentNoteStore(storage, items: inner);
+      expect(
+        _uids(await again.all())..sort(),
+        ['n1', 'n2'],
+        reason: 'a later session must not import the blob over them either',
+      );
+    },
+  );
 
   test('a peer waits longer than 2 s for a large import', () async {
     final storage = await _legacy({
