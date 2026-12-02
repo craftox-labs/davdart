@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
+import '../data/space_catalog.dart';
 import 'app_state.dart';
 import 'event_draft.dart';
 import 'note_draft.dart';
@@ -632,6 +633,238 @@ class WorkspaceSession extends ChangeNotifier {
     Future<void> Function(SpaceNoteSource src) change, {
     required void Function(List<Event>) apply,
   }) => _editItems<Event>(change, (s) => s.loadEvents(), apply);
+
+  /// The workspace half of `AppState.moveToSpace`: the source and target
+  /// stores, the copy, the delete of the originals and the stale guards.
+  /// What belongs to the shell comes in as hooks: [catalog] (the
+  /// device-level Space list and the target's source), [settleDrafts]
+  /// (unsaved edits), the three apply hooks, [afterMove] (peek and tab
+  /// cleanup) and [thenSync] (the owner's sync). Behaviour is
+  /// `AppState.moveToSpace`'s.
+  Future<int?> moveToSpace(
+    String uid,
+    String targetId, {
+    required SpaceCatalog? Function() catalog,
+    required Future<bool> Function(Iterable<String>) settleDrafts,
+    required void Function(List<Note>) setNotes,
+    required void Function(List<Task>) setTasks,
+    required void Function(List<Event>) setEvents,
+    required void Function() afterMove,
+    required Future<void> Function() thenSync,
+  }) async {
+    final c = catalog();
+    final src = source;
+    final node = tree.find(uid);
+    final rootTask = node == null ? taskById(uid) : null;
+    final rootEvent = node == null && rootTask == null ? eventById(uid) : null;
+    if (c == null || (node == null && rootTask == null && rootEvent == null)) {
+      return null;
+    }
+    if (src is! EditableNoteSource) return null;
+    if (targetId == c.current || !c.spaces.any((s) => s.id == targetId)) {
+      return null;
+    }
+    final noteGroup = node == null
+        ? <Note>[]
+        : [node.note, ...tree.descendants(uid)];
+    // Tasks under the group, parents before children.
+    final ids = {
+      for (final n in noteGroup) n.uid,
+      ?rootTask?.uid,
+      ?rootEvent?.uid,
+    };
+    final taskGroup = <Task>[?rootTask];
+    for (var grew = true; grew;) {
+      grew = false;
+      for (final t in tasks) {
+        if (ids.contains(t.uid) || !ids.contains(t.parentUid)) continue;
+        ids.add(t.uid);
+        taskGroup.add(t);
+        grew = true;
+      }
+    }
+    if ((taskGroup.isNotEmpty || rootEvent != null) &&
+        src is! SpaceNoteSource) {
+      return null;
+    }
+    if (rootEvent != null && rootEvent.siblingLines.isNotEmpty) {
+      error = 'A repeating event with changed occurrences cannot be moved yet.';
+      notifyListeners();
+      return null;
+    }
+    if (taskGroup.any((t) => t.siblingLines.isNotEmpty)) {
+      error = 'A repeating task with changed occurrences cannot be moved yet.';
+      notifyListeners();
+      return null;
+    }
+    final target = c.sourceFor(targetId);
+    final count =
+        noteGroup.length + taskGroup.length + (rootEvent == null ? 0 : 1);
+    // Unsaved edits would be lost with the old items: settle them first.
+    if (!await settleDrafts([...ids])) return null;
+    final fresh = <String, String>{for (final u in ids) u: newUid()};
+    try {
+      for (final n in noteGroup) {
+        await target.save(
+          Note(
+            uid: fresh[n.uid]!,
+            summary: n.summary,
+            description: n.description,
+            categories: List.of(n.categories),
+            status: n.status,
+            parentUid: n.uid == uid ? null : fresh[n.parentUid],
+            created: n.created,
+            lastModified: DateTime.now().toUtc(),
+            extraLines: List.of(n.extraLines),
+            propertyParams: Map.of(n.propertyParams),
+          ),
+        );
+      }
+      if (rootEvent != null) {
+        await target.saveEvent(
+          Event(
+            uid: fresh[rootEvent.uid]!,
+            summary: rootEvent.summary,
+            description: rootEvent.description,
+            location: rootEvent.location,
+            categories: List.of(rootEvent.categories),
+            status: rootEvent.status,
+            dtstart: rootEvent.dtstart,
+            dtend: rootEvent.dtend,
+            duration: rootEvent.duration,
+            rrule: rootEvent.rrule,
+            exdates: List.of(rootEvent.exdates),
+            rdates: List.of(rootEvent.rdates),
+            created: rootEvent.created,
+            lastModified: DateTime.now().toUtc(),
+            extraLines: List.of(rootEvent.extraLines),
+            calendarLines: List.of(rootEvent.calendarLines),
+            propertyParams: Map.of(rootEvent.propertyParams),
+          ),
+        );
+      }
+      for (final t in taskGroup) {
+        await target.saveTask(
+          Task(
+            uid: fresh[t.uid]!,
+            summary: t.summary,
+            description: t.description,
+            categories: List.of(t.categories),
+            status: t.status,
+            percentComplete: t.percentComplete,
+            priority: t.priority,
+            due: t.due,
+            dtstart: t.dtstart,
+            completed: t.completed,
+            rrule: t.rrule,
+            parentUid: t.uid == uid ? null : fresh[t.parentUid],
+            created: t.created,
+            lastModified: DateTime.now().toUtc(),
+            extraLines: List.of(t.extraLines),
+            calendarLines: List.of(t.calendarLines),
+            propertyParams: Map.of(t.propertyParams),
+          ),
+        );
+      }
+      // Something may have changed the items while they were being copied
+      // (an edit, a sync). Keep the originals then; nothing is lost.
+      final current = {for (final n in await src.load()) n.uid: n};
+      final currentTasks = taskGroup.isEmpty
+          ? const <String, Task>{}
+          : {
+              for (final t in await (src as SpaceNoteSource).loadTasks())
+                t.uid: t,
+            };
+      var changed = false;
+      if (rootEvent != null) {
+        final now = (await (src as SpaceNoteSource).loadEvents())
+            .where((e) => e.uid == rootEvent.uid)
+            .firstOrNull;
+        if (now == null ||
+            now.summary != rootEvent.summary ||
+            now.description != rootEvent.description ||
+            now.location != rootEvent.location ||
+            now.lastModified != rootEvent.lastModified ||
+            now.status != rootEvent.status ||
+            now.dtstart != rootEvent.dtstart ||
+            now.dtend != rootEvent.dtend ||
+            now.rrule != rootEvent.rrule ||
+            now.categories.join('\n') != rootEvent.categories.join('\n')) {
+          changed = true;
+        }
+      }
+      for (final n in noteGroup) {
+        final now = current[n.uid];
+        if (now == null ||
+            now.summary != n.summary ||
+            now.description != n.description ||
+            now.lastModified != n.lastModified ||
+            now.parentUid != n.parentUid) {
+          changed = true;
+        }
+      }
+      for (final t in taskGroup) {
+        final now = currentTasks[t.uid];
+        if (now == null ||
+            now.summary != t.summary ||
+            now.description != t.description ||
+            now.lastModified != t.lastModified ||
+            now.parentUid != t.parentUid ||
+            now.status != t.status ||
+            now.due != t.due ||
+            now.categories.join('\n') != t.categories.join('\n')) {
+          changed = true;
+        }
+      }
+      if (changed) {
+        if (!stale(src)) {
+          error =
+              'An item changed while moving. The copies are in the other '
+              'workspace; the originals were kept.';
+          notifyListeners();
+        }
+        return null;
+      }
+      for (final t in taskGroup.reversed) {
+        await (src as SpaceNoteSource).deleteTask(t.uid);
+      }
+      if (rootEvent != null) {
+        await (src as SpaceNoteSource).deleteEvent(rootEvent.uid);
+      }
+      for (final n in noteGroup.reversed) {
+        await src.delete(n.uid);
+      }
+      if (stale(src)) return count;
+      final loaded = await src.load();
+      if (stale(src)) return count;
+      setNotes(loaded);
+      if (src is SpaceNoteSource) {
+        setTasks(await src.loadTasks());
+        setEvents(await src.loadEvents());
+      }
+      if (stale(src)) return count;
+      afterMove();
+      drafts.removeWhere((u, d) => !d.dirty && tree.find(u) == null);
+      error = null;
+      notifyListeners();
+      if (connected) thenSync();
+      return count;
+    } catch (e) {
+      if (!stale(src)) {
+        // Some originals may already be gone: show what is really there.
+        try {
+          setNotes(await src.load());
+          if (src is SpaceNoteSource) {
+            setTasks(await src.loadTasks());
+            setEvents(await src.loadEvents());
+          }
+        } catch (_) {}
+        error = 'Move failed: $e';
+        notifyListeners();
+      }
+      return null;
+    }
+  }
 
   // ---- Drafts, autosave and board undo -------------------------------------
 
