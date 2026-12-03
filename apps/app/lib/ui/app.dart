@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 import '../data/browser_storage_stub.dart'
     if (dart.library.js_interop) '../data/browser_storage_web.dart';
 import '../data/item_store_stub.dart'
+    if (dart.library.io) '../data/item_store_native.dart'
     if (dart.library.js_interop) '../data/item_store_web.dart';
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';

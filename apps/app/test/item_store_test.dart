@@ -1,7 +1,9 @@
 import 'package:davdart_app/data/item_store.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/sqlite_item_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'item_store_contract.dart';
 import 'item_store_fakes.dart';
 
 /// An [ItemStore] over a plain map that keeps only [read] from the default
@@ -33,6 +35,9 @@ class _MapItemStore extends ItemStore {
 }
 
 void main() {
+  runItemStoreContract('memory', MemoryItemStore.new);
+  runItemStoreContract('sqlite', SqliteItemStore.inMemory);
+
   test('a bulk read returns the keys that exist, and only those', () async {
     final items = MemoryItemStore();
     await items.writeMany({'a': '1', 'b': '', 'c': '3'});
