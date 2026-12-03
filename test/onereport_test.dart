@@ -9,12 +9,12 @@ String noteIcs(String uid, String summary) =>
 String taskIcs(String uid, String summary) =>
     serializeTask(Task(uid: uid, summary: summary));
 String eventIcs(String uid, String summary) => serializeEvent(
-  Event(
-    uid: uid,
-    summary: summary,
-    dtstart: ICalDate('20261201T100000Z', ''),
-  ),
-);
+      Event(
+        uid: uid,
+        summary: summary,
+        dtstart: ICalDate('20261201T100000Z', ''),
+      ),
+    );
 
 /// One VJOURNAL and one VEVENT parse; the VTODO has no UID, so only the task
 /// side reports an unreadable href.
@@ -45,17 +45,17 @@ void main() {
   final resourceErrors = <String>[];
 
   CalDavClient client() => CalDavClient(
-    collection: FakeCalDav.collection,
-    username: 'u',
-    password: 'p',
-    client: MockClient((r) async {
-      if (r.method == 'REPORT' && r.body.contains('sync-collection')) {
-        syncBodies.add(r.body);
-      }
-      return server.respond(r);
-    }),
-    onResourceError: (href, error) => resourceErrors.add(href ?? ''),
-  );
+        collection: FakeCalDav.collection,
+        username: 'u',
+        password: 'p',
+        client: MockClient((r) async {
+          if (r.method == 'REPORT' && r.body.contains('sync-collection')) {
+            syncBodies.add(r.body);
+          }
+          return server.respond(r);
+        }),
+        onResourceError: (href, error) => resourceErrors.add(href ?? ''),
+      );
 
   setUp(() {
     server = FakeCalDav();
@@ -90,9 +90,17 @@ void main() {
     final result = await dav.syncAll(syncToken: 'v3');
 
     expect(syncBodies, hasLength(2));
-    expect(result.notes.deletedHrefs, hasLength(1));
-    expect(result.tasks.deletedHrefs, hasLength(1));
-    expect(result.events.deletedHrefs, hasLength(1));
+    // Each engine still sees every deleted href and matches its own bases.
+    for (final result in [
+      result.notes.deletedHrefs,
+      result.tasks.deletedHrefs,
+      result.events.deletedHrefs,
+    ]) {
+      expect(result, hasLength(3));
+      expect(result, contains('/dav/c/n.ics'));
+      expect(result, contains('/dav/c/t.ics'));
+      expect(result, contains('/dav/c/e.ics'));
+    }
   });
 
   test('an unparsable component is reported only by its own parser', () async {

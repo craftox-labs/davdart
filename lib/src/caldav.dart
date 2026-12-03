@@ -112,6 +112,42 @@ class RawResource {
   final String? data;
 }
 
+/// One sync-collection response parsed into all three component types.
+/// The per-type results keep their own changed, deleted and unreadable hrefs
+/// so the three sync engines can apply them independently.
+class SyncBundle {
+  SyncBundle({
+    required this.notes,
+    required this.tasks,
+    required this.events,
+    required this.syncToken,
+  });
+
+  final SyncResult notes;
+  final TaskSyncResult tasks;
+  final EventSyncResult events;
+  final String? syncToken;
+}
+
+class _SyncEntry {
+  _SyncEntry(this.href, this.etag, this.data, [this.deleted = false]);
+  final String href;
+  final String? etag;
+  final String? data;
+  final bool deleted;
+}
+
+class _SyncFetch {
+  _SyncFetch(this.syncToken, this.entries);
+  final String? syncToken;
+  final List<_SyncEntry> entries;
+
+  List<String> get deletedHrefs => [
+        for (final e in entries)
+          if (e.deleted) e.href,
+      ];
+}
+
 /// CalDAV client for one collection that holds VJOURNAL resources.
 class CalDavClient {
   CalDavClient({
@@ -484,6 +520,65 @@ class CalDavClient {
     return EventSyncResult(r.$1, r.$2, r.$3, r.$4);
   }
 
+  /// One sync-collection REPORT for the collection, dispatched by component.
+  /// The server already returns every component type in one response; this
+  /// keeps the same per-type parsing and error bookkeeping as [sync],
+  /// [syncTasks] and [syncEvents] without sending three requests.
+  ///
+  /// [syncToken] is shared by the three callers. When they hold different
+  /// tokens the caller must use the single-component methods instead.
+  Future<SyncBundle> syncAll({String? syncToken}) async {
+    final fetch = await _fetchSync(syncToken);
+    final notes = await _select<Note>(
+      fetch,
+      parse: parseNote,
+      missing: 'no VJOURNAL found',
+      get: getNote,
+      setMeta: (n, href, etag) => n
+        ..href = href
+        ..etag = etag,
+    );
+    final tasks = await _select<Task>(
+      fetch,
+      parse: parseTask,
+      missing: 'no VTODO found',
+      get: getTask,
+      setMeta: (t, href, etag) => t
+        ..href = href
+        ..etag = etag,
+    );
+    final events = await _select<Event>(
+      fetch,
+      parse: parseEvent,
+      missing: 'no VEVENT found',
+      get: getEvent,
+      setMeta: (e, href, etag) => e
+        ..href = href
+        ..etag = etag,
+    );
+    return SyncBundle(
+      notes: SyncResult(
+        notes.changed,
+        fetch.deletedHrefs,
+        fetch.syncToken,
+        notes.unparsable,
+      ),
+      tasks: TaskSyncResult(
+        tasks.changed,
+        fetch.deletedHrefs,
+        fetch.syncToken,
+        tasks.unparsable,
+      ),
+      events: EventSyncResult(
+        events.changed,
+        fetch.deletedHrefs,
+        fetch.syncToken,
+        events.unparsable,
+      ),
+      syncToken: fetch.syncToken,
+    );
+  }
+
   Future<(List<T>, List<String>, String?, List<String>)> _syncGeneric<T>(
     String? syncToken, {
     required T Function(String) parse,
@@ -491,6 +586,23 @@ class CalDavClient {
     required Future<T> Function(String href) get,
     required T Function(T, String href, String? etag) setMeta,
   }) async {
+    final fetch = await _fetchSync(syncToken);
+    final selected = await _select<T>(
+      fetch,
+      parse: parse,
+      missing: missing,
+      get: get,
+      setMeta: setMeta,
+    );
+    return (
+      selected.changed,
+      fetch.deletedHrefs,
+      fetch.syncToken,
+      selected.unparsable,
+    );
+  }
+
+  Future<_SyncFetch> _fetchSync(String? syncToken) async {
     final token =
         const HtmlEscape(HtmlEscapeMode.element).convert(syncToken ?? '');
     final body = '''<?xml version="1.0" encoding="utf-8"?>
@@ -514,9 +626,6 @@ class CalDavClient {
       throw CalDavException(r.statusCode, 'sync REPORT failed');
     }
     final doc = XmlDocument.parse(text);
-    final changed = <T>[];
-    final deleted = <String>[];
-    final unparsable = <String>[];
     String? newToken;
     for (final e in doc.descendantElements) {
       if (e.localName == 'sync-token' &&
@@ -524,6 +633,7 @@ class CalDavClient {
         newToken = e.innerText.trim();
       }
     }
+    final entries = <_SyncEntry>[];
     for (final resp in doc.descendantElements.where(
       (e) => e.localName == 'response',
     )) {
@@ -548,30 +658,42 @@ class CalDavClient {
           (propStatuses.isNotEmpty &&
               !propStatuses.any(ok) &&
               propStatuses.every(is404))) {
-        deleted.add(href);
+        entries.add(_SyncEntry(href, null, null, true));
         continue;
       }
       if (_resolve(href).path == collection.path) continue;
-      final etag = first('getetag');
-      var data = first('calendar-data');
+      entries.add(_SyncEntry(href, first('getetag'), first('calendar-data')));
+    }
+    return _SyncFetch(newToken, entries);
+  }
+
+  Future<({List<T> changed, List<String> unparsable})> _select<T>(
+    _SyncFetch fetch, {
+    required T Function(String) parse,
+    required String missing,
+    required Future<T> Function(String href) get,
+    required T Function(T, String href, String? etag) setMeta,
+  }) async {
+    final changed = <T>[];
+    final unparsable = <String>[];
+    for (final entry in fetch.entries) {
+      if (entry.deleted) continue;
+      final data = entry.data;
       try {
-        T n;
-        if (data == null || data.trim().isEmpty) {
-          n = await get(href);
-        } else {
-          n = setMeta(parse(data), href, etag);
-        }
-        changed.add(n);
+        final item = data == null || data.trim().isEmpty
+            ? await get(entry.href)
+            : setMeta(parse(data), entry.href, entry.etag);
+        changed.add(item);
       } on ICalException catch (e) {
         if (e.message != missing) {
-          unparsable.add(href);
-          onResourceError?.call(href, e);
+          unparsable.add(entry.href);
+          onResourceError?.call(entry.href, e);
         }
       }
       // A failed fetch (CalDavException, network error) is not caught: the
       // whole sync fails, so the caller keeps its old token and retries.
     }
-    return (changed, deleted, newToken, unparsable);
+    return (changed: changed, unparsable: unparsable);
   }
 
   /// Fetches one note by href (absolute or relative to the collection).

@@ -58,6 +58,10 @@ class Space {
 
   bool get isLocalOnly => _client == null;
 
+  /// The client this Space's notes engine uses, when attached. A combined
+  /// sync checks that tasks and events share it before sending one REPORT.
+  CalDavClient? get client => _client;
+
   /// The Space has a server saved but no login in this session.
   bool get needsPassword => config.hasServer && _client == null;
 
@@ -100,6 +104,20 @@ class Space {
       throw StateError('${config.name} has a server but no login yet');
     }
     return isLocalOnly ? null : _sync.sync();
+  }
+
+  /// Applies and pushes a note result fetched by a combined sync, so one
+  /// REPORT can feed this Space alongside its tasks and events.
+  Future<SyncReport?> applyFetchedAndPush(
+    SyncResult res, {
+    required String? tokenUsed,
+  }) async {
+    if (needsPassword) {
+      throw StateError('${config.name} has a server but no login yet');
+    }
+    return isLocalOnly
+        ? null
+        : _sync.applyFetchedAndPush(res, tokenUsed: tokenUsed);
   }
 
   /// Connects this Space to a CalDAV collection. Every note here counts as not

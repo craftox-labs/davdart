@@ -76,13 +76,6 @@ class SyncEngine {
   String _path(String href) => client.collection.resolve(href).path;
 
   Future<SyncReport> sync() async {
-    final report = SyncReport();
-    await _pull(report);
-    await _push(report);
-    return report;
-  }
-
-  Future<void> _pull(SyncReport report) async {
     var token = await store.getSyncToken();
     SyncResult res;
     try {
@@ -91,14 +84,39 @@ class SyncEngine {
       token = null;
       res = await client.sync();
     }
+    return applyFetchedAndPush(res, tokenUsed: token);
+  }
+
+  /// Applies [res] from a fetch another caller performed, then pushes local
+  /// edits as [sync] would. [tokenUsed] is the token the request used; null
+  /// means the full-listing deletion rules apply.
+  Future<SyncReport> applyFetchedAndPush(
+    SyncResult res, {
+    required String? tokenUsed,
+  }) async {
+    final report = SyncReport();
+    await applyFetched(res, tokenUsed: tokenUsed, report: report);
+    await _push(report);
+    return report;
+  }
+
+  /// Applies one already-fetched response: unreadable hrefs, remote changes,
+  /// deletion detection and the new sync token. Kept separate from the fetch
+  /// so a combined multi-component response can feed this engine directly.
+  Future<void> applyFetched(
+    SyncResult res, {
+    required String? tokenUsed,
+    SyncReport? report,
+  }) async {
+    final out = report ?? SyncReport();
     for (final h in res.unparsableHrefs) {
-      report.errors.add('$h: cannot be read, left as is');
+      out.errors.add('$h: cannot be read, left as is');
     }
     for (final r in res.changed) {
-      await _applyRemote(r, report);
+      await _applyRemote(r, out);
     }
     final all = await store.all();
-    if (token == null || token.isEmpty) {
+    if (tokenUsed == null || tokenUsed.isEmpty) {
       // Full listing: anything synced before that the server no longer has
       // was deleted there.
       final present = {
