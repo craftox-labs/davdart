@@ -245,6 +245,9 @@ class AppState extends ChangeNotifier {
     : session = WorkspaceSession(source) {
     session.addListener(notifyListeners);
     session.beforeWrite = (src) => src.stamper = _stamper;
+    // The open Space names the session: it saves the session's strip under
+    // that Space's keys.
+    session.workspaceId = catalog?.current;
     // Home collapse prefs of headers that no longer exist.
     prefs?.remove('davdart.home.board.collapsed.v1');
     prefs?.remove('davdart.home.today.collapsed.v1');
@@ -763,7 +766,7 @@ class AppState extends ChangeNotifier {
     if (c == null || id == null || id == c.current) return session;
     if (!c.spaces.any((s) => s.id == id)) return session;
     return _sessions.putIfAbsent(id, () {
-      final s = WorkspaceSession(c.sourceFor(id));
+      final s = WorkspaceSession(c.sourceFor(id), workspaceId: id);
       s.beforeWrite = (src) => src.stamper = _stamper;
       return s;
     });
@@ -817,6 +820,7 @@ class AppState extends ChangeNotifier {
     nav.boardOpen.remove('done#all');
     session.resetForOpen(
       id == null ? const EmptyNoteSource() : c.sourceFor(id),
+      workspaceId: id,
     );
     // The open Space is [session] itself; a session mounted for it while it
     // was in the background would only shadow the reset one.
@@ -5105,10 +5109,13 @@ class AppState extends ChangeNotifier {
   // side slot ([peekUid]): Board, List and tree clicks replace it, and
   // [promote] moves it to the main area as a note tab. A note lives in one
   // place at a time: peeking a note that has a tab focuses the tab instead.
-  // Open tabs are saved per Space (by uid).
+  // Open tabs are saved per session (by uid), under the owning Space's key.
 
-  final TabList _tabs = TabList();
-  bool _tabsLoaded = false;
+  /// The open tabs of the open Space: they belong to its session, which also
+  /// owns their saved form (see [WorkspaceSession.saveTabs]).
+  TabList get _tabs => session.tabs;
+  bool get _tabsLoaded => session.tabsLoaded;
+  set _tabsLoaded(bool v) => session.tabsLoaded = v;
 
   /// The open document tabs in strip order (the home tab is not in it).
   List<DocTab> get tabs => List.unmodifiable(_tabs.tabs);
@@ -5194,27 +5201,11 @@ class AppState extends ChangeNotifier {
   /// or event page.
   bool get mainIsPage => mainItemUid != null;
 
-  String get _tabsKey => 'davdart.tabs.v1.$_spaceKey';
-  String get _activeTabKey => 'davdart.activetab.v1.$_spaceKey';
-
-  /// Saves the strip under the open Space's keys. A tab of the open Space is
-  /// written with its plain code (a strip saved before tabs carried workspaces
-  /// keeps exactly its old contents); a tab of another workspace keeps its tag.
-  void _saveTabs() {
-    if (!_tabsLoaded) return;
-    final own = currentSpaceId;
-    if (_tabs.tabs.isEmpty) {
-      prefs?.remove(_tabsKey);
-    } else {
-      prefs?.write(_tabsKey, _tabs.encode(ownWorkspace: own));
-    }
-    final a = activeTab;
-    if (a == null) {
-      prefs?.remove(_activeTabKey);
-    } else {
-      prefs?.write(_activeTabKey, a.codeSavedIn(own));
-    }
-  }
+  /// Saves the strip under the open session's keys. A tab of the open Space
+  /// is written with its plain code (a strip saved before tabs carried
+  /// workspaces keeps exactly its old contents); a tab of another workspace
+  /// keeps its tag.
+  void _saveTabs() => session.saveTabs(prefs);
 
   void _resetTabs() {
     _tabsLoaded = false;
@@ -5265,24 +5256,22 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Brings back the tabs saved for this Space, dropping any whose note or
-  /// view is gone. The saved active tab takes focus again (Home if none). A
-  /// tab saved before tabs carried a workspace loads as the open Space's.
+  /// Brings back the strip saved for the open session's workspace, dropping
+  /// any whose note or view is gone. The saved active tab takes focus again
+  /// (Home if none). A tab saved before tabs carried a workspace loads as the
+  /// open Space's.
   void _restoreTabs() {
-    final ws = currentSpaceId;
-    _tabs.decode(prefs?.read(_tabsKey));
-    _tabs.adoptWorkspace(ws);
-    _tabsLoaded = true;
+    session.restoreTabs(prefs);
     _restoringTabs = true;
     try {
       _pruneTabs();
     } finally {
       _restoringTabs = false;
     }
-    final active = DocTab.parse(prefs?.read(_activeTabKey) ?? '');
+    final active = DocTab.parse(prefs?.read(session.activeTabKey) ?? '');
     if (active != null && _tabs.contains(active)) {
       session.activePage = active.workspaceId == null
-          ? active.withWorkspace(ws)
+          ? active.withWorkspace(currentSpaceId)
           : active;
     }
     _saveTabs();
