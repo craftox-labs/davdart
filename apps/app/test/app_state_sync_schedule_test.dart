@@ -35,7 +35,10 @@ class _SyncSource extends SpaceNoteSource {
 
   @override
   Future<List<Note>> load() async {
-    if (failLoad) throw StateError('load failed');
+    if (failLoad) {
+      failLoad = false;
+      throw StateError('load failed');
+    }
     return super.load();
   }
 
@@ -46,8 +49,9 @@ class _SyncSource extends SpaceNoteSource {
     required bool events,
   }) async {
     calls++;
+    final failedCall = fail;
     await gate?.future;
-    if (!fail) return const SpaceSyncOutcome();
+    if (!failedCall) return const SpaceSyncOutcome();
     final failed = ComponentSyncOutcome(error: StateError('server down'));
     return SpaceSyncOutcome(
       notes: notes ? failed : null,
@@ -159,7 +163,7 @@ void main() {
 
     final gate = Completer<void>();
     a
-      ..fail = false
+      ..fail = true
       ..gate = gate;
     final inFlight = s.sync();
     await until(() => s.syncing);
@@ -172,9 +176,7 @@ void main() {
 
     // Let the gated pass fail without its edit-retry loop masking the result.
     s.session.syncAgain = false;
-    a
-      ..fail = true
-      ..gate = null;
+    a.gate = null;
     gate.complete();
     await inFlight;
     await flush();
@@ -198,12 +200,42 @@ void main() {
     final switched = s.switchSpace('b');
     await switched.timeout(const Duration(seconds: 1));
     await until(() => s.syncing);
-    expect(lastActiveDelay(fake), const Duration(minutes: 5));
+    expect(fake.activeTimers, isEmpty); // B's pass owns the schedule for now
 
     b.gate!.complete();
     b.gate = null;
     await flush();
     expect(lastActiveDelay(fake), const Duration(minutes: 10));
+  });
+
+  test('a late failing pass from A does not re-arm B', () async {
+    final app = makeApp();
+    final fake = app.fake, a = app.a, b = app.b, s = app.s;
+
+    a.fail = true;
+    await s.syncScheduler.resume();
+    await flush();
+    expect(lastActiveDelay(fake), const Duration(minutes: 10));
+
+    final gate = Completer<void>();
+    a.gate = gate;
+    final aRun = s.sync();
+    await until(() => s.syncing);
+
+    s.syncScheduler.pause();
+    b.failLoad = true; // the switch's load does not start a pass
+    await s.switchSpace('b');
+    await s.syncScheduler.resume();
+    await flush();
+    final bTimer = fake.activeTimers.single;
+    expect(bTimer.duration, const Duration(minutes: 5));
+
+    gate.complete();
+    a.gate = null;
+    await aRun;
+    await flush();
+    expect(fake.activeTimers, [bTimer]);
+    expect(bTimer.duration, const Duration(minutes: 5));
   });
 
   test('a failure in the first syncAgain loop survives a clean retry',
@@ -231,7 +263,7 @@ void main() {
 
   test('sign-out and connect without a Shell leave no timers', () async {
     final app = makeApp();
-    final fake = app.fake, b = app.b, s = app.s;
+    final fake = app.fake, s = app.s;
 
     app.catalog.account = Account('tm', 'pw');
     await s.syncScheduler.resume();
@@ -245,6 +277,6 @@ void main() {
     await s.connect('c/', 'tm', 'pw');
     await flush();
     expect(fake.activeTimers, isEmpty);
-    expect(b.calls, greaterThan(0));
+    expect(app.a.calls, greaterThan(0));
   });
 }

@@ -6,9 +6,6 @@ const Duration kSyncInterval = Duration(minutes: 5);
 /// The least time since a completed pass that still needs a sync on resume.
 const Duration kResumeSyncGap = Duration(seconds: 30);
 
-/// How long a burst of edits waits after its last edit before syncing.
-const Duration kEditDebounce = Duration(seconds: 3);
-
 /// The longest gap after a failed pass. Doubles per failure, reset on success.
 const Duration kMaxSyncBackoff = Duration(minutes: 30);
 
@@ -20,12 +17,12 @@ typedef SyncTimerFactory = Timer Function(Duration delay, void Function() body);
 /// or timer of its own; the owner supplies the clock, timer factory, a pass,
 /// and the guards for the Space in front.
 ///
-/// A pass is never started while one is running. A scheduled tick during a
-/// pass is dropped and the next tick is still scheduled; the existing
-/// `syncing`/`syncAgain` mechanism in [WorkspaceSession] stays in charge of
-/// edits that land mid-pass. The source is captured when scheduling starts,
-/// so a late timer for a Space that was left is inert even if a cancel was
-/// already in flight.
+/// A pass is never started while one is running. A tick that lands during a
+/// pass is rescheduled a full interval later; the existing `syncing`/
+/// `syncAgain` mechanism in [WorkspaceSession] stays in charge of edits that
+/// land mid-pass. The source is captured when scheduling starts, so a late
+/// timer for a Space that was left is inert even if a cancel was already in
+/// flight.
 class SyncScheduler<S> {
   SyncScheduler({
     required this.clock,
@@ -43,8 +40,9 @@ class SyncScheduler<S> {
   /// Starts one short-lived timer, injected so tests start no real timers.
   final SyncTimerFactory timer;
 
-  /// Runs one complete sync pass; true when every component succeeded.
-  final Future<bool> Function() sync;
+  /// Runs one complete sync pass; null when the pass was skipped and did
+  /// not start, true when every component succeeded.
+  final Future<bool?> Function() sync;
 
   /// The Space currently in front.
   final S Function() source;
@@ -59,8 +57,8 @@ class SyncScheduler<S> {
   final bool Function() syncing;
 
   Timer? _tickTimer;
-  Timer? _editTimer;
   S? _scheduledSource;
+  S? _lastPassSource;
   DateTime? _lastPass;
   Duration _backoff = kSyncInterval;
   bool _foreground = false;
@@ -82,7 +80,13 @@ class SyncScheduler<S> {
 
   /// The source in front was replaced (a Space switch or sign-out). Cancels
   /// the old schedule and starts a fresh one if the app is still in front.
+  /// The new Space gets its own last-pass time and backoff.
   void sourceChanged() {
+    if (!identical(source(), _lastPassSource)) {
+      _lastPass = null;
+      _lastPassSource = null;
+      _backoff = kSyncInterval;
+    }
     _stop();
     if (_foreground) unawaited(_start());
   }
@@ -98,18 +102,23 @@ class SyncScheduler<S> {
   }
 
   /// Runs one pass through the owner's sync. Also the entry point for manual
-  /// and edit-triggered passes, so [resume] measures from the last completed
-  /// pass whichever path ran it.
-  Future<bool> run() async {
-    _editTimer?.cancel();
-    _editTimer = null;
-    bool ok;
+  /// passes, so [resume] measures from the last completed pass whichever path
+  /// ran it. A skipped pass leaves the last-pass time and backoff untouched.
+  Future<bool?> run() async {
+    final startedWith = source();
+    bool? ok;
     try {
       ok = await sync();
     } catch (_) {
       ok = false;
     }
+    if (ok == null) return null;
+    final finishedWith = source();
+    // A pass that began for a Space that was left has no say in the Space
+    // that replaced it: no timestamp, backoff change or re-armed tick.
+    if (!identical(startedWith, finishedWith)) return null;
     _lastPass = clock();
+    _lastPassSource = finishedWith;
     _backoff = ok
         ? kSyncInterval
         : Duration(
@@ -118,18 +127,12 @@ class SyncScheduler<S> {
               kMaxSyncBackoff.inMilliseconds,
             ),
           );
-    if (_active) _scheduleTick();
+    final scheduled = _scheduledSource;
+    if (_active &&
+        (scheduled == null || identical(scheduled, finishedWith))) {
+      _scheduleTick();
+    }
     return ok;
-  }
-
-  /// Debounces a local edit. The owner decides whether its edit already
-  /// triggered a pass of its own; calling this twice for one edit would sync
-  /// twice.
-  void edited() {
-    if (!_canUseScheduledSource()) return;
-    final expected = _scheduledSource;
-    _editTimer?.cancel();
-    _editTimer = timer(kEditDebounce, () => _onTick(expected));
   }
 
   Future<void> _start() async {
@@ -140,6 +143,10 @@ class SyncScheduler<S> {
     }
     _active = true;
     _scheduledSource = src;
+    if (!identical(_lastPassSource, src)) {
+      _lastPass = null;
+      _backoff = kSyncInterval;
+    }
     final last = _lastPass;
     final due = last == null || clock().difference(last) > kResumeSyncGap;
     if (due && !syncing()) {
@@ -151,16 +158,9 @@ class SyncScheduler<S> {
 
   void _stop() {
     _tickTimer?.cancel();
-    _editTimer?.cancel();
     _tickTimer = null;
-    _editTimer = null;
     _active = false;
     _scheduledSource = null;
-  }
-
-  bool _canUseScheduledSource() {
-    final expected = _scheduledSource;
-    return expected != null && _canUse(expected);
   }
 
   bool _canUse(S expected) {
@@ -180,7 +180,7 @@ class SyncScheduler<S> {
     _tickTimer = null;
     if (expected == null || !_foreground || !_canUse(expected)) return;
     // A pass in flight owns the next retry (syncAgain plus this schedule's
-    // completion hook): drop this tick without starting another pass.
+    // completion hook): reschedule this tick for a full interval later.
     if (syncing()) {
       _scheduleTick();
       return;

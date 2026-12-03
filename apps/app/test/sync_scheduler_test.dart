@@ -68,7 +68,7 @@ void main() {
   );
 
   test(
-    'a five-minute tick syncs once and a tick during a pass is dropped',
+    'a five-minute tick syncs once and a tick during a pass is rescheduled',
     () async {
       await scheduler.resume();
       expect(passes, 1);
@@ -82,23 +82,6 @@ void main() {
       expect(passes, 2);
     },
   );
-
-  test('a burst of edits debounces to one sync a few seconds later', () async {
-    await scheduler.resume();
-    final before = passes;
-
-    fake.advance(const Duration(seconds: 1));
-    scheduler.edited();
-    fake.advance(const Duration(seconds: 1));
-    scheduler.edited();
-    fake.advance(const Duration(seconds: 2));
-    scheduler.edited();
-
-    fake.advance(const Duration(seconds: 2));
-    expect(passes, before);
-    fake.advance(const Duration(seconds: 1));
-    expect(passes, before + 1);
-  });
 
   test('background stops ticks and resume starts them again', () async {
     await scheduler.resume();
@@ -121,7 +104,7 @@ void main() {
       final oldTimer = fake.timers.last;
       final before = passes;
 
-      source = FakeSyncSource('B');
+      source = FakeSyncSource('B')..connected = false;
       scheduler.spaceChanged();
       fake.fireCancelled(oldTimer);
       expect(passes, before);
@@ -159,7 +142,6 @@ void main() {
     source.connected = false;
 
     await scheduler.resume();
-    scheduler.edited();
     fake.advance(const Duration(minutes: 30));
     fake.fireCancelled(
       fake.timers.isEmpty ? noopSyncTimer(fake) : fake.timers.last,

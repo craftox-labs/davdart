@@ -542,9 +542,11 @@ class WorkspaceSession extends ChangeNotifier {
   /// One sync pass: syncs notes, tasks and events (each isolated from the
   /// others), reloads them through the owner's `on*` hooks (its shell half
   /// of a load, then draft rebase) and sets the messages. Returns true when
-  /// an edit landed mid-sync and the owner should run another pass. Bails
-  /// without touching state when another Space was opened meanwhile.
-  Future<bool> syncPass({
+  /// an edit landed mid-sync and the owner should run another pass, false
+  /// when the pass completed, and null when no pass started (so the caller
+  /// cannot record it as either a success or a failure). Bails without
+  /// touching state when another Space was opened meanwhile.
+  Future<bool?> syncPass({
     required bool Function() supportsNotes,
     required bool Function() supportsTasks,
     required bool Function() supportsEvents,
@@ -554,10 +556,10 @@ class WorkspaceSession extends ChangeNotifier {
     required String Function() clock,
   }) async {
     final s = space;
-    if (s == null || !s.connected) return false;
+    if (s == null || !s.connected) return null;
     if (syncing) {
       syncAgain = true; // an edit landed mid-sync: run once more after it
-      return false;
+      return null;
     }
     syncing = true;
     lastPassOk = true;

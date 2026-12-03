@@ -2922,12 +2922,15 @@ class AppState extends ChangeNotifier {
     syncScheduler.sourceChanged();
   }
 
-  /// Syncs with the server (if connected), then reloads.
-  Future<bool> sync() => syncScheduler.run();
+  /// Syncs with the server (if connected), then reloads. Null means no pass
+  /// started, so neither the last-pass time nor the backoff may be changed.
+  Future<bool?> sync() => syncScheduler.run();
 
   /// One complete pass, including the `syncAgain` retry. The scheduler reads
   /// the outcome from the session so the existing messages stay untouched.
-  Future<bool> _syncPass() async {
+  Future<bool?> _syncPass() async {
+    var ok = true;
+    String? failureMessage;
     while (true) {
       final again = await session.syncPass(
         supportsNotes: () => supportsNotes,
@@ -2947,7 +2950,19 @@ class AppState extends ChangeNotifier {
         },
         clock: _clock,
       );
-      if (!again) return session.lastPassOk;
+      if (again == null) return null;
+      ok = ok && session.lastPassOk;
+      if (!session.lastPassOk) failureMessage ??= session.syncMessage;
+      if (!again) {
+        // A retry that succeeds does not erase a failure the first loop
+        // already reported: keep it for the backoff and the visible message.
+        if (!ok && failureMessage != null &&
+            session.syncMessage != failureMessage) {
+          session.syncMessage = failureMessage;
+          session.notifyListeners();
+        }
+        return ok;
+      }
     }
   }
 
