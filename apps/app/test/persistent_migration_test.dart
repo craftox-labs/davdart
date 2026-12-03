@@ -9,6 +9,7 @@ import 'package:davdart_app/data/persistent_task_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'item_store_fakes.dart';
+import 'item_store_choice.dart';
 
 /// An [ItemStore] that refuses every write, to exercise the fallback path.
 class _RefusingItems extends ItemStore {
@@ -161,7 +162,7 @@ void main() {
     // One record reads back changed: the import must notice and keep the blob,
     // even though every other record came back unchanged.
     final items = _MangledBulkItems(
-      MemoryItemStore(),
+      newItemStore(),
       'davdart.space.v1/item/n2',
     );
     final store = PersistentNoteStore(storage, items: items);
@@ -273,7 +274,7 @@ void main() {
 
   test('per-item records win over a legacy blob that is stale', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     // A migrated install: records and a meta record, no legacy blob.
     final migrated = PersistentNoteStore(storage, items: items);
     await migrated.put('n1', _stored('n1', 'New'));
@@ -293,7 +294,7 @@ void main() {
 
   test('records from a partial import are dropped, not resurrected', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     // One record from an import that a build without the meta marker left
     // behind: records, no marker.
     await PersistentNoteStore(
@@ -318,7 +319,7 @@ void main() {
     final storage = MemoryStorage()
       ..data['davdart.space.v1'] = jsonEncode(legacy.toJson());
 
-    final items = MangledItemStore(MemoryItemStore());
+    final items = MangledItemStore(newItemStore());
     final store = PersistentNoteStore(storage, items: items);
     expect((await store.all()).map((s) => s.local.summary), ['A']);
     // The store mangles what it stores, so the import is not trusted.
@@ -370,7 +371,7 @@ void main() {
                   as Map<String, dynamic>)['notes']
               as Map<String, dynamic>;
       expect(notes.keys.toSet(), {'n1', 'n2'});
-      final next = PersistentNoteStore(storage, items: MemoryItemStore());
+      final next = PersistentNoteStore(storage, items: newItemStore());
       expect([for (final s in await next.all()) s.local.summary]..sort(), [
         'A',
         'B',
@@ -419,7 +420,7 @@ void main() {
 
   test('records always come with a meta marker', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     final store = PersistentNoteStore(storage, items: items);
     await store.put('n1', _stored('n1', 'A'));
     expect(
@@ -464,7 +465,7 @@ void main() {
   });
 
   test('a bulk write stores every entry, in order', () async {
-    final items = MemoryItemStore();
+    final items = newItemStore();
     await items.writeMany({'a': '1', 'b': '2', 'c': '3'});
     expect((await items.keys()).toList(), ['a', 'b', 'c']);
     expect(await items.read('c'), '3');
@@ -472,7 +473,7 @@ void main() {
 
   test('a damaged legacy blob does not hide the records', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     await PersistentNoteStore(
       storage,
       items: items,

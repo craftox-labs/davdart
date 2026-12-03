@@ -7,6 +7,8 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/persistent_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'item_store_choice.dart';
+
 /// An [ItemStore] whose key listing fails [failKeys] times, as a backend that
 /// is busy or blocked for a moment does.
 class _FlakyItemStore extends ItemStore {
@@ -167,7 +169,7 @@ Future<MemoryStorage> _legacyBlob(Map<String, String> notes) async {
 void main() {
   test('a load reads its records in one bulk read', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     final seeded = PersistentNoteStore(storage, items: items);
     await seeded.put('n1', _stored('n1', 'A'));
     await seeded.put('n2', _stored('n2', 'B'));
@@ -193,7 +195,7 @@ void main() {
 
   test('a load whose bulk read fails is retried', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     await PersistentNoteStore(
       storage,
       items: items,
@@ -209,7 +211,7 @@ void main() {
 
   test('a failed load is retried by the next call', () async {
     final storage = MemoryStorage();
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     await PersistentNoteStore(
       storage,
       items: inner,
@@ -222,7 +224,7 @@ void main() {
 
   test('a load that fails still fails every caller waiting on it', () async {
     final storage = MemoryStorage();
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     await PersistentNoteStore(
       storage,
       items: inner,
@@ -238,7 +240,7 @@ void main() {
 
   test('a retried load still imports the legacy blob', () async {
     final storage = await _legacyBlob({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final store = PersistentNoteStore(
       storage,
       items: inner,
@@ -262,7 +264,7 @@ void main() {
 
   test('a record that parses but does not decode is skipped', () async {
     final storage = MemoryStorage();
-    final items = MemoryItemStore();
+    final items = newItemStore();
     await PersistentNoteStore(
       storage,
       items: items,
@@ -284,7 +286,7 @@ void main() {
 
   test('an unreadable record does not stop the ones after it', () async {
     final storage = MemoryStorage();
-    final items = _FlakyItemStore(MemoryItemStore(), failKeys: 0);
+    final items = _FlakyItemStore(newItemStore(), failKeys: 0);
     await PersistentNoteStore(
       storage,
       items: items,

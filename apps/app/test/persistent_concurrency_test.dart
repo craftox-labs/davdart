@@ -9,6 +9,7 @@ import 'package:davdart_app/data/persistent_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'item_store_fakes.dart';
+import 'item_store_choice.dart';
 
 const _key = 'davdart.space.v1';
 String _item(String uid) => '$_key/item/$uid';
@@ -74,7 +75,7 @@ List<String> _uids(List<StoredNote> notes) => [
 void main() {
   test('an edit made while the migration runs survives a reload', () async {
     final storage = await _legacy({'n1': 'A'});
-    final items = ParkingItemStore(MemoryItemStore());
+    final items = ParkingItemStore(newItemStore());
     final store = PersistentNoteStore(storage, items: items);
 
     // Hold the import at its first record write.
@@ -101,7 +102,7 @@ void main() {
 
   test('a note added while the migration runs survives a reload', () async {
     final storage = await _legacy({'n1': 'A'});
-    final items = ParkingItemStore(MemoryItemStore());
+    final items = ParkingItemStore(newItemStore());
     final store = PersistentNoteStore(storage, items: items);
 
     items.hold('write', _item('n1'), 1);
@@ -124,7 +125,7 @@ void main() {
 
   test('a note deleted while the migration runs stays deleted', () async {
     final storage = await _legacy({'n1': 'A'});
-    final items = ParkingItemStore(MemoryItemStore());
+    final items = ParkingItemStore(newItemStore());
     final store = PersistentNoteStore(storage, items: items);
 
     items.hold('write', _item('n1'), 1);
@@ -144,7 +145,7 @@ void main() {
   test('a slow first load cannot overwrite a faster one\'s edit', () async {
     // Records only: no legacy blob, so the load is the first thing to happen.
     final storage = MemoryStorage();
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     await PersistentNoteStore(
       storage,
       items: inner,
@@ -176,7 +177,7 @@ void main() {
 
   test('a second tab does not import the blob its peer is importing', () async {
     final storage = await _legacy({'n1': 'A', 'n2': 'B'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final items = ParkingItemStore(inner);
     // Two stores over one lock stand in for two tabs of one browser.
     final lock = MemoryImportLock();
@@ -214,7 +215,7 @@ void main() {
     'a second tab keeps a record its peer added during the import',
     () async {
       final storage = await _legacy({'n1': 'A'});
-      final inner = MemoryItemStore();
+      final inner = newItemStore();
       final items = ParkingItemStore(inner);
       final lock = MemoryImportLock();
       final first = PersistentNoteStore(
@@ -249,7 +250,7 @@ void main() {
 
   test('a tab that waits for the lock loads the winner\'s records', () async {
     final storage = await _legacy({'n1': 'A', 'n2': 'B'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
     final first = PersistentNoteStore(storage, items: items, importLock: lock);
@@ -287,7 +288,7 @@ void main() {
 
   test('a peer imports when the winner\'s import fails', () async {
     final storage = await _legacy({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final parking = ParkingItemStore(inner);
     final items = _FailingReads(parking);
     final lock = MemoryImportLock();
@@ -334,7 +335,7 @@ void main() {
 
   test('a peer imports the blob its winner edited after failing', () async {
     final storage = await _legacy({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final lock = MemoryImportLock();
     // A store whose reads come back changed: the winner's import fails, so it
     // stays on the blob and writes there.
@@ -371,7 +372,7 @@ void main() {
 
   test('a failed import does not leave the store locked', () async {
     final storage = await _legacy({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final lock = MemoryImportLock();
     // A store that mangles what it stores: the import's read-back fails, so the
     // tab stays on the blob.
@@ -394,7 +395,7 @@ void main() {
 
   test('without a cross-tab lock the blob is loaded read-only', () async {
     final storage = await _legacy({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final store = PersistentNoteStore(
       storage,
       items: inner,
@@ -423,7 +424,7 @@ void main() {
 
   test('a peer that waits too long for the lock loads read-only', () async {
     final storage = await _legacy({'n1': 'A'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
     final holder = PersistentNoteStore(storage, items: items, importLock: lock);
@@ -466,7 +467,7 @@ void main() {
     'a peer that gives up just after the import finished adopts it',
     () async {
       final storage = await _legacy({'n1': 'A'});
-      final inner = MemoryItemStore();
+      final inner = newItemStore();
       // The holder finishes its import (records, marker, blob gone) ...
       final done = PersistentNoteStore(storage, items: inner);
       expect(_uids(await done.all()), ['n1']);
@@ -485,7 +486,7 @@ void main() {
 
   test('a peer waits for a slow import it arrives during', () async {
     final storage = await _legacy({for (var i = 0; i < 300; i++) 'n$i': 'N$i'});
-    final inner = MemoryItemStore();
+    final inner = newItemStore();
     final items = ParkingItemStore(inner);
     final lock = MemoryImportLock();
     final first = PersistentNoteStore(storage, items: items, importLock: lock);
