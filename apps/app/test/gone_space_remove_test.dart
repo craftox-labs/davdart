@@ -1,12 +1,15 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
+import 'tasks_helper.dart';
 
 void main() {
   test('unsyncedIn counts local changes of a Space that is not open', () async {
@@ -39,6 +42,36 @@ void main() {
       expect(storage.read('davdart.cal.scale.v1.$only.events'), isNull);
       expect(storage.read('davdart.activetab.v1.$only'), isNull);
       expect(s.navHistory.isEmpty, isTrue);
+    },
+  );
+
+  test(
+    'removing the last open Space does not rewrite its strip or default scope',
+    () async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(
+        storage,
+        planningSeed: SeedNotes([Note(uid: 'a', summary: 'Alpha')]),
+      );
+      final only = c.current!;
+      storage
+        ..write('davdart.tabs.v1.$only', '["n:a"]')
+        ..write('davdart.activetab.v1.$only', 'n:a')
+        ..write('davdart.scope.v1', '{"default":"folder"}');
+      final s = AppState(c.sourceFor(only), prefs: storage, catalog: c);
+      await s.load();
+      // An untagged tab of a kind that cannot be verified, and a non-null
+      // scope, are what a stray prune would save back under the Space's dead
+      // key and under 'default'.
+      s.session.tabs.add(DocTab.task('untagged'));
+      s.session.taskError = 'offline';
+      s.scopeUid = 'folder';
+
+      await s.removeSpace(only);
+
+      expect(storage.read('davdart.tabs.v1.$only'), isNull);
+      expect(storage.read('davdart.activetab.v1.$only'), isNull);
+      expect(storage.read('davdart.scope.v1'), '{"default":"folder"}');
     },
   );
 

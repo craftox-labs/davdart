@@ -15,9 +15,11 @@ import 'tasks_helper.dart';
 class _GatedNotes extends SpaceNoteSource {
   _GatedNotes(super.space);
   final gate = Completer<void>();
+  var loads = 0;
 
   @override
   Future<List<Note>> load() async {
+    loads++;
     await gate.future;
     return [Note(uid: 'late', summary: 'Late')];
   }
@@ -38,14 +40,14 @@ class _GatedTasks extends SpaceNoteSource {
 Space _space(String id, String name) =>
     Space(SpaceConfig(id: id, name: name), MemoryNoteStore());
 
-/// An app on a catalog with Planning open and seeded with one note, plus an
-/// empty Other Space.
+/// An app on a catalog with Planning open (seeded with one note by default),
+/// plus an empty Other Space.
 ({AppState app, SpaceCatalog catalog, SpaceInfo other, MemoryStorage prefs})
-_open() {
+_open({bool seed = true}) {
   final prefs = MemoryStorage();
   final c = catalogWithPlanning(
     prefs,
-    planningSeed: SeedNotes([Note(uid: 'a', summary: 'Alpha')]),
+    planningSeed: seed ? SeedNotes([Note(uid: 'a', summary: 'Alpha')]) : null,
   );
   final other = c.add('Other');
   final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
@@ -178,8 +180,9 @@ void main() {
       expect(again.tabsLoaded, isFalse);
     });
 
-    test('a late read of a dropped session writes only into itself', () async {
+    test('a late read of a dropped session leaves a fresh one empty', () async {
       final o = _open();
+      final third = o.catalog.add('Third');
       await o.app.load();
       final s = o.app;
       final theirs = s.sessionFor(DocTab.note('x', o.other.id));
@@ -193,20 +196,20 @@ void main() {
       );
       await Future<void>.delayed(Duration.zero);
 
-      expect(await s.switchSpace(o.other.id), isTrue);
-      expect(s.mountedSessionIds, isEmpty);
+      // A and C are open in turn; Other's idle session goes on each switch.
+      expect(await s.switchSpace(third.id), isTrue);
+      final fresh = s.sessionFor(DocTab.note('x', o.other.id));
+      expect(fresh, isNot(same(theirs)));
       gated.gate.complete();
       await run;
 
-      // It applied to the object nobody holds, and to nothing displayed.
+      // The late read lands in the dropped object, not in the one mounted
+      // again under Other's id, and not in the open Space.
       expect(theirs.tasks.single.uid, 'late');
-      expect(s.tasks, isEmpty);
-      expect(s.taskError, isNull);
-      final fresh = s.sessionFor(
-        const DocTab.note('a', SpaceCatalog.planningId),
-      );
       expect(fresh.tasks, isEmpty);
       expect(fresh.taskError, isNull);
+      expect(s.tasks, isEmpty);
+      expect(s.taskError, isNull);
     });
 
     test('a Space switch ignores the old Space\'s late write', () async {
@@ -216,18 +219,76 @@ void main() {
       final gated = _GatedNotes(_space('gated', 'Gated'));
       s.source = gated;
       var applied = 0;
-      final run = s.session.editNotes((src) async {}, apply: (_) => applied++);
+      final run = s.session.editNotes(
+        (editable) async {
+          await editable.save(Note(uid: 'late', summary: 'Late'));
+        },
+        apply: (loaded) {
+          applied++;
+          expect(loaded.single.uid, 'late');
+        },
+      );
       await Future<void>.delayed(Duration.zero);
+      // The write has happened; the read that follows it is still gated.
+      expect(gated.loads, 1);
       expect(applied, 0);
 
       expect(await s.switchSpace(o.other.id), isTrue);
       gated.gate.complete();
 
-      // session.stale caught it: nothing of the old Space was written here.
+      // session.stale caught the gated read: nothing of the old Space was
+      // written here.
       expect(await run, isFalse);
       expect(applied, 0);
       expect(s.notes, isEmpty);
       expect(s.error, isNull);
     });
+
+    test('switching A to B to A brings A\'s strip back with its tag', () async {
+      final o = _open();
+      final a = o.catalog.current!;
+      final b = o.other.id;
+      final foreign = '#$b#n:x';
+      o.prefs
+        ..write('davdart.tabs.v1.$a', '["n:a","$foreign"]')
+        ..write('davdart.activetab.v1.$a', 'n:a');
+      await o.app.load();
+      final s = o.app;
+      expect(s.tabs.map((t) => t.codeSavedIn(a)), ['n:a', foreign]);
+
+      expect(await s.switchSpace(b), isTrue);
+      expect(s.tabs, isEmpty);
+      expect(await s.switchSpace(a), isTrue);
+
+      expect(s.tabs.map((t) => t.codeSavedIn(a)), ['n:a', foreign]);
+      expect(s.tabs.last.workspaceId, b);
+      expect(s.activeTab, const DocTab.note('a', SpaceCatalog.planningId));
+      expect(o.prefs.read('davdart.tabs.v1.$a'), '["n:a","$foreign"]');
+    });
+
+    test(
+      'removing another Space prunes only its tabs from the open strip',
+      () async {
+        final o = _open(seed: false);
+        final third = o.catalog.add('Third');
+        final a = SpaceCatalog.planningId;
+        final b = o.other.id;
+        final c = third.id;
+        final bTab = '#$b#n:x';
+        final cTab = '#$c#n:y';
+        o.prefs.write('davdart.tabs.v1.$a', '["n:a","$bTab","$cTab"]');
+        await o.app.load();
+        final s = o.app;
+        // The open Space's notes never loaded: a full prune would drop 'n:a'.
+        expect(s.notes, isEmpty);
+        expect(s.tabs.map((t) => t.codeSavedIn(a)), ['n:a', bTab, cTab]);
+
+        await s.removeSpace(b);
+
+        expect(s.currentSpaceId, a);
+        expect(s.tabs.map((t) => t.codeSavedIn(a)), ['n:a', cTab]);
+        expect(o.prefs.read('davdart.tabs.v1.$a'), '["n:a","$cTab"]');
+      },
+    );
   });
 }
