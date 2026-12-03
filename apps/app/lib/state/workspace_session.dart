@@ -10,6 +10,7 @@ import '../data/space_catalog.dart';
 import 'app_state.dart';
 import 'event_draft.dart';
 import 'note_draft.dart';
+import 'tab_state.dart';
 import 'task_draft.dart';
 import 'uid.dart';
 
@@ -17,17 +18,25 @@ import 'uid.dart';
 /// notes, tasks and events with their derived indexes, comment notes and
 /// saved views; the scope, recents, list filters and collapse state; the
 /// comment drafts and inbox filing; its load, component-hold and sync
-/// state; and its unsaved edit drafts, autosave timers and board Undo.
+/// state; its unsaved edit drafts, autosave timers and board Undo; the focused
+/// page with its peek, fold and Board/List choice; and its tab strip, saved
+/// under the workspace's own key.
 ///
 /// [AppState] owns one session and forwards its public surface to it, so
 /// the UI reads the same getters as before. Members here are public
 /// because [AppState] (another library) reads them; the private names in
 /// [AppState] are thin forwarders to these.
 class WorkspaceSession extends ChangeNotifier {
-  WorkspaceSession(this.source);
+  WorkspaceSession(this.source, {this.workspaceId});
 
   /// The Space's note source (the hinge for everything below).
   NoteSource source;
+
+  /// The id of the Space this session is for, when the device has a catalog
+  /// (null for the one fixed source). It names the session's own persisted
+  /// strip, so a session mounted for a Space that is not the open one reads
+  /// and writes that Space's tabs, not the open one's.
+  String? workspaceId;
 
   /// The one guard for async work: capture [src] (the [source]) before an
   /// await and ask after it. True when another Space was opened meanwhile,
@@ -178,6 +187,82 @@ class WorkspaceSession extends ChangeNotifier {
   bool taskTagsOpen = false;
   bool eventTagsOpen = false;
   final Map<String, bool> taskGroupMemory = {};
+
+  // ---- The focused page (tab-level state) ---------------------------------
+  //
+  // One strip's worth of page state: the focused page, the scope each page
+  // last showed, the one peek slot and the Board/List choice. It lives on the
+  // session so a tab reads the state of the workspace that owns it. With one
+  // workspace there is one session, so this is the same single slot as before.
+
+  /// The focused page of the strip; null is Home. The strip itself (its
+  /// order, contents and save) belongs to [AppState].
+  DocTab? activePage;
+
+  /// The scope each page last showed: Home under the null key, a tab under
+  /// itself. Leaving a page books its scope, showing it restores it.
+  final Map<DocTab?, String?> pageScope = {};
+
+  /// The note shown in the side peek panel: a single slot, never a tab.
+  String? peekUid;
+
+  /// The peek is folded away but keeps its note; expanding shows it again.
+  bool peekCollapsed = false;
+
+  /// Board or list for the focused scope.
+  ViewMode view = ViewMode.board;
+
+  // ---- The strip ----------------------------------------------------------
+  //
+  // The open tabs belong to the session too: they are the pages of this
+  // workspace, and they are saved under this session's own key. A tab that
+  // names another workspace ([DocTab.workspaceId]) is kept, marked, because
+  // its page is that workspace's; its item is checked against that
+  // workspace's session, never this one's stores.
+
+  /// The open tabs of this workspace, in strip order (the fixed home tab is
+  /// not one).
+  final TabList tabs = TabList();
+
+  /// True once the saved strip has been read. Saving before that would write
+  /// an empty strip over the saved one.
+  bool tabsLoaded = false;
+
+  /// The tab strip's saved keys: this session's workspace, or the one fixed
+  /// source's when there is no catalog (`default`, as before the cut).
+  String get _keySuffix => workspaceId ?? 'default';
+  String get stripKey => 'davdart.tabs.v1.$_keySuffix';
+  String get activeTabKey => 'davdart.activetab.v1.$_keySuffix';
+
+  /// Saves the strip and the focused page under this session's keys. A tab of
+  /// this workspace is written plain (a strip saved before tabs carried a
+  /// workspace keeps exactly its old contents); a tab of another one keeps
+  /// its tag.
+  void saveTabs(KeyValueStorage? prefs) {
+    if (!tabsLoaded) return;
+    final own = workspaceId;
+    if (tabs.tabs.isEmpty) {
+      prefs?.remove(stripKey);
+    } else {
+      prefs?.write(stripKey, tabs.encode(ownWorkspace: own));
+    }
+    final a = activePage;
+    if (a == null) {
+      prefs?.remove(activeTabKey);
+    } else {
+      prefs?.write(activeTabKey, a.codeSavedIn(own));
+    }
+  }
+
+  /// Reads this session's saved strip: the tabs go back in strip order, the
+  /// ones saved before tabs carried a workspace take this one. The saved
+  /// active tab is left in [activeTabKey] for the owner, which prunes the
+  /// strip first and then decides whether it takes focus.
+  void restoreTabs(KeyValueStorage? prefs) {
+    tabs.decode(prefs?.read(stripKey));
+    tabs.adoptWorkspace(workspaceId);
+    tabsLoaded = true;
+  }
 
   // ---- Comments and inbox --------------------------------------------------
 
@@ -923,10 +1008,11 @@ class WorkspaceSession extends ChangeNotifier {
   /// Resets this group's state for a newly opened Space: the part of
   /// `AppState._openCurrent`'s field-reset list that belongs to the
   /// session, in the same order.
-  void resetForOpen(NoteSource src) {
+  void resetForOpen(NoteSource src, {String? workspaceId}) {
     // An Undo belongs to the Space it was posted in.
     pendingUndo = null;
     source = src;
+    this.workspaceId = workspaceId;
     notes = [];
     tasks = [];
     taskError = null;
