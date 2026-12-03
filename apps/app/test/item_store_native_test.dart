@@ -31,24 +31,26 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('the native store keeps one file in the app support directory',
-      () async {
-    PathProviderPlatform.instance = _SupportDirectory('${dir.path}/support');
+  test(
+    'the native store keeps one file in the app support directory',
+    () async {
+      PathProviderPlatform.instance = _SupportDirectory('${dir.path}/support');
 
-    final store = defaultItemStore();
-    expect(store, isA<SqliteItemStore>());
-    expect(store.isDurable, isTrue);
-    await store.write('davdart.space.v1/item/n1', 'A');
+      final store = defaultItemStore();
+      expect(store, isA<SqliteItemStore>());
+      expect(store.isDurable, isTrue);
+      await store.write('davdart.space.v1/item/n1', 'A');
 
-    expect(
-      File('${dir.path}/support/records.sqlite3').existsSync(),
-      isTrue,
-      reason: 'one database file, in the directory the platform names',
-    );
+      expect(
+        File('${dir.path}/support/records.sqlite3').existsSync(),
+        isTrue,
+        reason: 'one database file, in the directory the platform names',
+      );
 
-    // The next session builds its store the same way and reads the record.
-    final again = defaultItemStore();
-    expect(await again.read('davdart.space.v1/item/n1'), 'A');
-    (again as SqliteItemStore).close();
-  });
+      // The next session builds its store the same way and reads the record.
+      final again = defaultItemStore();
+      expect(await again.read('davdart.space.v1/item/n1'), 'A');
+      (again as SqliteItemStore).close();
+    },
+  );
 }
