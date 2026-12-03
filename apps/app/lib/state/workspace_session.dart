@@ -649,8 +649,10 @@ class WorkspaceSession extends ChangeNotifier {
       return false;
     } finally {
       // Fetch, apply, load and stale returns all leave the pass here; no
-      // failure can strand the Space on "Syncing…" and skip later passes.
-      syncing = false;
+      // failure can strand the Space on "Syncing…" and skip later passes. A
+      // pass for a Space that was left must not clear the flag of the one
+      // opened since: opening a Space already reset it.
+      if (!stale(s)) syncing = false;
     }
   }
 

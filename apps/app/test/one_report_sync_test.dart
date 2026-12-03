@@ -511,7 +511,7 @@ void main() {
     final b = SpaceNoteSource(
       Space(SpaceConfig(id: 'b', name: 'B'), MemoryNoteStore()),
     );
-    state.source = b;
+    state.session.resetForOpen(b);
     gate.complete();
     await run;
 
@@ -520,6 +520,33 @@ void main() {
     expect(state.events, isEmpty);
     expect(state.syncing, isFalse);
   });
+
+  test(
+    'a pass for a left Space does not clear the new Space syncing',
+    () async {
+      final gate = Completer<void>();
+      final a = await source(reportGate: gate);
+      await tokens(a, notes: 'v0');
+      final state = AppState(a);
+      server.external('n.ics', noteIcs('n', 'Note'));
+
+      final run = state.sync();
+      for (var i = 0; i < 20 && syncBodies.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      state.session.resetForOpen(
+        SpaceNoteSource(
+          Space(SpaceConfig(id: 'b', name: 'B'), MemoryNoteStore()),
+        ),
+      );
+      // The new Space's own pass is in flight when the old one finishes.
+      state.syncing = true;
+      gate.complete();
+      await run;
+
+      expect(state.syncing, isTrue);
+    },
+  );
 
   test('a three-way conflict reaches the message through one REPORT', () async {
     server.external('a.ics', bodyIcs('a', 'Base', 'shared'));
