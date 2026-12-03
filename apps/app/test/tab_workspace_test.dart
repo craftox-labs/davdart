@@ -127,6 +127,23 @@ void main() {
       plain.adoptWorkspace(null);
       expect(plain.tabs.single.workspaceId, isNull);
     });
+
+    test('a reorder keeps the workspace of the tab it moves', () {
+      final l = TabList()
+        ..add(const DocTab.note('a', 'planning'))
+        ..add(const DocTab.note('b', 'other'))
+        ..add(const DocTab.note('c', 'planning'));
+      // A drag hands over a parsed code, which carries no workspace; the strip
+      // still keeps the tab it held.
+      final dragged = DocTab.parse(const DocTab.note('b', 'other').code)!;
+      expect(dragged.workspaceId, isNull);
+      expect(l.move(dragged, 0), isTrue);
+      expect(
+        [for (final t in l.tabs) '${t.id}/${t.workspaceId}'],
+        ['b/other', 'a/planning', 'c/planning'],
+      );
+      expect(l.encode(ownWorkspace: 'planning'), '["#other#n:b","n:a","n:c"]');
+    });
   });
 
   group('a legacy saved strip', () {

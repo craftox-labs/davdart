@@ -115,13 +115,15 @@ class TabList {
   }
 
   /// Moves [t] to index [to] (clamped; the index it ends at). True if the
-  /// order changed.
+  /// order changed. The strip keeps the tab it already holds, so a [t] that
+  /// differs only in its workspace (a drag hands over a parsed code, which
+  /// carries none) does not lose the tag of the tab it moves.
   bool move(DocTab t, int to) {
     final i = tabs.indexOf(t);
     if (i < 0) return false;
-    tabs.removeAt(i);
+    final held = tabs.removeAt(i);
     final j = to.clamp(0, tabs.length);
-    tabs.insert(j, t);
+    tabs.insert(j, held);
     return j != i;
   }
 
