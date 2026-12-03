@@ -70,25 +70,41 @@ guards; see the tests below.
 - `_showFrom` no longer books the open Space's scope into a foreign session's
   `pageScope`.
 
+## Review fixes
+
+`removeSpace` no longer runs the full existence check over the open strip. It
+prunes only tabs whose workspace is gone, so removing another Space leaves the
+open Space's tabs alone even when its notes never loaded. When the last open
+Space is removed there is no prune at all: its dead strip and active-tab keys
+and the `default` scope entry are not written again before `_openCurrent`
+resets the session.
+
 ## Tests
 
 - `test/foreign_tab_test.dart` (4): a restored foreign tab is kept and reads its own
   workspace; a tab of a deleted workspace is dropped; a saved foreign active tab
   leaves Home focused; activating a foreign tab moves nothing.
-- `test/session_lifecycle_test.dart` (3): a Space switch drops its idle sessions and
-  a fresh one mounts; a late read of a dropped session writes only into itself; a
-  Space switch ignores the old Space's late write.
+- `test/session_lifecycle_test.dart` (5): a Space switch drops its idle sessions and
+  a fresh one mounts; a late read of a dropped session leaves a freshly mounted
+  session for that Space empty; a Space switch ignores the old Space's gated late
+  write; A to B to A restores A's strip with its tagged tab; removing another
+  Space drops only its tabs from the open strip.
+- `test/gone_space_remove_test.dart`: removing the last open Space does not
+  rewrite its strip, active-tab key or `default` scope key.
 - `tab_workspace_test.dart`: a reorder keeps a dragged tab's workspace.
-- Checked red: with the routing and lifecycle hunks reverted locally, 5 of the 7 new
-  tests fail (the "gone workspace" one and the late-write one also pass on the old
-  code: the first because old pruning dropped every unverifiable tab, the second
-  because that guard already existed; both are kept as documentation).
+- Checked red: with the routing and lifecycle hunks reverted locally, 5 of the 7
+  original new tests fail; the "gone workspace" one also passes on the old code
+  because old pruning dropped every unverifiable tab. The late-read test now fails
+  with `_dropIdleSessions` disabled, the late-write test with `stale` disabled, and
+  both removal tests failed before the narrower prune.
 
 ## What I left undone, and what I am unsure about
 
 - **A foreign tab still lives in the open session's saved strip** (tagged), not in
-  its owner's. Moving it would mean loading and merging the owner's strip, which
-  this step does not do; the tag is how it survives until then.
+  its owner's — review finding 3, low, deliberately left as-is. Switching to the
+  owner does not show it, and removing the strip's Space discards it. Moving it
+  would mean loading and merging the owner's strip; the tag is how it survives
+  until then.
 - **No promotion of a background session.** Switching to a Space that had a mounted
   session resets the open one instead of adopting it, so that session's in-memory
   page state (peek, fold, view, booked scopes) is discarded. Only its strip and
