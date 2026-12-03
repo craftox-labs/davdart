@@ -242,8 +242,15 @@ enum OpenMode { peek, main }
 enum TaskFilter { open, all, completed }
 
 class AppState extends ChangeNotifier {
-  AppState(NoteSource source, {this.prefs, this.catalog})
-    : session = WorkspaceSession(source) {
+  AppState(
+    NoteSource source, {
+    this.prefs,
+    this.catalog,
+    DateTime Function()? clock,
+    SyncTimerFactory? timer,
+  }) : session = WorkspaceSession(source),
+       _schedulerClock = clock ?? DateTime.now,
+       _schedulerTimer = timer ?? Timer.new {
     session.addListener(notifyListeners);
     session.beforeWrite = (src) => src.stamper = _stamper;
     // The open Space names the session: it saves the session's strip under
@@ -803,13 +810,17 @@ class AppState extends ChangeNotifier {
   /// The Spaces on this device; null when the app has just one fixed source.
   final SpaceCatalog? catalog;
 
-  /// Owns the foreground-only schedule. The clock and timer factory are the
-  /// production ones here; tests exercise [SyncScheduler] directly with fake
-  /// time instead of running the app.
+  /// Injected time sources for the schedule; production uses the defaults.
+  final DateTime Function() _schedulerClock;
+  final SyncTimerFactory _schedulerTimer;
+
+  /// Owns the foreground-only schedule. The clock and timer factory are
+  /// injectable so tests can drive the AppState wiring with fake time and no
+  /// real timers.
   late final SyncScheduler<NoteSource> syncScheduler =
       SyncScheduler<NoteSource>(
-        clock: DateTime.now,
-        timer: Timer.new,
+        clock: _schedulerClock,
+        timer: _schedulerTimer,
         sync: _syncPass,
         source: () => session.source,
         connected: (src) => src is SpaceNoteSource && src.connected,
