@@ -8,34 +8,77 @@ enum TabKind { note, view, task, event, project }
 /// the note that stores it, so renaming a view keeps its tab). The home tab is not a
 /// [DocTab]: it is the strip's fixed first entry.
 class DocTab {
-  const DocTab(this.kind, this.id);
-  const DocTab.note(String uid) : this(TabKind.note, uid);
-  const DocTab.view(String uid) : this(TabKind.view, uid);
-  const DocTab.task(String uid) : this(TabKind.task, uid);
-  const DocTab.event(String uid) : this(TabKind.event, uid);
-  const DocTab.project(String uid) : this(TabKind.project, uid);
+  const DocTab(this.kind, this.id, [this.workspaceId]);
+  const DocTab.note(String uid, [String? workspaceId])
+    : this(TabKind.note, uid, workspaceId);
+  const DocTab.view(String uid, [String? workspaceId])
+    : this(TabKind.view, uid, workspaceId);
+  const DocTab.task(String uid, [String? workspaceId])
+    : this(TabKind.task, uid, workspaceId);
+  const DocTab.event(String uid, [String? workspaceId])
+    : this(TabKind.event, uid, workspaceId);
+  const DocTab.project(String uid, [String? workspaceId])
+    : this(TabKind.project, uid, workspaceId);
 
   final TabKind kind;
   final String id;
 
-  String get code =>
-      '${switch (kind) {
-        TabKind.note => 'n',
-        TabKind.view => 'v',
-        TabKind.task => 't',
-        TabKind.event => 'e',
-        TabKind.project => 'p',
-      }}:$id';
+  /// The workspace (Space) whose session owns this tab's page; null for a tab
+  /// saved before tabs carried one, which loads as the open workspace's.
+  ///
+  /// Not part of [==]: an item's uid belongs to one collection, so the same
+  /// page is never two tabs and the strip's lookups need only kind and id.
+  final String? workspaceId;
+
+  /// The same page tagged with [workspaceId].
+  DocTab withWorkspace(String? workspaceId) => DocTab(kind, id, workspaceId);
+
+  /// The plain code: the kind and the id, as a tab was saved before tabs
+  /// carried a workspace.
+  String get code {
+    final k = switch (kind) {
+      TabKind.note => 'n',
+      TabKind.view => 'v',
+      TabKind.task => 't',
+      TabKind.event => 'e',
+      TabKind.project => 'p',
+    };
+    return '$k:$id';
+  }
+
+  /// The code with the workspace in front, when the tab names one: the
+  /// workspace sits between two '#', then the plain code follows. A uid may
+  /// hold either separator; they only mean something at the front of a code,
+  /// where a uid never sits.
+  String get taggedCode {
+    final w = workspaceId;
+    return w == null ? code : '#$w#$code';
+  }
+
+  /// The code as saved in the strip of workspace [ownWorkspace]: a tab of that
+  /// workspace keeps the plain code, so a strip saved before tabs carried
+  /// workspaces is saved back exactly as it was; a tab of another one keeps
+  /// its tag.
+  String codeSavedIn(String? ownWorkspace) =>
+      workspaceId == ownWorkspace ? code : taggedCode;
 
   static DocTab? parse(String s) {
-    if (s.length < 3 || s[1] != ':') return null;
-    final id = s.substring(2);
-    return switch (s[0]) {
-      'n' => DocTab.note(id),
-      'v' => DocTab.view(id),
-      't' => DocTab.task(id),
-      'e' => DocTab.event(id),
-      'p' => DocTab.project(id),
+    var rest = s;
+    String? workspaceId;
+    if (rest.startsWith('#')) {
+      final end = rest.indexOf('#', 1);
+      if (end < 0) return null;
+      workspaceId = rest.substring(1, end);
+      rest = rest.substring(end + 1);
+    }
+    if (rest.length < 3 || rest[1] != ':') return null;
+    final id = rest.substring(2);
+    return switch (rest[0]) {
+      'n' => DocTab.note(id, workspaceId),
+      'v' => DocTab.view(id, workspaceId),
+      't' => DocTab.task(id, workspaceId),
+      'e' => DocTab.event(id, workspaceId),
+      'p' => DocTab.project(id, workspaceId),
       _ => null,
     };
   }
@@ -82,6 +125,18 @@ class TabList {
     return j != i;
   }
 
+  /// Gives every tab saved before tabs carried a workspace [workspaceId], and
+  /// leaves the ones that name their own. Nothing happens without a workspace
+  /// (a fixed source with no catalog).
+  void adoptWorkspace(String? workspaceId) {
+    if (workspaceId == null) return;
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].workspaceId == null) {
+        tabs[i] = tabs[i].withWorkspace(workspaceId);
+      }
+    }
+  }
+
   /// Keeps only the tabs [keep] accepts. True if any were dropped.
   bool retain(bool Function(DocTab) keep) {
     final before = tabs.length;
@@ -89,7 +144,10 @@ class TabList {
     return tabs.length != before;
   }
 
-  String encode() => jsonEncode([for (final t in tabs) t.code]);
+  /// The stored form, for a strip saved under [ownWorkspace]'s key: its own
+  /// tabs are written with the plain code (see [DocTab.codeSavedIn]).
+  String encode({String? ownWorkspace}) =>
+      jsonEncode([for (final t in tabs) t.codeSavedIn(ownWorkspace)]);
 
   /// Replaces the tabs with the stored list (unreadable text gives none).
   void decode(String? s) {
