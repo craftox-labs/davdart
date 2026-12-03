@@ -11,6 +11,7 @@ f2accbf storage: a sqlite item store over one records table
 035ce00 test: the persistent suites run against sqlite too
 1015d21 storage: native builds keep their records in sqlite
 4b7def9 test: the native store lands one file in the app support directory
+1bb8ef0 test: a note saved through the sqlite store survives the app closing
 ```
 
 ## What landed
@@ -66,9 +67,11 @@ needed yet.
   (missing key, empty value, overwrite, remove, key order, bulk write and read
   order, 1,200-key read, `isDurable`), run for `MemoryItemStore` and for
   `SqliteItemStore.inMemory()` in `test/item_store_test.dart`.
-- `test/sqlite_item_store_test.dart` — file-backed reopen, the file being named
-  on first use only, bulk-write rollback, a refused single write, an unopenable
-  path failing the first call rather than the constructor.
+- `test/sqlite_item_store_test.dart` — file-backed reopen, a note saved through
+  `PersistentNoteStore` and read back by the next session's store over the same
+  file, the file being named on first use only, bulk-write rollback, a refused
+  single write, an unopenable path failing the first call rather than the
+  constructor.
 - `test/item_store_choice.dart` — the persistent suites' backend:
   `MemoryItemStore` by default, `SqliteItemStore.inMemory()` with
   `flutter test --dart-define=item_store=sqlite`. The 35 tests of
@@ -81,7 +84,8 @@ needed yet.
   the record back.
 - `flutter analyze`: only the 2 known `flutter/material.dart` deprecation infos.
 - `flutter build web` still succeeds and the web store is unchanged.
-- Full suite: 2,175 pass, plus one failure that is not from this work:
+- Full suite: 2,177 pass (1 skipped), plus one failure that is not from this
+  work:
   `calendar_view_test.dart` "a drag that starts on a bar is still a range drag"
   fails identically on `main` (1cf2ee3) in a detached worktree.
 
