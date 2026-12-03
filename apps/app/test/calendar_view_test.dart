@@ -1567,8 +1567,14 @@ void _shellGroups() {
     await t.pumpAndSettle();
     final bar = _barOf('visit');
     final cell = t.getSize(find.byKey(_dayCells.first.widget.key!)).width;
-    // Two cells to the right: far past the slop, so the press is a drag.
-    await t.dragFrom(t.getCenter(bar.first), Offset(cell * 2, 0));
+    // Two cells across: far past the slop, so the press is a drag. Leftwards
+    // when the bar sits in the last column, so the drag stays on the grid
+    // whatever weekday the test runs on.
+    final from = t.getCenter(bar.first);
+    final gridRight =
+        t.getRect(find.byKey(_dayCells.first.widget.key!)).left + cell * 7;
+    final dx = from.dx + cell * 2 < gridRight ? cell * 2 : -cell * 2;
+    await t.dragFrom(from, Offset(dx, 0));
     await t.pumpAndSettle();
     // The range, as an all-day event, is in the new-event dialog.
     expect(_k('new-event-title'), findsOneWidget);
