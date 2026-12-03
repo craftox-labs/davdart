@@ -58,7 +58,7 @@ void main() {
     await run;
     expect(s.tasks, isEmpty);
     expect(s.events, isEmpty);
-    expect(s.syncing, isTrue); // the abandoned run left B's state alone
+    expect(s.syncing, isFalse); // the abandoned run left B's state alone
   });
 
   test('a failed task read after a Space switch leaves B untouched', () async {

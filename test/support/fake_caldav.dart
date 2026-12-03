@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -13,6 +14,9 @@ class FakeCalDav {
   int version = 0;
   int _etagCounter = 0;
   bool rejectTokens = false;
+  bool rejectEverySyncToken = false;
+  bool failSyncWithoutToken = false;
+  final Set<String> emptyData = <String>{};
   final List<String> log = [];
 
   static final collection = Uri.parse('https://fake.test/dav/c');
@@ -40,7 +44,7 @@ class FakeCalDav {
 
   String _resp(String name) => '<d:response><d:href>/dav/c/$name</d:href>'
       '<d:propstat><d:prop><d:getetag>${etags[name]}</d:getetag>'
-      '<c:calendar-data>${_esc.convert(ics[name]!)}</c:calendar-data>'
+      '${emptyData.contains(name) ? '' : '<c:calendar-data>${_esc.convert(ics[name]!)}</c:calendar-data>'}'
       '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>'
       '</d:response>';
 
@@ -92,8 +96,12 @@ class FakeCalDav {
                 dotAll: true,
               ).firstMatch(body)?.group(1) ??
               '';
+          if (t.isEmpty && failSyncWithoutToken) {
+            throw const SocketException('sync transport failed');
+          }
           final m = RegExp(r'^v(\d+)$').firstMatch(t);
-          if (t.isNotEmpty && (rejectTokens || m == null)) {
+          if (rejectEverySyncToken ||
+              (t.isNotEmpty && (rejectTokens || m == null))) {
             return http.Response(
               '<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>',
               403,

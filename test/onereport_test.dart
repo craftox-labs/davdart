@@ -39,6 +39,28 @@ END:VEVENT
 END:VCALENDAR
 ''';
 
+/// The note is malformed but the task and event in the same resource parse.
+const badNoteIcs = '''
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//t//EN
+BEGIN:VJOURNAL
+SUMMARY:no uid
+END:VJOURNAL
+BEGIN:VTODO
+UID:mixed-task
+DTSTAMP:20261119T000000Z
+SUMMARY:Mixed task
+END:VTODO
+BEGIN:VEVENT
+UID:mixed-event
+DTSTAMP:20261119T000000Z
+DTSTART:20261201T100000Z
+SUMMARY:Mixed event
+END:VEVENT
+END:VCALENDAR
+''';
+
 void main() {
   late FakeCalDav server;
   final syncBodies = <String>[];
@@ -123,6 +145,53 @@ void main() {
       throwsA(isA<SyncTokenInvalid>()),
     );
     expect(syncBodies, hasLength(1));
+  });
+
+  test('a disabled component is neither parsed nor reported', () async {
+    server.external('bad-note.ics', badNoteIcs);
+
+    final result = await client().syncAll(
+      syncToken: 'v0',
+      notes: false,
+      tasks: true,
+      events: true,
+    );
+
+    expect(syncBodies, hasLength(1));
+    expect(resourceErrors, isEmpty);
+    expect(result.notes.changed, isEmpty);
+    expect(result.tasks.changed.single.uid, 'mixed-task');
+    expect(result.events.changed.single.uid, 'mixed-event');
+  });
+
+  test('a single-component request only fetches that component', () async {
+    server.external('t.ics', taskIcs('t', 'Task'));
+    server.emptyData.add('t.ics');
+
+    final result = await client().syncAll(
+      syncToken: 'v0',
+      notes: false,
+      tasks: true,
+      events: false,
+    );
+
+    expect(syncBodies, hasLength(1));
+    expect(server.log.where((l) => l.startsWith('GET')), ['GET t.ics']);
+    expect(result.tasks.changed.single.uid, 't');
+    expect(resourceErrors, isEmpty);
+  });
+
+  test('empty calendar-data falls back to GET for requested components',
+      () async {
+    server.external('t.ics', taskIcs('t', 'Task'));
+    server.emptyData.add('t.ics');
+
+    await client().syncAll(syncToken: 'v0');
+
+    expect(
+      server.log.where((l) => l.startsWith('GET')),
+      ['GET t.ics', 'GET t.ics', 'GET t.ics'],
+    );
   });
 
   test('legacy single-component clients still send one request each', () async {
