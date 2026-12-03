@@ -51,7 +51,7 @@ void main() {
     final run = s.sync();
     await Future<void>.delayed(Duration.zero);
     final b = _plain();
-    s.source = b;
+    s.session.resetForOpen(b);
     s.tasks = [];
     a.taskGate.complete();
     a.eventGate.complete();
