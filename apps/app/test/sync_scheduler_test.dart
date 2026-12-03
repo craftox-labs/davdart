@@ -9,12 +9,12 @@ class FakeSyncClock {
   FakeSyncClock(this._now);
 
   DateTime _now;
-  final List<_FakeSyncTimer> timers = [];
+  final List<FakeSyncTimer> timers = [];
 
   DateTime now() => _now;
 
   Timer timer(Duration delay, void Function() callback) {
-    final t = _FakeSyncTimer(_now.add(delay), delay, callback, this);
+    final t = FakeSyncTimer(_now.add(delay), delay, callback);
     timers.add(t);
     return t;
   }
@@ -22,31 +22,31 @@ class FakeSyncClock {
   void advance(Duration by) {
     _now = _now.add(by);
     while (true) {
-      final due = <_FakeSyncTimer>[
+      final due = <FakeSyncTimer>[
         for (final t in timers)
           if (!t.fired && !t.cancelled && !t.at.isAfter(_now)) t,
       ]..sort((a, b) => a.at.compareTo(b.at));
       if (due.isEmpty) return;
-      for (final t in due) t.fire();
+      for (final t in due) {
+        t.fire();
+      }
     }
   }
 
   /// A cancelled callback that nevertheless reaches the scheduler, as a
   /// timer that was already in flight when the Space changed can.
-  void fireCancelled(_FakeSyncTimer t) => t.fireAnyway();
+  void fireCancelled(FakeSyncTimer t) => t.fireAnyway();
 }
 
-class _FakeSyncTimer implements Timer {
-  _FakeSyncTimer(this.at, this._duration, this._callback, this._clock);
+class FakeSyncTimer implements Timer {
+  FakeSyncTimer(this.at, this._duration, this._callback);
 
   final DateTime at;
   final Duration _duration;
   final void Function() _callback;
-  final FakeSyncClock _clock;
   bool cancelled = false;
   bool fired = false;
 
-  @override
   Duration get duration => _duration;
 
   @override
@@ -238,5 +238,5 @@ void main() {
   });
 }
 
-_FakeSyncTimer _noopTimer(FakeSyncClock fake) =>
-    _FakeSyncTimer(fake.now(), Duration.zero, () {}, fake)..cancel();
+FakeSyncTimer _noopTimer(FakeSyncClock fake) =>
+    FakeSyncTimer(fake.now(), Duration.zero, () {})..cancel();

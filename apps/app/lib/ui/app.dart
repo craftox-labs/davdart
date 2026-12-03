@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -16,6 +17,8 @@ import '../data/storage_status.dart';
 import '../state/app_state.dart';
 import '../state/note_draft.dart';
 import '../theme/tokens.dart';
+import 'browser_visibility_stub.dart'
+    if (dart.library.js_interop) 'browser_visibility_web.dart';
 import 'board_view.dart';
 import 'bulk_bar.dart';
 import 'home_columns_toggle.dart';
@@ -217,6 +220,9 @@ class _ShellState extends State<Shell>
 
   FToasterEntry? _undoToast;
 
+  /// Stops the web page-visibility listener when the shell leaves.
+  late final void Function() _stopVisibility;
+
   /// The last peeked note, kept mounted while the pane slides shut.
   String? _heldPeek;
 
@@ -231,6 +237,14 @@ class _ShellState extends State<Shell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _stopVisibility = observePageVisibility((visible) {
+      if (visible) {
+        unawaited(widget.state.syncScheduler.resume());
+      } else {
+        widget.state.syncScheduler.pause();
+      }
+    });
+    unawaited(widget.state.syncScheduler.resume());
     widget.state.onNotSaved = (reason) {
       if (mounted) {
         showFToast(
@@ -273,6 +287,11 @@ class _ShellState extends State<Shell>
   void didChangeAppLifecycleState(AppLifecycleState s) {
     // An edit pending its typing pause is saved before the app may be
     // stopped: the narrow layout's drafts, and a task's inline text.
+    if (s == AppLifecycleState.resumed) {
+      unawaited(widget.state.syncScheduler.resume());
+    } else {
+      widget.state.syncScheduler.pause();
+    }
     if (s != AppLifecycleState.resumed) widget.state.flushAllEdits();
   }
 
@@ -311,6 +330,8 @@ class _ShellState extends State<Shell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stopVisibility();
+    widget.state.syncScheduler.dispose();
     widget.state.onNotSaved = null;
     widget.state.onBoardUndo = null;
     widget.state.openMenu = null;

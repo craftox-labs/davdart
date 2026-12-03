@@ -17,6 +17,7 @@ import 'nav_history.dart';
 import 'palette_recents.dart';
 import 'seen_store.dart';
 import 'note_draft.dart';
+import 'sync_scheduler.dart';
 import 'tab_state.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
@@ -802,6 +803,20 @@ class AppState extends ChangeNotifier {
   /// The Spaces on this device; null when the app has just one fixed source.
   final SpaceCatalog? catalog;
 
+  /// Owns the foreground-only schedule. The clock and timer factory are the
+  /// production ones here; tests exercise [SyncScheduler] directly with fake
+  /// time instead of running the app.
+  late final SyncScheduler<NoteSource> syncScheduler =
+      SyncScheduler<NoteSource>(
+        clock: DateTime.now,
+        timer: Timer.new,
+        sync: _syncPass,
+        source: () => session.source,
+        connected: (src) => src is SpaceNoteSource && src.connected,
+        stale: session.stale,
+        syncing: () => session.syncing,
+      );
+
   List<SpaceInfo> get spaces => catalog?.spaces ?? const [];
   String? get currentSpaceName => catalog?.currentInfo?.name;
   String? get currentSpaceId => catalog?.current;
@@ -836,6 +851,8 @@ class AppState extends ChangeNotifier {
     // A selection belongs to the Space it was made in (the undo is reset
     // with the session).
     bulk.clear();
+    // No timer from the Space just left may run during its replacement's load.
+    syncScheduler.pause();
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
     // Sessions mounted for Spaces left in the background hold no loaded state
@@ -850,6 +867,7 @@ class AppState extends ChangeNotifier {
     _resetTabs();
     _restoreScopePending = true;
     await load();
+    await syncScheduler.resume();
   }
 
   /// Creates a Space and opens it. With [onServer] (and an account) the
@@ -898,9 +916,11 @@ class AppState extends ChangeNotifier {
       } else if (src is SpaceNoteSource &&
           c.currentInfo?.onServer == true &&
           src.account == null) {
+        syncScheduler.pause();
         source = c.sourceFor(c.current!);
         notifyListeners();
         await load();
+        await syncScheduler.resume();
       }
     } catch (e) {
       syncMessage = 'Could not sign in: $e';
@@ -930,12 +950,14 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || c.account == null) return;
     c.signOut();
+    syncScheduler.pause();
     final cur = c.current;
     source = cur == null ? const EmptyNoteSource() : c.sourceFor(cur);
     syncMessage = null;
     syncing = false;
     session.syncAgain = false;
     await load();
+    await syncScheduler.resume();
   }
 
   /// Whether the open Space belongs to the account (its notes sync).
@@ -1241,6 +1263,7 @@ class AppState extends ChangeNotifier {
     for (final t in _autosaveTimers.values) {
       t.cancel();
     }
+    syncScheduler.dispose();
     nav.dispose();
     searchController.dispose();
     session.removeListener(notifyListeners);
@@ -2878,32 +2901,45 @@ class AppState extends ChangeNotifier {
     user,
     password,
     replaceLocal: replaceLocal,
-    thenSync: sync,
+    thenSync: () async {
+      await sync();
+      // The Space just became connectable: start its foreground schedule.
+      syncScheduler.sourceChanged();
+    },
   );
 
-  Future<void> disconnect() => session.disconnect();
+  Future<void> disconnect() async {
+    await session.disconnect();
+    syncScheduler.sourceChanged();
+  }
 
   /// Syncs with the server (if connected), then reloads.
-  Future<void> sync() async {
-    final again = await session.syncPass(
-      supportsNotes: () => supportsNotes,
-      supportsTasks: () => supportsTasks,
-      supportsEvents: () => supportsEvents,
-      onNotes: (loaded) {
-        _setNotes(loaded);
-        _rebaseDrafts();
-      },
-      onTasks: (loaded) {
-        _setTasks(loaded);
-        _rebaseTaskDrafts();
-      },
-      onEvents: (loaded) {
-        _setEvents(loaded);
-        _rebaseEventDrafts();
-      },
-      clock: _clock,
-    );
-    if (again) await sync();
+  Future<bool> sync() => syncScheduler.run();
+
+  /// One complete pass, including the `syncAgain` retry. The scheduler reads
+  /// the outcome from the session so the existing messages stay untouched.
+  Future<bool> _syncPass() async {
+    while (true) {
+      final again = await session.syncPass(
+        supportsNotes: () => supportsNotes,
+        supportsTasks: () => supportsTasks,
+        supportsEvents: () => supportsEvents,
+        onNotes: (loaded) {
+          _setNotes(loaded);
+          _rebaseDrafts();
+        },
+        onTasks: (loaded) {
+          _setTasks(loaded);
+          _rebaseTaskDrafts();
+        },
+        onEvents: (loaded) {
+          _setEvents(loaded);
+          _rebaseEventDrafts();
+        },
+        clock: _clock,
+      );
+      if (!again) return session.lastPassOk;
+    }
   }
 
   Future<void> _save(Note n) => _edit((src) => src.save(n));
