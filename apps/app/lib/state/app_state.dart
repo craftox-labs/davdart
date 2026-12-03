@@ -862,8 +862,6 @@ class AppState extends ChangeNotifier {
     // A selection belongs to the Space it was made in (the undo is reset
     // with the session).
     bulk.clear();
-    // No timer from the Space just left may run during its replacement's load.
-    syncScheduler.pause();
     // A new Space starts with its done columns capped again.
     nav.boardOpen.remove('done#all');
     // Sessions mounted for Spaces left in the background hold no loaded state
@@ -878,7 +876,9 @@ class AppState extends ChangeNotifier {
     _resetTabs();
     _restoreScopePending = true;
     await load();
-    await syncScheduler.resume();
+    // Re-arm for the new source without pretending the app came back to the
+    // foreground, and without awaiting a pass the load may have started.
+    syncScheduler.sourceChanged();
   }
 
   /// Creates a Space and opens it. With [onServer] (and an account) the
@@ -927,11 +927,10 @@ class AppState extends ChangeNotifier {
       } else if (src is SpaceNoteSource &&
           c.currentInfo?.onServer == true &&
           src.account == null) {
-        syncScheduler.pause();
         source = c.sourceFor(c.current!);
         notifyListeners();
         await load();
-        await syncScheduler.resume();
+        syncScheduler.sourceChanged();
       }
     } catch (e) {
       syncMessage = 'Could not sign in: $e';
@@ -961,14 +960,13 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || c.account == null) return;
     c.signOut();
-    syncScheduler.pause();
     final cur = c.current;
     source = cur == null ? const EmptyNoteSource() : c.sourceFor(cur);
     syncMessage = null;
     syncing = false;
     session.syncAgain = false;
     await load();
-    await syncScheduler.resume();
+    syncScheduler.sourceChanged();
   }
 
   /// Whether the open Space belongs to the account (its notes sync).
