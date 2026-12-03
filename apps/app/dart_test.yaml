@@ -1,0 +1,6 @@
+# The perf benchmark is opt-in: the normal run skips anything tagged `perf`.
+# Run it with:
+#   flutter test --run-skipped test/perf
+tags:
+  perf:
+    skip: "opt-in benchmark: flutter test --run-skipped test/perf"
