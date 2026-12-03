@@ -559,93 +559,99 @@ class WorkspaceSession extends ChangeNotifier {
     syncMessage = 'Syncing…';
     notifyListeners();
     var message = syncMessage;
-    // Notes, tasks and events sync in the same pass, each isolated from the
-    // others: a failing task or event sync leaves the notes (and their
-    // message) alone and the other way round. The source may have used one
-    // REPORT for all three; the outcomes stay per component either way.
-    final synced = await s.syncAll(
-      notes: supportsNotes(),
-      tasks: supportsTasks(),
-      events: supportsEvents(),
-    );
     try {
-      final noteSync = synced.notes;
-      if (noteSync?.error != null) throw noteSync!.error!;
-      final r = supportsNotes() ? noteSync?.report : null;
-      if (stale(s)) return false;
-      message = !supportsNotes()
-          ? 'Synced ${clock()}'
-          : r == null
-          ? null
-          : r.errors.isNotEmpty
-          ? 'Sync problem: ${r.errors.first}'
-          : r.conflicts.isNotEmpty
-          ? 'Synced; ${r.conflicts.length} overlapping edit(s) resolved, older text kept in history'
-          : 'Synced ${clock()}';
-      final loaded = supportsNotes() ? await s.load() : <Note>[];
-      if (stale(s)) return false;
-      onNotes(loaded);
-    } catch (e) {
-      if (stale(s)) return false;
-      message = 'Sync failed: $e';
-    }
-    String? taskProblem;
-    try {
-      final taskSync = synced.tasks;
-      if (taskSync?.error != null) throw taskSync!.error!;
-      final tr = supportsTasks() ? taskSync?.report : null;
-      if (stale(s)) return false;
-      if (tr != null && tr.errors.isNotEmpty) {
-        taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
+      // Notes, tasks and events sync in the same pass, each isolated from the
+      // others: a failing task or event sync leaves the notes (and their
+      // message) alone and the other way round. The source may have used one
+      // REPORT for all three; the outcomes stay per component either way.
+      final synced = await s.syncAll(
+        notes: supportsNotes(),
+        tasks: supportsTasks(),
+        events: supportsEvents(),
+      );
+      try {
+        final noteSync = synced.notes;
+        if (noteSync?.error != null) throw noteSync!.error!;
+        final r = supportsNotes() ? noteSync?.report : null;
+        if (stale(s)) return false;
+        message = !supportsNotes()
+            ? 'Synced ${clock()}'
+            : r == null
+            ? null
+            : r.errors.isNotEmpty
+            ? 'Sync problem: ${r.errors.first}'
+            : r.conflicts.isNotEmpty
+            ? 'Synced; ${r.conflicts.length} overlapping edit(s) resolved, older text kept in history'
+            : 'Synced ${clock()}';
+        final loaded = supportsNotes() ? await s.load() : <Note>[];
+        if (stale(s)) return false;
+        onNotes(loaded);
+      } catch (e) {
+        if (stale(s)) return false;
+        message = 'Sync failed: $e';
       }
-    } catch (e) {
-      if (stale(s)) return false;
-      taskProblem = 'Tasks: sync failed: $e';
-    }
-    try {
-      final loaded = supportsTasks() ? await s.loadTasks() : <Task>[];
-      if (stale(s)) return false;
-      onTasks(loaded);
-    } catch (e) {
-      if (stale(s)) return false;
-      taskProblem ??= 'Tasks could not be read: $e';
-    }
-    if (stale(s)) return false;
-    String? eventProblem;
-    try {
-      final eventSync = synced.events;
-      if (eventSync?.error != null) throw eventSync!.error!;
-      final er = supportsEvents() ? eventSync?.report : null;
-      if (stale(s)) return false;
-      if (er != null && er.errors.isNotEmpty) {
-        eventProblem = 'Events: sync problem: ${er.errors.first}';
+      String? taskProblem;
+      try {
+        final taskSync = synced.tasks;
+        if (taskSync?.error != null) throw taskSync!.error!;
+        final tr = supportsTasks() ? taskSync?.report : null;
+        if (stale(s)) return false;
+        if (tr != null && tr.errors.isNotEmpty) {
+          taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
+        }
+      } catch (e) {
+        if (stale(s)) return false;
+        taskProblem = 'Tasks: sync failed: $e';
       }
-    } catch (e) {
+      try {
+        final loaded = supportsTasks() ? await s.loadTasks() : <Task>[];
+        if (stale(s)) return false;
+        onTasks(loaded);
+      } catch (e) {
+        if (stale(s)) return false;
+        taskProblem ??= 'Tasks could not be read: $e';
+      }
       if (stale(s)) return false;
-      eventProblem = 'Events: sync failed: $e';
-    }
-    try {
-      final loaded = supportsEvents() ? await s.loadEvents() : <Event>[];
+      String? eventProblem;
+      try {
+        final eventSync = synced.events;
+        if (eventSync?.error != null) throw eventSync!.error!;
+        final er = supportsEvents() ? eventSync?.report : null;
+        if (stale(s)) return false;
+        if (er != null && er.errors.isNotEmpty) {
+          eventProblem = 'Events: sync problem: ${er.errors.first}';
+        }
+      } catch (e) {
+        if (stale(s)) return false;
+        eventProblem = 'Events: sync failed: $e';
+      }
+      try {
+        final loaded = supportsEvents() ? await s.loadEvents() : <Event>[];
+        if (stale(s)) return false;
+        onEvents(loaded);
+      } catch (e) {
+        if (stale(s)) return false;
+        eventProblem ??= 'Events could not be read: $e';
+      }
       if (stale(s)) return false;
-      onEvents(loaded);
-    } catch (e) {
-      if (stale(s)) return false;
-      eventProblem ??= 'Events could not be read: $e';
+      taskError = taskProblem;
+      eventError = eventProblem;
+      for (final p in [?taskProblem, ?eventProblem]) {
+        message = message == null ? p : '$message. $p';
+      }
+      syncMessage = message;
+      syncing = false;
+      notifyListeners();
+      if (syncAgain) {
+        syncAgain = false;
+        return true;
+      }
+      return false;
+    } finally {
+      // Fetch, apply, load and stale returns all leave the pass here; no
+      // failure can strand the Space on "Syncing…" and skip later passes.
+      syncing = false;
     }
-    if (stale(s)) return false;
-    taskError = taskProblem;
-    eventError = eventProblem;
-    for (final p in [?taskProblem, ?eventProblem]) {
-      message = message == null ? p : '$message. $p';
-    }
-    syncMessage = message;
-    syncing = false;
-    notifyListeners();
-    if (syncAgain) {
-      syncAgain = false;
-      return true;
-    }
-    return false;
   }
 
   // ---- Saving: write, reload, apply ---------------------------------------

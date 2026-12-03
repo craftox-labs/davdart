@@ -485,10 +485,24 @@ class SpaceNoteSource implements EditableNoteSource {
     late SyncBundle bundle;
     String? usedToken = token;
     try {
-      bundle = await client.syncAll(syncToken: token);
-    } on SyncTokenInvalid {
-      usedToken = null;
-      bundle = await client.syncAll();
+      // The retry sits inside the catch boundary on purpose: a second
+      // rejection or a transport error on it is the same per-component
+      // failure as a failure on the first request.
+      try {
+        bundle = await client.syncAll(
+          syncToken: token,
+          notes: notes,
+          tasks: tasks,
+          events: events,
+        );
+      } on SyncTokenInvalid {
+        usedToken = null;
+        bundle = await client.syncAll(
+          notes: notes,
+          tasks: tasks,
+          events: events,
+        );
+      }
     } catch (e) {
       final failed = ComponentSyncOutcome(error: e);
       return SpaceSyncOutcome(
@@ -528,15 +542,23 @@ class SpaceNoteSource implements EditableNoteSource {
     required bool tasks,
     required bool events,
   }) async {
-    final tokens = <String?>[];
-    if (notes) tokens.add(await space.store.getSyncToken());
-    if (tasks) tokens.add(await taskStore.getSyncToken());
-    if (events) tokens.add(await eventStore.getSyncToken());
-    final shared = tokens.map((t) => t == null || t.isEmpty ? null : t).toSet();
-    // A null token means full listing. Let each store do its own deletion
-    // detection instead of assuming the three local bases agree.
-    if (shared.length != 1 || shared.single == null) return null;
-    return shared.single;
+    try {
+      final tokens = <String?>[];
+      if (notes) tokens.add(await space.store.getSyncToken());
+      if (tasks) tokens.add(await taskStore.getSyncToken());
+      if (events) tokens.add(await eventStore.getSyncToken());
+      final shared = tokens
+          .map((t) => t == null || t.isEmpty ? null : t)
+          .toSet();
+      // A null token means full listing. Let each store do its own deletion
+      // detection instead of assuming the three local bases agree.
+      if (shared.length != 1 || shared.single == null) return null;
+      return shared.single;
+    } catch (_) {
+      // A store that cannot read its token must not abort a whole pass; the
+      // separate path still isolates each component's read failure.
+      return null;
+    }
   }
 
   Future<ComponentSyncOutcome> _applied(
