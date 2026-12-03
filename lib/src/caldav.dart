@@ -520,64 +520,111 @@ class CalDavClient {
     return EventSyncResult(r.$1, r.$2, r.$3, r.$4);
   }
 
-  /// One sync-collection REPORT for the collection, dispatched by component.
-  /// The server already returns every component type in one response; this
-  /// keeps the same per-type parsing and error bookkeeping as [sync],
-  /// [syncTasks] and [syncEvents] without sending three requests.
+  /// One sync-collection REPORT for the requested components, dispatched by
+  /// component. The server already returns every component type in one
+  /// response; this keeps the same per-type parsing and error bookkeeping as
+  /// [sync], [syncTasks] and [syncEvents] without sending three requests.
   ///
-  /// [syncToken] is shared by the three callers. When they hold different
-  /// tokens the caller must use the single-component methods instead.
-  Future<SyncBundle> syncAll({String? syncToken}) async {
+  /// Only requested types are parsed: a disabled type reports no resource
+  /// error and issues no `get(href)` fallback, so it cannot fail the pass.
+  /// A single requested type uses its legacy method as before.
+  ///
+  /// [syncToken] is shared by the callers. When they hold different tokens
+  /// the caller must use the single-component methods instead.
+  Future<SyncBundle> syncAll({
+    String? syncToken,
+    bool notes = true,
+    bool tasks = true,
+    bool events = true,
+  }) async {
+    final requested = [notes, tasks, events].where((v) => v).length;
+    if (requested == 0) {
+      return _bundle(syncToken: syncToken);
+    }
+    if (requested == 1) {
+      if (notes) {
+        final r = await sync(syncToken: syncToken);
+        return _bundle(notesResult: r, syncToken: r.syncToken);
+      }
+      if (tasks) {
+        final r = await syncTasks(syncToken: syncToken);
+        return _bundle(tasksResult: r, syncToken: r.syncToken);
+      }
+      final r = await syncEvents(syncToken: syncToken);
+      return _bundle(eventsResult: r, syncToken: r.syncToken);
+    }
     final fetch = await _fetchSync(syncToken);
-    final notes = await _select<Note>(
-      fetch,
-      parse: parseNote,
-      missing: 'no VJOURNAL found',
-      get: getNote,
-      setMeta: (n, href, etag) => n
-        ..href = href
-        ..etag = etag,
-    );
-    final tasks = await _select<Task>(
-      fetch,
-      parse: parseTask,
-      missing: 'no VTODO found',
-      get: getTask,
-      setMeta: (t, href, etag) => t
-        ..href = href
-        ..etag = etag,
-    );
-    final events = await _select<Event>(
-      fetch,
-      parse: parseEvent,
-      missing: 'no VEVENT found',
-      get: getEvent,
-      setMeta: (e, href, etag) => e
-        ..href = href
-        ..etag = etag,
-    );
+    final noteResult = notes
+        ? await _select<Note>(
+            fetch,
+            parse: parseNote,
+            missing: 'no VJOURNAL found',
+            get: getNote,
+            setMeta: (n, href, etag) => n
+              ..href = href
+              ..etag = etag,
+          )
+        : null;
+    final taskResult = tasks
+        ? await _select<Task>(
+            fetch,
+            parse: parseTask,
+            missing: 'no VTODO found',
+            get: getTask,
+            setMeta: (t, href, etag) => t
+              ..href = href
+              ..etag = etag,
+          )
+        : null;
+    final eventResult = events
+        ? await _select<Event>(
+            fetch,
+            parse: parseEvent,
+            missing: 'no VEVENT found',
+            get: getEvent,
+            setMeta: (e, href, etag) => e
+              ..href = href
+              ..etag = etag,
+          )
+        : null;
     return SyncBundle(
       notes: SyncResult(
-        notes.changed,
-        fetch.deletedHrefs,
+        noteResult?.changed ?? const <Note>[],
+        noteResult == null ? const <String>[] : fetch.deletedHrefs,
         fetch.syncToken,
-        notes.unparsable,
+        noteResult?.unparsable ?? const <String>[],
       ),
       tasks: TaskSyncResult(
-        tasks.changed,
-        fetch.deletedHrefs,
+        taskResult?.changed ?? const <Task>[],
+        taskResult == null ? const <String>[] : fetch.deletedHrefs,
         fetch.syncToken,
-        tasks.unparsable,
+        taskResult?.unparsable ?? const <String>[],
       ),
       events: EventSyncResult(
-        events.changed,
-        fetch.deletedHrefs,
+        eventResult?.changed ?? const <Event>[],
+        eventResult == null ? const <String>[] : fetch.deletedHrefs,
         fetch.syncToken,
-        events.unparsable,
+        eventResult?.unparsable ?? const <String>[],
       ),
       syncToken: fetch.syncToken,
     );
   }
+
+  SyncBundle _bundle({
+    SyncResult? notesResult,
+    TaskSyncResult? tasksResult,
+    EventSyncResult? eventsResult,
+    String? syncToken,
+  }) =>
+      SyncBundle(
+        notes: notesResult ??
+            SyncResult(const <Note>[], const <String>[], syncToken),
+        tasks: tasksResult ??
+            TaskSyncResult(const <Task>[], const <String>[], syncToken),
+        events: eventsResult ??
+            EventSyncResult(const <Event>[], const <String>[], syncToken),
+        syncToken: syncToken,
+      );
 
   Future<(List<T>, List<String>, String?, List<String>)> _syncGeneric<T>(
     String? syncToken, {
