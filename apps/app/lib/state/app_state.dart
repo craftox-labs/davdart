@@ -1048,7 +1048,14 @@ class AppState extends ChangeNotifier {
     // dead: drop it with the Space, and drop any of its tabs from the open
     // strip (their workspace is gone).
     _sessions.remove(id);
-    if (_tabsLoaded) _pruneTabs();
+    // A removal makes only the tabs of that workspace stale. A full prune
+    // would also judge the open Space's tabs against stores that may never
+    // have loaded, and save away its strip. With no neighbour the open Space
+    // is reset below, so nothing at all should be written under its dead key
+    // or under 'default'.
+    if (_tabsLoaded && !(isCurrent && next == null)) {
+      _pruneTabs(keep: (t) => !_tabWorkspaceGone(t));
+    }
     if (isCurrent && next == null) {
       navHistory.clear();
       await _openCurrent();
@@ -5301,9 +5308,13 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  void _pruneTabs() {
+  /// Prunes the strip with [keep], or with the full existence check when no
+  /// narrower predicate is given (a restore). A caller removing a Space may
+  /// only drop tabs whose workspace is gone, so an open Space whose items are
+  /// not loaded keeps its tabs.
+  void _pruneTabs({bool Function(DocTab)? keep}) {
     final wasActive = session.activePage;
-    if (_tabs.retain(_tabExists)) _saveTabs();
+    if (_tabs.retain(keep ?? _tabExists)) _saveTabs();
     if (wasActive != null && !_tabs.contains(wasActive)) {
       session.activePage = null;
       _pageScopeOf(wasActive).remove(wasActive);
