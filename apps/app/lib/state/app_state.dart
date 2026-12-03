@@ -490,11 +490,13 @@ class AppState extends ChangeNotifier {
       _taskById(uid) == null &&
       _eventById(uid) != null;
 
-  DocTab _tabOf(String uid) => _isTask(uid)
-      ? DocTab.task(uid)
-      : _isEvent(uid)
-      ? DocTab.event(uid)
-      : DocTab.note(uid);
+  DocTab _tabOf(String uid) => _owned(
+    _isTask(uid)
+        ? DocTab.task(uid)
+        : _isEvent(uid)
+        ? DocTab.event(uid)
+        : DocTab.note(uid),
+  );
 
   void _openTab(String uid) => _isTask(uid)
       ? openTaskTab(uid)
@@ -741,6 +743,36 @@ class AppState extends ChangeNotifier {
   /// The open Space's state. Public members below forward to it.
   final WorkspaceSession session;
 
+  /// Sessions mounted for Spaces other than the open one, by Space id: a tab
+  /// that names another workspace reads its page state there. Mounted on first
+  /// use and not loaded (the session lifecycle is a later step); the open
+  /// Space is always [session], so it is never in this map.
+  final Map<String, WorkspaceSession> _sessions = {};
+
+  /// The session that owns tab [t]: the one whose page state the tab reads.
+  /// Home (null), and a tab saved before tabs carried a workspace, are the
+  /// open Space's.
+  WorkspaceSession sessionFor(DocTab? t) => sessionForWorkspace(t?.workspaceId);
+
+  /// The session of workspace [workspaceId]: the open Space's when it is null,
+  /// when there is no catalog (one fixed source), or when no such Space is on
+  /// this device.
+  WorkspaceSession sessionForWorkspace(String? workspaceId) {
+    final c = catalog;
+    final id = workspaceId;
+    if (c == null || id == null || id == c.current) return session;
+    if (!c.spaces.any((s) => s.id == id)) return session;
+    return _sessions.putIfAbsent(id, () {
+      final s = WorkspaceSession(c.sourceFor(id));
+      s.beforeWrite = (src) => src.stamper = _stamper;
+      return s;
+    });
+  }
+
+  /// The session whose page state the main area reads: the one that owns the
+  /// focused tab, or the open Space's on Home.
+  WorkspaceSession get pageSession => sessionFor(activeTab);
+
   NoteSource get source => session.source;
   set source(NoteSource v) => session.source = v;
 
@@ -786,7 +818,10 @@ class AppState extends ChangeNotifier {
     session.resetForOpen(
       id == null ? const EmptyNoteSource() : c.sourceFor(id),
     );
-    peekUid = null;
+    // The open Space is [session] itself; a session mounted for it while it
+    // was in the background would only shadow the reset one.
+    if (id != null) _sessions.remove(id);
+    session.peekUid = null;
     searchController.text = '';
     _resetTabs();
     _restoreScopePending = true;
@@ -1271,10 +1306,10 @@ class AppState extends ChangeNotifier {
         ? v.folderUid
         : null;
     if (v.uid.isNotEmpty) {
-      final t = DocTab.view(v.uid);
+      final t = _owned(DocTab.view(v.uid));
       _pushHistory(t);
       _tabs.add(t);
-      _activeViewTab = t;
+      session.activePage = t;
       _saveTabs();
     }
     notifyListeners();
@@ -2082,8 +2117,8 @@ class AppState extends ChangeNotifier {
       final project = ix.isProject(uid) ? uid : ix.projectOf(uid)?.uid;
       if (project != null) _rememberProject(project);
     }
-    final a = _activeViewTab;
-    if (a != null && a.kind == TabKind.note) _activeViewTab = null;
+    final a = session.activePage;
+    if (a != null && a.kind == TabKind.note) session.activePage = null;
     notifyListeners();
   }
 
@@ -2316,8 +2351,9 @@ class AppState extends ChangeNotifier {
   /// the scope the user already has. Home is personal: it brings back its own
   /// loose folder scope, never a project scope (a project page owns that).
   void _scopeToPage(DocTab? page) {
-    if (!_pageScope.containsKey(page)) return;
-    final want = _pageScope[page];
+    final booked = _pageScopeOf(page);
+    if (!booked.containsKey(page)) return;
+    final want = booked[page];
     // A scope whose folder or project is gone falls back to the page's own:
     // the project of a project page, else none.
     if (want != null && tree.find(want) == null) {
@@ -2631,10 +2667,13 @@ class AppState extends ChangeNotifier {
 
   /// The note shown in the side peek panel: a single slot, never a tab.
   /// Board and List clicks replace it; [promote] moves it to the main area.
-  String? peekUid;
+  /// It is the state of the session that owns the focused tab.
+  String? get peekUid => pageSession.peekUid;
+  set peekUid(String? uid) => pageSession.peekUid = uid;
 
   /// The peek is folded away but keeps its note; expanding shows it again.
-  bool peekCollapsed = false;
+  bool get peekCollapsed => pageSession.peekCollapsed;
+  set peekCollapsed(bool v) => pageSession.peekCollapsed = v;
 
   void setPeekCollapsed(bool v) {
     if (peekCollapsed == v) return;
@@ -2655,7 +2694,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  ViewMode view = ViewMode.board;
+  /// Board or list for the focused scope, read from the session that owns the
+  /// focused tab.
+  ViewMode get view => pageSession.view;
+  set view(ViewMode v) => pageSession.view = v;
   String get query => session.query;
   set query(String v) => session.query = v;
   String? get tag => session.tag;
@@ -2718,8 +2760,8 @@ class AppState extends ChangeNotifier {
       if (saved != null) applyView(saved);
       // Home's own scope for this session: the loose folder scope coming
       // back with it, never a restored project page's project.
-      _pageScope[null] = activeTab == null ? scopeUid : null;
-      if (at != null) _pageScope[at] = scopeUid;
+      _pageScopeOf(null)[null] = activeTab == null ? scopeUid : null;
+      if (at != null) _pageScopeOf(at)[at] = scopeUid;
     }
   }
 
@@ -5066,15 +5108,20 @@ class AppState extends ChangeNotifier {
   // Open tabs are saved per Space (by uid).
 
   final TabList _tabs = TabList();
-  DocTab? _activeViewTab; // the main pane's tab; null is home
   bool _tabsLoaded = false;
 
   /// The open document tabs in strip order (the home tab is not in it).
   List<DocTab> get tabs => List.unmodifiable(_tabs.tabs);
 
-  /// The main pane's tab; null means the home tab.
+  /// [t] as a tab of the open Space: a page opened here belongs to it. With no
+  /// catalog (one fixed source) there is no workspace id to carry, so it stays
+  /// untagged and every lookup falls back to the open session.
+  DocTab _owned(DocTab t) => t.withWorkspace(currentSpaceId);
+
+  /// The main pane's tab; null means the home tab. It is the focused page of
+  /// the open Space's session.
   DocTab? get activeTab {
-    final v = _activeViewTab;
+    final v = session.activePage;
     return v != null && _tabs.contains(v) ? v : null;
   }
 
@@ -5150,27 +5197,31 @@ class AppState extends ChangeNotifier {
   String get _tabsKey => 'davdart.tabs.v1.$_spaceKey';
   String get _activeTabKey => 'davdart.activetab.v1.$_spaceKey';
 
+  /// Saves the strip under the open Space's keys. A tab of the open Space is
+  /// written with its plain code (a strip saved before tabs carried workspaces
+  /// keeps exactly its old contents); a tab of another workspace keeps its tag.
   void _saveTabs() {
     if (!_tabsLoaded) return;
+    final own = currentSpaceId;
     if (_tabs.tabs.isEmpty) {
       prefs?.remove(_tabsKey);
     } else {
-      prefs?.write(_tabsKey, _tabs.encode());
+      prefs?.write(_tabsKey, _tabs.encode(ownWorkspace: own));
     }
     final a = activeTab;
     if (a == null) {
       prefs?.remove(_activeTabKey);
     } else {
-      prefs?.write(_activeTabKey, a.code);
+      prefs?.write(_activeTabKey, a.codeSavedIn(own));
     }
   }
 
   void _resetTabs() {
     _tabsLoaded = false;
     _tabs.tabs.clear();
-    _activeViewTab = null;
-    peekCollapsed = false;
-    _pageScope.clear();
+    session.activePage = null;
+    session.peekCollapsed = false;
+    session.pageScope.clear();
   }
 
   /// A tab stays while its kind's list cannot vouch for it: a task or event
@@ -5198,26 +5249,29 @@ class AppState extends ChangeNotifier {
   };
 
   void _pruneTabs() {
-    final wasActive = _activeViewTab;
+    final wasActive = session.activePage;
     if (_tabs.retain(_tabExists)) _saveTabs();
     if (wasActive != null && !_tabs.contains(wasActive)) {
-      _activeViewTab = null;
-      _pageScope.remove(wasActive);
+      session.activePage = null;
+      _pageScopeOf(wasActive).remove(wasActive);
       // The project page went away: its scope goes with it, and Home starts
       // from what is left.
-      if (_pageScope.containsKey(null)) {
+      if (_pageScopeOf(null).containsKey(null)) {
         _scopeToPage(null);
       } else {
         _syncScopeToTab();
       }
-      _pageScope[null] = scopeUid;
+      _pageScopeOf(null)[null] = scopeUid;
     }
   }
 
   /// Brings back the tabs saved for this Space, dropping any whose note or
-  /// view is gone. The saved active tab takes focus again (Home if none).
+  /// view is gone. The saved active tab takes focus again (Home if none). A
+  /// tab saved before tabs carried a workspace loads as the open Space's.
   void _restoreTabs() {
+    final ws = currentSpaceId;
     _tabs.decode(prefs?.read(_tabsKey));
+    _tabs.adoptWorkspace(ws);
     _tabsLoaded = true;
     _restoringTabs = true;
     try {
@@ -5226,14 +5280,18 @@ class AppState extends ChangeNotifier {
       _restoringTabs = false;
     }
     final active = DocTab.parse(prefs?.read(_activeTabKey) ?? '');
-    if (active != null && _tabs.contains(active)) _activeViewTab = active;
+    if (active != null && _tabs.contains(active)) {
+      session.activePage = active.workspaceId == null
+          ? active.withWorkspace(ws)
+          : active;
+    }
     _saveTabs();
   }
 
   /// Opens (or focuses) the main tab of task [uid].
   void openTaskTab(String uid) {
     if (_taskById(uid) == null) return;
-    final t = DocTab.task(uid);
+    final t = _owned(DocTab.task(uid));
     _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
@@ -5243,7 +5301,7 @@ class AppState extends ChangeNotifier {
   /// tab (never the peek).
   void openProjectTab(String uid) {
     if (!projectIndex.isProject(uid)) return;
-    final t = DocTab.project(uid);
+    final t = _owned(DocTab.project(uid));
     _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
@@ -5252,7 +5310,7 @@ class AppState extends ChangeNotifier {
   /// Opens (or focuses) the main tab of event [uid].
   void openEventTab(String uid) {
     if (_eventById(uid) == null) return;
-    final t = DocTab.event(uid);
+    final t = _owned(DocTab.event(uid));
     _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
@@ -5277,7 +5335,7 @@ class AppState extends ChangeNotifier {
   /// closes (one place per note). The "+" button's new note opens this way.
   void openNoteTab(String uid) {
     if (tree.find(uid) == null) return;
-    final t = DocTab.note(uid);
+    final t = _owned(DocTab.note(uid));
     _pushHistory(t);
     if (_tabs.add(t)) _saveTabs();
     _show(t);
@@ -5328,11 +5386,13 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// The scope each page last showed: Home under the null key, a tab under
-  /// itself. Leaving a page books its scope, showing it restores it, so a
-  /// loose folder scope set on Home survives a trip through a note tab and
-  /// closing an unrelated tab changes nothing.
-  final Map<DocTab?, String?> _pageScope = {};
+  /// The scope each page last showed (see [WorkspaceSession.pageScope]):
+  /// leaving a page books its scope, showing it restores it, so a loose
+  /// folder scope set on Home survives a trip through a note tab and closing
+  /// an unrelated tab changes nothing. A page books into the session of the
+  /// workspace that owns it; Home (null) is the open Space's.
+  Map<DocTab?, String?> _pageScopeOf(DocTab? page) =>
+      sessionFor(page).pageScope;
 
   /// Shows [t] (null: home) in the main pane, leaving the active page's scope
   /// behind for its next visit.
@@ -5340,7 +5400,7 @@ class AppState extends ChangeNotifier {
 
   void _showFrom(DocTab? from, DocTab? t) {
     if (from != t) {
-      _pageScope[from] = scopeUid;
+      _pageScopeOf(from)[from] = scopeUid;
       bulk.clear();
     }
     _showPage(t);
@@ -5362,7 +5422,7 @@ class AppState extends ChangeNotifier {
       );
     }
     if (t == null) {
-      _activeViewTab = null;
+      session.activePage = null;
       // Home keeps the scope Home showed before (a project page owns its
       // project, so this is the loose folder scope or none).
       _scopeToPage(null);
@@ -5370,28 +5430,28 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     } else if (t.kind == TabKind.note) {
       if (tree.find(t.id) == null) return;
-      _activeViewTab = t;
+      session.activePage = t;
       _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.task) {
       if (_taskById(t.id) == null) return;
-      _activeViewTab = t;
+      session.activePage = t;
       _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.event) {
       if (_eventById(t.id) == null) return;
-      _activeViewTab = t;
+      session.activePage = t;
       _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.project) {
       if (!projectIndex.isProject(t.id)) return;
-      _activeViewTab = t;
+      session.activePage = t;
       _scopeTo(t.id);
       _rememberProject(t.id);
       if (peekUid == t.id) _setPeek(null);
@@ -5420,7 +5480,7 @@ class AppState extends ChangeNotifier {
       final wasActive = activeTab == t;
       navHistory.remove(t);
       final next = _tabs.remove(t);
-      if (_activeViewTab == t) _activeViewTab = null;
+      if (session.activePage == t) session.activePage = null;
       if (t.kind == TabKind.note && peekUid != t.id) _drafts.remove(t.id);
       if (t.kind == TabKind.task && peekUid != t.id) _taskDrafts.remove(t.id);
       if (t.kind == TabKind.event && peekUid != t.id) {
@@ -5431,7 +5491,7 @@ class AppState extends ChangeNotifier {
       // was closed: only that page's scope goes with it, so closing any
       // other tab leaves the loose folder scope alone.
       if (wasActive) {
-        final visited = _pageScope.containsKey(next);
+        final visited = _pageScopeOf(next).containsKey(next);
         _showFrom(t, next);
         // A page never shown keeps no scope of its own to bring back: it
         // reads the one its tab implies, so a closed project's scope goes.
@@ -5444,7 +5504,7 @@ class AppState extends ChangeNotifier {
           _syncScopeToTab();
         }
       }
-      _pageScope.remove(t);
+      _pageScopeOf(t).remove(t);
       notifyListeners();
     }
 

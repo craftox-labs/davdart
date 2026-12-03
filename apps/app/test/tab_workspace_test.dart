@@ -1,5 +1,29 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/tab_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'catalog_helper.dart';
+import 'tasks_helper.dart';
+
+Note _folder(String uid, String name) =>
+    Note(uid: uid, summary: name, categories: [folderTag]);
+
+/// The planning Space's notes: a folder with a note in it, and a loose note.
+final _notes = [
+  _folder('f', 'Plans'),
+  Note(uid: 'a', summary: 'Alpha', parentUid: 'f'),
+  Note(uid: 'b', summary: 'Beta'),
+];
+
+/// An app on a catalog with the legacy Planning Space open, loading [_notes].
+Future<AppState> _app(MemoryStorage prefs) async {
+  final c = catalogWithPlanning(prefs, planningSeed: SeedNotes(_notes));
+  final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+  await s.load();
+  return s;
+}
 
 void main() {
   group('a tab code carries its workspace', () {
@@ -103,5 +127,103 @@ void main() {
       plain.adoptWorkspace(null);
       expect(plain.tabs.single.workspaceId, isNull);
     });
+  });
+
+  group('a legacy saved strip', () {
+    test('loads as the open workspace\'s and saves back unchanged', () async {
+      final prefs = MemoryStorage()
+        ..write('davdart.tabs.v1.planning', '["n:a"]')
+        ..write('davdart.activetab.v1.planning', 'n:a');
+      final s = await _app(prefs);
+
+      expect(s.tabs.single.workspaceId, 'planning');
+      expect(s.activeTab!.workspaceId, 'planning');
+      expect(s.mainNoteUid, 'a');
+      // Same keys, same contents: the tag is only written for a tab of
+      // another workspace.
+      expect(prefs.read('davdart.tabs.v1.planning'), '["n:a"]');
+      expect(prefs.read('davdart.activetab.v1.planning'), 'n:a');
+      expect(s.sessionFor(s.activeTab!), same(s.session));
+    });
+  });
+
+  group('tab routing', () {
+    test('a tab opened here belongs to the open workspace', () async {
+      final s = await _app(MemoryStorage());
+      s.openNoteTab('a');
+      expect(s.activeTab!.workspaceId, 'planning');
+      expect(s.sessionFor(s.activeTab!), same(s.session));
+      expect(s.sessionFor(null), same(s.session));
+      expect(s.sessionFor(const DocTab.note('b')), same(s.session));
+    });
+
+    test(
+      'the peek, its fold and the view live on the tab\'s session',
+      () async {
+        final s = await _app(MemoryStorage());
+        s.openNoteTab('a');
+        final owner = s.sessionFor(s.activeTab!);
+        expect(owner, same(s.session));
+
+        s.peekUid = 'b';
+        expect(owner.peekUid, 'b');
+        expect(s.peekUid, 'b');
+        s.setPeekCollapsed(true);
+        expect(owner.peekCollapsed, isTrue);
+        s.setView(ViewMode.list);
+        expect(owner.view, ViewMode.list);
+        expect(s.view, ViewMode.list);
+        // Home is the open workspace's page, so it reads the same session.
+        s.showHome();
+        expect(s.sessionFor(null), same(owner));
+        expect(s.peekUid, 'b');
+      },
+    );
+
+    test(
+      'a page\'s scope is booked with the session that owns the tab',
+      () async {
+        final s = await _app(MemoryStorage());
+        s.openFolder('f');
+        expect(s.scopeUid, 'f');
+        s.openNoteTab('a');
+        final t = s.activeTab!;
+        // The owning session holds the page's scope and the open Space's
+        // scope is the one the page shows.
+        expect(s.sessionFor(t).scopeUid, 'f');
+        expect(s.sessionFor(t), same(s.session));
+        // Leaving Home booked Home's scope on Home, in the open session.
+        expect(s.sessionFor(t).pageScope[null], 'f');
+        s.showHome();
+        expect(s.scopeUid, 'f');
+        // The tab's own scope was booked with the tab.
+        expect(s.session.pageScope[t], 'f');
+      },
+    );
+
+    test(
+      'a tab of another workspace reads that workspace\'s session',
+      () async {
+        final prefs = MemoryStorage();
+        final c = catalogWithPlanning(prefs, planningSeed: SeedNotes(_notes));
+        final other = c.add('Other');
+        final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+        await s.load();
+
+        s.peekUid = 'b';
+        s.setView(ViewMode.list);
+        final foreign = DocTab.note('b', other.id);
+        final theirs = s.sessionFor(foreign);
+        expect(theirs, isNot(same(s.session)));
+        expect(theirs.peekUid, isNull);
+        expect(theirs.peekCollapsed, isFalse);
+        expect(theirs.view, ViewMode.board);
+        expect(theirs.pageScope, isEmpty);
+        // The same tab asked for twice is the same session (mounted once).
+        expect(s.sessionFor(foreign.withWorkspace(other.id)), same(theirs));
+        // An unknown workspace is the open one's, never a new session.
+        expect(s.sessionFor(const DocTab.note('b', 'gone')), same(s.session));
+      },
+    );
   });
 }

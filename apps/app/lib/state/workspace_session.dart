@@ -10,6 +10,7 @@ import '../data/space_catalog.dart';
 import 'app_state.dart';
 import 'event_draft.dart';
 import 'note_draft.dart';
+import 'tab_state.dart';
 import 'task_draft.dart';
 import 'uid.dart';
 
@@ -178,6 +179,30 @@ class WorkspaceSession extends ChangeNotifier {
   bool taskTagsOpen = false;
   bool eventTagsOpen = false;
   final Map<String, bool> taskGroupMemory = {};
+
+  // ---- The focused page (tab-level state) ---------------------------------
+  //
+  // One strip's worth of page state: the focused page, the scope each page
+  // last showed, the one peek slot and the Board/List choice. It lives on the
+  // session so a tab reads the state of the workspace that owns it. With one
+  // workspace there is one session, so this is the same single slot as before.
+
+  /// The focused page of the strip; null is Home. The strip itself (its
+  /// order, contents and save) belongs to [AppState].
+  DocTab? activePage;
+
+  /// The scope each page last showed: Home under the null key, a tab under
+  /// itself. Leaving a page books its scope, showing it restores it.
+  final Map<DocTab?, String?> pageScope = {};
+
+  /// The note shown in the side peek panel: a single slot, never a tab.
+  String? peekUid;
+
+  /// The peek is folded away but keeps its note; expanding shows it again.
+  bool peekCollapsed = false;
+
+  /// Board or list for the focused scope.
+  ViewMode view = ViewMode.board;
 
   // ---- Comments and inbox --------------------------------------------------
 
