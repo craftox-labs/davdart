@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
@@ -8,6 +10,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'item_store_contract.dart';
+
+/// Holds the write lock on the database at [path] from a second connection, so
+/// a store on the same file has to wait for it, then commits.
+void _holdWriteLock((String, String, int, SendPort) args) {
+  final (path, key, holdMs, send) = args;
+  final db = sqlite3.open(path);
+  try {
+    db.execute('BEGIN IMMEDIATE');
+    db.execute('INSERT INTO records (key, value) VALUES (?, ?)', [key, 'held']);
+    send.send('held');
+    sleep(Duration(milliseconds: holdMs));
+    db.execute('COMMIT');
+    send.send('released');
+  } finally {
+    db.close();
+  }
+}
 
 void main() {
   runItemStoreContract('sqlite in memory', SqliteItemStore.inMemory);
@@ -130,5 +149,67 @@ void main() {
         await expectLater(items.read('a'), throwsA(isA<SqliteException>()));
       },
     );
+
+    test('a closed store reopens its file on the next call', () async {
+      final path = '${dir.path}/records.sqlite3';
+      final items = SqliteItemStore(path);
+      await items.write('a', '1');
+      items.close();
+
+      expect(
+        await items.read('a'),
+        '1',
+        reason: 'a file-backed store reopens rather than keeping a closed one',
+      );
+      await items.write('b', '2');
+      expect(await items.keys(), ['a', 'b']);
+      items.close();
+    });
+
+    test('a failed open is retried by the next call', () async {
+      final later = '${dir.path}/later';
+      final items = SqliteItemStore('$later/records.sqlite3');
+      await expectLater(items.read('a'), throwsA(isA<SqliteException>()));
+
+      // The directory appears between the two calls, as a mounted volume or a
+      // permission fixed after the fact would.
+      Directory(later).createSync(recursive: true);
+      await items.write('a', '1');
+
+      expect(await items.read('a'), '1');
+      items.close();
+    });
+
+    test('a write waits for another connection on the same file', () async {
+      final path = '${dir.path}/shared.sqlite3';
+      final items = SqliteItemStore(path);
+      await items.write('a', '1');
+
+      // A second connection, as a second window or isolate would open it, holds
+      // the write lock for a while before it commits.
+      final held = Completer<void>();
+      final released = Completer<void>();
+      final messages = ReceivePort()
+        ..listen((message) {
+          if (message == 'held') held.complete();
+          if (message == 'released') released.complete();
+        });
+      await Isolate.spawn(_holdWriteLock, (path, 'b', 400, messages.sendPort));
+      await held.future;
+
+      final waited = Stopwatch()..start();
+      await items.write('c', '3');
+      waited.stop();
+      await released.future;
+      messages.close();
+
+      expect(
+        waited.elapsedMilliseconds,
+        greaterThanOrEqualTo(300),
+        reason: 'the write waited for the lock instead of failing at once',
+      );
+      expect(await items.keys(), ['a', 'b', 'c']);
+      items.close();
+    });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import 'item_store.dart';
@@ -7,6 +9,13 @@ import 'key_value_storage.dart';
 /// parameters (999 in builds old enough to matter), and a whole store's load
 /// asks for thousands of records, so the read goes in batches.
 const int _readBatch = 500;
+
+/// How long a call waits for a lock another connection holds on the same file
+/// before giving up, and how long each retry pauses for. A second app window or
+/// isolate can be mid-write, and a short wait turns that into a slower call
+/// rather than a refused one.
+const int _busyTimeoutMs = 5000;
+const int _busyRetryMs = 20;
 
 /// Per-item store in SQLite, one row per record: `records(key, value)`. The
 /// native counterpart of [IndexedDbItemStore] (the web store), with the same
@@ -72,24 +81,54 @@ class SqliteItemStore extends ItemStore {
     if (_closed && !_reopenable) {
       throw StateError('this item store was closed');
     }
-    return _opening ??= _openDatabase();
+    final opening = _opening;
+    if (opening != null) return opening;
+    final attempt = _opening = _openDatabase();
+    // Only a pending open is cached: the entry is cleared when the attempt
+    // settles, which is what makes a reopened store reopen and a failed open
+    // retry. Attached after the assignment because this call may have returned
+    // a future that is already complete (a fixed path, no locate to await).
+    attempt.then<void>(
+      (_) => _settle(attempt),
+      onError: (Object _) => _settle(attempt),
+    );
+    return attempt;
+  }
+
+  void _settle(Future<Database> attempt) {
+    if (identical(_opening, attempt)) _opening = null;
   }
 
   Future<Database> _openDatabase() async {
+    final given = _given;
+    if (given != null) return _db = _withTable(_withBusyTimeout(given));
+    final path = _path ?? await _locate!();
+    final db = sqlite3.open(path);
     try {
-      final given = _given;
-      if (given != null) return _db = _withTable(given);
-      final path = _path ?? await _locate!();
-      final db = sqlite3.open(path);
-      try {
-        return _db = _withTable(db);
-      } catch (_) {
-        db.close();
-        rethrow;
-      }
-    } finally {
-      _opening = null;
+      return _db = _withTable(_withBusyTimeout(db));
+    } catch (_) {
+      db.close();
+      rethrow;
     }
+  }
+
+  /// Waits for another connection's lock instead of failing at once: a second
+  /// window or isolate saving at the same moment takes its turn, and a call
+  /// that is still locked out after [_busyTimeoutMs] gives up with SQLite's
+  /// busy error (a write reports that as [StorageWriteException]).
+  ///
+  /// The wait is a busy handler rather than `PRAGMA busy_timeout`: the pragma's
+  /// sleep happens in C, where a thread interrupt cuts it short (a 5000 ms
+  /// pragma gave up after about 75 ms under `flutter test`), so it promises
+  /// more waiting than it delivers. The count SQLite passes is how many times
+  /// this lock event has already been retried, so the budget needs no clock.
+  Database _withBusyTimeout(Database db) {
+    db.busyHandler = (count) {
+      if (count * _busyRetryMs >= _busyTimeoutMs) return false;
+      sleep(const Duration(milliseconds: _busyRetryMs));
+      return true;
+    };
+    return db;
   }
 
   /// Creates the record table if it is not there yet, so a new file and an
