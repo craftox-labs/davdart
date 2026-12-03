@@ -93,6 +93,10 @@ void main() {
     return !fail;
   }
 
+  /// The scheduler's pass bookkeeping finishes in a microtask after a fake
+  /// timer calls it.
+  Future<void> settle() => Future<void>.delayed(Duration.zero);
+
   SyncScheduler<FakeSyncSource> makeScheduler() =>
       SyncScheduler<FakeSyncSource>(
         clock: fake.now,
@@ -200,17 +204,21 @@ void main() {
 
       fail = true;
       fake.advance(const Duration(minutes: 5));
+      await settle();
       expect(passes, 2);
       expect(fake.timers.last.duration, const Duration(minutes: 10));
 
       fail = false;
       fake.advance(const Duration(minutes: 5));
+      await settle();
       expect(passes, 2);
       fake.advance(const Duration(minutes: 5));
+      await settle();
       expect(passes, 3);
       expect(fake.timers.last.duration, const Duration(minutes: 5));
 
       fake.advance(const Duration(minutes: 5));
+      await settle();
       expect(passes, 4);
     },
   );
