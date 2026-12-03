@@ -292,6 +292,10 @@ class WorkspaceSession extends ChangeNotifier {
   /// An edit landed mid-sync: run once more after it.
   bool syncAgain = false;
 
+  /// Whether the latest completed pass had no component errors. Read by the
+  /// schedule to choose its interval; it changes neither messages nor UI.
+  bool lastPassOk = true;
+
   /// The source as a [SpaceNoteSource], the only kind that syncs and
   /// connects; null for the empty and dev sources.
   SpaceNoteSource? get space {
@@ -556,6 +560,7 @@ class WorkspaceSession extends ChangeNotifier {
       return false;
     }
     syncing = true;
+    lastPassOk = true;
     syncMessage = 'Syncing…';
     notifyListeners();
     var message = syncMessage;
@@ -574,6 +579,7 @@ class WorkspaceSession extends ChangeNotifier {
         if (noteSync?.error != null) throw noteSync!.error!;
         final r = supportsNotes() ? noteSync?.report : null;
         if (stale(s)) return false;
+        if (r != null && r.errors.isNotEmpty) lastPassOk = false;
         message = !supportsNotes()
             ? 'Synced ${clock()}'
             : r == null
@@ -588,6 +594,7 @@ class WorkspaceSession extends ChangeNotifier {
         onNotes(loaded);
       } catch (e) {
         if (stale(s)) return false;
+        lastPassOk = false;
         message = 'Sync failed: $e';
       }
       String? taskProblem;
@@ -597,10 +604,12 @@ class WorkspaceSession extends ChangeNotifier {
         final tr = supportsTasks() ? taskSync?.report : null;
         if (stale(s)) return false;
         if (tr != null && tr.errors.isNotEmpty) {
+          lastPassOk = false;
           taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
         }
       } catch (e) {
         if (stale(s)) return false;
+        lastPassOk = false;
         taskProblem = 'Tasks: sync failed: $e';
       }
       try {
@@ -609,6 +618,7 @@ class WorkspaceSession extends ChangeNotifier {
         onTasks(loaded);
       } catch (e) {
         if (stale(s)) return false;
+        lastPassOk = false;
         taskProblem ??= 'Tasks could not be read: $e';
       }
       if (stale(s)) return false;
@@ -619,10 +629,12 @@ class WorkspaceSession extends ChangeNotifier {
         final er = supportsEvents() ? eventSync?.report : null;
         if (stale(s)) return false;
         if (er != null && er.errors.isNotEmpty) {
+          lastPassOk = false;
           eventProblem = 'Events: sync problem: ${er.errors.first}';
         }
       } catch (e) {
         if (stale(s)) return false;
+        lastPassOk = false;
         eventProblem = 'Events: sync failed: $e';
       }
       try {
@@ -631,6 +643,7 @@ class WorkspaceSession extends ChangeNotifier {
         onEvents(loaded);
       } catch (e) {
         if (stale(s)) return false;
+        lastPassOk = false;
         eventProblem ??= 'Events could not be read: $e';
       }
       if (stale(s)) return false;
@@ -1057,5 +1070,6 @@ class WorkspaceSession extends ChangeNotifier {
     syncMessage = null;
     syncing = false;
     syncAgain = false;
+    lastPassOk = true;
   }
 }
