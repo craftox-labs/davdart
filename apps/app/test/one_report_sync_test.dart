@@ -11,11 +11,7 @@ String noteIcs(String uid, String summary) =>
 String taskIcs(String uid, String summary) =>
     serializeTask(Task(uid: uid, summary: summary));
 String eventIcs(String uid, String summary) => serializeEvent(
-  Event(
-    uid: uid,
-    summary: summary,
-    dtstart: ICalDate('20261201T100000Z', ''),
-  ),
+  Event(uid: uid, summary: summary, dtstart: ICalDate('20261201T100000Z', '')),
 );
 
 const mixedIcs = '''
@@ -82,41 +78,40 @@ void main() {
     await src.eventStore.setSyncToken(events ?? notes);
   }
 
-  Future<void> pullAll(SpaceNoteSource src) => src.syncAll(
-    notes: true,
-    tasks: true,
-    events: true,
-  );
+  Future<SpaceSyncOutcome> pullAll(SpaceNoteSource src) =>
+      src.syncAll(notes: true, tasks: true, events: true);
 
   setUp(() {
     server = FakeCalDav();
     syncBodies.clear();
   });
 
-  test('one REPORT per pass with equal tokens, three when they diverge',
-      () async {
-    server.external('n.ics', noteIcs('n', 'Note'));
-    server.external('t.ics', taskIcs('t', 'Task'));
-    server.external('e.ics', eventIcs('e', 'Event'));
-    final src = await source();
-    await tokens(src, notes: 'v0');
+  test(
+    'one REPORT per pass with equal tokens, three when they diverge',
+    () async {
+      server.external('n.ics', noteIcs('n', 'Note'));
+      server.external('t.ics', taskIcs('t', 'Task'));
+      server.external('e.ics', eventIcs('e', 'Event'));
+      final src = await source();
+      await tokens(src, notes: 'v0');
 
-    final one = await pullAll(src);
+      final one = await pullAll(src);
 
-    expect(syncBodies, hasLength(1));
-    expect(one.notes!.report!.pulled, 1);
-    expect(one.tasks!.report!.pulled, 1);
-    expect(one.events!.report!.pulled, 1);
+      expect(syncBodies, hasLength(1));
+      expect(one.notes!.report!.pulled, 1);
+      expect(one.tasks!.report!.pulled, 1);
+      expect(one.events!.report!.pulled, 1);
 
-    syncBodies.clear();
-    await tokens(src, notes: 'v3', tasks: 'v3', events: 'v2');
-    final three = await pullAll(src);
+      syncBodies.clear();
+      await tokens(src, notes: 'v3', tasks: 'v3', events: 'v2');
+      final three = await pullAll(src);
 
-    expect(syncBodies, hasLength(3));
-    expect(three.notes!.report, isNotNull);
-    expect(three.tasks!.report, isNotNull);
-    expect(three.events!.report, isNotNull);
-  });
+      expect(syncBodies, hasLength(3));
+      expect(three.notes!.report, isNotNull);
+      expect(three.tasks!.report, isNotNull);
+      expect(three.events!.report, isNotNull);
+    },
+  );
 
   test('a rejected shared token is retried once without a token', () async {
     server.external('n.ics', noteIcs('n', 'Note'));
@@ -134,8 +129,7 @@ void main() {
     expect(result.events!.report!.pulled, 1);
   });
 
-  test('one response removes every component by sync-token deletion',
-      () async {
+  test('one response removes every component by sync-token deletion', () async {
     server.external('n.ics', noteIcs('n', 'Note'));
     server.external('t.ics', taskIcs('t', 'Task'));
     server.external('e.ics', eventIcs('e', 'Event'));
@@ -179,47 +173,51 @@ void main() {
     expect(await src.loadEvents(), isEmpty);
   });
 
-  test('an unreadable href is kept out of deletions for its own type',
-      () async {
-    server.external('mixed.ics', mixedIcs);
-    final src = await source();
-    await tokens(src, notes: 'v0');
+  test(
+    'an unreadable href is kept out of deletions for its own type',
+    () async {
+      server.external('mixed.ics', mixedIcs);
+      final src = await source();
+      await tokens(src, notes: 'v0');
 
-    final result = await pullAll(src);
+      final result = await pullAll(src);
 
-    expect(result.notes!.report!.pulled, 1);
-    expect(result.events!.report!.pulled, 1);
-    expect(
-      result.tasks!.report!.errors,
-      contains('/dav/c/mixed.ics: cannot be read, left as is'),
-    );
-    expect(await src.loadTasks(), isEmpty);
-    expect((await src.space.notes()).map((n) => n.uid), ['mixed-note']);
-    expect((await src.loadEvents()).map((e) => e.uid), ['mixed-event']);
-  });
+      expect(result.notes!.report!.pulled, 1);
+      expect(result.events!.report!.pulled, 1);
+      expect(
+        result.tasks!.report!.errors,
+        contains('/dav/c/mixed.ics: cannot be read, left as is'),
+      );
+      expect(await src.loadTasks(), isEmpty);
+      expect((await src.space.notes()).map((n) => n.uid), ['mixed-note']);
+      expect((await src.loadEvents()).map((e) => e.uid), ['mixed-event']);
+    },
+  );
 
-  test('a failed task apply leaves notes and events applied and reports it',
-      () async {
-    final src = await source(taskStore: FailingTaskStore());
-    await tokens(src, notes: 'v0');
-    final state = AppState(src);
-    await state.load();
-    for (var i = 0; i < 20 && state.syncing; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-    server.external('n.ics', noteIcs('n', 'Note'));
-    server.external('t.ics', taskIcs('t', 'Task'));
-    server.external('e.ics', eventIcs('e', 'Event'));
-    syncBodies.clear();
+  test(
+    'a failed task apply leaves notes and events applied and reports it',
+    () async {
+      final src = await source(taskStore: FailingTaskStore());
+      await tokens(src, notes: 'v0');
+      final state = AppState(src);
+      await state.load();
+      for (var i = 0; i < 20 && state.syncing; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      server.external('n.ics', noteIcs('n', 'Note'));
+      server.external('t.ics', taskIcs('t', 'Task'));
+      server.external('e.ics', eventIcs('e', 'Event'));
+      syncBodies.clear();
 
-    await state.sync();
+      await state.sync();
 
-    expect(syncBodies, hasLength(1));
-    expect(state.notes.map((n) => n.uid), contains('n'));
-    expect(state.events.map((e) => e.uid), contains('e'));
-    expect(state.taskError, contains('Tasks: sync failed: StateError: boom'));
-    expect(state.eventError, isNull);
-    expect(state.syncMessage, startsWith('Synced'));
-    expect(state.syncMessage, contains('Tasks: sync failed'));
-  });
+      expect(syncBodies, hasLength(1));
+      expect(state.notes.map((n) => n.uid), contains('n'));
+      expect(state.events.map((e) => e.uid), contains('e'));
+      expect(state.taskError, contains('Tasks: sync failed: Bad state: boom'));
+      expect(state.eventError, isNull);
+      expect(state.syncMessage, startsWith('Synced'));
+      expect(state.syncMessage, contains('Tasks: sync failed'));
+    },
+  );
 }

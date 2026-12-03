@@ -561,9 +561,17 @@ class WorkspaceSession extends ChangeNotifier {
     var message = syncMessage;
     // Notes, tasks and events sync in the same pass, each isolated from the
     // others: a failing task or event sync leaves the notes (and their
-    // message) alone and the other way round.
+    // message) alone and the other way round. The source may have used one
+    // REPORT for all three; the outcomes stay per component either way.
+    final synced = await s.syncAll(
+      notes: supportsNotes(),
+      tasks: supportsTasks(),
+      events: supportsEvents(),
+    );
     try {
-      final r = supportsNotes() ? await s.sync() : null;
+      final noteSync = synced.notes;
+      if (noteSync?.error != null) throw noteSync!.error!;
+      final r = supportsNotes() ? noteSync?.report : null;
       if (stale(s)) return false;
       message = !supportsNotes()
           ? 'Synced ${clock()}'
@@ -583,7 +591,9 @@ class WorkspaceSession extends ChangeNotifier {
     }
     String? taskProblem;
     try {
-      final tr = supportsTasks() ? await s.syncTasks() : null;
+      final taskSync = synced.tasks;
+      if (taskSync?.error != null) throw taskSync!.error!;
+      final tr = supportsTasks() ? taskSync?.report : null;
       if (stale(s)) return false;
       if (tr != null && tr.errors.isNotEmpty) {
         taskProblem = 'Tasks: sync problem: ${tr.errors.first}';
@@ -603,7 +613,9 @@ class WorkspaceSession extends ChangeNotifier {
     if (stale(s)) return false;
     String? eventProblem;
     try {
-      final er = supportsEvents() ? await s.syncEvents() : null;
+      final eventSync = synced.events;
+      if (eventSync?.error != null) throw eventSync!.error!;
+      final er = supportsEvents() ? eventSync?.report : null;
       if (stale(s)) return false;
       if (er != null && er.errors.isNotEmpty) {
         eventProblem = 'Events: sync problem: ${er.errors.first}';

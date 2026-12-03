@@ -69,6 +69,28 @@ abstract class EditableNoteSource implements NoteSource {
   Future<void> delete(String uid);
 }
 
+/// One component's part of a combined sync. An error here is kept per
+/// component so the app can show the same message it showed when that
+/// component had its own request and its own try/catch.
+class ComponentSyncOutcome {
+  const ComponentSyncOutcome({this.report, this.error});
+
+  final SyncReport? report;
+  final Object? error;
+
+  bool get failed => error != null;
+}
+
+/// The three components' outcomes from one sync pass. A null outcome means
+/// that component was not asked to sync.
+class SpaceSyncOutcome {
+  const SpaceSyncOutcome({this.notes, this.tasks, this.events});
+
+  final ComponentSyncOutcome? notes;
+  final ComponentSyncOutcome? tasks;
+  final ComponentSyncOutcome? events;
+}
+
 /// Notes held in a local [Space]. Edits go through the Space (and so the sync
 /// engine), never to the network, until a server is connected. The first time
 /// the Space is empty and a [seed] source is given, its notes are copied in
@@ -429,6 +451,115 @@ class SpaceNoteSource implements EditableNoteSource {
   }
 
   Future<SyncReport?> sync() => space.sync();
+
+  /// One sync pass for the requested components. When they all share the
+  /// attached client and one non-empty sync token, one REPORT is fetched and
+  /// its response is applied by each component's engine in turn. Otherwise
+  /// the three single-component entry points are used exactly as before:
+  /// an initial (null) token, a token mismatch or a missing shared client
+  /// makes one shared request unsafe.
+  ///
+  /// Fetch failures hit every requested component; an apply or push failure
+  /// is isolated to the component whose store raised it. Per-component
+  /// reports and errors are returned rather than thrown so callers can keep
+  /// their existing messages and continue loading the other components.
+  Future<SpaceSyncOutcome> syncAll({
+    required bool notes,
+    required bool tasks,
+    required bool events,
+  }) async {
+    if (!connected || (!notes && !tasks && !events)) {
+      return const SpaceSyncOutcome();
+    }
+    final client = space.client;
+    final token =
+        client != null &&
+            identical(client, _taskClient) &&
+            identical(client, _eventClient)
+        ? await _commonToken(notes: notes, tasks: tasks, events: events)
+        : null;
+    if (client == null || token == null) {
+      return _syncSeparately(notes: notes, tasks: tasks, events: events);
+    }
+
+    late SyncBundle bundle;
+    String? usedToken = token;
+    try {
+      bundle = await client.syncAll(syncToken: token);
+    } on SyncTokenInvalid {
+      usedToken = null;
+      bundle = await client.syncAll();
+    } catch (e) {
+      final failed = ComponentSyncOutcome(error: e);
+      return SpaceSyncOutcome(
+        notes: notes ? failed : null,
+        tasks: tasks ? failed : null,
+        events: events ? failed : null,
+      );
+    }
+    return SpaceSyncOutcome(
+      notes: notes
+          ? await _applied(
+              () =>
+                  space.applyFetchedAndPush(bundle.notes, tokenUsed: usedToken),
+            )
+          : null,
+      tasks: tasks
+          ? await _applied(
+              () => _tasks.applyFetchedAndPush(
+                bundle.tasks,
+                tokenUsed: usedToken,
+              ),
+            )
+          : null,
+      events: events
+          ? await _applied(
+              () => _events.applyFetchedAndPush(
+                bundle.events,
+                tokenUsed: usedToken,
+              ),
+            )
+          : null,
+    );
+  }
+
+  Future<String?> _commonToken({
+    required bool notes,
+    required bool tasks,
+    required bool events,
+  }) async {
+    final tokens = <String?>[];
+    if (notes) tokens.add(await space.store.getSyncToken());
+    if (tasks) tokens.add(await taskStore.getSyncToken());
+    if (events) tokens.add(await eventStore.getSyncToken());
+    final shared = tokens.map((t) => t == null || t.isEmpty ? null : t).toSet();
+    // A null token means full listing. Let each store do its own deletion
+    // detection instead of assuming the three local bases agree.
+    if (shared.length != 1 || shared.single == null) return null;
+    return shared.single;
+  }
+
+  Future<ComponentSyncOutcome> _applied(
+    Future<SyncReport?> Function() apply,
+  ) async {
+    try {
+      return ComponentSyncOutcome(report: await apply());
+    } catch (e) {
+      return ComponentSyncOutcome(error: e);
+    }
+  }
+
+  Future<SpaceSyncOutcome> _syncSeparately({
+    required bool notes,
+    required bool tasks,
+    required bool events,
+  }) async {
+    return SpaceSyncOutcome(
+      notes: notes ? await _applied(sync) : null,
+      tasks: tasks ? await _applied(syncTasks) : null,
+      events: events ? await _applied(syncEvents) : null,
+    );
+  }
 
   bool get _wasSeeded => _seeded || flags?.read(_seededKey) == '1';
 
