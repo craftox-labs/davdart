@@ -220,7 +220,9 @@ class CalDavClient {
     if (value == null || value.isEmpty) return null;
     final name = value.split('/').where((s) => s.isNotEmpty).lastOrNull;
     if (name == null || name.isEmpty) return null;
-    return _withSlash(_parent(journal).resolve(name));
+    // The property holds a name, not a URI: ':' '?' '#' and a bare '%' must
+    // not turn it into a scheme, query, fragment or a parse error.
+    return _withSlash(_parent(journal).resolve(Uri.encodeComponent(name)));
   }
 
   /// Reads the `{urn:davdart}calendar` pairing of the collection at [url].

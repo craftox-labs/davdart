@@ -45,6 +45,22 @@ void main() {
     expect((req as dynamic).body, contains('<x:calendar/>'));
   });
 
+  test('a pairing name with URI punctuation stays a path segment', () async {
+    for (final (name, encoded) in [
+      ('work:cal', 'work%3Acal'),
+      ('work?cal', 'work%3Fcal'),
+      ('work#cal', 'work%23cal'),
+      ('work%cal', 'work%25cal'),
+    ]) {
+      final (url, _) = await read(_answer(name));
+      expect(
+        url,
+        Uri.parse('https://proxy.test/dav/bot/$encoded/'),
+        reason: name,
+      );
+    }
+  });
+
   test('a path value keeps only its last segment', () async {
     final (url, _) = await read(_answer('/elsewhere/work-cal/'));
     expect(url, Uri.parse('https://proxy.test/dav/bot/work-cal/'));
