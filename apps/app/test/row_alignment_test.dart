@@ -61,22 +61,24 @@ void main() {
     }
   }
 
-  testWidgets('rail: Home under the logo, the tools set apart', (t) async {
+  testWidgets('rail: Inbox under the logo, lists together, tools set apart', (
+    t,
+  ) async {
     await _pump(t, 1280, LayoutSide.start);
     final logo = t.getRect(_k('logo-slot'));
-    final home = t.getRect(_k('rail-home'));
     final inbox = t.getRect(_k('rail-inbox'));
+    final home = t.getRect(_k('rail-home'));
     final notes = t.getRect(_k('rail-notes'));
     final tasks = t.getRect(_k('rail-tasks'));
     final events = t.getRect(_k('rail-events'));
     final search = t.getRect(_k('rail-search'));
-    expect(home.top, greaterThanOrEqualTo(logo.bottom));
-    // One step inside a group; a wider gap where the tools start.
-    // Inbox sits second, after Home.
-    final step = inbox.top - home.top;
-    expect(notes.top - inbox.top, closeTo(step, 1));
+    expect(inbox.top, greaterThanOrEqualTo(logo.bottom));
+    // One step inside the workspace's lists; wider gaps before them and
+    // where the tools start.
+    final step = notes.top - home.top;
     expect(tasks.top - notes.top, closeTo(step, 1));
     expect(events.top - tasks.top, closeTo(step, 1));
+    expect(home.top - inbox.top, greaterThan(step));
     expect(search.top - events.top, greaterThan(step));
   });
 

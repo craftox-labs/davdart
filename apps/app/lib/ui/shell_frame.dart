@@ -489,10 +489,11 @@ class SectionButton extends StatelessWidget {
   }
 }
 
-/// A slim vertical rail, built from the [sectionDefs] registry: the logo, the
-/// personal group (Home, Notes, Tasks, Calendar), one workspace entry per
-/// Space, a gap, then the global tools (Search, Views, Spaces, Account,
-/// Settings). Entries whose section the Space cannot hold are left out.
+/// A slim vertical rail, built from the [sectionDefs] registry: the logo,
+/// Inbox, one workspace entry per Space, the active Space's Home, Notes,
+/// Tasks and Events, a gap, then the global tools (Search, Views, Spaces,
+/// Account, Settings). Entries whose section the Space cannot hold are left
+/// out.
 ///
 /// [strip] is the phone's version, inside the side menu: no logo, the
 /// touch-target size (44dp), a press that only sets the section, and the one
@@ -526,18 +527,11 @@ class IconRail extends StatelessWidget {
     // not a panel section, so only the wide rail marks it, as the place the
     // main area shows.
     final active = strip ? visibleSection(state) : state.section;
-    final top = railEntries(state);
-    final bottom = railBottomEntries(state);
     // Only the wide rail has room for an avatar per Space; the phone strip
-    // keeps the one Projects entry.
-    final topEntries = strip
-        ? top
-        : top
-              .expand(
-                (d) => d.id == 'projects' ? workspaceRailEntries(state) : [d],
-              )
-              .toList();
-    final all = [...topEntries, ...bottom];
+    // keeps the one Projects entry in its own order.
+    final top = strip ? phoneRailEntries(state) : railEntries(state);
+    final bottom = railBottomEntries(state);
+    final all = [...top, ...bottom];
 
     /// Home: the main area's personal overview, not a panel.
     Future<void> home() async {
@@ -655,11 +649,18 @@ class IconRail extends StatelessWidget {
       );
     }
 
-    /// The entries with a wider gap between groups: the personal group and
-    /// Projects stay together, the global tools are set apart.
+    /// The entries with a wider gap between groups: Inbox, the workspaces
+    /// and the active Space's lists are separate on the wide rail. The phone
+    /// strip keeps its lists in one personal group, as before.
+    SectionGroup groupOf(SectionDef d) =>
+        strip && d.group == SectionGroup.workspace
+        ? SectionGroup.personal
+        : d.group;
+
     List<Widget> entries(List<SectionDef> defs) => [
       for (final (i, d) in defs.indexed) ...[
-        if (i > 0 && d.group != defs[i - 1].group) SizedBox(height: t.space.md),
+        if (i > 0 && groupOf(d) != groupOf(defs[i - 1]))
+          SizedBox(height: t.space.md),
         button(d),
       ],
     ];
@@ -686,7 +687,7 @@ class IconRail extends StatelessWidget {
                     child: Column(
                       spacing: t.space.xs,
                       children: [
-                        ...entries(topEntries),
+                        ...entries(top),
                         const Spacer(),
                         ...entries(bottom),
                       ],
@@ -724,7 +725,7 @@ class IconRail extends StatelessWidget {
                         child: LogoSlot(),
                       ),
                     ),
-                    ...entries(topEntries),
+                    ...entries(top),
                     const Spacer(),
                     ...entries(bottom),
                   ],

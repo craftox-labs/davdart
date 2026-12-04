@@ -13,11 +13,15 @@ import '../state/app_state.dart';
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
 enum SectionGroup {
-  /// The personal layer: the overview and the Space's own lists.
+  /// The personal layer: Inbox, at the top of the rail.
   personal,
 
-  /// Projects: a picker for the Space's projects and their views.
+  /// The workspaces: a picker for the active Space's projects and an avatar
+  /// for every other Space.
   projects,
+
+  /// The active Space's own lists, directly under its avatars.
+  workspace,
 
   /// Space-wide tools, under the lists.
   global,
@@ -61,15 +65,9 @@ class SectionDef {
 const spacesIcon = FLucideIcons.layoutGrid;
 const workspacesLabel = 'Workspaces';
 
-/// Every entry, in rail order: the personal group, Projects, then the global
-/// tools.
+/// Every entry, in wide-rail order: Inbox, the workspaces, the active
+/// Space's lists, then the global tools.
 const List<SectionDef> sectionDefs = [
-  SectionDef(
-    id: 'home',
-    label: 'Home',
-    icon: FLucideIcons.house,
-    group: SectionGroup.personal,
-  ),
   SectionDef(
     id: 'inbox',
     label: 'Inbox',
@@ -78,17 +76,31 @@ const List<SectionDef> sectionDefs = [
     section: Section.inbox,
   ),
   SectionDef(
+    id: 'projects',
+    label: 'Projects',
+    icon: FLucideIcons.folderKanban,
+    group: SectionGroup.projects,
+    section: Section.projects,
+    workspaceAvatar: true,
+  ),
+  SectionDef(
+    id: 'home',
+    label: 'Home',
+    icon: FLucideIcons.house,
+    group: SectionGroup.workspace,
+  ),
+  SectionDef(
     id: 'notes',
     label: 'Notes',
     icon: FLucideIcons.fileText,
-    group: SectionGroup.personal,
+    group: SectionGroup.workspace,
     section: Section.notes,
   ),
   SectionDef(
     id: 'tasks',
     label: 'Tasks',
     icon: FLucideIcons.listChecks,
-    group: SectionGroup.personal,
+    group: SectionGroup.workspace,
     section: Section.tasks,
   ),
   // The Events section lists the agenda; the calendar grids live on Home and in projects.
@@ -96,16 +108,8 @@ const List<SectionDef> sectionDefs = [
     id: 'events',
     label: 'Events',
     icon: FLucideIcons.calendar,
-    group: SectionGroup.personal,
+    group: SectionGroup.workspace,
     section: Section.events,
-  ),
-  SectionDef(
-    id: 'projects',
-    label: 'Projects',
-    icon: FLucideIcons.folderKanban,
-    group: SectionGroup.projects,
-    section: Section.projects,
-    workspaceAvatar: true,
   ),
   SectionDef(
     id: 'search',
@@ -194,11 +198,45 @@ bool showsInRail(SectionDef d, AppState? state) {
   };
 }
 
-/// The rail above the gap: the personal group, then Projects.
-List<SectionDef> railEntries(AppState? state) => [
+Map<String, SectionDef> _visibleDefs(AppState? state) => {
   for (final d in sectionDefs)
-    if (d.group != SectionGroup.global && showsInRail(d, state)) d,
-];
+    if (showsInRail(d, state)) d.id: d,
+};
+
+/// The wide rail above the tools: Inbox, the workspace avatars, then the
+/// active Space's Home, Notes, Tasks and Events.
+List<SectionDef> railEntries(AppState? state) {
+  final visible = _visibleDefs(state);
+  final top = <SectionDef>[];
+  final inbox = visible['inbox'];
+  if (inbox != null) top.add(inbox);
+  final projects = visible['projects'];
+  if (projects != null) {
+    top.addAll(state == null ? [projects] : workspaceRailEntries(state));
+  }
+  for (final id in const ['home', 'notes', 'tasks', 'events']) {
+    final d = visible[id];
+    if (d != null) top.add(d);
+  }
+  return top;
+}
+
+/// The phone strip keeps its own order and grouping: Home, Inbox, Notes,
+/// Tasks, Events, then the one Projects entry, with no avatar per Space.
+List<SectionDef> phoneRailEntries(AppState? state) {
+  final visible = _visibleDefs(state);
+  return [
+    for (final id in const [
+      'home',
+      'inbox',
+      'notes',
+      'tasks',
+      'events',
+      'projects',
+    ])
+      if (visible[id] != null) visible[id]!,
+  ];
+}
 
 /// The rail below the gap: Search, Views, Spaces, Account and Settings.
 List<SectionDef> railBottomEntries(AppState? state) => [

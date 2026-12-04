@@ -189,6 +189,30 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('the wide rail groups Inbox, workspaces, then the Space', (
+      t,
+    ) async {
+      await _twoSpaceApp(t);
+      final keys = [
+        'rail-inbox',
+        'rail-projects',
+        'rail-ws-other',
+        'rail-home',
+        'rail-notes',
+        'rail-tasks',
+        'rail-events',
+        'rail-search',
+      ];
+      final ys = [for (final k in keys) t.getRect(_k(k)).top];
+      expect(ys, [...ys]..sort());
+      // The lists sit together; the three groups are set apart.
+      final step = ys[5] - ys[4];
+      expect(ys[1] - ys[0], greaterThan(step));
+      expect(ys[3] - ys[2], greaterThan(step));
+      expect(ys[7] - ys[6], greaterThan(step));
+      await _end(t);
+    });
+
     testWidgets('a rail avatar switches Space and opens Projects', (t) async {
       final s = await _twoSpaceApp(t);
       s.setSection(Section.notes);

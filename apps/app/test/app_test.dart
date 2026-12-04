@@ -1494,7 +1494,7 @@ void main() {
     });
 
     testWidgets(
-      'rail order: logo, Home, Notes, Tasks, Calendar, then the tools',
+      'rail order: logo, Inbox, Home, Notes, Tasks, Events, then the tools',
       (t) async {
         await pump(t);
         expect(find.byKey(const Key('logo-slot')), findsOneWidget);
@@ -1522,6 +1522,7 @@ void main() {
         );
         final keys = [
           'logo-slot',
+          'rail-inbox',
           'rail-home',
           'rail-notes',
           'rail-tasks',

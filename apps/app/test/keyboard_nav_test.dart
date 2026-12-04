@@ -410,22 +410,24 @@ void main() {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // Home leads the rail, then the Space's lists.
-      expect(s.nav.cursorId(KeyNav.railList), 'home');
-      // Home, Inbox, Notes, Tasks, Calendar: the personal group comes first.
-      await _press(t, _j);
-      await _press(t, _j);
-      await _press(t, _j);
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'events');
-      // The editable Space keeps Projects on the rail even with none; past
-      // it the tools follow, Calendar included in the one list.
+      // Inbox leads the rail, then the workspaces and the active Space's
+      // own lists.
+      expect(s.nav.cursorId(KeyNav.railList), 'inbox');
+      // The editable Space keeps Projects on the rail even with none.
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'projects');
       await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'home');
+      await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'notes');
+      await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'tasks');
+      await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'events');
+      // Past the workspace's lists the tools follow.
+      await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'search');
-      await _press(t, _k_);
-      await _press(t, _k_); // back to Calendar
+      await _press(t, _k_); // back to Events
       expect(s.nav.cursorId(KeyNav.railList), 'events');
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.section, Section.events);
