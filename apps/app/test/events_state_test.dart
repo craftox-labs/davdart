@@ -163,6 +163,24 @@ void main() {
       expect(m.keys.where((k) => k.startsWith('sp.$sub.events.v1')), isEmpty);
       expect(_stored(m, 'davdart.events.v1'), isNot(contains('Sub')));
     });
+
+    test(
+      'deleting the legacy Space when it is not Me clears its events',
+      () async {
+        final m = MemoryStorage()..write('davdart.me.v1', '');
+        final s = await _open(m, seed: _Seed());
+        await s.addEvent('Legacy', start: _day);
+        await s.createSpace('Sub');
+        final sub = s.currentSpaceId!;
+        await s.addEvent('Sub', start: _day);
+
+        await s.switchSpace(SpaceCatalog.planningId);
+        await s.deleteSpace();
+
+        expect(m.keys.where((k) => k.startsWith('davdart.events.v1')), isEmpty);
+        expect(_stored(m, 'sp.$sub.events.v1'), contains('Sub'));
+      },
+    );
   });
 
   group('operations', () {

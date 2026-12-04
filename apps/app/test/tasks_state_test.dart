@@ -466,6 +466,32 @@ void main() {
       },
     );
 
+    test(
+      'deleting the legacy Space when it is not Me clears its tasks',
+      () async {
+        final m = MemoryStorage()..write('davdart.me.v1', '');
+        final s = await _open(m, seed: _Seed());
+        await s.addTask('Legacy');
+        await s.createSpace('Other');
+        final other = s.currentSpaceId!;
+        await s.addTask('Mine');
+        await s.createSpace('Other.sub'); // id prefix lookalike
+        await s.addTask('Sub');
+        final sub = s.currentSpaceId!;
+
+        await s.switchSpace(other);
+        await s.deleteSpace();
+        expect(m.keys.where((k) => k.startsWith('sp.$other.')), isEmpty);
+        expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
+        expect(_stored(m, 'davdart.tasks.v1'), contains('Legacy'));
+
+        await s.switchSpace(SpaceCatalog.planningId);
+        await s.deleteSpace();
+        expect(m.keys.where((k) => k.startsWith('davdart.tasks.v1')), isEmpty);
+        expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
+      },
+    );
+
     test('search covers every Space with allSpaces', () async {
       final m = MemoryStorage();
       final s = await _open(m, seed: _Seed());
