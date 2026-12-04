@@ -44,8 +44,8 @@ void main() {
     'a flagged paired journal becomes Me without creating anything',
     () async {
       final body = _listing(
-        _journal('me', 'Me', pairing: 'me-cal', me: true) +
-            _calendar('me-cal', 'Me calendar'),
+        _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
+            _calendar('mine-cal', 'Mine calendar'),
       );
       final methods = <String>[];
       final client = MockClient((r) async {
@@ -61,9 +61,9 @@ void main() {
 
       final me = c.meInfo;
       expect(me, isNotNull);
-      expect(me!.name, 'Me');
-      expect(me.collection, 'tm/me/');
-      expect(me.calendar, 'tm/me-cal/');
+      expect(me!.name, 'Mine');
+      expect(me.collection, 'tm/mine/');
+      expect(me.calendar, 'tm/mine-cal/');
       expect(me.hidden, isFalse);
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isEmpty);
 
@@ -78,7 +78,7 @@ void main() {
       c.setHidden(me.id, hidden: true);
       expect(me.hidden, isFalse);
       expect(await c.remove(me.id), isFalse);
-      expect(await c.deleteOnServer(me.id, confirmName: 'Me'), isNotNull);
+      expect(await c.deleteOnServer(me.id, confirmName: 'Mine'), isNotNull);
     },
   );
 
@@ -87,12 +87,16 @@ void main() {
     () async {
       final methods = <String>[];
       final patches = <String>[];
+      final mkBodies = <String>[];
       final client = MockClient((r) async {
         methods.add('${r.method} ${r.url.path}');
         if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
           return http.Response(_listing(''), 207);
         }
-        if (r.method == 'MKCALENDAR') return http.Response('', 201);
+        if (r.method == 'MKCALENDAR') {
+          mkBodies.add(r.body);
+          return http.Response('', 201);
+        }
         if (r.method == 'PROPPATCH') {
           patches.add(r.body);
           return http.Response(_okPatch, 207);
@@ -104,30 +108,105 @@ void main() {
       await c.signIn('tm', 'pw');
 
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
-        'MKCALENDAR /dav/tm/me/',
-        'MKCALENDAR /dav/tm/me-cal/',
+        'MKCALENDAR /dav/tm/tm/',
+        'MKCALENDAR /dav/tm/tm-cal/',
       ]);
-      expect(patches.join(), contains('<x:calendar>me-cal</x:calendar>'));
+      expect(mkBodies.first, contains('<d:displayname>tm</d:displayname>'));
+      expect(
+        mkBodies.last,
+        contains('<d:displayname>tm calendar</d:displayname>'),
+      );
+      expect(patches.join(), contains('<x:calendar>tm-cal</x:calendar>'));
       expect(patches.join(), contains('<x:me>1</x:me>'));
-      expect(c.meInfo!.collection, 'tm/me/');
-      expect(c.meInfo!.calendar, 'tm/me-cal/');
-      expect(c.meInfo!.name, 'Me');
+      expect(c.meInfo!.collection, 'tm/tm/');
+      expect(c.meInfo!.calendar, 'tm/tm-cal/');
+      expect(c.meInfo!.name, 'tm');
 
       final made = methods.where((m) => m.startsWith('MKCALENDAR')).length;
       await c.refresh();
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), hasLength(made));
-      expect(c.meInfo!.collection, 'tm/me/');
+      expect(c.meInfo!.collection, 'tm/tm/');
     },
   );
 
-  test('an already existing pair is found, not duplicated', () async {
+  test(
+    'a login with capitals and punctuation gives a safe lower-case id',
+    () async {
+      final methods = <String>[];
+      final mkBodies = <String>[];
+      final client = MockClient((r) async {
+        methods.add('${r.method} ${r.url.path}');
+        if (r.method == 'PROPFIND') return http.Response(_listing(''), 207);
+        if (r.method == 'MKCALENDAR') {
+          mkBodies.add(r.body);
+          return http.Response('', 201);
+        }
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final c = _catalog(MemoryStorage(), client);
+
+      await c.signIn('TM User', 'pw');
+
+      final made = methods.where((m) => m.startsWith('MKCALENDAR')).toList();
+      expect(made.first, contains('/tm-user/'));
+      expect(made.last, contains('/tm-user-cal/'));
+      expect(
+        mkBodies.first,
+        contains('<d:displayname>TM User</d:displayname>'),
+      );
+      expect(
+        mkBodies.last,
+        contains('<d:displayname>TM User calendar</d:displayname>'),
+      );
+      expect(c.meInfo!.name, 'TM User');
+      expect(c.meInfo!.collection, endsWith('tm-user/'));
+    },
+  );
+
+  test(
+    'an unflagged pair keeps its name and the Me pair gets a suffix',
+    () async {
+      final methods = <String>[];
+      final client = MockClient((r) async {
+        methods.add('${r.method} ${r.url.path}');
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(
+            _listing(
+              _journal('tm', 'tm', pairing: 'tm-cal') +
+                  _calendar('tm-cal', 'tm calendar'),
+            ),
+            207,
+          );
+        }
+        if (r.method == 'MKCALENDAR') return http.Response('', 201);
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final c = _catalog(MemoryStorage(), client);
+
+      await c.signIn('tm', 'pw');
+
+      expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
+        'MKCALENDAR /dav/tm/tm-me/',
+        'MKCALENDAR /dav/tm/tm-me-cal/',
+      ]);
+      expect(methods.where((m) => m == 'PROPPATCH /dav/tm/tm/'), isEmpty);
+      expect(methods.where((m) => m.startsWith('DELETE')), isEmpty);
+      expect(c.meInfo!.collection, 'tm/tm-me/');
+      expect(c.meInfo!.calendar, 'tm/tm-me-cal/');
+      expect(c.spaces.map((s) => s.collection), contains('tm/tm/'));
+    },
+  );
+
+  test('a calendar name in use only moves the new calendar', () async {
     final methods = <String>[];
     final client = MockClient((r) async {
       methods.add('${r.method} ${r.url.path}');
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(_listing(_journal('work', 'Work')), 207);
+        return http.Response(_listing(_calendar('tm-cal', 'tm calendar')), 207);
       }
-      if (r.method == 'MKCALENDAR') return http.Response('', 405);
+      if (r.method == 'MKCALENDAR') return http.Response('', 201);
       if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
       return http.Response('', 404);
     });
@@ -135,10 +214,12 @@ void main() {
 
     await c.signIn('tm', 'pw');
 
-    expect(methods.where((m) => m.startsWith('MKCALENDAR')), hasLength(2));
-    expect(methods.where((m) => m.startsWith('DELETE')), isEmpty);
-    expect(c.meInfo!.collection, 'tm/me/');
-    expect(c.meInfo!.calendar, 'tm/me-cal/');
+    expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
+      'MKCALENDAR /dav/tm/tm/',
+      'MKCALENDAR /dav/tm/tm-me-cal/',
+    ]);
+    expect(c.meInfo!.collection, 'tm/tm/');
+    expect(c.meInfo!.calendar, 'tm/tm-me-cal/');
   });
 
   test(
@@ -187,8 +268,8 @@ void main() {
   test('signing out restores the local default as Me', () async {
     final storage = MemoryStorage();
     final body = _listing(
-      _journal('me', 'Me', pairing: 'me-cal', me: true) +
-          _calendar('me-cal', 'Me calendar'),
+      _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
+          _calendar('mine-cal', 'Mine calendar'),
     );
     final client = MockClient((r) async {
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {

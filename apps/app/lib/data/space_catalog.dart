@@ -700,26 +700,48 @@ class SpaceCatalog {
     // A marker on something that is not a paired journal still means an
     // Me collection exists: never create a second one behind its back.
     if (found.any((f) => f.isMe)) return 0;
-    return _createMePair(a);
+    return _createMePair(a, found);
   }
 
-  static bool _alreadyExists(Object e) =>
-      e is CalDavException && {405, 409, 412}.contains(e.statusCode);
+  /// The collection id for an account's Me pair: the login name, lower-case
+  /// with everything outside DAV-safe characters replaced by dashes.
+  static String _meCollectionId(String user) {
+    final id = user.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '-');
+    return id.isEmpty || id == '.' || id == '..' ? 'account' : id;
+  }
 
-  /// Creates the account's Me journal and calendar with the chosen paths,
-  /// sets both properties and records the pair. An existing pair is found,
-  /// never duplicated. Returns how many workspaces were newly listed.
-  Future<int> _createMePair(Account a) async {
+  /// Creates the account's Me journal and calendar under their own names,
+  /// sets both properties and records the pair. Collections already on the
+  /// server without the marker are left alone; the pair moves to the
+  /// account-name suffixed paths instead. Returns how many workspaces were
+  /// newly listed.
+  Future<int> _createMePair(Account a, List<FoundCollection> found) async {
     final home = _service(a).home;
-    final journal = home.resolve('me/');
-    final calendar = home.resolve('me-cal/');
+    final base = _meCollectionId(a.user);
+    var journalId = base;
+    var calendarId = '$base-cal';
+    final taken = <String>{
+      for (final f in found) ...[
+        _norm(f.path),
+        if (f.calendarHref != null) _norm(f.calendarHref!),
+      ],
+    };
+    if (taken.contains(_norm(davPath(_davBase, home.resolve('$journalId/'))))) {
+      journalId = '$base-me';
+      calendarId = '$base-me-cal';
+    } else if (taken.contains(
+      _norm(davPath(_davBase, home.resolve('$calendarId/'))),
+    )) {
+      calendarId = '$base-me-cal';
+    }
+    final journal = home.resolve('$journalId/');
+    final calendar = home.resolve('$calendarId/');
     final journalPath = davPath(_davBase, journal);
     final calPath = davPath(_davBase, calendar);
 
-    // A pair made before the marker was stored is found by its chosen path.
-    final existing = spaces.indexWhere(
-      (s) => _norm(s.collection ?? '') == _norm(journalPath),
-    );
+    // A pair made by this device but missing from the listing still belongs
+    // to us: reapply the properties instead of making another one.
+    final existing = spaces.indexWhere((s) => s.collection == journalPath);
     if (existing >= 0) {
       final linked = spaces[existing].calendar;
       final cal = linked == null ? calendar : _davBase.resolve(linked);
@@ -747,34 +769,26 @@ class SpaceCatalog {
     var createdJournal = false;
     var createdCalendar = false;
     try {
-      try {
-        await CalDavClient.createCollection(
-          home,
-          'Me',
-          username: a.user,
-          password: a.password,
-          client: httpClient,
-          id: 'me',
-          components: const ['VJOURNAL', 'VTODO', 'VEVENT'],
-        );
-        createdJournal = true;
-      } on CalDavException catch (e) {
-        if (!_alreadyExists(e)) rethrow;
-      }
-      try {
-        await CalDavClient.createCollection(
-          home,
-          'Me calendar',
-          username: a.user,
-          password: a.password,
-          client: httpClient,
-          id: 'me-cal',
-          components: const ['VTODO', 'VEVENT'],
-        );
-        createdCalendar = true;
-      } on CalDavException catch (e) {
-        if (!_alreadyExists(e)) rethrow;
-      }
+      await CalDavClient.createCollection(
+        home,
+        a.user,
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+        id: journalId,
+        components: const ['VJOURNAL', 'VTODO', 'VEVENT'],
+      );
+      createdJournal = true;
+      await CalDavClient.createCollection(
+        home,
+        '${a.user} calendar',
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+        id: calendarId,
+        components: const ['VTODO', 'VEVENT'],
+      );
+      createdCalendar = true;
       await CalDavClient.setPairing(
         journal,
         calendar,
@@ -814,7 +828,7 @@ class SpaceCatalog {
 
     final before = spaces.length;
     await _addFound([
-      FoundCollection('Me', journalPath, calendarHref: calPath, isMe: true),
+      FoundCollection(a.user, journalPath, calendarHref: calPath, isMe: true),
     ]);
     final at = spaces.indexWhere((s) => s.collection == journalPath);
     if (at >= 0) _chooseMe(spaces[at].id);

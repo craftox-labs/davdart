@@ -752,7 +752,7 @@ void main() {
       await s.load();
       await s.signIn(' tm ', 'pw');
       expect(s.accountUser, 'tm');
-      expect(s.spaces.map((e) => e.name), ['Planning', 'Work', 'Me']);
+      expect(s.spaces.map((e) => e.name), ['Planning', 'Work', 'tm']);
       final work = s.spaces.firstWhere((e) => e.name == 'Work');
       expect(work.onServer, isTrue);
       // Opening it attaches and pulls the server's notes.
@@ -790,7 +790,7 @@ void main() {
       server.log.clear();
       await s.switchSpace(work.id);
       await s.deleteSpace();
-      expect(s.spaces.map((e) => e.name), ['Planning', 'Me', 'Fresh', 'Cal']);
+      expect(s.spaces.map((e) => e.name), ['Planning', 'tm', 'Fresh', 'Cal']);
       expect(server.log.where((e) => e.startsWith('DELETE')), isEmpty);
       await s.refreshSpaces();
       expect(s.spaces.map((e) => e.name), contains('Work'));

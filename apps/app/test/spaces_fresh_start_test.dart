@@ -310,5 +310,56 @@ void main() {
       expect(s.noSpace, isFalse);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('a signed-in Me pair is listed under the username', (t) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final client = MockClient((r) async {
+        if (r.method == 'PROPFIND') {
+          return http.Response(
+            '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"/>',
+            207,
+          );
+        }
+        if (r.method == 'MKCALENDAR') return http.Response('', 201);
+        if (r.method == 'PROPPATCH') {
+          return http.Response(
+            '<multistatus xmlns="DAV:"><response><propstat>'
+            '<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+            207,
+          );
+        }
+        if (r.method == 'REPORT') {
+          return http.Response('<multistatus xmlns="DAV:"/>', 207);
+        }
+        return http.Response('', 404);
+      });
+      final m = MemoryStorage();
+      final c = SpaceCatalog(
+        m,
+        davBase: Uri.parse('https://fake.test/dav/'),
+        httpClient: client,
+      );
+      final s = _app(c, m);
+      await s.load();
+      await s.signIn('tm', 'pw');
+      final me = c.meInfo!;
+      await s.switchSpace(me.id);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.pumpAndSettle();
+
+      expect(s.currentSpaceName, 'tm');
+      expect(
+        find.descendant(
+          of: find.byKey(Key('space-${me.id}')),
+          matching: find.text('tm'),
+        ),
+        findsWidgets,
+      );
+      expect(t.takeException(), isNull);
+    });
   });
 }
