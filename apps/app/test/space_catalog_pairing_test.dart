@@ -247,6 +247,24 @@ void main() {
     expect(c.spaces.single.calendar, 'tm/abc-cal/');
   });
 
+  test('a calendar later claimed by another journal is marked gone', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc-cal%2F","name":"Calendar",'
+          '"collection":"tm/abc-cal/"}]',
+    );
+    final body =
+        '$_header$_journal<X:calendar>abc-cal</X:calendar>'
+        '</prop></propstat></response>$_calendar</multistatus>';
+    final c = _catalog(storage, _server(body));
+
+    await c.signIn('tm', 'pw');
+
+    expect(c.gone, {'srv-tm%2Fabc-cal%2F'});
+    expect(c.spaces.map((s) => s.name), contains('Calendar'));
+  });
+
   test('a paired catalog entry loads, saves and renames', () {
     final storage = MemoryStorage();
     storage.write(

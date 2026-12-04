@@ -517,12 +517,18 @@ class SpaceCatalog {
       ],
     };
     final journals = {for (final f in found) _norm(f.path): f};
+    // A calendar another journal has claimed is no longer its own Space.
+    final claimed = {
+      for (final f in found)
+        if (f.calendarHref != null) _norm(f.calendarHref!),
+    };
     gone
       ..clear()
       ..addAll([
         for (final s in spaces)
           if (s.collection != null &&
-              (!here.contains(_norm(s.collection!)) ||
+              (claimed.contains(_norm(s.collection!)) ||
+                  !here.contains(_norm(s.collection!)) ||
                   (s.calendar != null &&
                       journals[_norm(s.collection!)]?.calendarMissing == true)))
             s.id,
@@ -1349,6 +1355,7 @@ class SpaceCatalog {
       ),
       source: info.source.withAccount(info.onServer ? account?.user : null),
       calendarPath: info.calendar,
+      catalogCalendar: true,
       account: info.onServer ? account : null,
       flags: scoped,
       davBase: davBase,

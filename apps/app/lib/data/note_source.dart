@@ -147,6 +147,10 @@ class SpaceNoteSource implements EditableNoteSource {
     Uri? davBase,
     this.httpClient,
     String? calendarPath,
+
+    /// The catalog, not a saved login, decides this Space's pairing. Its
+    /// value wins when the server moves or removes the pair.
+    bool catalogCalendar = false,
     TaskStore? taskStore,
     EventStore? eventStore,
   }) : source = source ?? Source(account: account?.user),
@@ -168,9 +172,22 @@ class SpaceNoteSource implements EditableNoteSource {
             : j['user'] as String;
         _login = (j['path'] as String, user);
         final client = _clientFor(j['path'] as String, user, pw);
-        final savedCalendar = j['calendar'] is String
+        var savedCalendar = j['calendar'] is String
             ? j['calendar'] as String
             : calendar;
+        if (catalogCalendar && savedCalendar != calendar) {
+          // The catalog saw the server's current pairing. Rewrite the login
+          // and drop the old collection's sync bases before the next sync.
+          _calendarChanged = true;
+          final updated = Map<String, dynamic>.from(j);
+          if (calendar == null) {
+            updated.remove('calendar');
+          } else {
+            updated['calendar'] = calendar;
+          }
+          flags?.write(loginKey, jsonEncode(updated));
+          savedCalendar = calendar;
+        }
         final calClient = savedCalendar == null
             ? null
             : _clientFor(savedCalendar, user, pw);
@@ -200,6 +217,7 @@ class SpaceNoteSource implements EditableNoteSource {
   CalDavClient? _taskClient;
   CalDavClient? _calClient;
   bool _paired = false;
+  bool _calendarChanged = false;
 
   void _useTaskClient(CalDavClient? c) {
     _taskClient = c;
@@ -525,6 +543,13 @@ class SpaceNoteSource implements EditableNoteSource {
   }) async {
     if (!connected || (!notes && !tasks && !events)) {
       return const SpaceSyncOutcome();
+    }
+    if (_calendarChanged) {
+      // Tokens belong to the old calendar. Without this a full listing on
+      // the new one looks like remote deletions of every local task/event.
+      await _clearTaskToken();
+      await _clearEventToken();
+      _calendarChanged = false;
     }
     if (pairedConnected) {
       return _syncPaired(notes: notes, tasks: tasks, events: events);
