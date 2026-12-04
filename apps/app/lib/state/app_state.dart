@@ -984,7 +984,7 @@ class AppState extends ChangeNotifier {
   /// first leaves for the user space). Returns how many went.
   Future<int> removeGoneSpaces(List<String> ids) async {
     final c = catalog;
-    if (c == null) return 0;
+    if (c == null || c.massLoss) return 0; // a mass loss is suspect: never bulk
     var n = 0;
     for (final id in ids) {
       if (!c.spaces.any((s) => s.id == id) || id == c.userSpaceId) continue;

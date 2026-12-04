@@ -832,7 +832,8 @@ void main() {
       final far = hits.firstWhere((h) => h.space.id == SpaceCatalog.planningId);
       await s.openHit(far);
       expect(s.currentSpaceId, SpaceCatalog.planningId);
-      // A hit opens in a main tab (the open-in-peek mode is gone).
+      // A hit in another workspace always opens as a main tab, whatever the
+      // open mode (peek exists only inside one workspace).
       expect(s.mainEventUid, far.event!.uid);
       s.setOpenMode(OpenMode.main);
       final here = (await s.searchAllSpaces('anna')).single;

@@ -211,6 +211,58 @@ void main() {
     expect(c.massLoss, isFalse);
   });
 
+  test('the mass-loss guard survives a restart', () async {
+    final m = MemoryStorage();
+    final (s, c, server) = await _open(m);
+    server.wiped = true; // only 'Fresh' is listed
+    await s.refreshSpaces();
+    expect(c.massLoss, isTrue);
+    final again = SpaceCatalog(
+      m,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: server.client,
+    );
+    expect(again.massLoss, isTrue);
+    final s2 = AppState(
+      again.sourceFor(again.current!),
+      prefs: m,
+      catalog: again,
+    );
+    await s2.load();
+    await s2.confirmGone(); // a rescan sees Fresh as known and present
+    expect(s2.goneSuspect, isTrue);
+    final ids = [for (final x in s2.removableGone) x.id];
+    expect(await s2.removeGoneSpaces(ids), 0);
+  });
+
+  test('the guard stays on after one per-row remove and a rescan', () async {
+    final (s, c, server) = await _open();
+    server.wiped = true;
+    await s.refreshSpaces();
+    expect(c.massLoss, isTrue);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    await s.removeSpace(bot.id);
+    await s.confirmGone();
+    expect(s.goneSuspect, isTrue);
+    // And it drops once the vanished ones are back.
+    server.wiped = false;
+    await s.confirmGone();
+    expect(s.goneSuspect, isFalse);
+  });
+
+  test(
+    'empty listing, then only a recreated collection: stays suspect',
+    () async {
+      final (s, c, server) = await _open();
+      server.wiped = true;
+      await s.refreshSpaces();
+      await s.confirmGone();
+      await s.confirmGone();
+      expect(s.goneSuspect, isTrue);
+      expect(c.gone, isNotEmpty);
+    },
+  );
+
   test(
     'removeGoneSpaces skips a flag cleared since the list was shown',
     () async {

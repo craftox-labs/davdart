@@ -353,7 +353,7 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
     // lost its data (or been wiped), and these copies may be the only ones.
     return showAppDialog(
       context,
-      title: 'The server lists none of your workspaces',
+      title: 'The server lists none of your other workspaces',
       content: const Text(
         'Nothing was removed. The server may have lost its data, and the '
         'copies on this device may be the last ones. Check the server first. '

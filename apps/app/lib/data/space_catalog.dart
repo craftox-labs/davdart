@@ -159,6 +159,7 @@ class SpaceCatalog {
   static const _accountKey = 'davdart.account.v1';
   static const _userSpaceKey = 'davdart.me.v1';
   static const _goneKey = 'davdart.gone.v1';
+  static const _massKey = 'davdart.gone.mass.v1';
 
   /// The signed-in server account, if any. Its collections are the account
   /// Spaces; its password lives here once, not in every Space.
@@ -487,6 +488,8 @@ class SpaceCatalog {
     );
     account = Account(user, password);
     gone.clear();
+    _massLossIds = {};
+    massLoss = false;
     _saveGone();
     userSpaceIssue = null;
     storage.write(
@@ -582,8 +585,11 @@ class SpaceCatalog {
     ];
     if (known.isNotEmpty && known.every(gone.contains)) {
       _massLossIds = {...known};
-    } else if (!_massLossIds.every(gone.contains)) {
-      _massLossIds = {}; // one of them is back: the server recovered
+    } else {
+      // Removed workspaces no longer count; if one of the rest is back the
+      // server recovered.
+      final live = _massLossIds.where((id) => spaces.any((s) => s.id == id));
+      _massLossIds = live.every(gone.contains) ? {...live} : {};
     }
     massLoss = _massLossIds.isNotEmpty && _massLossIds.every(gone.contains);
     _saveGone();
@@ -592,7 +598,7 @@ class SpaceCatalog {
 
   /// The last successful listing lacked ALL server-backed workspaces other
   /// than the user space: the server may have lost data, so only an explicit
-  /// per-workspace Remove is offered. Not saved (every removal rescans).
+  /// per-workspace Remove is offered. Rebuilt from the saved ids on start.
   bool massLoss = false;
 
   /// The workspaces that vanished together; the suspicion holds while all
@@ -657,7 +663,10 @@ class SpaceCatalog {
     _saveGone();
   }
 
-  void _saveGone() => storage.write(_goneKey, jsonEncode(gone.toList()));
+  void _saveGone() {
+    storage.write(_goneKey, jsonEncode(gone.toList()));
+    storage.write(_massKey, jsonEncode(_massLossIds.toList()));
+  }
 
   void _loadGone() {
     gone.clear();
@@ -666,6 +675,14 @@ class SpaceCatalog {
       if (raw == null || raw.isEmpty || account == null) return;
       for (final id in jsonDecode(raw) as List) {
         if (id is String && spaces.any((s) => s.id == id)) gone.add(id);
+      }
+      final mass = storage.read(_massKey);
+      if (mass != null && mass.isNotEmpty) {
+        _massLossIds = {
+          for (final id in jsonDecode(mass) as List)
+            if (id is String && spaces.any((s) => s.id == id)) id,
+        };
+        massLoss = _massLossIds.isNotEmpty && _massLossIds.every(gone.contains);
       }
     } catch (_) {}
   }
@@ -1359,6 +1376,8 @@ class SpaceCatalog {
   void signOut() {
     account = null;
     gone.clear();
+    _massLossIds = {};
+    massLoss = false;
     absorbed.clear();
     calendarMissing.clear();
     _saveGone();
@@ -1391,7 +1410,10 @@ class SpaceCatalog {
   Future<bool> remove(String id, {bool force = false}) async {
     final at = spaces.indexWhere((s) => s.id == id);
     if (at < 0 || (id == userSpaceId && !force)) return false;
-    if (gone.remove(id)) _saveGone();
+    _massLossIds.remove(id);
+    massLoss = _massLossIds.isNotEmpty && _massLossIds.every(gone.contains);
+    gone.remove(id);
+    _saveGone();
     _deleted.add(id);
     final prefix = id == planningId ? '' : 'sp.$id.';
     if (id == planningId) {

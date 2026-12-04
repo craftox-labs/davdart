@@ -1246,7 +1246,7 @@ class AccountSection extends _Section {
         _Muted(state.spacesResult!, key: const Key('workspaces-result')),
       if (state.removableGone.isNotEmpty && state.goneSuspect)
         const _Muted(
-          'The server lists none of your workspaces. Check it before removing.',
+          'The server lists none of your other workspaces. Check it before removing.',
           key: Key('workspaces-suspect'),
         )
       else if (state.removableGone.isNotEmpty)

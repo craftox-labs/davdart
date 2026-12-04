@@ -384,9 +384,7 @@ void main() {
   group('unified board', () {
     // The saved-view board can no longer be opened from the UI (Views were
     // removed), so the shared card popover is checked on the unified board.
-    testWidgets('a card has the shared properties popover', (
-      t,
-    ) async {
+    testWidgets('a card has the shared properties popover', (t) async {
       final s = await pumpHomeApp(
         t,
         notes: [
@@ -411,6 +409,35 @@ void main() {
       await t.tap(_k('property-option-card-status-doing'));
       await t.pumpAndSettle();
       expect(PlanItem.fromNote(s.tree.find('n1')!.note).status, 'doing');
+    });
+
+    testWidgets('a saved-view board (applyView) keeps the card popover', (
+      t,
+    ) async {
+      final s = await pumpHomeApp(
+        t,
+        notes: [
+          Note(
+            uid: 'n1',
+            summary: 'One',
+            description: 'status: todo\n\nbody',
+            categories: const ['status-todo'],
+          ),
+        ],
+      );
+      s.setView(ViewMode.board);
+      await t.runAsync(() async {
+        await s.saveView('Board');
+      });
+      // No UI opens a saved view any more; the path stays working in code.
+      s.applyView(s.savedViews.single);
+      await t.pumpAndSettle();
+      expect(_k('card-more-n1'), findsOneWidget);
+      await t.tap(_k('card-more-n1'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-option-card-priority-high'));
+      await t.pumpAndSettle();
+      expect(PlanItem.fromNote(s.tree.find('n1')!.note).priorityWord, 'high');
     });
   });
 }
