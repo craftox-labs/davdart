@@ -128,20 +128,19 @@ void main() {
         },
       );
 
-      testWidgets('the pill opens the Projects panel: the Space, then the '
+      testWidgets('the pill opens the Projects panel: Overview, then the '
           'projects', (t) async {
         final s = await _app(t, size);
         await _openPicker(t);
-        // The first row is the open Space itself (no project), then the
-        // projects. With one fixed source there is no other Space to list.
+        // The first row is the workspace-wide Overview (no project), then
+        // the projects.
         expect(
           find.descendant(
             of: _k('projects-all'),
-            matching: find.text('Workspaces'),
+            matching: find.text('Overview'),
           ),
           findsOneWidget,
         );
-        expect(find.text('Workspace'), findsOneWidget);
         expect(_k('project-p1'), findsOneWidget);
         expect(_k('project-p2'), findsOneWidget);
         expect(
@@ -154,7 +153,7 @@ void main() {
         expect(_k('side-menu'), findsNothing);
         expect(s.scopeUid, 'p2');
         expect(_text(t, 'top-title'), 'Beta');
-        // The Space's own row clears the scope again.
+        // Overview clears the scope again.
         await _openPicker(t);
         await t.tap(_k('projects-all'));
         await t.pumpAndSettle();
@@ -254,7 +253,7 @@ void main() {
         expect(_k('projects-folder-sub'), findsNothing);
         expect(_k('projects-all'), findsOneWidget);
         expect(s.scopeUid, 'loose', reason: 'the picker picked nothing');
-        // The whole-Space row clears the scope.
+        // Overview clears the scope.
         await t.tap(_k('projects-all'));
         await t.pumpAndSettle();
         expect(s.scopeUid, isNull);

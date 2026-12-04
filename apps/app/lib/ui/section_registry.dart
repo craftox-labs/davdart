@@ -32,6 +32,7 @@ class SectionDef {
     required this.icon,
     required this.group,
     this.section,
+    this.workspaceAvatar = false,
   });
 
   /// The rail key suffix (`rail-<id>`), the palette id suffix (`go.<id>`) and
@@ -45,6 +46,11 @@ class SectionDef {
 
   /// The panel section it shows; null for Home.
   final Section? section;
+
+  /// Whether the rail entry is the active workspace rather than a fixed
+  /// section: its glyph is the workspace's initial and its label is its name.
+  /// [icon] stays as the fallback when no workspace is open.
+  final bool workspaceAvatar;
 }
 
 const spacesIcon = FLucideIcons.layoutGrid;
@@ -94,6 +100,7 @@ const List<SectionDef> sectionDefs = [
     icon: FLucideIcons.folderKanban,
     group: SectionGroup.projects,
     section: Section.projects,
+    workspaceAvatar: true,
   ),
   SectionDef(
     id: 'search',

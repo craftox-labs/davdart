@@ -18,6 +18,7 @@ import 'section_registry.dart';
 import 'sidebar.dart';
 import 'surface.dart';
 import 'theme.dart';
+import 'workspace_avatar.dart';
 
 /// The window-filling frame in the frame colour. On a wide screen it
 /// holds the [IconRail], a header row in the frame tone (the document tabs)
@@ -305,7 +306,11 @@ class RailButton extends StatelessWidget {
     this.mirror = false,
     this.badge = 0,
     this.dot = false,
+    this.avatarName,
   });
+
+  /// A workspace name to show as an initial instead of [icon].
+  final String? avatarName;
 
   /// A still dot on the button's corner (something unseen in that section);
   /// a count [badge] takes its place when both are set.
@@ -347,11 +352,14 @@ class RailButton extends StatelessWidget {
         onPress: onPress,
         builder: (context, states, _) {
           final hovered = states.contains(FTappableVariant.hovered);
-          final glyph = Icon(
-            icon,
-            size: t.icons.rail,
-            color: active ? t.onActiveItem : t.rail,
-          );
+          final name = avatarName?.trim();
+          final Widget glyph = name != null && name.isNotEmpty
+              ? WorkspaceAvatar(name: name)
+              : Icon(
+                  icon,
+                  size: t.icons.rail,
+                  color: active ? t.onActiveItem : t.rail,
+                );
           Widget flag(Widget body) => badge <= 0 && !dot
               ? body
               : Stack(
@@ -439,10 +447,19 @@ class SectionButton extends StatelessWidget {
     this.mirror = false,
     this.badge = 0,
     this.dot = false,
+    this.label,
+    this.avatarName,
   });
   final SectionDef def;
   final int badge;
   final bool dot;
+
+  /// Overrides [SectionDef.label], for the rail entry that names the active
+  /// workspace.
+  final String? label;
+
+  /// Workspace name to show as an initial; null uses the section's icon.
+  final String? avatarName;
   final bool active;
   final VoidCallback onPress;
   final bool tab;
@@ -457,7 +474,8 @@ class SectionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return RailButton(
       icon: def.icon,
-      label: def.label,
+      label: label ?? def.label,
+      avatarName: avatarName,
       active: active,
       onPress: onPress,
       tab: tab,
@@ -557,6 +575,9 @@ class IconRail extends StatelessWidget {
 
     Widget button(SectionDef d, {bool tabJoined = true}) {
       final s = d.section;
+      final workspace = d.workspaceAvatar
+          ? state.currentSpaceName ?? workspacesLabel
+          : null;
       // Folded at Home, no panel is docked: Home is the one current place, so
       // the section the folded panel would reopen is not lit as well.
       final onlyHome = !strip && state.atHome && state.sidebarCollapsed;
@@ -568,6 +589,8 @@ class IconRail extends StatelessWidget {
         child: SectionButton(
           key: Key('rail-${d.id}'),
           def: d,
+          label: workspace ?? d.label,
+          avatarName: workspace,
           // Home has no panel: it is marked while the main area shows it,
           // never as a tab joined to the panel.
           active: s == null

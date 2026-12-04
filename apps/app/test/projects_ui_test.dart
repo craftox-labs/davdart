@@ -1,6 +1,11 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/shell_frame.dart';
+import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -54,6 +59,22 @@ Future<AppState> _app(
   return s;
 }
 
+/// The same app with a named workspace, so the rail can name and initial it.
+Future<AppState> _namedApp(WidgetTester t, String name) async {
+  t.view.physicalSize = const Size(1280, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final storage = MemoryStorage();
+  storage.write('davdart.spaces.v1', '[{"id":"planning","name":"$name"}]');
+  final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
+  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  s.setSection(Section.projects);
+  await t.pumpAndSettle();
+  return s;
+}
+
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
@@ -75,6 +96,57 @@ void main() {
       expect(_k('project-progress-a'), findsOneWidget);
       expect(_k('proj-placeholder-a'), findsOneWidget);
       expect(t.widget<Text>(_k('projects-else-counts')).data, '1 open');
+      await _end(t);
+    });
+
+    testWidgets('the rail names the active workspace and shows its initial', (
+      t,
+    ) async {
+      await _namedApp(t, 'craftox');
+      final rail = t.widget<SectionButton>(_k('rail-projects'));
+      expect(rail.label, 'craftox');
+      expect(rail.avatarName, 'craftox');
+      expect(
+        find.descendant(of: _k('rail-projects'), matching: find.text('C')),
+        findsOneWidget,
+      );
+      await _end(t);
+    });
+
+    testWidgets('Overview clears the scope and shows Home', (t) async {
+      final s = await _app(t);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: _k('projects-all'),
+          matching: find.byKey(const Key('projects-overview-label')),
+        ),
+        findsOneWidget,
+      );
+      expect(t.widget<Text>(_k('projects-overview-label')).data, 'Overview');
+      s.openFolder('sub');
+      await t.pumpAndSettle();
+      await t.tap(_k('projects-all'));
+      await t.pumpAndSettle();
+      expect(s.scopeUid, isNull);
+      expect(s.atHome, isTrue);
+      expect(_k('home-page'), findsOneWidget);
+      expect(_k('overview-page'), findsNothing);
+      await _end(t);
+    });
+
+    testWidgets('Overview is lit only while no project is in scope', (t) async {
+      final s = await _app(t);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      Surface overview() => t.widget<Surface>(
+        find.descendant(of: _k('projects-all'), matching: find.byType(Surface)),
+      );
+      expect(overview().selected, isTrue);
+      s.openFolder('a');
+      await t.pumpAndSettle();
+      expect(overview().selected, isFalse);
       await _end(t);
     });
 

@@ -14,7 +14,6 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart' show workspacesLabel;
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'placeholder_card.dart';
@@ -101,10 +100,11 @@ class ProjectProgressBar extends StatelessWidget {
 }
 
 /// The Projects panel: the Space's projects, most recent first, as cards. A
-/// card opens (or focuses) that project's own tab; the Space's name row
-/// leaves any project and goes Home. Row actions are behind the ⋯ and a long
-/// press. Folders are not drilled here: their notes are the project's Notes
-/// view. [onPick] runs after a pick, to close the phone's side menu.
+/// card opens (or focuses) that project's own tab; the Overview row leaves
+/// any project and shows the workspace's Home. Row actions are behind the ⋯
+/// and a long press. Folders are not drilled here: their notes are the
+/// project's Notes view. [onPick] runs after a pick, to close the phone's side
+/// menu.
 class ProjectsPanel extends StatefulWidget {
   const ProjectsPanel({super.key, required this.state, this.onPick});
   final AppState state;
@@ -134,13 +134,15 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             (scope == null ? null : ix.projectOf(scope)?.uid);
 
         /// Selecting a project opens (or focuses) its own tab; the panel stays
-        /// the project list. The Space row leaves any project and goes Home.
+        /// the project list. Overview leaves any project: Home is shown first,
+        /// then the scope is cleared, so a loose scope saved for Home does not
+        /// come back with it.
         Future<void> open(String? uid) async {
           var picked = false;
           await state.guarded(() {
             if (uid == null) {
-              state.openFolder(null);
               state.showHome();
+              state.openFolder(null);
             } else {
               state.openProjectTab(uid);
             }
@@ -374,23 +376,18 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                 child: Row(
                   children: [
                     Icon(
-                      FLucideIcons.layoutList,
+                      FLucideIcons.layoutDashboard,
                       size: t.icons.tree,
                       color: t.muted,
                     ),
                     SizedBox(width: t.space.sm),
                     Expanded(
                       child: Text(
-                        state.currentSpaceName ?? workspacesLabel,
+                        'Overview',
+                        key: const Key('projects-overview-label'),
                         style: t.type.bodyStyle,
                       ),
                     ),
-                    if (scope == null)
-                      Text(
-                        'Workspace',
-                        key: const Key('projects-all-mark'),
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
                   ],
                 ),
               ),
