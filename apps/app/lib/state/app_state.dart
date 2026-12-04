@@ -1073,12 +1073,19 @@ class AppState extends ChangeNotifier {
   /// Removes Space [id] from this device only (server data is never
   /// touched; no request is made). Removing the open Space opens the
   /// nearest remaining one; removing another leaves the open Space alone.
-  Future<void> removeSpace(String id) async {
+  Future<void> removeSpace(String id, {bool discardDrafts = false}) async {
     final c = catalog;
     if (c == null || c.meId == id || !c.spaces.any((s) => s.id == id)) {
       return;
     }
     final isCurrent = c.current == id;
+    // A server delete has already destroyed the data: there is nothing left
+    // to save, and asking here could leave the removed Space mounted.
+    if (discardDrafts && isCurrent) {
+      _drafts.clear();
+      _taskDrafts.clear();
+      _eventDrafts.clear();
+    }
     final viewsKey = id == SpaceCatalog.planningId
         ? _viewsKey
         : '$_viewsKey.$id';

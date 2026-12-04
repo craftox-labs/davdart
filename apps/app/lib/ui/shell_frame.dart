@@ -635,8 +635,13 @@ class IconRail extends StatelessWidget {
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
       final meLit = !isMeItem || state.isMeMounted;
+      // The wide rail marks an avatar only for its own mounted Space and
+      // only with the panel open. The phone strip has one fixed Projects
+      // entry: it stays lit for the section it shows, folded or not.
       final avatarLit =
-          isAvatar && mountedAvatar && sectionLit && !state.sidebarCollapsed;
+          isAvatar &&
+          sectionLit &&
+          (strip || (mountedAvatar && !state.sidebarCollapsed));
       final b = NavRow(
         nav: state.nav,
         list: KeyNav.railList,

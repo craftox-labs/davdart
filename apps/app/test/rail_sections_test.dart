@@ -335,6 +335,73 @@ void main() {
     });
   });
 
+  group('rail reaches every mounted workspace', () {
+    test('a hidden mounted workspace keeps its lit Projects entry', () {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      c.spaces.add(
+        SpaceInfo(
+          'srv-cal',
+          'Calendar',
+          source: const Source(
+            collection: 'tm/cal/',
+            components: ComponentSet(notes: false, tasks: true, events: true),
+          ),
+        ),
+      );
+      c.select('srv-cal');
+      // The panel refuses to hide the open Space; a hide set before it was
+      // mounted is the state this entry still has to handle.
+      final at = c.spaces.indexWhere((sp) => sp.id == 'srv-cal');
+      c.spaces[at] = c.spaces[at].withHidden(true);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+
+      final projects = workspaceRailEntries(s).where((d) => d.id == 'projects');
+
+      expect(projects, hasLength(1));
+      expect(projects.single.label, 'Calendar');
+      expect(c.spaces.last.hidden, isTrue);
+    });
+
+    test('Me mounted keeps a Projects entry with the folder icon', () {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      expect(s.isMeMounted, isTrue);
+
+      final projects = railEntries(s)
+          .where((d) => d.section == Section.projects);
+
+      expect(projects, hasLength(1));
+      expect(projects.single.workspaceAvatar, isFalse);
+      expect(projects.single.id, 'projects');
+    });
+
+    testWidgets('the phone strip lights Projects for Me even when folded', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(500, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      s.setSection(Section.projects);
+      s.setSidebarCollapsed(true);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+
+      expect(_k('rail-projects'), findsOneWidget);
+      final button = t.widget<SectionButton>(_k('rail-projects'));
+      expect(button.active, isTrue);
+      expect(button.avatarName, isNull);
+      await _end(t);
+    });
+  });
+
   group('Me rail with another workspace mounted', () {
     const ids = ['home', 'inbox', 'notes', 'tasks', 'events'];
 
