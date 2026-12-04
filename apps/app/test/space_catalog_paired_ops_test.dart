@@ -236,6 +236,75 @@ void main() {
     expect(info.items, 2);
   });
 
+  test('a calendar claimed by another workspace is never deleted', () async {
+    final log = <String>[];
+    final client = MockClient((r) async {
+      log.add('${r.method} ${r.url.path}');
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(_listing, 207);
+      }
+      if (r.method == 'REPORT') return http.Response(_emptyReport, 207);
+      if (r.method == 'DELETE') return http.Response('', 204);
+      return http.Response('', 404);
+    });
+    final c = catalog(client)..account = const Account('tm', 'pw');
+    c.add('Me'); // Me is protected, but its path still counts as a conflict.
+    c.spaces.add(SpaceInfo('srv-other', 'Other', collection: 'tm/abc-cal/'));
+    c.spaces.add(
+      SpaceInfo(
+        'srv-abc',
+        'Work',
+        collection: 'tm/abc/',
+        calendar: 'tm/abc-cal/',
+      ),
+    );
+
+    final err = await c.deleteOnServer(
+      'srv-abc',
+      confirmName: 'Work',
+      keepBackup: false,
+    );
+
+    expect(err, contains('Other'));
+    expect(log.where((l) => l.startsWith('DELETE')), isEmpty);
+  });
+
+  test('a calendar shared with Me is never renamed', () async {
+    final patches = <String>[];
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(_listing, 207);
+      }
+      if (r.method == 'PROPPATCH') {
+        patches.add(r.url.path);
+        return http.Response(_okPatch, 207);
+      }
+      return http.Response('', 404);
+    });
+    final c = catalog(client)..account = const Account('tm', 'pw');
+    final me = c.add('Me');
+    c.spaces[0] = SpaceInfo(
+      me.id,
+      me.name,
+      collection: 'tm/mine/',
+      calendar: 'tm/abc-cal/',
+    );
+    c.spaces.add(
+      SpaceInfo(
+        'srv-abc',
+        'Work',
+        collection: 'tm/abc/',
+        calendar: 'tm/abc-cal/',
+      ),
+    );
+
+    final err = await c.renameSpace('srv-abc', 'Studio');
+
+    expect(err, contains('Me'));
+    expect(patches, isEmpty);
+    expect(c.spaces.last.name, 'Work');
+  });
+
   test('a calendar-only Space stays a single unpaired collection', () async {
     final log = <String>[];
     final client = MockClient((r) async {

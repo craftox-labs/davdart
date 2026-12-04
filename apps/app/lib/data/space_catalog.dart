@@ -859,6 +859,22 @@ class SpaceCatalog {
     httpClient: httpClient,
   );
 
+  /// The other workspace that uses [s]'s calendar as its own journal or
+  /// paired calendar, if any. A pairing comes from a server property, so a
+  /// bad value must never let a delete or rename touch another Space's data.
+  String? _calendarConflict(SpaceInfo s) {
+    final cal = s.calendar;
+    if (cal == null) return null;
+    final path = _norm(cal);
+    if (s.collection != null && _norm(s.collection!) == path) return s.name;
+    for (final o in spaces) {
+      if (o.id == s.id) continue;
+      if (o.collection != null && _norm(o.collection!) == path) return o.name;
+      if (o.calendar != null && _norm(o.calendar!) == path) return o.name;
+    }
+    return null;
+  }
+
   /// Renames Space [id]. For an account Space the server's display name is
   /// changed first, so other apps see it; null means done, else the reason.
   Future<String?> renameSpace(String id, String name) async {
@@ -868,6 +884,10 @@ class SpaceCatalog {
     if (n.isEmpty) return 'Enter a name';
     if (spaces.any((s) => s.id != id && s.name == n)) {
       return 'Another workspace already has that name';
+    }
+    final conflict = _calendarConflict(spaces[i]);
+    if (conflict != null) {
+      return 'The calendar is also used by "$conflict"; nothing was renamed';
     }
     final a = account;
     final path = spaces[i].collection;
@@ -1033,6 +1053,10 @@ class SpaceCatalog {
     final path = info?.collection;
     if (id == meId) return 'Your Me workspace cannot be deleted';
     if (a == null || path == null) return 'Not an account workspace';
+    final conflict = _calendarConflict(info!);
+    if (conflict != null) {
+      return 'The calendar is also used by "$conflict"; nothing was deleted';
+    }
     final service = _service(a);
     final dir = backupDir ?? backup.backupDirectory();
     final writer = keepBackup ? backup.backupWriter() : (_, _) => null;
