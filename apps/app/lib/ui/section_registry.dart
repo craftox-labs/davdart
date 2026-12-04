@@ -225,13 +225,22 @@ List<SectionDef> railEntries(AppState? state) {
   return top;
 }
 
-/// The phone strip keeps the Me section and one Projects entry, with no
-/// avatar per Space.
+/// The phone strip keeps the Me section and one fixed Projects entry, with
+/// no avatar per Space: the old folder icon stays, whatever Space is open.
 List<SectionDef> phoneRailEntries(AppState? state) {
   final visible = _visibleDefs(state);
+  final projects = visible['projects'];
   return [
     for (final d in sectionDefs)
-      if ((isMeSection(d) || d.id == 'projects') && visible[d.id] != null) d,
+      if (isMeSection(d) && visible[d.id] != null) d,
+    if (projects != null)
+      SectionDef(
+        id: projects.id,
+        label: projects.label,
+        icon: projects.icon,
+        group: projects.group,
+        section: projects.section,
+      ),
   ];
 }
 
@@ -241,17 +250,32 @@ List<SectionDef> railBottomEntries(AppState? state) => [
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,
 ];
 
-/// The wide rail's workspace avatars: Me is excluded (it has its own
-/// section), hidden Spaces are left out, and the mounted non-Me Space keeps
-/// the fixed Projects key. Catalog order is unchanged. A fixed source with no
+/// The wide rail's workspace avatars: Me is excluded from the avatars (it
+/// has its own section) but keeps a fixed Projects entry when mounted.
+/// Hidden Spaces are left out unless they are open, and the mounted one keeps
+/// the Projects key. Catalog order is unchanged. A fixed source with no
 /// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
   final active = sectionDefs.firstWhere((d) => d.id == 'projects');
   final c = state.catalog;
   if (c == null || c.meId == null) return [active];
   final out = <SectionDef>[];
+  // Me is a project Space too: when it is mounted, its Projects panel still
+  // needs an entry on the wide rail. The fixed icon marks it, not an avatar.
+  if (state.currentSpaceId == c.meId) {
+    out.add(
+      SectionDef(
+        id: active.id,
+        label: active.label,
+        icon: active.icon,
+        group: active.group,
+        section: active.section,
+      ),
+    );
+  }
   for (final sp in state.spaces) {
-    if (sp.id == c.meId || sp.hidden) continue;
+    if (sp.id == c.meId) continue;
+    if (sp.hidden && sp.id != state.currentSpaceId) continue;
     if (sp.id == state.currentSpaceId) {
       out.add(
         SectionDef(

@@ -236,7 +236,7 @@ Future<void> showDeleteFromServerDialog(
           if (!ctx.mounted) return;
           if (err == null) {
             Navigator.of(ctx).pop();
-            await state.removeSpace(id);
+            await state.removeSpace(id, discardDrafts: true);
           } else {
             setLocal(() {
               busy = false;

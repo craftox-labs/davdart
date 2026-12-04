@@ -4,6 +4,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -436,12 +437,14 @@ void main() {
         'a stored section the Space cannot hold marks the one shown',
         (t) async {
           final s = await _pumpState(t, (src) => _NoNotes(src), size);
-          // A restored section the Space cannot hold (Notes here): the panel
-          // shows another, and the strip marks that one.
+          // A restored section the Space cannot hold (Notes here): the
+          // panel shows another, and the strip marks that one. The Me group's
+          // Notes entry stays, but is not lit for the open Space.
           s.section = Section.notes;
           await t.pumpAndSettle();
           await _openMenu(t);
-          expect(_k('rail-notes'), findsNothing);
+          expect(_k('rail-notes'), findsOneWidget);
+          expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
           expect(
             find.descendant(of: _k('rail-tasks'), matching: _k('rail-tab')),
             findsOneWidget,
@@ -585,7 +588,9 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        expect(_k('rail-tasks'), findsNothing);
+        // The Me group's Tasks entry stays available; it acts in Me.
+        expect(_k('rail-tasks'), findsOneWidget);
+        expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
         expect(_k('rail-notes'), findsOneWidget);
         expect(s.supportsTasks, isFalse);
         _noError(t);
@@ -603,9 +608,11 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        // The strip shows only the sections the Space holds.
+        // The Me group's Notes entry stays; the open org-style Space shows
+        // Tasks and Events as its supported sections.
         expect(s.section, isNot(Section.notes));
-        expect(_k('rail-notes'), findsNothing);
+        expect(_k('rail-notes'), findsOneWidget);
+        expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
         expect(_k('rail-tasks'), findsOneWidget);
         expect(_k('rail-events'), findsOneWidget);
         _noError(t);

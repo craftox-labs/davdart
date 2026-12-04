@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -21,6 +22,12 @@ const _calendar =
     '<C:supported-calendar-component-set><C:comp name="VTODO"/>'
     '<C:comp name="VEVENT"/></C:supported-calendar-component-set>'
     '</prop></propstat></response>';
+
+const _soloMe =
+    '<response><href>/dav/tm/solo/</href><propstat><prop>'
+    '<displayname>Solo</displayname>'
+    '<resourcetype><collection/><C:calendar/></resourcetype>'
+    '<X:me>1</X:me></prop></propstat></response>';
 
 http.Client _server(String body) => MockClient((r) async {
   if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
@@ -119,6 +126,97 @@ void main() {
     expect(c.spaces.last.calendar, isNull);
   });
 
+  test('refresh adopts a pairing that appears on the server', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc%2F","name":"Work",'
+          '"collection":"tm/abc/","notes":false}]',
+    );
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(
+          '$_header$_journal<X:calendar>abc-cal</X:calendar>'
+          '</prop></propstat></response>$_calendar$_soloMe</multistatus>',
+          207,
+        );
+      }
+      return http.Response('', 404);
+    });
+    final c = _catalog(storage, client);
+    c.account = const Account('tm', 'pw');
+
+    await c.refresh();
+
+    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    expect(work.calendar, 'tm/abc-cal/');
+    expect((work.notes, work.tasks, work.events), (true, true, true));
+  });
+
+  test('refresh follows a calendar re-pointed on the server', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc%2F","name":"Work",'
+          '"collection":"tm/abc/","calendar":"tm/old-cal/"}]',
+    );
+    const newCal =
+        '<response><href>/dav/tm/new-cal/</href><propstat><prop>'
+        '<displayname>New calendar</displayname>'
+        '<resourcetype><collection/><C:calendar/></resourcetype>'
+        '<C:supported-calendar-component-set><C:comp name="VTODO"/>'
+        '<C:comp name="VEVENT"/></C:supported-calendar-component-set>'
+        '</prop></propstat></response>';
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(
+          '$_header$_journal<X:calendar>new-cal</X:calendar>'
+          '</prop></propstat></response>$newCal$_soloMe</multistatus>',
+          207,
+        );
+      }
+      return http.Response('', 404);
+    });
+    final c = _catalog(storage, client);
+    c.account = const Account('tm', 'pw');
+
+    await c.refresh();
+
+    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    expect(work.calendar, 'tm/new-cal/');
+  });
+
+  test('refresh applies a changed component set', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc%2F","name":"Work",'
+          '"collection":"tm/abc/","notes":false,"tasks":false,'
+          '"events":false}]',
+    );
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(
+          '$_header<response><href>/dav/tm/abc/</href><propstat><prop>'
+          '<displayname>Work</displayname>'
+          '<resourcetype><collection/><C:calendar/></resourcetype>'
+          '<C:supported-calendar-component-set><C:comp name="VTODO"/>'
+          '</C:supported-calendar-component-set>'
+          '</prop></propstat></response>$_soloMe</multistatus>',
+          207,
+        );
+      }
+      return http.Response('', 404);
+    });
+    final c = _catalog(storage, client);
+    c.account = const Account('tm', 'pw');
+
+    await c.refresh();
+
+    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    expect((work.notes, work.tasks, work.events), (false, true, false));
+  });
+
   test('a paired workspace is gone when its calendar disappears', () async {
     var body =
         _header +
@@ -147,6 +245,24 @@ void main() {
 
     expect(c.gone, {id});
     expect(c.spaces.single.calendar, 'tm/abc-cal/');
+  });
+
+  test('a calendar later claimed by another journal is marked gone', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc-cal%2F","name":"Calendar",'
+          '"collection":"tm/abc-cal/"}]',
+    );
+    final body =
+        '$_header$_journal<X:calendar>abc-cal</X:calendar>'
+        '</prop></propstat></response>$_calendar</multistatus>';
+    final c = _catalog(storage, _server(body));
+
+    await c.signIn('tm', 'pw');
+
+    expect(c.gone, {'srv-tm%2Fabc-cal%2F'});
+    expect(c.spaces.map((s) => s.name), contains('Calendar'));
   });
 
   test('a paired catalog entry loads, saves and renames', () {

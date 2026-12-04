@@ -4,6 +4,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -181,9 +182,14 @@ void main() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
+    // Me keeps its disabled menu entry, with a reason, instead of hiding it.
     expect(
-      find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
-      findsNothing,
+      t
+          .widget<FItem>(
+            find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
+          )
+          .enabled,
+      isFalse,
     );
     await t.tapAt(const Offset(1300, 10));
     await t.pumpAndSettle();
@@ -203,6 +209,30 @@ void main() {
     expect(seen.where((e) => e == 'DELETE /dav/c/'), hasLength(1));
     expect(s.spaces.map((e) => e.name), ['Planning']);
     expect(s.currentSpaceId, s.catalog!.current);
+  });
+
+  testWidgets('a kept draft cannot block local removal after server delete', (
+    t,
+  ) async {
+    final (s, seen, tmp) = await _setup();
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final uid = (await s.addTask('Unsaved'))!;
+    s.startTaskEdit(uid);
+    s.taskDraftFor(uid)!.titleController.text = 'Changed';
+    var asked = 0;
+    s.leaveGuard = () async {
+      asked++;
+      return DraftChoice.keep;
+    };
+    await _open(t, s);
+    await t.enterText(find.byKey(const Key('server-delete-name')), 'Work');
+    await t.pump();
+    await t.tap(find.byKey(const Key('server-delete-go')));
+    await t.pumpAndSettle();
+
+    expect(seen.where((e) => e == 'DELETE /dav/c/'), hasLength(1));
+    expect(s.spaces.map((e) => e.name), ['Planning']);
+    expect(asked, 0);
   });
 
   testWidgets('skipping the backup shows a warning and writes no files', (

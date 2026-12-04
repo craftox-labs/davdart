@@ -21,12 +21,16 @@ http.Client davClient() => MockClient((r) async {
 SpaceNoteSource sourceFor(
   Source source,
   Account account,
-  KeyValueStorage flags,
-) => SpaceNoteSource(
+  KeyValueStorage flags, {
+  String? calendarPath,
+  bool catalogCalendar = false,
+}) => SpaceNoteSource(
   Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
   source: source,
   account: account,
   flags: flags,
+  calendarPath: calendarPath,
+  catalogCalendar: catalogCalendar,
   davBase: Uri.parse('https://fake.test/dav/'),
   httpClient: davClient(),
 );
@@ -74,6 +78,51 @@ void main() {
     expect(s.connected, isTrue);
     await s.syncTasks();
     expect(requests, ['REPORT /dav/calendar/']);
+  });
+
+  test('the catalog calendar replaces a stale saved login calendar', () async {
+    final flags = MemoryStorage();
+    flags.write(
+      SpaceNoteSource.loginKey,
+      '{"path":"journal/","user":"tm","account":true,'
+      '"calendar":"old/"}',
+    );
+    const account = Account('tm', 'pw');
+    final s = sourceFor(
+      const Source(collection: 'journal/'),
+      account,
+      flags,
+      catalogCalendar: true,
+    );
+
+    expect(s.connected, isTrue);
+    expect(s.pairedConnected, isFalse);
+    expect(flags.read(SpaceNoteSource.loginKey), isNot(contains('calendar')));
+  });
+
+  test('a re-pointed calendar resets the old tasks token', () async {
+    final flags = MemoryStorage();
+    flags.write(
+      SpaceNoteSource.loginKey,
+      '{"path":"journal/","user":"tm","account":true,'
+      '"calendar":"old/"}',
+    );
+    const account = Account('tm', 'pw');
+    final s = sourceFor(
+      const Source(collection: 'journal/'),
+      account,
+      flags,
+      calendarPath: 'new/',
+      catalogCalendar: true,
+    );
+    await s.taskStore.setSyncToken('from-old-calendar');
+    await s.eventStore.setSyncToken('from-old-calendar');
+
+    expect(s.pairedConnected, isTrue);
+    expect(flags.read(SpaceNoteSource.loginKey), contains('new/'));
+    await s.syncAll(notes: false, tasks: true, events: true);
+    expect(await s.taskStore.getSyncToken(), isNot('from-old-calendar'));
+    expect(await s.eventStore.getSyncToken(), isNot('from-old-calendar'));
   });
 
   test('a legacy Space still uses one client for every component', () async {

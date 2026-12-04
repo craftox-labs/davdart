@@ -184,6 +184,19 @@ class SpaceCatalog {
 
   String? _meId;
 
+  /// Why the account's Me pair could not be made, for the caller to show.
+  /// Cleared as soon as a Me Space is chosen.
+  String? meIssue;
+
+  /// An empty stored Me key means "no Me yet, do not pick an arbitrary
+  /// server Space": the last attempt to make the pair failed.
+  bool _meUnresolved = false;
+
+  /// Discovery adds account Spaces before Me is resolved. No default may be
+  /// written in that window, or a failed Me creation locks in an ordinary
+  /// server Space for good.
+  bool _deferMe = false;
+
   /// The user's own Space. Offline it is the first local Space; a signed-in
   /// account's flagged Me collection overrides that fallback on discovery.
   /// Null only before the first Space exists (the first-run screen).
@@ -203,6 +216,8 @@ class SpaceCatalog {
   void _chooseMe(String id) {
     final i = spaces.indexWhere((s) => s.id == id);
     _meId = id;
+    _meUnresolved = false;
+    meIssue = null;
     storage.write(_meKey, id);
     if (i >= 0 && spaces[i].hidden) {
       spaces[i] = spaces[i].withHidden(false);
@@ -262,11 +277,13 @@ class SpaceCatalog {
         _meId = me;
       } else {
         // A stored Me that vanished outside the app is re-created: the Me
-        // section always has a workspace of its own.
+        // section always has a workspace of its own, not another local one.
         final again = add('Me');
         if (current == null) current = again.id;
-        _save();
+        _chooseMe(again.id);
       }
+    } else if (me != null) {
+      _meUnresolved = true;
     } else if (spaces.isNotEmpty) {
       // The legacy Planning Space is the default local one; on a newer
       // install it is simply the first local Space the user made.
@@ -370,8 +387,21 @@ class SpaceCatalog {
     return spaces.firstOrNull?.id;
   }
 
+  /// A fallback that was on this device before sign-in: safe to keep when
+  /// the account's Me pair cannot be made. An arbitrary server Space is not.
+  String? _defaultLocalMeId() {
+    for (final s in spaces) {
+      if (s.id == planningId) return s.id;
+    }
+    for (final s in spaces) {
+      if (!s.onServer) return s.id;
+    }
+    return null;
+  }
+
   void _save() {
-    if (_meId == null && spaces.isNotEmpty) {
+    if (_meUnresolved && _meId == null) storage.write(_meKey, '');
+    if (_meId == null && spaces.isNotEmpty && !_deferMe && !_meUnresolved) {
       _meId = _defaultMeId();
       if (_meId != null) storage.write(_meKey, _meId!);
     }
@@ -442,13 +472,20 @@ class SpaceCatalog {
     final found = await _discover(user, password);
     account = Account(user, password);
     gone.clear();
+    meIssue = null;
     storage.write(
       _accountKey,
       jsonEncode({'user': user, 'password': password}),
     );
-    final added = await _addFound(found);
-    _updateGone(found);
-    return added + await _resolveMe(found, account!);
+    _deferMe = true;
+    try {
+      final added = await _addFound(found);
+      _updateGone(found);
+      return added + await _resolveMe(found, account!);
+    } finally {
+      _deferMe = false;
+      _save();
+    }
   }
 
   /// Finds collections created elsewhere since sign-in.
@@ -456,9 +493,16 @@ class SpaceCatalog {
     final a = account;
     if (a == null) return 0;
     final found = await _discover(a.user, a.password);
-    final added = await _addFound(found);
-    _updateGone(found);
-    return added + await _resolveMe(found, a);
+    meIssue = null;
+    _deferMe = true;
+    try {
+      final added = await _addFound(found);
+      _updateGone(found);
+      return added + await _resolveMe(found, a);
+    } finally {
+      _deferMe = false;
+      _save();
+    }
   }
 
   /// A paired Space is gone when its journal is gone or the calendar it
@@ -473,12 +517,18 @@ class SpaceCatalog {
       ],
     };
     final journals = {for (final f in found) _norm(f.path): f};
+    // A calendar another journal has claimed is no longer its own Space.
+    final claimed = {
+      for (final f in found)
+        if (f.calendarHref != null) _norm(f.calendarHref!),
+    };
     gone
       ..clear()
       ..addAll([
         for (final s in spaces)
           if (s.collection != null &&
-              (!here.contains(_norm(s.collection!)) ||
+              (claimed.contains(_norm(s.collection!)) ||
+                  !here.contains(_norm(s.collection!)) ||
                   (s.calendar != null &&
                       journals[_norm(s.collection!)]?.calendarMissing == true)))
             s.id,
@@ -601,22 +651,25 @@ class SpaceCatalog {
     spaces[i] = s.renamed(n);
   }
 
-  /// The server's component set wins, like its name.
+  /// The server's component set and pairing win, like its name. A pairing
+  /// that appears or moves on the server is adopted here too, so devices
+  /// never split tasks and events between the journal and a stale calendar.
   void _applyComponents(int i, FoundCollection f) {
     final s = spaces[i];
-    // The server wins: a pairing that disappeared there disappears here too.
-    final source = f.calendarHref == null
-        ? s.source.withCalendar(null)
-        : s.source;
-    final updated = SpaceInfo(
-      s.id,
-      s.name,
-      source: source,
-      notes: f.notes,
-      tasks: f.tasks,
-      events: f.events,
-      hidden: s.hidden,
+    final source = Source(
+      kind: s.source.kind,
+      account: s.source.account,
+      collection: s.source.collection,
+      calendar: f.calendarHref,
+      components: ComponentSet(
+        notes: f.notes,
+        // A journal Space is a project Space: it takes tasks and events too,
+        // whatever its collection advertises.
+        tasks: f.tasks || f.notes,
+        events: f.events || f.notes,
+      ),
     );
+    final updated = SpaceInfo(s.id, s.name, source: source, hidden: s.hidden);
     if (updated.source != s.source) spaces[i] = updated;
   }
 
@@ -688,19 +741,52 @@ class SpaceCatalog {
     return flagged.firstOrNull;
   }
 
+  /// A local Space from before sign-in is a safe Me fallback; a server
+  /// Space found by discovery is not, until its pair is known to exist.
+  void _fallbackLocalMe() {
+    if (_meId != null || _meUnresolved) return;
+    final local = _defaultLocalMeId();
+    if (local != null) _chooseMe(local);
+  }
+
   /// Discovery's marker decides Me. Without one, an account gets its own Me
   /// pair once; a local Space keeps being the fallback while signed out.
   Future<int> _resolveMe(List<FoundCollection> found, Account a) async {
     final flagged = _flaggedMe(found);
     if (flagged != null) {
       final at = spaces.indexWhere((s) => s.collection == flagged.path);
-      if (at >= 0) _chooseMe(spaces[at].id);
+      if (at >= 0) {
+        _chooseMe(spaces[at].id);
+      } else {
+        _fallbackLocalMe();
+      }
       return 0;
     }
     // A marker on something that is not a paired journal still means an
     // Me collection exists: never create a second one behind its back.
-    if (found.any((f) => f.isMe)) return 0;
-    return _createMePair(a, found);
+    if (found.any((f) => f.isMe)) {
+      _fallbackLocalMe();
+      return 0;
+    }
+    final added = await _createMePair(a, found);
+    _fallbackLocalMe();
+    return added;
+  }
+
+  /// Leaves Me unset (and tells the caller why) when the account pair could
+  /// not be made, instead of silently locking an unrelated Space in.
+  void _meCreationFailed(Object error) {
+    meIssue = 'Could not create your Me workspace: $error';
+    final local = _defaultLocalMeId();
+    if (local != null) {
+      _chooseMe(local);
+      // The message must survive the successful choice of an old fallback.
+      meIssue = 'Could not create your Me workspace: $error';
+      return;
+    }
+    _meId = null;
+    _meUnresolved = true;
+    storage.write(_meKey, '');
   }
 
   /// The collection id for an account's Me pair: the login name, lower-case
@@ -716,6 +802,9 @@ class SpaceCatalog {
   /// account-name suffixed paths instead. Returns how many workspaces were
   /// newly listed.
   Future<int> _createMePair(Account a, List<FoundCollection> found) async {
+    // Discovery can miss a marker written while it was reading. Another
+    // device's flagged pair always wins over a second one.
+    if (found.any((f) => f.isMe)) return 0;
     final home = _service(a).home;
     final base = _meCollectionId(a.user);
     var journalId = base;
@@ -739,10 +828,14 @@ class SpaceCatalog {
     final journalPath = davPath(_davBase, journal);
     final calPath = davPath(_davBase, calendar);
 
-    // A pair made by this device but missing from the listing still belongs
-    // to us: reapply the properties instead of making another one.
+    // A pair made by this device and still on the server keeps its local
+    // Space: reapply the properties instead of making another one. A pair
+    // deleted elsewhere must be recreated, not left flagged as Me forever.
     final existing = spaces.indexWhere((s) => s.collection == journalPath);
-    if (existing >= 0) {
+    final stillThere = found.any((f) => _norm(f.path) == _norm(journalPath));
+    // An empty listing is not trusted as "everything was deleted": keep
+    // the local pair then, as discovery does for ordinary Spaces.
+    if (existing >= 0 && (found.isEmpty || stillThere)) {
       final linked = spaces[existing].calendar;
       final cal = linked == null ? calendar : _davBase.resolve(linked);
       await _ignoreServerError(
@@ -764,6 +857,16 @@ class SpaceCatalog {
       );
       _chooseMe(spaces[existing].id);
       return 0;
+    }
+    if (existing >= 0) {
+      final stale = spaces[existing];
+      final wasMe = stale.id == _meId;
+      // Keep the records until the new Space is added: its id is the same,
+      // and _addFound clears everything the old Space left behind.
+      await remove(stale.id, force: true);
+      if (wasMe) _meId = null;
+      _meUnresolved = true;
+      storage.write(_meKey, '');
     }
 
     var createdJournal = false;
@@ -802,7 +905,7 @@ class SpaceCatalog {
         password: a.password,
         client: httpClient,
       );
-    } catch (_) {
+    } catch (e) {
       if (createdCalendar) {
         await _ignoreServerError(
           () => CalDavClient.deleteCollection(
@@ -823,6 +926,7 @@ class SpaceCatalog {
           ),
         );
       }
+      _meCreationFailed(e);
       return 0;
     }
 
@@ -831,7 +935,11 @@ class SpaceCatalog {
       FoundCollection(a.user, journalPath, calendarHref: calPath, isMe: true),
     ]);
     final at = spaces.indexWhere((s) => s.collection == journalPath);
-    if (at >= 0) _chooseMe(spaces[at].id);
+    if (at >= 0) {
+      _chooseMe(spaces[at].id);
+    } else {
+      _meCreationFailed('the new pair was not listed');
+    }
     return spaces.length - before;
   }
 
@@ -859,6 +967,22 @@ class SpaceCatalog {
     httpClient: httpClient,
   );
 
+  /// The other workspace that uses [s]'s calendar as its own journal or
+  /// paired calendar, if any. A pairing comes from a server property, so a
+  /// bad value must never let a delete or rename touch another Space's data.
+  String? _calendarConflict(SpaceInfo s) {
+    final cal = s.calendar;
+    if (cal == null) return null;
+    final path = _norm(cal);
+    if (s.collection != null && _norm(s.collection!) == path) return s.name;
+    for (final o in spaces) {
+      if (o.id == s.id) continue;
+      if (o.collection != null && _norm(o.collection!) == path) return o.name;
+      if (o.calendar != null && _norm(o.calendar!) == path) return o.name;
+    }
+    return null;
+  }
+
   /// Renames Space [id]. For an account Space the server's display name is
   /// changed first, so other apps see it; null means done, else the reason.
   Future<String?> renameSpace(String id, String name) async {
@@ -868,6 +992,10 @@ class SpaceCatalog {
     if (n.isEmpty) return 'Enter a name';
     if (spaces.any((s) => s.id != id && s.name == n)) {
       return 'Another workspace already has that name';
+    }
+    final conflict = _calendarConflict(spaces[i]);
+    if (conflict != null) {
+      return 'The calendar is also used by "$conflict"; nothing was renamed';
     }
     final a = account;
     final path = spaces[i].collection;
@@ -1033,22 +1161,18 @@ class SpaceCatalog {
     final path = info?.collection;
     if (id == meId) return 'Your Me workspace cannot be deleted';
     if (a == null || path == null) return 'Not an account workspace';
+    final conflict = _calendarConflict(info!);
+    if (conflict != null) {
+      return 'The calendar is also used by "$conflict"; nothing was deleted';
+    }
     final service = _service(a);
     final dir = backupDir ?? backup.backupDirectory();
     final writer = keepBackup ? backup.backupWriter() : (_, _) => null;
     try {
-      final calPath = info!.calendar;
-      if (calPath != null) {
-        // The paired calendar is hidden from ordinary collection listings,
-        // so it is removed directly; the journal keeps the backed-up,
-        // confirmed delete below.
-        await CalDavClient.deleteCollection(
-          _davBase.resolve(calPath),
-          username: a.user,
-          password: a.password,
-          client: httpClient,
-        );
-      }
+      // The service handles both halves of a pair: it checks the journal's
+      // name and backs up each collection before deleting anything. Never
+      // remove the calendar here first, or a refused journal delete would
+      // leave the tasks and events gone without a backup.
       await service.delete(
         _davBase.resolve(path),
         confirmName: confirmName,
@@ -1099,9 +1223,9 @@ class SpaceCatalog {
   /// remain. The legacy Planning Space has unprefixed keys: exactly
   /// [legacyKeys] go, never another Space's keys. Per-item records in the
   /// [ItemStore] are removed too.
-  Future<bool> remove(String id) async {
+  Future<bool> remove(String id, {bool force = false}) async {
     final at = spaces.indexWhere((s) => s.id == id);
-    if (at < 0 || id == meId) return false;
+    if (at < 0 || (id == meId && !force)) return false;
     gone.remove(id);
     _deleted.add(id);
     final prefix = id == planningId ? '' : 'sp.$id.';
@@ -1231,6 +1355,7 @@ class SpaceCatalog {
       ),
       source: info.source.withAccount(info.onServer ? account?.user : null),
       calendarPath: info.calendar,
+      catalogCalendar: true,
       account: info.onServer ? account : null,
       flags: scoped,
       davBase: davBase,

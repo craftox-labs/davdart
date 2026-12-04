@@ -25,6 +25,8 @@ void main() {
     final c = _catalog(storage);
     expect(c.spaces.map((s) => s.id), contains('p'));
     expect(c.meId, isNot('gone'));
+    expect(c.meInfo!.name, 'Me');
+    expect(c.meId, isNot('p'));
     expect(c.spaces.any((s) => s.id == c.meId), isTrue);
     expect(storage.read('davdart.me.v1'), c.meId);
   });

@@ -1,5 +1,6 @@
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
+import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -264,6 +265,82 @@ void main() {
 
     expect(c.meInfo!.collection, 'tm/a/');
   });
+
+  test('a Me journal deleted elsewhere is recreated as Me', () async {
+    var body = _listing(
+      _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
+          _calendar('tm-cal', 'tm calendar'),
+    );
+    final methods = <String>[];
+    final client = MockClient((r) async {
+      methods.add('${r.method} ${r.url.path}');
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(body, 207);
+      }
+      if (r.method == 'MKCALENDAR') return http.Response('', 201);
+      if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+      return http.Response('', 404);
+    });
+    final c = _catalog(MemoryStorage(), client);
+    await c.signIn('tm', 'pw');
+    final old = c.meInfo!;
+    expect(old.collection, 'tm/tm/');
+
+    // Another client deleted both halves; discovery no longer sees them,
+    // but does see another collection (an empty listing is untrusted).
+    body = _listing(_journal('work', 'Work'));
+    await c.refresh();
+
+    expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
+      'MKCALENDAR /dav/tm/tm/',
+      'MKCALENDAR /dav/tm/tm-cal/',
+    ]);
+    final again = c.meInfo;
+    expect(again, isNotNull);
+    expect(again!.id, old.id);
+    expect(again.collection, 'tm/tm/');
+    expect(again.calendar, 'tm/tm-cal/');
+    expect(c.gone, isEmpty);
+  });
+
+  test(
+    'a failed Me creation is reported and never locks a server Space',
+    () async {
+      final methods = <String>[];
+      final client = MockClient((r) async {
+        methods.add('${r.method} ${r.url.path}');
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(
+            _listing(
+              _journal('work', 'Work', pairing: 'work-cal') +
+                  _calendar('work-cal', 'Work calendar'),
+            ),
+            207,
+          );
+        }
+        if (r.method == 'MKCALENDAR') return http.Response('', 403);
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final storage = MemoryStorage();
+      final c = SpaceCatalog(
+        storage,
+        davBase: Uri.parse('https://fake.test/dav/'),
+        httpClient: client,
+      );
+
+      await c.signIn('tm', 'pw');
+
+      expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
+      expect(c.meId, isNull);
+      expect(storage.read('davdart.me.v1'), '');
+      expect(c.meIssue, contains('Me workspace'));
+
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.signIn('tm', 'pw');
+      expect(s.syncMessage, contains('Me workspace'));
+    },
+  );
 
   test('signing out restores the local default as Me', () async {
     final storage = MemoryStorage();

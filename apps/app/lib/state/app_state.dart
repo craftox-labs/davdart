@@ -937,6 +937,7 @@ class AppState extends ChangeNotifier {
       syncMessage = n == 0
           ? 'Signed in; no new collections'
           : 'Signed in; added $n workspace${n == 1 ? '' : 's'}';
+      if (c.meIssue != null) syncMessage = '$syncMessage; ${c.meIssue}';
       // The open Space may just have been linked to the server.
       final src = source;
       if (src is EmptyNoteSource && c.current != null) {
@@ -965,6 +966,7 @@ class AppState extends ChangeNotifier {
       syncMessage = [
         n == 0 ? 'No new collections' : 'Added $n',
         if (g > 0) '$g no longer on the server',
+        if (c.meIssue != null) c.meIssue!,
       ].join('; ');
     } catch (e) {
       syncMessage = 'Could not refresh: $e';
@@ -1071,12 +1073,19 @@ class AppState extends ChangeNotifier {
   /// Removes Space [id] from this device only (server data is never
   /// touched; no request is made). Removing the open Space opens the
   /// nearest remaining one; removing another leaves the open Space alone.
-  Future<void> removeSpace(String id) async {
+  Future<void> removeSpace(String id, {bool discardDrafts = false}) async {
     final c = catalog;
     if (c == null || c.meId == id || !c.spaces.any((s) => s.id == id)) {
       return;
     }
     final isCurrent = c.current == id;
+    // A server delete has already destroyed the data: there is nothing left
+    // to save, and asking here could leave the removed Space mounted.
+    if (discardDrafts && isCurrent) {
+      _drafts.clear();
+      _taskDrafts.clear();
+      _eventDrafts.clear();
+    }
     final viewsKey = id == SpaceCatalog.planningId
         ? _viewsKey
         : '$_viewsKey.$id';
