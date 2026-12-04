@@ -79,26 +79,37 @@ void main() {
     expect(s.error, isNull);
   });
 
-  testWidgets('the Bot Space shows no Notes section', (t) async {
-    t.view.physicalSize = const Size(1280, 900);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final m = MemoryStorage();
-    final c = SpaceCatalog(
-      m,
-      davBase: Uri.parse('https://fake.test/dav/'),
-      httpClient: _server([]),
-    );
-    await t.runAsync(() => c.signIn('tm', 'pw'));
-    c.current = c.spaces.firstWhere((s) => s.name == 'Bot').id;
-    final s = _app(c, m);
-    await t.pumpWidget(DavdartApp(state: s));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('rail-notes')), findsNothing);
-    expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
-    expect(find.byKey(const Key('rail-events')), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'the Bot Space supports no Notes, but the Me rail keeps its Notes entry',
+    (t) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final m = MemoryStorage();
+      final c = SpaceCatalog(
+        m,
+        davBase: Uri.parse('https://fake.test/dav/'),
+        httpClient: _server([]),
+      );
+      await t.runAsync(() => c.signIn('tm', 'pw'));
+      c.current = c.spaces.firstWhere((s) => s.name == 'Bot').id;
+      final s = _app(c, m);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      expect(s.supportsNotes, isFalse);
+      // The Me group stays fixed; its Notes entry does not describe the Bot.
+      expect(find.byKey(const Key('rail-notes')), findsOneWidget);
+      expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
+      expect(find.byKey(const Key('rail-events')), findsOneWidget);
+      // The mounted workspace falls back to its own Tasks panel: no Notes
+      // panel and no Notes action, whatever the fixed Me rail shows.
+      expect(s.resolveSection(Section.notes), Section.tasks);
+      expect(find.byKey(const Key('tasks-view')), findsOneWidget);
+      expect(find.byKey(const Key('new-note')), findsNothing);
+      expect(find.byKey(const Key('new-task')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   Future<(AppState, List<String>)> open(List<String> comps, String name) async {
     final seen = <String>[];
