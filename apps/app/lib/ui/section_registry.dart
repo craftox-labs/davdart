@@ -13,10 +13,10 @@ import '../state/app_state.dart';
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
 enum SectionGroup {
-  /// The Me section: Home, Inbox, Notes, Tasks and Events, at the top.
+  /// The user-space section: Home, Inbox, Notes, Tasks and Events, at the top.
   personal,
 
-  /// One avatar per other workspace, below the Me section.
+  /// One avatar per other workspace, below the user-space section.
   projects,
 
   /// Global tools, under the avatars.
@@ -61,7 +61,7 @@ class SectionDef {
 const spacesIcon = FLucideIcons.layoutGrid;
 const workspacesLabel = 'Workspaces';
 
-/// Every entry, in rail order: the Me section, the workspace avatars, then
+/// Every entry, in rail order: the user-space section, the workspace avatars, then
 /// the global tools.
 const List<SectionDef> sectionDefs = [
   SectionDef(
@@ -177,9 +177,9 @@ projectViews = [
 
 /// Whether the rail shows [d] in this Space.
 bool showsInRail(SectionDef d, AppState? state) {
-  // The Me group belongs to the user's own Space, which always holds all
+  // The user-space group belongs to the user's own Space, which always holds all
   // five kinds. Which other Space is mounted cannot remove an entry from it.
-  if (isMeSection(d)) return true;
+  if (isUserSection(d)) return true;
   if (state == null) return d.id != 'account';
   return switch (d.id) {
     'account' => state.canSignIn,
@@ -202,19 +202,19 @@ Map<String, SectionDef> _visibleDefs(AppState? state) => {
     if (showsInRail(d, state)) d.id: d,
 };
 
-/// The rail's Me entries: their section lives in the user's own Space,
+/// The rail's user-space entries: their section lives in the user's own Space,
 /// whichever workspace is mounted.
-const meSectionIds = {'home', 'inbox', 'notes', 'tasks', 'events'};
+const userSectionIds = {'home', 'inbox', 'notes', 'tasks', 'events'};
 
-bool isMeSection(SectionDef d) => meSectionIds.contains(d.id);
+bool isUserSection(SectionDef d) => userSectionIds.contains(d.id);
 
-/// The wide rail above the tools: the Me section, then one avatar per other
+/// The wide rail above the tools: the user-space section, then one avatar per other
 /// workspace. A fixed notes source with no catalog keeps the Projects entry.
 List<SectionDef> railEntries(AppState? state) {
   final visible = _visibleDefs(state);
   final top = <SectionDef>[
     for (final d in sectionDefs)
-      if (isMeSection(d) && visible[d.id] != null) d,
+      if (isUserSection(d) && visible[d.id] != null) d,
   ];
   if (state == null) {
     final projects = visible['projects'];
@@ -225,14 +225,14 @@ List<SectionDef> railEntries(AppState? state) {
   return top;
 }
 
-/// The phone strip keeps the Me section and one fixed Projects entry, with
+/// The phone strip keeps the user-space section and one fixed Projects entry, with
 /// no avatar per Space: the old folder icon stays, whatever Space is open.
 List<SectionDef> phoneRailEntries(AppState? state) {
   final visible = _visibleDefs(state);
   final projects = visible['projects'];
   return [
     for (final d in sectionDefs)
-      if (isMeSection(d) && visible[d.id] != null) d,
+      if (isUserSection(d) && visible[d.id] != null) d,
     if (projects != null)
       SectionDef(
         id: projects.id,
@@ -250,7 +250,7 @@ List<SectionDef> railBottomEntries(AppState? state) => [
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,
 ];
 
-/// The wide rail's workspace avatars: Me is excluded from the avatars (it
+/// The wide rail's workspace avatars: the user space is excluded from the avatars (it
 /// has its own section) but keeps a fixed Projects entry when mounted.
 /// Hidden Spaces are left out unless they are open, and the mounted one keeps
 /// the Projects key. Catalog order is unchanged. A fixed source with no
@@ -258,11 +258,11 @@ List<SectionDef> railBottomEntries(AppState? state) => [
 List<SectionDef> workspaceRailEntries(AppState state) {
   final active = sectionDefs.firstWhere((d) => d.id == 'projects');
   final c = state.catalog;
-  if (c == null || c.meId == null) return [active];
+  if (c == null || c.userSpaceId == null) return [active];
   final out = <SectionDef>[];
-  // Me is a project Space too: when it is mounted, its Projects panel still
+  // the user space is a project Space too: when it is mounted, its Projects panel still
   // needs an entry on the wide rail. The fixed icon marks it, not an avatar.
-  if (state.currentSpaceId == c.meId) {
+  if (state.currentSpaceId == c.userSpaceId) {
     out.add(
       SectionDef(
         id: active.id,
@@ -274,7 +274,7 @@ List<SectionDef> workspaceRailEntries(AppState state) {
     );
   }
   for (final sp in state.spaces) {
-    if (sp.id == c.meId) continue;
+    if (sp.id == c.userSpaceId) continue;
     if (sp.hidden && sp.id != state.currentSpaceId) continue;
     if (sp.id == state.currentSpaceId) {
       out.add(

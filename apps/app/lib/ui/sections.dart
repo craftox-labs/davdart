@@ -283,7 +283,8 @@ class SpacesSection extends _Section {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final other = state.spaces.any((s) => s.id != state.currentSpaceId);
-    final currentIsMe = state.catalog?.meId == state.currentSpaceId;
+    final currentIsUserSpace =
+        state.catalog?.userSpaceId == state.currentSpaceId;
     state.nav.publish('spaces', [
       for (final sp in state.spaces)
         NavEntry(
@@ -333,8 +334,8 @@ class SpacesSection extends _Section {
 
     Widget space(SpaceInfo sp) {
       final on = sp.id == state.currentSpaceId;
-      final isMe = sp.id == state.catalog?.meId;
-      final show = sp.hidden && !isMe;
+      final isUserSpace = sp.id == state.catalog?.userSpaceId;
+      final show = sp.hidden && !isUserSpace;
       void open() {
         state.switchSpace(sp.id);
         state.keepListSection();
@@ -397,30 +398,32 @@ class SpacesSection extends _Section {
               key: Key(
                 show ? 'menu-space-show-${sp.id}' : 'menu-space-hide-${sp.id}',
               ),
-              enabled: !isMe && (show || !on),
-              hint: isMe
+              enabled: !isUserSpace && (show || !on),
+              hint: isUserSpace
                   ? 'Your Me workspace stays on the rail.'
                   : !show && on
                   ? 'The open workspace stays on the rail.'
                   : null,
             ),
-            if (!on || isMe)
+            if (!on || isUserSpace)
               NoteMenuItem(
                 'Remove from this device…',
                 FLucideIcons.trash2,
                 () => showRemoveSpaceDialog(context, state, sp),
                 key: Key('menu-space-remove-${sp.id}'),
-                enabled: !isMe,
-                hint: isMe ? 'Your Me workspace cannot be removed.' : null,
+                enabled: !isUserSpace,
+                hint: isUserSpace
+                    ? 'Your Me workspace cannot be removed.'
+                    : null,
               ),
-            if ((!on && sp.onServer) || isMe)
+            if ((!on && sp.onServer) || isUserSpace)
               NoteMenuItem(
                 'Delete from server…',
                 FLucideIcons.cloudOff,
                 () => showDeleteFromServerDialog(context, state, sp: sp),
                 key: Key('menu-space-delete-server-${sp.id}'),
-                enabled: !isMe,
-                hint: isMe
+                enabled: !isUserSpace,
+                hint: isUserSpace
                     ? 'Your Me workspace cannot be deleted from the server.'
                     : null,
               ),
@@ -464,13 +467,13 @@ class SpacesSection extends _Section {
             _item(
               FLucideIcons.trash2,
               'Delete this workspace…',
-              currentIsMe
+              currentIsUserSpace
                   ? null
                   : () {
                       onPick();
                       showDeleteSpaceDialog(context, state);
                     },
-              hint: currentIsMe
+              hint: currentIsUserSpace
                   ? 'Your Me workspace stays on this device.'
                   : null,
             ),
@@ -478,14 +481,14 @@ class SpacesSection extends _Section {
               _item(
                 FLucideIcons.cloudOff,
                 'Delete from server…',
-                currentIsMe
+                currentIsUserSpace
                     ? null
                     : () {
                         onPick();
                         showDeleteFromServerDialog(context, state);
                       },
                 key: const Key('space-server-delete'),
-                hint: currentIsMe
+                hint: currentIsUserSpace
                     ? 'Your Me workspace cannot be deleted from the server.'
                     : null,
               ),

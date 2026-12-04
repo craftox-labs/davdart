@@ -80,7 +80,7 @@ void main() {
   });
 
   testWidgets(
-    'the Bot Space supports no Notes, but the Me rail keeps its Notes entry',
+    'the Bot Space supports no Notes, but the user-space rail keeps its Notes entry',
     (t) async {
       t.view.physicalSize = const Size(1280, 900);
       t.view.devicePixelRatio = 1;
@@ -97,12 +97,12 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       expect(s.supportsNotes, isFalse);
-      // The Me group stays fixed; its Notes entry does not describe the Bot.
+      // The user-space group stays fixed; its Notes entry does not describe the Bot.
       expect(find.byKey(const Key('rail-notes')), findsOneWidget);
       expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
       expect(find.byKey(const Key('rail-events')), findsOneWidget);
       // The mounted workspace falls back to its own Tasks panel: no Notes
-      // panel and no Notes action, whatever the fixed Me rail shows.
+      // panel and no Notes action, whatever the fixed user-space rail shows.
       expect(s.resolveSection(Section.notes), Section.tasks);
       expect(find.byKey(const Key('tasks-view')), findsOneWidget);
       expect(find.byKey(const Key('new-note')), findsNothing);

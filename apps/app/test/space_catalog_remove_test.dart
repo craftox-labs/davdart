@@ -123,7 +123,9 @@ void main() {
   test('removing a Space finishes even when its records cannot be', () async {
     final storage = MemoryStorage();
     final c = SpaceCatalog(storage, items: BrokenItemStore());
-    final keep = c.add('Keep'); // Me stays; the other Space is removable.
+    final keep = c.add(
+      'Keep',
+    ); // The user space stays; the other Space is removable.
     final one = c.add('One');
     // Legacy keys belong to the Space being removed.
     storage.write('sp.${one.id}.davdart.space.v1', 'legacy');
@@ -161,7 +163,7 @@ void main() {
     final storage = MemoryStorage();
     final items = _LateWriteStore(MemoryItemStore());
     final c = SpaceCatalog(storage, items: items);
-    c.add('Keep'); // Me stays; the other Space is removable.
+    c.add('Keep'); // The user space stays; the other Space is removable.
     final one = c.add('One');
     final prefix = 'sp.${one.id}.davdart.space.v1';
     await items.write('$prefix/item/kept', '{}');
@@ -180,7 +182,7 @@ void main() {
     final storage = MemoryStorage();
     final items = _FlakyRemoveStore(MemoryItemStore());
     final c = SpaceCatalog(storage, items: items);
-    c.add('Keep'); // Me stays; the other Space is removable.
+    c.add('Keep'); // The user space stays; the other Space is removable.
     final one = c.add('One');
     final record = 'sp.${one.id}.davdart.space.v1/item/n1';
     await items.write(record, '{}');

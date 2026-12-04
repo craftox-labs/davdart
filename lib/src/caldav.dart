@@ -86,7 +86,7 @@ class CollectionInfo {
     this.holdsTasks = true,
     this.holdsEvents = true,
     this.calendarHref,
-    this.isMe = false,
+    this.isUserSpace = false,
   });
 
   /// Absolute URL of the collection.
@@ -111,7 +111,7 @@ class CollectionInfo {
 
   /// True when the journal collection carries `{urn:davdart}me`. Such a
   /// paired collection is the user's own workspace, wherever it is mounted.
-  final bool isMe;
+  final bool isUserSpace;
 }
 
 /// A resource as the server lists it: href, etag and raw calendar-data
@@ -154,9 +154,9 @@ class _SyncFetch {
   final List<_SyncEntry> entries;
 
   List<String> get deletedHrefs => [
-        for (final e in entries)
-          if (e.deleted) e.href,
-      ];
+    for (final e in entries)
+      if (e.deleted) e.href,
+  ];
 }
 
 /// CalDAV client for one collection that holds VJOURNAL resources.
@@ -167,8 +167,8 @@ class CalDavClient {
     required this.password,
     http.Client? client,
     this.onResourceError,
-  })  : collection = _withSlash(collection),
-        _http = client ?? http.Client();
+  }) : collection = _withSlash(collection),
+       _http = client ?? http.Client();
 
   final Uri collection;
   final String username;
@@ -183,9 +183,9 @@ class CalDavClient {
       u.path.endsWith('/') ? u : u.replace(path: '${u.path}/');
 
   Map<String, String> get _auth => {
-        'Authorization':
-            'Basic ${base64.encode(utf8.encode('$username:$password'))}',
-      };
+    'Authorization':
+        'Basic ${base64.encode(utf8.encode('$username:$password'))}',
+  };
 
   static const _discoverBody = '''<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
@@ -203,10 +203,8 @@ class CalDavClient {
 
   /// The paired calendar's name from a PROPFIND answer, or null. The DAV
   /// property holds just a name; an empty element means no pairing.
-  static bool _isMe(XmlElement response) => response.descendantElements
-      .where(
-        (e) => e.name.local == 'me' && e.namespaceUri == 'urn:davdart',
-      )
+  static bool _isUserSpace(XmlElement response) => response.descendantElements
+      .where((e) => e.name.local == 'me' && e.namespaceUri == 'urn:davdart')
       .map((e) => e.innerText.trim().toLowerCase())
       .any((v) => v == '1' || v == 'true');
 
@@ -330,7 +328,7 @@ class CalDavClient {
           holdsTasks: comps.isEmpty || comps.contains('VTODO'),
           holdsEvents: comps.isEmpty || comps.contains('VEVENT'),
           calendarHref: _pairedCalendar(url, resp),
-          isMe: _isMe(resp),
+          isUserSpace: _isUserSpace(resp),
         ),
       );
     }
@@ -357,7 +355,8 @@ class CalDavClient {
       client: client,
     );
     final rnd = Random.secure();
-    final cid = id ??
+    final cid =
+        id ??
         List.generate(
           16,
           (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
@@ -409,16 +408,15 @@ class CalDavClient {
     required String username,
     required String password,
     http.Client? client,
-  }) =>
-      setProperty(
-        url,
-        'DAV:',
-        'displayname',
-        name,
-        username: username,
-        password: password,
-        client: client,
-      );
+  }) => setProperty(
+    url,
+    'DAV:',
+    'displayname',
+    name,
+    username: username,
+    password: password,
+    client: client,
+  );
 
   /// Writes one property on [url] in [namespace]. Shared by the display name
   /// and the DAVDART properties; the status check is the same for all.
@@ -470,8 +468,7 @@ class CalDavClient {
       throw CalDavException(r.statusCode, 'PROPPATCH failed');
     }
     if (r.statusCode == 207) {
-      final bad = XmlDocument.parse(utf8.decode(r.bodyBytes))
-          .descendantElements
+      final bad = XmlDocument.parse(utf8.decode(r.bodyBytes)).descendantElements
           .where((e) => e.name.local == 'status')
           .where((e) => !e.innerText.contains(' 200'));
       if (bad.isNotEmpty) {
@@ -508,31 +505,30 @@ class CalDavClient {
     );
   }
 
-  /// Flags the journal collection at [url] as the user's Me workspace.
-  static Future<void> setMe(
+  /// Flags the journal collection at [url] as the user's own workspace.
+  static Future<void> setUserSpace(
     Uri url, {
     required String username,
     required String password,
     http.Client? client,
-  }) =>
-      setProperty(
-        url,
-        'urn:davdart',
-        'me',
-        '1',
-        username: username,
-        password: password,
-        client: client,
-      );
+  }) => setProperty(
+    url,
+    'urn:davdart',
+    'me',
+    '1',
+    username: username,
+    password: password,
+    client: client,
+  );
 
   /// Like [setPairing], for this client's journal collection.
   Future<void> pairWith(Uri calendarHref, {http.Client? client}) => setPairing(
-        collection,
-        calendarHref,
-        username: username,
-        password: password,
-        client: client ?? _http,
-      );
+    collection,
+    calendarHref,
+    username: username,
+    password: password,
+    client: client ?? _http,
+  );
 
   /// Deletes the whole collection at [url] with everything in it (DELETE).
   /// CalDAV has no trash: callers must back up first (see
@@ -563,8 +559,7 @@ class CalDavClient {
     Uri url, {
     Map<String, String> headers = const {},
     String? body,
-  }) =>
-      _send(method, url, headers: headers, body: body);
+  }) => _send(method, url, headers: headers, body: body);
 
   Uri _resolve(String href) => collection.resolve(href);
 
@@ -794,16 +789,17 @@ class CalDavClient {
     TaskSyncResult? tasksResult,
     EventSyncResult? eventsResult,
     String? syncToken,
-  }) =>
-      SyncBundle(
-        notes: notesResult ??
-            SyncResult(const <Note>[], const <String>[], syncToken),
-        tasks: tasksResult ??
-            TaskSyncResult(const <Task>[], const <String>[], syncToken),
-        events: eventsResult ??
-            EventSyncResult(const <Event>[], const <String>[], syncToken),
-        syncToken: syncToken,
-      );
+  }) => SyncBundle(
+    notes:
+        notesResult ?? SyncResult(const <Note>[], const <String>[], syncToken),
+    tasks:
+        tasksResult ??
+        TaskSyncResult(const <Task>[], const <String>[], syncToken),
+    events:
+        eventsResult ??
+        EventSyncResult(const <Event>[], const <String>[], syncToken),
+    syncToken: syncToken,
+  );
 
   Future<(List<T>, List<String>, String?, List<String>)> _syncGeneric<T>(
     String? syncToken, {
@@ -829,9 +825,10 @@ class CalDavClient {
   }
 
   Future<_SyncFetch> _fetchSync(String? syncToken) async {
-    final token =
-        const HtmlEscape(HtmlEscapeMode.element).convert(syncToken ?? '');
-    final body = '''<?xml version="1.0" encoding="utf-8"?>
+    final token = const HtmlEscape(HtmlEscapeMode.element)
+        .convert(syncToken ?? '');
+    final body =
+        '''<?xml version="1.0" encoding="utf-8"?>
 <d:sync-collection xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
   <d:sync-token>$token</d:sync-token>
   <d:sync-level>1</d:sync-level>

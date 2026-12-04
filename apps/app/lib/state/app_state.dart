@@ -839,17 +839,17 @@ class AppState extends ChangeNotifier {
 
   /// Whether the user's own Space is the one open. False before the first
   /// Space exists, and for a fixed notes source with no catalog.
-  bool get isMeMounted {
+  bool get isUserSpaceMounted {
     final c = catalog;
-    return c != null && c.meId != null && c.current == c.meId;
+    return c != null && c.userSpaceId != null && c.current == c.userSpaceId;
   }
 
-  /// Opens the Me Space when another one is mounted, through the same guarded
+  /// Opens the user space when another one is mounted, through the same guarded
   /// switch as every other Space change. False means the caller must stop.
-  Future<bool> mountMe() async {
-    final id = catalog?.meId;
+  Future<bool> mountUserSpace() async {
+    final id = catalog?.userSpaceId;
     if (id == null) return false;
-    if (isMeMounted) return true;
+    if (isUserSpaceMounted) return true;
     return switchSpace(id);
   }
 
@@ -937,7 +937,8 @@ class AppState extends ChangeNotifier {
       syncMessage = n == 0
           ? 'Signed in; no new collections'
           : 'Signed in; added $n workspace${n == 1 ? '' : 's'}';
-      if (c.meIssue != null) syncMessage = '$syncMessage; ${c.meIssue}';
+      if (c.userSpaceIssue != null)
+        syncMessage = '$syncMessage; ${c.userSpaceIssue}';
       // The open Space may just have been linked to the server.
       final src = source;
       if (src is EmptyNoteSource && c.current != null) {
@@ -966,7 +967,7 @@ class AppState extends ChangeNotifier {
       syncMessage = [
         n == 0 ? 'No new collections' : 'Added $n',
         if (g > 0) '$g no longer on the server',
-        if (c.meIssue != null) c.meIssue!,
+        if (c.userSpaceIssue != null) c.userSpaceIssue!,
       ].join('; ');
     } catch (e) {
       syncMessage = 'Could not refresh: $e';
@@ -1075,7 +1076,7 @@ class AppState extends ChangeNotifier {
   /// nearest remaining one; removing another leaves the open Space alone.
   Future<void> removeSpace(String id, {bool discardDrafts = false}) async {
     final c = catalog;
-    if (c == null || c.meId == id || !c.spaces.any((s) => s.id == id)) {
+    if (c == null || c.userSpaceId == id || !c.spaces.any((s) => s.id == id)) {
       return;
     }
     final isCurrent = c.current == id;

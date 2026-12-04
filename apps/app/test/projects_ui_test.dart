@@ -166,10 +166,13 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the mounted non-Me Space keeps the Projects key', (t) async {
+    testWidgets('the mounted ordinary Space keeps the Projects key', (t) async {
       await _twoSpaceApp(t, currentId: 'other');
       expect(_k('rail-projects'), findsOneWidget);
-      expect(_k('rail-ws-planning'), findsNothing); // Me has its own group
+      expect(
+        _k('rail-ws-planning'),
+        findsNothing,
+      ); // the user space has its own group
       expect(_k('rail-ws-other'), findsNothing);
       final active = t.widget<SectionButton>(_k('rail-projects'));
       expect(active.label, 'Second');
@@ -182,30 +185,31 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the wide rail groups Me, workspaces, then the tools', (
-      t,
-    ) async {
-      await _twoSpaceApp(t);
-      final keys = [
-        'rail-home',
-        'rail-inbox',
-        'rail-notes',
-        'rail-tasks',
-        'rail-events',
-        'rail-ws-other',
-        'rail-search',
-      ];
-      final ys = [for (final k in keys) t.getRect(_k(k)).top];
-      expect(ys, [...ys]..sort());
-      // The Me items sit together; the avatars and tools are set apart.
-      final step = ys[1] - ys[0];
-      for (var i = 2; i < 5; i++) {
-        expect(ys[i] - ys[i - 1], closeTo(step, 1));
-      }
-      expect(ys[5] - ys[4], greaterThan(step));
-      expect(ys[6] - ys[5], greaterThan(step));
-      await _end(t);
-    });
+    testWidgets(
+      'the wide rail groups the user space, workspaces, then the tools',
+      (t) async {
+        await _twoSpaceApp(t);
+        final keys = [
+          'rail-home',
+          'rail-inbox',
+          'rail-notes',
+          'rail-tasks',
+          'rail-events',
+          'rail-ws-other',
+          'rail-search',
+        ];
+        final ys = [for (final k in keys) t.getRect(_k(k)).top];
+        expect(ys, [...ys]..sort());
+        // The user-space items sit together; the avatars and tools are set apart.
+        final step = ys[1] - ys[0];
+        for (var i = 2; i < 5; i++) {
+          expect(ys[i] - ys[i - 1], closeTo(step, 1));
+        }
+        expect(ys[5] - ys[4], greaterThan(step));
+        expect(ys[6] - ys[5], greaterThan(step));
+        await _end(t);
+      },
+    );
 
     testWidgets('a rail avatar switches Space and opens Projects', (t) async {
       final s = await _twoSpaceApp(t);
@@ -221,12 +225,14 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('a Me item mounts Me before acting', (t) async {
+    testWidgets('a user-space item mounts the user space before acting', (
+      t,
+    ) async {
       final s = await _twoSpaceApp(t, currentId: 'other');
       expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
       await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
-      expect(s.currentSpaceId, s.catalog!.meId);
+      expect(s.currentSpaceId, s.catalog!.userSpaceId);
       expect(s.section, Section.notes);
       // The first press folds an already-open Notes panel; the next opens it.
       await t.tap(_k('rail-notes'));

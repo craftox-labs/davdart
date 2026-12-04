@@ -26,7 +26,7 @@ void main() {
     // The open workspace is never removed from under the user.
     await t.tap(find.byKey(Key('space-$active')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
-    // Me keeps a disabled entry with a reason rather than hiding the row.
+    // the user space keeps a disabled entry with a reason rather than hiding the row.
     expect(
       t.widget<FItem>(find.byKey(Key('menu-space-remove-$active'))).enabled,
       isFalse,

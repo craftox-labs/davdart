@@ -49,7 +49,7 @@ void main() {
       'http://h/dav/bot/craftox2-cal/',
     );
     expect(found[1].calendarHref, isNull);
-    expect(found.map((c) => c.isMe), [true, false, false]);
+    expect(found.map((c) => c.isUserSpace), [true, false, false]);
   });
 
   test('a calendar resourcetype is not mistaken for a pairing', () async {

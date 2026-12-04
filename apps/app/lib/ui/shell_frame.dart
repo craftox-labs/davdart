@@ -491,7 +491,7 @@ class SectionButton extends StatelessWidget {
 }
 
 /// A slim vertical rail, built from the [sectionDefs] registry: the logo,
-/// the Me section (Home, Inbox, Notes, Tasks, Events), one avatar per other
+/// the user-space section (Home, Inbox, Notes, Tasks, Events), one avatar per other
 /// Space, a gap, then the global tools (Search, Views, Spaces, Account,
 /// Settings). Entries whose section the Space cannot hold are left out.
 ///
@@ -532,11 +532,12 @@ class IconRail extends StatelessWidget {
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     final bottom = railBottomEntries(state);
     final all = [...top, ...bottom];
-    final meId = state.catalog?.meId;
+    final userSpaceId = state.catalog?.userSpaceId;
 
-    /// A Me item acts in the user's own Space, so mount it first. A fixed
+    /// A user-space item acts in the user's own Space, so mount it first. A fixed
     /// source without a catalog keeps today's behaviour.
-    bool needsMe(SectionDef d) => meId != null && isMeSection(d);
+    bool needsUserSpace(SectionDef d) =>
+        userSpaceId != null && isUserSection(d);
 
     /// Home: the main area's personal overview, not a panel.
     Future<void> home() async {
@@ -565,7 +566,7 @@ class IconRail extends StatelessWidget {
         NavEntry(
           d.id,
           open: (_) async {
-            if (needsMe(d) && !await state.mountMe()) return;
+            if (needsUserSpace(d) && !await state.mountUserSpace()) return;
             if (d.workspaceId != null) {
               await openWorkspace(d);
               return;
@@ -600,12 +601,12 @@ class IconRail extends StatelessWidget {
     }
 
     void open(SectionDef d) {
-      if (!needsMe(d)) {
+      if (!needsUserSpace(d)) {
         performOpen(d);
         return;
       }
       unawaited(() async {
-        if (await state.mountMe()) performOpen(d);
+        if (await state.mountUserSpace()) performOpen(d);
       }());
     }
 
@@ -617,16 +618,17 @@ class IconRail extends StatelessWidget {
                 ? state.currentSpaceName ?? workspacesLabel
                 : d.label
           : null;
-      final isMeItem = needsMe(d);
-      final isAvatar = d.workspaceAvatar && !isMeItem;
-      // A Me entry only borrows counts while Me is the mounted Space. The
-      // other Space's Inbox and unseen items never mark the Me rail group.
-      final ownCounts = !isMeItem || state.isMeMounted;
+      final isUserSpaceItem = needsUserSpace(d);
+      final isAvatar = d.workspaceAvatar && !isUserSpaceItem;
+      // A user-space entry only borrows counts while the user space is the mounted
+      // Space. The
+      // other Space's Inbox and unseen items never mark the user-space rail group.
+      final ownCounts = !isUserSpaceItem || state.isUserSpaceMounted;
       // An avatar is lit only for the Space it opens, and only while its
       // Projects panel is showing. The fixed source without a catalog keeps
       // the old Projects behaviour.
       final mountedAvatar = workspaceId == null
-          ? meId == null || state.currentSpaceId != meId
+          ? userSpaceId == null || state.currentSpaceId != userSpaceId
           : workspaceId == state.currentSpaceId;
       // Folded at Home, no panel is docked: Home is the one current place, so
       // the section the folded panel would reopen is not lit as well.
@@ -634,7 +636,7 @@ class IconRail extends StatelessWidget {
       final sectionLit =
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
-      final meLit = !isMeItem || state.isMeMounted;
+      final meLit = !isUserSpaceItem || state.isUserSpaceMounted;
       // The wide rail marks an avatar only for its own mounted Space and
       // only with the panel open. The phone strip has one fixed Projects
       // entry: it stays lit for the section it shows, folded or not.
@@ -687,9 +689,9 @@ class IconRail extends StatelessWidget {
       );
     }
 
-    /// The entries with a wider gap between groups: the Me section, the
+    /// The entries with a wider gap between groups: the user-space section, the
     /// workspace avatars and the tools are separate on the wide rail. The
-    /// phone strip keeps its Me items in one group, as before.
+    /// phone strip keeps its user-space items in one group, as before.
     SectionGroup groupOf(SectionDef d) =>
         strip && d.group == SectionGroup.projects
         ? SectionGroup.personal

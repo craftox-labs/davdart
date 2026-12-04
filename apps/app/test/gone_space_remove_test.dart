@@ -26,7 +26,7 @@ void main() {
   test(
     'removing the last Space leaves none and clears its leftovers',
     () async {
-      // No Me pair on this device: the only Space is removable.
+      // No user-space pair on this device: the only Space is removable.
       final storage = MemoryStorage()..write('davdart.me.v1', '');
       final c = catalogWithPlanning(storage);
       final only = c.current!;
@@ -48,7 +48,7 @@ void main() {
   test(
     'removing the last open Space does not rewrite its strip or default scope',
     () async {
-      // No Me pair on this device: the only Space is removable.
+      // No user-space pair on this device: the only Space is removable.
       final storage = MemoryStorage()..write('davdart.me.v1', '');
       final c = catalogWithPlanning(
         storage,

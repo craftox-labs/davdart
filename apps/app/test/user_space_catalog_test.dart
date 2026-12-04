@@ -42,7 +42,7 @@ SpaceCatalog _catalog(MemoryStorage storage, http.Client client) =>
 
 void main() {
   test(
-    'a flagged paired journal becomes Me without creating anything',
+    'a flagged paired journal becomes the user space without creating anything',
     () async {
       final body = _listing(
         _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
@@ -60,26 +60,26 @@ void main() {
 
       await c.signIn('tm', 'pw');
 
-      final me = c.meInfo;
-      expect(me, isNotNull);
-      expect(me!.name, 'Mine');
-      expect(me.collection, 'tm/mine/');
-      expect(me.calendar, 'tm/mine-cal/');
-      expect(me.hidden, isFalse);
+      final own = c.userSpaceInfo;
+      expect(own, isNotNull);
+      expect(own!.name, 'Mine');
+      expect(own.collection, 'tm/mine/');
+      expect(own.calendar, 'tm/mine-cal/');
+      expect(own.hidden, isFalse);
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isEmpty);
 
       // The old local fallback is an ordinary Space now.
-      c.select(me.id);
+      c.select(own.id);
       c.setHidden(SpaceCatalog.planningId, hidden: true);
       expect(
         c.spaces.firstWhere((s) => s.id == SpaceCatalog.planningId).hidden,
         isTrue,
       );
-      // The discovered Me keeps the protections it had as a local fallback.
-      c.setHidden(me.id, hidden: true);
-      expect(me.hidden, isFalse);
-      expect(await c.remove(me.id), isFalse);
-      expect(await c.deleteOnServer(me.id, confirmName: 'Mine'), isNotNull);
+      // The discovered user space keeps the protections it had as a local fallback.
+      c.setHidden(own.id, hidden: true);
+      expect(own.hidden, isFalse);
+      expect(await c.remove(own.id), isFalse);
+      expect(await c.deleteOnServer(own.id, confirmName: 'Mine'), isNotNull);
     },
   );
 
@@ -119,14 +119,14 @@ void main() {
       );
       expect(patches.join(), contains('<x:calendar>tm-cal</x:calendar>'));
       expect(patches.join(), contains('<x:me>1</x:me>'));
-      expect(c.meInfo!.collection, 'tm/tm/');
-      expect(c.meInfo!.calendar, 'tm/tm-cal/');
-      expect(c.meInfo!.name, 'tm');
+      expect(c.userSpaceInfo!.collection, 'tm/tm/');
+      expect(c.userSpaceInfo!.calendar, 'tm/tm-cal/');
+      expect(c.userSpaceInfo!.name, 'tm');
 
       final made = methods.where((m) => m.startsWith('MKCALENDAR')).length;
       await c.refresh();
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), hasLength(made));
-      expect(c.meInfo!.collection, 'tm/tm/');
+      expect(c.userSpaceInfo!.collection, 'tm/tm/');
     },
   );
 
@@ -160,13 +160,13 @@ void main() {
         mkBodies.last,
         contains('<d:displayname>TM User calendar</d:displayname>'),
       );
-      expect(c.meInfo!.name, 'TM User');
-      expect(c.meInfo!.collection, endsWith('tm-user/'));
+      expect(c.userSpaceInfo!.name, 'TM User');
+      expect(c.userSpaceInfo!.collection, endsWith('tm-user/'));
     },
   );
 
   test(
-    'an unflagged pair keeps its name and the Me pair gets a suffix',
+    'an unflagged pair keeps its name and the user-space pair gets a suffix',
     () async {
       final methods = <String>[];
       final client = MockClient((r) async {
@@ -194,8 +194,8 @@ void main() {
       ]);
       expect(methods.where((m) => m == 'PROPPATCH /dav/tm/tm/'), isEmpty);
       expect(methods.where((m) => m.startsWith('DELETE')), isEmpty);
-      expect(c.meInfo!.collection, 'tm/tm-me/');
-      expect(c.meInfo!.calendar, 'tm/tm-me-cal/');
+      expect(c.userSpaceInfo!.collection, 'tm/tm-me/');
+      expect(c.userSpaceInfo!.calendar, 'tm/tm-me-cal/');
       expect(c.spaces.map((s) => s.collection), contains('tm/tm/'));
     },
   );
@@ -219,8 +219,8 @@ void main() {
       'MKCALENDAR /dav/tm/tm/',
       'MKCALENDAR /dav/tm/tm-me-cal/',
     ]);
-    expect(c.meInfo!.collection, 'tm/tm/');
-    expect(c.meInfo!.calendar, 'tm/tm-me-cal/');
+    expect(c.userSpaceInfo!.collection, 'tm/tm/');
+    expect(c.userSpaceInfo!.calendar, 'tm/tm-me-cal/');
   });
 
   test(
@@ -242,7 +242,7 @@ void main() {
       await c.signIn('tm', 'pw');
 
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isEmpty);
-      expect(c.meId, SpaceCatalog.planningId);
+      expect(c.userSpaceId, SpaceCatalog.planningId);
     },
   );
 
@@ -263,51 +263,54 @@ void main() {
 
     await c.signIn('tm', 'pw');
 
-    expect(c.meInfo!.collection, 'tm/a/');
-  });
-
-  test('a Me journal deleted elsewhere is recreated as Me', () async {
-    var body = _listing(
-      _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
-          _calendar('tm-cal', 'tm calendar'),
-    );
-    final methods = <String>[];
-    final client = MockClient((r) async {
-      methods.add('${r.method} ${r.url.path}');
-      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(body, 207);
-      }
-      if (r.method == 'MKCALENDAR') return http.Response('', 201);
-      if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
-      return http.Response('', 404);
-    });
-    final storage = MemoryStorage();
-    final c = _catalog(storage, client);
-    await c.signIn('tm', 'pw');
-    final old = c.meInfo!;
-    expect(old.collection, 'tm/tm/');
-    storage.write('sp.${old.id}.davdart.space.v1', 'local note');
-
-    // Another client deleted both halves; discovery no longer sees them,
-    // but does see another collection (an empty listing is untrusted).
-    body = _listing(_journal('work', 'Work'));
-    await c.refresh();
-
-    expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
-      'MKCALENDAR /dav/tm/tm/',
-      'MKCALENDAR /dav/tm/tm-cal/',
-    ]);
-    final again = c.meInfo;
-    expect(again, isNotNull);
-    expect(again!.id, old.id);
-    expect(again.collection, 'tm/tm/');
-    expect(again.calendar, 'tm/tm-cal/');
-    expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
-    expect(c.gone, isEmpty);
+    expect(c.userSpaceInfo!.collection, 'tm/a/');
   });
 
   test(
-    'a failed Me recovery keeps the stale Space and its local data',
+    'a user-space journal deleted elsewhere is recreated as the user space',
+    () async {
+      var body = _listing(
+        _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
+            _calendar('tm-cal', 'tm calendar'),
+      );
+      final methods = <String>[];
+      final client = MockClient((r) async {
+        methods.add('${r.method} ${r.url.path}');
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(body, 207);
+        }
+        if (r.method == 'MKCALENDAR') return http.Response('', 201);
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final storage = MemoryStorage();
+      final c = _catalog(storage, client);
+      await c.signIn('tm', 'pw');
+      final old = c.userSpaceInfo!;
+      expect(old.collection, 'tm/tm/');
+      storage.write('sp.${old.id}.davdart.space.v1', 'local note');
+
+      // Another client deleted both halves; discovery no longer sees them,
+      // but does see another collection (an empty listing is untrusted).
+      body = _listing(_journal('work', 'Work'));
+      await c.refresh();
+
+      expect(methods.where((m) => m.startsWith('MKCALENDAR')), [
+        'MKCALENDAR /dav/tm/tm/',
+        'MKCALENDAR /dav/tm/tm-cal/',
+      ]);
+      final again = c.userSpaceInfo;
+      expect(again, isNotNull);
+      expect(again!.id, old.id);
+      expect(again.collection, 'tm/tm/');
+      expect(again.calendar, 'tm/tm-cal/');
+      expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
+      expect(c.gone, isEmpty);
+    },
+  );
+
+  test(
+    'a failed user-space recovery keeps the stale Space and its local data',
     () async {
       var body = _listing(
         _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
@@ -329,7 +332,7 @@ void main() {
       final storage = MemoryStorage();
       final c = _catalog(storage, client);
       await c.signIn('tm', 'pw');
-      final old = c.meInfo!;
+      final old = c.userSpaceInfo!;
       storage.write('sp.${old.id}.davdart.space.v1', 'local note');
 
       allowCreate = false;
@@ -340,13 +343,13 @@ void main() {
       expect(c.spaces.any((s) => s.id == old.id), isTrue);
       expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
       expect(c.gone, contains(old.id));
-      expect(c.meId, isNot(old.id));
-      expect(c.meIssue, contains('Me workspace'));
+      expect(c.userSpaceId, isNot(old.id));
+      expect(c.userSpaceIssue, contains('Me workspace'));
     },
   );
 
   test(
-    'a failed Me creation is reported and never locks a server Space',
+    'a failed user-space creation is reported and never locks a server Space',
     () async {
       final methods = <String>[];
       final client = MockClient((r) async {
@@ -374,9 +377,9 @@ void main() {
       await c.signIn('tm', 'pw');
 
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
-      expect(c.meId, isNull);
+      expect(c.userSpaceId, isNull);
       expect(storage.read('davdart.me.v1'), '');
-      expect(c.meIssue, contains('Me workspace'));
+      expect(c.userSpaceIssue, contains('Me workspace'));
 
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.signIn('tm', 'pw');
@@ -384,7 +387,7 @@ void main() {
     },
   );
 
-  test('signing out restores the local default as Me', () async {
+  test('signing out restores the local default as the user space', () async {
     final storage = MemoryStorage();
     final body = _listing(
       _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
@@ -398,15 +401,15 @@ void main() {
     });
     final c = _catalog(storage, client);
     await c.signIn('tm', 'pw');
-    final serverMe = c.meId;
-    expect(serverMe, isNot(SpaceCatalog.planningId));
+    final serverUserSpace = c.userSpaceId;
+    expect(serverUserSpace, isNot(SpaceCatalog.planningId));
 
     c.signOut();
 
-    expect(c.meId, SpaceCatalog.planningId);
+    expect(c.userSpaceId, SpaceCatalog.planningId);
     expect(storage.read('davdart.me.v1'), SpaceCatalog.planningId);
     c.select(SpaceCatalog.planningId);
-    c.setHidden(serverMe!, hidden: true);
-    expect(c.spaces.firstWhere((s) => s.id == serverMe).hidden, isTrue);
+    c.setHidden(serverUserSpace!, hidden: true);
+    expect(c.spaces.firstWhere((s) => s.id == serverUserSpace).hidden, isTrue);
   });
 }

@@ -438,7 +438,7 @@ void main() {
         (t) async {
           final s = await _pumpState(t, (src) => _NoNotes(src), size);
           // A restored section the Space cannot hold (Notes here): the
-          // panel shows another, and the strip marks that one. The Me group's
+          // panel shows another, and the strip marks that one. The user-space group's
           // Notes entry stays, but is not lit for the open Space.
           s.section = Section.notes;
           await t.pumpAndSettle();
@@ -588,7 +588,7 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        // The Me group's Tasks entry stays available; it acts in Me.
+        // The user-space group's Tasks entry stays available; it acts in the user space.
         expect(_k('rail-tasks'), findsOneWidget);
         expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
         expect(_k('rail-notes'), findsOneWidget);
@@ -608,7 +608,7 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        // The Me group's Notes entry stays; the open org-style Space shows
+        // The user-space group's Notes entry stays; the open org-style Space shows
         // Tasks and Events as its supported sections.
         expect(s.section, isNot(Section.notes));
         expect(_k('rail-notes'), findsOneWidget);

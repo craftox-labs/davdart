@@ -770,7 +770,7 @@ void main() {
       expect(seen.any((e) => e.startsWith('MKCALENDAR /dav/tm/')), isTrue);
       expect(s.currentSpaceName, 'Fresh');
       expect(s.currentOnServer, isTrue);
-      // The first two are the auto-created Me pair; the last two are Fresh's.
+      // The first two are the auto-created user-space pair; the last two are Fresh's.
       expect(mkBodies, hasLength(4));
       expect(mkBodies.first, contains('VJOURNAL'));
       // The paired calendar holds tasks and events, not notes.
@@ -795,10 +795,10 @@ void main() {
       await s.refreshSpaces();
       expect(s.spaces.map((e) => e.name), contains('Work'));
       // Fresh and Cal were created by MKCALENDAR but the fake server's
-      // listing does not hold them: they show as gone, and stay. Me was
+      // listing does not hold them: they show as gone, and stay. the user space was
       // recreated on the server, so it is an ordinary live Space again.
       expect(c.gone.length, 2);
-      expect(c.gone, isNot(contains(c.meId)));
+      expect(c.gone, isNot(contains(c.userSpaceId)));
       expect(
         spaceSyncLabel(s, s.spaces.firstWhere((e) => e.name == 'Fresh')),
         'Not on the server any more',

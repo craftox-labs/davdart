@@ -61,14 +61,12 @@ void main() {
     expect(find.byKey(Key('rail-ws-${other.id}')), findsNothing);
   });
 
-  testWidgets('the Me workspace has no hide, remove or server delete', (
-    t,
-  ) async {
+  testWidgets('the user space has no hide, remove or server delete', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final s = await _state();
-    final me = s.catalog!.meId!;
+    final me = s.catalog!.userSpaceId!;
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-spaces')));
@@ -100,7 +98,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final s = await _state();
-    await s.switchSpace(s.catalog!.spaces.last.id); // not Me
+    await s.switchSpace(s.catalog!.spaces.last.id); // not the user space
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-spaces')));

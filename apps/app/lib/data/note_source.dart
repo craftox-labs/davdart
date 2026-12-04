@@ -119,7 +119,7 @@ class FoundCollection {
     this.events = true,
     this.calendarHref,
     this.calendarMissing = false,
-    this.isMe = false,
+    this.isUserSpace = false,
   });
   final String name;
   final String path;
@@ -133,8 +133,8 @@ class FoundCollection {
   /// True when the claimed calendar was not among the discovered collections.
   final bool calendarMissing;
 
-  /// True when the journal carries the server's Me marker.
-  final bool isMe;
+  /// True when the journal carries the server's user-space marker.
+  final bool isUserSpace;
 }
 
 class SpaceNoteSource implements EditableNoteSource {
@@ -431,7 +431,7 @@ class SpaceNoteSource implements EditableNoteSource {
             notes: c.holdsNotes,
             tasks: c.holdsTasks,
             events: c.holdsEvents,
-            isMe: c.isMe,
+            isUserSpace: c.isUserSpace,
           ),
     ];
   }

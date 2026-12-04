@@ -23,7 +23,7 @@ const _calendar =
     '<C:comp name="VEVENT"/></C:supported-calendar-component-set>'
     '</prop></propstat></response>';
 
-const _soloMe =
+const _soloUserSpace =
     '<response><href>/dav/tm/solo/</href><propstat><prop>'
     '<displayname>Solo</displayname>'
     '<resourcetype><collection/><C:calendar/></resourcetype>'
@@ -137,7 +137,7 @@ void main() {
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
         return http.Response(
           '$_header$_journal<X:calendar>abc-cal</X:calendar>'
-          '</prop></propstat></response>$_calendar$_soloMe</multistatus>',
+          '</prop></propstat></response>$_calendar$_soloUserSpace</multistatus>',
           207,
         );
       }
@@ -171,7 +171,7 @@ void main() {
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
         return http.Response(
           '$_header$_journal<X:calendar>new-cal</X:calendar>'
-          '</prop></propstat></response>$newCal$_soloMe</multistatus>',
+          '</prop></propstat></response>$newCal$_soloUserSpace</multistatus>',
           207,
         );
       }
@@ -202,7 +202,7 @@ void main() {
           '<resourcetype><collection/><C:calendar/></resourcetype>'
           '<C:supported-calendar-component-set><C:comp name="VTODO"/>'
           '</C:supported-calendar-component-set>'
-          '</prop></propstat></response>$_soloMe</multistatus>',
+          '</prop></propstat></response>$_soloUserSpace</multistatus>',
           207,
         );
       }

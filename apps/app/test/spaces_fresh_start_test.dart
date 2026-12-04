@@ -56,7 +56,7 @@ void main() {
       expect(SpaceCatalog(m).spaces, isEmpty);
     });
 
-    test('removing a non-Me Space removes only its own keys', () async {
+    test('removing an ordinary Space removes only its own keys', () async {
       final m = MemoryStorage();
       final c = catalogWithPlanning(m);
       final a = c.add('A');
@@ -76,11 +76,14 @@ void main() {
       await c.remove(a.id);
       expect(m.keys.where((k) => k.startsWith('sp.${a.id}.')), isEmpty);
       expect(m.read('sp.${b.id}.davdart.space.v1'), 'x');
-      expect(m.read('davdart.space.v1'), 'x'); // Me (Planning) untouched
+      expect(
+        m.read('davdart.space.v1'),
+        'x',
+      ); // the user space (Planning) untouched
       expect(m.read('davdart.section.v1'), 'x');
       expect(await c.remove(SpaceCatalog.planningId), isFalse);
       for (final k in SpaceCatalog.legacyKeys) {
-        expect(m.read(k), 'x', reason: k); // Me keeps its own keys
+        expect(m.read(k), 'x', reason: k); // the user space keeps its own keys
       }
       expect(m.read('davdart.section.v1'), 'x'); // not a Space key
       expect(m.read('sp.${b.id}.davdart.space.v1'), 'x');
@@ -89,111 +92,122 @@ void main() {
     });
 
     test(
-      'a non-Me Space id that is a prefix of another keeps the other keys',
+      'an ordinary Space id that is a prefix of another keeps the other keys',
       () async {
         final m = MemoryStorage();
         final c = SpaceCatalog(m);
-        final me = c.add('Me');
+        final own = c.add('Me');
         final a = c.add('A');
         // Same dotted prefix: id "<a>.x" has keys under "sp.<a>.x.".
         final longId = '${a.id}.x';
         m.write(
           'davdart.spaces.v1',
-          '[{"id":"${me.id}","name":"Me"},'
+          '[{"id":"${own.id}","name":"Me"},'
               '{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"}]',
         );
         final c2 = SpaceCatalog(m);
-        expect(c2.meId, me.id);
+        expect(c2.userSpaceId, own.id);
         m.write('sp.$longId.davdart.space.v1', 'keep');
         m.write('sp.${a.id}.davdart.space.v1', 'gone');
-        m.write('sp.${me.id}.davdart.space.v1', 'mine');
+        m.write('sp.${own.id}.davdart.space.v1', 'mine');
         await c2.remove(a.id);
         expect(m.read('sp.$longId.davdart.space.v1'), 'keep');
         expect(m.read('sp.${a.id}.davdart.space.v1'), isNull);
-        expect(m.read('sp.${me.id}.davdart.space.v1'), 'mine');
+        expect(m.read('sp.${own.id}.davdart.space.v1'), 'mine');
       },
     );
 
     test(
-      'removing an open non-Me Space opens the next, else the previous',
+      'removing an open ordinary Space opens the next, else the previous',
       () async {
         final c = catalogWithPlanning(MemoryStorage());
         final a = c.add('A');
         final b = c.add('B');
-        expect(c.meId, SpaceCatalog.planningId);
+        expect(c.userSpaceId, SpaceCatalog.planningId);
         c.select(a.id);
         await c.remove(a.id);
         expect(c.current, b.id); // the next
         c.select(b.id);
         await c.remove(b.id);
-        expect(c.current, SpaceCatalog.planningId); // no next: Me, the previous
+        expect(
+          c.current,
+          SpaceCatalog.planningId,
+        ); // no next: the user space, the previous
         expect(await c.remove(SpaceCatalog.planningId), isFalse);
-        expect(c.current, SpaceCatalog.planningId); // Me stays open
+        expect(c.current, SpaceCatalog.planningId); // the user space stays open
         expect(c.spaces.map((s) => s.id), [SpaceCatalog.planningId]);
       },
     );
   });
 
   group('state', () {
-    test('delete a non-Me Space: the Me Space opens with its notes', () async {
-      final m = MemoryStorage();
-      final c = catalogWithPlanning(m, planningSeed: _Seed());
-      final s = _app(c, m);
-      await s.load();
-      await s.createSpace('Other');
-      final other = c.spaces.firstWhere((e) => e.name == 'Other');
-      await s.switchSpace(SpaceCatalog.planningId);
-      expect(s.notes, hasLength(1));
-      await s.switchSpace(other.id);
-      await s.addNote('Other body');
-      expect(s.notes, hasLength(1));
-      await s.deleteSpace();
-      expect(s.spaces.map((e) => e.name), ['Planning']);
-      expect(s.currentSpaceName, 'Planning');
-      expect(s.noSpace, isFalse);
-      expect(s.notes.map((n) => n.summary), ['Alpha']);
-      expect(m.keys.where((k) => k.startsWith('sp.${other.id}.')), isEmpty);
-      expect(c.meId, SpaceCatalog.planningId);
-      expect(m.read('davdart.seeded.v1'), '1'); // Me's legacy flag stays
-      await s.deleteSpace(); // Me cannot be removed
-      expect(s.currentSpaceName, 'Planning');
-      expect(s.notes.map((n) => n.summary), ['Alpha']);
-    });
-
     test(
-      'delete the last non-Me Space: Me remains, then create another',
+      'delete an ordinary Space: the user space opens with its notes',
       () async {
         final m = MemoryStorage();
-        final c = SpaceCatalog(m);
+        final c = catalogWithPlanning(m, planningSeed: _Seed());
         final s = _app(c, m);
         await s.load();
-        expect(s.noSpace, isTrue); // no Space yet: the first-run screen
-        await s.createSpace('First'); // the first local Space becomes Me
-        final first = s.currentSpaceId!;
-        expect(s.noSpace, isFalse);
-        expect(s.currentSpaceName, 'First');
-        expect(c.meId, first);
-        await s.createSpace('Second');
-        final second = s.currentSpaceId!;
-        await s.addNote('x');
-        expect(s.notes, isNotEmpty);
+        await s.createSpace('Other');
+        final other = c.spaces.firstWhere((e) => e.name == 'Other');
+        await s.switchSpace(SpaceCatalog.planningId);
+        expect(s.notes, hasLength(1));
+        await s.switchSpace(other.id);
+        await s.addNote('Other body');
+        expect(s.notes, hasLength(1));
         await s.deleteSpace();
+        expect(s.spaces.map((e) => e.name), ['Planning']);
+        expect(s.currentSpaceName, 'Planning');
         expect(s.noSpace, isFalse);
-        expect(s.currentSpaceName, 'First');
-        expect(s.notes, isEmpty);
-        expect(s.editable, isTrue);
-        expect(m.keys.where((k) => k.startsWith('sp.$second.')), isEmpty);
-        expect(c.meId, first);
-        expect(c.spaces.map((e) => e.id), contains(first)); // Me stays
-        expect(m.read('davdart.me.v1'), first);
-        await s.deleteSpace(); // Me is protected: no error, no change
-        expect(s.currentSpaceName, 'First');
-        expect(s.noSpace, isFalse);
-        expect(c.spaces.map((e) => e.id), contains(first));
-        await s.createSpace('Again');
-        expect(s.currentSpaceName, 'Again');
+        expect(s.notes.map((n) => n.summary), ['Alpha']);
+        expect(m.keys.where((k) => k.startsWith('sp.${other.id}.')), isEmpty);
+        expect(c.userSpaceId, SpaceCatalog.planningId);
+        expect(
+          m.read('davdart.seeded.v1'),
+          '1',
+        ); // the user space's legacy flag stays
+        await s.deleteSpace(); // the user space cannot be removed
+        expect(s.currentSpaceName, 'Planning');
+        expect(s.notes.map((n) => n.summary), ['Alpha']);
       },
     );
+
+    test('delete the last ordinary Space: the user space remains, then create another', () async {
+      final m = MemoryStorage();
+      final c = SpaceCatalog(m);
+      final s = _app(c, m);
+      await s.load();
+      expect(s.noSpace, isTrue); // no Space yet: the first-run screen
+      await s.createSpace(
+        'First',
+      ); // the first local Space becomes the user space
+      final first = s.currentSpaceId!;
+      expect(s.noSpace, isFalse);
+      expect(s.currentSpaceName, 'First');
+      expect(c.userSpaceId, first);
+      await s.createSpace('Second');
+      final second = s.currentSpaceId!;
+      await s.addNote('x');
+      expect(s.notes, isNotEmpty);
+      await s.deleteSpace();
+      expect(s.noSpace, isFalse);
+      expect(s.currentSpaceName, 'First');
+      expect(s.notes, isEmpty);
+      expect(s.editable, isTrue);
+      expect(m.keys.where((k) => k.startsWith('sp.$second.')), isEmpty);
+      expect(c.userSpaceId, first);
+      expect(
+        c.spaces.map((e) => e.id),
+        contains(first),
+      ); // the user space stays
+      expect(m.read('davdart.me.v1'), first);
+      await s.deleteSpace(); // the user space is protected: no error, no change
+      expect(s.currentSpaceName, 'First');
+      expect(s.noSpace, isFalse);
+      expect(c.spaces.map((e) => e.id), contains(first));
+      await s.createSpace('Again');
+      expect(s.currentSpaceName, 'Again');
+    });
 
     test('signing in with no Spaces loads the account Spaces', () async {
       final client = MockClient((r) async {
@@ -287,7 +301,9 @@ void main() {
       });
     }
 
-    testWidgets('deleting the open non-Me Space returns to Me', (t) async {
+    testWidgets('deleting the open ordinary Space returns to the user space', (
+      t,
+    ) async {
       t.view.physicalSize = const Size(1280, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -311,7 +327,9 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('a signed-in Me pair is listed under the username', (t) async {
+    testWidgets('a signed-in user-space pair is listed under the username', (
+      t,
+    ) async {
       t.view.physicalSize = const Size(1280, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -344,8 +362,8 @@ void main() {
       final s = _app(c, m);
       await s.load();
       await s.signIn('tm', 'pw');
-      final me = c.meInfo!;
-      await s.switchSpace(me.id);
+      final own = c.userSpaceInfo!;
+      await s.switchSpace(own.id);
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-spaces')));
@@ -354,7 +372,7 @@ void main() {
       expect(s.currentSpaceName, 'tm');
       expect(
         find.descendant(
-          of: find.byKey(Key('space-${me.id}')),
+          of: find.byKey(Key('space-${own.id}')),
           matching: find.text('tm'),
         ),
         findsWidgets,

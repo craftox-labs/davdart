@@ -182,7 +182,7 @@ void main() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
-    // Me keeps its disabled menu entry, with a reason, instead of hiding it.
+    // the user space keeps its disabled menu entry, with a reason, instead of hiding it.
     expect(
       t
           .widget<FItem>(

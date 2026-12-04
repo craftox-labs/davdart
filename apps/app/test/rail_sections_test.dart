@@ -363,46 +363,50 @@ void main() {
       expect(c.spaces.last.hidden, isTrue);
     });
 
-    test('Me mounted keeps a Projects entry with the folder icon', () {
-      final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage);
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-      expect(s.isMeMounted, isTrue);
+    test(
+      'The user space mounted keeps a Projects entry with the folder icon',
+      () {
+        final storage = MemoryStorage();
+        final c = catalogWithPlanning(storage);
+        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        expect(s.isUserSpaceMounted, isTrue);
 
-      final projects = railEntries(s)
-          .where((d) => d.section == Section.projects);
+        final projects = railEntries(s)
+            .where((d) => d.section == Section.projects);
 
-      expect(projects, hasLength(1));
-      expect(projects.single.workspaceAvatar, isFalse);
-      expect(projects.single.id, 'projects');
-    });
+        expect(projects, hasLength(1));
+        expect(projects.single.workspaceAvatar, isFalse);
+        expect(projects.single.id, 'projects');
+      },
+    );
 
-    testWidgets('the phone strip lights Projects for Me even when folded', (
-      t,
-    ) async {
-      t.view.physicalSize = const Size(500, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage);
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-      await s.load();
-      s.setSection(Section.projects);
-      s.setSidebarCollapsed(true);
-      await t.pumpWidget(DavdartApp(state: s));
-      await t.pumpAndSettle();
-      await t.tap(_k('menu'));
-      await t.pumpAndSettle();
+    testWidgets(
+      'the phone strip lights Projects for the user space even when folded',
+      (t) async {
+        t.view.physicalSize = const Size(500, 900);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final storage = MemoryStorage();
+        final c = catalogWithPlanning(storage);
+        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        await s.load();
+        s.setSection(Section.projects);
+        s.setSidebarCollapsed(true);
+        await t.pumpWidget(DavdartApp(state: s));
+        await t.pumpAndSettle();
+        await t.tap(_k('menu'));
+        await t.pumpAndSettle();
 
-      expect(_k('rail-projects'), findsOneWidget);
-      final button = t.widget<SectionButton>(_k('rail-projects'));
-      expect(button.active, isTrue);
-      expect(button.avatarName, isNull);
-      await _end(t);
-    });
+        expect(_k('rail-projects'), findsOneWidget);
+        final button = t.widget<SectionButton>(_k('rail-projects'));
+        expect(button.active, isTrue);
+        expect(button.avatarName, isNull);
+        await _end(t);
+      },
+    );
   });
 
-  group('Me rail with another workspace mounted', () {
+  group('User-space rail with another workspace mounted', () {
     const ids = ['home', 'inbox', 'notes', 'tasks', 'events'];
 
     testWidgets('all five entries stay and borrow no counts', (t) async {
@@ -425,13 +429,13 @@ void main() {
       await s.load();
       expect(await s.switchSpace('srv-cal'), isTrue);
       expect(s.supportsNotes, isFalse);
-      expect(s.isMeMounted, isFalse);
+      expect(s.isUserSpaceMounted, isFalse);
 
-      expect(railEntries(s).where(isMeSection).map((d) => d.id), ids);
-      expect(phoneRailEntries(s).where(isMeSection).map((d) => d.id), ids);
+      expect(railEntries(s).where(isUserSection).map((d) => d.id), ids);
+      expect(phoneRailEntries(s).where(isUserSection).map((d) => d.id), ids);
 
       // The mounted workspace has an Inbox item and an unseen task, but
-      // neither may mark the Me group's rail buttons. A calendar-only Space
+      // neither may mark the user-space group's rail buttons. A calendar-only Space
       // cannot load notes, so its counts are placed in the loaded session.
       s.session.inboxNotes['i-agent'] = buildInboxNote(
         uid: 'i-agent',

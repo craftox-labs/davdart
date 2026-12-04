@@ -249,7 +249,9 @@ void main() {
       return http.Response('', 404);
     });
     final c = catalog(client)..account = const Account('tm', 'pw');
-    c.add('Me'); // Me is protected, but its path still counts as a conflict.
+    c.add(
+      'Me',
+    ); // The user space is protected, but its path still counts as a conflict.
     c.spaces.add(SpaceInfo('srv-other', 'Other', collection: 'tm/abc-cal/'));
     c.spaces.add(
       SpaceInfo(
@@ -270,7 +272,7 @@ void main() {
     expect(log.where((l) => l.startsWith('DELETE')), isEmpty);
   });
 
-  test('a calendar shared with Me is never renamed', () async {
+  test('a calendar shared with the user space is never renamed', () async {
     final patches = <String>[];
     final client = MockClient((r) async {
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
@@ -283,10 +285,10 @@ void main() {
       return http.Response('', 404);
     });
     final c = catalog(client)..account = const Account('tm', 'pw');
-    final me = c.add('Me');
+    final own = c.add('Me');
     c.spaces[0] = SpaceInfo(
-      me.id,
-      me.name,
+      own.id,
+      own.name,
       collection: 'tm/mine/',
       calendar: 'tm/abc-cal/',
     );

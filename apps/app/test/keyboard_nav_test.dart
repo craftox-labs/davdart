@@ -410,7 +410,7 @@ void main() {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // The Me section leads: Home, Inbox, Notes, Tasks, Events.
+      // The user-space section leads: Home, Inbox, Notes, Tasks, Events.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'inbox');

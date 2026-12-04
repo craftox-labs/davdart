@@ -445,7 +445,7 @@ void main() {
     });
 
     test(
-      'deleteSpace removes a non-Me Space task keys, only its own',
+      'deleteSpace removes an ordinary Space task keys, only its own',
       () async {
         final m = MemoryStorage();
         final s = await _open(m, seed: _Seed());
@@ -460,37 +460,34 @@ void main() {
         await s.deleteSpace();
         expect(m.keys.where((k) => k.startsWith('sp.$other.')), isEmpty);
         expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
-        // The legacy Space is Me here: it stays, with its own keys.
+        // The legacy Space is the user space here: it stays, with its own keys.
         expect(_stored(m, 'davdart.tasks.v1'), contains('Legacy'));
         expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
       },
     );
 
-    test(
-      'deleting the legacy Space when it is not Me clears its tasks',
-      () async {
-        final m = MemoryStorage()..write('davdart.me.v1', '');
-        final s = await _open(m, seed: _Seed());
-        await s.addTask('Legacy');
-        await s.createSpace('Other');
-        final other = s.currentSpaceId!;
-        await s.addTask('Mine');
-        await s.createSpace('Other.sub'); // id prefix lookalike
-        await s.addTask('Sub');
-        final sub = s.currentSpaceId!;
+    test('deleting the legacy Space when it is not the user space clears its tasks', () async {
+      final m = MemoryStorage()..write('davdart.me.v1', '');
+      final s = await _open(m, seed: _Seed());
+      await s.addTask('Legacy');
+      await s.createSpace('Other');
+      final other = s.currentSpaceId!;
+      await s.addTask('Mine');
+      await s.createSpace('Other.sub'); // id prefix lookalike
+      await s.addTask('Sub');
+      final sub = s.currentSpaceId!;
 
-        await s.switchSpace(other);
-        await s.deleteSpace();
-        expect(m.keys.where((k) => k.startsWith('sp.$other.')), isEmpty);
-        expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
-        expect(_stored(m, 'davdart.tasks.v1'), contains('Legacy'));
+      await s.switchSpace(other);
+      await s.deleteSpace();
+      expect(m.keys.where((k) => k.startsWith('sp.$other.')), isEmpty);
+      expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
+      expect(_stored(m, 'davdart.tasks.v1'), contains('Legacy'));
 
-        await s.switchSpace(SpaceCatalog.planningId);
-        await s.deleteSpace();
-        expect(m.keys.where((k) => k.startsWith('davdart.tasks.v1')), isEmpty);
-        expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
-      },
-    );
+      await s.switchSpace(SpaceCatalog.planningId);
+      await s.deleteSpace();
+      expect(m.keys.where((k) => k.startsWith('davdart.tasks.v1')), isEmpty);
+      expect(_stored(m, 'sp.$sub.tasks.v1'), contains('Sub'));
+    });
 
     test('search covers every Space with allSpaces', () async {
       final m = MemoryStorage();

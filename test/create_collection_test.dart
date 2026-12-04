@@ -109,7 +109,7 @@ void main() {
     },
   );
 
-  test('setMe writes the DAVDART me marker', () async {
+  test('setUserSpace writes the DAVDART me marker', () async {
     late http.Request seen;
     final client = MockClient((r) async {
       seen = r;
@@ -118,7 +118,7 @@ void main() {
         207,
       );
     });
-    await CalDavClient.setMe(
+    await CalDavClient.setUserSpace(
       Uri.parse('http://h/dav/bot/me/'),
       username: 'bot',
       password: 'pw',
