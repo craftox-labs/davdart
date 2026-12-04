@@ -574,8 +574,10 @@ class SpaceNoteSource implements EditableNoteSource {
       // the new one looks like remote deletions of every local task/event.
       // Local items also count as unsynced, so those missing from the new
       // calendar are uploaded rather than dropped. Pending local deletions
-      // stay pending. Trade-off: merging against an empty base can bring
-      // back a field another device cleared in the new calendar.
+      // are left as they were (unchanged behaviour): they are not sent to
+      // the new calendar, and one the new calendar holds is restored.
+      // Merging against an empty base can also bring back a field another
+      // device cleared there.
       await _attachTasks(keepDeleted: true);
       await _attachEvents(keepDeleted: true);
       _calendarChanged = false;

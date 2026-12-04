@@ -149,6 +149,64 @@ void main() {
     expect((await e.notes()).map((n) => n.uid).toSet(), {'a', 'b'});
   });
 
+  group('full listing with collectionEmpty', () {
+    late CalDavClient client;
+    setUp(() {
+      client = CalDavClient(
+        collection: FakeCalDav.collection,
+        username: 'u',
+        password: 'p',
+        client: server.client,
+      );
+    });
+
+    Future<SyncEngine> syncedTwo() async {
+      server.external('a.ics', ics('a', 'A'));
+      server.external('b.ics', ics('b', 'B'));
+      final e = engine(MemoryNoteStore());
+      await e.sync();
+      return e;
+    }
+
+    test('an empty collection is recreated: items are kept and re-uploaded',
+        () async {
+      final e = await syncedTwo();
+      server.ics.clear();
+      server.etags.clear();
+      final res = await client.sync();
+      expect(res.changed, isEmpty);
+
+      await e.applyFetchedAndPush(res, tokenUsed: null, collectionEmpty: true);
+
+      expect((await e.notes()).map((n) => n.uid).toSet(), {'a', 'b'});
+      expect(server.ics.keys.toSet(), {'a.ics', 'b.ics'});
+    });
+
+    test('without collectionEmpty the same listing means real deletions',
+        () async {
+      final e = await syncedTwo();
+      server.ics.clear();
+      server.etags.clear();
+      final res = await client.sync();
+
+      await e.applyFetchedAndPush(res, tokenUsed: null);
+
+      expect(await e.notes(), isEmpty);
+      expect(server.ics, isEmpty);
+    });
+
+    test('a partly empty collection deletes what is missing', () async {
+      final e = await syncedTwo();
+      server.externalDelete('a.ics');
+      server.external('c.ics', ics('c', 'C'));
+      final res = await client.sync();
+
+      await e.applyFetchedAndPush(res, tokenUsed: null, collectionEmpty: false);
+
+      expect((await e.notes()).map((n) => n.uid).toSet(), {'b', 'c'});
+    });
+  });
+
   test('two devices converge', () async {
     final a = engine(MemoryNoteStore()), b = engine(MemoryNoteStore());
     await a.save(

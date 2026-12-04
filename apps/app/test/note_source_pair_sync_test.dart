@@ -193,7 +193,7 @@ void main() {
   });
 
   test(
-    'a pairing change resends clean tasks and keeps pending deletions',
+    'a pairing change resends clean tasks and still pulls the new calendar',
     () async {
       calendar.external('x.ics', taskIcs('x'));
       final tasks = MemoryTaskStore();

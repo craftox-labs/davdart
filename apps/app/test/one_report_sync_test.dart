@@ -231,6 +231,31 @@ void main() {
   });
 
   test(
+    'a retried full listing of an empty collection keeps and re-uploads',
+    () async {
+      server.external('n.ics', noteIcs('n', 'Note'));
+      server.external('t.ics', taskIcs('t', 'Task'));
+      server.external('e.ics', eventIcs('e', 'Event'));
+      final src = await source();
+      await tokens(src, notes: 'v0');
+      await pullAll(src);
+
+      // Everything is gone (recreated, or deleted elsewhere with the token
+      // expired): the whole collection is empty, so local items come back.
+      server.externalDelete('n.ics');
+      server.externalDelete('t.ics');
+      server.externalDelete('e.ics');
+      await tokens(src, notes: 'bad');
+      await pullAll(src);
+
+      expect((await src.space.notes()).map((n) => n.uid), ['n']);
+      expect((await src.loadTasks()).map((t) => t.uid), ['t']);
+      expect((await src.loadEvents()).map((e) => e.uid), ['e']);
+      expect(server.ics.keys.toSet(), {'n.ics', 't.ics', 'e.ics'});
+    },
+  );
+
+  test(
     'an unreadable href is kept out of deletions for its own type',
     () async {
       server.external('mixed.ics', mixedIcs);

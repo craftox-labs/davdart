@@ -118,6 +118,12 @@ class TaskSyncEngine {
         // Present but unreadable: never treated as deleted.
         for (final h in res.unparsableHrefs) _path(h),
       };
+      // Residuals, accepted: this covers only a full listing that is empty
+      // for the whole collection. If another device already re-uploaded into
+      // a recreated collection, the listing is not empty and clean items it
+      // never had are removed as ordinary remote deletions. And if every
+      // item was really deleted elsewhere while this token expired, they all
+      // come back here and are uploaded again.
       if (collectionEmpty && present.isEmpty && await _remoteWasWiped(all)) {
         // The whole collection is empty while synced items exist here: it
         // was recreated, not emptied one item at a time. Send them again.
