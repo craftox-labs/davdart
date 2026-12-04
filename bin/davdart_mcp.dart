@@ -106,6 +106,8 @@ Future<void> main(List<String> args) async {
     svc = await pairedServicesFromConfig();
   } on StateError catch (e) {
     _die(e.message);
+  } on Object catch (e) {
+    _die('cannot read the configured collection pairing: $e');
   }
   McpServer make() => buildMcpServer(
       items: svc.items,

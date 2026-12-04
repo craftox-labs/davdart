@@ -225,8 +225,10 @@ class CalDavClient {
 
   /// Reads the `{urn:davdart}calendar` pairing of the collection at [url].
   /// Returns the calendar's absolute URL, resolved against [url]'s parent,
-  /// or null when there is no pairing (including servers that refuse this
-  /// PROPFIND). One Depth 0 request; callers cache the answer for their run.
+  /// or null only when the collection is missing (404) or answers 207 with
+  /// no pairing property. Every other failure throws: treating an outage as
+  /// "unpaired" would make a paired workspace run in legacy mode. One
+  /// Depth 0 request; callers cache the answer for their run.
   static Future<Uri?> readPairing(
     Uri url, {
     required String username,
@@ -250,7 +252,10 @@ class CalDavClient {
         },
         body: _discoverBody,
       );
-      if (r.statusCode != 207) return null;
+      if (r.statusCode == 404) return null;
+      if (r.statusCode != 207) {
+        throw CalDavException(r.statusCode, 'pairing PROPFIND failed');
+      }
       for (final resp in XmlDocument.parse(
         utf8.decode(r.bodyBytes),
       ).descendantElements.where((e) => e.name.local == 'response')) {

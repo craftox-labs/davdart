@@ -164,18 +164,12 @@ Future<(CalDavClient, CalDavClient?)> _clientsFor(
     password: password,
     client: httpClient,
   );
-  Uri? paired;
-  try {
-    paired = await CalDavClient.readPairing(
-      collection,
-      username: username,
-      password: password,
-      client: httpClient,
-    );
-  } on FormatException {
-    // A server that does not answer PROPFIND with readable XML is unpaired.
-    paired = null;
-  }
+  final paired = await CalDavClient.readPairing(
+    collection,
+    username: username,
+    password: password,
+    client: httpClient,
+  );
   return (
     journal,
     paired == null
@@ -332,6 +326,8 @@ Future<int> runCli(
     return fail(2, x.message);
   } on CalDavException catch (x) {
     return fail(1, 'server: $x');
+  } on Object catch (x) {
+    return fail(1, 'cannot read pairing: $x');
   }
   final actorName =
       cleanName(p.opt('as') ?? cfg['actor'] ?? environ['DAVDART_ACTOR']);

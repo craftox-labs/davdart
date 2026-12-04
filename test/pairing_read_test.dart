@@ -4,9 +4,9 @@ import 'package:davdart/davdart.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
+import 'package:xml/xml.dart';
 
-String _answer(String pairing) =>
-    '''<?xml version="1.0"?>
+String _answer(String pairing) => '''<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
     xmlns:x="urn:davdart">
  <d:response><d:href>/dav/bot/journal/</d:href><d:propstat><d:prop>
@@ -50,12 +50,27 @@ void main() {
     expect(url, Uri.parse('https://proxy.test/dav/bot/work-cal/'));
   });
 
-  test(
-    'empty property, CalDAV calendar resourcetype and refusals are unpaired',
-    () async {
-      expect((await read(_answer(''))).$1, isNull);
-      final (unsupported, _) = await read(_answer('x-cal'), status: 405);
-      expect(unsupported, isNull);
-    },
-  );
+  test('an empty property and a missing collection mean unpaired', () async {
+    expect((await read(_answer(''))).$1, isNull);
+    expect((await read('', status: 404)).$1, isNull);
+  });
+
+  test('every other answer or bad XML fails instead of looking unpaired',
+      () async {
+    for (final status in [401, 403, 405, 429, 500, 503]) {
+      await expectLater(
+        read(_answer('x-cal'), status: status),
+        throwsA(isA<CalDavException>().having(
+          (e) => e.statusCode,
+          'statusCode',
+          status,
+        )),
+        reason: 'status $status',
+      );
+    }
+    await expectLater(
+      read('<not-xml'),
+      throwsA(isA<XmlParserException>()),
+    );
+  });
 }

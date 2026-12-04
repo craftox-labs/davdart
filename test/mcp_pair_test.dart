@@ -3,8 +3,11 @@ import 'dart:convert';
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart/mcp_server.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mcp_dart/mcp_dart.dart';
 import 'package:test/test.dart';
+import 'package:xml/xml.dart';
 
 import 'support/fake_paired_home.dart';
 
@@ -32,10 +35,10 @@ Future<(bool, dynamic)> call(
 }
 
 Map<String, String> _cfg(FakePairedHome s) => {
-  'url': s.journalUrl.toString(),
-  'user': 'u',
-  'password': 'p',
-};
+      'url': s.journalUrl.toString(),
+      'user': 'u',
+      'password': 'p',
+    };
 
 void main() {
   late FakePairedHome s;
@@ -53,6 +56,19 @@ void main() {
     await svc.items.create(ItemKind.task, 'T');
     expect(s.journal.ics, hasLength(1));
     expect(s.calendar.ics, hasLength(1));
+  });
+
+  test('a failed startup pairing read is not silently unpaired', () async {
+    for (final (status, body) in [(503, ''), (207, '<not-xml')]) {
+      final client = MockClient(
+        (_) async => http.Response.bytes(utf8.encode(body), status),
+      );
+      await expectLater(
+        pairedServicesFromConfig(config: _cfg(s), httpClient: client),
+        throwsA(
+            status == 503 ? isA<CalDavException>() : isA<XmlParserException>()),
+      );
+    }
   });
 
   test('the collection argument finds the journal and its calendar', () async {

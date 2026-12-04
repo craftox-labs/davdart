@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import '../bin/davdart.dart';
@@ -35,7 +37,8 @@ void main() {
     return jsonDecode(out.toString()) as Map<String, dynamic>;
   }
 
-  test('the configured workspace routes notes and tasks by component', () async {
+  test('the configured workspace routes notes and tasks by component',
+      () async {
     await jcli(['create', 'Note', '--kind', 'note']);
     await jcli(['create', 'Task', '--kind', 'task']);
     expect(s.journal.ics, hasLength(1));
@@ -62,9 +65,37 @@ void main() {
     expect(listed.single['name'], 'Work');
   });
 
+  test('a failed pairing read is an error, not legacy mode', () async {
+    for (final (status, body, message) in [
+      (503, '', '503'),
+      (207, '<not-xml', 'XmlParserException'),
+    ]) {
+      final client = MockClient(
+        (_) async => http.Response.bytes(utf8.encode(body), status),
+      );
+      out.clear();
+      err.clear();
+      final code = await runCli(
+        ['create', 'X', '--kind', 'note'],
+        config: {
+          'url': s.journalUrl.toString(),
+          'user': 'u',
+          'password': 'p',
+        },
+        env: const {'HOME': '/tmp'},
+        out: out,
+        err: err,
+        readStdin: () async => '',
+        httpClient: client,
+      );
+      expect(code, 1, reason: '$err');
+      expect(err.toString(), contains(message));
+      expect(s.journal.ics, isEmpty);
+    }
+  });
+
   test('collections create and delete act on the whole pair', () async {
-    final c = await jcli(
-        ['collections', 'create', 'Next', '--allow-admin']);
+    final c = await jcli(['collections', 'create', 'Next', '--allow-admin']);
     expect(c['action'], 'create-workspace');
     out.clear();
     expect(await cli(['collections', 'list', '--json']), 0);

@@ -1366,17 +1366,12 @@ Future<({ItemService items, CollectionService collections})>
     config: config,
     httpClient: httpClient,
   );
-  Uri? paired;
-  try {
-    paired = await CalDavClient.readPairing(
-      svc.items.client.collection,
-      username: svc.collections.username,
-      password: svc.collections.password,
-      client: httpClient,
-    );
-  } on FormatException {
-    paired = null;
-  }
+  final paired = await CalDavClient.readPairing(
+    svc.items.client.collection,
+    username: svc.collections.username,
+    password: svc.collections.password,
+    client: httpClient,
+  );
   final items = svc.items;
   return (
     items: items.withCalendar(paired == null
