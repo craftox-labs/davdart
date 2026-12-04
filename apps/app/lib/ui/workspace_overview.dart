@@ -12,10 +12,10 @@ import 'chips.dart';
 import 'empty_state.dart';
 import 'overflow_tip.dart';
 import 'page_layout.dart';
-import 'parts.dart' show ActionButton, ItemRow;
+import 'parts.dart' show ItemRow;
 import 'placeholder_card.dart';
 import 'project_overview.dart' show StatTileData, StatTiles;
-import 'projects_panel.dart' show ProjectProgressBar, showNewProjectDialog;
+import 'projects_panel.dart' show ProjectProgressBar;
 import 'section_card.dart';
 import 'status_bar.dart';
 import 'theme.dart';
@@ -25,50 +25,6 @@ import 'workspace_avatar.dart';
 String workspaceTitle(AppState state) {
   final n = state.currentSpaceName?.trim() ?? '';
   return n.isEmpty ? 'Workspace' : n;
-}
-
-/// The page title block: [title], a muted [subtitle] and an optional [action]
-/// at the right.
-class _WorkspaceHeader extends StatelessWidget {
-  const _WorkspaceHeader({this.title, required this.subtitle, this.action});
-
-  /// Omitted when the shared page header already names the workspace.
-  final String? title;
-  final String subtitle;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: t.space.inlineGap,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: t.space.rowGap,
-            children: [
-              if (title != null)
-                Text(
-                  title!,
-                  key: const Key('ws-title'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.titleStyle,
-                ),
-              Text(
-                subtitle,
-                key: const Key('ws-subtitle'),
-                style: t.type.captionStyle.copyWith(color: t.muted),
-              ),
-            ],
-          ),
-        ),
-        ?action,
-      ],
-    );
-  }
 }
 
 /// The Workspace Overview: a fixed dashboard of the open workspace (header,
@@ -106,9 +62,9 @@ class WorkspaceOverviewPage extends StatelessWidget {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
-    final name = workspaceTitle(state);
     final tiles = StatTiles(
       keyPrefix: 'ws-tile',
+      spread: true,
       stats: [
         StatTileData(
           'projects',
@@ -140,16 +96,6 @@ class WorkspaceOverviewPage extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           final twoUp = c.maxWidth >= Tokens.wideBreakpoint;
-          final header = _WorkspaceHeader(
-            subtitle: 'Health of every project in $name',
-            action: state.editable
-                ? ActionButton(
-                    'New project',
-                    key: const Key('ws-new-project'),
-                    onPress: (ctx) => showNewProjectDialog(ctx, state),
-                  )
-                : null,
-          );
           final portfolio = _Portfolio(state: state, stats: s);
           Widget stack(List<Widget> children) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,12 +109,12 @@ class WorkspaceOverviewPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: t.space.cardGap,
               children: [
-                Expanded(flex: 2, child: stack([header, tiles, portfolio])),
+                Expanded(flex: 2, child: stack([tiles, portfolio])),
                 Expanded(child: stack([byStatus, upcoming])),
               ],
             );
           }
-          return stack([header, tiles, portfolio, byStatus, upcoming]);
+          return stack([tiles, portfolio, byStatus, upcoming]);
         },
       ),
     );
@@ -431,10 +377,10 @@ class WorkspacePlaceholderPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: t.space.cardGap,
           children: [
-            _WorkspaceHeader(
-              title: label,
-              subtitle:
-                  'Every $what across $n ${n == 1 ? 'project' : 'projects'}',
+            Text(
+              'Every $what across $n ${n == 1 ? 'project' : 'projects'}',
+              key: const Key('ws-subtitle'),
+              style: t.type.captionStyle.copyWith(color: t.muted),
             ),
             CardBox(
               padding: EdgeInsets.all(t.space.cardPadding),

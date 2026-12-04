@@ -77,10 +77,10 @@ void main() {
       expect(_k('ws-overview'), findsOneWidget);
       // The shared page header names the workspace once; no view switcher.
       expect(_k('ws-title'), findsNothing);
-      expect(_k('page-title'), findsOneWidget);
       expect(find.byType(HomeViewSwitcher), findsNothing);
-      expect(_text(t, 'ws-subtitle'), 'Health of every project in Workspace');
-      expect(_k('ws-new-project'), findsOneWidget);
+      expect(_k('ws-subtitle'), findsNothing);
+      expect(_k('ws-new-project'), findsNothing);
+      expect(_text(t, 'page-title'), 'Overview');
       expect(_text(t, 'ws-tile-projects-value'), '3');
       expect(_text(t, 'ws-tile-projects-caption'), '1 completed');
       expect(_text(t, 'ws-tile-tasks-value'), '4');
@@ -126,7 +126,25 @@ void main() {
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));
-      expect(status.top, lessThan(tiles.top));
+      expect(status.top, closeTo(tiles.top, 0.5));
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the four tiles fill the left column; title lines up', (
+      t,
+    ) async {
+      await _app(t);
+      final folio = t.getRect(_k('ws-portfolio'));
+      final ids = ['projects', 'tasks', 'rate', 'events'];
+      final rects = [for (final i in ids) t.getRect(_k('ws-tile-$i'))];
+      expect(rects.first.left, folio.left);
+      expect(rects.last.right, closeTo(folio.right, 0.5));
+      expect({for (final r in rects) r.width.round()}.length, 1);
+      expect({for (final r in rects) r.height.round()}.length, 1);
+      expect(
+        t.getRect(find.byKey(const Key('page-title'))).left,
+        closeTo(folio.left, 0.5),
+      );
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -249,6 +267,26 @@ void figures() {
       s.showWorkspacePage(WorkspacePage.overview);
       await t.pumpAndSettle();
       _figuresMatchWorkspace(t);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the Projects panel agrees with the Portfolio', (t) async {
+      final s = await seeded(t);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      for (final id in ['a', 'b']) {
+        final open = _text(t, 'ws-open-$id');
+        final overdue = _text(t, 'ws-overdue-$id');
+        final summary = _text(t, 'project-counts-$id');
+        expect(
+          summary,
+          overdue == '0' ? '$open open' : '$open open · $overdue overdue',
+        );
+        expect(_text(t, 'proj-percent-$id'), _text(t, 'ws-percent-$id'));
+      }
+      // Project a: three tasks and one status note, one task done.
+      expect(_text(t, 'ws-open-a'), '3');
+      expect(_text(t, 'proj-percent-a'), '25%');
       await t.pump(const Duration(seconds: 1));
     });
 

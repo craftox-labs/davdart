@@ -1038,8 +1038,11 @@ class TopBar extends StatelessWidget {
         key: const Key('top-bar'),
         // Desktop: Home's heading is the Space's name, not the word Home.
         title: state.activeTab == null
-            ? (state.currentSpaceName ?? 'This workspace')
+            ? (state.workspacePage == null
+                  ? (state.currentSpaceName ?? 'This workspace')
+                  : WorkspacePlaceholderPage.labelOf(state.workspacePage!))
             : state.mainPageTitle,
+        alignToPage: state.activeTab == null && state.workspacePage != null,
         textKey: const Key('page-title'),
         // The page's own view switcher, right-aligned beside the actions:
         // Home's Overview | Calendar, or the open project's tabs.

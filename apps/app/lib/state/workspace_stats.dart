@@ -6,6 +6,49 @@ import 'task_rules.dart';
 /// A project's derived health in the Portfolio table.
 enum ProjectHealth { active, atRisk, completed, empty }
 
+/// One unit of work: a task, or a note whose header carries a status (a board
+/// item). The one definition behind the Portfolio, the Projects panel and the
+/// project page; canceled ones never become items.
+class WorkItem {
+  const WorkItem({
+    required this.uid,
+    required this.title,
+    required this.status,
+    this.task,
+  });
+  final String uid, title;
+
+  /// The canonical status word, or the raw word when it is not one of them.
+  final String status;
+
+  /// The task behind the item; null for a status note (it has no due date).
+  final Task? task;
+
+  bool get done => status == 'done';
+  bool overdueAt(DateTime now) =>
+      !done && task != null && isTaskOverdue(task!, now);
+
+  /// The due day of an open task, or null.
+  DateTime? get due =>
+      done || task == null || task!.isClosed ? null : taskDueDay(task!);
+}
+
+/// The work items of [tasks] and [notes] (structural and status-less notes
+/// are not items; canceled ones are left out).
+List<WorkItem> workItems(Iterable<Task> tasks, Iterable<Note> notes) => [
+  for (final t in tasks)
+    WorkItem(
+      uid: t.uid,
+      title: t.summary,
+      status: canonicalStatus(t.boardStatus) ?? t.boardStatus,
+      task: t,
+    ),
+  for (final n in notes)
+    if (!isStructuralNote(n))
+      if (PlanItem.fromNote(n).status case final w?)
+        WorkItem(uid: n.uid, title: n.summary, status: canonicalStatus(w) ?? w),
+].where((i) => i.status != 'canceled').toList();
+
 /// One Portfolio row: a project's task counts, next due day and health.
 class ProjectRow {
   const ProjectRow({
@@ -16,9 +59,53 @@ class ProjectRow {
     required this.open,
     required this.overdue,
     required this.nextDue,
+    this.byStatus = const {},
   });
+
+  /// Counts [items] (already the project's own): the single counting rule of
+  /// the Portfolio and the Projects panel.
+  factory ProjectRow.of(
+    String uid,
+    String name,
+    Iterable<WorkItem> items,
+    DateTime now,
+  ) {
+    final today = wallDay(wallNow(now));
+    var total = 0, done = 0, overdue = 0;
+    DateTime? next;
+    final by = <String, int>{};
+    for (final i in items) {
+      total++;
+      by[i.status] = (by[i.status] ?? 0) + 1;
+      if (i.done) {
+        done++;
+        continue;
+      }
+      if (i.overdueAt(now)) overdue++;
+      final d = i.due;
+      if (d != null &&
+          !d.isBefore(today) &&
+          (next == null || d.isBefore(next))) {
+        next = d;
+      }
+    }
+    return ProjectRow(
+      uid: uid,
+      name: name,
+      total: total,
+      done: done,
+      open: total - done,
+      overdue: overdue,
+      nextDue: next,
+      byStatus: by,
+    );
+  }
+
   final String uid, name;
   final int total, done, open, overdue;
+
+  /// Items per status word as [WorkItem.status] has it.
+  final Map<String, int> byStatus;
 
   /// The earliest due day (today or later) of an open task, or null.
   final DateTime? nextDue;
@@ -114,73 +201,16 @@ class WorkspaceStats {
     final names = {for (final p in projects) p.uid: p.name};
     String? projectNameOf(String uid) => names[projectOf(uid)];
 
-    // One shape for both kinds: status word, due day, overdue.
-    final items =
-        <
-              ({
-                String uid,
-                String title,
-                String status,
-                DateTime? due,
-                bool overdue,
-                bool isTask,
-              })
-            >[
-              for (final t in tasks)
-                (
-                  uid: t.uid,
-                  title: t.summary,
-                  status: canonicalStatus(t.boardStatus) ?? 'todo',
-                  due: t.isClosed ? null : taskDueDay(t),
-                  overdue: isTaskOverdue(t, now),
-                  isTask: true,
-                ),
-              for (final n in notes)
-                if (!isStructuralNote(n))
-                  if (PlanItem.fromNote(n).status case final w?)
-                    (
-                      uid: n.uid,
-                      title: n.summary,
-                      status: canonicalStatus(w) ?? 'todo',
-                      due: null,
-                      overdue: false,
-                      isTask: false,
-                    ),
-            ]
-            .where((i) => i.status != 'canceled')
-            .toList();
-
-    final rows = <ProjectRow>[];
-    for (final p in projects) {
-      var total = 0, done = 0, overdue = 0;
-      DateTime? next;
-      for (final i in items) {
-        if (projectOf(i.uid) != p.uid) continue;
-        total++;
-        if (i.status == 'done') {
-          done++;
-          continue;
-        }
-        if (i.overdue) overdue++;
-        final d = i.due;
-        if (d != null &&
-            !d.isBefore(today) &&
-            (next == null || d.isBefore(next))) {
-          next = d;
-        }
-      }
-      rows.add(
-        ProjectRow(
-          uid: p.uid,
-          name: p.name,
-          total: total,
-          done: done,
-          open: total - done,
-          overdue: overdue,
-          nextDue: next,
+    final items = workItems(tasks, notes);
+    final rows = <ProjectRow>[
+      for (final p in projects)
+        ProjectRow.of(
+          p.uid,
+          p.name,
+          items.where((i) => projectOf(i.uid) == p.uid),
+          now,
         ),
-      );
-    }
+    ];
 
     final by = {for (final s in statusOrder) s: 0};
     var total = 0, done = 0;
@@ -189,7 +219,7 @@ class WorkspaceStats {
       total++;
       final s = _fold(i.status);
       by[s] = by[s]! + 1;
-      if (s == 'done') {
+      if (i.done) {
         done++;
         continue;
       }

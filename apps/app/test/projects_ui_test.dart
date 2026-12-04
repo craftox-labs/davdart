@@ -115,9 +115,10 @@ void main() {
       expect(_k('project-a'), findsOneWidget);
       expect(_k('project-b'), findsOneWidget);
       expect(_k('project-sub'), findsNothing); // not a project
-      // Alpha holds tasks t1 and t2 (both open, none done).
-      expect(t.widget<Text>(_k('project-counts-a')).data, '2 open');
-      expect(t.widget<Text>(_k('proj-percent-a')).data, '0%');
+      // Alpha: tasks t1 and t2 (open) plus status notes n1 (done, in Sub) and
+      // n2 (review): the same work items the workspace Portfolio counts.
+      expect(t.widget<Text>(_k('project-counts-a')).data, '3 open');
+      expect(t.widget<Text>(_k('proj-percent-a')).data, '25%');
       expect(t.widget<Text>(_k('project-counts-b')).data, '0 open');
       expect(_k('project-progress-a'), findsOneWidget);
       expect(_k('proj-placeholder-a'), findsOneWidget);

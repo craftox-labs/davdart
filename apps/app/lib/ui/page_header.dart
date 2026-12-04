@@ -15,6 +15,7 @@ class PageHeaderRow extends StatelessWidget {
     this.textKey,
     this.switcher,
     this.actions = const [],
+    this.alignToPage = false,
   });
 
   final String title;
@@ -33,13 +34,19 @@ class PageHeaderRow extends StatelessWidget {
   /// Page actions, right-aligned: reload, menus, view toggles.
   final List<Widget> actions;
 
+  /// Pads the row by the page's own side inset, so the title lines up with
+  /// the content under it (workspace pages).
+  final bool alignToPage;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return Container(
       key: const Key('page-header'),
       height: t.sizes.paneHeader,
-      padding: EdgeInsets.symmetric(horizontal: t.space.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: alignToPage ? t.space.pagePaddingH : t.space.md,
+      ),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: t.divider, width: t.borders.hairline),

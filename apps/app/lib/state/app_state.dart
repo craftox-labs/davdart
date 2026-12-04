@@ -25,6 +25,7 @@ import 'task_draft.dart';
 import 'task_rules.dart';
 import 'uid.dart';
 import 'workspace_session.dart';
+import 'workspace_stats.dart';
 import 'bulk_selection.dart';
 
 export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
@@ -2477,35 +2478,42 @@ class AppState extends ChangeNotifier {
   /// grouped once in the project index.
   List<Task> projectTasks(String uid) => projectIndex.tasksOf(uid);
 
-  /// The tasks of project [uid] counted for progress: canceled tasks left
-  /// out; `done` versus the total, open, overdue, and a count per canonical
-  /// status (blocked and unknown words are kept in their own map entries and
-  /// the page folds them into the fixed bar).
+  /// Project [uid]'s work counted for progress: its tasks and status notes
+  /// (see [workItems], canceled left out), as [ProjectRow.of] counts them:
+  /// `done` versus the total, open, overdue, and a count per status word
+  /// (blocked and unknown words keep their own entries; the page folds them
+  /// into the fixed bar). The same rule as the workspace Portfolio.
   ({int total, int done, int open, int overdue, Map<String, int> byStatus})
   projectTaskCounts(String uid, [DateTime? now]) {
-    final n = now ?? DateTime.now();
-    final by = <String, int>{};
-    var total = 0, done = 0, open = 0, overdue = 0;
-    for (final t in projectTasks(uid)) {
-      final status = canonicalStatus(t.boardStatus) ?? t.boardStatus;
-      if (status == 'canceled') continue;
-      total++;
-      by[status] = (by[status] ?? 0) + 1;
-      if (status == 'done') {
-        done++;
-      } else {
-        open++;
-      }
-      if (!t.isClosed && isTaskOverdue(t, n)) overdue++;
-    }
+    final r = ProjectRow.of(
+      uid,
+      '',
+      _workByProject[uid] ?? const [],
+      now ?? DateTime.now(),
+    );
     return (
-      total: total,
-      done: done,
-      open: open,
-      overdue: overdue,
-      byStatus: by,
+      total: r.total,
+      done: r.done,
+      open: r.open,
+      overdue: r.overdue,
+      byStatus: r.byStatus,
     );
   }
+
+  /// The work items under each project, grouped once per change.
+  Map<String, List<WorkItem>> get _workByProject {
+    final cached = _workCache;
+    if (cached != null) return cached;
+    final ix = projectIndex;
+    final map = <String, List<WorkItem>>{};
+    for (final i in workItems(tasks, notes)) {
+      final p = ix.projectOf(i.uid)?.uid;
+      if (p != null) (map[p] ??= []).add(i);
+    }
+    return _workCache = map;
+  }
+
+  Map<String, List<WorkItem>>? _workCache;
 
   /// When the project last changed: the newest modification stamp of its
   /// notes, tasks and events (the folder itself included), or null. Computed
@@ -2694,6 +2702,7 @@ class AppState extends ChangeNotifier {
   void _dropCaches() {
     session.dropIndexCache();
     _unseenCache = null;
+    _workCache = null;
   }
 
   @override

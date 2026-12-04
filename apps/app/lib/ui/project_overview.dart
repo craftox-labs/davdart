@@ -592,10 +592,15 @@ class StatTiles extends StatelessWidget {
     required this.stats,
     this.keyPrefix = 'overview-tile',
     this.tilesKey,
+    this.spread = false,
   });
   final List<StatTileData> stats;
   final String keyPrefix;
   final Key? tilesKey;
+
+  /// Large tiles that share the full width equally (the workspace Overview's
+  /// strip); the phone's grid is the same either way.
+  final bool spread;
 
   @override
   Widget build(BuildContext context) {
@@ -611,7 +616,7 @@ class StatTiles extends StatelessWidget {
           spacing: t.space.inlineGap,
           children: [
             for (final s in pair)
-              Expanded(child: _Tile(keyPrefix, s, fill: true)),
+              Expanded(child: _Tile(keyPrefix, s, fill: true, large: spread)),
             for (var i = pair.length; i < perRow && stats.length > perRow; i++)
               const Expanded(child: SizedBox.shrink()),
           ],
@@ -631,6 +636,19 @@ class StatTiles extends StatelessWidget {
         ],
       );
     }
+    if (spread) {
+      return IntrinsicHeight(
+        key: tilesKey,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.space.inlineGap,
+          children: [
+            for (final s in stats)
+              Expanded(child: _Tile(keyPrefix, s, fill: true, large: true)),
+          ],
+        ),
+      );
+    }
     return Wrap(
       key: tilesKey,
       spacing: t.space.inlineGap,
@@ -641,9 +659,17 @@ class StatTiles extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile(this.keyPrefix, this.stat, {this.fill = false});
+  const _Tile(
+    this.keyPrefix,
+    this.stat, {
+    this.fill = false,
+    this.large = false,
+  });
   final String keyPrefix;
   final StatTileData stat;
+
+  /// Taller, with the figure in the display size.
+  final bool large;
 
   /// Fills the width it is given (the phone's single row).
   final bool fill;
@@ -657,7 +683,7 @@ class _Tile extends StatelessWidget {
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
       padding: EdgeInsets.symmetric(
         horizontal: t.space.md,
-        vertical: t.space.sm,
+        vertical: large ? t.space.pagePaddingTop : t.space.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -666,7 +692,7 @@ class _Tile extends StatelessWidget {
           Text(
             stat.valueText ?? '${stat.value}',
             key: Key('$keyPrefix-$id-value'),
-            style: t.type.titleStyle,
+            style: large ? t.type.displayStyle : t.type.titleStyle,
           ),
           Text(
             stat.label,
