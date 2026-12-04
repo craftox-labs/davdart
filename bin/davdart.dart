@@ -43,7 +43,7 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   revert ENTRY [--force]                    (restore the previous value of what that entry changed; answers
                                               "changed since" when the item moved on, --force overrides;
                                               deleted items, comments and bulk entries are not revertable)
-  collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
+  collections list | probe [ID] | create NAME
               | rename ID NAME | delete ID --confirm NAME [--non-empty] [--allow-unreadable] [--backup-dir DIR]
 actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or captures.
   Created items record the actor as creator (--agent marks an agent); the app shows a quiet dot on others'.
@@ -148,6 +148,46 @@ const _itemWrites = {
 
 const _commentWrites = {'add', 'edit', 'delete'};
 const _inboxWrites = {'add', 'close', 'open', 'purge', 'assign', 'unassign'};
+
+/// The journal client for [collection] and its paired calendar client, when
+/// the server advertises one. One PROPFIND per collection, cached by the
+/// caller for this run; servers without the pairing property stay legacy.
+Future<(CalDavClient, CalDavClient?)> _clientsFor(
+  Uri collection, {
+  required String username,
+  required String password,
+  http.Client? httpClient,
+}) async {
+  final journal = CalDavClient(
+    collection: collection,
+    username: username,
+    password: password,
+    client: httpClient,
+  );
+  Uri? paired;
+  try {
+    paired = await CalDavClient.readPairing(
+      collection,
+      username: username,
+      password: password,
+      client: httpClient,
+    );
+  } on FormatException {
+    // A server that does not answer PROPFIND with readable XML is unpaired.
+    paired = null;
+  }
+  return (
+    journal,
+    paired == null
+        ? null
+        : CalDavClient(
+            collection: paired,
+            username: username,
+            password: password,
+            client: httpClient,
+          ),
+  );
+}
 
 /// Runs the CLI and returns the exit code. [config], [env], [out], [err],
 /// [readStdin] and [httpClient] are injectable for tests.
@@ -267,6 +307,8 @@ Future<int> runCli(
   var target = Uri.parse(url);
   final want = p.opt('collection');
   Uri? moveTarget;
+  late final CalDavClient client;
+  CalDavClient? calendarClient;
   try {
     if (want != null && cmd != 'collections') {
       target = await resolveCollection(want);
@@ -276,6 +318,14 @@ Future<int> runCli(
       if (to == null) throw UsageError('move-to needs --to-collection');
       moveTarget = await resolveCollection(to);
     }
+    final clients = await _clientsFor(
+      target,
+      username: user,
+      password: pass,
+      httpClient: httpClient,
+    );
+    client = clients.$1;
+    calendarClient = clients.$2;
   } on ItemServiceException catch (x) {
     return fail(1, x.message);
   } on UsageError catch (x) {
@@ -283,12 +333,11 @@ Future<int> runCli(
   } on CalDavException catch (x) {
     return fail(1, 'server: $x');
   }
-  final client = CalDavClient(
-      collection: target, username: user, password: pass, client: httpClient);
   final actorName =
       cleanName(p.opt('as') ?? cfg['actor'] ?? environ['DAVDART_ACTOR']);
   final svc = ItemService(
     client,
+    calendarClient: calendarClient,
     actor: actorName,
     actorKind: p.flag('agent') ? 'agent' : 'human',
   );
@@ -327,7 +376,10 @@ Future<int> runCli(
     return fail(2, x.message);
   } finally {
     // A caller-supplied http client stays open.
-    if (httpClient == null) client.close();
+    if (httpClient == null) {
+      client.close();
+      calendarClient?.close();
+    }
   }
 }
 
@@ -825,11 +877,13 @@ class _Ctx {
         if (!dry && (dir == null || dir.isEmpty)) {
           throw UsageError('move-to needs --backup-dir DIR');
         }
-        final tsvc = ItemService(CalDavClient(
-            collection: moveTarget!,
-            username: cfg['user']!,
-            password: cfg['password']!,
-            client: httpClient));
+        final tClients = await _clientsFor(
+          moveTarget!,
+          username: cfg['user']!,
+          password: cfg['password']!,
+          httpClient: httpClient,
+        );
+        final tsvc = ItemService(tClients.$1, calendarClient: tClients.$2);
         try {
           final r = await svc.moveToCollection(tsvc, id,
               under: p.opt('under'),
@@ -858,7 +912,10 @@ class _Ctx {
             }
           }
         } finally {
-          if (httpClient == null) tsvc.client.close();
+          if (httpClient == null) {
+            tsvc.client.close();
+            tsvc.calendarClient?.close();
+          }
         }
       case 'tag':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
@@ -1104,6 +1161,7 @@ class _Ctx {
                 'id': c.href.pathSegments.where((s) => s.isNotEmpty).last,
                 'name': c.name,
                 'href': c.href.toString(),
+                'calendar': c.calendarHref?.toString(),
                 'notes': c.holdsNotes,
                 'tasks': c.holdsTasks,
                 'events': c.holdsEvents,
@@ -1127,11 +1185,8 @@ class _Ctx {
         }
       case 'create':
         final name = _need(rest, 1, 'a NAME');
-        final comps = p.opt('components') == null
-            ? const ['VJOURNAL', 'VTODO', 'VEVENT']
-            : _csv(p.opt('components')).map((s) => s.toUpperCase()).toList();
-        final c = await cs.create(name, components: comps, dryRun: dry);
-        change(c, 'created collection ${c.href}');
+        final c = await cs.createWorkspace(name, dryRun: dry);
+        change(c, 'created workspace ${c.href ?? '"$name"'}');
       case 'rename':
         final info = await find(_need(rest, 1, 'a collection ID'));
         final c = await cs.rename(info.href, _need(rest, 2, 'a new NAME'),

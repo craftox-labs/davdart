@@ -791,6 +791,16 @@ class ItemService {
   final String defaultActor;
   final String defaultActorKind;
 
+  /// This service with a different (or no) paired calendar client, keeping
+  /// the journal, clock and actor.
+  ItemService withCalendar(CalDavClient? calendar) => ItemService(
+        client,
+        calendarClient: calendar,
+        now: _now,
+        actor: defaultActor,
+        actorKind: defaultActorKind,
+      );
+
   /// This service writing as [actor] of [actorKind] (the MCP server: agents).
   ItemService withActor(String? actor, String actorKind) => ItemService(
         client,

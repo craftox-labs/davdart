@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:mcp_dart/mcp_dart.dart';
 
 import 'davdart.dart';
@@ -180,12 +181,13 @@ McpServer buildMcpServer({
         'the collections tool (action list) for names and hrefs',
       );
     }
-    if (kind != null &&
-        !(kind == ItemKind.note
-            ? hit.holdsNotes
-            : kind == ItemKind.task
-                ? hit.holdsTasks
-                : hit.holdsEvents)) {
+    final holds = switch (kind) {
+      ItemKind.note => hit.holdsNotes,
+      ItemKind.task => hit.holdsTasks || hit.calendarHref != null,
+      ItemKind.event => hit.holdsEvents || hit.calendarHref != null,
+      null => true,
+    };
+    if (kind != null && !holds) {
       throw ItemServiceException(
         'collection "${hit.name}" does not hold '
         '${kind.name}s (it accepts: ${[
@@ -197,16 +199,33 @@ McpServer buildMcpServer({
     }
     final path = _slash(hit.href.path);
     if (path == configuredPath) return items;
+    // The paired calendar is only addressed through its journal, and the
+    // answer is cached with the service for this server (run).
+    final href = hit.href;
+    final paired = await CalDavClient.readPairing(
+      href,
+      username: svc.username,
+      password: svc.password,
+      client: svc.httpClient,
+    );
     return byPath.putIfAbsent(
       path,
       () => _asAgent(
         ItemService(
           CalDavClient(
-            collection: hit!.href,
+            collection: href,
             username: svc.username,
             password: svc.password,
             client: svc.httpClient,
           ),
+          calendarClient: paired == null
+              ? null
+              : CalDavClient(
+                  collection: paired,
+                  username: svc.username,
+                  password: svc.password,
+                  client: svc.httpClient,
+                ),
         ),
         defaultWriter,
       ),
@@ -266,7 +285,7 @@ McpServer buildMcpServer({
           'args': log.cleanArgs(a.m),
         };
     Future<String> ics(ItemData it) async => utf8.decode(
-          await svc.client.getRawBytes(it.href!),
+          await svc.clientFor(it.kind).getRawBytes(it.href!),
           allowMalformed: true,
         );
     String? entryId;
@@ -1063,6 +1082,7 @@ McpServer buildMcpServer({
                   {
                     'name': c.name,
                     'href': c.href.toString(),
+                    'calendar': c.calendarHref?.toString(),
                     'notes': c.holdsNotes,
                     'tasks': c.holdsTasks,
                     'events': c.holdsEvents,
@@ -1070,7 +1090,8 @@ McpServer buildMcpServer({
               ],
             };
           case 'create':
-            return (await svc.create(a.req('name'), dryRun: dry)).toJson();
+            return (await svc.createWorkspace(a.req('name'), dryRun: dry))
+                .toJson();
           case 'rename':
             return (await svc.rename(
               svc.home.resolve(a.req('href')),
@@ -1282,7 +1303,15 @@ class _A {
 /// throws a [StateError] naming the missing keys (never their values).
 ({ItemService items, CollectionService collections}) servicesFromConfig([
   Map<String, String>? config,
-]) {
+]) =>
+    _servicesFromConfig(config: config);
+
+/// Same, with a caller-supplied [httpClient] shared by item and collection
+/// clients (and their pairing lookup).
+({ItemService items, CollectionService collections}) _servicesFromConfig({
+  Map<String, String>? config,
+  http.Client? httpClient,
+}) {
   final cfg = config ?? loadConfig();
   final url = cfg['url'], user = cfg['user'], pass = cfg['password'];
   final missing = [
@@ -1302,6 +1331,7 @@ class _A {
     collection: coll,
     username: user!,
     password: pass!,
+    client: httpClient,
   );
   // The collections' home is the parent of the configured collection unless
   // the config names it (`home`).
@@ -1316,7 +1346,48 @@ class _A {
   }
   return (
     items: ItemService(client),
-    collections: CollectionService(home: home, username: user, password: pass),
+    collections: CollectionService(
+      home: home,
+      username: user,
+      password: pass,
+      httpClient: httpClient,
+    ),
+  );
+}
+
+/// Like [servicesFromConfig], but reads the configured collection's pairing
+/// once before any tool runs and points tasks and events at its calendar.
+Future<({ItemService items, CollectionService collections})>
+    pairedServicesFromConfig({
+  Map<String, String>? config,
+  http.Client? httpClient,
+}) async {
+  final svc = _servicesFromConfig(
+    config: config,
+    httpClient: httpClient,
+  );
+  Uri? paired;
+  try {
+    paired = await CalDavClient.readPairing(
+      svc.items.client.collection,
+      username: svc.collections.username,
+      password: svc.collections.password,
+      client: httpClient,
+    );
+  } on FormatException {
+    paired = null;
+  }
+  final items = svc.items;
+  return (
+    items: items.withCalendar(paired == null
+        ? null
+        : CalDavClient(
+            collection: paired,
+            username: svc.collections.username,
+            password: svc.collections.password,
+            client: httpClient,
+          )),
+    collections: svc.collections,
   );
 }
 

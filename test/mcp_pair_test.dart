@@ -1,0 +1,100 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:davdart/davdart.dart';
+import 'package:davdart/mcp_server.dart';
+import 'package:mcp_dart/mcp_dart.dart';
+import 'package:test/test.dart';
+
+import 'support/fake_paired_home.dart';
+
+Future<McpClient> connect(McpServer server) async {
+  final c2s = StreamController<List<int>>();
+  final s2c = StreamController<List<int>>();
+  await server.connect(IOStreamTransport(stream: c2s.stream, sink: s2c.sink));
+  final client = McpClient(const Implementation(name: 't', version: '1'));
+  await client.connect(IOStreamTransport(stream: s2c.stream, sink: c2s.sink));
+  addTearDown(() async {
+    await client.close();
+    await server.close();
+  });
+  return client;
+}
+
+Future<(bool, dynamic)> call(
+  McpClient c,
+  String name, [
+  Map<String, dynamic> args = const {},
+]) async {
+  final r = await c.callTool(CallToolRequest(name: name, arguments: args));
+  final text = (r.content.single as TextContent).text;
+  return (r.isError, r.isError ? text : jsonDecode(text));
+}
+
+Map<String, String> _cfg(FakePairedHome s) => {
+  'url': s.journalUrl.toString(),
+  'user': 'u',
+  'password': 'p',
+};
+
+void main() {
+  late FakePairedHome s;
+
+  setUp(() => s = FakePairedHome());
+
+  test('servicesFromConfig reads the pairing once at startup', () async {
+    final svc = await pairedServicesFromConfig(
+      config: _cfg(s),
+      httpClient: s.client,
+    );
+    expect(svc.items.calendarClient, isNotNull);
+    expect(s.log.where((l) => l.startsWith('PROPFIND')), hasLength(1));
+    await svc.items.create(ItemKind.note, 'N');
+    await svc.items.create(ItemKind.task, 'T');
+    expect(s.journal.ics, hasLength(1));
+    expect(s.calendar.ics, hasLength(1));
+  });
+
+  test('the collection argument finds the journal and its calendar', () async {
+    // Configured elsewhere, so `collection: Work` goes through svcFor.
+    final items = ItemService(
+      CalDavClient(
+        collection: Uri.parse('https://fake.test/dav/bot/other/'),
+        username: 'u',
+        password: 'p',
+        client: s.client,
+      ),
+    );
+    final c = await connect(buildMcpServer(
+      items: items,
+      collections: CollectionService(
+        home: s.home,
+        username: 'u',
+        password: 'p',
+        httpClient: s.client,
+      ),
+      groups: {ToolGroup.read, ToolGroup.write},
+    ));
+    var (e, r) = await call(c, 'create', {
+      'collection': 'Work',
+      'kind': 'note',
+      'title': 'N',
+    });
+    expect(e, isFalse, reason: '$r');
+    (e, r) = await call(c, 'create', {
+      'collection': 'Work',
+      'kind': 'task',
+      'title': 'T',
+    });
+    expect(e, isFalse, reason: '$r');
+    expect(s.journal.ics, hasLength(1));
+    expect(s.calendar.ics, hasLength(1));
+    (e, r) = await call(c, 'list', {'collection': 'Work'});
+    expect(e, isFalse, reason: '$r');
+    expect(r['total'], 2);
+    (e, r) = await call(c, 'collections', {'action': 'list'});
+    expect(e, isFalse, reason: '$r');
+    expect((r['collections'] as List), hasLength(1));
+    expect(r['collections'].single['name'], 'Work');
+  });
+}
