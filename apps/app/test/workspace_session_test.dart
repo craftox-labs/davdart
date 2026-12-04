@@ -18,6 +18,7 @@ class _NoServer extends SpaceNoteSource {
     String password, {
     bool replaceLocal = false,
     bool viaAccount = false,
+    String? calendarPath,
   }) async {
     if (fail) throw StateError('refused');
   }

@@ -134,9 +134,11 @@ class SpaceNoteSource implements EditableNoteSource {
     this.flags,
     Uri? davBase,
     this.httpClient,
+    String? calendarPath,
     TaskStore? taskStore,
     EventStore? eventStore,
   }) : source = source ?? Source(account: account?.user),
+       calendar = calendarPath ?? source?.calendar,
        davBase = davBase ?? Uri.base.resolve('/dav/'),
        taskStore = taskStore ?? MemoryTaskStore(),
        eventStore = eventStore ?? MemoryEventStore() {
@@ -154,9 +156,15 @@ class SpaceNoteSource implements EditableNoteSource {
             : j['user'] as String;
         _login = (j['path'] as String, user);
         final client = _clientFor(j['path'] as String, user, pw);
+        final savedCalendar = j['calendar'] is String
+            ? j['calendar'] as String
+            : calendar;
+        final calClient = savedCalendar == null
+            ? null
+            : _clientFor(savedCalendar, user, pw);
         space.connectExisting(client);
-        _useTaskClient(client);
-        _useEventClient(client);
+        _paired = calClient != null;
+        _useCalendarClient(calClient ?? client);
       } catch (_) {
         flags?.write(loginKey, '');
       }
@@ -178,10 +186,23 @@ class SpaceNoteSource implements EditableNoteSource {
   final TaskStore taskStore;
   TaskSyncEngine? _taskEngine;
   CalDavClient? _taskClient;
+  CalDavClient? _calClient;
+  bool _paired = false;
 
   void _useTaskClient(CalDavClient? c) {
     _taskClient = c;
     _taskEngine = null;
+  }
+
+  /// True while tasks and events are pointed at a separate calendar client.
+  bool get pairedConnected => _paired && _calClient != null;
+
+  /// Points tasks and events at the paired calendar; legacy Spaces use the
+  /// journal client for all three, exactly as before.
+  void _useCalendarClient(CalDavClient? c) {
+    _calClient = c;
+    _useTaskClient(c);
+    _useEventClient(c);
   }
 
   // Local edits never touch the network, so the offline engine's client is
@@ -344,7 +365,12 @@ class SpaceNoteSource implements EditableNoteSource {
     source.account!,
     account!.password,
     viaAccount: true,
+    calendarPath: calendar,
   );
+
+  /// The paired calendar collection path, or null for a legacy one-collection
+  /// Space. Notes stay on [source.collection].
+  final String? calendar;
 
   /// The server collection path and user, when connected.
   String? get serverLabel =>
@@ -390,6 +416,7 @@ class SpaceNoteSource implements EditableNoteSource {
     String password, {
     bool replaceLocal = false,
     bool viaAccount = false,
+    String? calendarPath,
   }) async {
     final client = _clientFor(path, user, password);
     if (source.components.notes) {
@@ -398,6 +425,18 @@ class SpaceNoteSource implements EditableNoteSource {
       await client.listTasks();
     } else {
       await client.listEvents();
+    }
+    final calPath = calendarPath ?? calendar;
+    final calClient = calPath == null
+        ? null
+        : _clientFor(calPath, user, password);
+    if (calClient != null) {
+      // A paired calendar is checked before anything is attached or dropped.
+      if (source.components.tasks) {
+        await calClient.listTasks();
+      } else {
+        await calClient.listEvents();
+      }
     }
     if (replaceLocal) {
       for (final n in await space.store.all()) {
@@ -426,22 +465,25 @@ class SpaceNoteSource implements EditableNoteSource {
       await _attachTasks();
       await _attachEvents();
     }
-    _useTaskClient(client);
-    _useEventClient(client);
+    _paired = calClient != null;
+    _useCalendarClient(calClient ?? client);
     flags?.write(lastServerKey, client.collection.toString());
     _login = (path, user);
     flags?.write(
       loginKey,
-      jsonEncode(
-        viaAccount
-            ? {'path': path, 'user': user, 'account': true}
-            : {'path': path, 'user': user, 'password': password},
-      ),
+      jsonEncode({
+        'path': path,
+        'user': user,
+        if (viaAccount) 'account': true else 'password': password,
+        if (calPath != null) 'calendar': calPath,
+      }),
     );
   }
 
   Future<void> disconnect() async {
     await space.detach();
+    _paired = false;
+    _calClient = null;
     _useTaskClient(null);
     await _clearTaskToken();
     _useEventClient(null);

@@ -31,6 +31,7 @@ class _SyncSource extends SpaceNoteSource {
     String password, {
     bool replaceLocal = false,
     bool viaAccount = false,
+    String? calendarPath,
   }) async {}
 
   @override
@@ -63,10 +64,7 @@ class _SyncSource extends SpaceNoteSource {
 
 class _Catalog extends SpaceCatalog {
   _Catalog(this.a, this.b) : super(MemoryStorage()) {
-    spaces.addAll([
-      SpaceInfo('a', 'A'),
-      SpaceInfo('b', 'B'),
-    ]);
+    spaces.addAll([SpaceInfo('a', 'A'), SpaceInfo('b', 'B')]);
     select('a');
   }
 
@@ -90,23 +88,23 @@ Future<void> until(bool Function() ready) async {
   expect(ready(), isTrue);
 }
 
-({FakeSyncClock fake, _Catalog catalog, _SyncSource a, _SyncSource b, AppState s})
+({
+  FakeSyncClock fake,
+  _Catalog catalog,
+  _SyncSource a,
+  _SyncSource b,
+  AppState s,
+})
 makeApp() {
   final fake = FakeSyncClock(DateTime(2026, 12, 3, 9));
   final a = _SyncSource('a');
   final b = _SyncSource('b');
   final catalog = _Catalog(a, b);
-  final s = AppState(
-    a,
-    catalog: catalog,
-    clock: fake.now,
-    timer: fake.timer,
-  );
+  final s = AppState(a, catalog: catalog, clock: fake.now, timer: fake.timer);
   return (fake: fake, catalog: catalog, a: a, b: b, s: s);
 }
 
-Duration lastActiveDelay(FakeSyncClock fake) =>
-    fake.activeTimers.last.duration;
+Duration lastActiveDelay(FakeSyncClock fake) => fake.activeTimers.last.duration;
 
 void main() {
   test('a Space switch while backgrounded leaves no scheduled pass', () async {
@@ -238,28 +236,30 @@ void main() {
     expect(bTimer.duration, const Duration(minutes: 5));
   });
 
-  test('a failure in the first syncAgain loop survives a clean retry',
-      () async {
-    final app = makeApp();
-    final a = app.a, s = app.s;
+  test(
+    'a failure in the first syncAgain loop survives a clean retry',
+    () async {
+      final app = makeApp();
+      final a = app.a, s = app.s;
 
-    await s.syncScheduler.resume();
-    await flush();
+      await s.syncScheduler.resume();
+      await flush();
 
-    a
-      ..fail = true
-      ..gate = Completer<void>();
-    final run = s.sync();
-    await until(() => s.syncing);
-    s.session.syncAgain = true; // an edit landed while the pass was running
-    a.fail = false;
-    a.gate!.complete();
-    a.gate = null;
+      a
+        ..fail = true
+        ..gate = Completer<void>();
+      final run = s.sync();
+      await until(() => s.syncing);
+      s.session.syncAgain = true; // an edit landed while the pass was running
+      a.fail = false;
+      a.gate!.complete();
+      a.gate = null;
 
-    expect(await run, isFalse);
-    expect(s.syncMessage, contains('Sync failed'));
-    expect(lastActiveDelay(app.fake), const Duration(minutes: 10));
-  });
+      expect(await run, isFalse);
+      expect(s.syncMessage, contains('Sync failed'));
+      expect(lastActiveDelay(app.fake), const Duration(minutes: 10));
+    },
+  );
 
   test('sign-out and connect without a Shell leave no timers', () async {
     final app = makeApp();
