@@ -400,7 +400,7 @@ class SpacesSection extends _Section {
               ),
               enabled: !isUserSpace && (show || !on),
               hint: isUserSpace
-                  ? 'Your Me workspace stays on the rail.'
+                  ? 'Your own workspace stays on the rail.'
                   : !show && on
                   ? 'The open workspace stays on the rail.'
                   : null,
@@ -413,7 +413,7 @@ class SpacesSection extends _Section {
                 key: Key('menu-space-remove-${sp.id}'),
                 enabled: !isUserSpace,
                 hint: isUserSpace
-                    ? 'Your Me workspace cannot be removed.'
+                    ? 'Your own workspace cannot be removed.'
                     : null,
               ),
             if ((!on && sp.onServer) || isUserSpace)
@@ -424,7 +424,7 @@ class SpacesSection extends _Section {
                 key: Key('menu-space-delete-server-${sp.id}'),
                 enabled: !isUserSpace,
                 hint: isUserSpace
-                    ? 'Your Me workspace cannot be deleted from the server.'
+                    ? 'Your own workspace cannot be deleted from the server.'
                     : null,
               ),
           ],
@@ -474,7 +474,7 @@ class SpacesSection extends _Section {
                       showDeleteSpaceDialog(context, state);
                     },
               hint: currentIsUserSpace
-                  ? 'Your Me workspace stays on this device.'
+                  ? 'Your own workspace stays on this device.'
                   : null,
             ),
             if (state.currentOnServer)
@@ -489,7 +489,7 @@ class SpacesSection extends _Section {
                       },
                 key: const Key('space-server-delete'),
                 hint: currentIsUserSpace
-                    ? 'Your Me workspace cannot be deleted from the server.'
+                    ? 'Your own workspace cannot be deleted from the server.'
                     : null,
               ),
           ],

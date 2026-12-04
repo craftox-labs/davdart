@@ -369,7 +369,7 @@ void main() {
       expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
       expect(c.gone, contains(old.id));
       expect(c.userSpaceId, isNot(old.id));
-      expect(c.userSpaceIssue, contains('Me workspace'));
+      expect(c.userSpaceIssue, contains('own workspace'));
     },
   );
 
@@ -404,11 +404,11 @@ void main() {
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
       expect(c.userSpaceId, isNull);
       expect(storage.read('davdart.me.v1'), '');
-      expect(c.userSpaceIssue, contains('Me workspace'));
+      expect(c.userSpaceIssue, contains('own workspace'));
 
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.signIn('tm', 'pw');
-      expect(s.syncMessage, contains('Me workspace'));
+      expect(s.syncMessage, contains('own workspace'));
     },
   );
 

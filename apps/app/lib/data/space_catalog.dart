@@ -136,8 +136,8 @@ class SpaceCatalog {
     this.backupDir,
     this.items,
   }) {
-    _load();
     _loadAccount();
+    _load();
     unawaited(pendingRecordCleanup);
   }
 
@@ -279,7 +279,10 @@ class SpaceCatalog {
         // A stored user space that vanished outside the app is re-created:
         // the user-space section always has a workspace of its own, not another
         // local one.
-        final again = add('Me');
+        final owner = account?.user;
+        final again = add(
+          owner == null || owner.isEmpty ? 'My workspace' : owner,
+        );
         if (current == null) current = again.id;
         _chooseUserSpace(again.id);
       }
@@ -788,12 +791,12 @@ class SpaceCatalog {
   /// Leaves the user space unset (and tells the caller why) when the account pair could
   /// not be made, instead of silently locking an unrelated Space in.
   void _userSpaceCreationFailed(Object error) {
-    userSpaceIssue = 'Could not create your Me workspace: $error';
+    userSpaceIssue = 'Could not create your own workspace: $error';
     final local = _defaultLocalUserSpaceId();
     if (local != null) {
       _chooseUserSpace(local);
       // The message must survive the successful choice of an old fallback.
-      userSpaceIssue = 'Could not create your Me workspace: $error';
+      userSpaceIssue = 'Could not create your own workspace: $error';
       return;
     }
     _userSpaceId = null;
@@ -1176,7 +1179,7 @@ class SpaceCatalog {
     final a = account;
     final info = spaces.where((s) => s.id == id).firstOrNull;
     final path = info?.collection;
-    if (id == userSpaceId) return 'Your Me workspace cannot be deleted';
+    if (id == userSpaceId) return 'Your own workspace cannot be deleted';
     if (a == null || path == null) return 'Not an account workspace';
     final conflict = _calendarConflict(info!);
     if (conflict != null) {

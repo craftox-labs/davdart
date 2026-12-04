@@ -82,10 +82,10 @@ void main() {
       expect(item, findsOneWidget, reason: key);
       expect(t.widget<FItem>(item).enabled, isFalse, reason: key);
     }
-    expect(find.text('Your Me workspace stays on the rail.'), findsOneWidget);
-    expect(find.text('Your Me workspace cannot be removed.'), findsOneWidget);
+    expect(find.text('Your own workspace stays on the rail.'), findsOneWidget);
+    expect(find.text('Your own workspace cannot be removed.'), findsOneWidget);
     expect(
-      find.text('Your Me workspace cannot be deleted from the server.'),
+      find.text('Your own workspace cannot be deleted from the server.'),
       findsOneWidget,
     );
     await t.tap(find.byKey(Key('menu-space-hide-$me')));

@@ -67,7 +67,7 @@ Future<AppState> _namedApp(WidgetTester t, String name) async {
   final storage = MemoryStorage()
     ..write(
       'davdart.spaces.v1',
-      '[{"id":"planning","name":"Me"},{"id":"other","name":"$name"}]',
+      '[{"id":"planning","name":"My workspace"},{"id":"other","name":"$name"}]',
     )
     ..write('davdart.currentspace.v1', 'other');
   final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));

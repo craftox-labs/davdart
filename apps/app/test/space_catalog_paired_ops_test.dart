@@ -250,7 +250,7 @@ void main() {
     });
     final c = catalog(client)..account = const Account('tm', 'pw');
     c.add(
-      'Me',
+      'My workspace',
     ); // The user space is protected, but its path still counts as a conflict.
     c.spaces.add(SpaceInfo('srv-other', 'Other', collection: 'tm/abc-cal/'));
     c.spaces.add(
@@ -285,7 +285,7 @@ void main() {
       return http.Response('', 404);
     });
     final c = catalog(client)..account = const Account('tm', 'pw');
-    final own = c.add('Me');
+    final own = c.add('My workspace');
     c.spaces[0] = SpaceInfo(
       own.id,
       own.name,
@@ -303,7 +303,7 @@ void main() {
 
     final err = await c.renameSpace('srv-abc', 'Studio');
 
-    expect(err, contains('Me'));
+    expect(err, contains('My workspace'));
     expect(patches, isEmpty);
     expect(c.spaces.last.name, 'Work');
   });

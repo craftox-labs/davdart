@@ -28,10 +28,20 @@ void main() {
     final c = _catalog(storage);
     expect(c.spaces.map((s) => s.id), contains('p'));
     expect(c.userSpaceId, isNot('gone'));
-    expect(c.userSpaceInfo!.name, 'Me');
+    expect(c.userSpaceInfo!.name, 'My workspace');
     expect(c.userSpaceId, isNot('p'));
     expect(c.spaces.any((s) => s.id == c.userSpaceId), isTrue);
     expect(storage.read('davdart.me.v1'), c.userSpaceId);
+  });
+
+  test('a vanished user space is named from the stored account', () {
+    final storage = MemoryStorage()
+      ..write('davdart.spaces.v1', '[{"id":"p","name":"P"}]')
+      ..write('davdart.currentspace.v1', 'p')
+      ..write('davdart.me.v1', 'gone')
+      ..write('davdart.account.v1', '{"user":"tm","password":"pw"}');
+    final c = _catalog(storage);
+    expect(c.userSpaceInfo!.name, 'tm');
   });
 
   test('The user space is never hidden, removed or deleted here', () async {

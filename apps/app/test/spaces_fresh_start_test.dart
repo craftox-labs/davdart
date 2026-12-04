@@ -96,13 +96,13 @@ void main() {
       () async {
         final m = MemoryStorage();
         final c = SpaceCatalog(m);
-        final own = c.add('Me');
+        final own = c.add('My workspace');
         final a = c.add('A');
         // Same dotted prefix: id "<a>.x" has keys under "sp.<a>.x.".
         final longId = '${a.id}.x';
         m.write(
           'davdart.spaces.v1',
-          '[{"id":"${own.id}","name":"Me"},'
+          '[{"id":"${own.id}","name":"My workspace"},'
               '{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"}]',
         );
         final c2 = SpaceCatalog(m);
