@@ -1037,18 +1037,10 @@ class SpaceCatalog {
     final dir = backupDir ?? backup.backupDirectory();
     final writer = keepBackup ? backup.backupWriter() : (_, _) => null;
     try {
-      final calPath = info!.calendar;
-      if (calPath != null) {
-        // The paired calendar is hidden from ordinary collection listings,
-        // so it is removed directly; the journal keeps the backed-up,
-        // confirmed delete below.
-        await CalDavClient.deleteCollection(
-          _davBase.resolve(calPath),
-          username: a.user,
-          password: a.password,
-          client: httpClient,
-        );
-      }
+      // The service handles both halves of a pair: it checks the journal's
+      // name and backs up each collection before deleting anything. Never
+      // remove the calendar here first, or a refused journal delete would
+      // leave the tasks and events gone without a backup.
       await service.delete(
         _davBase.resolve(path),
         confirmName: confirmName,
