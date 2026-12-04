@@ -2225,6 +2225,18 @@ class AppState extends ChangeNotifier {
   /// scope is kept per Space, and a project opened this way is remembered as
   /// a recent one.
   void openFolder(String? uid) {
+    if (uid != null && projectIndex.isProject(uid)) {
+      // A project is its tab: panel and tab always agree.
+      openProjectTab(uid);
+      bulk.clear();
+      return;
+    }
+    final open = mainProjectUid;
+    if (open != null &&
+        (uid == null || !tree.descendants(open).any((n) => n.uid == uid))) {
+      // The scope leaves the open project: so does the page.
+      session.activePage = null;
+    }
     scopeUid = uid;
     // The panels now list another scope, so a pick of an item that is no
     // longer on screen would reach a bulk blind: the scope starts clean, as
@@ -2472,40 +2484,11 @@ class AppState extends ChangeNotifier {
     prefs?.write(_scopeKey, jsonEncode(_scopes));
   }
 
-  /// Sets the scope to what [page] last showed; a page's first visit keeps
-  /// the scope the user already has. Home is personal: it brings back its own
-  /// loose folder scope, never a project scope (a project page owns that).
-  void _scopeToPage(DocTab? page) {
-    final booked = _pageScopeOf(page);
-    if (!booked.containsKey(page)) return;
-    final want = booked[page];
-    // A scope whose folder or project is gone falls back to the page's own:
-    // the project of a project page, else none.
-    if (want != null && tree.find(want) == null) {
-      _scopeTo(page != null && page.kind == TabKind.project ? page.id : null);
-      return;
-    }
-    if (page == null && want != null && projectIndex.projectOf(want) != null) {
-      _scopeTo(null);
-      return;
-    }
-    _scopeTo(want);
-  }
-
   /// Sets the scope to [uid] and saves it, doing nothing when it already is
   /// the scope. A page's own scope goes through here.
   void _scopeTo(String? uid) {
     if (uid == scopeUid) return;
     scopeUid = uid;
-    _persistScope();
-  }
-
-  /// Makes the scope follow the active tab: the project page's project, or
-  /// none for Home and the other pages.
-  void _syncScopeToTab() {
-    final project = mainProjectUid;
-    if (scopeUid == project) return;
-    scopeUid = project;
     _persistScope();
   }
 
@@ -5452,13 +5435,8 @@ class AppState extends ChangeNotifier {
     if (wasActive != null && !_tabs.contains(wasActive)) {
       session.activePage = null;
       _pageScopeOf(wasActive).remove(wasActive);
-      // The project page went away: its scope goes with it, and Home starts
-      // from what is left.
-      if (_pageScopeOf(null).containsKey(null)) {
-        _scopeToPage(null);
-      } else {
-        _syncScopeToTab();
-      }
+      // The project page went away: its scope goes with it (Home scope).
+      if (wasActive.kind == TabKind.project) _scopeTo(null);
       _pageScopeOf(null)[null] = scopeUid;
     }
   }
@@ -5674,29 +5652,28 @@ class AppState extends ChangeNotifier {
     }
     if (t == null) {
       session.activePage = null;
-      // Home keeps the scope Home showed before (a project page owns its
-      // project, so this is the loose folder scope or none).
-      _scopeToPage(null);
+      // Home is the whole workspace: it resets the scope.
+      _scopeTo(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.note) {
       if (tree.find(t.id) == null) return;
+      // A note, task or event page leaves the scope as it is.
       session.activePage = t;
-      _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.task) {
       if (_taskById(t.id) == null) return;
+      // A note, task or event page leaves the scope as it is.
       session.activePage = t;
-      _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
     } else if (t.kind == TabKind.event) {
       if (_eventById(t.id) == null) return;
+      // A note, task or event page leaves the scope as it is.
       session.activePage = t;
-      _scopeToPage(t);
       if (peekUid == t.id) _setPeek(null);
       _saveTabs();
       notifyListeners();
@@ -5747,17 +5724,14 @@ class AppState extends ChangeNotifier {
       // was closed: only that page's scope goes with it, so closing any
       // other tab leaves the loose folder scope alone.
       if (wasActive) {
-        final visited = _pageScopeOf(next).containsKey(next);
+        final keep = scopeUid;
         _showFrom(t, next);
-        // A page never shown keeps no scope of its own to bring back: it
-        // reads the one its tab implies, so a closed project's scope goes.
-        if (!visited && scopeUid != null && tree.find(scopeUid!) != null) {
-          if (projectIndex.isProject(scopeUid!) ||
-              projectIndex.projectOf(scopeUid!) != null) {
-            _syncScopeToTab();
-          }
-        } else if (!visited) {
-          _syncScopeToTab();
+        if (t.kind == TabKind.project) {
+          // Closing the open project falls back to the Home scope.
+          if (next?.kind != TabKind.project) _scopeTo(null);
+        } else if (next?.kind != TabKind.project) {
+          // Closing a note, task or event page does not change the scope.
+          _scopeTo(keep);
         }
       }
       _pageScopeOf(t).remove(t);

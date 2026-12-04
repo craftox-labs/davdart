@@ -112,14 +112,10 @@ void main() {
           final s = await _app(t, size);
           s.openFolder('p1');
           await t.pumpAndSettle();
-          // The closed bar names the page, not the folder scope.
-          expect(_text(t, 'top-title'), 'Home');
+          // A project scope is its tab: the bar names the project page.
+          expect(_text(t, 'top-title'), 'Alpha project');
           // A project is the page's own level: no crumb row.
           expect(_k('content-crumbs'), findsNothing);
-          // Opening the project as a page names the project.
-          s.openNoteTab('p1');
-          await t.pumpAndSettle();
-          expect(_text(t, 'top-title'), 'Alpha project');
           expect(
             find.descendant(of: _k('top-bar'), matching: _k('crumb-folder')),
             findsNothing,

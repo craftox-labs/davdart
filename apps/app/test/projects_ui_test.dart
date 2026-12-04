@@ -364,10 +364,11 @@ void main() {
       await t.pumpAndSettle();
       expect(s.mainProjectUid, 'a');
       expect(_k('proj-notes-tab'), findsOneWidget);
-      // The page belongs to its tab: a scope change does not close it.
+      // Clearing the scope leaves the project page for Home.
       s.openFolder(null);
       await t.pumpAndSettle();
-      expect(s.mainProjectUid, 'a');
+      expect(s.mainProjectUid, isNull);
+      expect(s.scopeUid, isNull);
       await _end(t);
     });
 

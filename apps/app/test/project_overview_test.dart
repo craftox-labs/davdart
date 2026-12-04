@@ -202,7 +202,7 @@ void main() {
       expect(_k('overview-page'), findsOneWidget);
     });
 
-    testWidgets('opening another folder does not close the project tab', (
+    testWidgets('opening a folder outside the project returns to Home', (
       t,
     ) async {
       final prefs = MemoryStorage();
@@ -219,11 +219,13 @@ void main() {
       s.openProjectTab('p');
       await t.pumpAndSettle();
       expect(_k('overview-page'), findsOneWidget);
-      // The page belongs to its tab: a folder scope does not close it.
+      // A folder outside the project leaves the project page for Home, so
+      // the panel lists and the page always agree.
       s.openFolder('loose');
       await t.pumpAndSettle();
-      expect(s.mainProjectUid, 'p');
-      expect(_k('overview-page'), findsOneWidget);
+      expect(s.mainProjectUid, isNull);
+      expect(s.scopeUid, 'loose');
+      expect(s.activeTab, isNull);
     });
 
     testWidgets('each project remembers its own tab', (t) async {

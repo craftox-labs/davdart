@@ -60,7 +60,7 @@ void main() {
     expect(s.scopeUid, isNull);
   });
 
-  testWidgets('pruning the active project tab keeps Home\'s loose scope', (
+  testWidgets('pruning the active project tab falls back to the whole workspace', (
     t,
   ) async {
     final prefs = MemoryStorage();
@@ -72,12 +72,11 @@ void main() {
     await s.deleteNote('p');
     await t.pumpAndSettle();
     expect(s.activeTab, isNull);
-    expect(s.scopeUid, 'f');
-    expect(prefs.read('davdart.scope.v1'), contains('"f"'));
-    // And it is still Home's own scope after a trip through a note tab.
+    // Home is the whole workspace: the loose scope does not come back.
+    expect(s.scopeUid, isNull);
     s.openNoteTab('n1');
     s.showHome();
     await t.pumpAndSettle();
-    expect(s.scopeUid, 'f');
+    expect(s.scopeUid, isNull);
   });
 }

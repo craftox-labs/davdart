@@ -77,49 +77,17 @@ void main() {
     expect(_savedScope(prefs), contains('"p"'));
   });
 
-  testWidgets('a project page owns its project; other pages keep theirs', (
-    t,
-  ) async {
+  testWidgets('a project tab sets the scope; Home resets it', (t) async {
     final s = await _app(t);
     expect(s.scopeUid, isNull);
     s.openProjectTab('p');
     await t.pumpAndSettle();
     expect(s.scopeUid, 'p');
-    // A note tab opened inside the project keeps the project scope.
-    s.openNoteTab('pn');
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-    // Home is personal: the project's scope is not Home's.
     s.showHome();
     await t.pumpAndSettle();
     expect(s.activeTab, isNull);
     expect(s.scopeUid, isNull);
-    // Going back to the note tab brings its scope back.
-    await s.activateTab(const DocTab.note('pn'));
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
     await s.activateTab(const DocTab.project('p'));
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-  });
-
-  testWidgets('task and event tabs own the scope too', (t) async {
-    final s = await _app(t);
-    s.openProjectTab('p');
-    await t.pumpAndSettle();
-    s.openTaskTab('tt');
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-    s.openEventTab('ee');
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-    s.showHome();
-    await t.pumpAndSettle();
-    expect(s.scopeUid, isNull);
-    await s.activateTab(const DocTab.task('tt'));
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-    await s.activateTab(const DocTab.event('ee'));
     await t.pumpAndSettle();
     expect(s.scopeUid, 'p');
     await s.activateTab(null);
@@ -127,7 +95,32 @@ void main() {
     expect(s.scopeUid, isNull);
   });
 
-  testWidgets('the next tab brings back the scope it was left at', (t) async {
+  testWidgets('note, task and event tabs leave the scope as it is', (t) async {
+    final s = await _app(t);
+    s.openProjectTab('p');
+    s.openNoteTab('pn');
+    await t.pumpAndSettle();
+    expect(s.scopeUid, 'p');
+    s.openTaskTab('tt');
+    s.openEventTab('ee');
+    await t.pumpAndSettle();
+    expect(s.scopeUid, 'p');
+    await s.activateTab(const DocTab.note('pn'));
+    expect(s.scopeUid, 'p');
+    // Whole workspace stays whole through the same tabs.
+    s.showHome();
+    await t.pumpAndSettle();
+    await s.activateTab(const DocTab.task('tt'));
+    await t.pumpAndSettle();
+    expect(s.scopeUid, isNull);
+    await s.activateTab(const DocTab.event('ee'));
+    await t.pumpAndSettle();
+    expect(s.scopeUid, isNull);
+  });
+
+  testWidgets('closing the active project tab falls back to Home scope', (
+    t,
+  ) async {
     final s = await _app(t);
     s.openFolder('f');
     s.openNoteTab('loose');
@@ -136,8 +129,37 @@ void main() {
     expect(s.scopeUid, 'p');
     await s.closeTab(const DocTab.project('p'));
     await t.pumpAndSettle();
-    // When it was left, the note tab was at the loose folder scope.
+    // The next tab is the note tab, which does not set a scope: whole
+    // workspace, like Home.
     expect(s.activeTab, const DocTab.note('loose'));
+    expect(s.scopeUid, isNull);
+  });
+
+  testWidgets('closing a note tab does not change the scope', (t) async {
+    final s = await _app(t);
+    s.openFolder('f');
+    s.openNoteTab('n1');
+    await t.pumpAndSettle();
+    await s.closeTab(const DocTab.note('n1'));
+    await t.pumpAndSettle();
+    expect(s.activeTab, isNull);
+    expect(s.scopeUid, 'f');
+  });
+
+  testWidgets('picking a project in the panel opens its tab and scope', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.openFolder('p');
+    await t.pumpAndSettle();
+    expect(s.activeTab, const DocTab.project('p'));
+    expect(s.scopeUid, 'p');
+    expect(s.filtered.map((n) => n.uid), contains('pn'));
+    expect(s.filtered.map((n) => n.uid), isNot(contains('loose')));
+    // A folder outside the project leaves the project page for Home.
+    s.openFolder('f');
+    await t.pumpAndSettle();
+    expect(s.activeTab, isNull);
     expect(s.scopeUid, 'f');
   });
 
@@ -148,12 +170,12 @@ void main() {
     final s = await _app(t, prefs: prefs);
     expect(s.activeTab, isNull);
     expect(s.scopeUid, 'f');
-    // And it survives leaving Home and coming back.
+    // A note tab leaves it; Home then resets it.
     s.openNoteTab('loose');
     await t.pumpAndSettle();
     expect(s.scopeUid, 'f');
     s.showHome();
     await t.pumpAndSettle();
-    expect(s.scopeUid, 'f');
+    expect(s.scopeUid, isNull);
   });
 }

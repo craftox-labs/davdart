@@ -212,7 +212,8 @@ void main() {
         // Leaving Home booked Home's scope on Home, in the open session.
         expect(s.sessionFor(t).pageScope[null], 'f');
         s.showHome();
-        expect(s.scopeUid, 'f');
+        // Home is the whole workspace.
+        expect(s.scopeUid, isNull);
         // The tab's own scope was booked with the tab.
         expect(s.session.pageScope[t], 'f');
       },

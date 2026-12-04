@@ -102,7 +102,8 @@ void main() {
     expect(_k('home-new-project'), findsNothing);
     expect(_k('home-tiles'), findsOneWidget);
     // Personal tasks only, whatever the open project scope.
-    s.openFolder('a');
+    s.openFolder('a'); // opens the project's tab; Home resets the scope
+    s.showHome();
     await t.pumpAndSettle();
     expect(_k('home-page'), findsOneWidget);
     expect(_value(t, 'projects'), '2');
@@ -130,8 +131,9 @@ void main() {
     expect(_uids(s, 'tasks'), {'late', 'lt'}); // overdue first, no project task
     expect(_k('home-task-late'), findsOneWidget);
     expect(_k('home-task-pt'), findsNothing);
-    // See all drops a leftover project scope: the list matches the heading.
+    // See all lists the whole workspace: the list matches the heading.
     s.openFolder('a');
+    s.showHome();
     await t.pumpAndSettle();
     await t.ensureVisible(_k('home-tasks-all'));
     await t.tap(_k('home-tasks-all'));

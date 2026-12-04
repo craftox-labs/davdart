@@ -122,7 +122,6 @@ void _mediumTests() {
     await t.pumpAndSettle();
     expect(_k('scope-more'), findsOneWidget);
     s.showHome();
-    s.openFolder('a'); // a leftover scope behind Home
     await t.pumpAndSettle();
     expect(s.activeTab, isNull);
     expect(_k('scope-more'), findsNothing);
