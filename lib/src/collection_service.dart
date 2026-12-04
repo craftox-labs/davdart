@@ -174,8 +174,9 @@ class CollectionService {
 
   /// Resolves [href] for a rename or delete and checks who owns its pairing.
   /// A calendar claimed by a journal is refused: callers must address the
-  /// journal. A journal whose calendar is claimed by another journal is also
-  /// refused, so one workspace can never delete or rename another's half.
+  /// journal. A journal whose existing calendar is claimed by another
+  /// journal is also refused, so one workspace can never delete or rename
+  /// another's half; a gone calendar can still be cleaned up.
   Future<(CollectionInfo, Map<String, CollectionInfo>)> _targetInfo(
       Uri href) async {
     final all = await _discoverAll();
@@ -201,21 +202,25 @@ class CollectionService {
     final calendar = info.calendarHref;
     if (calendar != null) {
       final cp = _path(calendar);
-      final other = (claims[cp] ?? const <CollectionInfo>[])
-          .where((c) => _path(c.href) != want)
-          .firstOrNull;
-      if (other != null) {
-        throw CollectionSafetyException(
-          'calendar "$cp" is also claimed by another journal '
-          '"${other.name}"; refusing to act on this pair',
-        );
-      }
       final half = byPath[cp];
-      if (half?.calendarHref != null && _path(half!.calendarHref!) != want) {
-        throw CollectionSafetyException(
-          'calendar "$cp" is a journal paired with another collection; '
-          'refusing to act on this pair',
-        );
+      // A missing calendar is nothing to act on, so a half pair can still be
+      // cleaned up even if another journal points at the same gone href.
+      if (half != null) {
+        final other = (claims[cp] ?? const <CollectionInfo>[])
+            .where((c) => _path(c.href) != want)
+            .firstOrNull;
+        if (other != null) {
+          throw CollectionSafetyException(
+            'calendar "$cp" is also claimed by another journal '
+            '"${other.name}"; refusing to act on this pair',
+          );
+        }
+        if (half.calendarHref != null && _path(half.calendarHref!) != want) {
+          throw CollectionSafetyException(
+            'calendar "$cp" is a journal paired with another collection; '
+            'refusing to act on this pair',
+          );
+        }
       }
     }
     return (info, byPath);

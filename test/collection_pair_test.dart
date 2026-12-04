@@ -197,6 +197,19 @@ void main() {
     expect(s.collections, isEmpty);
   });
 
+  test('a shared but missing calendar does not block journal cleanup',
+      () async {
+    final s = FakePairedHome();
+    s.addSharedJournal('/dav/bot/second/', 'Second', 'j-cal');
+    s.collections.remove(FakePairedHome.calendarPath);
+    await _svc(s).delete(
+      s.journalUrl,
+      confirmName: 'Work',
+      backupDir: '/tmp/backup',
+    );
+    expect(s.collections.keys, {'/dav/bot/second/'});
+  });
+
   test('a failed calendar delete leaves the pairing intact', () async {
     final s = FakePairedHome()..failDeleteAt = 1;
     await expectLater(
