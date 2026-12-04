@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart' show SpaceCatalog, SpaceInfo;
 import '../state/app_state.dart';
+import 'empty_state.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -354,11 +355,12 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
     return showAppDialog(
       context,
       title: 'The server lists none of your other workspaces',
-      content: const Text(
+      content: const EmptyState(
         'Nothing was removed. The server may have lost its data, and the '
         'copies on this device may be the last ones. Check the server first. '
         'If you are sure, remove a single workspace from its own row.',
         key: Key('remove-gone-suspect'),
+        error: true,
       ),
       actions: [const CancelButton()],
     );

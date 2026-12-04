@@ -92,7 +92,10 @@ void main() {
     expect(b.tabs.map((x) => x.id), [keep]);
   });
 
-  test('M2: a restored view tab applies its view', () async {
+  test('M2: a restored view tab is dropped, nothing applies', () async {
+    // Views are gone from the UI, so a saved view tab can no longer be
+    // opened: restore drops it (the saved view itself stays) and the tabs
+    // around it survive.
     final prefs = MemoryStorage();
     final src = SpaceNoteSource(
       _space('s'),
@@ -103,14 +106,17 @@ void main() {
     a.setView(ViewMode.list);
     a.setQuery('alp');
     expect(await a.saveView('V'), isNull);
+    a.openNoteTab('a');
     a.applyView(a.savedViews.single);
     expect(a.activeViewName, 'V');
+    expect(a.tabs.any((t) => t.kind == TabKind.view), isTrue);
 
     final b = AppState(src, prefs: prefs);
     await b.load();
-    expect(b.activeViewName, 'V');
-    expect(b.view, ViewMode.list);
-    expect(b.query, 'alp');
+    expect(b.tabs.any((t) => t.kind == TabKind.view), isFalse);
+    expect(b.tabs.map((t) => t.id), ['a']);
+    expect(b.activeViewName, isNull);
+    expect(b.savedViews.single.name, 'V');
   });
 
   test('M3: closing an unrelated tab keeps a loose folder scope', () async {
