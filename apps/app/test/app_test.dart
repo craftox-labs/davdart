@@ -1496,20 +1496,23 @@ void main() {
       );
     });
 
-    testWidgets('picking a Space switches and shows Notes', (t) async {
+    testWidgets('a Space row tap does not switch; switching shows the Space', (
+      t,
+    ) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       final inboxId = state.spaces.firstWhere((s) => s.name == 'Inbox').id;
+      // A row tap manages nothing; the rail avatar opens the workspace.
       await t.tap(find.byKey(Key('space-$inboxId')));
       await t.pumpAndSettle();
-      expect(state.currentSpaceName, 'Inbox');
-      expect(state.section, Section.notes);
-      expect(find.text('New Workspace…'), findsNothing); // popup closed
-      await t.tap(find.byKey(const Key('rail-account')));
+      expect(state.currentSpaceName, isNot('Inbox'));
+      await state.switchSpace(inboxId);
       await t.pumpAndSettle();
+      expect(state.currentSpaceName, 'Inbox');
+      // Account stays open: the open workspace is listed first.
       final inbox = t.getTopLeft(find.byKey(Key('space-$inboxId')));
       final planning = t.getTopLeft(find.byKey(const Key('space-planning')));
       expect(inbox.dy, lessThan(planning.dy)); // Inbox is now first

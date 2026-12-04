@@ -126,4 +126,21 @@ void main() {
     expect(find.byKey(Key('space-${other.id}')), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('a visible overflow button opens the row menu', (t) async {
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = await _state();
+    final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('space-more-${other.id}')));
+    await t.pumpAndSettle();
+    expect(find.byKey(Key('menu-space-rename-${other.id}')), findsOneWidget);
+    expect(find.byKey(Key('menu-space-remove-${other.id}')), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+  });
 }

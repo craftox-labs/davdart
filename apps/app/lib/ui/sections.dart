@@ -17,6 +17,7 @@ import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'new_space_dialog.dart';
 import 'note_menu.dart';
+import 'option_keys.dart';
 import 'parts.dart';
 import 'property/option_picker.dart';
 import 'property/property_row.dart';
@@ -320,6 +321,43 @@ class _WorkspacesGroup extends _Section {
       final on = sp.id == state.currentSpaceId;
       final isUserSpace = sp.id == state.catalog?.userSpaceId;
       final isHidden = sp.hidden && !isUserSpace;
+      final groups = [
+        [
+          NoteMenuItem(
+            'Rename…',
+            FLucideIcons.pencil,
+            () => showRenameSpaceDialog(
+              context,
+              state,
+              id: sp.id,
+              currentName: sp.name,
+            ),
+            key: Key('menu-space-rename-${sp.id}'),
+          ),
+          if (!on || isUserSpace)
+            NoteMenuItem(
+              'Remove from this device…',
+              FLucideIcons.trash2,
+              () => showRemoveSpaceDialog(context, state, sp),
+              key: Key('menu-space-remove-${sp.id}'),
+              enabled: !isUserSpace,
+              hint: isUserSpace
+                  ? 'Your own workspace cannot be removed.'
+                  : null,
+            ),
+          if ((!on && sp.onServer) || isUserSpace)
+            NoteMenuItem(
+              'Delete from server…',
+              FLucideIcons.cloudOff,
+              () => showDeleteFromServerDialog(context, state, sp: sp),
+              key: Key('menu-space-delete-server-${sp.id}'),
+              enabled: !isUserSpace,
+              hint: isUserSpace
+                  ? 'Your own workspace cannot be deleted from the server.'
+                  : null,
+            ),
+        ],
+      ];
       final rowWidget = row(
         sp,
         key: Key('space-${sp.id}'),
@@ -344,6 +382,21 @@ class _WorkspacesGroup extends _Section {
               ),
             ),
             if (on) Icon(FLucideIcons.check, size: t.icons.md, color: t.accent),
+            KeyPopoverMenu(
+              menuAnchor: Alignment.topRight,
+              childAnchor: Alignment.bottomRight,
+              menuBuilder: (ctx, controller, _) => [
+                for (final g in groups)
+                  FItemGroup(children: menuRows(ctx, controller, g)),
+              ],
+              builder: (ctx, controller, _) => IconAction(
+                key: Key('space-more-${sp.id}'),
+                compact: true,
+                tooltip: 'Workspace actions',
+                icon: FLucideIcons.ellipsis,
+                onPress: controller.toggle,
+              ),
+            ),
             if (!isUserSpace)
               IconAction(
                 key: Key('space-toggle-${sp.id}'),
@@ -355,43 +408,7 @@ class _WorkspacesGroup extends _Section {
         ),
       );
       return ActionContextMenu(
-        groups: [
-          [
-            NoteMenuItem(
-              'Rename…',
-              FLucideIcons.pencil,
-              () => showRenameSpaceDialog(
-                context,
-                state,
-                id: sp.id,
-                currentName: sp.name,
-              ),
-              key: Key('menu-space-rename-${sp.id}'),
-            ),
-            if (!on || isUserSpace)
-              NoteMenuItem(
-                'Remove from this device…',
-                FLucideIcons.trash2,
-                () => showRemoveSpaceDialog(context, state, sp),
-                key: Key('menu-space-remove-${sp.id}'),
-                enabled: !isUserSpace,
-                hint: isUserSpace
-                    ? 'Your own workspace cannot be removed.'
-                    : null,
-              ),
-            if ((!on && sp.onServer) || isUserSpace)
-              NoteMenuItem(
-                'Delete from server…',
-                FLucideIcons.cloudOff,
-                () => showDeleteFromServerDialog(context, state, sp: sp),
-                key: Key('menu-space-delete-server-${sp.id}'),
-                enabled: !isUserSpace,
-                hint: isUserSpace
-                    ? 'Your own workspace cannot be deleted from the server.'
-                    : null,
-              ),
-          ],
-        ],
+        groups: groups,
         child: isHidden
             ? Opacity(opacity: t.dimmed, child: rowWidget)
             : rowWidget,

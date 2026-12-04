@@ -14,6 +14,7 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
+import 'section_label.dart';
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'placeholder_card.dart';
@@ -98,6 +99,9 @@ class ProjectProgressBar extends StatelessWidget {
     );
   }
 }
+
+/// The first row's label in the Projects panel (one place to rename it).
+const projectsOverviewLabel = 'Overview';
 
 /// The Projects panel: the Space's projects, in title order, as cards.
 /// A card opens (or focuses) that project's own tab; the Overview row leaves
@@ -353,20 +357,9 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
         }
 
         final rest = ix.everythingElse;
+        final wsName = state.currentSpaceName?.trim() ?? '';
         return SidePanelFrame(
-          title: const SidePanelTitle('Projects'),
-          actions: state.editable
-              ? IconAction(
-                  compact: true,
-                  key: const Key('new-project'),
-                  tooltip: 'New project',
-                  icon: FLucideIcons.plus,
-                  onPress: () {
-                    onPick?.call();
-                    showNewProjectDialog(context, state);
-                  },
-                )
-              : null,
+          title: SidePanelTitle(wsName.isEmpty ? 'Workspace' : wsName),
           body: ListView(
             key: const Key('projects-view'),
             scrollCacheExtent: navCacheExtent,
@@ -387,13 +380,35 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                     SizedBox(width: t.space.sm),
                     Expanded(
                       child: Text(
-                        'Overview',
+                        projectsOverviewLabel,
                         key: const Key('projects-overview-label'),
                         style: t.type.bodyStyle,
                       ),
                     ),
                   ],
                 ),
+              ),
+              SectionLabel(
+                'Projects',
+                key: const Key('projects-label'),
+                padding: EdgeInsets.fromLTRB(
+                  t.space.cardPadding,
+                  t.space.groupInset,
+                  t.space.cardPadding,
+                  t.space.rowGap,
+                ),
+                action: state.editable
+                    ? IconAction(
+                        compact: true,
+                        key: const Key('new-project'),
+                        tooltip: 'New project',
+                        icon: FLucideIcons.plus,
+                        onPress: () {
+                          onPick?.call();
+                          showNewProjectDialog(context, state);
+                        },
+                      )
+                    : null,
               ),
               if (projects.isEmpty)
                 Padding(
