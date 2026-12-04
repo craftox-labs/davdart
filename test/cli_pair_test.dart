@@ -110,6 +110,25 @@ void main() {
     expect(s.collections, hasLength(2));
   });
 
+  test('collections create --components makes one legacy collection', () async {
+    final c = await jcli([
+      'collections',
+      'create',
+      'Legacy',
+      '--components',
+      'VJOURNAL,VTODO',
+      '--allow-admin',
+    ]);
+    expect(c['action'], 'create');
+    expect(c['changes'].single, contains('VJOURNAL, VTODO'));
+    expect(
+      s.log.where((l) => l.startsWith('MKCALENDAR')),
+      hasLength(1),
+    );
+    expect(s.log.where((l) => l.startsWith('PROPPATCH')), isEmpty);
+    expect(s.collections, hasLength(3));
+  });
+
   test('collections create and delete act on the whole pair', () async {
     final c = await jcli(['collections', 'create', 'Next', '--allow-admin']);
     expect(c['action'], 'create-workspace');

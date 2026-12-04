@@ -71,6 +71,36 @@ void main() {
     }
   });
 
+  test('collections create with components makes one legacy collection',
+      () async {
+    final c = await connect(buildMcpServer(
+      items: ItemService(CalDavClient(
+        collection: s.journalUrl,
+        username: 'u',
+        password: 'p',
+        client: s.client,
+      )),
+      collections: CollectionService(
+        home: s.home,
+        username: 'u',
+        password: 'p',
+        httpClient: s.client,
+      ),
+      groups: {ToolGroup.read, ToolGroup.admin},
+      backupDir: '/tmp/backup',
+    ));
+    final (failed, result) = await call(c, 'collections', {
+      'action': 'create',
+      'name': 'Legacy',
+      'components': ['VTODO'],
+    });
+    expect(failed, isFalse, reason: '$result');
+    expect(result['action'], 'create');
+    expect(s.log.where((l) => l.startsWith('MKCALENDAR')), hasLength(1));
+    expect(s.log.where((l) => l.startsWith('PROPPATCH')), isEmpty);
+    expect(s.collections, hasLength(3));
+  });
+
   test('collection rename and delete refuse a claimed calendar', () async {
     final c = await connect(buildMcpServer(
       items: ItemService(CalDavClient(

@@ -1034,13 +1034,20 @@ McpServer buildMcpServer({
       'Manage server collections (calendars). action: ${actions.join(', ')}. '
           'delete needs confirm = the exact collection name, refuses a '
           'non-empty collection unless allow_non_empty, and writes an ICS '
-          'backup first (the path is returned). Rights and sharing cannot '
+          'backup first (the path is returned). create without components '
+          'makes a pair; components makes one legacy collection. Rights and '
+          'sharing cannot '
           'be changed over CalDAV.',
       {
         'action': JsonSchema.string(
           enumValues: ['list', 'create', 'rename', 'delete'],
         ),
         'name': JsonSchema.string(description: 'create: display name'),
+        'components': JsonSchema.array(
+          items: JsonSchema.string(),
+          description: 'create: make one legacy collection with these '
+              'components instead of a journal/calendar pair',
+        ),
         'href': JsonSchema.string(
           description: 'rename/delete: collection href from list',
         ),
@@ -1089,7 +1096,16 @@ McpServer buildMcpServer({
               ],
             };
           case 'create':
-            return (await svc.createWorkspace(a.req('name'), dryRun: dry))
+            final name = a.req('name');
+            if (!a.has('components')) {
+              return (await svc.createWorkspace(name, dryRun: dry)).toJson();
+            }
+            final comps =
+                a.strings('components').map((s) => s.toUpperCase()).toList();
+            if (comps.isEmpty) {
+              throw ItemServiceException('components must not be empty');
+            }
+            return (await svc.create(name, components: comps, dryRun: dry))
                 .toJson();
           case 'rename':
             return (await svc.rename(

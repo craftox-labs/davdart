@@ -43,7 +43,7 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   revert ENTRY [--force]                    (restore the previous value of what that entry changed; answers
                                               "changed since" when the item moved on, --force overrides;
                                               deleted items, comments and bulk entries are not revertable)
-  collections list | probe [ID] | create NAME
+  collections list | probe [ID] | create NAME [--components VJOURNAL,VTODO,VEVENT]
               | rename ID NAME | delete ID --confirm NAME [--non-empty] [--allow-unreadable] [--backup-dir DIR]
 actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or captures.
   Created items record the actor as creator (--agent marks an agent); the app shows a quiet dot on others'.
@@ -1181,8 +1181,18 @@ class _Ctx {
         }
       case 'create':
         final name = _need(rest, 1, 'a NAME');
-        final c = await cs.createWorkspace(name, dryRun: dry);
-        change(c, 'created workspace ${c.href ?? '"$name"'}');
+        final components = p.opt('components');
+        if (components == null) {
+          final c = await cs.createWorkspace(name, dryRun: dry);
+          change(c, 'created workspace ${c.href ?? '"$name"'}');
+        } else {
+          final comps = _csv(components).map((s) => s.toUpperCase()).toList();
+          if (comps.isEmpty) {
+            throw UsageError('--components needs at least one component');
+          }
+          final c = await cs.create(name, components: comps, dryRun: dry);
+          change(c, 'created collection ${c.href ?? '"$name"'}');
+        }
       case 'rename':
         final info = await find(_need(rest, 1, 'a collection ID'));
         final c = await cs.rename(info.href, _need(rest, 2, 'a new NAME'),
