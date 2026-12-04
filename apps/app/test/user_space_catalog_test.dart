@@ -1,4 +1,5 @@
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -370,6 +371,74 @@ void main() {
       expect(c.gone, contains(old.id));
       expect(c.userSpaceId, isNot(old.id));
       expect(c.userSpaceIssue, contains('own workspace'));
+    },
+  );
+
+  test('a failed user-space creation is not retried by an automatic refresh '
+      'for a few minutes', () async {
+    var now = DateTime(2026, 12, 4, 10);
+    var creates = 0;
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(_listing(_journal('work', 'Work')), 207);
+      }
+      if (r.method == 'MKCALENDAR') {
+        creates++;
+        return http.Response('', 403);
+      }
+      return http.Response('', 404);
+    });
+    final c = SpaceCatalog(
+      MemoryStorage(),
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: client,
+      clock: () => now,
+    );
+    await c.signIn('tm', 'pw');
+    expect(creates, 1);
+
+    now = now.add(const Duration(minutes: 1));
+    await c.refresh();
+    expect(creates, 1);
+    expect(c.userSpaceIssue, contains('own workspace'));
+
+    await c.refresh(force: true);
+    expect(creates, 2);
+
+    now = now.add(
+      SpaceCatalog.userSpaceRetryAfter + const Duration(seconds: 1),
+    );
+    await c.refresh();
+    expect(creates, 3);
+  });
+
+  test(
+    'a recreated user-space pair makes the next sync resend local items',
+    () async {
+      var body = _listing(
+        _journal('tm', 'tm', pairing: 'tm-cal', owner: 'tm') +
+            _calendar('tm-cal', 'tm calendar'),
+      );
+      final client = MockClient((r) async {
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(body, 207);
+        }
+        if (r.method == 'MKCALENDAR') return http.Response('', 201);
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final storage = MemoryStorage();
+      final c = _catalog(storage, client);
+      await c.signIn('tm', 'pw');
+      final old = c.userSpaceInfo!;
+      String resync() =>
+          storage.read('sp.${old.id}.${SpaceNoteSource.resyncKey}') ?? '';
+      expect(resync(), isEmpty);
+
+      body = _listing(_journal('work', 'Work'));
+      await c.refresh();
+
+      expect(resync(), isNotEmpty);
     },
   );
 
