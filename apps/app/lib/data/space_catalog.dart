@@ -158,6 +158,7 @@ class SpaceCatalog {
   static const planningId = 'planning';
   static const _accountKey = 'davdart.account.v1';
   static const _userSpaceKey = 'davdart.me.v1';
+  static const _goneKey = 'davdart.gone.v1';
 
   /// The signed-in server account, if any. Its collections are the account
   /// Spaces; its password lives here once, not in every Space.
@@ -300,6 +301,7 @@ class SpaceCatalog {
       spaces[at] = spaces[at].withHidden(false);
       _save();
     }
+    _loadGone();
   }
 
   bool _unreadable = false;
@@ -480,6 +482,7 @@ class SpaceCatalog {
     final found = await _discover(user, password);
     account = Account(user, password);
     gone.clear();
+    _saveGone();
     userSpaceIssue = null;
     storage.write(
       _accountKey,
@@ -537,13 +540,45 @@ class SpaceCatalog {
       ..clear()
       ..addAll([
         for (final s in spaces)
-          if (s.collection != null &&
-              (claimed.contains(_norm(s.collection!)) ||
-                  !here.contains(_norm(s.collection!)) ||
-                  (s.calendar != null &&
-                      journals[_norm(s.collection!)]?.calendarMissing == true)))
-            s.id,
+          if (serverPathOf(s) case final path?)
+            if (claimed.contains(path) ||
+                !here.contains(path) ||
+                (s.calendar != null && journals[path]?.calendarMissing == true))
+              s.id,
       ]);
+    _saveGone();
+  }
+
+  /// The normalised server path a Space is backed by: its account collection,
+  /// or the path it was connected to by hand when that lies under the signed-in
+  /// account's home (the one place discovery lists). Null for a local Space.
+  String? serverPathOf(SpaceInfo s) {
+    final c = s.collection;
+    if (c != null) return _norm(c);
+    final a = account;
+    final hand = _connectedPath(s.id);
+    if (a == null || hand == null) return null;
+    return hand.startsWith('${_norm(a.user)}/') ? hand : null;
+  }
+
+  /// Marks Space [id] as not on the server (a sync met a 404 on its
+  /// collection). Kept until a later discovery sees the collection again.
+  void markGone(String id) {
+    if (!spaces.any((s) => s.id == id) || !gone.add(id)) return;
+    _saveGone();
+  }
+
+  void _saveGone() => storage.write(_goneKey, jsonEncode(gone.toList()));
+
+  void _loadGone() {
+    gone.clear();
+    try {
+      final raw = storage.read(_goneKey);
+      if (raw == null || raw.isEmpty || account == null) return;
+      for (final id in jsonDecode(raw) as List) {
+        if (id is String && spaces.any((s) => s.id == id)) gone.add(id);
+      }
+    } catch (_) {}
   }
 
   /// Ids of account Spaces whose collection the last refresh did not find on
@@ -966,7 +1001,7 @@ class SpaceCatalog {
     final at = spaces.indexWhere((s) => s.collection == journalPath);
     if (at >= 0) {
       // The journal is back on the server, so this Space is no longer gone.
-      gone.remove(spaces[at].id);
+      if (gone.remove(spaces[at].id)) _saveGone();
       _chooseUserSpace(spaces[at].id);
     } else {
       _userSpaceCreationFailed('the new pair was not listed');
@@ -1230,6 +1265,7 @@ class SpaceCatalog {
   void signOut() {
     account = null;
     gone.clear();
+    _saveGone();
     storage.write(_accountKey, '');
     for (var i = 0; i < spaces.length; i++) {
       final s = spaces[i];
@@ -1259,7 +1295,7 @@ class SpaceCatalog {
   Future<bool> remove(String id, {bool force = false}) async {
     final at = spaces.indexWhere((s) => s.id == id);
     if (at < 0 || (id == userSpaceId && !force)) return false;
-    gone.remove(id);
+    if (gone.remove(id)) _saveGone();
     _deleted.add(id);
     final prefix = id == planningId ? '' : 'sp.$id.';
     if (id == planningId) {

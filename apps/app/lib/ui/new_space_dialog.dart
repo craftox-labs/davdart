@@ -306,3 +306,31 @@ Future<void> showDeleteFromServerDialog(
     actions: [const CancelButton()],
   );
 }
+
+/// Confirms removing every workspace that is not on the server from this
+/// device, naming them. Local copies are deleted; the server is untouched.
+Future<void> showRemoveGoneDialog(BuildContext context, AppState state) {
+  final list = state.removableGone;
+  if (list.isEmpty) return Future.value();
+  return showAppDialog(
+    context,
+    title: 'Remove ${list.length} from this device?',
+    content: Text(
+      'Not on the server any more: ${list.map((s) => s.name).join(', ')}. '
+      'The local copies on this device are deleted, including any changes '
+      'that were never synced. Nothing on the server is touched.',
+      key: const Key('remove-gone-text'),
+    ),
+    actions: [
+      const CancelButton(),
+      ActionButton(
+        'Remove ${list.length}',
+        key: const Key('remove-gone-confirm'),
+        onPress: (ctx) async {
+          Navigator.of(ctx).pop();
+          await state.removeGoneSpaces();
+        },
+      ),
+    ],
+  );
+}

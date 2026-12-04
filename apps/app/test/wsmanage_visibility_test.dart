@@ -1,10 +1,8 @@
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forui/forui.dart';
 
 import 'catalog_helper.dart';
 
@@ -59,9 +57,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the user space has no toggle, remove or server delete', (
-    t,
-  ) async {
+  testWidgets('the user space is not listed in Account Workspaces', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -71,18 +67,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
+    expect(find.byKey(Key('space-$me')), findsNothing);
     expect(find.byKey(Key('space-toggle-$me')), findsNothing);
-    await t.tap(find.byKey(Key('space-$me')), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    for (final key in [
-      'menu-space-remove-$me',
-      'menu-space-delete-server-$me',
-    ]) {
-      final item = find.byKey(Key(key));
-      expect(item, findsOneWidget, reason: key);
-      expect(t.widget<FItem>(item).enabled, isFalse, reason: key);
-    }
-    expect(find.byKey(Key('menu-space-switch-$me')), findsNothing);
+    expect(find.byKey(Key('space-more-$me')), findsNothing);
+    // Other workspaces are listed.
+    expect(find.byKey(const Key('workspaces-label')), findsOneWidget);
+    expect(s.currentSpaceId, me); // and the user space still works
   });
 
   testWidgets('tapping a row does not switch or leave Account', (t) async {

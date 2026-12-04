@@ -959,6 +959,40 @@ class AppState extends ChangeNotifier {
   /// "Up to date", or the error), shown in the Workspaces group header.
   String? spacesResult;
 
+  /// Workspaces the last discovery did not find, minus the user space (which
+  /// is never removed): what the one-step cleanup offers.
+  List<SpaceInfo> get removableGone {
+    final c = catalog;
+    if (c == null) return const [];
+    return [
+      for (final s in c.spaces)
+        if (c.gone.contains(s.id) && s.id != c.userSpaceId) s,
+    ];
+  }
+
+  /// The open workspace's collection is not on the server.
+  bool get currentIsGone {
+    final c = catalog;
+    return c != null && c.current != null && c.gone.contains(c.current);
+  }
+
+  /// Removes every [removableGone] workspace from this device (the open one
+  /// first leaves for the user space). Returns how many went.
+  Future<int> removeGoneSpaces() async {
+    final c = catalog;
+    if (c == null) return 0;
+    var n = 0;
+    for (final sp in removableGone) {
+      final own = c.userSpaceId;
+      if (sp.id == currentSpaceId && own != null && own != sp.id) {
+        if (!await switchSpace(own)) continue;
+      }
+      await removeSpace(sp.id);
+      n++;
+    }
+    return n;
+  }
+
   /// Refresh workspaces: rescans the server for collections (adds new ones,
   /// marks the ones no longer there), then syncs the open workspace. Sets
   /// [spacesResult].
@@ -3007,6 +3041,13 @@ class AppState extends ChangeNotifier {
         clock: _clock,
       );
       if (again == null) return null;
+      final cur = catalog?.current;
+      if (session.collectionMissing && cur != null) {
+        // The collection answers 404: this workspace is not on the server.
+        catalog!.markGone(cur);
+        session.syncMessage = 'Not on the server any more';
+        session.notifyListeners();
+      }
       ok = ok && session.lastPassOk;
       if (!session.lastPassOk) failureMessage ??= session.syncMessage;
       if (!again) {

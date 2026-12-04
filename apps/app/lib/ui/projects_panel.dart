@@ -22,6 +22,7 @@ import 'side_panel.dart';
 import 'surface.dart';
 import 'empty_state.dart';
 import 'theme.dart';
+import 'workspace_avatar.dart';
 
 /// Names a new project (a folder under the Space's Projects container).
 Future<void> showNewProjectDialog(BuildContext context, AppState state) {
@@ -359,7 +360,19 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
         final rest = ix.everythingElse;
         final wsName = state.currentSpaceName?.trim() ?? '';
         return SidePanelFrame(
-          title: SidePanelTitle(wsName.isEmpty ? 'Workspace' : wsName),
+          title: Row(
+            spacing: t.space.inlineGap,
+            children: [
+              if (wsName.isNotEmpty)
+                WorkspaceAvatar(
+                  key: const Key('projects-header-avatar'),
+                  name: wsName,
+                ),
+              Expanded(
+                child: SidePanelTitle(wsName.isEmpty ? 'Workspace' : wsName),
+              ),
+            ],
+          ),
           body: ListView(
             key: const Key('projects-view'),
             scrollCacheExtent: navCacheExtent,

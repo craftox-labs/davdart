@@ -501,18 +501,21 @@ void main() {
     await t.pumpAndSettle();
     // Readable, writable and switchable: only a catalog-less source is a
     // fixed one.
-    expect(_k('space-${SpaceCatalog.planningId}'), findsOneWidget);
+    expect(_k('space-${SpaceCatalog.planningId}'), findsNothing);
     expect(find.text('One fixed notes source'), findsNothing);
     _noError(t);
   });
 
-  testWidgets('the Spaces panel lists Spaces and a tap does not switch', (t) async {
+  testWidgets('the Spaces panel lists Spaces and a tap does not switch', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final storage = MemoryStorage();
     final c = catalogWithPlanning(storage);
     final inbox = c.add('Inbox').id;
+    final side = c.add('Side').id;
     final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
     await s.load();
     await s.switchSpace(inbox);
@@ -524,8 +527,8 @@ void main() {
     await t.pumpAndSettle();
     // The open Space is marked; a tap on the other manages nothing.
     expect(_k('space-$inbox'), findsOneWidget);
-    expect(_k('space-${SpaceCatalog.planningId}'), findsOneWidget);
-    await t.tap(_k('space-${SpaceCatalog.planningId}'));
+    expect(_k('space-${SpaceCatalog.planningId}'), findsNothing);
+    await t.tap(_k('space-$side'));
     await t.pumpAndSettle();
     expect(s.currentSpaceId, inbox);
     _noError(t);

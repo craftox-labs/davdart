@@ -288,8 +288,14 @@ class _WorkspacesGroup extends _Section {
     final currentIsUserSpace =
         state.catalog?.userSpaceId == state.currentSpaceId;
     // Rows are listed for the cursor but never open anything.
+    // The user space always exists and is not managed here.
+    final userId = state.catalog?.userSpaceId;
+    final listed = [
+      for (final sp in state.spaces)
+        if (sp.id != userId) sp,
+    ];
     state.nav.publish('spaces', [
-      for (final sp in state.spaces) NavEntry(sp.id, uid: sp.id),
+      for (final sp in listed) NavEntry(sp.id, uid: sp.id),
     ]);
 
     Widget row(SpaceInfo sp, {required Key key, required Widget child}) =>
@@ -445,8 +451,8 @@ class _WorkspacesGroup extends _Section {
         else if (other)
           const _Muted('A workspace holds its own notes, tasks and Events.'),
         for (final sp in [
-          ...state.spaces.where((s) => s.id == state.currentSpaceId),
-          ...state.spaces.where((s) => s.id != state.currentSpaceId),
+          ...listed.where((s) => s.id == state.currentSpaceId),
+          ...listed.where((s) => s.id != state.currentSpaceId),
         ])
           space(sp),
         if (state.catalog != null) ...[
@@ -1238,8 +1244,20 @@ class AccountSection extends _Section {
       ),
       if (state.spacesResult != null)
         _Muted(state.spacesResult!, key: const Key('workspaces-result')),
+      if (state.removableGone.isNotEmpty)
+        _item(
+          FLucideIcons.trash2,
+          'Remove ${state.removableGone.length} not on the server…',
+          () => showRemoveGoneDialog(context, state),
+          key: const Key('workspaces-remove-gone'),
+        ),
       _WorkspacesGroup(state: state, onPick: onPick),
-      if (state.connected) ...[
+      if (state.currentIsGone)
+        const _Muted(
+          'This workspace is not on the server.',
+          key: Key('sync-not-on-server'),
+        )
+      else if (state.connected) ...[
         _label(context, 'SYNC'),
         _item(
           FLucideIcons.refreshCcw,

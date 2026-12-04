@@ -1,7 +1,9 @@
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/workspace_avatar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,7 +12,13 @@ import 'package:http/testing.dart';
 /// A server whose Bot collection can be taken away.
 class _Server {
   bool bot = true;
+  bool down = false;
+  bool botReport404 = false;
   late final http.Client client = MockClient((r) async {
+    if (down) return http.Response('', 401);
+    if (botReport404 && r.url.path.startsWith('/dav/tm/bot/')) {
+      return http.Response('', 404);
+    }
     if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
       String coll(String path, String name) =>
           '<response><href>$path</href><propstat><prop>'
@@ -23,8 +31,8 @@ class _Server {
         '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
         '<response><href>/dav/tm/</href><propstat><prop>'
         '<resourcetype><collection/></resourcetype></prop></propstat>'
-        '</response>${coll('/dav/notes/', 'Notes')}'
-        '${bot ? coll('/dav/bot/', 'Bot') : ''}</multistatus>',
+        '</response>${coll('/dav/tm/notes/', 'Notes')}'
+        '${bot ? coll('/dav/tm/bot/', 'Bot') : ''}</multistatus>',
         207,
       );
     }
@@ -38,9 +46,9 @@ class _Server {
   });
 }
 
-Future<(AppState, SpaceCatalog, _Server)> _open() async {
+Future<(AppState, SpaceCatalog, _Server)> _open([MemoryStorage? mem]) async {
   final server = _Server();
-  final m = MemoryStorage();
+  final m = mem ?? MemoryStorage();
   final c = SpaceCatalog(
     m,
     davBase: Uri.parse('https://fake.test/dav/'),
@@ -69,6 +77,137 @@ void main() {
       expect(c.spaces.any((e) => e.id == bot.id), isTrue);
     },
   );
+
+  test('a hand-connected workspace is flagged too, and it persists', () async {
+    final m = MemoryStorage();
+    final (s, c, server) = await _open(m);
+    final hand = c.add('Hand');
+    m.write(
+      'sp.${hand.id}.${SpaceNoteSource.loginKey}',
+      '{"path":"tm/ghost/","user":"tm"}',
+    );
+    await s.refreshSpaces();
+    expect(c.gone, contains(hand.id));
+    // Restart: the flag is still there, before any new discovery.
+    final again = SpaceCatalog(
+      m,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: server.client,
+    );
+    expect(again.gone, contains(hand.id));
+    // A local workspace with no server path is never flagged.
+    final local = c.add('Local');
+    await s.refreshSpaces();
+    expect(c.gone, isNot(contains(local.id)));
+  });
+
+  test('the flag clears when discovery sees the collection again', () async {
+    final m = MemoryStorage();
+    final (s, c, server) = await _open(m);
+    server.bot = false;
+    await s.refreshSpaces();
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    expect(c.gone, contains(bot.id));
+    server.bot = true;
+    await s.refreshSpaces();
+    expect(c.gone, isNot(contains(bot.id)));
+    final again = SpaceCatalog(
+      m,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: server.client,
+    );
+    expect(again.gone, isEmpty);
+  });
+
+  test('a failing discovery changes nothing', () async {
+    final m = MemoryStorage();
+    final (s, c, server) = await _open(m);
+    server.bot = false;
+    await s.refreshSpaces();
+    final before = {...c.gone};
+    expect(before, isNotEmpty);
+    server.bot = true;
+    server.down = true;
+    await s.refreshSpaces();
+    expect(s.spacesResult, startsWith('Could not refresh'));
+    expect(c.gone, before);
+    expect(m.read('davdart.gone.v1'), contains(before.first));
+  });
+
+  test(
+    'a sync that meets a 404 marks the workspace not on the server',
+    () async {
+      final (s, c, server) = await _open();
+      final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+      await s.switchSpace(bot.id);
+      // Let the sync the switch started finish, then fail the next one.
+      while (s.syncing) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      server.botReport404 = true;
+      await s.sync();
+      expect(c.gone, contains(bot.id));
+      expect(s.syncMessage, isNot(startsWith('Synced')));
+      expect(s.currentIsGone, isTrue);
+    },
+  );
+
+  testWidgets('Remove n cleans up the workspaces not on the server', (t) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, server) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    server.bot = false;
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(s.refreshSpaces);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('workspaces-result')),
+        matching: find.textContaining('1 no longer on the server'),
+      ),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(const Key('workspaces-remove-gone')));
+    await t.pump(const Duration(milliseconds: 400));
+    final text = t
+        .widget<Text>(find.byKey(const Key('remove-gone-text')))
+        .data!;
+    expect(text, contains('Bot'));
+    expect(text, contains('Nothing on the server is touched'));
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('remove-gone-confirm')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(c.spaces.any((e) => e.id == bot.id), isFalse);
+    expect(find.byKey(const Key('workspaces-remove-gone')), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the Projects panel header shows the workspace avatar', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, _) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    s.setSection(Section.projects);
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    final avatar = find.byKey(const Key('projects-header-avatar'));
+    expect(avatar, findsOneWidget);
+    expect(t.widget<WorkspaceAvatar>(avatar).name, s.currentSpaceName);
+    await t.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('the Account header has Refresh; a gone workspace shows a badge '
       'and a visible Remove, even when it is open', (t) async {

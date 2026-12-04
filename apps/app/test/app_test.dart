@@ -1472,28 +1472,19 @@ void main() {
       expect(again.section, Section.tasks);
     });
 
-    testWidgets('the Spaces panel lists the current Space first', (t) async {
+    testWidgets('the Spaces panel leaves the user space out', (t) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.tasks);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       expect(state.section, Section.account);
-      expect(find.text('On this device only'), findsNWidgets(2));
+      expect(find.text('On this device only'), findsNWidgets(1));
       expect(find.text('New Workspace…'), findsOneWidget);
       expect(find.text('Rename this workspace…'), findsOneWidget);
-      final planning = t.getTopLeft(find.byKey(const Key('space-planning')));
-      final inbox = t.getTopLeft(
-        find.byKey(Key('space-${state.spaces.last.id}')),
-      );
-      expect(planning.dy, lessThan(inbox.dy)); // current first
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('space-planning')),
-          matching: find.byIcon(FLucideIcons.check),
-        ),
-        findsOneWidget,
-      );
+      // The user space always exists and is not managed here.
+      expect(find.byKey(const Key('space-planning')), findsNothing);
+      expect(find.byKey(Key('space-${state.spaces.last.id}')), findsOneWidget);
     });
 
     testWidgets('a Space row tap does not switch; switching shows the Space', (
@@ -1512,10 +1503,8 @@ void main() {
       await state.switchSpace(inboxId);
       await t.pumpAndSettle();
       expect(state.currentSpaceName, 'Inbox');
-      // Account stays open: the open workspace is listed first.
-      final inbox = t.getTopLeft(find.byKey(Key('space-$inboxId')));
-      final planning = t.getTopLeft(find.byKey(const Key('space-planning')));
-      expect(inbox.dy, lessThan(planning.dy)); // Inbox is now first
+      // Account stays open; the user space is not listed.
+      expect(find.byKey(const Key('space-planning')), findsNothing);
     });
 
     testWidgets(

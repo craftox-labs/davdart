@@ -299,6 +299,12 @@ class WorkspaceSession extends ChangeNotifier {
   /// schedule to choose its interval; it changes neither messages nor UI.
   bool lastPassOk = true;
 
+  /// The last pass met a 404 on the Space's own collection (it was deleted or
+  /// renamed on the server).
+  bool collectionMissing = false;
+
+  static bool _is404(Object e) => e is CalDavException && e.statusCode == 404;
+
   /// The source as a [SpaceNoteSource], the only kind that syncs and
   /// connects; null for the empty and dev sources.
   SpaceNoteSource? get space {
@@ -566,6 +572,7 @@ class WorkspaceSession extends ChangeNotifier {
     }
     syncing = true;
     lastPassOk = true;
+    collectionMissing = false;
     syncMessage = 'Syncing…';
     notifyListeners();
     var message = syncMessage;
@@ -600,6 +607,7 @@ class WorkspaceSession extends ChangeNotifier {
       } catch (e) {
         if (stale(s)) return false;
         lastPassOk = false;
+        if (_is404(e)) collectionMissing = true;
         message = 'Sync failed: $e';
       }
       String? taskProblem;
@@ -615,6 +623,7 @@ class WorkspaceSession extends ChangeNotifier {
       } catch (e) {
         if (stale(s)) return false;
         lastPassOk = false;
+        if (_is404(e)) collectionMissing = true;
         taskProblem = 'Tasks: sync failed: $e';
       }
       try {
@@ -640,6 +649,7 @@ class WorkspaceSession extends ChangeNotifier {
       } catch (e) {
         if (stale(s)) return false;
         lastPassOk = false;
+        if (_is404(e)) collectionMissing = true;
         eventProblem = 'Events: sync failed: $e';
       }
       try {
