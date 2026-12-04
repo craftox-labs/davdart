@@ -57,8 +57,8 @@ String _cardTitle(Note note, PlanItem plan) {
 
 /// Publishes the Home board's cards (column by column) as the keyboard rows
 /// of the Home grid; a collapsed Board is skipped at move time.
-void publishBoardNav(AppState state) {
-  final cols = state.homeColumns();
+void publishBoardNav(AppState state, {bool wholeSpace = false}) {
+  final cols = state.homeColumns(wholeSpace: wholeSpace);
   final open = cols.isEmpty ? '' : boardDefaultOpen(cols);
   state.nav.publishHome('board', [
     for (final (name, items) in cols)
@@ -82,23 +82,30 @@ void publishBoardNav(AppState state) {
   ]);
 }
 
-/// Home's unified Board: notes and tasks that have a status, grouped by the
+/// The unified Board: notes and tasks that have a status, grouped by the
 /// fixed status set, in the shared [BoardLayout]. The cards are rows of the
-/// keyboard grid. Which kinds show is [AppState.homeKind].
+/// keyboard grid. Which kinds show is [AppState.homeKind]; [wholeSpace] is
+/// Home's workspace view (no project or folder scope).
 class HomeBoard extends StatelessWidget {
-  const HomeBoard({super.key, required this.state, this.embedded = false});
+  const HomeBoard({
+    super.key,
+    required this.state,
+    this.embedded = false,
+    this.wholeSpace = false,
+  });
   final AppState state;
 
   /// Phone Home: the accordion sizes to its content and does not scroll, so
   /// a parent scroll view carries it with the strip.
   final bool embedded;
+  final bool wholeSpace;
 
   @override
   Widget build(BuildContext context) {
     if (state.error != null && state.notes.isEmpty) {
       return EmptyState(state.error!, centered: true, error: true);
     }
-    final cols = state.homeColumns();
+    final cols = state.homeColumns(wholeSpace: wholeSpace);
     // No columns is never a blank board: it is either a Space still loading
     // (say a project page restored with its Board tab while the server is
     // reached) or work items with nothing in a status yet.
@@ -106,7 +113,10 @@ class HomeBoard extends StatelessWidget {
       return EmptyState(
         state.loading
             ? 'Loading…'
-            : state.filtered.isNotEmpty || state.tasks.isNotEmpty
+            : (wholeSpace
+                      ? state.notes.isNotEmpty
+                      : state.filtered.isNotEmpty) ||
+                  state.tasks.isNotEmpty
             ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
             : 'No notes',
         key: const Key('board-empty'),
@@ -119,7 +129,7 @@ class HomeBoard extends StatelessWidget {
       modified: (i) => i.lastModified,
       embedded: embedded,
       dot: (n) => n == otherColumn ? null : n,
-      onShowAll: () => publishBoardNav(state),
+      onShowAll: () => publishBoardNav(state, wholeSpace: wholeSpace),
       onAccordion: (a) => state.nav.boardAccordion = a,
       wrap: (name, child) => _drop(name, context, child),
       headerAction: (name) => _addButton(context, name),
@@ -148,14 +158,22 @@ class HomeBoard extends StatelessWidget {
   /// [column] (a different column also changes its status).
   void _dropAt(String column, String targetUid, NoteDrag d, bool after) {
     final cards = [
-      for (final (name, items) in state.homeColumns(all: true))
+      for (final (name, items) in state.homeColumns(
+        all: true,
+        wholeSpace: wholeSpace,
+      ))
         if (name == column)
           for (final i in items)
             if (i.uid != d.uid) i.uid,
     ];
     final at = cards.indexOf(targetUid);
     if (at < 0) return;
-    state.placeBoardItem(d.uid, column, index: after ? at + 1 : at);
+    state.placeBoardItem(
+      d.uid,
+      column,
+      index: after ? at + 1 : at,
+      wholeSpace: wholeSpace,
+    );
   }
 
   /// The plus at the right of a column's header: add a note or a task in that
@@ -223,7 +241,7 @@ class HomeBoard extends StatelessWidget {
             !AppState.isFolder(item) &&
             PlanItem.fromNote(item).status != name;
       },
-      onDrop: (d) => state.placeBoardItem(d.uid, name),
+      onDrop: (d) => state.placeBoardItem(d.uid, name, wholeSpace: wholeSpace),
       child: ActionContextMenu(
         // On a phone a long press belongs to the cards and their grips, not
         // to the column behind them.

@@ -17,11 +17,20 @@ import 'inbox_panel.dart';
 import 'page_layout.dart';
 import 'empty_state.dart';
 import 'section_card.dart';
-import 'segmented.dart';
 import 'theme.dart';
+import 'view_switcher.dart';
 
-/// Home's Overview | Calendar switcher: a pill in the page header row on the
-/// wide layout (beside the page actions) and under the title on the phone.
+/// Home's view id to its enum: Events is the Calendar view, as on a project
+/// page. The labels and icons come from the shared [PageViewSwitcher].
+HomeView homeViewOf(String viewId) => switch (viewId) {
+  'board' => HomeView.board,
+  'events' => HomeView.calendar,
+  'notes' => HomeView.notes,
+  _ => HomeView.overview,
+};
+
+/// Home's four-view switcher: a pill in the page header row on the wide
+/// layout (beside the page actions) and under the title on the phone.
 class HomeViewSwitcher extends StatelessWidget {
   const HomeViewSwitcher({
     super.key,
@@ -34,26 +43,13 @@ class HomeViewSwitcher extends StatelessWidget {
   final bool iconsOnly;
 
   @override
-  Widget build(BuildContext context) => Segmented<HomeView>(
-    key: const Key('home-tabs'),
+  Widget build(BuildContext context) => PageViewSwitcher<HomeView>(
     value: state.homeView,
+    onChanged: state.setHomeView,
+    viewOf: homeViewOf,
+    keyPrefix: 'home',
     fullWidth: fullWidth,
     iconsOnly: iconsOnly,
-    onChanged: state.setHomeView,
-    segments: const [
-      Segment(
-        HomeView.overview,
-        'Overview',
-        'home-tab-overview',
-        icon: FLucideIcons.layoutDashboard,
-      ),
-      Segment(
-        HomeView.calendar,
-        'Calendar',
-        'home-tab-calendar',
-        icon: FLucideIcons.calendar,
-      ),
-    ],
   );
 }
 
@@ -502,10 +498,95 @@ class HomePage extends StatelessWidget {
     }
 
     // Only the visible view publishes rows: the calendar grid has no keyboard
-    // cursor of its own yet.
-    if (state.homeView == HomeView.calendar) {
+    // cursor of its own yet; the Board publishes its cards itself; Notes
+    // clears the overview grid.
+    if (state.homeView == HomeView.calendar ||
+        state.homeView == HomeView.notes) {
       state.nav.homeColumns = const [];
       state.nav.publish(KeyNav.homeList, const []);
+      if (state.homeView == HomeView.notes) state.nav.homeStacked = false;
+    }
+
+    Widget viewBody() {
+      switch (state.homeView) {
+        case HomeView.calendar:
+          // Keyed by Space: a Space switch starts on today again, as a
+          // project's tab does per project.
+          return CalendarView(
+            key: ValueKey('home-calendar-${state.currentSpaceId ?? 'default'}'),
+            state: state,
+            now: now,
+          );
+        case HomeView.board:
+          return KeyedSubtree(
+            key: ValueKey('home-board-${state.currentSpaceId ?? 'default'}'),
+            child: BoardViewBody(
+              key: const Key('home-board-tab'),
+              state: state,
+              wholeSpace: true,
+            ),
+          );
+        case HomeView.notes:
+          return KeyedSubtree(
+            key: ValueKey('home-notes-${state.currentSpaceId ?? 'default'}'),
+            child: NotesViewBody(
+              key: const Key('home-notes-tab'),
+              state: state,
+              workspace: true,
+            ),
+          );
+        case HomeView.overview:
+          return PageScroll(
+            key: const Key('home-page'),
+            fab: true,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
+                final inbox = state.supportsNotes ? inboxCard : null;
+                // Wide: the tiles across the top, then Inbox and Recent on
+                // the left, Tasks and Calendar on the right. The phone
+                // keeps one column: Inbox, Tasks, Calendar, Recent.
+                if (box.maxWidth >= Tokens.stackBreakpoint) {
+                  Widget column(List<Widget> cards) => Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: t.space.cardGap,
+                      children: cards,
+                    ),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: t.space.cardGap,
+                    children: [
+                      if (tiles.stats.isNotEmpty) tiles,
+                      Row(
+                        key: const Key('home-columns'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: t.space.cardGap,
+                        children: [
+                          column([?inbox, assignedCard, recentCard]),
+                          column([tasksCard, calendarCard]),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: t.space.cardGap,
+                  children: [
+                    if (tiles.stats.isNotEmpty) tiles,
+                    ?inbox,
+                    assignedCard,
+                    tasksCard,
+                    calendarCard,
+                    recentCard,
+                  ],
+                );
+              },
+            ),
+          );
+      }
     }
 
     // Wide: the view switcher sits in the page header row (beside the page
@@ -527,69 +608,7 @@ class HomePage extends StatelessWidget {
           ),
           SizedBox(height: t.space.rowGap),
         ],
-        Expanded(
-          child: state.homeView == HomeView.calendar
-              // Keyed by Space: a Space switch starts on today again, as a
-              // project's tab does per project.
-              ? CalendarView(
-                  key: ValueKey(
-                    'home-calendar-${state.currentSpaceId ?? 'default'}',
-                  ),
-                  state: state,
-                  now: now,
-                )
-              : PageScroll(
-                  key: const Key('home-page'),
-                  fab: true,
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
-                      final inbox = state.supportsNotes ? inboxCard : null;
-                      // Wide: the tiles across the top, then Inbox and Recent
-                      // on the left, Tasks and Calendar on the right. The
-                      // phone keeps one column: Inbox, Tasks, Calendar,
-                      // Recent.
-                      if (box.maxWidth >= Tokens.stackBreakpoint) {
-                        Widget column(List<Widget> cards) => Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: t.space.cardGap,
-                            children: cards,
-                          ),
-                        );
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: t.space.cardGap,
-                          children: [
-                            if (tiles.stats.isNotEmpty) tiles,
-                            Row(
-                              key: const Key('home-columns'),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: t.space.cardGap,
-                              children: [
-                                column([?inbox, assignedCard, recentCard]),
-                                column([tasksCard, calendarCard]),
-                              ],
-                            ),
-                          ],
-                        );
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: t.space.cardGap,
-                        children: [
-                          if (tiles.stats.isNotEmpty) tiles,
-                          ?inbox,
-                          assignedCard,
-                          tasksCard,
-                          calendarCard,
-                          recentCard,
-                        ],
-                      );
-                    },
-                  ),
-                ),
-        ),
+        Expanded(child: viewBody()),
       ],
     );
   }

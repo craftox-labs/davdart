@@ -13,9 +13,7 @@ import 'home_board.dart';
 import 'inbox_panel.dart';
 import 'markdown_lite.dart';
 import 'placeholder_card.dart';
-import 'section_registry.dart' show projectViews;
 import 'sections.dart' show NotesSection;
-import 'segmented.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
@@ -28,6 +26,7 @@ import 'section_label.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
 import 'theme.dart';
+import 'view_switcher.dart';
 
 /// A project's page in the main area: a switcher across its views (Overview,
 /// Board, Notes, Calendar) and, on Overview, a summary built from what
@@ -99,14 +98,14 @@ class ProjectOverviewPage extends StatelessWidget {
         key: ValueKey('proj-board-$projectUid'),
         child: KeyedSubtree(
           key: const Key('proj-board-tab'),
-          child: _BoardTab(state: state),
+          child: BoardViewBody(state: state),
         ),
       ),
       ProjectTab.notes => KeyedSubtree(
         key: ValueKey('proj-notes-$projectUid'),
         child: KeyedSubtree(
           key: const Key('proj-notes-tab'),
-          child: NotesSection(state: state, onPick: () {}, scoped: true),
+          child: NotesViewBody(state: state),
         ),
       ),
       ProjectTab.calendar => KeyedSubtree(
@@ -169,23 +168,15 @@ class ProjectTabSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uid = projectUid;
-    return Segmented<ProjectTab>(
-      key: const Key('proj-tabs'),
+    return PageViewSwitcher<ProjectTab>(
       value: uid == null ? ProjectTab.overview : state.projectTab(uid),
-      fullWidth: narrowLayout(context),
-      iconsOnly: iconsOnly,
       onChanged: (v) {
         if (uid != null) state.setProjectTab(uid, v);
       },
-      segments: [
-        for (final v in projectViews)
-          Segment<ProjectTab>(
-            ProjectOverviewPage.tabOf(v.id),
-            v.label,
-            'proj-tab-${v.id}',
-            icon: v.icon,
-          ),
-      ],
+      viewOf: ProjectOverviewPage.tabOf,
+      keyPrefix: 'proj',
+      fullWidth: narrowLayout(context),
+      iconsOnly: iconsOnly,
     );
   }
 }
@@ -557,21 +548,45 @@ class _Details extends StatelessWidget {
   }
 }
 
-/// The project Board tab: the unified board, with its keyboard rows
-/// published like Home's board used to.
-class _BoardTab extends StatelessWidget {
-  const _BoardTab({required this.state});
+/// The Board body of a project page or Home's workspace view: the unified
+/// board, with its keyboard rows published, and no Home overview grid.
+class BoardViewBody extends StatelessWidget {
+  const BoardViewBody({
+    super.key,
+    required this.state,
+    this.wholeSpace = false,
+  });
   final AppState state;
+
+  /// Home's workspace Board ignores the folder scope; a project's Board
+  /// keeps the open project.
+  final bool wholeSpace;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
     builder: (context, _) {
-      publishBoardNav(state);
+      publishBoardNav(state, wholeSpace: wholeSpace);
       state.nav.homeStacked = false;
       state.nav.homeColumns = const [];
-      return HomeBoard(state: state);
+      return HomeBoard(state: state, wholeSpace: wholeSpace);
     },
+  );
+}
+
+/// The Notes body of a project page or Home's workspace view: the shared
+/// notes list/tree, scoped to the project or to the whole Space.
+class NotesViewBody extends StatelessWidget {
+  const NotesViewBody({super.key, required this.state, this.workspace = false});
+  final AppState state;
+  final bool workspace;
+
+  @override
+  Widget build(BuildContext context) => NotesSection(
+    state: state,
+    onPick: () {},
+    scoped: !workspace,
+    workspace: workspace,
   );
 }
 
