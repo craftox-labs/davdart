@@ -102,6 +102,23 @@ class CollectionChange {
       };
 }
 
+/// One validated half of a collection delete, ready to be written and
+/// removed. Both halves are prepared before anything is deleted.
+class _DeleteStep {
+  _DeleteStep(this.info, this.client, this.changes, this.count, this.dir,
+      this.files, this.signature);
+
+  final CollectionInfo info;
+  final CalDavClient client;
+  final List<String> changes;
+  final int count;
+  final String? dir;
+  final Map<String, String> files;
+  final String signature;
+
+  String? get backupPath => count > 0 ? dir : null;
+}
+
 /// Collection management under one calendar home: list, create, rename,
 /// delete (with the safety rules), and a capability probe. Safety lives here
 /// so every front-end gets it.
@@ -138,8 +155,7 @@ class CollectionService {
         client: httpClient,
       );
 
-  static String _path(Uri u) =>
-      u.path.endsWith('/') ? u.path : '${u.path}/';
+  static String _path(Uri u) => u.path.endsWith('/') ? u.path : '${u.path}/';
 
   /// Workspaces under the home. A calendar claimed by a journal is folded
   /// into that workspace and is not listed as a separate one.
@@ -152,15 +168,53 @@ class CollectionService {
     return all.where((c) => !claimed.contains(_path(c.href))).toList();
   }
 
-  Future<CollectionInfo> _info(Uri href) async {
-    final h =
-        href.path.endsWith('/') ? href : href.replace(path: '${href.path}/');
+  /// Resolves [href] for a rename or delete and checks who owns its pairing.
+  /// A calendar claimed by a journal is refused: callers must address the
+  /// journal. A journal whose calendar is claimed by another journal is also
+  /// refused, so one workspace can never delete or rename another's half.
+  Future<(CollectionInfo, Map<String, CollectionInfo>)> _targetInfo(
+      Uri href) async {
     final all = await _discoverAll();
-    final hit = all.where((c) => c.href.path == h.path).firstOrNull;
-    if (hit == null) {
-      throw CollectionSafetyException('no collection at ${h.path}');
+    final byPath = {for (final c in all) _path(c.href): c};
+    final want = _path(href);
+    final info = byPath[want];
+    if (info == null) {
+      throw CollectionSafetyException('no collection at $want');
     }
-    return hit;
+    final claims = <String, List<CollectionInfo>>{};
+    for (final c in all) {
+      if (c.calendarHref != null) {
+        claims.putIfAbsent(_path(c.calendarHref!), () => []).add(c);
+      }
+    }
+    final owner = claims[want]?.firstOrNull;
+    if (owner != null) {
+      throw CollectionSafetyException(
+        '"${info.name}" is the calendar of journal "${owner.name}"; '
+        'rename or delete the journal instead',
+      );
+    }
+    final calendar = info.calendarHref;
+    if (calendar != null) {
+      final cp = _path(calendar);
+      final other = (claims[cp] ?? const <CollectionInfo>[])
+          .where((c) => _path(c.href) != want)
+          .firstOrNull;
+      if (other != null) {
+        throw CollectionSafetyException(
+          'calendar "$cp" is also claimed by another journal '
+          '"${other.name}"; refusing to act on this pair',
+        );
+      }
+      final half = byPath[cp];
+      if (half?.calendarHref != null && _path(half!.calendarHref!) != want) {
+        throw CollectionSafetyException(
+          'calendar "$cp" is a journal paired with another collection; '
+          'refusing to act on this pair',
+        );
+      }
+    }
+    return (info, byPath);
   }
 
   /// Creates a workspace as a pair: the journal holds VJOURNAL (notes,
@@ -272,7 +326,7 @@ class CollectionService {
     if (name.trim().isEmpty) {
       throw CollectionSafetyException('collection name is empty');
     }
-    final info = await _info(href);
+    final (info, _) = await _targetInfo(href);
     final desc = ['rename "${info.name}" -> "$name"'];
     if (!dryRun) {
       await CalDavClient.renameCollection(
@@ -289,15 +343,13 @@ class CollectionService {
   /// Deletes the workspace at [href]. For a paired journal both it and its
   /// calendar are backed up and deleted; the confirmation names the journal.
   /// Refused unless [confirmName] equals the journal's name exactly, and
-  /// unless each collection is empty or
-  /// [allowNonEmpty] is set. Before deleting, every resource is written as an
-  /// .ics file into a new folder under [backupDir]; its path is returned.
-  /// Resources that cannot be read as notes, tasks or events (parse failure,
-  /// no calendar-data, anything listed but not returned as an item) abort the
-  /// delete unless [allowUnreadable] is set; then their raw bodies are backed
-  /// up too. The delete is also aborted when the collection's resources
-  /// changed between the backup and the DELETE. A dry run reports the same
-  /// plan (and the same refusals) without writing or deleting anything.
+  /// unless each collection is empty or [allowNonEmpty] is set. Before any
+  /// DELETE, every resource in both halves is validated and written as an
+  /// .ics file under [backupDir], and both are checked for changes made while
+  /// backing up. The calendar is deleted first so the journal keeps its
+  /// pointer on a partial failure. Resources that cannot be read as notes,
+  /// tasks or events abort the delete unless [allowUnreadable] is set. A dry
+  /// run reports the same plan and refusals without writing or deleting.
   Future<CollectionChange> delete(
     Uri href, {
     required String confirmName,
@@ -307,55 +359,141 @@ class CollectionService {
     bool dryRun = false,
     BackupWriter? backupWriter,
   }) async {
-    final info = await _info(href);
+    final (info, byPath) = await _targetInfo(href);
     if (confirmName != info.name) {
       throw CollectionSafetyException(
         'confirmation "$confirmName" does not match the collection name '
         '"${info.name}"',
       );
     }
-    final targets = [info];
-    if (info.calendarHref != null) {
-      targets.add(await _info(info.calendarHref!));
-    }
-    final results = <CollectionChange>[];
-    for (final c in targets) {
-      results.add(await _deleteOne(
-        c,
+    final calendarPath =
+        info.calendarHref == null ? null : _path(info.calendarHref!);
+    final calendar = calendarPath == null ? null : byPath[calendarPath];
+    final notes = <String>[
+      if (info.calendarHref != null && calendar == null)
+        'calendar ${info.calendarHref!.path} is already gone; '
+            'deleting only the journal',
+    ];
+    final steps = <_DeleteStep>[];
+    try {
+      steps.add(await _prepareDelete(
+        info,
         backupDir: backupDir,
         allowNonEmpty: allowNonEmpty,
         allowUnreadable: allowUnreadable,
         dryRun: dryRun,
-        backupWriter: backupWriter,
       ));
+      if (calendar != null) {
+        steps.add(await _prepareDelete(
+          calendar,
+          backupDir: backupDir,
+          allowNonEmpty: allowNonEmpty,
+          allowUnreadable: allowUnreadable,
+          dryRun: dryRun,
+        ));
+      }
+    } catch (e) {
+      _closeSteps(steps);
+      if (e is CollectionSafetyException) rethrow;
+      throw CollectionSafetyException(
+        'nothing was deleted; both halves remain at '
+        '${info.href.path}${calendar == null ? '' : ' and ${calendar.href.path}'}: $e',
+      );
     }
-    return CollectionChange(
-      'delete',
-      dryRun,
-      [for (final r in results) ...r.changes],
-      href: info.href,
-      backupPath: results.first.backupPath,
-      itemCount: results.fold<int>(0, (n, r) => n + (r.itemCount ?? 0)),
-    );
+    try {
+      if (!dryRun) {
+        try {
+          for (final step in steps) {
+            if (step.count == 0) continue;
+            final written =
+                (backupWriter ?? writeBackupFiles)(step.dir!, step.files);
+            if (written != null && written != step.files.length) {
+              throw CollectionSafetyException(
+                'backup wrote $written of ${step.files.length} files for '
+                '"${step.info.name}"; nothing was deleted',
+              );
+            }
+          }
+          for (final step in steps) {
+            final sig = _signature(step.client, await step.client.listRaw());
+            if (sig != step.signature) {
+              throw CollectionSafetyException(
+                '"${step.info.name}" changed while it was being backed up; '
+                'nothing was deleted. Run the delete again',
+              );
+            }
+          }
+        } on CollectionSafetyException {
+          rethrow;
+        } catch (e) {
+          throw CollectionSafetyException(
+            'backup failed: $e; nothing was deleted and both halves remain',
+          );
+        }
+        final deleted = <_DeleteStep>[];
+        try {
+          // Calendar first: the journal keeps its pointer while the calendar
+          // is gone, so a failed journal delete remains retryable and no
+          // calendar is left orphaned without a pointer.
+          for (final step in steps.reversed) {
+            await CalDavClient.deleteCollection(
+              step.info.href,
+              username: username,
+              password: password,
+              client: httpClient,
+            );
+            deleted.add(step);
+          }
+        } catch (e) {
+          final remaining = steps
+              .where((s) => !deleted.contains(s))
+              .map((s) => s.info.href.path)
+              .join(', ');
+          final done = deleted.map((s) => s.info.href.path).join(', ');
+          final dangling = calendar != null &&
+                  deleted.any((s) => _path(s.info.href) == calendarPath)
+              ? ' (dangling pairing on the journal; retry delete there)'
+              : '';
+          throw CollectionSafetyException(
+            '${done.isEmpty ? 'nothing was deleted' : 'deleted $done'}; '
+            'remaining: $remaining$dangling. $e',
+          );
+        }
+      }
+      return CollectionChange(
+        'delete',
+        dryRun,
+        [...notes, for (final step in steps) ...step.changes],
+        href: info.href,
+        backupPath: steps.first.backupPath,
+        itemCount: steps.fold<int>(0, (n, s) => n + s.count),
+      );
+    } finally {
+      _closeSteps(steps);
+    }
   }
 
-  /// Backs up and deletes one collection. Safety and dry-run rules live here
-  /// so [delete] can apply them to both halves of a pair.
-  Future<CollectionChange> _deleteOne(
+  void _closeSteps(Iterable<_DeleteStep> steps) {
+    if (httpClient != null) return;
+    for (final step in steps) {
+      step.client.close();
+    }
+  }
+
+  /// Lists and validates one collection and prepares its backup files,
+  /// without writing anything or deleting anything.
+  Future<_DeleteStep> _prepareDelete(
     CollectionInfo info, {
     required String backupDir,
     bool allowNonEmpty = false,
     bool allowUnreadable = false,
     bool dryRun = false,
-    BackupWriter? backupWriter,
   }) async {
-    final errors = <String?>[];
     final c = CalDavClient(
       collection: info.href,
       username: username,
       password: password,
       client: httpClient,
-      onResourceError: (h, _) => errors.add(h),
     );
     try {
       final raw = await c.listRaw();
@@ -406,19 +544,12 @@ class CollectionService {
         'delete collection "${info.name}"',
       ];
       if (dryRun) {
-        return CollectionChange(
-          'delete',
-          true,
-          desc,
-          href: info.href,
-          backupPath: count > 0 ? dir : null,
-          itemCount: count,
-        );
+        return _DeleteStep(info, c, desc, count, dir, const {}, '');
       }
+      final files = <String, String>{};
       if (count > 0) {
         final rawByPath = {for (final r in raw) c.pathOf(r.href): r};
         final width = '$count'.length;
-        final files = <String, String>{};
         String name(int i, String label) {
           final safe = label
               .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
@@ -448,45 +579,26 @@ class CollectionService {
             'nothing was deleted',
           );
         }
-        final written = (backupWriter ?? writeBackupFiles)(dir, files);
-        if (written != null && written != files.length) {
-          throw CollectionSafetyException(
-            'backup wrote $written of ${files.length} files; nothing was '
-            'deleted',
-          );
-        }
       }
-      // Anything created or changed since the listing was not backed up.
-      final again = await c.listRaw();
-      String sig(List<RawResource> l) =>
-          (l.map((r) => '${c.pathOf(r.href)}|${r.etag ?? ''}').toList()..sort())
-              .join('\n');
-      if (sig(again) != sig(raw)) {
-        throw CollectionSafetyException(
-          '"${info.name}" changed while it was being backed up; nothing '
-          'was deleted. Run the delete again',
-        );
-      }
-      await CalDavClient.deleteCollection(
-        info.href,
-        username: username,
-        password: password,
-        client: httpClient,
-      );
-      return CollectionChange(
-        'delete',
-        false,
+      return _DeleteStep(
+        info,
+        c,
         desc,
-        href: info.href,
-        backupPath: count > 0 ? dir : null,
-        itemCount: count,
+        count,
+        dir,
+        files,
+        _signature(c, raw),
       );
-    } finally {
-      // The client wraps the caller's http client (or its own): leave a
-      // caller-supplied one open.
+    } catch (e) {
       if (httpClient == null) c.close();
+      rethrow;
     }
   }
+
+  static String _signature(CalDavClient c, Iterable<RawResource> resources) =>
+      (resources.map((r) => '${c.pathOf(r.href)}|${r.etag ?? ''}').toList()
+            ..sort())
+          .join('\n');
 
   static const _probeBody = '''<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"

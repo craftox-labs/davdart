@@ -31,9 +31,11 @@ class FakePairedHome {
   final String name;
   final log = <String>[];
 
-  /// When set, the nth MKCALENDAR (1-based) is refused.
+  /// When set, the nth MKCALENDAR or collection DELETE (1-based) is refused.
   int failMkCalendarAt = 0;
+  int failDeleteAt = 0;
   int _mkCalendarCount = 0;
+  int _deleteCount = 0;
   final collections = <String, _FakeCollection>{};
   late final http.Client client;
 
@@ -52,6 +54,11 @@ class FakePairedHome {
     final c = _FakeCollection(path, name, components);
     collections[path] = c;
     return c;
+  }
+
+  /// Adds another journal that claims the same calendar.
+  void addSharedJournal(String path, String name, String pairing) {
+    _add(path, name, const ['VJOURNAL']).pairing = pairing;
   }
 
   static final _esc = HtmlEscape(HtmlEscapeMode.element);
@@ -119,6 +126,7 @@ class FakePairedHome {
           '</d:status></d:propstat></d:response>');
     }
     if (r.method == 'DELETE' && collections.containsKey(path)) {
+      if (++_deleteCount == failDeleteAt) return http.Response('', 500);
       collections.remove(path);
       return http.Response('', 204);
     }

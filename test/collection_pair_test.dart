@@ -94,6 +94,141 @@ void main() {
     );
   });
 
+  test('both halves are backed up and checked before either is deleted',
+      () async {
+    final s = FakePairedHome();
+    s.journal
+      ..ics['n.ics'] = serializeNote(Note(uid: 'n', summary: 'N'))
+      ..etags['n.ics'] = '"n1"';
+    s.calendar
+      ..ics['t.ics'] = serializeTask(Task(uid: 't', summary: 'T'))
+      ..etags['t.ics'] = '"t1"';
+    var writes = 0;
+    await expectLater(
+      () => _svc(s).delete(
+        s.journalUrl,
+        confirmName: 'Work',
+        backupDir: '/tmp/backup',
+        allowNonEmpty: true,
+        backupWriter: (dir, files) {
+          if (++writes == 2) throw StateError('backup disk full');
+          return files.length;
+        },
+      ),
+      throwsA(isA<Exception>()),
+    );
+    expect(writes, 2);
+    expect(s.log.where((l) => l.startsWith('DELETE')), isEmpty);
+    expect(s.collections.keys,
+        containsAll([FakePairedHome.journalPath, FakePairedHome.calendarPath]));
+    expect(s.collections[FakePairedHome.journalPath]!.pairing, 'j-cal');
+  });
+
+  test('a calendar changing during either backup deletes nothing', () async {
+    final s = FakePairedHome();
+    s.calendar
+      ..ics['t.ics'] = serializeTask(Task(uid: 't', summary: 'T'))
+      ..etags['t.ics'] = '"t1"';
+    await expectLater(
+      () => _svc(s).delete(
+        s.journalUrl,
+        confirmName: 'Work',
+        backupDir: '/tmp/backup',
+        allowNonEmpty: true,
+        backupWriter: (dir, files) {
+          if (dir.contains('j-cal')) {
+            s.calendar.external(
+                'late.ics', serializeTask(Task(uid: 'late', summary: 'L')));
+          }
+          return files.length;
+        },
+      ),
+      throwsA(isA<CollectionSafetyException>().having(
+        (e) => e.message,
+        'message',
+        contains('changed while it was being backed up'),
+      )),
+    );
+    expect(s.log.where((l) => l.startsWith('DELETE')), isEmpty);
+    expect(s.collections.keys, contains(FakePairedHome.calendarPath));
+  });
+
+  test('a journal whose calendar is already gone can be deleted', () async {
+    final s = FakePairedHome()..collections.remove(FakePairedHome.calendarPath);
+    final r = await _svc(s).delete(
+      s.journalUrl,
+      confirmName: 'Work',
+      backupDir: '/tmp/backup',
+      backupWriter: (dir, files) => files.length,
+    );
+    expect(
+      r.changes.join('\n'),
+      contains('is already gone; deleting only the journal'),
+    );
+    expect(s.collections, isEmpty);
+  });
+
+  test('a failed calendar delete leaves the pairing intact', () async {
+    final s = FakePairedHome()..failDeleteAt = 1;
+    await expectLater(
+      () => _svc(s).delete(
+        s.journalUrl,
+        confirmName: 'Work',
+        backupDir: '/tmp/backup',
+      ),
+      throwsA(isA<CollectionSafetyException>().having(
+        (e) => e.message,
+        'message',
+        contains(FakePairedHome.journalPath),
+      )),
+    );
+    expect(s.collections.keys, contains(FakePairedHome.calendarPath));
+    expect(s.collections[FakePairedHome.journalPath]!.pairing, 'j-cal');
+    expect(
+      s.log.where((l) => l.startsWith('DELETE')).toSet(),
+      {'DELETE ${FakePairedHome.calendarPath}'},
+    );
+  });
+
+  test('a failed journal delete reports the remaining dangling pairing',
+      () async {
+    final s = FakePairedHome()..failDeleteAt = 2;
+    await expectLater(
+      () => _svc(s).delete(
+        s.journalUrl,
+        confirmName: 'Work',
+        backupDir: '/tmp/backup',
+      ),
+      throwsA(isA<CollectionSafetyException>().having(
+        (e) => e.message,
+        'message',
+        allOf(
+            contains(FakePairedHome.journalPath), contains('dangling pairing')),
+      )),
+    );
+    expect(s.collections.keys, {FakePairedHome.journalPath});
+    expect(s.collections[FakePairedHome.journalPath]!.pairing, 'j-cal');
+  });
+
+  test('a calendar claimed by another journal is never touched', () async {
+    final s = FakePairedHome();
+    s.addSharedJournal('/dav/bot/second/', 'Second', 'j-cal');
+    await expectLater(
+      () => _svc(s).delete(
+        s.journalUrl,
+        confirmName: 'Work',
+        backupDir: '/tmp/backup',
+      ),
+      throwsA(isA<CollectionSafetyException>().having(
+        (e) => e.message,
+        'message',
+        contains('another journal'),
+      )),
+    );
+    expect(s.log.where((l) => l.startsWith('DELETE')), isEmpty);
+    expect(s.collections, hasLength(3));
+  });
+
   test('delete a pair needs the journal name', () async {
     final s = FakePairedHome();
     expect(
