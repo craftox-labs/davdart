@@ -719,9 +719,16 @@ class AppState extends ChangeNotifier {
   void showHome() => _show(null);
 
   /// The workspace page in the main pane (null: Home or a tab). Pages are not
-  /// tabs, so a tab being active hides it.
-  WorkspacePage? get workspacePage =>
-      activeTab == null ? session.workspacePage : null;
+  /// tabs, so a tab being active hides it; the session remembers the page, so
+  /// the Home tab brings it back after any tab.
+  WorkspacePage? get workspacePage {
+    if (activeTab != null) return null;
+    final c = catalog;
+    // A workspace other than the user's own: its Home tab shows the page its
+    // session last had, the workspace Overview until one is chosen.
+    final shared = c != null && c.userSpaceId != null && !isUserSpaceMounted;
+    return session.workspacePage ?? (shared ? WorkspacePage.overview : null);
+  }
 
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
   /// place (clearing the scope) and puts the page there. No tab is made.
@@ -5770,7 +5777,6 @@ class AppState extends ChangeNotifier {
         }),
       );
     }
-    session.workspacePage = null;
     if (t == null) {
       session.activePage = null;
       // Home is the whole workspace: it resets the scope.

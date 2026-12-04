@@ -200,8 +200,8 @@ class WorkspaceSession extends ChangeNotifier {
   DocTab? activePage;
 
   /// The workspace page shown in the main pane while [activePage] is null
-  /// (Home's place): Overview, Tasks, Calendar or Notes. Never a tab; null
-  /// shows Home. Any other page being shown clears it.
+  /// (Home's place): Overview, Tasks, Calendar or Notes. Never a tab. It is
+  /// remembered while tabs come and go; null (never chosen) shows Home.
   WorkspacePage? workspacePage;
 
   /// The scope each page last showed: Home under the null key, a tab under

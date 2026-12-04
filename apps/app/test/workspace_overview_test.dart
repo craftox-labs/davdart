@@ -1,10 +1,13 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
@@ -63,6 +66,7 @@ bool _lit(WidgetTester t, String key) => t
 
 void main() {
   figures();
+  homeTab();
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -233,6 +237,52 @@ void figures() {
       await t.pumpAndSettle();
       expect(_text(t, 'ws-tile-tasks-caption'), '7 open');
       await t.pump(const Duration(seconds: 1));
+    });
+  });
+}
+
+void homeTab() {
+  group('the Home tab remembers the workspace page', () {
+    Future<AppState> shared() async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final other = c.add('Other');
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      expect(await s.switchSpace(other.id), isTrue);
+      expect(s.isUserSpaceMounted, isFalse);
+      return s;
+    }
+
+    test('a shared workspace opens its Home tab on the Overview', () async {
+      final s = await shared();
+      expect(s.activeTab, isNull);
+      expect(s.workspacePage, WorkspacePage.overview);
+    });
+
+    for (final page in [WorkspacePage.overview, WorkspacePage.tasks]) {
+      test('${page.name} comes back after a project tab', () async {
+        final s = await shared();
+        s.showWorkspacePage(page);
+        await s.addProject('Alpha');
+        final uid = s.projectIndex.projects().single.uid;
+        s.openProjectTab(uid);
+        expect(s.workspacePage, isNull);
+        await s.activateTab(null);
+        expect(s.workspacePage, page);
+        s.openProjectTab(uid);
+        await s.activateTab(null);
+        expect(s.workspacePage, page);
+      });
+    }
+
+    test('the user space keeps its own Home', () async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      expect(s.isUserSpaceMounted, isTrue);
+      expect(s.workspacePage, isNull);
     });
   });
 }
