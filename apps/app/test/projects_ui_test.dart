@@ -75,6 +75,28 @@ Future<AppState> _namedApp(WidgetTester t, String name) async {
   return s;
 }
 
+/// The app with two named Spaces, as the rail's avatar per Space.
+Future<AppState> _twoSpaceApp(
+  WidgetTester t, {
+  Size size = const Size(1280, 900),
+  String currentId = 'planning',
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final storage = MemoryStorage()
+    ..write(
+      'davdart.spaces.v1',
+      '[{"id":"planning","name":"First"},{"id":"other","name":"Second"}]',
+    )
+    ..write('davdart.currentspace.v1', currentId);
+  final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
+  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  return s;
+}
+
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
@@ -137,6 +159,47 @@ void main() {
         find.descendant(of: _k('rail-projects'), matching: find.text('C')),
         findsOneWidget,
       );
+      await _end(t);
+    });
+
+    testWidgets('the rail has one avatar per Space, in catalog order', (
+      t,
+    ) async {
+      // The current Space is catalog entry two: it keeps the Projects key,
+      // but still appears after entry one on the rail.
+      await _twoSpaceApp(t, currentId: 'other');
+      expect(_k('rail-projects'), findsOneWidget);
+      expect(_k('rail-ws-planning'), findsOneWidget);
+      expect(_k('rail-ws-other'), findsNothing);
+      expect(
+        t.getRect(_k('rail-ws-planning')).top,
+        lessThan(t.getRect(_k('rail-projects')).top),
+      );
+      final active = t.widget<SectionButton>(_k('rail-projects'));
+      final other = t.widget<SectionButton>(_k('rail-ws-planning'));
+      expect(active.label, 'Second');
+      expect(active.avatarName, 'Second');
+      expect(other.label, 'First');
+      expect(other.avatarName, 'First');
+      expect(
+        find.descendant(of: _k('rail-ws-planning'), matching: find.text('F')),
+        findsOneWidget,
+      );
+      expect(_k('rail-spaces'), findsOneWidget);
+      await _end(t);
+    });
+
+    testWidgets('a rail avatar switches Space and opens Projects', (t) async {
+      final s = await _twoSpaceApp(t);
+      s.setSection(Section.notes);
+      await t.pumpAndSettle();
+      await t.tap(_k('rail-ws-other'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, 'other');
+      expect(s.section, Section.projects);
+      expect(_k('projects-view'), findsOneWidget);
+      expect(t.widget<SectionButton>(_k('rail-projects')).label, 'Second');
+      expect(_k('rail-ws-planning'), findsOneWidget);
       await _end(t);
     });
 
@@ -355,6 +418,15 @@ void main() {
   });
 
   group('phone', () {
+    testWidgets('the strip keeps one workspace entry', (t) async {
+      await _twoSpaceApp(t, size: const Size(390, 800));
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+      expect(_k('rail-projects'), findsOneWidget);
+      expect(_k('rail-ws-other'), findsNothing);
+      await _end(t);
+    });
+
     testWidgets('side menu has a Projects section listing projects', (t) async {
       final s = await _app(t, size: const Size(390, 800));
       await t.tap(_k('menu'));

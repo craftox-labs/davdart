@@ -33,6 +33,7 @@ class SectionDef {
     required this.group,
     this.section,
     this.workspaceAvatar = false,
+    this.workspaceId,
   });
 
   /// The rail key suffix (`rail-<id>`), the palette id suffix (`go.<id>`) and
@@ -47,10 +48,14 @@ class SectionDef {
   /// The panel section it shows; null for Home.
   final Section? section;
 
-  /// Whether the rail entry is the active workspace rather than a fixed
-  /// section: its glyph is the workspace's initial and its label is its name.
-  /// [icon] stays as the fallback when no workspace is open.
+  /// Whether the rail entry names a workspace rather than a fixed section:
+  /// its glyph is the workspace's initial and its label is its name. [icon]
+  /// stays as the fallback when no workspace is open.
   final bool workspaceAvatar;
+
+  /// The Space a workspace entry switches to; null for the fixed registry
+  /// entries, including the active Space's Projects entry.
+  final String? workspaceId;
 }
 
 const spacesIcon = FLucideIcons.layoutGrid;
@@ -200,3 +205,27 @@ List<SectionDef> railBottomEntries(AppState? state) => [
   for (final d in sectionDefs)
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,
 ];
+
+/// The wide rail's workspace entries: the active Space keeps the fixed
+/// Projects entry, every other Space gets its own keyed entry, in catalog
+/// order. A fixed source with no catalog keeps only the Projects entry.
+List<SectionDef> workspaceRailEntries(AppState state) {
+  final active = sectionDefs.firstWhere((d) => d.id == 'projects');
+  final spaces = state.spaces;
+  if (spaces.isEmpty || state.currentSpaceId == null) return [active];
+  return [
+    for (final sp in spaces)
+      if (sp.id == state.currentSpaceId)
+        active
+      else
+        SectionDef(
+          id: 'ws-${sp.id}',
+          label: sp.name,
+          icon: active.icon,
+          group: active.group,
+          section: active.section,
+          workspaceAvatar: true,
+          workspaceId: sp.id,
+        ),
+  ];
+}

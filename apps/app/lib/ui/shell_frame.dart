@@ -490,12 +490,13 @@ class SectionButton extends StatelessWidget {
 }
 
 /// A slim vertical rail, built from the [sectionDefs] registry: the logo, the
-/// personal group (Home, Notes, Tasks, Calendar), Projects, a gap, then the
-/// global tools (Search, Views, Spaces, Account, Settings). Entries whose
-/// section the Space cannot hold are left out.
+/// personal group (Home, Notes, Tasks, Calendar), one workspace entry per
+/// Space, a gap, then the global tools (Search, Views, Spaces, Account,
+/// Settings). Entries whose section the Space cannot hold are left out.
 ///
 /// [strip] is the phone's version, inside the side menu: no logo, the
-/// touch-target size (44dp) and a press that only sets the section.
+/// touch-target size (44dp), a press that only sets the section, and the one
+/// Projects entry rather than an avatar for every Space.
 class IconRail extends StatelessWidget {
   const IconRail({
     super.key,
@@ -527,7 +528,16 @@ class IconRail extends StatelessWidget {
     final active = strip ? visibleSection(state) : state.section;
     final top = railEntries(state);
     final bottom = railBottomEntries(state);
-    final all = [...top, ...bottom];
+    // Only the wide rail has room for an avatar per Space; the phone strip
+    // keeps the one Projects entry.
+    final topEntries = strip
+        ? top
+        : top
+              .expand(
+                (d) => d.id == 'projects' ? workspaceRailEntries(state) : [d],
+              )
+              .toList();
+    final all = [...topEntries, ...bottom];
 
     /// Home: the main area's personal overview, not a panel.
     Future<void> home() async {
@@ -543,11 +553,23 @@ class IconRail extends StatelessWidget {
       onHome?.call();
     }
 
+    /// A wide-rail entry for another Space: switch first, then show that
+    /// Space's Projects panel (or its nearest supported list).
+    Future<void> openWorkspace(SectionDef d) async {
+      final id = d.workspaceId;
+      if (id == null || !await state.switchSpace(id)) return;
+      state.openPanel(state.resolveSection(Section.projects));
+    }
+
     state.nav.publish(KeyNav.railList, [
       for (final d in all)
         NavEntry(
           d.id,
           open: (_) async {
+            if (d.workspaceId != null) {
+              await openWorkspace(d);
+              return;
+            }
             if (d.section == null) {
               await home();
               return;
@@ -561,6 +583,10 @@ class IconRail extends StatelessWidget {
     ]);
 
     void open(SectionDef d) {
+      if (d.workspaceId != null) {
+        openWorkspace(d);
+        return;
+      }
       if (d.section == null) {
         home();
         return;
@@ -575,8 +601,11 @@ class IconRail extends StatelessWidget {
 
     Widget button(SectionDef d, {bool tabJoined = true}) {
       final s = d.section;
+      final workspaceId = d.workspaceId;
       final workspace = d.workspaceAvatar
-          ? state.currentSpaceName ?? workspacesLabel
+          ? workspaceId == null
+                ? state.currentSpaceName ?? workspacesLabel
+                : d.label
           : null;
       // Folded at Home, no panel is docked: Home is the one current place, so
       // the section the folded panel would reopen is not lit as well.
@@ -598,6 +627,7 @@ class IconRail extends StatelessWidget {
               // folded); with a section's panel showing, that section is.
               ? !strip && state.atHome && state.sidebarCollapsed
               : !onlyHome &&
+                    workspaceId == null &&
                     (active == s ||
                         (s == Section.projects &&
                             state.mainProjectUid != null)),
@@ -607,7 +637,7 @@ class IconRail extends StatelessWidget {
           tipRight: !strip,
           mirror: mirror,
           badge: s == Section.inbox ? state.inboxCount : 0,
-          dot: s != null && state.sectionHasUnseen(s),
+          dot: workspaceId == null && s != null && state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );
@@ -656,7 +686,7 @@ class IconRail extends StatelessWidget {
                     child: Column(
                       spacing: t.space.xs,
                       children: [
-                        ...entries(top),
+                        ...entries(topEntries),
                         const Spacer(),
                         ...entries(bottom),
                       ],
@@ -694,7 +724,7 @@ class IconRail extends StatelessWidget {
                         child: LogoSlot(),
                       ),
                     ),
-                    ...entries(top),
+                    ...entries(topEntries),
                     const Spacer(),
                     ...entries(bottom),
                   ],
