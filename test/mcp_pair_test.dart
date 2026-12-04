@@ -114,6 +114,41 @@ void main() {
     expect(s.collections[FakePairedHome.calendarPath]?.name, 'Work calendar');
   });
 
+  test('a selected workspace pairing is cached for the server session',
+      () async {
+    final items = ItemService(
+      CalDavClient(
+        collection: Uri.parse('https://fake.test/dav/bot/other/'),
+        username: 'u',
+        password: 'p',
+        client: s.client,
+      ),
+    );
+    final c = await connect(buildMcpServer(
+      items: items,
+      collections: CollectionService(
+        home: s.home,
+        username: 'u',
+        password: 'p',
+        httpClient: s.client,
+      ),
+      groups: {ToolGroup.read, ToolGroup.write},
+    ));
+    for (final title in ['N', 'M']) {
+      final (failed, result) = await call(c, 'create', {
+        'collection': 'Work',
+        'kind': 'note',
+        'title': title,
+      });
+      expect(failed, isFalse, reason: '$result');
+    }
+    expect(
+      s.log.where((l) => l == 'PROPFIND ${FakePairedHome.journalPath}'),
+      hasLength(1),
+    );
+    expect(s.journal.ics, hasLength(2));
+  });
+
   test('the collection argument finds the journal and its calendar', () async {
     // Configured elsewhere, so `collection: Work` goes through svcFor.
     final items = ItemService(

@@ -143,7 +143,7 @@ McpServer buildMcpServer({
 
   // Item services per collection, built on demand with the configured
   // credentials and kept for this server (session) only.
-  final byPath = <String, ItemService>{};
+  final byPath = <String, Future<ItemService>>{};
   final configuredPath = _slash(items.client.collection.path);
 
   /// The service for the `collection` argument: the configured collection when
@@ -199,18 +199,17 @@ McpServer buildMcpServer({
     }
     final path = _slash(hit.href.path);
     if (path == configuredPath) return items;
-    // The paired calendar is only addressed through its journal, and the
-    // answer is cached with the service for this server (run).
+    // The paired calendar is only addressed through its journal. Keep one
+    // service (and one pairing lookup) per collection for this server run.
     final href = hit.href;
-    final paired = await CalDavClient.readPairing(
-      href,
-      username: svc.username,
-      password: svc.password,
-      client: svc.httpClient,
-    );
-    return byPath.putIfAbsent(
-      path,
-      () => _asAgent(
+    return await byPath.putIfAbsent(path, () async {
+      final paired = await CalDavClient.readPairing(
+        href,
+        username: svc.username,
+        password: svc.password,
+        client: svc.httpClient,
+      );
+      return _asAgent(
         ItemService(
           CalDavClient(
             collection: href,
@@ -228,8 +227,8 @@ McpServer buildMcpServer({
                 ),
         ),
         defaultWriter,
-      ),
-    );
+      );
+    });
   }
 
   final kindS = JsonSchema.string(enumValues: _kinds, description: 'Item kind');

@@ -63,6 +63,9 @@ class FakeCalDav {
     final name = _name(req.url);
     log.add('${req.method} $name');
     switch (req.method) {
+      case 'PROPFIND':
+        // A legacy collection: no davdart pairing property.
+        return _multi('');
       case 'GET':
         if (!ics.containsKey(name)) return http.Response('', 404);
         return http.Response(ics[name]!, 200, headers: {'etag': etags[name]!});
