@@ -389,6 +389,12 @@ class SpaceNoteSource implements EditableNoteSource {
   static const loginKey = 'davdart.server.v1';
   static const lastServerKey = 'davdart.lastserver.v1';
 
+  /// Set by the catalog when it adopts a recreated, empty collection pair for
+  /// this Space. The next sync counts every local item as not yet on the
+  /// server, so a full listing re-uploads them instead of reading their
+  /// absence as remote deletions.
+  static const resyncKey = 'davdart.resync.v1';
+
   bool get connected => _login != null;
 
   /// An account Space that has not synced yet and must attach first.
@@ -550,11 +556,21 @@ class SpaceNoteSource implements EditableNoteSource {
     if (!connected || (!notes && !tasks && !events)) {
       return const SpaceSyncOutcome();
     }
+    final client0 = space.client;
+    if (client0 != null && (flags?.read(resyncKey) ?? '').isNotEmpty) {
+      await space.attach(client0);
+      await _attachTasks();
+      await _attachEvents();
+      flags?.write(resyncKey, '');
+      _calendarChanged = false;
+    }
     if (_calendarChanged) {
       // Tokens belong to the old calendar. Without this a full listing on
       // the new one looks like remote deletions of every local task/event.
-      await _clearTaskToken();
-      await _clearEventToken();
+      // Local items also count as unsynced, so those missing from the new
+      // calendar are uploaded rather than dropped.
+      await _attachTasks();
+      await _attachEvents();
       _calendarChanged = false;
     }
     if (pairedConnected) {

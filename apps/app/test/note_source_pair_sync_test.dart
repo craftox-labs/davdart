@@ -34,6 +34,8 @@ void main() {
     );
   });
 
+  final flags = MemoryStorage();
+
   Future<SpaceNoteSource> paired() async {
     final src = SpaceNoteSource(
       Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
@@ -43,7 +45,7 @@ void main() {
         calendar: 'calendar/',
       ),
       account: const Account('tm', 'pw'),
-      flags: MemoryStorage(),
+      flags: flags,
       davBase: Uri.parse('https://fake.test/dav/'),
       httpClient: net(),
       taskStore: MemoryTaskStore(),
@@ -62,6 +64,7 @@ void main() {
   setUp(() {
     journal = FakeCalDav();
     calendar = FakeCalDav();
+    flags.write(SpaceNoteSource.resyncKey, '');
     reports.clear();
     bodies.clear();
   });
@@ -120,5 +123,41 @@ void main() {
     await src.syncAll(notes: true, tasks: true, events: true);
 
     expect(reports, ['/dav/journal/']);
+  });
+
+  Future<SpaceNoteSource> syncedThenWiped() async {
+    journal.external('n.ics', noteIcs('n'));
+    calendar
+      ..external('t.ics', taskIcs('t'))
+      ..external('e.ics', eventIcs('e'));
+    final src = await paired();
+    await src.syncAll(notes: true, tasks: true, events: true);
+    expect(await src.space.notes(), hasLength(1));
+    // The server lost both collections and they were made again empty; the
+    // saved tokens mean nothing to the new ones.
+    journal = FakeCalDav()..rejectTokens = true;
+    calendar = FakeCalDav()..rejectTokens = true;
+    return src;
+  }
+
+  test('clean items missing from a recreated pair are removed', () async {
+    // Documents the engines' rule for an ordinary full listing.
+    final src = await syncedThenWiped();
+    await src.syncAll(notes: true, tasks: true, events: true);
+    expect(await src.space.notes(), isEmpty);
+  });
+
+  test('a recreated pair keeps and re-uploads the clean local items', () async {
+    final src = await syncedThenWiped();
+    flags.write(SpaceNoteSource.resyncKey, '1');
+
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect((await src.space.notes()).map((n) => n.uid), ['n']);
+    expect((await src.loadTasks()).map((t) => t.uid), ['t']);
+    expect((await src.loadEvents()).map((e) => e.uid), ['e']);
+    expect(journal.ics.keys, hasLength(1));
+    expect(calendar.ics.keys, hasLength(2));
+    expect(flags.read(SpaceNoteSource.resyncKey), '');
   });
 }
