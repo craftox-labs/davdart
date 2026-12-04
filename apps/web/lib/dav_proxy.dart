@@ -15,9 +15,12 @@ const _forwardRequest = {
   'authorization', 'content-type', 'depth', 'if-match', 'if-none-match',
   'accept', //
 };
+// No `www-authenticate`: a browser meets that challenge on a fetch with its
+// own Basic login prompt and holds the request until the prompt is dismissed
+// (headless: never), so a wrong password left the app on "Signing in…". The
+// app reads the bare 401 itself.
 const _forwardResponse = {
-  'content-type', 'etag', 'dav', 'allow', 'location', 'www-authenticate',
-  'content-location', //
+  'content-type', 'etag', 'dav', 'allow', 'location', 'content-location', //
 };
 
 /// Passes CalDAV requests under `/dav/` to a Radicale at [upstream], so the

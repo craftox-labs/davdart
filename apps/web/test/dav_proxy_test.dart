@@ -64,6 +64,22 @@ void main() {
     expect(r.headers.containsKey('set-cookie'), isFalse);
   });
 
+  test('a 401 passes without WWW-Authenticate (no browser login prompt)',
+      () async {
+    // With the challenge, a browser answers the app's fetch with its own
+    // Basic login prompt and holds the request until it is dismissed (in
+    // headless Chromium: forever), so a wrong password hangs "Signing in…".
+    final denied = davProxy(Uri.parse('http://radicale:5232'),
+        client: MockClient((r) async => http.Response('', 401, headers: {
+              'www-authenticate': 'Basic realm="Radicale - Password Required"',
+            })));
+    final r =
+        await denied(rq('PROPFIND', 'dav/u/', headers: {'Depth': '1'}));
+    expect(r.statusCode, 401);
+    expect(r.headers.keys.map((k) => k.toLowerCase()),
+        isNot(contains('www-authenticate')));
+  });
+
   test('refuses other methods and path tricks', () async {
     expect((await h(rq('MKCOL', 'dav/u/x/'))).statusCode, 405);
     expect((await h(rq('POST', 'dav/u/'))).statusCode, 405);
