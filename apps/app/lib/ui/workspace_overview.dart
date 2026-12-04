@@ -94,14 +94,10 @@ class WorkspaceOverviewPage extends StatelessWidget {
         for (final p in ix.projects())
           (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
       ],
-      tasksOf: state.projectTasks,
       tasks: state.tasks,
+      notes: state.notes,
       events: state.events,
-      projectNameOf: (uid) {
-        final p = ix.projectOf(uid);
-        if (p == null) return null;
-        return p.summary.isEmpty ? 'Untitled' : p.summary;
-      },
+      projectOf: (uid) => ix.projectOf(uid)?.uid,
       now: clock,
     );
   }

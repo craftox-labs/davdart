@@ -97,30 +97,72 @@ class WorkspaceStats {
 
   static const upcomingLimit = 6;
 
-  /// [projects] are the folders (one row each); [tasksOf] gives the tasks
-  /// under a project; [tasks] and [events] are the whole workspace;
-  /// [projectNameOf] names the project an item belongs to (null: none).
+  /// [projects] are the folders (one row each). The work items are the
+  /// workspace's [tasks] plus its status notes (a note whose header carries a
+  /// status is a board item; the Projects index counts them the same way).
+  /// [projectOf] gives the project uid an item sits under (null: none).
+  /// [events] are all the workspace's events.
   factory WorkspaceStats.compute({
     required Iterable<({String uid, String name})> projects,
-    required List<Task> Function(String uid) tasksOf,
     required Iterable<Task> tasks,
+    required Iterable<Note> notes,
     required Iterable<Event> events,
-    required String? Function(String uid) projectNameOf,
+    required String? Function(String uid) projectOf,
     required DateTime now,
   }) {
     final today = wallDay(wallNow(now));
-    bool counted(Task t) => canonicalStatus(t.boardStatus) != 'canceled';
+    final names = {for (final p in projects) p.uid: p.name};
+    String? projectNameOf(String uid) => names[projectOf(uid)];
+
+    // One shape for both kinds: status word, due day, overdue.
+    final items =
+        <
+              ({
+                String uid,
+                String title,
+                String status,
+                DateTime? due,
+                bool overdue,
+                bool isTask,
+              })
+            >[
+              for (final t in tasks)
+                (
+                  uid: t.uid,
+                  title: t.summary,
+                  status: canonicalStatus(t.boardStatus) ?? 'todo',
+                  due: t.isClosed ? null : taskDueDay(t),
+                  overdue: isTaskOverdue(t, now),
+                  isTask: true,
+                ),
+              for (final n in notes)
+                if (!isStructuralNote(n))
+                  if (PlanItem.fromNote(n).status case final w?)
+                    (
+                      uid: n.uid,
+                      title: n.summary,
+                      status: canonicalStatus(w) ?? 'todo',
+                      due: null,
+                      overdue: false,
+                      isTask: false,
+                    ),
+            ]
+            .where((i) => i.status != 'canceled')
+            .toList();
 
     final rows = <ProjectRow>[];
     for (final p in projects) {
       var total = 0, done = 0, overdue = 0;
       DateTime? next;
-      for (final t in tasksOf(p.uid).where(counted)) {
+      for (final i in items) {
+        if (projectOf(i.uid) != p.uid) continue;
         total++;
-        if (_statusOf(t) == 'done') done++;
-        if (t.isClosed) continue;
-        if (isTaskOverdue(t, now)) overdue++;
-        final d = taskDueDay(t);
+        if (i.status == 'done') {
+          done++;
+          continue;
+        }
+        if (i.overdue) overdue++;
+        final d = i.due;
         if (d != null &&
             !d.isBefore(today) &&
             (next == null || d.isBefore(next))) {
@@ -143,20 +185,23 @@ class WorkspaceStats {
     final by = {for (final s in statusOrder) s: 0};
     var total = 0, done = 0;
     final upcoming = <UpcomingItem>[];
-    for (final t in tasks.where(counted)) {
+    for (final i in items) {
       total++;
-      final s = _statusOf(t);
+      final s = _fold(i.status);
       by[s] = by[s]! + 1;
-      if (s == 'done') done++;
-      final d = taskDueDay(t);
-      if (!t.isClosed && d != null && !d.isBefore(today)) {
+      if (s == 'done') {
+        done++;
+        continue;
+      }
+      final d = i.due;
+      if (d != null && !d.isBefore(today)) {
         upcoming.add(
           UpcomingItem(
-            uid: t.uid,
-            title: t.summary,
+            uid: i.uid,
+            title: i.title,
             isEvent: false,
             day: d,
-            project: projectNameOf(t.uid),
+            project: projectNameOf(i.uid),
           ),
         );
       }
@@ -200,8 +245,7 @@ class WorkspaceStats {
     );
   }
 
-  static String _statusOf(Task t) {
-    final s = canonicalStatus(t.boardStatus) ?? 'todo';
-    return s == 'blocked' ? 'doing' : (statusOrder.contains(s) ? s : 'todo');
-  }
+  /// Folds blocked into doing and unknown words into todo.
+  static String _fold(String s) =>
+      s == 'blocked' ? 'doing' : (statusOrder.contains(s) ? s : 'todo');
 }

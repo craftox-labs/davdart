@@ -62,6 +62,7 @@ bool _lit(WidgetTester t, String key) => t
     .selected;
 
 void main() {
+  figures();
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -163,6 +164,74 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('ws-overview'), findsOneWidget);
       expect(s.tabs.length, tabs);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+}
+
+void _figuresMatchWorkspace(WidgetTester t) {
+  // 7 live tasks (the canceled one is left out) plus 3 status notes; 2 done.
+  expect(_text(t, 'ws-tile-tasks-value'), '10');
+  expect(_text(t, 'ws-tile-tasks-caption'), '8 open');
+  expect(_text(t, 'ws-tile-rate-value'), '20%');
+  expect(_text(t, 'ws-tile-projects-value'), '3');
+  expect(_text(t, 'ws-open-a'), '3');
+  expect(_text(t, 'ws-open-b'), '2');
+}
+
+Note _item(String uid, String? parent, String status) => Note(
+  uid: uid,
+  summary: uid,
+  parentUid: parent,
+  description: 'status: $status\n\nx',
+);
+
+void figures() {
+  group('workspace figures', () {
+    Future<AppState> seeded(WidgetTester t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          ..._notes,
+          _item('n1', 'a', 'doing'),
+          _item('n2', 'b', 'review'),
+          _item('n3', null, 'todo'),
+        ],
+        tasks: [
+          mkTask('a1', parent: 'a', days: 2),
+          mkTask('a2', parent: 'a', days: -1),
+          mkTask('a3', parent: 'a', status: 'COMPLETED'),
+          mkTask('b1', parent: 'b', status: 'COMPLETED'),
+          mkTask('b2', parent: 'b', days: 3),
+          mkTask('loose1', days: 4),
+          mkTask('loose2'),
+          mkTask('gone', parent: 'b', status: 'CANCELLED'),
+        ],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      return s;
+    }
+
+    testWidgets('equal the whole workspace whatever the scope or tab', (
+      t,
+    ) async {
+      final s = await seeded(t);
+      _figuresMatchWorkspace(t);
+      s.openProjectTab('b');
+      await t.pumpAndSettle();
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      _figuresMatchWorkspace(t);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('update when items change', (t) async {
+      final s = await seeded(t);
+      await t.runAsync(() => s.setTaskStatus('a1', 'done'));
+      await t.pumpAndSettle();
+      expect(_text(t, 'ws-tile-tasks-caption'), '7 open');
       await t.pump(const Duration(seconds: 1));
     });
   });

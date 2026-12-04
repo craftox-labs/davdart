@@ -7,25 +7,23 @@ import 'tasks_helper.dart';
 WorkspaceStats _compute(
   List<Task> tasks,
   List<Event> events, {
+  List<Note> notes = const [],
   List<String> projects = const ['a', 'b', 'c'],
-}) => WorkspaceStats.compute(
-  projects: [for (final p in projects) (uid: p, name: 'P-$p')],
-  tasksOf: (uid) => [
-    for (final t in tasks)
-      if (t.parentUid == uid) t,
-  ],
-  tasks: tasks,
-  events: events,
-  projectNameOf: (uid) {
-    final parents = <String, String?>{
-      for (final t in tasks) t.uid: t.parentUid,
-      for (final e in events) e.uid: e.parentUid,
-    };
-    final p = parents[uid];
-    return p == null ? null : 'P-$p';
-  },
-  now: DateTime.now(),
-);
+}) {
+  final parents = <String, String?>{
+    for (final t in tasks) t.uid: t.parentUid,
+    for (final e in events) e.uid: e.parentUid,
+    for (final n in notes) n.uid: n.parentUid,
+  };
+  return WorkspaceStats.compute(
+    projects: [for (final p in projects) (uid: p, name: 'P-$p')],
+    tasks: tasks,
+    notes: notes,
+    events: events,
+    projectOf: (uid) => projects.contains(parents[uid]) ? parents[uid] : null,
+    now: DateTime.now(),
+  );
+}
 
 void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
@@ -75,6 +73,35 @@ void main() {
     expect(s.byStatus['done'], 1);
     expect(s.percentOf('done'), 25);
     expect(WorkspaceStats.statusOrder, contains('doing'));
+  });
+
+  test('status notes count as work items alongside tasks', () {
+    Note n(String uid, String? parent, String status) => Note(
+      uid: uid,
+      summary: uid,
+      parentUid: parent,
+      description: 'status: $status\n\nx',
+    );
+    final s = _compute(
+      [mkTask('t', parent: 'a')],
+      [],
+      notes: [
+        n('n1', 'a', 'doing'),
+        n('n2', 'a', 'done'),
+        n('n3', 'b', 'review'),
+        n('n4', null, 'backlog'),
+        n('n5', 'a', 'canceled'),
+        Note(uid: 'plain', summary: 'plain', parentUid: 'a'),
+      ],
+    );
+    expect(s.taskTotal, 5);
+    expect(s.taskDone, 1);
+    expect(s.projects[0].total, 3);
+    expect(s.projects[0].done, 1);
+    expect(s.projects[1].total, 1);
+    expect(s.byStatus['review'], 1);
+    expect(s.byStatus['backlog'], 1);
+    expect(s.byStatus['doing'], 1);
   });
 
   test('no tasks gives zeros, not a division error', () {
