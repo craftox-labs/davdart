@@ -5,6 +5,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'catalog_helper.dart';
 /// [deleteStatus] and is logged.
 Future<(AppState, List<String>, Directory)> _setup({
   int deleteStatus = 204,
+  bool openWork = true,
 }) async {
   final server = FakeCalDav();
   server.external('one.ics', serializeNote(Note(uid: 'one', summary: 'Mine')));
@@ -56,7 +58,9 @@ Future<(AppState, List<String>, Directory)> _setup({
   final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
   await s.load();
   await s.signIn('tm', 'pw');
-  await s.switchSpace(s.spaces.firstWhere((e) => e.name == 'Work').id);
+  if (openWork) {
+    await s.switchSpace(s.spaces.firstWhere((e) => e.name == 'Work').id);
+  }
   return (s, seen, tmp);
 }
 
@@ -84,7 +88,7 @@ void main() {
     addTearDown(() => tmp.deleteSync(recursive: true));
     await _open(t, s);
     expect(
-      find.textContaining('removes the workspace from the server for everyone'),
+      find.textContaining('permanently deletes the workspace'),
       findsOneWidget,
     );
     expect(find.textContaining('1 item'), findsOneWidget);
@@ -125,7 +129,7 @@ void main() {
     await t.tap(find.byKey(const Key('space-server-delete')));
     await t.pumpAndSettle();
     expect(
-      find.textContaining('removes the workspace from the server for everyone'),
+      find.textContaining('permanently deletes the workspace'),
       findsOneWidget,
     );
     expect(seen.any((e) => e.startsWith('DELETE')), isFalse);
@@ -158,6 +162,47 @@ void main() {
     );
     expect(find.textContaining('403'), findsOneWidget);
     expect(s.spaces.map((e) => e.name), ['Planning', 'Work']);
+  });
+
+  testWidgets('a non-active workspace deletes from its row menu', (t) async {
+    final (s, seen, tmp) = await _setup(openWork: false);
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final work = s.spaces.firstWhere((e) => e.name == 'Work');
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.pumpAndSettle();
+    // The active workspace keeps its manage-panel action, but no row menu one.
+    await t.tap(
+      find.byKey(Key('space-${s.catalog!.current}')),
+      buttons: kSecondaryButton,
+    );
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
+      findsNothing,
+    );
+    await t.tapAt(const Offset(1300, 10));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('space-${work.id}')), buttons: kSecondaryButton);
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('menu-space-delete-server-${work.id}')));
+    await t.pumpAndSettle();
+    expect(_goEnabled(t), isFalse);
+    await t.enterText(find.byKey(const Key('server-delete-name')), 'wor');
+    await t.pump();
+    expect(_goEnabled(t), isFalse);
+    await t.enterText(find.byKey(const Key('server-delete-name')), 'Work');
+    await t.pump();
+    expect(_goEnabled(t), isTrue);
+    await t.tap(find.byKey(const Key('server-delete-go')));
+    await t.pumpAndSettle();
+    expect(seen.where((e) => e == 'DELETE /dav/c/'), hasLength(1));
+    expect(s.spaces.map((e) => e.name), ['Planning']);
+    expect(s.currentSpaceId, s.catalog!.current);
   });
 
   testWidgets('skipping the backup shows a warning and writes no files', (

@@ -385,12 +385,19 @@ class SpacesSection extends _Section {
                   ? 'The open workspace stays on the rail.'
                   : null,
             ),
-            if (state.catalog?.gone.contains(sp.id) ?? false)
+            if (!on)
               NoteMenuItem(
                 'Remove from this device…',
                 FLucideIcons.trash2,
-                () => showRemoveGoneSpaceDialog(context, state, sp),
+                () => showRemoveSpaceDialog(context, state, sp),
                 key: Key('menu-space-remove-${sp.id}'),
+              ),
+            if (!on && sp.onServer)
+              NoteMenuItem(
+                'Delete from server…',
+                FLucideIcons.cloudOff,
+                () => showDeleteFromServerDialog(context, state, sp: sp),
+                key: Key('menu-space-delete-server-${sp.id}'),
               ),
           ],
         ],

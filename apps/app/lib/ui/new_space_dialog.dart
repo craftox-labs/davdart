@@ -149,28 +149,30 @@ Future<void> showDeleteSpaceDialog(BuildContext context, AppState state) async {
   );
 }
 
-/// Confirms removing Space [id], whose collection is gone from the server,
-/// from this device. Local only: nothing is sent to the server. Warns when
-/// the Space holds changes that were never synced.
-Future<void> showRemoveGoneSpaceDialog(
+/// Confirms removing Space [sp] from this device. Local only: nothing is
+/// sent to the server, and a Space still on the server keeps its data there.
+/// Warns when the Space holds changes that were never synced.
+Future<void> showRemoveSpaceDialog(
   BuildContext context,
   AppState state,
   SpaceInfo sp,
 ) async {
+  final gone = state.catalog?.gone.contains(sp.id) ?? false;
   final unsynced = await state.unsyncedIn(sp.id);
   if (!context.mounted) return;
   final warn = unsynced == 0
       ? ''
       : ' Warning: $unsynced note${unsynced == 1 ? ' has' : 's have'} '
             'changes that are not synced and will be lost.';
+  final body = gone
+      ? 'This workspace is not on the server any more. This removes only this '
+            'device\'s copy; nothing on the server is touched.'
+      : 'This removes only this device\'s copy: its notes and saved views are '
+            'deleted here. The workspace and its data stay on the server.';
   return showAppDialog(
     context,
     title: 'Remove ${sp.name} from this device?',
-    content: Text(
-      'This workspace is not on the server any more. This removes only this '
-      'device\'s copy; nothing on the server is touched.$warn',
-      key: const Key('space-remove-text'),
-    ),
+    content: Text('$body$warn', key: const Key('space-remove-text')),
     actions: [
       const CancelButton(),
       ActionButton(
@@ -185,16 +187,21 @@ Future<void> showRemoveGoneSpaceDialog(
   );
 }
 
-/// Deletes the open account Space's collection from the server for everyone.
-/// Needs the exact server name typed, shows the item count and offers a
-/// backup (an ICS snapshot: saved on a device, a download on the web).
+/// Deletes account Space [sp]'s collections from the server for everyone
+/// (the open Space when [sp] is null). Needs the exact server name typed,
+/// shows the item count and offers a backup (an ICS snapshot: saved on a
+/// device, a download on the web).
 Future<void> showDeleteFromServerDialog(
   BuildContext context,
-  AppState state,
-) async {
+  AppState state, {
+  SpaceInfo? sp,
+}) async {
+  final c = state.catalog;
+  final id = sp?.id ?? c?.current;
+  if (c == null || id == null) return;
   final ({String name, int items}) info;
   try {
-    info = await state.serverCollectionOfCurrent();
+    info = await c.serverCollection(id);
   } catch (e) {
     if (!context.mounted) return;
     return showAppDialog(
@@ -221,13 +228,15 @@ Future<void> showDeleteFromServerDialog(
             busy = true;
             error = null;
           });
-          final err = await state.deleteCurrentFromServer(
+          final err = await c.deleteOnServer(
+            id,
             confirmName: typed.text,
             keepBackup: backup,
           );
           if (!ctx.mounted) return;
           if (err == null) {
             Navigator.of(ctx).pop();
+            await state.removeSpace(id);
           } else {
             setLocal(() {
               busy = false;
@@ -242,8 +251,9 @@ Future<void> showDeleteFromServerDialog(
           spacing: tokensOf(ctx).space.cardGap,
           children: [
             Text(
-              'This removes the workspace from the server for everyone who uses '
-              'it, with ${info.items} item${info.items == 1 ? '' : 's'}. '
+              'This permanently deletes the workspace\'s collections and '
+              'their items from the server for everyone who uses it, '
+              'with ${info.items} item${info.items == 1 ? '' : 's'}. '
               'It cannot be undone.',
               key: const Key('server-delete-text'),
             ),

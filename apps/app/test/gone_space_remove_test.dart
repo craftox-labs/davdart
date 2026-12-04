@@ -168,10 +168,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-spaces')));
     await t.pumpAndSettle();
-    // Only a gone Space offers the action.
+    // Every non-active Space offers the action, gone or not.
     await t.tap(find.byKey(Key('space-${fine.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
-    expect(find.byKey(Key('menu-space-remove-${fine.id}')), findsNothing);
+    expect(find.byKey(Key('menu-space-remove-${fine.id}')), findsOneWidget);
     await t.tapAt(const Offset(1400, 10));
     await t.pumpAndSettle();
     await t.tap(
