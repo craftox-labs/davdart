@@ -795,8 +795,10 @@ void main() {
       await s.refreshSpaces();
       expect(s.spaces.map((e) => e.name), contains('Work'));
       // Fresh and Cal were created by MKCALENDAR but the fake server's
-      // listing does not hold them: they show as gone, and stay.
-      expect(c.gone.length, 3); // Me, Fresh and Cal
+      // listing does not hold them: they show as gone, and stay. Me was
+      // recreated on the server, so it is an ordinary live Space again.
+      expect(c.gone.length, 2);
+      expect(c.gone, isNot(contains(c.meId)));
       expect(
         spaceSyncLabel(s, s.spaces.firstWhere((e) => e.name == 'Fresh')),
         'Not on the server any more',
