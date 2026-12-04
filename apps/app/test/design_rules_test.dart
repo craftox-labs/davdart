@@ -291,6 +291,20 @@ final _rules = <_Rule>[
     bad: "NoteMenuItem('Set status', FLucideIcons.circleDot, () {}),",
   ),
   _Rule(
+    'page layouts place their cards on Grid12, not on flex',
+    // A page-level layout file lists its columns as Grid12 cells (span of 12);
+    // an Expanded or Flexible with a flex is a hand-made column split. Add a
+    // page file to the `only` list when it moves onto the grid.
+    RegExp(r'\b(?:Expanded|Flexible)\(\s*flex:'),
+    only: RegExp(r'lib/ui/(?:workspace_overview)\.dart$'),
+    allow: {
+      // The Portfolio table's column weights (head and rows), not page
+      // columns; a table component would own them.
+      'lib/ui/workspace_overview.dart': 7,
+    },
+    bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
+  ),
+  _Rule(
     'the tight line gap is not a vertical gap',
     // inlineGapTight is for items side by side in a tight line; a gap above,
     // below or between stacked rows is the vertical role (rowGap).

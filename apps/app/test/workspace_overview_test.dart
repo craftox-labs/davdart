@@ -122,7 +122,7 @@ void main() {
       final next = t.getRect(_k('ws-upcoming'));
       expect(tiles.left, folio.left);
       expect(tiles.bottom, lessThan(folio.top));
-      expect(folio.width / status.width, closeTo(1.5, 0.1));
+      expect(folio.width / status.width, closeTo(7 / 5, 0.1));
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));

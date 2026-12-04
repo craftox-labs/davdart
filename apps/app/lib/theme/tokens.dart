@@ -1020,6 +1020,10 @@ class Tokens {
   /// Width at which the sidebar stays on screen instead of a drawer.
   static const double wideBreakpoint = 880;
 
+  /// Content width at which a [Grid12] lays its cells side by side instead of
+  /// stacking them.
+  static const double gridBreakpoint = 880;
+
   /// Width at which the detail opens beside the list instead of replacing it.
   static const double splitBreakpoint = 1280;
 

@@ -7,6 +7,7 @@ import '../state/workspace_session.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'card_box.dart';
+import 'grid.dart';
 import 'count_badge.dart';
 import 'chips.dart';
 import 'empty_state.dart';
@@ -93,37 +94,25 @@ class WorkspaceOverviewPage extends StatelessWidget {
     return PageScroll(
       key: const Key('ws-overview'),
       fab: true,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final twoUp = c.maxWidth >= Tokens.wideBreakpoint;
-          final portfolio = _Portfolio(state: state, stats: s);
-          Widget stack(List<Widget> children) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.cardGap,
-            children: children,
-          );
-          // Wide: Portfolio, with the header and tiles above it, takes two
-          // thirds; the right third runs the full height beside them.
-          if (twoUp) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: t.space.cardGap,
+      // Wide: tiles and Portfolio in the left 7 columns, the right 5 run the
+      // full height beside them; narrow, everything stacks in that order.
+      child: Grid12(
+        cells: [
+          GridCell(
+            span: 7,
+            child: CardStack(
               children: [
-                Expanded(flex: 3, child: stack([tiles, portfolio])),
-                Expanded(
-                  flex: 2,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: t.sizes.sideColumnMin,
-                    ),
-                    child: stack([byStatus, upcoming]),
-                  ),
-                ),
+                tiles,
+                _Portfolio(state: state, stats: s),
               ],
-            );
-          }
-          return stack([tiles, portfolio, byStatus, upcoming]);
-        },
+            ),
+          ),
+          GridCell(
+            span: 5,
+            minWidth: t.sizes.sideColumnMin,
+            child: CardStack(children: [byStatus, upcoming]),
+          ),
+        ],
       ),
     );
   }

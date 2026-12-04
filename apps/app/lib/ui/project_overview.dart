@@ -9,6 +9,7 @@ import '../state/task_rules.dart';
 import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'events_panel.dart';
+import 'grid.dart';
 import 'home_board.dart';
 import 'inbox_panel.dart';
 import 'markdown_lite.dart';
@@ -637,14 +638,18 @@ class StatTiles extends StatelessWidget {
       );
     }
     if (spread) {
-      return IntrinsicHeight(
+      // Equal tiles on the grid: 12 / n columns each (n divides 12).
+      final span = 12 ~/ stats.length;
+      return KeyedSubtree(
         key: tilesKey,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.cardGap,
-          children: [
+        child: Grid12(
+          collapse: false,
+          cells: [
             for (final s in stats)
-              Expanded(child: _Tile(keyPrefix, s, fill: true, large: true)),
+              GridCell(
+                span: span,
+                child: _Tile(keyPrefix, s, fill: true, large: true),
+              ),
           ],
         ),
       );
