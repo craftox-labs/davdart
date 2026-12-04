@@ -13,9 +13,7 @@ import 'home_board.dart';
 import 'inbox_panel.dart';
 import 'markdown_lite.dart';
 import 'placeholder_card.dart';
-import 'section_registry.dart' show projectViews;
 import 'sections.dart' show NotesSection;
-import 'segmented.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
@@ -28,6 +26,7 @@ import 'section_label.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
 import 'theme.dart';
+import 'view_switcher.dart';
 
 /// A project's page in the main area: a switcher across its views (Overview,
 /// Board, Notes, Calendar) and, on Overview, a summary built from what
@@ -169,23 +168,15 @@ class ProjectTabSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uid = projectUid;
-    return Segmented<ProjectTab>(
-      key: const Key('proj-tabs'),
+    return PageViewSwitcher<ProjectTab>(
       value: uid == null ? ProjectTab.overview : state.projectTab(uid),
-      fullWidth: narrowLayout(context),
-      iconsOnly: iconsOnly,
       onChanged: (v) {
         if (uid != null) state.setProjectTab(uid, v);
       },
-      segments: [
-        for (final v in projectViews)
-          Segment<ProjectTab>(
-            ProjectOverviewPage.tabOf(v.id),
-            v.label,
-            'proj-tab-${v.id}',
-            icon: v.icon,
-          ),
-      ],
+      viewOf: ProjectOverviewPage.tabOf,
+      keyPrefix: 'proj',
+      fullWidth: narrowLayout(context),
+      iconsOnly: iconsOnly,
     );
   }
 }

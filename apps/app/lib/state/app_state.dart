@@ -63,8 +63,9 @@ enum NotesView { list, tree }
 /// The tabs of a project's page, in switcher order.
 enum ProjectTab { overview, board, calendar, notes }
 
-/// The views of Home, in switcher order (the same shape as [ProjectTab]).
-enum HomeView { overview, calendar }
+/// The views of Home, in switcher order (the same four views as [ProjectTab],
+/// with Calendar under the switcher's Events label).
+enum HomeView { overview, board, calendar, notes }
 
 /// How much time the calendar shows at once.
 enum CalendarScale { day, week, month, year }
@@ -2226,10 +2227,15 @@ class AppState extends ChangeNotifier {
 
   /// The view Home opens on, remembered per Space (Overview by default), the
   /// way a project's page remembers its tab.
-  HomeView get homeView =>
-      prefs?.read('davdart.home.view.v1.$_spaceKey') == 'calendar'
-      ? HomeView.calendar
-      : HomeView.overview;
+  HomeView get homeView {
+    final saved = prefs?.read('davdart.home.view.v1.$_spaceKey');
+    return switch (saved) {
+      'board' => HomeView.board,
+      'calendar' => HomeView.calendar,
+      'notes' => HomeView.notes,
+      _ => HomeView.overview,
+    };
+  }
 
   void setHomeView(HomeView view) {
     if (homeView == view) return;
@@ -2956,7 +2962,8 @@ class AppState extends ChangeNotifier {
       if (!again) {
         // A retry that succeeds does not erase a failure the first loop
         // already reported: keep it for the backoff and the visible message.
-        if (!ok && failureMessage != null &&
+        if (!ok &&
+            failureMessage != null &&
             session.syncMessage != failureMessage) {
           session.syncMessage = failureMessage;
           session.notifyListeners();

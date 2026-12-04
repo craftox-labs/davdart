@@ -17,11 +17,20 @@ import 'inbox_panel.dart';
 import 'page_layout.dart';
 import 'empty_state.dart';
 import 'section_card.dart';
-import 'segmented.dart';
 import 'theme.dart';
+import 'view_switcher.dart';
 
-/// Home's Overview | Calendar switcher: a pill in the page header row on the
-/// wide layout (beside the page actions) and under the title on the phone.
+/// Home's view id to its enum: Events is the Calendar view, as on a project
+/// page. The labels and icons come from the shared [PageViewSwitcher].
+HomeView homeViewOf(String viewId) => switch (viewId) {
+  'board' => HomeView.board,
+  'events' => HomeView.calendar,
+  'notes' => HomeView.notes,
+  _ => HomeView.overview,
+};
+
+/// Home's four-view switcher: a pill in the page header row on the wide
+/// layout (beside the page actions) and under the title on the phone.
 class HomeViewSwitcher extends StatelessWidget {
   const HomeViewSwitcher({
     super.key,
@@ -34,26 +43,13 @@ class HomeViewSwitcher extends StatelessWidget {
   final bool iconsOnly;
 
   @override
-  Widget build(BuildContext context) => Segmented<HomeView>(
-    key: const Key('home-tabs'),
+  Widget build(BuildContext context) => PageViewSwitcher<HomeView>(
     value: state.homeView,
+    onChanged: state.setHomeView,
+    viewOf: homeViewOf,
+    keyPrefix: 'home',
     fullWidth: fullWidth,
     iconsOnly: iconsOnly,
-    onChanged: state.setHomeView,
-    segments: const [
-      Segment(
-        HomeView.overview,
-        'Overview',
-        'home-tab-overview',
-        icon: FLucideIcons.layoutDashboard,
-      ),
-      Segment(
-        HomeView.calendar,
-        'Calendar',
-        'home-tab-calendar',
-        icon: FLucideIcons.calendar,
-      ),
-    ],
   );
 }
 
