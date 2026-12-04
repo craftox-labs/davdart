@@ -157,10 +157,10 @@ void main() {
     await t.tap(find.byKey(const Key('server-delete-go')));
     await t.pumpAndSettle();
     expect(seen.where((e) => e == 'DELETE /dav/c/'), hasLength(1));
-    expect(
-      find.textContaining('Could not delete on the server'),
-      findsOneWidget,
-    );
+    // The safety wrapper reports exactly what was left and why; it is not
+    // swallowed into the generic catch-all error.
+    expect(find.textContaining('nothing was deleted'), findsOneWidget);
+    expect(find.textContaining('DELETE collection failed'), findsOneWidget);
     expect(find.textContaining('403'), findsOneWidget);
     expect(s.spaces.map((e) => e.name), ['Planning', 'Work']);
   });
