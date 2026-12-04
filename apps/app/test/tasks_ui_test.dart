@@ -845,9 +845,9 @@ void main() {
       await t.pump();
       await g.moveTo(from + const Offset(0, 12));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')));
+      await g.moveTo(t.getCenter(_k('rail-account')));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')) + const Offset(1, 1));
+      await g.moveTo(t.getCenter(_k('rail-account')) + const Offset(1, 1));
       await t.pumpAndSettle();
       final target = t.getCenter(_k('space-drop-${other.id}'));
       await g.moveTo(target);

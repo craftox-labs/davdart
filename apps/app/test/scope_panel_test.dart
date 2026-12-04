@@ -501,7 +501,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('menu'));
     await t.pumpAndSettle();
-    await t.tap(_k('rail-spaces'));
+    await t.tap(_k('rail-account'));
     await t.pumpAndSettle();
     // Readable, writable and switchable: only a catalog-less source is a
     // fixed one.
@@ -524,7 +524,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('menu'));
     await t.pumpAndSettle();
-    await t.tap(_k('rail-spaces'));
+    await t.tap(_k('rail-account'));
     await t.pumpAndSettle();
     // The open Space is marked; the other one switches on a tap.
     expect(_k('space-$inbox'), findsOneWidget);

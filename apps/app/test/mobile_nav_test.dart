@@ -399,7 +399,6 @@ void main() {
             'rail-tasks',
             'rail-events',
             'rail-search',
-            'rail-spaces',
             'rail-settings',
           ])
             t.getRect(_k(k)).top,
@@ -412,12 +411,10 @@ void main() {
         expect(ys[6] - ys[5], step); // within the tools
         // The strip is 44dp targets.
         expect(t.getRect(_k('rail-notes')).height, 44);
-        // Spaces is a section of its own, like the others (one fixed source
-        // here: nothing to switch to, so no row and no manage actions).
-        await t.tap(_k('rail-spaces'));
-        await t.pumpAndSettle();
-        expect(find.text('One fixed notes source'), findsOneWidget);
-        expect(find.text('MANAGE'), findsNothing);
+        // Workspaces are managed in Account, which needs a catalog: with one
+        // fixed source there is neither entry nor panel.
+        expect(_k('rail-account'), findsNothing);
+        expect(_k('rail-spaces'), findsNothing);
         await t.ensureVisible(_k('rail-settings'));
         await t.pumpAndSettle();
         await t.tap(_k('rail-settings'));

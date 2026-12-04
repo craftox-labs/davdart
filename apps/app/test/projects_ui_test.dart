@@ -181,7 +181,7 @@ void main() {
         find.descendant(of: _k('rail-projects'), matching: find.text('S')),
         findsOneWidget,
       );
-      expect(_k('rail-spaces'), findsOneWidget);
+      expect(_k('rail-account'), findsOneWidget);
       await _end(t);
     });
 

@@ -282,7 +282,7 @@ void main() {
             await t.pumpAndSettle();
             expect(t.takeException(), isNull, reason: id);
           }
-          await t.tap(find.byKey(const Key('rail-spaces')));
+          await t.tap(find.byKey(const Key('rail-account')));
           await t.pumpAndSettle();
           expect(find.text('New Workspace…'), findsOneWidget);
           expect(find.text('Delete this workspace…'), findsNothing);
@@ -313,7 +313,7 @@ void main() {
       await s.load();
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       await t.tap(find.text('Delete this workspace…'));
       await t.pumpAndSettle();
@@ -365,7 +365,7 @@ void main() {
       await s.switchSpace(own.id);
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
 
       expect(s.currentSpaceName, 'tm');

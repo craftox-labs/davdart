@@ -31,7 +31,7 @@ void main() {
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
     expect(find.byKey(Key('rail-ws-${other.id}')), findsNothing);
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     final row = find.byKey(Key('space-${other.id}'));
     expect(row, findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
     final me = s.catalog!.userSpaceId!;
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('space-$me')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
@@ -101,7 +101,7 @@ void main() {
     await s.switchSpace(s.catalog!.spaces.last.id); // not the user space
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     await t.tap(
       find.byKey(Key('space-${s.catalog!.current}')),

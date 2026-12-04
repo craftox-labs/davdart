@@ -226,7 +226,7 @@ void main() {
       // Spaces is a section like the rest now: no popup of its own.
       expect(
         find.descendant(
-          of: find.byKey(const Key('rail-spaces')),
+          of: find.byKey(const Key('rail-account')),
           matching: find.byType(FPopoverMenu),
         ),
         findsNothing,

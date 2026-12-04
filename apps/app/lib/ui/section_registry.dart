@@ -115,13 +115,6 @@ const List<SectionDef> sectionDefs = [
     section: Section.search,
   ),
   SectionDef(
-    id: 'spaces',
-    label: workspacesLabel,
-    icon: spacesIcon,
-    group: SectionGroup.global,
-    section: Section.spaces,
-  ),
-  SectionDef(
     id: 'account',
     label: 'Account',
     icon: FLucideIcons.circleUser,
@@ -237,7 +230,7 @@ List<SectionDef> phoneRailEntries(AppState? state) {
   ];
 }
 
-/// The rail below the gap: Search, Views, Spaces, Account and Settings.
+/// The rail below the gap: Search, Account and Settings.
 List<SectionDef> railBottomEntries(AppState? state) => [
   for (final d in sectionDefs)
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,

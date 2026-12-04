@@ -38,9 +38,6 @@ enum ViewMode { board, list }
 /// Spaces leads the rail and Projects is the scope picker: neither is a
 /// landing page, so neither opens on start.
 enum Section {
-  /// The Spaces list: switch, add and manage. On the rail in place of a popup.
-  spaces,
-
   /// Captured items and items addressed to you; closed by hand.
   inbox,
   notes,
@@ -685,10 +682,9 @@ class AppState extends ChangeNotifier {
     return ix.projects().isNotEmpty || ix.containers().isNotEmpty;
   }
 
-  /// The section to open on: the rail's pickers (Spaces, Projects) lead the
-  /// rail but are not landing pages, so a saved one falls back to a list.
-  Section _landing(Section s) =>
-      s == Section.spaces || s == Section.projects || s == Section.overview
+  /// The section to open on: the rail's pickers (Projects) lead the rail but
+  /// are not landing pages, so a saved one falls back to a list.
+  Section _landing(Section s) => s == Section.projects || s == Section.overview
       ? _supportedSection(Section.notes)
       : s;
 

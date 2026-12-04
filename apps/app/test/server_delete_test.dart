@@ -71,7 +71,7 @@ Future<void> _open(WidgetTester t, AppState s) async {
   addTearDown(t.view.reset);
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
-  await t.tap(find.byKey(const Key('rail-spaces')));
+  await t.tap(find.byKey(const Key('rail-account')));
   await t.pumpAndSettle();
   await t.tap(find.byKey(const Key('space-server-delete')));
   await t.pumpAndSettle();
@@ -125,7 +125,7 @@ void main() {
     // From the drawer's Spaces panel, next to the strip.
     await t.tap(find.byKey(const Key('menu')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('space-server-delete')));
     await t.pumpAndSettle();
@@ -174,7 +174,7 @@ void main() {
     final work = s.spaces.firstWhere((e) => e.name == 'Work');
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     // The active workspace keeps its manage-panel action, but no row menu one.
     await t.tap(

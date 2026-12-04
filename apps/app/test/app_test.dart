@@ -1105,7 +1105,7 @@ void main() {
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
       expect(find.text('Planning'), findsWidgets);
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       await t.tap(find.text('New Workspace…'));
       await t.pumpAndSettle();
@@ -1130,7 +1130,7 @@ void main() {
       state.setSection(Section.notes);
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       expect(find.text('Delete this workspace…'), findsOneWidget);
       await t.tap(find.text('New Workspace…'));
@@ -1474,9 +1474,9 @@ void main() {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.tasks);
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
-      expect(state.section, Section.spaces);
+      expect(state.section, Section.account);
       expect(find.text('On this device only'), findsNWidgets(2));
       expect(find.text('New Workspace…'), findsOneWidget);
       expect(find.text('Rename this workspace…'), findsOneWidget);
@@ -1498,7 +1498,7 @@ void main() {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       final inboxId = state.spaces.firstWhere((s) => s.name == 'Inbox').id;
       await t.tap(find.byKey(Key('space-$inboxId')));
@@ -1506,7 +1506,7 @@ void main() {
       expect(state.currentSpaceName, 'Inbox');
       expect(state.section, Section.notes);
       expect(find.text('New Workspace…'), findsNothing); // popup closed
-      await t.tap(find.byKey(const Key('rail-spaces')));
+      await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       final inbox = t.getTopLeft(find.byKey(Key('space-$inboxId')));
       final planning = t.getTopLeft(find.byKey(const Key('space-planning')));
@@ -1548,7 +1548,6 @@ void main() {
           'rail-tasks',
           'rail-events',
           'rail-search',
-          'rail-spaces',
           'rail-settings',
         ];
         final ys = [for (final k in keys) t.getTopLeft(find.byKey(Key(k))).dy];
@@ -1560,7 +1559,7 @@ void main() {
         // The logo does nothing when tapped.
         await t.tap(find.byKey(const Key('logo-slot')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('rail-spaces')), findsOneWidget);
+        expect(find.byKey(const Key('rail-settings')), findsOneWidget);
         expect(find.text('New Workspace…'), findsNothing);
       },
     );

@@ -168,7 +168,7 @@ void main() {
     await t.runAsync(s.load);
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     // Every non-active Space offers the action, gone or not.
     await t.tap(find.byKey(Key('space-${fine.id}')), buttons: kSecondaryButton);
@@ -212,7 +212,7 @@ void dirtyWarning() {
     await t.runAsync(s.load);
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     await t.tap(
       find.byKey(Key('space-${other.id}')),

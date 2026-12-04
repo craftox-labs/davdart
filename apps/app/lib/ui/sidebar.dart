@@ -83,7 +83,6 @@ Section visibleSection(AppState state) {
 /// the narrow sheet.
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
-      Section.spaces => SpacesSection(state: state, onPick: onPick),
       Section.inbox => InboxPanel(state: state, onPick: onPick),
       Section.notes => NotesSection(state: state, onPick: onPick),
       Section.tasks => TasksPanel(state: state, onPick: onPick),

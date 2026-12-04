@@ -21,7 +21,7 @@ void main() {
     await t.runAsync(s.load);
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
     // The open workspace is never removed from under the user.
     await t.tap(find.byKey(Key('space-$active')), buttons: kSecondaryButton);

@@ -96,6 +96,12 @@ void main() {
   });
 
   group('registry', () {
+    test('there is no Views or Workspaces go-to action', () {
+      final ids = buildActions(_twoSpaces()).map((a) => a.id).toSet();
+      expect(ids.contains('go.views'), isFalse);
+      expect(ids.contains('go.spaces'), isFalse);
+    });
+
     test('ids are unique and cover the required actions', () {
       final ids = buildActions(_twoSpaces()).map((a) => a.id).toList();
       expect(ids.toSet().length, ids.length);
@@ -410,9 +416,8 @@ void main() {
       final s = await pumpTasksApp(t);
       await _open(t);
       await _type(t, 'go to');
-      // Go to Home, Spaces, Notes, Tasks, ... in registry order: three downs
-      // from Home and one up leave Notes.
-      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      // Go to Home, Notes, Tasks, ... in registry order: two downs from Home
+      // and one up leave Notes.
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);

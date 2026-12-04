@@ -415,9 +415,9 @@ void main() {
       await t.pump();
       await g.moveTo(t.getCenter(_tree('Gamma')) + const Offset(0, 12));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')));
+      await g.moveTo(t.getCenter(_k('rail-account')));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')) + const Offset(1, 1));
+      await g.moveTo(t.getCenter(_k('rail-account')) + const Offset(1, 1));
       await t.pumpAndSettle();
       expect(_k('space-drop-${other.id}'), findsOneWidget);
       await g.moveTo(t.getCenter(_k('space-drop-${other.id}')));
@@ -444,9 +444,9 @@ void main() {
       await t.pump();
       await g.moveTo(from + const Offset(0, 12));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')));
+      await g.moveTo(t.getCenter(_k('rail-account')));
       await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-spaces')) + const Offset(1, 1));
+      await g.moveTo(t.getCenter(_k('rail-account')) + const Offset(1, 1));
       await t.pumpAndSettle();
       final target = t.getCenter(_k('space-drop-${other.id}'));
       await g.moveTo(target);
@@ -474,7 +474,7 @@ void main() {
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await _pump(t, state: s);
       final before = c.current;
-      await t.tap(_k('rail-spaces'));
+      await t.tap(_k('rail-account'));
       await t.pumpAndSettle();
       await t.tap(_k('space-${other.id}'), buttons: kSecondaryButton);
       await t.pumpAndSettle();

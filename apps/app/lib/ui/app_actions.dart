@@ -242,7 +242,6 @@ List<AppAction> buildActions(AppState state) {
         WidgetsBinding.instance.addPostFrameCallback((_) => f());
       },
     ),
-    go('go.spaces', 'Go to Workspaces', Section.spaces, const ['switch'], 'w'),
     go('go.notes', 'Go to Notes', Section.notes, const ['files', 'tree'], 'n'),
     go('go.tasks', 'Go to Tasks', Section.tasks, const ['todo', 'list'], 't'),
     go('go.events', 'Go to Events', Section.events, const [
@@ -441,7 +440,7 @@ List<AppAction> buildActions(AppState state) {
       id: 'go.account',
       title: 'Open Account',
       group: 'Settings',
-      keywords: const ['sign', 'login', 'user', 'server'],
+      keywords: const ['sign', 'login', 'user', 'server', 'workspaces'],
       enabled: (s) => s.canSignIn,
       run: (c) => c.state.setSection(Section.account),
     ),
@@ -463,7 +462,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'spaces.refresh',
-      title: 'Refresh Workspaces',
+      title: 'Scan for workspaces',
       group: 'Sync',
       keywords: const ['reload', 'collections', 'account', 'server'],
       enabled: (s) => s.accountUser != null,

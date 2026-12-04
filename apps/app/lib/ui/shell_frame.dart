@@ -492,7 +492,7 @@ class SectionButton extends StatelessWidget {
 
 /// A slim vertical rail, built from the [sectionDefs] registry: the logo,
 /// the user-space section (Home, Inbox, Notes, Tasks, Events), one avatar per other
-/// Space, a gap, then the global tools (Search, Views, Spaces, Account,
+/// Space, a gap, then the global tools (Search, Account,
 /// Settings). Entries whose section the Space cannot hold are left out.
 ///
 /// [strip] is the phone's version, inside the side menu: no logo, the
@@ -675,14 +675,15 @@ class IconRail extends StatelessWidget {
           onPress: () => open(d),
         ),
       );
-      if (s != Section.spaces) return b;
-      // A note dragged over it shows the Spaces panel, where the rows take
+      if (s != Section.account) return b;
+      // A note dragged over it shows the Account panel, where the rows take
       // the drop (the panel replaced the popup).
       return DragTarget<NoteDrag>(
         onWillAcceptWithDetails: (d) =>
             state.editable && state.spaces.length > 1,
         onMove: (_) {
-          if (state.section != Section.spaces) state.setSection(Section.spaces);
+          if (state.section != Section.account)
+            state.setSection(Section.account);
           if (!strip) state.setSidebarCollapsed(false);
         },
         builder: (_, _, _) => b,

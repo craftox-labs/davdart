@@ -29,7 +29,6 @@ import 'theme.dart';
 import 'overflow_tip.dart';
 import 'motion.dart';
 import 'panel_tags_drawer.dart';
-import 'section_registry.dart' show workspacesLabel;
 import 'space_actions.dart';
 
 // The panels the side panel shows, one per rail section. Each takes
@@ -271,12 +270,12 @@ abstract class _Section extends StatelessWidget {
   final VoidCallback onPick;
 }
 
-/// The Spaces: every Space with its sync state, the open one marked; a tap
-/// switches to it. A note dragged over a row drops into that Space. Below,
-/// the manage actions (new, rename, delete). Long press or right click a row
-/// for its own actions.
-class SpacesSection extends _Section {
-  const SpacesSection({super.key, required super.state, required super.onPick});
+/// The Workspaces group of the Account panel: every Space with its sync
+/// state, the open one marked; a tap switches to it. A note dragged over a
+/// row drops into that Space. Below, the manage actions (new, scan, rename,
+/// delete). Long press or right click a row for its own actions.
+class _WorkspacesGroup extends _Section {
+  const _WorkspacesGroup({required super.state, required super.onPick});
 
   @override
   Widget build(BuildContext context) {
@@ -432,8 +431,8 @@ class SpacesSection extends _Section {
       );
     }
 
-    return _Panel(
-      heading: _title(workspacesLabel),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Only a source with no catalog is a single fixed Space; a real one
         // that happens to be alone says nothing extra.
@@ -455,8 +454,9 @@ class SpacesSection extends _Section {
           if (state.accountUser != null)
             _item(
               FLucideIcons.refreshCw,
-              'Refresh Workspaces',
+              'Scan',
               state.refreshSpaces,
+              key: const Key('workspaces-scan'),
             ),
           if (state.currentSpaceId != null) ...[
             _item(FLucideIcons.pencil, 'Rename this workspace…', () {
@@ -1181,7 +1181,9 @@ Widget _syncMessage(AppState state) => Column(
   ],
 );
 
-/// Account: who is signed in, sign in or out, sync status and Sync now.
+/// Account: what lives on the server. Who is signed in, sign in or out, the
+/// server connection, the Workspaces (switch, show or hide, new, scan, rename,
+/// remove, delete from the server), sync status and Sync now.
 class AccountSection extends _Section {
   const AccountSection({
     super.key,
@@ -1205,6 +1207,20 @@ class AccountSection extends _Section {
         ),
         _item(FLucideIcons.logOut, 'Sign out', state.signOut),
       ],
+      if (state.canConnect) ...[
+        _label(context, 'SERVER'),
+        if (!state.connected && state.currentOnServer)
+          _item(FLucideIcons.cloudSync, 'Retry connecting', state.load)
+        else if (!state.connected)
+          _item(FLucideIcons.cloud, 'Connect a workspace by path', () {
+            onPick();
+            showConnectDialog(context, state);
+          })
+        else if (!state.currentOnServer)
+          _item(FLucideIcons.cloudOff, 'Disconnect', state.disconnect),
+      ],
+      _label(context, 'WORKSPACES'),
+      _WorkspacesGroup(state: state, onPick: onPick),
       if (state.connected) ...[
         _label(context, 'SYNC'),
         _item(
@@ -1219,7 +1235,7 @@ class AccountSection extends _Section {
   );
 }
 
-/// Settings: the server connection items, appearance (placeholder) and About.
+/// Settings: this device and app: appearance, layout, notes, keyboard, About.
 class SettingsSection extends _Section {
   const SettingsSection({
     super.key,
@@ -1231,21 +1247,6 @@ class SettingsSection extends _Section {
   Widget build(BuildContext context) => _Panel(
     heading: _title('Settings'),
     children: [
-      if (state.canConnect) ...[
-        _label(context, 'SERVER'),
-        if (!state.connected && state.currentOnServer)
-          _item(FLucideIcons.cloudSync, 'Retry connecting', state.load)
-        else if (!state.connected)
-          _item(FLucideIcons.cloud, 'Connect a workspace by path', () {
-            onPick();
-            showConnectDialog(context, state);
-          })
-        else if (!state.currentOnServer)
-          _item(FLucideIcons.cloudOff, 'Disconnect', state.disconnect),
-        if (state.connected && state.serverLabel != null)
-          _Muted(state.serverLabel!),
-        _syncMessage(state),
-      ],
       _label(context, 'APPEARANCE'),
       const _Muted('Theme follows the system.'),
       _choiceRow<LayoutSide>(

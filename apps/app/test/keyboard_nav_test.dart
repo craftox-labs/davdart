@@ -1118,7 +1118,7 @@ void main() {
         size: const Size(390, 800),
         tasks: [mkTask('a')],
       );
-      s.setSection(Section.spaces);
+      s.setSection(Section.account);
       await t.pumpAndSettle();
       // The cursor moves in the Spaces panel's own list, not a stale one.
       expect(navListId(s, NavArea.panel), 'spaces');
