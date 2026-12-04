@@ -437,7 +437,7 @@ class SpacesSection extends _Section {
   }
 }
 
-final _foldPrev = Expando<Map<bool, Set<String>>>('notes-folds');
+final _foldPrev = Expando<Map<String, Set<String>>>('notes-folds');
 
 /// The rows of a folder's subtree: [eager] when it is open (built with the
 /// panel), else [lazy] built only if a fold animation needs it.
@@ -457,18 +457,25 @@ class _FoldColumn extends StatelessWidget {
 /// default), with folders named as group labels, or as the folder tree. A
 /// List | Tree toggle appears when the scope has sub-folders; the choice is
 /// saved ([NotesView]). Folder rows drag and take drops in the tree only.
-/// The tags drawer stays at the end.
+/// The tags drawer stays at the end. [workspace] reuses the same list/tree
+/// for Home's whole-Space view.
 class NotesSection extends _Section {
   const NotesSection({
     super.key,
     required super.state,
     required super.onPick,
     this.scoped = false,
+    this.workspace = false,
   });
 
   /// A project tab's Notes shows the open scope; the Personal section (the
   /// default) shows the individual's own notes.
   final bool scoped;
+
+  /// Home's workspace Notes shows every note in the Space, projects
+  /// included, whatever folder happens to be open: scopeUid is null for the
+  /// rows even when another page kept a scope.
+  final bool workspace;
 
   @override
   Widget build(BuildContext context) {
@@ -476,10 +483,25 @@ class NotesSection extends _Section {
     final body = <Widget>[];
     final rows = <NavEntry>[];
     final projects = state.projectIndex;
-    final folders = scoped ? state.subFolders : state.personalSubFolders;
+    final mode = workspace
+        ? 'workspace'
+        : scoped
+        ? 'scoped'
+        : 'personal';
+    final folders = workspace
+        ? state.subFoldersIn(null)
+        : scoped
+        ? state.subFolders
+        : state.personalSubFolders;
     // No sub-folders to show: the list, whatever is saved.
     final view = folders.isEmpty ? NotesView.list : state.notesView;
-    final scopeOn = scoped ? state.scopeUid : null;
+    final scopeOn = scoped && !workspace ? state.scopeUid : null;
+
+    Note? groupOf(String uid) => workspace
+        ? state.notesGroupOfIn(uid, null)
+        : scoped
+        ? state.notesGroupOf(uid)
+        : state.personalGroupOf(uid);
 
     /// One row's furniture: the context menu, the drag, the selected tone.
     Widget entry(
@@ -521,13 +543,13 @@ class NotesSection extends _Section {
     if (view == NotesView.tree) {
       // Folders that opened or shut since the last build: a bulk change (all
       // of them) folds without animation.
-      final prevFolds = (_foldPrev[state] ??= {})[scoped];
+      final prevFolds = (_foldPrev[state] ??= {})[mode];
       final nowFolds = {...state.collapsed};
       final changed = prevFolds == null
           ? 0
           : prevFolds.difference(nowFolds).length +
                 nowFolds.difference(prevFolds).length;
-      _foldPrev[state]![scoped] = nowFolds;
+      _foldPrev[state]![mode] = nowFolds;
       final foldAnimate = changed <= Motion.maxFolds;
 
       /// Rows [nodes] show now (open folders count their children), stopping
@@ -657,36 +679,36 @@ class NotesSection extends _Section {
       }
 
       body.addAll(
-        walk(scoped ? state.noteTreeRoots : state.personalTreeRoots, 0, true),
+        walk(
+          workspace
+              ? state.spaceTreeRoots
+              : scoped
+              ? state.noteTreeRoots
+              : state.personalTreeRoots,
+          0,
+          true,
+        ),
       );
     } else {
       // The list: the scope's notes grouped under the folder they sit in.
       final scopeNotes =
-          [...(scoped ? state.notesInScope : state.personalNotes)]
-            ..sort((a, b) {
-              final ga =
-                  (scoped
-                          ? state.notesGroupOf(a.uid)
-                          : state.personalGroupOf(a.uid))
-                      ?.summary ??
-                  '';
-              final gb =
-                  (scoped
-                          ? state.notesGroupOf(b.uid)
-                          : state.personalGroupOf(b.uid))
-                      ?.summary ??
-                  '';
-              final g = ga.toLowerCase().compareTo(gb.toLowerCase());
-              return g != 0
-                  ? g
-                  : a.summary.toLowerCase().compareTo(b.summary.toLowerCase());
-            });
+          [
+            ...(workspace
+                ? state.filteredIn(null)
+                : scoped
+                ? state.notesInScope
+                : state.personalNotes),
+          ]..sort((a, b) {
+            final ga = groupOf(a.uid)?.summary ?? '';
+            final gb = groupOf(b.uid)?.summary ?? '';
+            final g = ga.toLowerCase().compareTo(gb.toLowerCase());
+            return g != 0
+                ? g
+                : a.summary.toLowerCase().compareTo(b.summary.toLowerCase());
+          });
       String? group;
       for (final n in scopeNotes) {
-        final g =
-            (scoped ? state.notesGroupOf(n.uid) : state.personalGroupOf(n.uid))
-                ?.summary ??
-            '';
+        final g = groupOf(n.uid)?.summary ?? '';
         if (g != group) {
           group = g;
           if (g.isNotEmpty) {
@@ -820,7 +842,11 @@ class NotesSection extends _Section {
                 NoteMenuItem(
                   'New note…',
                   FLucideIcons.filePlus,
-                  () => showNewNoteDialog(context, state, personal: !scoped),
+                  () => showNewNoteDialog(
+                    context,
+                    state,
+                    personal: workspace || !scoped,
+                  ),
                   key: const Key('menu-tree-new-note'),
                 ),
                 NoteMenuItem(
@@ -862,7 +888,11 @@ class NotesSection extends _Section {
                   icon: FLucideIcons.plus,
                   onPress: () {
                     onPick();
-                    showNewNoteDialog(context, state, personal: !scoped);
+                    showNewNoteDialog(
+                      context,
+                      state,
+                      personal: workspace || !scoped,
+                    );
                   },
                 ),
                 IconAction(

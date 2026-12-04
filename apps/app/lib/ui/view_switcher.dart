@@ -29,7 +29,7 @@ class PageViewSwitcher<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Segmented<T>(
-    key: Key('${keyPrefix}-tabs'),
+    key: Key('$keyPrefix-tabs'),
     value: value,
     onChanged: onChanged,
     fullWidth: fullWidth,
@@ -39,7 +39,7 @@ class PageViewSwitcher<T> extends StatelessWidget {
         Segment<T>(
           viewOf(v.id),
           v.label,
-          '${keyPrefix}-tab-${v.id}',
+          '$keyPrefix-tab-${v.id}',
           icon: v.icon,
         ),
     ],

@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/ui/segmented.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,6 +72,45 @@ void main() {
       prefs.write('davdart.home.view.v1.default', saved);
       final s = await _app(t, prefs: prefs);
       expect(s.homeView, want, reason: saved);
+    }
+  });
+
+  testWidgets('Board and Notes list the whole Space', (t) async {
+    await _app(t);
+    await t.tap(_k('home-tab-board'));
+    await t.pumpAndSettle();
+    expect(_k('home-board-tab'), findsOneWidget);
+    for (final title in ['Project note', 'Loose note']) {
+      expect(
+        find.descendant(of: _k('home-board-tab'), matching: find.text(title)),
+        findsOneWidget,
+        reason: 'board: $title',
+      );
+    }
+    await t.tap(_k('home-tab-notes'));
+    await t.pumpAndSettle();
+    expect(_k('home-notes-tab'), findsOneWidget);
+    for (final title in ['Project note', 'Loose note']) {
+      expect(
+        find.descendant(of: _k('home-notes-tab'), matching: find.text(title)),
+        findsOneWidget,
+        reason: 'notes: $title',
+      );
+    }
+  });
+
+  testWidgets('320dp: four full-width segments, no overflow', (t) async {
+    await _app(t, size: const Size(320, 568));
+    expect(t.widget<Segmented<HomeView>>(_k('home-tabs')).fullWidth, isTrue);
+    for (final id in ['overview', 'board', 'events', 'notes']) {
+      await t.tap(_k('home-tab-$id'));
+      await t.pumpAndSettle();
+      final ex = t.takeException();
+      expect(
+        ex,
+        isNull,
+        reason: ex is FlutterError ? ex.toStringDeep() : '$id: $ex',
+      );
     }
   });
 }

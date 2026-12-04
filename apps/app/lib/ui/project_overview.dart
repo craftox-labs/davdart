@@ -98,14 +98,14 @@ class ProjectOverviewPage extends StatelessWidget {
         key: ValueKey('proj-board-$projectUid'),
         child: KeyedSubtree(
           key: const Key('proj-board-tab'),
-          child: _BoardTab(state: state),
+          child: BoardViewBody(state: state),
         ),
       ),
       ProjectTab.notes => KeyedSubtree(
         key: ValueKey('proj-notes-$projectUid'),
         child: KeyedSubtree(
           key: const Key('proj-notes-tab'),
-          child: NotesSection(state: state, onPick: () {}, scoped: true),
+          child: NotesViewBody(state: state),
         ),
       ),
       ProjectTab.calendar => KeyedSubtree(
@@ -548,21 +548,45 @@ class _Details extends StatelessWidget {
   }
 }
 
-/// The project Board tab: the unified board, with its keyboard rows
-/// published like Home's board used to.
-class _BoardTab extends StatelessWidget {
-  const _BoardTab({required this.state});
+/// The Board body of a project page or Home's workspace view: the unified
+/// board, with its keyboard rows published, and no Home overview grid.
+class BoardViewBody extends StatelessWidget {
+  const BoardViewBody({
+    super.key,
+    required this.state,
+    this.wholeSpace = false,
+  });
   final AppState state;
+
+  /// Home's workspace Board ignores the folder scope; a project's Board
+  /// keeps the open project.
+  final bool wholeSpace;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
     builder: (context, _) {
-      publishBoardNav(state);
+      publishBoardNav(state, wholeSpace: wholeSpace);
       state.nav.homeStacked = false;
       state.nav.homeColumns = const [];
-      return HomeBoard(state: state);
+      return HomeBoard(state: state, wholeSpace: wholeSpace);
     },
+  );
+}
+
+/// The Notes body of a project page or Home's workspace view: the shared
+/// notes list/tree, scoped to the project or to the whole Space.
+class NotesViewBody extends StatelessWidget {
+  const NotesViewBody({super.key, required this.state, this.workspace = false});
+  final AppState state;
+  final bool workspace;
+
+  @override
+  Widget build(BuildContext context) => NotesSection(
+    state: state,
+    onPick: () {},
+    scoped: !workspace,
+    workspace: workspace,
   );
 }
 

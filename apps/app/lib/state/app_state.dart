@@ -2115,25 +2115,26 @@ class AppState extends ChangeNotifier {
   }
 
   /// The folder a note is grouped under in the Notes list: the folder just
-  /// below the open scope, or null for a note directly in it (Personal: the
-  /// top folder, or none for a loose note).
-  Note? notesGroupOf(String uid) {
+  /// below [scope], or null for a note directly in it (Personal: the top
+  /// folder, or none for a loose note). [scope] null walks the whole tree.
+  Note? notesGroupOfIn(String uid, String? scope) {
     var p = tree.find(uid)?.note.parentUid;
     Note? group;
     while (p != null) {
       final n = tree.find(p)?.note;
-      if (n == null || p == scopeUid) break;
+      if (n == null || p == scope) break;
       group = n;
       p = n.parentUid;
     }
     return group;
   }
 
-  /// The folders directly in the current scope: what the Tree view can show
-  /// and what the folder drops accept. Personal scope leaves out the Projects
+  Note? notesGroupOf(String uid) => notesGroupOfIn(uid, scopeUid);
+
+  /// The folders directly in [scope]: what the Tree view can show and what
+  /// the folder drops accept. Personal scope leaves out the Projects
   /// container (it is the project layer, not a folder of notes).
-  List<Note> get subFolders {
-    final scope = scopeUid;
+  List<Note> subFoldersIn(String? scope) {
     if (scope != null) {
       return [
         for (final c in tree.find(scope)?.children ?? const <NoteNode>[])
@@ -2146,16 +2147,19 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// The tree's top rows for the current scope: the scope folder's children,
-  /// or the loose roots (the projects layer is shown in the Projects panel).
-  List<NoteNode> get noteTreeRoots {
-    final scope = scopeUid;
+  List<Note> get subFolders => subFoldersIn(scopeUid);
+
+  /// The tree's top rows for [scope]: the scope folder's children, or the
+  /// loose roots (the projects layer is shown in the Projects panel).
+  List<NoteNode> noteTreeRootsIn(String? scope) {
     if (scope != null) return tree.find(scope)?.children ?? const [];
     return [
       for (final r in tree.roots)
         if (!inProjectsLayer(r.note.uid)) r,
     ];
   }
+
+  List<NoteNode> get noteTreeRoots => noteTreeRootsIn(scopeUid);
 
   static const _notesViewKey = 'davdart.notesview.v1';
 
@@ -3596,14 +3600,22 @@ class AppState extends ChangeNotifier {
       if (!inProjectsLayer(t.uid) && isMine(t)) t,
   ];
 
-  /// Tasks after the Tasks view's tag filter and the open scope (status
-  /// filter not applied; see [taskFilter]).
-  List<Task> get filteredTasks => [
+  /// Tasks after the Tasks view's tag filter and [scope]. A null scope is
+  /// Personal (loose, mine only); [wholeSpace] ignores the scope entirely,
+  /// as Home's workspace Board does.
+  List<Task> filteredTasksIn({String? scope, bool wholeSpace = false}) => [
     for (final t in tasks)
       if ((taskTagFilter == null || t.categories.contains(taskTagFilter)) &&
-          taskInScope(t))
+          (wholeSpace ||
+              (scope == null
+                  ? !inProjectsLayer(t.uid) && isMine(t)
+                  : taskIsUnder(t, scope))))
         t,
   ];
+
+  /// Tasks after the Tasks view's tag filter and the open scope (status
+  /// filter not applied; see [taskFilter]).
+  List<Task> get filteredTasks => filteredTasksIn(scope: scopeUid);
 
   /// The task a search hit asked for.
   String? get selectedTaskUid => session.selectedTaskUid;
@@ -4369,11 +4381,19 @@ class AppState extends ChangeNotifier {
   /// re-spread). Without it only the status changes and the card's old rank
   /// is dropped so it does not jump to an arbitrary place. A card already in
   /// [column] with no [index] is left alone.
-  Future<void> placeBoardItem(String uid, String column, {int? index}) async {
+  Future<void> placeBoardItem(
+    String uid,
+    String column, {
+    int? index,
+    bool wholeSpace = false,
+  }) async {
     String? from;
     final others = <(String, double?)>[];
     final byUid = <String, BoardItem>{};
-    for (final (name, items) in homeColumns(all: true)) {
+    for (final (name, items) in homeColumns(
+      all: true,
+      wholeSpace: wholeSpace,
+    )) {
       for (final i in items) {
         byUid[i.uid] = i;
         if (i.uid == uid) from = name;
@@ -6423,11 +6443,12 @@ class AppState extends ChangeNotifier {
         n.description.toLowerCase().contains(q);
   }
 
-  /// Notes after search and tag filters.
-  List<Note> get filtered {
-    final inScope = scopeUid == null
+  /// Notes after search and tag filters, under [scope] (null: the whole
+  /// Space, including the projects layer).
+  List<Note> filteredIn(String? scope) {
+    final inScope = scope == null
         ? null
-        : {for (final n in tree.descendants(scopeUid!)) n.uid};
+        : {for (final n in tree.descendants(scope)) n.uid};
     return [
       for (final n in notes)
         if (!isFolder(n) &&
@@ -6437,17 +6458,25 @@ class AppState extends ChangeNotifier {
     ]..sort(NoteTree.byCreated);
   }
 
-  /// The Home Board's cards: notes and tasks that have a status, under the
-  /// folder scope, the tag filters and the search, narrowed by [homeKind].
-  List<BoardItem> get homeItems {
+  /// Notes after search and tag filters, in the open scope.
+  List<Note> get filtered => filteredIn(scopeUid);
+
+  /// The Board's cards: notes and tasks that have a status, under the folder
+  /// scope, the tag filters and the search, narrowed by [homeKind].
+  /// [wholeSpace] drops the scope: Home's workspace Board shows the whole
+  /// Space, projects included.
+  List<BoardItem> get homeItems => homeItemsIn();
+
+  List<BoardItem> homeItemsIn({bool wholeSpace = false}) {
     final kind = homeKind;
     final q = query.trim().toLowerCase();
     return [
       if (kind != HomeKind.tasks)
-        for (final n in filtered)
+        for (final n in wholeSpace ? filteredIn(null) : filtered)
           if (PlanItem.fromNote(n).status != null) BoardItem.note(n),
       if (kind != HomeKind.notes && supportsTasks)
-        for (final t in filteredTasks)
+        for (final t
+            in wholeSpace ? filteredTasksIn(wholeSpace: true) : filteredTasks)
           if ((tag == null || t.categories.contains(tag)) &&
               (q.isEmpty ||
                   t.summary.toLowerCase().contains(q) ||
@@ -6456,16 +6485,19 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Home board columns in board order: the fixed statuses in use, then
-  /// Other. With the Tasks kind todo, doing and done always show. Canceled
-  /// has its own column (its cards are dimmed). Each column is sorted by
+  /// Board columns in board order: the fixed statuses in use, then Other.
+  /// With the Tasks kind todo, doing and done always show. Canceled has its
+  /// own column (its cards are dimmed). Each column is sorted by
   /// [compareBoardItems]; the hidden columns are applied, [all] keeps them
-  /// (the toggle's list).
-  List<(String, List<BoardItem>)> homeColumns({bool all = false}) {
+  /// (the toggle's list). [wholeSpace] is Home's unscoped Board.
+  List<(String, List<BoardItem>)> homeColumns({
+    bool all = false,
+    bool wholeSpace = false,
+  }) {
     final by = <String, List<BoardItem>>{
       if (homeKind == HomeKind.tasks) ...{'todo': [], 'doing': [], 'done': []},
     };
-    for (final i in homeItems) {
+    for (final i in homeItemsIn(wholeSpace: wholeSpace)) {
       final raw = i.isTask
           ? i.task!.boardStatus
           : PlanItem.fromNote(i.note!).status!;
