@@ -794,6 +794,8 @@ class WorkspaceSession extends ChangeNotifier {
   Future<T> holdSyncing<T>(
     Future<T> Function(void Function() release) body,
   ) async {
+    // A Space with no server has nothing to sync: it never shows "Syncing…".
+    if (!connected) return body(() {});
     final s = source;
     final owned = !syncing;
     var released = !owned;

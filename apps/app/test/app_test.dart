@@ -950,7 +950,7 @@ void main() {
       },
     );
 
-    test('moving to another space shows syncing, then clears it', () async {
+    test('moving a item in a local-only space never shows syncing', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
@@ -963,7 +963,7 @@ void main() {
       var saw = false;
       s.addListener(() => saw = saw || s.syncing);
       expect(await s.moveToSpace(uid, otherId), 1);
-      expect(saw, isTrue);
+      expect(saw, isFalse);
       expect(s.syncing, isFalse);
       // A refused move clears it too.
       expect(await s.moveToSpace('nope', otherId), isNull);

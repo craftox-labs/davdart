@@ -205,7 +205,15 @@ extension BulkActions on AppState {
     Future<bool> Function(String uid) op,
   ) async {
     if (_undoBatch != null || !bulk.active) return 0;
-    return session.holdSyncing((_) => _runBulk(label, op));
+    final n = await session.holdSyncing((_) => _runBulk(label, op));
+    // The per-op syncs ran into the hold and only set `syncAgain`: run the
+    // one pass they asked for now, and consume the flag so the next pass does
+    // not repeat it.
+    if (connected) {
+      session.syncAgain = false;
+      unawaited(sync());
+    }
+    return n;
   }
 
   Future<int> _runBulk(
