@@ -248,11 +248,9 @@ class SpaceCatalog {
       }
     } else if (spaces.isNotEmpty) {
       // The legacy Planning Space is the default local one; on a newer
-      // install it is simply the first Space the user made.
-      _meId = spaces.any((s) => s.id == planningId)
-          ? planningId
-          : spaces.first.id;
-      storage.write(_meKey, _meId!);
+      // install it is simply the first local Space the user made.
+      _meId = _defaultMeId();
+      if (_meId != null) storage.write(_meKey, _meId!);
     }
     // An old hidden flag on Me is ignored: it never leaves the rail.
     final at = spaces.indexWhere((s) => s.id == _meId);
@@ -339,12 +337,22 @@ class SpaceCatalog {
     return v != null && v.isNotEmpty;
   });
 
+  /// The default Me Space: the legacy local one, else the first local Space,
+  /// else the first Space when an account has been added without a local one.
+  String? _defaultMeId() {
+    for (final s in spaces) {
+      if (s.id == planningId) return s.id;
+    }
+    for (final s in spaces) {
+      if (!s.onServer) return s.id;
+    }
+    return spaces.firstOrNull?.id;
+  }
+
   void _save() {
     if (_meId == null && spaces.isNotEmpty) {
-      _meId = spaces.any((s) => s.id == planningId)
-          ? planningId
-          : spaces.first.id;
-      storage.write(_meKey, _meId!);
+      _meId = _defaultMeId();
+      if (_meId != null) storage.write(_meKey, _meId!);
     }
     storage.write(
       _listKey,
