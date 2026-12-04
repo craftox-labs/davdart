@@ -200,9 +200,11 @@ McpServer buildMcpServer({
     final path = _slash(hit.href.path);
     if (path == configuredPath) return items;
     // The paired calendar is only addressed through its journal. Keep one
-    // service (and one pairing lookup) per collection for this server run.
+    // service (and one pairing lookup) per collection for this server run,
+    // but only once the lookup succeeds: a transient failure must be retried
+    // instead of failing every later call for the rest of the run.
     final href = hit.href;
-    return await byPath.putIfAbsent(path, () async {
+    Future<ItemService> build() async {
       final paired = await CalDavClient.readPairing(
         href,
         username: svc.username,
@@ -228,6 +230,14 @@ McpServer buildMcpServer({
         ),
         defaultWriter,
       );
+    }
+
+    return await byPath.putIfAbsent(path, () {
+      final future = build();
+      future.then((_) {}, onError: (Object _) {
+        if (identical(byPath[path], future)) byPath.remove(path);
+      });
+      return future;
     });
   }
 

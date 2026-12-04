@@ -179,6 +179,51 @@ void main() {
     expect(s.journal.ics, hasLength(2));
   });
 
+  test('a failed pairing lookup is retried on the next call', () async {
+    var failOnce = true;
+    var lookups = 0;
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == FakePairedHome.journalPath) {
+        lookups++;
+        if (failOnce) {
+          failOnce = false;
+          return http.Response('', 503);
+        }
+      }
+      final forwarded = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await s.client.send(forwarded));
+    });
+    final items = ItemService(
+      CalDavClient(
+        collection: Uri.parse('https://fake.test/dav/bot/other/'),
+        username: 'u',
+        password: 'p',
+        client: client,
+      ),
+    );
+    final c = await connect(buildMcpServer(
+      items: items,
+      collections: CollectionService(
+        home: s.home,
+        username: 'u',
+        password: 'p',
+        httpClient: client,
+      ),
+      groups: {ToolGroup.read, ToolGroup.write},
+    ));
+    final args = {'collection': 'Work', 'kind': 'note'};
+
+    var (failed, result) = await call(c, 'create', {...args, 'title': 'N'});
+    expect(failed, isTrue, reason: '$result');
+    (failed, result) = await call(c, 'create', {...args, 'title': 'M'});
+    expect(failed, isFalse, reason: '$result');
+
+    expect(lookups, 2);
+    expect(s.journal.ics, hasLength(1));
+  });
+
   test('the collection argument finds the journal and its calendar', () async {
     // Configured elsewhere, so `collection: Work` goes through svcFor.
     final items = ItemService(
