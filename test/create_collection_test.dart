@@ -83,6 +83,51 @@ void main() {
     expect(seen.body, contains('New &lt;n>'));
   });
 
+  test(
+    'setPairing writes only the calendar name in the DAVDART property',
+    () async {
+      late http.Request seen;
+      final client = MockClient((r) async {
+        seen = r;
+        return http.Response(
+          '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+          207,
+        );
+      });
+      await CalDavClient.setPairing(
+        Uri.parse('http://h/dav/bot/872f44ec-0001/'),
+        Uri.parse('http://proxy/dav/bot/872f44ec-0001-cal/'),
+        username: 'bot',
+        password: 'pw',
+        client: client,
+      );
+      expect(seen.method, 'PROPPATCH');
+      expect(seen.url.path, '/dav/bot/872f44ec-0001/');
+      expect(seen.body, contains('xmlns:x="urn:davdart"'));
+      expect(seen.body, contains('<x:calendar>872f44ec-0001-cal</x:calendar>'));
+      expect(seen.body, isNot(contains('/dav/bot/')));
+    },
+  );
+
+  test('setPairing reports a refused property', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 403 Forbidden</status></propstat></response></multistatus>',
+        207,
+      ),
+    );
+    expect(
+      () => CalDavClient.setPairing(
+        Uri.parse('http://h/dav/bot/journal/'),
+        Uri.parse('http://h/dav/bot/cal/'),
+        username: 'bot',
+        password: 'pw',
+        client: client,
+      ),
+      throwsA(isA<CalDavException>()),
+    );
+  });
+
   test('renameCollection reports a refused property', () async {
     final client = MockClient(
       (_) async => http.Response(

@@ -85,6 +85,7 @@ class CollectionInfo {
     this.holdsNotes = true,
     this.holdsTasks = true,
     this.holdsEvents = true,
+    this.calendarHref,
   });
 
   /// Absolute URL of the collection.
@@ -101,6 +102,11 @@ class CollectionInfo {
 
   /// False when the server says the collection takes no VEVENT.
   final bool holdsEvents;
+
+  /// The paired calendar collection, when this journal collection advertises
+  /// one. The server stores only its name, so it is resolved against this
+  /// collection's parent (paths differ behind a `/dav` proxy).
+  final Uri? calendarHref;
 }
 
 /// A resource as the server lists it: href, etag and raw calendar-data
@@ -177,10 +183,33 @@ class CalDavClient {
       };
 
   static const _discoverBody = '''<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
+  xmlns:x="urn:davdart">
   <d:prop><d:displayname/><d:resourcetype/>
-  <c:supported-calendar-component-set/></d:prop>
+  <c:supported-calendar-component-set/><x:calendar/></d:prop>
 </d:propfind>''';
+
+  /// The parent URL of [url], with a trailing slash.
+  static Uri _parent(Uri url) => _withSlash(url).resolve('../');
+
+  /// The last path segment of a collection URL, with no trailing slash.
+  static String _lastSegment(Uri url) =>
+      _withSlash(url).pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
+
+  /// The paired calendar's name from a PROPFIND answer, or null. The DAV
+  /// property holds just a name; an empty element means no pairing.
+  static Uri? _pairedCalendar(Uri journal, XmlElement response) {
+    final value = response.descendantElements
+        .where(
+          (e) => e.name.local == 'calendar' && e.namespaceUri == 'urn:davdart',
+        )
+        .map((e) => e.innerText.trim())
+        .firstOrNull;
+    if (value == null || value.isEmpty) return null;
+    final name = value.split('/').where((s) => s.isNotEmpty).lastOrNull;
+    if (name == null || name.isEmpty) return null;
+    return _withSlash(_parent(journal).resolve(name));
+  }
 
   /// Lists the calendar collections one level below [home] (a user's home
   /// URL, for example `/dav/bot/`), so a person can pick by name instead of
@@ -215,7 +244,16 @@ class CalDavClient {
           .where((e) => e.name.local == name)
           .firstOrNull;
       final href = find('href')?.innerText.trim();
-      if (href == null || find('calendar') == null) continue;
+      // `calendar` is also the CalDAV resourcetype: only the DAVDART
+      // namespace is the pairing property.
+      if (href == null ||
+          !resp.descendantElements.any(
+            (e) =>
+                e.name.local == 'calendar' &&
+                e.namespaceUri == 'urn:ietf:params:xml:ns:caldav',
+          )) {
+        continue;
+      }
       final url = h.resolve(href);
       if (url.path == h.path) continue;
       final comps = resp.descendantElements
@@ -231,6 +269,7 @@ class CalDavClient {
           holdsNotes: comps.isEmpty || comps.contains('VJOURNAL'),
           holdsTasks: comps.isEmpty || comps.contains('VTODO'),
           holdsEvents: comps.isEmpty || comps.contains('VEVENT'),
+          calendarHref: _pairedCalendar(url, resp),
         ),
       );
     }
@@ -309,6 +348,27 @@ class CalDavClient {
     required String username,
     required String password,
     http.Client? client,
+  }) =>
+      _proppatch(
+        url,
+        'DAV:',
+        'displayname',
+        name,
+        username: username,
+        password: password,
+        client: client,
+      );
+
+  /// Writes one property on [url] in [namespace]. Shared by the display name
+  /// and the pairing property; the status check is the same for both.
+  static Future<void> _proppatch(
+    Uri url,
+    String namespace,
+    String property,
+    String value, {
+    required String username,
+    required String password,
+    http.Client? client,
   }) async {
     final u = _withSlash(url);
     final c = CalDavClient(
@@ -322,13 +382,17 @@ class CalDavClient {
       'd:propertyupdate',
       nest: () {
         b.namespace('DAV:', 'd');
+        if (namespace != 'DAV:') b.namespace(namespace, 'x');
         b.element(
           'd:set',
           nest: () {
             b.element(
               'd:prop',
               nest: () {
-                b.element('d:displayname', nest: name);
+                b.element(
+                  namespace == 'DAV:' ? 'd:$property' : 'x:$property',
+                  nest: value,
+                );
               },
             );
           },
@@ -350,10 +414,47 @@ class CalDavClient {
           .where((e) => e.name.local == 'status')
           .where((e) => !e.innerText.contains(' 200'));
       if (bad.isNotEmpty) {
-        throw CalDavException(403, 'rename refused: ${bad.first.innerText}');
+        throw CalDavException(
+          403,
+          'property update refused: ${bad.first.innerText}',
+        );
       }
     }
   }
+
+  /// Records that [calendarHref] is the calendar collection paired with the
+  /// journal collection at [url] (PROPPATCH). Only the calendar's last path
+  /// segment is stored: absolute paths differ behind the `/dav` proxy.
+  static Future<void> setPairing(
+    Uri url,
+    Uri calendarHref, {
+    required String username,
+    required String password,
+    http.Client? client,
+  }) {
+    final name = _lastSegment(calendarHref);
+    if (name.isEmpty) {
+      throw ArgumentError.value(calendarHref, 'calendarHref', 'has no name');
+    }
+    return _proppatch(
+      url,
+      'urn:davdart',
+      'calendar',
+      name,
+      username: username,
+      password: password,
+      client: client,
+    );
+  }
+
+  /// Like [setPairing], for this client's journal collection.
+  Future<void> pairWith(Uri calendarHref, {http.Client? client}) => setPairing(
+        collection,
+        calendarHref,
+        username: username,
+        password: password,
+        client: client ?? _http,
+      );
 
   /// Deletes the whole collection at [url] with everything in it (DELETE).
   /// CalDAV has no trash: callers must back up first (see

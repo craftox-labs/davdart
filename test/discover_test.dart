@@ -11,6 +11,7 @@ const _body = '''<?xml version="1.0"?>
    <displayname>planning</displayname>
    <resourcetype><collection/><C:calendar/></resourcetype>
    <C:supported-calendar-component-set><C:comp name="VJOURNAL"/></C:supported-calendar-component-set>
+   <X:calendar xmlns:X="urn:davdart">craftox2-cal</X:calendar>
  </prop></propstat></response>
  <response><href>/dav/bot/aaaa-events/</href><propstat><prop>
    <displayname>Events</displayname>
@@ -37,9 +38,27 @@ void main() {
     );
     expect(seen.method, 'PROPFIND');
     expect(seen.headers['Depth'], '1');
+    expect(seen.body, contains('urn:davdart'));
     expect(found.map((c) => c.name), ['planning', 'Events', 'no-name']);
     expect(found.map((c) => c.holdsNotes), [true, false, true]);
     expect(found.first.href.toString(), 'http://h/dav/bot/872f44ec-0001/');
+    expect(
+      found.first.calendarHref?.toString(),
+      'http://h/dav/bot/craftox2-cal/',
+    );
+    expect(found[1].calendarHref, isNull);
+  });
+
+  test('a calendar resourcetype is not mistaken for a pairing', () async {
+    final client = MockClient((_) async => http.Response(_body, 207));
+    final found = await CalDavClient.discover(
+      Uri.parse('http://h/dav/bot'),
+      username: 'bot',
+      password: 'pw',
+      client: client,
+    );
+    expect(found.length, 3);
+    expect(found.where((c) => c.calendarHref != null), hasLength(1));
   });
 
   test('discover reports a refused login', () async {
