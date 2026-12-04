@@ -177,6 +177,9 @@ projectViews = [
 
 /// Whether the rail shows [d] in this Space.
 bool showsInRail(SectionDef d, AppState? state) {
+  // The Me group belongs to the user's own Space, which always holds all
+  // five kinds. Which other Space is mounted cannot remove an entry from it.
+  if (isMeSection(d)) return true;
   if (state == null) return d.id != 'account';
   return switch (d.id) {
     'account' => state.canSignIn,

@@ -1,11 +1,16 @@
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
@@ -326,6 +331,72 @@ void main() {
       // No docked panel: the phone writes no fold pref.
       expect(s.sidebarCollapsed, isFalse);
       expect(prefs.read('davdart.sidebar.collapsed.v1'), isNull);
+      await _end(t);
+    });
+  });
+
+  group('Me rail with another workspace mounted', () {
+    const ids = ['home', 'inbox', 'notes', 'tasks', 'events'];
+
+    testWidgets('all five entries stay and borrow no counts', (t) async {
+      t.view.physicalSize = const Size(1400, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      c.spaces.add(
+        SpaceInfo(
+          'srv-cal',
+          'Calendar',
+          source: const Source(
+            collection: 'tm/cal/',
+            components: ComponentSet(notes: false, tasks: true, events: true),
+          ),
+        ),
+      );
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      expect(await s.switchSpace('srv-cal'), isTrue);
+      expect(s.supportsNotes, isFalse);
+      expect(s.isMeMounted, isFalse);
+
+      expect(railEntries(s).where(isMeSection).map((d) => d.id), ids);
+      expect(phoneRailEntries(s).where(isMeSection).map((d) => d.id), ids);
+
+      // The mounted workspace has an Inbox item and an unseen task, but
+      // neither may mark the Me group's rail buttons. A calendar-only Space
+      // cannot load notes, so its counts are placed in the loaded session.
+      s.session.inboxNotes['i-agent'] = buildInboxNote(
+        uid: 'i-agent',
+        title: 'From cod',
+        body: '',
+        recipient: 'tm',
+        from: 'cod',
+        reason: InboxReason.mention,
+        now: DateTime.now().toUtc(),
+      );
+      s.session.tasks = [
+        Task(
+          uid: 't-agent',
+          summary: 'From cod',
+          extraLines: const [
+            'X-DAVDART-CREATOR:cod',
+            'X-DAVDART-CREATOR-KIND:human',
+          ],
+          lastModified: DateTime.now().toUtc(),
+        ),
+      ];
+      s.notifyListeners();
+      expect(s.inboxCount, greaterThan(0));
+      expect(s.sectionHasUnseen(Section.tasks), isTrue);
+
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      for (final id in ids) {
+        expect(_k('rail-$id'), findsOneWidget, reason: id);
+      }
+      expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 0);
+      expect(t.widget<SectionButton>(_k('rail-tasks')).dot, isFalse);
       await _end(t);
     });
   });

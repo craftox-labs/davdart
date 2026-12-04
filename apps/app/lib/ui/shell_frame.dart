@@ -619,6 +619,9 @@ class IconRail extends StatelessWidget {
           : null;
       final isMeItem = needsMe(d);
       final isAvatar = d.workspaceAvatar && !isMeItem;
+      // A Me entry only borrows counts while Me is the mounted Space. The
+      // other Space's Inbox and unseen items never mark the Me rail group.
+      final ownCounts = !isMeItem || state.isMeMounted;
       // An avatar is lit only for the Space it opens, and only while its
       // Projects panel is showing. The fixed source without a catalog keeps
       // the old Projects behaviour.
@@ -656,8 +659,12 @@ class IconRail extends StatelessWidget {
           size: item,
           tipRight: !strip,
           mirror: mirror,
-          badge: s == Section.inbox ? state.inboxCount : 0,
-          dot: !d.workspaceAvatar && s != null && state.sectionHasUnseen(s),
+          badge: ownCounts && s == Section.inbox ? state.inboxCount : 0,
+          dot:
+              ownCounts &&
+              !d.workspaceAvatar &&
+              s != null &&
+              state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );
