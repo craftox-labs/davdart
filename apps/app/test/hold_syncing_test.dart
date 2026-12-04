@@ -9,9 +9,17 @@ class _Src extends SpaceNoteSource {
     : super(Space(SpaceConfig(id: id, name: id), MemoryNoteStore()));
 
   int calls = 0;
+  void Function()? afterSave;
 
   @override
   bool get connected => true;
+
+  @override
+  Future<Note> save(Note n) async {
+    final saved = await super.save(n);
+    afterSave?.call();
+    return saved;
+  }
 
   @override
   Future<SpaceSyncOutcome> syncAll({
@@ -99,6 +107,27 @@ void main() {
       // and the flag is consumed, so the next pass is not doubled.
       expect(src.calls - before, 1);
       expect(s.session.syncAgain, isFalse);
+    },
+  );
+
+  test(
+    'a Space switch mid-bulk does not sync or consume the other Space',
+    () async {
+      final a = _Src('a');
+      final b = _Src('b');
+      final s = await _app(a);
+      final before = b.calls;
+      a.afterSave = () {
+        a.afterSave = null;
+        s.source = b; // switched Space during the hold
+        s.syncing = false; // opening a Space resets the flag
+      };
+      s.selectAll(['n1']);
+      await s.bulkSetStatus('doing');
+      await _flush();
+      // The bulk's post-hold sync belongs to the Space it started in.
+      expect(b.calls, before);
+      expect(a.calls, 1); // the load's pass only
     },
   );
 }
