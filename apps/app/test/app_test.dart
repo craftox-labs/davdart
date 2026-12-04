@@ -1166,7 +1166,9 @@ void main() {
       final planning = hits.firstWhere((h) => h.space.id == 'planning');
       await s.openHit(planning);
       expect(s.currentSpaceName, 'Planning');
-      expect(s.peekUid, planning.note.uid);
+      // A hit in another workspace opens as a tab in that workspace's strip.
+      expect(s.activeTab?.id, planning.note.uid);
+      expect(s.activeTab?.workspaceId, 'planning');
     });
 
     testWidgets('rail Search lists the open Space only', (t) async {

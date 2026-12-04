@@ -265,7 +265,8 @@ void main() {
       final second = _state(prefs: prefs, skip: {'a'});
       await second.load();
       expect(second.tabs, [const DocTab.note('b')]);
-      expect(second.activeTab, isNull);
+      // The last tab comes back even though the prune dropped another.
+      expect(second.activeTab, const DocTab.note('b'));
       await _pump(t, state: second);
       expect(_k('tab-n:b'), findsOneWidget);
       expect(_k('tab-n:a'), findsNothing);

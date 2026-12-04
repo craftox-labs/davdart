@@ -231,7 +231,10 @@ class WorkspaceSession extends ChangeNotifier {
   /// The tab strip's saved keys: this session's workspace, or the one fixed
   /// source's when there is no catalog (`default`, as before the cut).
   String get _keySuffix => workspaceId ?? 'default';
-  String get stripKey => 'davdart.tabs.v1.$_keySuffix';
+  String get stripKey => stripKeyFor(_keySuffix);
+
+  /// The saved strip's key for workspace [id].
+  static String stripKeyFor(String id) => 'davdart.tabs.v1.$id';
   String get activeTabKey => 'davdart.activetab.v1.$_keySuffix';
 
   /// Saves the strip and the focused page under this session's keys. A tab of

@@ -23,8 +23,8 @@ _open() {
 }
 
 void main() {
-  group('a restored tab of another workspace', () {
-    test('is kept and reads its own workspace, not the open one', () async {
+  group('a saved tab of another workspace', () {
+    test('moves to its owner\'s strip and out of the open one', () async {
       final o = _open();
       final prefs = o.prefs;
       final foreignCode = '#${o.other.id}#n:x';
@@ -34,32 +34,27 @@ void main() {
       await o.app.load();
 
       final s = o.app;
-      // Planning has no note 'x', so a tab checked against the open Space
-      // would be pruned; its own workspace is not loaded, so it is kept.
-      expect(s.tabs, [
-        const DocTab.note('a', 'planning'),
-        DocTab.note('x', o.other.id),
-      ]);
+      expect(s.tabs, [const DocTab.note('a', 'planning')]);
       expect(s.activeTab, const DocTab.note('a', 'planning'));
       expect(s.mainNoteUid, 'a');
-      expect(s.mountedSessionIds, {o.other.id});
-      // Saved back exactly as it came: the foreign tab keeps its tag.
-      expect(prefs.read('davdart.tabs.v1.planning'), '["n:a","$foreignCode"]');
+      expect(prefs.read('davdart.tabs.v1.planning'), '["n:a"]');
+      expect(prefs.read('davdart.tabs.v1.${o.other.id}'), '["n:x"]');
       expect(prefs.read('davdart.activetab.v1.planning'), 'n:a');
-
-      final tab = s.tabs.last;
-      final theirs = s.sessionFor(tab);
-      expect(theirs, isNot(same(s.session)));
-      expect(theirs.workspaceId, o.other.id);
-      // The page's title comes from the workspace that owns it, once it has
-      // something to read.
-      expect(s.tabTitle(tab), '');
-      theirs.applyNotes([Note(uid: 'x', summary: 'Xenon')]);
-      expect(s.tabTitle(tab), 'Xenon');
-      // The open Space still has no such note.
-      expect(s.mainNoteUid, 'a');
-      expect(s.tree.find('x'), isNull);
     });
+
+    test(
+      'is appended to the owner\'s strip unless it is already there',
+      () async {
+        final o = _open();
+        final code = '#${o.other.id}#n:x';
+        o.prefs
+          ..write('davdart.tabs.v1.planning', '["n:a","$code","$code"]')
+          ..write('davdart.tabs.v1.${o.other.id}', '["n:y"]');
+        await o.app.load();
+
+        expect(o.prefs.read('davdart.tabs.v1.${o.other.id}'), '["n:y","n:x"]');
+      },
+    );
 
     test('whose workspace is gone is dropped', () async {
       final o = _open();
@@ -71,6 +66,7 @@ void main() {
 
       expect(o.app.tabs, [const DocTab.note('a', 'planning')]);
       expect(o.prefs.read('davdart.tabs.v1.planning'), '["n:a"]');
+      expect(o.prefs.read('davdart.tabs.v1.deleted-workspace'), isNull);
       expect(o.app.mountedSessionIds, isEmpty);
     });
 
@@ -82,30 +78,25 @@ void main() {
         ..write('davdart.activetab.v1.planning', code);
       await o.app.load();
 
-      // The main pane is the open workspace's: the tab stays in the strip,
-      // Home keeps the focus.
-      expect(o.app.tabs, hasLength(2));
+      expect(o.app.tabs, hasLength(1));
       expect(o.app.activeTab, isNull);
       expect(o.app.mainNoteUid, isNull);
       expect(o.prefs.read('davdart.activetab.v1.planning'), isNull);
     });
 
-    test('is not shown in the main pane while another Space is open', () async {
+    test('activating a foreign tab opens it in its own workspace', () async {
       final o = _open();
-      final code = '#${o.other.id}#n:x';
-      o.prefs.write('davdart.tabs.v1.planning', '["n:a","$code"]');
+      await o.catalog
+          .sourceFor(o.other.id)
+          .save(Note(uid: 'x', summary: 'Xenon'));
       await o.app.load();
       final s = o.app;
-      final foreign = s.tabs.last;
 
-      await s.activateTab(foreign);
+      await s.activateTab(DocTab.note('x', o.other.id));
 
-      // Nothing moved: no crash, no foreign page, no scope booked into the
-      // foreign session.
-      expect(s.activeTab, isNull);
-      expect(s.scopeUid, isNull);
-      expect(s.session.pageScope.containsKey(foreign), isFalse);
-      expect(s.sessionFor(foreign).pageScope, isEmpty);
+      expect(s.currentSpaceId, o.other.id);
+      expect(s.activeTab, DocTab.note('x', o.other.id));
+      expect(s.tabs, [DocTab.note('x', o.other.id)]);
     });
   });
 }

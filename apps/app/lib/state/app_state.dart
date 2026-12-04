@@ -1256,19 +1256,25 @@ class AppState extends ChangeNotifier {
 
   /// Opens a search hit: switches to its Space and selects the note.
   Future<void> openHit(SpaceHit h, {OpenMode? mode}) async {
-    if (catalog?.spaces.any((s) => s.id == h.space.id) != true) return;
-    final sameSpace = h.space.id == currentSpaceId;
-    if (!sameSpace && !await switchSpace(h.space.id)) return;
-    if (h.isTask) {
-      if (tasks.any((t) => t.uid == h.note.uid)) selectedTaskUid = h.note.uid;
-      await openTask(h.note.uid, mode: mode);
-      return;
-    }
-    if (h.isEvent) {
-      await openEvent(h.note.uid, mode: mode);
-      return;
-    }
-    await openNote(h.note.uid, mode: mode);
+    await openItemIn(h.space.id, h.note.uid, mode: mode);
+  }
+
+  /// Opens item [uid] of workspace [workspaceId]. An item of another workspace
+  /// switches to that workspace first (the strip, the rail and the chip change
+  /// with it) and opens as a tab in ITS strip: a page is never added to the
+  /// strip of a workspace that does not own it. [mode] only applies inside the
+  /// open workspace; across workspaces the item always opens as a tab.
+  /// False when nothing opened.
+  Future<bool> openItemIn(
+    String workspaceId,
+    String uid, {
+    OpenMode? mode,
+  }) async {
+    if (catalog?.spaces.any((s) => s.id == workspaceId) != true) return false;
+    final sameSpace = workspaceId == currentSpaceId;
+    if (!sameSpace && !await switchSpace(workspaceId)) return false;
+    if (_isTask(uid) && tasks.any((t) => t.uid == uid)) selectedTaskUid = uid;
+    return openNote(uid, mode: sameSpace ? mode : OpenMode.main);
   }
 
   /// Where the old local saved views (and the done-marker of their one-time
@@ -5454,20 +5460,58 @@ class AppState extends ChangeNotifier {
   /// open Space's; one saved for another workspace stays in the strip and
   /// Home keeps the focus, because the main pane is the open workspace's.
   void _restoreTabs() {
+    // Read before the prune, which saves the strip (and with it the focused
+    // page, none yet): the last tab comes back whatever the prune dropped.
+    final active = DocTab.parse(prefs?.read(session.activeTabKey) ?? '');
     session.restoreTabs(prefs);
+    _handOffForeignTabs();
     _restoringTabs = true;
     try {
       _pruneTabs();
     } finally {
       _restoringTabs = false;
     }
-    final active = DocTab.parse(prefs?.read(session.activeTabKey) ?? '');
     if (active != null && _tabs.contains(active) && !_foreignPage(active)) {
       session.activePage = active.workspaceId == null
           ? active.withWorkspace(currentSpaceId)
           : active;
     }
     _saveTabs();
+  }
+
+  /// Moves tabs of other workspaces that an older build left in the open
+  /// strip into their owners' saved strips (appended unless already there),
+  /// so every strip holds only its own workspace's tabs. A tab whose workspace
+  /// is gone stays for the prune to drop.
+  void _handOffForeignTabs() {
+    final c = catalog;
+    final own = currentSpaceId;
+    final store = prefs;
+    if (c == null || own == null || store == null) return;
+    bool foreign(DocTab t) {
+      final w = t.workspaceId;
+      return w != null && w != own && c.spaces.any((s) => s.id == w);
+    }
+
+    final moving = _tabs.tabs.where(foreign).toList();
+    for (final t in moving) {
+      final w = t.workspaceId!;
+      final key = WorkspaceSession.stripKeyFor(w);
+      final theirs = TabList()..decode(store.read(key));
+      theirs.adoptWorkspace(w);
+      theirs.add(t);
+      store.write(key, theirs.encode(ownWorkspace: w));
+    }
+    _tabs.retain((t) => !foreign(t));
+  }
+
+  /// Whether workspace [id] has tabs open: the open one from its live strip,
+  /// any other from the strip saved for it (nothing is loaded for it).
+  bool workspaceHasOpenTabs(String id) {
+    if (id == currentSpaceId) return _tabs.tabs.isNotEmpty;
+    final saved = prefs?.read(WorkspaceSession.stripKeyFor(id));
+    if (saved == null) return false;
+    return (TabList()..decode(saved)).tabs.isNotEmpty;
   }
 
   /// Opens (or focuses) the main tab of task [uid].
@@ -5665,6 +5709,11 @@ class AppState extends ChangeNotifier {
   /// peek is independent of the main area, so this never asks or closes it.
   Future<void> activateTab(DocTab? t) {
     if (t == activeTab) return Future.value();
+    final w = t?.workspaceId;
+    if (t != null && _foreignPage(t) && w != null) {
+      // A page of another workspace opens in that workspace's strip.
+      return openItemIn(w, t.id);
+    }
     navHistory.clear();
     _show(t);
     return Future.value();
