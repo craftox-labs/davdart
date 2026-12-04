@@ -510,7 +510,7 @@ void main() {
     _noError(t);
   });
 
-  testWidgets('the Spaces panel switches Space, on the phone too', (t) async {
+  testWidgets('the Spaces panel lists Spaces and a tap does not switch', (t) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -526,12 +526,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('rail-account'));
     await t.pumpAndSettle();
-    // The open Space is marked; the other one switches on a tap.
+    // The open Space is marked; a tap on the other manages nothing.
     expect(_k('space-$inbox'), findsOneWidget);
     expect(_k('space-${SpaceCatalog.planningId}'), findsOneWidget);
     await t.tap(_k('space-${SpaceCatalog.planningId}'));
     await t.pumpAndSettle();
-    expect(s.currentSpaceId, SpaceCatalog.planningId);
+    expect(s.currentSpaceId, inbox);
     _noError(t);
   });
 }

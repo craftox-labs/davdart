@@ -42,9 +42,7 @@ void main() {
       ),
       findsWidgets,
     );
-    await t.tap(row, buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-show-${other.id}')));
+    await t.tap(find.byKey(Key('space-toggle-${other.id}')));
     await t.pumpAndSettle();
     expect(find.byKey(Key('rail-ws-${other.id}')), findsOneWidget);
     expect(
@@ -54,14 +52,16 @@ void main() {
       ),
       findsNothing,
     );
-    await t.tap(row, buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-hide-${other.id}')));
+    await t.tap(find.byKey(Key('space-toggle-${other.id}')));
     await t.pumpAndSettle();
     expect(find.byKey(Key('rail-ws-${other.id}')), findsNothing);
+    expect(s.currentSpaceId, s.catalog!.userSpaceId);
+    await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the user space has no hide, remove or server delete', (t) async {
+  testWidgets('the user space has no toggle, remove or server delete', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -71,10 +71,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
+    expect(find.byKey(Key('space-toggle-$me')), findsNothing);
     await t.tap(find.byKey(Key('space-$me')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
     for (final key in [
-      'menu-space-hide-$me',
       'menu-space-remove-$me',
       'menu-space-delete-server-$me',
     ]) {
@@ -82,35 +82,48 @@ void main() {
       expect(item, findsOneWidget, reason: key);
       expect(t.widget<FItem>(item).enabled, isFalse, reason: key);
     }
-    expect(find.text('Your own workspace stays on the rail.'), findsOneWidget);
-    expect(find.text('Your own workspace cannot be removed.'), findsOneWidget);
-    expect(
-      find.text('Your own workspace cannot be deleted from the server.'),
-      findsOneWidget,
-    );
-    await t.tap(find.byKey(Key('menu-space-hide-$me')));
-    await t.pumpAndSettle();
-    expect(s.catalog!.spaces.firstWhere((e) => e.id == me).hidden, isFalse);
+    expect(find.byKey(Key('menu-space-switch-$me')), findsNothing);
   });
 
-  testWidgets('the open workspace cannot be hidden', (t) async {
+  testWidgets('tapping a row does not switch or leave Account', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final s = await _state();
-    await s.switchSpace(s.catalog!.spaces.last.id); // not the user space
+    final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
+    final before = s.currentSpaceId;
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    await t.tap(
-      find.byKey(Key('space-${s.catalog!.current}')),
-      buttons: kSecondaryButton,
-    );
+    await t.tap(find.byKey(Key('space-${other.id}')));
     await t.pumpAndSettle();
-    final item = find.byKey(Key('menu-space-hide-${s.catalog!.current}'));
-    expect(item, findsOneWidget);
-    expect(t.widget<FItem>(item).enabled, isFalse);
-    expect(find.text('The open workspace stays on the rail.'), findsOneWidget);
+    expect(s.currentSpaceId, before);
+    expect(find.byKey(Key('space-${other.id}')), findsOneWidget);
+  });
+
+  testWidgets('hiding the open workspace falls back to the user space', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = await _state();
+    final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
+    await s.switchSpace(other.id);
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('space-toggle-${other.id}')));
+    await t.pumpAndSettle();
+    expect(s.currentSpaceId, s.catalog!.userSpaceId);
+    expect(
+      s.catalog!.spaces.firstWhere((e) => e.id == other.id).hidden,
+      isTrue,
+    );
+    expect(find.byKey(Key('rail-ws-${other.id}')), findsNothing);
+    expect(find.byKey(Key('space-${other.id}')), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
   });
 }

@@ -1057,13 +1057,22 @@ class AppState extends ChangeNotifier {
         : await c.sourceFor(id).localChangeCount();
   }
 
-  /// Hides Space [id] from the rail, or shows it again. The open Space
-  /// stays on the rail, whatever is asked for it.
-  void setSpaceHidden(String id, {required bool hidden}) {
+  /// Hides Space [id] from the rail, or shows it again. Hiding the open Space
+  /// first switches to the user space (or the first visible one), so the UI is
+  /// never on a hidden workspace. Returns the id switched to, or null.
+  Future<String?> setSpaceHidden(String id, {required bool hidden}) async {
     final c = catalog;
-    if (c == null) return;
+    if (c == null || id == c.userSpaceId) return null;
+    String? to;
+    if (hidden && c.current == id) {
+      to =
+          c.userSpaceId ??
+          c.spaces.where((s) => s.id != id && !s.hidden).firstOrNull?.id;
+      if (to == null || !await switchSpace(to)) return null;
+    }
     c.setHidden(id, hidden: hidden);
     notifyListeners();
+    return to;
   }
 
   /// Removes Space [id] from this device only (server data is never

@@ -270,10 +270,11 @@ abstract class _Section extends StatelessWidget {
   final VoidCallback onPick;
 }
 
-/// The Workspaces group of the Account panel: every Space with its sync
-/// state, the open one marked; a tap switches to it. A note dragged over a
-/// row drops into that Space. Below, the manage actions (new, scan, rename,
-/// delete). Long press or right click a row for its own actions.
+/// The Workspaces group of the Account panel: management only. Every Space
+/// with its sync state and an inline show/hide toggle for the rail; a tap on a
+/// row does nothing (a workspace is opened from its rail avatar). A note
+/// dragged over a row drops into that Space. Below, the manage actions (new,
+/// scan, rename, delete). Long press or right click a row for its own actions.
 class _WorkspacesGroup extends _Section {
   const _WorkspacesGroup({required super.state, required super.onPick});
 
@@ -283,67 +284,45 @@ class _WorkspacesGroup extends _Section {
     final other = state.spaces.any((s) => s.id != state.currentSpaceId);
     final currentIsUserSpace =
         state.catalog?.userSpaceId == state.currentSpaceId;
+    // Rows are listed for the cursor but never open anything.
     state.nav.publish('spaces', [
-      for (final sp in state.spaces)
-        NavEntry(
-          sp.id,
-          uid: sp.id,
-          open: (_) async {
-            await state.switchSpace(sp.id);
-            state.keepListSection();
-            onPick();
-          },
-        ),
+      for (final sp in state.spaces) NavEntry(sp.id, uid: sp.id),
     ]);
 
-    Widget row(
-      SpaceInfo sp, {
-      required Key key,
-      required VoidCallback onPress,
-      required Widget child,
-    }) => NoteDropTarget(
-      key: Key('space-drop-${sp.id}'),
-      accepts: (d) =>
-          sp.id != state.currentSpaceId &&
-          state.editable &&
-          state.findItem(d.uid) != null,
-      onDrop: (d) => moveNoteToSpace(context, state, null, d.uid, sp),
-      child: NavRow(
-        nav: state.nav,
-        list: 'spaces',
-        id: sp.id,
-        child: FTappable(
-          key: key,
-          onPress: onPress,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: t.sizes.touchTarget),
-            child: Surface(
-              selected: sp.id == state.currentSpaceId,
-              padding: EdgeInsets.symmetric(
-                horizontal: t.space.md,
-                vertical: t.space.sm,
+    Widget row(SpaceInfo sp, {required Key key, required Widget child}) =>
+        NoteDropTarget(
+          key: Key('space-drop-${sp.id}'),
+          accepts: (d) =>
+              sp.id != state.currentSpaceId &&
+              state.editable &&
+              state.findItem(d.uid) != null,
+          onDrop: (d) => moveNoteToSpace(context, state, null, d.uid, sp),
+          child: NavRow(
+            nav: state.nav,
+            list: 'spaces',
+            id: sp.id,
+            child: ConstrainedBox(
+              key: key,
+              constraints: BoxConstraints(minHeight: t.sizes.touchTarget),
+              child: Surface(
+                selected: sp.id == state.currentSpaceId,
+                padding: EdgeInsets.symmetric(
+                  horizontal: t.space.md,
+                  vertical: t.space.sm,
+                ),
+                child: child,
               ),
-              child: child,
             ),
           ),
-        ),
-      ),
-    );
+        );
 
     Widget space(SpaceInfo sp) {
       final on = sp.id == state.currentSpaceId;
       final isUserSpace = sp.id == state.catalog?.userSpaceId;
-      final show = sp.hidden && !isUserSpace;
-      void open() {
-        state.switchSpace(sp.id);
-        state.keepListSection();
-        onPick();
-      }
-
+      final isHidden = sp.hidden && !isUserSpace;
       final rowWidget = row(
         sp,
         key: Key('space-${sp.id}'),
-        onPress: open,
         child: Row(
           children: [
             Icon(
@@ -365,19 +344,19 @@ class _WorkspacesGroup extends _Section {
               ),
             ),
             if (on) Icon(FLucideIcons.check, size: t.icons.md, color: t.accent),
+            if (!isUserSpace)
+              IconAction(
+                key: Key('space-toggle-${sp.id}'),
+                icon: isHidden ? FLucideIcons.eyeOff : FLucideIcons.eye,
+                tooltip: isHidden ? 'Show on rail' : 'Hide from rail',
+                onPress: () => state.setSpaceHidden(sp.id, hidden: !isHidden),
+              ),
           ],
         ),
       );
       return ActionContextMenu(
         groups: [
           [
-            if (!on)
-              NoteMenuItem(
-                'Switch to this workspace',
-                FLucideIcons.arrowRightToLine,
-                open,
-                key: Key('menu-space-switch-${sp.id}'),
-              ),
             NoteMenuItem(
               'Rename…',
               FLucideIcons.pencil,
@@ -388,20 +367,6 @@ class _WorkspacesGroup extends _Section {
                 currentName: sp.name,
               ),
               key: Key('menu-space-rename-${sp.id}'),
-            ),
-            NoteMenuItem(
-              show ? 'Show on rail' : 'Hide from rail',
-              show ? FLucideIcons.eye : FLucideIcons.eyeOff,
-              () => state.setSpaceHidden(sp.id, hidden: !show),
-              key: Key(
-                show ? 'menu-space-show-${sp.id}' : 'menu-space-hide-${sp.id}',
-              ),
-              enabled: !isUserSpace && (show || !on),
-              hint: isUserSpace
-                  ? 'Your own workspace stays on the rail.'
-                  : !show && on
-                  ? 'The open workspace stays on the rail.'
-                  : null,
             ),
             if (!on || isUserSpace)
               NoteMenuItem(
@@ -427,7 +392,9 @@ class _WorkspacesGroup extends _Section {
               ),
           ],
         ],
-        child: show ? Opacity(opacity: t.dimmed, child: rowWidget) : rowWidget,
+        child: isHidden
+            ? Opacity(opacity: t.dimmed, child: rowWidget)
+            : rowWidget,
       );
     }
 
