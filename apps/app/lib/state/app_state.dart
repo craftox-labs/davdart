@@ -2281,6 +2281,9 @@ class AppState extends ChangeNotifier {
       bulk.clear();
       return;
     }
+    // A folder inside a project belongs to that project's tab.
+    final owner = uid == null ? null : projectIndex.projectOf(uid)?.uid;
+    if (owner != null && mainProjectUid != owner) openProjectTab(owner);
     final open = mainProjectUid;
     if (open != null &&
         (uid == null || !tree.descendants(open).any((n) => n.uid == uid))) {
@@ -5496,6 +5499,19 @@ class AppState extends ChangeNotifier {
       if (wasActive.kind == TabKind.project) _scopeTo(null);
       _pageScopeOf(null)[null] = scopeUid;
     }
+    if (!_restoringTabs) _dropOrphanScope();
+  }
+
+  /// A project scope needs that project's tab in the strip: without it the
+  /// scope goes back to the whole workspace (a project tab closed while it
+  /// was not the active one, or pruned).
+  void _dropOrphanScope() {
+    final sc = scopeUid;
+    if (sc == null) return;
+    final p = projectIndex.isProject(sc) ? sc : projectIndex.projectOf(sc)?.uid;
+    if (p == null) return;
+    if (_tabs.tabs.any((t) => t.kind == TabKind.project && t.id == p)) return;
+    _scopeTo(null);
   }
 
   /// Brings back the strip saved for the open session's workspace, dropping
@@ -5792,6 +5808,7 @@ class AppState extends ChangeNotifier {
         }
       }
       _pageScopeOf(t).remove(t);
+      _dropOrphanScope();
       notifyListeners();
     }
 

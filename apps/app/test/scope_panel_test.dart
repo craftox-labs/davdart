@@ -491,6 +491,9 @@ void main() {
     addTearDown(t.view.reset);
     final storage = MemoryStorage();
     final c = catalogWithPlanning(storage);
+    // The user space is not listed in Account, so a second real Space is the
+    // one the old assertion needs: listed, and switchable from the rail.
+    final side = c.add('Side').id;
     final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
     await s.load();
     await t.pumpWidget(DavdartApp(state: s));
@@ -501,8 +504,10 @@ void main() {
     await t.pumpAndSettle();
     // Readable, writable and switchable: only a catalog-less source is a
     // fixed one.
-    expect(_k('space-${SpaceCatalog.planningId}'), findsNothing);
+    expect(_k('space-$side'), findsOneWidget);
     expect(find.text('One fixed notes source'), findsNothing);
+    expect(await s.switchSpace(side), isTrue);
+    expect(s.currentSpaceId, side);
     _noError(t);
   });
 

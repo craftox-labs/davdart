@@ -17,6 +17,7 @@ final _notes = [
   Note(uid: 'c', summary: 'Projects', categories: [folderTag, projectsTag]),
   Note(uid: 'a', summary: 'Alpha', parentUid: 'c', categories: [folderTag]),
   Note(uid: 'n1', summary: 'Inside', parentUid: 'a'),
+  Note(uid: 'f', summary: 'Loose folder', categories: [folderTag]),
 ];
 
 void main() {
@@ -122,8 +123,10 @@ void _mediumTests() {
     await t.pumpAndSettle();
     expect(_k('scope-more'), findsOneWidget);
     s.showHome();
+    s.openFolder('f'); // a loose folder scope behind Home
     await t.pumpAndSettle();
     expect(s.activeTab, isNull);
+    expect(s.scopeUid, 'f');
     expect(_k('scope-more'), findsNothing);
   });
   testWidgets('"more" on the Overview opens the project Board', (t) async {

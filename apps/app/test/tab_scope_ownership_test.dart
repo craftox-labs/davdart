@@ -25,6 +25,7 @@ final _notes = [
   _folder('c', 'Projects', container: true),
   _folder('p', 'Alpha', parent: 'c'),
   _note('pn', 'Project note', parent: 'p'),
+  _folder('pf', 'Sub', parent: 'p'),
   _folder('f', 'Plans'),
   _note('n1', 'In plans', parent: 'f'),
   _note('n2', 'Also in plans', parent: 'f'),
@@ -144,6 +145,38 @@ void main() {
     await t.pumpAndSettle();
     expect(s.activeTab, isNull);
     expect(s.scopeUid, 'f');
+  });
+
+  testWidgets('closing an inactive project tab drops its scope', (t) async {
+    final s = await _app(t);
+    s.openProjectTab('p');
+    s.openNoteTab('pn');
+    await t.pumpAndSettle();
+    expect(s.activeTab, const DocTab.note('pn'));
+    expect(s.scopeUid, 'p');
+    await s.closeTab(const DocTab.project('p'));
+    await t.pumpAndSettle();
+    // The note is active and no project tab is open: whole workspace.
+    expect(s.activeTab, const DocTab.note('pn'));
+    expect(s.scopeUid, isNull);
+  });
+
+  testWidgets('closing other tabs drops the closed project scope', (t) async {
+    final s = await _app(t);
+    s.openProjectTab('p');
+    s.openNoteTab('pn');
+    await t.pumpAndSettle();
+    await s.closeOtherTabs(const DocTab.note('pn'));
+    await t.pumpAndSettle();
+    expect(s.scopeUid, isNull);
+  });
+
+  testWidgets('a folder inside a project opens that project tab', (t) async {
+    final s = await _app(t);
+    s.openFolder('pf');
+    await t.pumpAndSettle();
+    expect(s.activeTab, const DocTab.project('p'));
+    expect(s.scopeUid, 'pf');
   });
 
   testWidgets('picking a project in the panel opens its tab and scope', (
