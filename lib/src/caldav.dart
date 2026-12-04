@@ -223,6 +223,47 @@ class CalDavClient {
     return _withSlash(_parent(journal).resolve(name));
   }
 
+  /// Reads the `{urn:davdart}calendar` pairing of the collection at [url].
+  /// Returns the calendar's absolute URL, resolved against [url]'s parent,
+  /// or null when there is no pairing (including servers that refuse this
+  /// PROPFIND). One Depth 0 request; callers cache the answer for their run.
+  static Future<Uri?> readPairing(
+    Uri url, {
+    required String username,
+    required String password,
+    http.Client? client,
+  }) async {
+    final u = _withSlash(url);
+    final c = CalDavClient(
+      collection: u,
+      username: username,
+      password: password,
+      client: client,
+    );
+    try {
+      final r = await c.sendRaw(
+        'PROPFIND',
+        u,
+        headers: {
+          'Depth': '0',
+          'Content-Type': 'application/xml; charset=utf-8',
+        },
+        body: _discoverBody,
+      );
+      if (r.statusCode != 207) return null;
+      for (final resp in XmlDocument.parse(
+        utf8.decode(r.bodyBytes),
+      ).descendantElements.where((e) => e.name.local == 'response')) {
+        final pair = _pairedCalendar(u, resp);
+        if (pair != null) return pair;
+      }
+      return null;
+    } finally {
+      // A caller-supplied client stays open.
+      if (client == null) c.close();
+    }
+  }
+
   /// Lists the calendar collections one level below [home] (a user's home
   /// URL, for example `/dav/bot/`), so a person can pick by name instead of
   /// typing a collection id.
