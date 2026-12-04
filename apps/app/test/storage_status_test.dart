@@ -65,7 +65,10 @@ class _FlakyReader implements KeyValueStorage {
 
 SpaceNoteSource _source(KeyValueStorage storage, ItemStore items) =>
     SpaceNoteSource(
-      Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage, items: items)),
+      Space(
+        SpaceConfig(id: 's', name: 'S'),
+        PersistentNoteStore(storage, items: items),
+      ),
     );
 
 void main() {
@@ -101,19 +104,22 @@ void main() {
       expect(store.storageStatus, StorageStatus.unavailable);
     });
 
-    test('a session-only backend that still holds the blob keeps saving', () async {
-      // Not migrated yet: the blob is the copy both this and the next session
-      // read, so the writes do land and the notice would be a false alarm.
-      final storage = _legacy();
-      final store = PersistentNoteStore(
-        storage,
-        key: _key,
-        items: KeyValueItemStore(storage, isDurable: false),
-      );
-      expect([for (final s in await store.all()) s.local.uid], ['n1']);
-      await store.put('n2', _note('n2'));
-      expect(store.storageStatus, StorageStatus.ok);
-    });
+    test(
+      'a session-only backend that still holds the blob keeps saving',
+      () async {
+        // Not migrated yet: the blob is the copy both this and the next session
+        // read, so the writes do land and the notice would be a false alarm.
+        final storage = _legacy();
+        final store = PersistentNoteStore(
+          storage,
+          key: _key,
+          items: KeyValueItemStore(storage, isDurable: false),
+        );
+        expect([for (final s in await store.all()) s.local.uid], ['n1']);
+        await store.put('n2', _note('n2'));
+        expect(store.storageStatus, StorageStatus.ok);
+      },
+    );
 
     test('a platform without a lock across tabs is unavailable', () async {
       final storage = _legacy();
@@ -129,42 +135,45 @@ void main() {
       expect(store.storageStatus, StorageStatus.unavailable);
     });
 
-    test('a tab that gave up waiting for another tab\'s import says so', () async {
-      final storage = _legacy();
-      final inner = MemoryItemStore();
-      final items = ParkingItemStore(inner);
-      final lock = MemoryImportLock();
-      final holder = PersistentNoteStore(
-        storage,
-        key: _key,
-        items: items,
-        importLock: lock,
-      );
-      final peer = PersistentNoteStore(
-        storage,
-        key: _key,
-        items: inner,
-        importLock: lock,
-        importWait: const Duration(milliseconds: 20),
-      );
+    test(
+      'a tab that gave up waiting for another tab\'s import says so',
+      () async {
+        final storage = _legacy();
+        final inner = MemoryItemStore();
+        final items = ParkingItemStore(inner);
+        final lock = MemoryImportLock();
+        final holder = PersistentNoteStore(
+          storage,
+          key: _key,
+          items: items,
+          importLock: lock,
+        );
+        final peer = PersistentNoteStore(
+          storage,
+          key: _key,
+          items: inner,
+          importLock: lock,
+          importWait: const Duration(milliseconds: 20),
+        );
 
-      // The holder is stuck in its import, exactly as a tab whose IndexedDB
-      // request never answers would be.
-      items.hold('write', _item('n1'), 1);
-      final holderLoad = holder.all();
-      await items.arrived('write', _item('n1'), 1);
+        // The holder is stuck in its import, exactly as a tab whose IndexedDB
+        // request never answers would be.
+        items.hold('write', _item('n1'), 1);
+        final holderLoad = holder.all();
+        await items.arrived('write', _item('n1'), 1);
 
-      expect([for (final s in await peer.all()) s.local.uid], ['n1']);
-      expect(peer.storageStatus, StorageStatus.readOnlyWaiting);
+        expect([for (final s in await peer.all()) s.local.uid], ['n1']);
+        expect(peer.storageStatus, StorageStatus.readOnlyWaiting);
 
-      // Once the holder is done, a reload adopts its import and the notice
-      // goes away.
-      items.releaseAll();
-      await holderLoad;
-      final reloaded = PersistentNoteStore(storage, key: _key, items: inner);
-      expect([for (final s in await reloaded.all()) s.local.uid], ['n1']);
-      expect(reloaded.storageStatus, StorageStatus.ok);
-    });
+        // Once the holder is done, a reload adopts its import and the notice
+        // goes away.
+        items.releaseAll();
+        await holderLoad;
+        final reloaded = PersistentNoteStore(storage, key: _key, items: inner);
+        expect([for (final s in await reloaded.all()) s.local.uid], ['n1']);
+        expect(reloaded.storageStatus, StorageStatus.ok);
+      },
+    );
 
     test('a retried load after a lock timeout returns to ok', () async {
       // The flags a load sets describe that attempt only. This tab gives up on
@@ -208,6 +217,46 @@ void main() {
       // The warning is gone because writes are accepted again.
       await peer.put('n2', _note('n2'));
       expect([for (final s in await peer.all()) s.local.uid], ['n1', 'n2']);
+    });
+
+    test('a retry keeps the read-only status until it succeeds', () async {
+      final storage = _legacy();
+      final inner = MemoryItemStore();
+      final holderItems = ParkingItemStore(inner);
+      final peerItems = ParkingItemStore(inner);
+      final lock = MemoryImportLock();
+      final holder = PersistentNoteStore(
+        storage,
+        key: _key,
+        items: holderItems,
+        importLock: lock,
+      );
+      final peer = PersistentNoteStore(
+        _FlakyReader(storage, failOn: 2),
+        key: _key,
+        items: peerItems,
+        importLock: lock,
+        importWait: const Duration(milliseconds: 20),
+      );
+      holderItems.hold('write', _item('n1'), 1);
+      final holderLoad = holder.all();
+      await holderItems.arrived('write', _item('n1'), 1);
+      await expectLater(peer.all(), throwsA(isA<StateError>()));
+      expect(peer.storageStatus, StorageStatus.readOnlyWaiting);
+      holderItems.releaseAll();
+      await holderLoad;
+
+      // The retry is in flight: writes are still refused, so the warning
+      // stays until the retry has succeeded.
+      final metaKey = '$_key/meta';
+      final readsBefore = peerItems.calls('read', metaKey);
+      peerItems.hold('read', metaKey, readsBefore + 1);
+      final retry = peer.all();
+      await peerItems.arrived('read', metaKey, readsBefore + 1);
+      expect(peer.storageStatus, StorageStatus.readOnlyWaiting);
+      peerItems.releaseAll();
+      await retry;
+      expect(peer.storageStatus, StorageStatus.ok);
     });
   });
 

@@ -169,6 +169,18 @@ class PersistentRecords {
   /// pick its records up, which the notice tells the user.
   bool _readOnlyWaiting = false;
 
+  /// What the load now running has found, applied to [_readOnly] and
+  /// [_readOnlyWaiting] when it settles. The flags describe the last settled
+  /// attempt, so a retry in flight keeps the warning (writes are still
+  /// refused) and it clears only once the retry has succeeded.
+  bool _nextReadOnly = false;
+  bool _nextReadOnlyWaiting = false;
+
+  void _commitReadOnly() {
+    _readOnly = _nextReadOnly;
+    _readOnlyWaiting = _nextReadOnlyWaiting;
+  }
+
   /// Whether a legacy blob is there to import: the raw value read on creation,
   /// which is kept until a load settles (see [_legacyRaw]).
   bool get _hasLegacyBlob => _legacyRaw?.isNotEmpty ?? false;
@@ -191,11 +203,15 @@ class PersistentRecords {
             // The load settled, so the blob is no longer needed to decide what
             // the source is; a retry can no longer happen.
             _legacyRaw = null;
+            _commitReadOnly();
             _loaded = true;
             _loading = false;
             _settleWaiters(null, null);
           },
           onError: (Object error, StackTrace trace) {
+            // A failed attempt that already found the store read-only says
+            // so; one that found nothing leaves the last answer standing.
+            if (_nextReadOnly) _commitReadOnly();
             _loading = false;
             _settleWaiters(error, trace);
           },
@@ -241,8 +257,8 @@ class PersistentRecords {
     // failed) is retried, and the retry may take a different branch now that
     // the tab holding the lock has finished. Starting from clean means a load
     // that finds the imported records reports ok and accepts writes again.
-    _readOnly = false;
-    _readOnlyWaiting = false;
+    _nextReadOnly = false;
+    _nextReadOnlyWaiting = false;
     final meta = await _readMeta();
     if (meta != null) {
       await _adoptMeta(meta);
@@ -276,7 +292,7 @@ class PersistentRecords {
       // than slow, and its blob is untouchable until it is done, so this tab
       // stops waiting for it rather than spinning for the session.
       if (!imported) {
-        _readOnlyWaiting = true;
+        _nextReadOnlyWaiting = true;
         await _loadBlobReadOnly();
       }
     } on ImportLockUnavailable {
@@ -301,7 +317,7 @@ class PersistentRecords {
       await _adoptMeta(meta);
       return;
     }
-    _readOnly = true;
+    _nextReadOnly = true;
     // Read it again: the copy the constructor saw may be older than the blob
     // the holder wrote since, and this session exists to show what is there.
     _legacyRaw = storage.read(key);
