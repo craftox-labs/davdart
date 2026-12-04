@@ -381,8 +381,10 @@ void main() {
     });
   });
 
-  group('saved-view board', () {
-    testWidgets('a card has the same properties popover as the unified board', (
+  group('unified board', () {
+    // The saved-view board can no longer be opened from the UI (Views were
+    // removed), so the shared card popover is checked on the unified board.
+    testWidgets('a card has the shared properties popover', (
       t,
     ) async {
       final s = await pumpHomeApp(
@@ -397,10 +399,6 @@ void main() {
         ],
       );
       s.setView(ViewMode.board);
-      await t.runAsync(() async {
-        await s.saveView('Board');
-      });
-      s.applyView(s.savedViews.single);
       await t.pumpAndSettle();
       expect(_k('card-more-n1'), findsOneWidget);
       await t.tap(_k('card-more-n1'));

@@ -217,7 +217,7 @@ void main() {
     expect((work.notes, work.tasks, work.events), (false, true, false));
   });
 
-  test('a paired workspace is gone when its calendar disappears', () async {
+  test('a paired workspace is not gone when only its calendar disappears', () async {
     var body =
         _header +
         _journal +
@@ -243,11 +243,14 @@ void main() {
         '</multistatus>';
     await c.refresh();
 
-    expect(c.gone, {id});
+    // The journal is still on the server: never flagged or removable; the
+    // missing calendar is a separate note.
+    expect(c.gone, isEmpty);
+    expect(c.calendarMissing, {id});
     expect(c.spaces.single.calendar, 'tm/abc-cal/');
   });
 
-  test('a calendar later claimed by another journal is marked gone', () async {
+  test('a calendar later claimed by another journal is absorbed, not gone', () async {
     final storage = MemoryStorage();
     storage.write(
       'davdart.spaces.v1',
@@ -261,7 +264,9 @@ void main() {
 
     await c.signIn('tm', 'pw');
 
-    expect(c.gone, {'srv-tm%2Fabc-cal%2F'});
+    // It still exists on the server as part of the journal's workspace.
+    expect(c.gone, isEmpty);
+    expect(c.absorbed.keys, {'srv-tm%2Fabc-cal%2F'});
     expect(c.spaces.map((s) => s.name), contains('Calendar'));
   });
 

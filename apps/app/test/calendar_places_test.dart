@@ -208,10 +208,14 @@ void main() {
   });
 
   testWidgets(
-    'a project item stays off Home even with the project scope open',
+    'a project item stays off Home even with a project tab open',
     (t) async {
       final s = await _app(t);
+      // A project scope is its tab now; Home is the whole workspace and
+      // lists only personal items.
       s.openFolder('p');
+      expect(s.activeTab, isNotNull);
+      s.showHome();
       await t.pumpAndSettle();
       s.setHomeView(HomeView.calendar);
       await t.pumpAndSettle();

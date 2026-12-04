@@ -832,8 +832,8 @@ void main() {
       final far = hits.firstWhere((h) => h.space.id == SpaceCatalog.planningId);
       await s.openHit(far);
       expect(s.currentSpaceId, SpaceCatalog.planningId);
-      expect(s.peekUid, far.event!.uid);
-      expect(s.peekEvent!.summary, 'Lunch with Anna');
+      // A hit opens in a main tab (the open-in-peek mode is gone).
+      expect(s.mainEventUid, far.event!.uid);
       s.setOpenMode(OpenMode.main);
       final here = (await s.searchAllSpaces('anna')).single;
       await s.openHit(here);
