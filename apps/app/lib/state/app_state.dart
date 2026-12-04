@@ -976,19 +976,35 @@ class AppState extends ChangeNotifier {
     return c != null && c.current != null && c.gone.contains(c.current);
   }
 
-  /// Removes every [removableGone] workspace from this device (the open one
+  /// Looks at the server again before anything is deleted: the workspaces
+  /// still missing from a successful, complete listing (the user space never
+  /// among them), or null when the check could not be made.
+  Future<List<SpaceInfo>?> confirmGone() async {
+    final c = catalog;
+    if (c == null) return null;
+    final still = await c.rescanGone();
+    notifyListeners();
+    if (still == null) return null;
+    return [
+      for (final s in c.spaces)
+        if (still.contains(s.id) && s.id != c.userSpaceId) s,
+    ];
+  }
+
+  /// Removes exactly the workspaces [ids] from this device (the open one
   /// first leaves for the user space). Returns how many went.
-  Future<int> removeGoneSpaces() async {
+  Future<int> removeGoneSpaces(List<String> ids) async {
     final c = catalog;
     if (c == null) return 0;
     var n = 0;
-    for (final sp in removableGone) {
+    for (final id in ids) {
+      if (!c.spaces.any((s) => s.id == id) || id == c.userSpaceId) continue;
       final own = c.userSpaceId;
-      if (sp.id == currentSpaceId && own != null && own != sp.id) {
+      if (id == currentSpaceId && own != null && own != id) {
         if (!await switchSpace(own)) continue;
       }
-      await removeSpace(sp.id);
-      n++;
+      await removeSpace(id);
+      if (!c.spaces.any((s) => s.id == id)) n++;
     }
     return n;
   }
@@ -1005,14 +1021,16 @@ class AppState extends ChangeNotifier {
     try {
       final n = await c.refresh();
       final g = c.gone.length;
-      spacesResult = n == 0 && g == 0
+      spacesResult = c.lastListingPartial
+          ? 'Could not read every collection; no workspace was marked'
+          : n == 0 && g == 0
           ? 'Up to date'
           : ['Added $n', '$g no longer on the server'].join(', ');
       if (c.userSpaceIssue != null) {
         spacesResult = '$spacesResult; ${c.userSpaceIssue}';
       }
       final cur = c.current;
-      if (connected && cur != null && !c.gone.contains(cur)) await sync();
+      if (connected && cur != null) await sync();
     } catch (e) {
       spacesResult = 'Could not refresh: $e';
     }
@@ -3045,10 +3063,15 @@ class AppState extends ChangeNotifier {
       );
       if (again == null) return null;
       final cur = catalog?.current;
+      if (cur != null && session.lastPassOk && !session.collectionMissing) {
+        // The collection answered: whatever flagged it was transient.
+        catalog?.clearGone(cur);
+      }
       if (session.collectionMissing && cur != null) {
         // The collection answers 404: this workspace is not on the server.
         catalog!.markGone(cur);
-        session.syncMessage = 'Not on the server any more';
+        session.syncMessage =
+            'Not found on the server (404). Refresh to check the server.';
         session.notifyListeners();
       }
       ok = ok && session.lastPassOk;

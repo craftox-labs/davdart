@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -14,15 +15,24 @@ class _Server {
   bool bot = true;
   bool down = false;
   bool botReport404 = false;
+  bool paired = false; // Notes is paired with the Cal calendar
+  bool calExists = true;
+  bool calReport404 = false;
+  bool partial = false; // Bot answers 403 instead of being listed
   late final http.Client client = MockClient((r) async {
     if (down) return http.Response('', 401);
-    if (botReport404 && r.url.path.startsWith('/dav/tm/bot/')) {
+    if ((botReport404 || !bot) && r.url.path.startsWith('/dav/tm/bot/')) {
+      return http.Response('', 404);
+    }
+    if ((calReport404 || !calExists) &&
+        r.url.path.startsWith('/dav/tm/cal/') &&
+        r.method != 'PROPFIND') {
       return http.Response('', 404);
     }
     if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-      String coll(String path, String name) =>
+      String coll(String path, String name, {String extra = ''}) =>
           '<response><href>$path</href><propstat><prop>'
-          '<displayname>$name</displayname>'
+          '<displayname>$name</displayname>$extra'
           '<resourcetype><collection/><C:calendar/></resourcetype>'
           '<C:supported-calendar-component-set><C:comp name="VJOURNAL"/>'
           '<C:comp name="VTODO"/><C:comp name="VEVENT"/>'
@@ -31,8 +41,11 @@ class _Server {
         '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
         '<response><href>/dav/tm/</href><propstat><prop>'
         '<resourcetype><collection/></resourcetype></prop></propstat>'
-        '</response>${coll('/dav/tm/notes/', 'Notes')}'
-        '${bot ? coll('/dav/tm/bot/', 'Bot') : ''}</multistatus>',
+        '</response>${coll('/dav/tm/notes/', 'Notes', extra: paired ? '<x:calendar xmlns:x="urn:davdart">cal</x:calendar>' : '')}'
+        '${paired && calExists ? coll('/dav/tm/cal/', 'Cal') : ''}'
+        '${bot ? coll('/dav/tm/bot/', 'Bot') : ''}'
+        '${partial ? '<response><href>/dav/tm/bot/</href><propstat><prop/><status>HTTP/1.1 403 Forbidden</status></propstat></response>' : ''}'
+        '</multistatus>',
         207,
       );
     }
@@ -152,6 +165,147 @@ void main() {
     },
   );
 
+  test('a partial listing marks nothing', () async {
+    final (s, c, server) = await _open();
+    server.bot = false;
+    server.partial = true; // Bot answers 403: unknown, not absent
+    await s.refreshSpaces();
+    expect(c.gone, isEmpty);
+    expect(s.spacesResult, contains('Could not read every collection'));
+  });
+
+  test('a paired calendar is never not-on-server or removable', () async {
+    final m = MemoryStorage();
+    final (s, c, server) = await _open(m);
+    server.paired = true;
+    final cal = c.add('CalOnly');
+    m.write(
+      'sp.${cal.id}.${SpaceNoteSource.loginKey}',
+      '{"path":"tm/cal/","user":"tm"}',
+    );
+    await s.refreshSpaces();
+    expect(c.gone, isNot(contains(cal.id)));
+    expect(c.absorbed[cal.id], 'Notes');
+    expect(s.removableGone.map((e) => e.id), isNot(contains(cal.id)));
+  });
+
+  test('a missing paired calendar is not a missing journal', () async {
+    final (s, c, server) = await _open();
+    server.paired = true;
+    await s.refreshSpaces();
+    server.calExists = false;
+    await s.refreshSpaces();
+    final notes = c.spaces.firstWhere((e) => e.name == 'Notes');
+    expect(c.gone, isNot(contains(notes.id)));
+    expect(c.calendarMissing, contains(notes.id));
+  });
+
+  test('a paired calendar 404 in sync does not flag the workspace', () async {
+    final (s, c, server) = await _open();
+    server.paired = true;
+    await s.refreshSpaces();
+    final notes = c.spaces.firstWhere((e) => e.name == 'Notes');
+    await s.switchSpace(notes.id);
+    while (s.syncing) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    server.calReport404 = true;
+    await s.sync();
+    expect(c.gone, isNot(contains(notes.id)));
+  });
+
+  test('a successful sync clears a stale flag', () async {
+    final (s, c, server) = await _open();
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    await s.switchSpace(bot.id);
+    while (s.syncing) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    c.markGone(bot.id);
+    expect(c.gone, contains(bot.id));
+    await s.sync();
+    expect(c.gone, isNot(contains(bot.id)));
+    expect(server.bot, isTrue);
+  });
+
+  testWidgets('Remove n rescans first: nothing goes on a stale flag or a '
+      'failed check', (t) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, server) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    c.markGone(bot.id); // flagged, but the server still has it
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('workspaces-remove-gone')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('remove-gone-confirm')), findsNothing);
+    expect(c.spaces.any((e) => e.id == bot.id), isTrue);
+    // The rescan also cleared the stale flag.
+    expect(c.gone, isNot(contains(bot.id)));
+    // A failed check removes nothing either.
+    c.markGone(bot.id);
+    server.down = true;
+    await t.runAsync(() => s.confirmGone());
+    expect(await t.runAsync(() => s.confirmGone()), isNull);
+    expect(c.spaces.any((e) => e.id == bot.id), isTrue);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Remove n shows unsynced changes and removes only the list '
+      'shown', (t) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, server) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    await t.runAsync(
+      () => c.sourceFor(bot.id).save(Note(uid: 'n1', summary: 'Mine')),
+    );
+    server.bot = false;
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(s.refreshSpaces);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('workspaces-remove-gone')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    final text = t
+        .widget<Text>(find.byKey(const Key('remove-gone-text')))
+        .data!;
+    expect(text, contains('Bot (1 not synced)'));
+    expect(text, contains('Warning'));
+    // A workspace flagged while the dialog is open is not in its list.
+    final extra = c.add('Extra');
+    c.markGone(extra.id);
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('remove-gone-confirm')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(c.spaces.any((e) => e.id == bot.id), isFalse);
+    expect(c.spaces.any((e) => e.id == extra.id), isTrue);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Remove n cleans up the workspaces not on the server', (t) async {
     t.view.physicalSize = const Size(1500, 900);
     t.view.devicePixelRatio = 1;
@@ -217,7 +371,12 @@ void main() {
     final (s, c, server) =
         await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
     final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
-    await t.runAsync(() => s.switchSpace(bot.id));
+    await t.runAsync(() async {
+      await s.switchSpace(bot.id);
+      while (s.syncing) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
     server.bot = false;
     await t.pumpWidget(DavdartApp(state: s));
     await t.pump(const Duration(milliseconds: 400));

@@ -4,7 +4,6 @@ import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forui/forui.dart';
 
 import 'catalog_helper.dart';
 
@@ -23,16 +22,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The open workspace is never removed from under the user.
-    await t.tap(find.byKey(Key('space-$active')), buttons: kSecondaryButton);
-    await t.pumpAndSettle();
-    // the user space keeps a disabled entry with a reason rather than hiding the row.
-    expect(
-      t.widget<FItem>(find.byKey(Key('menu-space-remove-$active'))).enabled,
-      isFalse,
-    );
-    await t.tapAt(const Offset(1300, 10));
-    await t.pumpAndSettle();
+    // The user space (the open one here) is not managed in Account at all.
+    expect(find.byKey(Key('space-$active')), findsNothing);
     await t.tap(
       find.byKey(Key('space-${other.id}')),
       buttons: kSecondaryButton,

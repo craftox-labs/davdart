@@ -9,6 +9,10 @@ import 'parts.dart';
 String spaceSyncLabel(AppState state, SpaceInfo sp) =>
     state.catalog?.gone.contains(sp.id) ?? false
     ? 'Not on the server any more'
+    : state.catalog?.absorbed[sp.id] != null
+    ? 'Now part of ${state.catalog!.absorbed[sp.id]}'
+    : state.catalog?.calendarMissing.contains(sp.id) ?? false
+    ? 'Its calendar is not on the server'
     : sp.id == state.currentSpaceId && state.syncing
     ? 'Syncing…'
     : sp.onServer

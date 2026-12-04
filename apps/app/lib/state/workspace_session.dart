@@ -623,8 +623,15 @@ class WorkspaceSession extends ChangeNotifier {
       } catch (e) {
         if (stale(s)) return false;
         lastPassOk = false;
-        if (_is404(e)) collectionMissing = true;
-        taskProblem = 'Tasks: sync failed: $e';
+        if (_is404(e)) {
+          // Paired: the calendar is missing, the journal may be fine.
+          if (s.pairedConnected) {
+            taskProblem = 'Tasks: the paired calendar is not on the server';
+          } else {
+            collectionMissing = true;
+          }
+        }
+        taskProblem ??= 'Tasks: sync failed: $e';
       }
       try {
         final loaded = supportsTasks() ? await s.loadTasks() : <Task>[];
@@ -649,8 +656,14 @@ class WorkspaceSession extends ChangeNotifier {
       } catch (e) {
         if (stale(s)) return false;
         lastPassOk = false;
-        if (_is404(e)) collectionMissing = true;
-        eventProblem = 'Events: sync failed: $e';
+        if (_is404(e)) {
+          if (s.pairedConnected) {
+            eventProblem = 'Events: the paired calendar is not on the server';
+          } else {
+            collectionMissing = true;
+          }
+        }
+        eventProblem ??= 'Events: sync failed: $e';
       }
       try {
         final loaded = supportsEvents() ? await s.loadEvents() : <Event>[];

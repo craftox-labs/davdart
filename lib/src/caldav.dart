@@ -283,6 +283,7 @@ class CalDavClient {
     required String username,
     required String password,
     http.Client? client,
+    void Function()? onPartial,
   }) async {
     final h = _withSlash(home);
     final c = CalDavClient(
@@ -308,6 +309,28 @@ class CalDavClient {
           .where((e) => e.name.local == name)
           .firstOrNull;
       final href = find('href')?.innerText.trim();
+      // A listed collection whose answer is an error (no rights, a broken
+      // collection) is unknown, not absent: the caller must not read the
+      // listing as complete.
+      bool is2xx(String t) => RegExp(r'\s2\d\d(\s|$)').hasMatch(t);
+      final own = resp.childElements.where((e) => e.name.local == 'status');
+      final stats = resp.childElements
+          .where((e) => e.name.local == 'propstat')
+          .map(
+            (p) => p.childElements
+                .where((e) => e.name.local == 'status')
+                .map((e) => e.innerText)
+                .firstOrNull,
+          )
+          .toList();
+      final failed =
+          (own.isNotEmpty && !is2xx(own.first.innerText)) ||
+          (stats.isNotEmpty &&
+              stats.every((x) => x != null) &&
+              !stats.any((x) => is2xx(x!)));
+      if (failed && href != null && h.resolve(href).path != h.path) {
+        onPartial?.call();
+      }
       // `calendar` is also the CalDAV resourcetype: only the DAVDART
       // namespace is the pairing property.
       if (href == null ||

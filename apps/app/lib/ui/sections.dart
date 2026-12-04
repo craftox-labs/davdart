@@ -1252,13 +1252,13 @@ class AccountSection extends _Section {
           key: const Key('workspaces-remove-gone'),
         ),
       _WorkspacesGroup(state: state, onPick: onPick),
-      if (state.currentIsGone)
-        const _Muted(
-          'This workspace is not on the server.',
-          key: Key('sync-not-on-server'),
-        )
-      else if (state.connected) ...[
+      if (state.connected) ...[
         _label(context, 'SYNC'),
+        if (state.currentIsGone)
+          const _Muted(
+            'This workspace may not be on the server. Refresh checks.',
+            key: Key('sync-not-on-server'),
+          ),
         _item(
           FLucideIcons.refreshCcw,
           state.syncing ? 'Syncing…' : 'Sync this workspace now',

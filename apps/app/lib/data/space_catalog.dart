@@ -522,8 +522,10 @@ class SpaceCatalog {
   /// A paired Space is gone when its journal is gone or the calendar it
   /// claims is no longer on the server. An empty listing is not trusted as
   /// "everything was deleted", so it leaves [gone] alone.
-  void _updateGone(List<FoundCollection> found) {
-    if (found.isEmpty) return;
+  bool _updateGone(List<FoundCollection> found) {
+    // Not trusted as "everything was deleted" (empty), nor when some listed
+    // collection answered with an error (partial): change nothing.
+    if (found.isEmpty || _partial) return false;
     final here = {
       for (final f in found) ...[
         _norm(f.path),
@@ -531,22 +533,63 @@ class SpaceCatalog {
       ],
     };
     final journals = {for (final f in found) _norm(f.path): f};
-    // A calendar another journal has claimed is no longer its own Space.
+    // A calendar another journal has claimed is no longer its own Space: it
+    // is part of that workspace (never "not on the server", never removable).
     final claimed = {
       for (final f in found)
-        if (f.calendarHref != null) _norm(f.calendarHref!),
+        if (f.calendarHref != null) _norm(f.calendarHref!): f.name,
     };
-    gone
-      ..clear()
-      ..addAll([
-        for (final s in spaces)
-          if (serverPathOf(s) case final path?)
-            if (claimed.contains(path) ||
-                !here.contains(path) ||
-                (s.calendar != null && journals[path]?.calendarMissing == true))
-              s.id,
-      ]);
+    gone.clear();
+    absorbed.clear();
+    calendarMissing.clear();
+    for (final s in spaces) {
+      final path = serverPathOf(s);
+      if (path == null) continue;
+      if (claimed.containsKey(path)) {
+        absorbed[s.id] = claimed[path]!;
+      } else if (!here.contains(path)) {
+        gone.add(s.id);
+      } else if (s.calendar != null &&
+          journals[path]?.calendarMissing == true) {
+        calendarMissing.add(s.id);
+      }
+    }
     _saveGone();
+    return true;
+  }
+
+  /// Spaces whose collection is now the paired calendar of another workspace
+  /// (id to that workspace's name). Not saved.
+  final Map<String, String> absorbed = {};
+
+  /// Journal Spaces whose paired calendar is gone from the server while the
+  /// journal is still there. Not saved; shown as a sync note, not removable.
+  final Set<String> calendarMissing = {};
+
+  bool _partial = false;
+
+  /// The last discovery listed some collection only as an error answer, so
+  /// nothing was judged missing.
+  bool get lastListingPartial => _partial;
+
+  /// Looks at the server again and returns the ids of Spaces still missing
+  /// from a successful, complete listing; null when the check could not be
+  /// made (no account, offline, refused, partial listing). Updates [gone].
+  Future<Set<String>?> rescanGone() async {
+    final a = account;
+    if (a == null) return null;
+    try {
+      final found = await _discover(a.user, a.password);
+      if (!_updateGone(found)) return null;
+      return {...gone};
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A Space the server is reachable for again: its flag goes.
+  void clearGone(String id) {
+    if (gone.remove(id)) _saveGone();
   }
 
   /// The normalised server path a Space is backed by: its account collection,
@@ -587,11 +630,13 @@ class SpaceCatalog {
   final Set<String> gone = {};
 
   Future<List<FoundCollection>> _discover(String user, String password) async {
+    _partial = false;
     final found = await CalDavClient.discover(
       _davBase.resolve('${Uri.encodeComponent(user)}/'),
       username: user,
       password: password,
       client: httpClient,
+      onPartial: () => _partial = true,
     );
     final all = [
       for (final c in found)
@@ -1265,6 +1310,8 @@ class SpaceCatalog {
   void signOut() {
     account = null;
     gone.clear();
+    absorbed.clear();
+    calendarMissing.clear();
     _saveGone();
     storage.write(_accountKey, '');
     for (var i = 0; i < spaces.length; i++) {

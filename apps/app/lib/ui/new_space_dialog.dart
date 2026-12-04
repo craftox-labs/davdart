@@ -158,6 +158,22 @@ Future<void> showRemoveSpaceDialog(
   SpaceInfo sp,
 ) async {
   final gone = state.catalog?.gone.contains(sp.id) ?? false;
+  if (gone && state.catalog?.account != null) {
+    // A flag is only a hint: the server is asked again before deleting.
+    final still = await state.confirmGone();
+    if (!context.mounted) return;
+    if (still == null || !still.any((s) => s.id == sp.id)) {
+      showFToast(
+        context: context,
+        title: Text(
+          still == null
+              ? 'Could not check the server; nothing was removed.'
+              : '${sp.name} is on the server; nothing was removed.',
+        ),
+      );
+      return;
+    }
+  }
   final unsynced = await state.unsyncedIn(sp.id);
   if (!context.mounted) return;
   final warn = unsynced == 0
@@ -307,18 +323,42 @@ Future<void> showDeleteFromServerDialog(
   );
 }
 
-/// Confirms removing every workspace that is not on the server from this
-/// device, naming them. Local copies are deleted; the server is untouched.
-Future<void> showRemoveGoneDialog(BuildContext context, AppState state) {
-  final list = state.removableGone;
-  if (list.isEmpty) return Future.value();
+/// Confirms removing the workspaces that are not on the server from this
+/// device. The server is asked again first: only workspaces missing from a
+/// successful, complete listing are offered, each with its count of changes
+/// never synced, and exactly those listed are removed.
+Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
+  final list = await state.confirmGone();
+  if (!context.mounted) return;
+  if (list == null || list.isEmpty) {
+    showFToast(
+      context: context,
+      title: Text(
+        list == null
+            ? 'Could not check the server; nothing was removed.'
+            : 'Nothing to remove: the server lists every workspace.',
+      ),
+    );
+    return;
+  }
+  final counts = {for (final sp in list) sp.id: await state.unsyncedIn(sp.id)};
+  if (!context.mounted) return;
+  final unsynced = counts.values.fold<int>(0, (a, b) => a + b);
+  final names = list
+      .map(
+        (sp) => counts[sp.id] == 0
+            ? sp.name
+            : '${sp.name} (${counts[sp.id]} not synced)',
+      )
+      .join(', ');
+  final ids = [for (final sp in list) sp.id];
   return showAppDialog(
     context,
     title: 'Remove ${list.length} from this device?',
     content: Text(
-      'Not on the server any more: ${list.map((s) => s.name).join(', ')}. '
-      'The local copies on this device are deleted, including any changes '
-      'that were never synced. Nothing on the server is touched.',
+      'Not on the server any more: $names. The local copies on this device '
+      'are deleted. Nothing on the server is touched.'
+      '${unsynced == 0 ? '' : ' Warning: $unsynced item${unsynced == 1 ? ' has' : 's have'} changes that were never synced and will be lost.'}',
       key: const Key('remove-gone-text'),
     ),
     actions: [
@@ -328,7 +368,7 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) {
         key: const Key('remove-gone-confirm'),
         onPress: (ctx) async {
           Navigator.of(ctx).pop();
-          await state.removeGoneSpaces();
+          await state.removeGoneSpaces(ids);
         },
       ),
     ],

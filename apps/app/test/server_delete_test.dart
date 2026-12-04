@@ -176,23 +176,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The active workspace keeps its manage-panel action, but no row menu one.
-    await t.tap(
-      find.byKey(Key('space-${s.catalog!.current}')),
-      buttons: kSecondaryButton,
-    );
-    await t.pumpAndSettle();
-    // the user space keeps its disabled menu entry, with a reason, instead of hiding it.
-    expect(
-      t
-          .widget<FItem>(
-            find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
-          )
-          .enabled,
-      isFalse,
-    );
-    await t.tapAt(const Offset(1300, 10));
-    await t.pumpAndSettle();
+    // The user space (the open one) is not listed in Account.
+    expect(find.byKey(Key('space-${s.catalog!.current}')), findsNothing);
     await t.tap(find.byKey(Key('space-${work.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('menu-space-delete-server-${work.id}')));

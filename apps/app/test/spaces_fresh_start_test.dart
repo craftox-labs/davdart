@@ -369,13 +369,8 @@ void main() {
       await t.pumpAndSettle();
 
       expect(s.currentSpaceName, 'tm');
-      expect(
-        find.descendant(
-          of: find.byKey(Key('space-${own.id}')),
-          matching: find.text('tm'),
-        ),
-        findsWidgets,
-      );
+      // The user space is named in the rail, not listed in Account.
+      expect(find.byKey(Key('space-${own.id}')), findsNothing);
       expect(t.takeException(), isNull);
     });
   });
