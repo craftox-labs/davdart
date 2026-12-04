@@ -50,6 +50,30 @@ void main() {
     expect(s.log.where((l) => l.startsWith('DELETE')), hasLength(1));
   });
 
+  test('a failed create surfaces its rollback error and leftover', () async {
+    for (final (failAt, leftover) in [
+      (1, '/dav/bot/new-cal/'),
+      (2, '/dav/bot/new/'),
+    ]) {
+      final s = FakePairedHome(seed: false)
+        ..failPropPatchAt = 1
+        ..failDeleteAt = failAt;
+      await expectLater(
+        () => _svc(s).createWorkspace('New', id: 'new'),
+        throwsA(isA<CollectionSafetyException>().having(
+          (e) => e.message,
+          'message',
+          allOf(
+            contains('rollback failed'),
+            contains('503'),
+            contains(leftover),
+          ),
+        )),
+      );
+      expect(s.collections.keys, {leftover});
+    }
+  });
+
   test('a dry run creates nothing; rename touches the journal name', () async {
     final s = FakePairedHome();
     final c = await _svc(s).createWorkspace('X', dryRun: true);

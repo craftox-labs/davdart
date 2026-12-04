@@ -267,25 +267,29 @@ class CollectionService {
         password: password,
         client: httpClient,
       );
-    } catch (_) {
-      // Best effort rollback: report the original failure, not a cleanup one.
-      try {
-        if (calendar != null) {
+    } catch (e) {
+      // Try both deletions even if one fails: the error must name every
+      // collection that is still on the server.
+      final failures = <String>[];
+      final leftovers = <Uri>[];
+      for (final target in [if (calendar != null) calendar, journal]) {
+        try {
           await CalDavClient.deleteCollection(
-            calendar,
+            target,
             username: username,
             password: password,
             client: httpClient,
           );
+        } catch (cleanup) {
+          failures.add('${target.path}: $cleanup');
+          leftovers.add(target);
         }
-        await CalDavClient.deleteCollection(
-          journal,
-          username: username,
-          password: password,
-          client: httpClient,
-        );
-      } catch (_) {}
-      rethrow;
+      }
+      if (failures.isEmpty) rethrow;
+      throw CollectionSafetyException(
+        'create failed: $e; rollback failed: ${failures.join('; ')}. '
+        'Left behind: ${leftovers.map((u) => u.path).join(', ')}',
+      );
     }
     return CollectionChange(
       'create-workspace',

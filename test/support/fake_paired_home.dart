@@ -31,10 +31,13 @@ class FakePairedHome {
   final String name;
   final log = <String>[];
 
-  /// When set, the nth MKCALENDAR or collection DELETE (1-based) is refused.
+  /// When set, the nth MKCALENDAR, PROPPATCH or collection DELETE (1-based)
+  /// is refused.
   int failMkCalendarAt = 0;
+  int failPropPatchAt = 0;
   int failDeleteAt = 0;
   int _mkCalendarCount = 0;
+  int _patchCount = 0;
   int _deleteCount = 0;
   final collections = <String, _FakeCollection>{};
   late final http.Client client;
@@ -112,6 +115,7 @@ class FakePairedHome {
       return http.Response('', 201);
     }
     if (r.method == 'PROPPATCH') {
+      if (++_patchCount == failPropPatchAt) return http.Response('', 503);
       final c = collections[path];
       if (c == null) return http.Response('', 404);
       final pairing = RegExp(r'<x:calendar>(.*?)</x:calendar>')
