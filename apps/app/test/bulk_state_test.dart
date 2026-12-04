@@ -135,6 +135,30 @@ void main() {
     expect(_status(s, 'n1'), 'todo');
   });
 
+  testWidgets('a bulk action shows syncing while it runs, then clears it', (
+    t,
+  ) async {
+    final s = await _app(t);
+    var saw = false;
+    s.addListener(() => saw = saw || s.syncing);
+    s.selectAll(['t1', 'n1']);
+    await t.runAsync(() => s.bulkSetStatus('doing'));
+    await t.pumpAndSettle();
+    expect(saw, isTrue);
+    expect(s.syncing, isFalse);
+  });
+
+  testWidgets('a bulk action leaves a running pass its syncing flag', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.syncing = true; // a pass is in flight
+    s.selectAll(['t1']);
+    await t.runAsync(() => s.bulkSetStatus('doing'));
+    expect(s.syncing, isTrue);
+    s.syncing = false;
+  });
+
   testWidgets('a status already set changes and posts nothing', (t) async {
     final s = await _app(t);
     s.selectAll(['n1', 'n2']);

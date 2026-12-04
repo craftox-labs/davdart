@@ -950,6 +950,26 @@ void main() {
       },
     );
 
+    test('moving to another space shows syncing, then clears it', () async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      await s.addNote('Ship', status: 'doing');
+      final uid = s.notes.single.uid;
+      await s.createSpace('Other');
+      final otherId = s.currentSpaceId!;
+      await s.switchSpace('planning');
+      var saw = false;
+      s.addListener(() => saw = saw || s.syncing);
+      expect(await s.moveToSpace(uid, otherId), 1);
+      expect(saw, isTrue);
+      expect(s.syncing, isFalse);
+      // A refused move clears it too.
+      expect(await s.moveToSpace('nope', otherId), isNull);
+      expect(s.syncing, isFalse);
+    });
+
     test('move a folder and its notes to another space', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);

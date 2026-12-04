@@ -771,6 +771,62 @@ class WorkspaceSession extends ChangeNotifier {
     required void Function(List<Event>) setEvents,
     required void Function() afterMove,
     required Future<void> Function() thenSync,
+  }) => holdSyncing(
+    (release) => _moveToSpace(
+      uid,
+      targetId,
+      catalog: catalog,
+      settleDrafts: settleDrafts,
+      setNotes: setNotes,
+      setTasks: setTasks,
+      setEvents: setEvents,
+      afterMove: afterMove,
+      thenSync: thenSync,
+      release: release,
+    ),
+  );
+
+  /// Shows the Space as syncing while [body] runs (a move or bulk action
+  /// uploads and deletes), so no pass starts on top of it. Leaves the flag
+  /// alone when a pass already owns it, and never clears it for a Space
+  /// opened since (the stale-pass rule of [syncPass]). [body] calls `release`
+  /// itself before handing over to a sync; the finally covers every other exit.
+  Future<T> holdSyncing<T>(
+    Future<T> Function(void Function() release) body,
+  ) async {
+    final s = source;
+    final owned = !syncing;
+    var released = !owned;
+    void release() {
+      if (released) return;
+      released = true;
+      if (!stale(s)) syncing = false;
+    }
+
+    if (owned) {
+      syncing = true;
+      notifyListeners();
+    }
+    try {
+      return await body(release);
+    } finally {
+      final was = released;
+      release();
+      if (!was && !stale(s)) notifyListeners();
+    }
+  }
+
+  Future<int?> _moveToSpace(
+    String uid,
+    String targetId, {
+    required void Function() release,
+    required SpaceCatalog? Function() catalog,
+    required Future<bool> Function(Iterable<String>) settleDrafts,
+    required void Function(List<Note>) setNotes,
+    required void Function(List<Task>) setTasks,
+    required void Function(List<Event>) setEvents,
+    required void Function() afterMove,
+    required Future<void> Function() thenSync,
   }) async {
     final c = catalog();
     final src = source;
@@ -966,6 +1022,7 @@ class WorkspaceSession extends ChangeNotifier {
       afterMove();
       drafts.removeWhere((u, d) => !d.dirty && tree.find(u) == null);
       error = null;
+      release();
       notifyListeners();
       if (connected) thenSync();
       return count;

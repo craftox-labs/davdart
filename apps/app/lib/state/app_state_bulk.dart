@@ -205,6 +205,13 @@ extension BulkActions on AppState {
     Future<bool> Function(String uid) op,
   ) async {
     if (_undoBatch != null || !bulk.active) return 0;
+    return session.holdSyncing((_) => _runBulk(label, op));
+  }
+
+  Future<int> _runBulk(
+    String Function(int n) label,
+    Future<bool> Function(String uid) op,
+  ) async {
     final uids = bulk.ids;
     bulk.clear();
     _bulkChanged();
