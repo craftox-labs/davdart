@@ -962,7 +962,7 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || c.account == null) return;
     try {
-      final n = await c.refresh(force: true);
+      final n = await c.refresh();
       final g = c.gone.length;
       syncMessage = [
         n == 0 ? 'No new collections' : 'Added $n',

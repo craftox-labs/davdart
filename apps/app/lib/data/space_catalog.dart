@@ -135,8 +135,7 @@ class SpaceCatalog {
     this.httpClient,
     this.backupDir,
     this.items,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now {
+  }) {
     _loadAccount();
     _load();
     unawaited(pendingRecordCleanup);
@@ -182,13 +181,6 @@ class SpaceCatalog {
   final List<SpaceInfo> spaces = [];
   final Set<String> _deleted = {};
   String? current;
-
-  final DateTime Function() _clock;
-
-  /// How long an automatic refresh leaves a failed user-space creation alone.
-  static const userSpaceRetryAfter = Duration(minutes: 5);
-  DateTime? _userSpaceFailedAt;
-  String? _lastUserSpaceIssue;
 
   String? _userSpaceId;
 
@@ -506,10 +498,9 @@ class SpaceCatalog {
 
   /// Finds collections created elsewhere since sign-in.
   ///
-  /// After a failed user-space creation an automatic refresh does not try
-  /// again for [userSpaceRetryAfter] (the issue stays shown); pass [force]
-  /// when the user asked for it.
-  Future<int> refresh({bool force = false}) async {
+  /// Only user actions call this (buttons, palette), so a failed user-space
+  /// creation is retried once per request and needs no backoff.
+  Future<int> refresh() async {
     final a = account;
     if (a == null) return 0;
     final found = await _discover(a.user, a.password);
@@ -518,15 +509,6 @@ class SpaceCatalog {
     try {
       final added = await _addFound(found);
       _updateGone(found);
-      final failed = _userSpaceFailedAt;
-      if (!force &&
-          failed != null &&
-          _clock().difference(failed) < userSpaceRetryAfter &&
-          !found.any((f) => f.isUserSpace)) {
-        _fallbackLocalUserSpace();
-        userSpaceIssue = _lastUserSpaceIssue;
-        return added;
-      }
       return added + await _resolveUserSpace(found, a);
     } finally {
       _deferUserSpace = false;
@@ -805,7 +787,6 @@ class SpaceCatalog {
       return 0;
     }
     final added = await _createUserSpacePair(a, found);
-    if (userSpaceIssue == null) _userSpaceFailedAt = null;
     _fallbackLocalUserSpace();
     return added;
   }
@@ -814,8 +795,6 @@ class SpaceCatalog {
   /// not be made, instead of silently locking an unrelated Space in.
   void _userSpaceCreationFailed(Object error) {
     userSpaceIssue = 'Could not create your own workspace: $error';
-    _userSpaceFailedAt = _clock();
-    _lastUserSpaceIssue = userSpaceIssue;
     final local = _defaultLocalUserSpaceId();
     if (local != null) {
       _chooseUserSpace(local);
@@ -905,6 +884,14 @@ class SpaceCatalog {
     // the same path, _addFound adopts it in place; if creation fails it stays
     // a (gone) workspace for the user to remove through the normal prompt.
 
+    // Recovery only: the stale Space's local items must be sent again, not
+    // read as deleted by a sync that races the creation. Written before the
+    // first collection exists; if creation fails the flag only makes the next
+    // sync re-attach, which is harmless.
+    final stale = spaces.indexWhere((s) => s.collection == journalPath);
+    if (stale >= 0) {
+      _scoped(spaces[stale].id).write(SpaceNoteSource.resyncKey, '1');
+    }
     var createdJournal = false;
     var createdCalendar = false;
     try {
@@ -978,9 +965,6 @@ class SpaceCatalog {
     ]);
     final at = spaces.indexWhere((s) => s.collection == journalPath);
     if (at >= 0) {
-      // The new pair is empty: local items must be sent again, not read as
-      // deleted by the next sync.
-      _scoped(spaces[at].id).write(SpaceNoteSource.resyncKey, '1');
       // The journal is back on the server, so this Space is no longer gone.
       gone.remove(spaces[at].id);
       _chooseUserSpace(spaces[at].id);
@@ -1255,6 +1239,7 @@ class SpaceCatalog {
       // again merges by note id and never replays local deletes to the server.
       final own = _scoped(s.id);
       own.write(SpaceNoteSource.lastServerKey, '');
+      own.write(SpaceNoteSource.resyncKey, '');
       own.write(SpaceNoteSource.loginKey, '');
     }
     _save();

@@ -78,9 +78,15 @@ class TaskSyncEngine {
   Future<SyncReport> applyFetchedAndPush(
     TaskSyncResult res, {
     required String? tokenUsed,
+    bool collectionEmpty = false,
   }) async {
     final report = SyncReport();
-    await applyFetched(res, tokenUsed: tokenUsed, report: report);
+    await applyFetched(
+      res,
+      tokenUsed: tokenUsed,
+      report: report,
+      collectionEmpty: collectionEmpty,
+    );
     await _push(report);
     return report;
   }
@@ -91,6 +97,10 @@ class TaskSyncEngine {
     TaskSyncResult res, {
     required String? tokenUsed,
     SyncReport? report,
+
+    /// The whole collection (every component in it) came back empty on a full
+    /// listing: synced items here mean it was recreated, not emptied.
+    bool collectionEmpty = false,
   }) async {
     final out = report ?? SyncReport();
     for (final h in res.unparsableHrefs) {
@@ -108,7 +118,7 @@ class TaskSyncEngine {
         // Present but unreadable: never treated as deleted.
         for (final h in res.unparsableHrefs) _path(h),
       };
-      if (present.isEmpty && await _remoteWasWiped(all)) {
+      if (collectionEmpty && present.isEmpty && await _remoteWasWiped(all)) {
         // The whole collection is empty while synced items exist here: it
         // was recreated, not emptied one item at a time. Send them again.
       } else {

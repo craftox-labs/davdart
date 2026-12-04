@@ -111,13 +111,18 @@ class Space {
   Future<SyncReport?> applyFetchedAndPush(
     SyncResult res, {
     required String? tokenUsed,
+    bool collectionEmpty = false,
   }) async {
     if (needsPassword) {
       throw StateError('${config.name} has a server but no login yet');
     }
     return isLocalOnly
         ? null
-        : _sync.applyFetchedAndPush(res, tokenUsed: tokenUsed);
+        : _sync.applyFetchedAndPush(
+            res,
+            tokenUsed: tokenUsed,
+            collectionEmpty: collectionEmpty,
+          );
   }
 
   /// Connects this Space to a CalDAV collection. Every note here counts as not

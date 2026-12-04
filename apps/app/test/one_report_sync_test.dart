@@ -217,13 +217,15 @@ void main() {
     server.externalDelete('n.ics');
     server.externalDelete('t.ics');
     server.externalDelete('e.ics');
+    // Not an empty collection: that reads as recreated and keeps local items.
+    server.external('keep.ics', noteIcs('keep', 'Keep'));
     await tokens(src, notes: 'v3');
     syncBodies.clear();
     await tokens(src, notes: 'bad');
     await pullAll(src);
 
     expect(syncBodies, hasLength(2));
-    expect(await src.space.notes(), isEmpty);
+    expect((await src.space.notes()).map((n) => n.uid), ['keep']);
     expect(await src.loadTasks(), isEmpty);
     expect(await src.loadEvents(), isEmpty);
   });

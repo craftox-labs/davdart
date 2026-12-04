@@ -291,8 +291,9 @@ class SpaceNoteSource implements EditableNoteSource {
 
   /// Like [Space.attach] for tasks: every task counts as not yet on the
   /// server, so the first sync sends them and merges by UID.
-  Future<void> _attachTasks() async {
+  Future<void> _attachTasks({bool keepDeleted = false}) async {
     for (final s in await taskStore.all()) {
+      if (keepDeleted && s.deleted) continue;
       s.base = null;
       s.local.href = null;
       s.local.etag = null;
@@ -357,8 +358,9 @@ class SpaceNoteSource implements EditableNoteSource {
 
   /// Like [Space.attach] for events: every event counts as not yet on the
   /// server, so the first sync sends them and merges by UID.
-  Future<void> _attachEvents() async {
+  Future<void> _attachEvents({bool keepDeleted = false}) async {
     for (final s in await eventStore.all()) {
+      if (keepDeleted && s.deleted) continue;
       s.base = null;
       s.local.href = null;
       s.local.etag = null;
@@ -392,7 +394,8 @@ class SpaceNoteSource implements EditableNoteSource {
   /// Set by the catalog when it adopts a recreated, empty collection pair for
   /// this Space. The next sync counts every local item as not yet on the
   /// server, so a full listing re-uploads them instead of reading their
-  /// absence as remote deletions.
+  /// absence as remote deletions. Items another device deleted before the
+  /// recreating device synced them are sent back too.
   static const resyncKey = 'davdart.resync.v1';
 
   bool get connected => _login != null;
@@ -481,6 +484,7 @@ class SpaceNoteSource implements EditableNoteSource {
         await calClient.listEvents();
       }
     }
+    flags?.write(resyncKey, '');
     if (replaceLocal) {
       for (final n in await space.store.all()) {
         await space.store.remove(n.local.uid);
@@ -524,6 +528,7 @@ class SpaceNoteSource implements EditableNoteSource {
   }
 
   Future<void> disconnect() async {
+    flags?.write(resyncKey, '');
     await space.detach();
     _paired = false;
     _calClient = null;
@@ -568,9 +573,11 @@ class SpaceNoteSource implements EditableNoteSource {
       // Tokens belong to the old calendar. Without this a full listing on
       // the new one looks like remote deletions of every local task/event.
       // Local items also count as unsynced, so those missing from the new
-      // calendar are uploaded rather than dropped.
-      await _attachTasks();
-      await _attachEvents();
+      // calendar are uploaded rather than dropped. Pending local deletions
+      // stay pending. Trade-off: merging against an empty base can bring
+      // back a field another device cleared in the new calendar.
+      await _attachTasks(keepDeleted: true);
+      await _attachEvents(keepDeleted: true);
       _calendarChanged = false;
     }
     if (pairedConnected) {
@@ -616,11 +623,21 @@ class SpaceNoteSource implements EditableNoteSource {
         events: events ? failed : null,
       );
     }
+    final empty =
+        notes &&
+        tasks &&
+        events &&
+        _noItems(bundle.notes.changed, bundle.notes.unparsableHrefs) &&
+        _noItems(bundle.tasks.changed, bundle.tasks.unparsableHrefs) &&
+        _noItems(bundle.events.changed, bundle.events.unparsableHrefs);
     return SpaceSyncOutcome(
       notes: notes
           ? await _applied(
-              () =>
-                  space.applyFetchedAndPush(bundle.notes, tokenUsed: usedToken),
+              () => space.applyFetchedAndPush(
+                bundle.notes,
+                tokenUsed: usedToken,
+                collectionEmpty: empty,
+              ),
             )
           : null,
       tasks: tasks
@@ -628,6 +645,7 @@ class SpaceNoteSource implements EditableNoteSource {
               () => _tasks.applyFetchedAndPush(
                 bundle.tasks,
                 tokenUsed: usedToken,
+                collectionEmpty: empty,
               ),
             )
           : null,
@@ -636,6 +654,7 @@ class SpaceNoteSource implements EditableNoteSource {
               () => _events.applyFetchedAndPush(
                 bundle.events,
                 tokenUsed: usedToken,
+                collectionEmpty: empty,
               ),
             )
           : null,
@@ -678,7 +697,11 @@ class SpaceNoteSource implements EditableNoteSource {
           usedToken = null;
           fetched = await journal.sync();
         }
-        return space.applyFetchedAndPush(fetched, tokenUsed: usedToken);
+        return space.applyFetchedAndPush(
+          fetched,
+          tokenUsed: usedToken,
+          collectionEmpty: _noItems(fetched.changed, fetched.unparsableHrefs),
+        );
       });
     }
 
@@ -717,6 +740,11 @@ class SpaceNoteSource implements EditableNoteSource {
         events: events ? failed : null,
       );
     }
+    final empty =
+        tasks &&
+        events &&
+        _noItems(bundle.tasks.changed, bundle.tasks.unparsableHrefs) &&
+        _noItems(bundle.events.changed, bundle.events.unparsableHrefs);
     return SpaceSyncOutcome(
       notes: noteOutcome,
       tasks: tasks
@@ -724,6 +752,7 @@ class SpaceNoteSource implements EditableNoteSource {
               () => _tasks.applyFetchedAndPush(
                 bundle!.tasks,
                 tokenUsed: usedToken,
+                collectionEmpty: empty,
               ),
             )
           : null,
@@ -732,11 +761,15 @@ class SpaceNoteSource implements EditableNoteSource {
               () => _events.applyFetchedAndPush(
                 bundle!.events,
                 tokenUsed: usedToken,
+                collectionEmpty: empty,
               ),
             )
           : null,
     );
   }
+
+  static bool _noItems(List<Object?> changed, List<String> unparsable) =>
+      changed.isEmpty && unparsable.isEmpty;
 
   Future<String?> _commonToken({
     required bool notes,

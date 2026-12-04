@@ -374,73 +374,41 @@ void main() {
     },
   );
 
-  test('a failed user-space creation is not retried by an automatic refresh '
-      'for a few minutes', () async {
-    var now = DateTime(2026, 12, 4, 10);
-    var creates = 0;
+  test('recovery flags the Space for resync before the pair is created, '
+      'and sign-out clears it', () async {
+    var body = _listing(
+      _journal('tm', 'tm', pairing: 'tm-cal', owner: 'tm') +
+          _calendar('tm-cal', 'tm calendar'),
+    );
+    late String key;
+    final storage = MemoryStorage();
+    String? flagAtFirstCreate;
     final client = MockClient((r) async {
       if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(_listing(_journal('work', 'Work')), 207);
+        return http.Response(body, 207);
       }
       if (r.method == 'MKCALENDAR') {
-        creates++;
-        return http.Response('', 403);
+        flagAtFirstCreate ??= storage.read(key) ?? '';
+        return http.Response('', 201);
       }
+      if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
       return http.Response('', 404);
     });
-    final c = SpaceCatalog(
-      MemoryStorage(),
-      davBase: Uri.parse('https://fake.test/dav/'),
-      httpClient: client,
-      clock: () => now,
-    );
+    final c = _catalog(storage, client);
     await c.signIn('tm', 'pw');
-    expect(creates, 1);
+    final old = c.userSpaceInfo!;
+    key = 'sp.${old.id}.${SpaceNoteSource.resyncKey}';
+    expect(storage.read(key) ?? '', isEmpty);
 
-    now = now.add(const Duration(minutes: 1));
+    body = _listing(_journal('work', 'Work'));
     await c.refresh();
-    expect(creates, 1);
-    expect(c.userSpaceIssue, contains('own workspace'));
 
-    await c.refresh(force: true);
-    expect(creates, 2);
+    expect(flagAtFirstCreate, isNotEmpty);
+    expect(storage.read(key), isNotEmpty);
 
-    now = now.add(
-      SpaceCatalog.userSpaceRetryAfter + const Duration(seconds: 1),
-    );
-    await c.refresh();
-    expect(creates, 3);
+    c.signOut();
+    expect(storage.read(key), isEmpty);
   });
-
-  test(
-    'a recreated user-space pair makes the next sync resend local items',
-    () async {
-      var body = _listing(
-        _journal('tm', 'tm', pairing: 'tm-cal', owner: 'tm') +
-            _calendar('tm-cal', 'tm calendar'),
-      );
-      final client = MockClient((r) async {
-        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-          return http.Response(body, 207);
-        }
-        if (r.method == 'MKCALENDAR') return http.Response('', 201);
-        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
-        return http.Response('', 404);
-      });
-      final storage = MemoryStorage();
-      final c = _catalog(storage, client);
-      await c.signIn('tm', 'pw');
-      final old = c.userSpaceInfo!;
-      String resync() =>
-          storage.read('sp.${old.id}.${SpaceNoteSource.resyncKey}') ?? '';
-      expect(resync(), isEmpty);
-
-      body = _listing(_journal('work', 'Work'));
-      await c.refresh();
-
-      expect(resync(), isNotEmpty);
-    },
-  );
 
   test(
     'a failed user-space creation is reported and never locks a server Space',

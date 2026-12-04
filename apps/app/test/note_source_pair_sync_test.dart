@@ -140,19 +140,21 @@ void main() {
     return src;
   }
 
-  test('an empty remote on a full listing is a recreated pair, not deletions',
-      () async {
-    // Device B: it never saw the flag, only an empty collection.
-    final src = await syncedThenWiped();
+  test(
+    'an empty remote on a full listing is a recreated pair, not deletions',
+    () async {
+      // Device B: it never saw the flag, only an empty collection.
+      final src = await syncedThenWiped();
 
-    await src.syncAll(notes: true, tasks: true, events: true);
+      await src.syncAll(notes: true, tasks: true, events: true);
 
-    expect((await src.space.notes()).map((n) => n.uid), ['n']);
-    expect((await src.loadTasks()).map((t) => t.uid), ['t']);
-    expect((await src.loadEvents()).map((e) => e.uid), ['e']);
-    expect(journal.ics.keys, hasLength(1));
-    expect(calendar.ics.keys, hasLength(2));
-  });
+      expect((await src.space.notes()).map((n) => n.uid), ['n']);
+      expect((await src.loadTasks()).map((t) => t.uid), ['t']);
+      expect((await src.loadEvents()).map((e) => e.uid), ['e']);
+      expect(journal.ics.keys, hasLength(1));
+      expect(calendar.ics.keys, hasLength(2));
+    },
+  );
 
   test('a partly empty remote still means real deletions', () async {
     final src = await syncedThenWiped();
@@ -163,16 +165,18 @@ void main() {
     expect((await src.space.notes()).map((n) => n.uid), ['other']);
   });
 
-  test('a pending local deletion is not re-uploaded into an empty remote',
-      () async {
-    final src = await syncedThenWiped();
-    await src.deleteTask('t');
+  test(
+    'a pending local deletion is not re-uploaded into an empty remote',
+    () async {
+      final src = await syncedThenWiped();
+      await src.deleteTask('t');
 
-    await src.syncAll(notes: true, tasks: true, events: true);
+      await src.syncAll(notes: true, tasks: true, events: true);
 
-    expect(await src.loadTasks(), isEmpty);
-    expect(calendar.ics.keys.where((k) => k.contains('t.ics')), isEmpty);
-  });
+      expect(await src.loadTasks(), isEmpty);
+      expect(calendar.ics.keys.where((k) => k.contains('t.ics')), isEmpty);
+    },
+  );
 
   test('a recreated pair keeps and re-uploads the clean local items', () async {
     final src = await syncedThenWiped();
@@ -187,4 +191,41 @@ void main() {
     expect(calendar.ics.keys, hasLength(2));
     expect(flags.read(SpaceNoteSource.resyncKey), '');
   });
+
+  test(
+    'a pairing change resends clean tasks and keeps pending deletions',
+    () async {
+      calendar.external('x.ics', taskIcs('x'));
+      final tasks = MemoryTaskStore();
+      Task synced(String uid) => Task(uid: uid, summary: 'Task')
+        ..href = 'old/$uid.ics'
+        ..etag = '"old"';
+      await tasks.put('t', StoredTask(local: synced('t'), base: synced('t')));
+      await tasks.put(
+        'd',
+        StoredTask(local: synced('d'), base: synced('d'), deleted: true),
+      );
+      flags.write(
+        SpaceNoteSource.loginKey,
+        '{"path":"journal/","user":"tm","account":true,"calendar":"old/"}',
+      );
+      final src = SpaceNoteSource(
+        Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
+        source: const Source(account: 'tm', collection: 'journal/'),
+        account: const Account('tm', 'pw'),
+        calendarPath: 'calendar/',
+        catalogCalendar: true,
+        flags: flags,
+        davBase: Uri.parse('https://fake.test/dav/'),
+        httpClient: net(),
+        taskStore: tasks,
+        eventStore: MemoryEventStore(),
+      );
+
+      await src.syncAll(notes: false, tasks: true, events: false);
+
+      expect((await src.loadTasks()).map((t) => t.uid).toSet(), {'t', 'x'});
+      expect(calendar.ics.keys.toSet(), {'t.ics', 'x.ics'});
+    },
+  );
 }
