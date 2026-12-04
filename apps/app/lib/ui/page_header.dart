@@ -52,7 +52,7 @@ class PageHeaderRow extends StatelessWidget {
           // still need room: with less than this, drop the pill entirely.
           final compact = c.maxWidth < t.sizes.headerPill;
           final showSwitcher =
-              switcher != null && c.maxWidth >= t.sizes.headerPill * 0.7;
+              switcher != null && c.maxWidth >= t.sizes.headerPillMin;
           return Row(
             children: [
               Expanded(

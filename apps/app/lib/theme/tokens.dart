@@ -326,6 +326,7 @@ class SizeTokens {
     this.metaLabel = 104,
     this.propertyRow = 32,
     this.headerPill = 760,
+    this.headerPillMin = 532,
     this.eventTime = 56,
     this.chevronBox = 20,
     this.listChevronBox = 24,
@@ -435,6 +436,10 @@ class SizeTokens {
   /// Least width of a page header row that still fits a full view-switcher
   /// pill beside its actions; below it the pill shows icons alone.
   final double headerPill;
+
+  /// Least width that still fits the icon-only switcher beside the actions;
+  /// below it the page header drops the switcher entirely.
+  final double headerPillMin;
 
   final double chevronBox, listChevronBox, listMarker;
   final double treeIndent, listIndent;
