@@ -218,7 +218,9 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the panel lists recent projects first', (t) async {
+      testWidgets('the panel keeps title order when a project opens', (
+        t,
+      ) async {
         final s = await _app(t, size);
         await _openPicker(t);
         // The listed order (by creation) is p1 then p2.
@@ -228,15 +230,15 @@ void main() {
         );
         await t.tap(_k('menu'));
         await t.pumpAndSettle();
-        // Opened in that order, the newest comes first in the panel.
+        // Opening the second project must not move its card above the first.
         s.openFolder('p1');
         await t.pumpAndSettle();
         s.openFolder('p2');
         await t.pumpAndSettle();
         await _openPicker(t);
         expect(
-          t.getRect(_k('project-p2')).top,
-          lessThan(t.getRect(_k('project-p1')).top),
+          t.getRect(_k('project-p1')).top,
+          lessThan(t.getRect(_k('project-p2')).top),
         );
         _noError(t);
       });

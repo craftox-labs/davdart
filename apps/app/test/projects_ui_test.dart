@@ -99,6 +99,33 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('the panel lists projects by title, ignoring case', (t) async {
+      final s = await _app(
+        t,
+        notes: [
+          _f('c', 'Projects', container: true),
+          _f('z', 'beta', parent: 'c'),
+          _f('a', 'Alpha', parent: 'c'),
+        ],
+      );
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(_k('project-a')).top,
+        lessThan(t.getRect(_k('project-z')).top),
+      );
+      // Opening the later card leaves the order alone.
+      s.openFolder('z');
+      await t.pumpAndSettle();
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(_k('project-a')).top,
+        lessThan(t.getRect(_k('project-z')).top),
+      );
+      await _end(t);
+    });
+
     testWidgets('the rail names the active workspace and shows its initial', (
       t,
     ) async {

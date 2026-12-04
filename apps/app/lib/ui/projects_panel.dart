@@ -99,8 +99,8 @@ class ProjectProgressBar extends StatelessWidget {
   }
 }
 
-/// The Projects panel: the Space's projects, most recent first, as cards. A
-/// card opens (or focuses) that project's own tab; the Overview row leaves
+/// The Projects panel: the Space's projects, in title order, as cards.
+/// A card opens (or focuses) that project's own tab; the Overview row leaves
 /// any project and shows the workspace's Home. Row actions are behind the ⋯
 /// and a long press. Folders are not drilled here: their notes are the
 /// project's Notes view. [onPick] runs after a pick, to close the phone's side
@@ -124,9 +124,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
       listenable: state,
       builder: (context, _) {
         final ix = state.projectIndex;
-        // Recent projects first (newest first), then the rest in listed
-        // order.
-        final projects = state.projectsByRecent;
+        // Title order (case-insensitive), so opening a project does not
+        // jump its card to the top. Pickers keep the recent-first list.
+        final projects = [...state.projectIndex.projects()]
+          ..sort(
+            (a, b) =>
+                a.summary.toLowerCase().compareTo(b.summary.toLowerCase()),
+          );
         final scope = state.scopeUid;
         // The card of the project whose page is open is highlighted.
         final current =
