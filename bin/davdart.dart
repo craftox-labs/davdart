@@ -1215,10 +1215,12 @@ class _Ctx {
             allowNonEmpty: p.flag('non-empty'),
             allowUnreadable: p.flag('allow-unreadable'),
             dryRun: dry);
+        final backups =
+            c.backupPaths ?? [if (c.backupPath != null) c.backupPath!];
         change(
             c,
             'deleted collection ${info.name}'
-            '${c.backupPath == null ? '' : ' (backup: ${c.backupPath})'}');
+            '${backups.isEmpty ? '' : ' (backup: ${backups.join(', ')})'}');
       default:
         throw UsageError('collections: unknown subcommand "$sub"');
     }

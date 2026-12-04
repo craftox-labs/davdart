@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:davdart/davdart.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
@@ -136,15 +137,23 @@ void main() {
     expect(await cli(['collections', 'list', '--json']), 0);
     expect(jsonDecode(out.toString()), hasLength(2));
 
+    s.journal
+      ..ics['n.ics'] = serializeNote(Note(uid: 'n', summary: 'N'))
+      ..etags['n.ics'] = '"n1"';
+    s.calendar
+      ..ics['t.ics'] = serializeTask(Task(uid: 't', summary: 'T'))
+      ..etags['t.ics'] = '"t1"';
     final d = await jcli([
       'collections',
       'delete',
       'Work',
       '--confirm',
       'Work',
+      '--non-empty',
       '--allow-admin',
     ]);
     expect(d['dryRun'], isFalse);
+    expect(d['backups'], hasLength(2));
     expect(s.collections.keys, isNot(contains(FakePairedHome.journalPath)));
     expect(s.collections.keys, isNot(contains(FakePairedHome.calendarPath)));
   });

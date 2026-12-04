@@ -82,6 +82,7 @@ class CollectionChange {
     this.changes, {
     this.href,
     this.backupPath,
+    this.backupPaths,
     this.itemCount,
   });
   final String action;
@@ -90,7 +91,9 @@ class CollectionChange {
   final Uri? href;
 
   /// Directory the ICS snapshot was (or would be) written to, for delete.
+  /// For a pair this is the journal's directory; [backupPaths] has both.
   final String? backupPath;
+  final List<String>? backupPaths;
   final int? itemCount;
   Map<String, Object?> toJson() => {
         'action': action,
@@ -98,6 +101,7 @@ class CollectionChange {
         'changes': changes,
         if (href != null) 'href': href.toString(),
         if (backupPath != null) 'backup': backupPath,
+        if (backupPaths != null) 'backups': backupPaths,
         if (itemCount != null) 'items': itemCount,
       };
 }
@@ -470,6 +474,10 @@ class CollectionService {
         [...notes, for (final step in steps) ...step.changes],
         href: info.href,
         backupPath: steps.first.backupPath,
+        backupPaths: [
+          for (final step in steps)
+            if (step.backupPath != null) step.backupPath!,
+        ],
         itemCount: steps.fold<int>(0, (n, s) => n + s.count),
       );
     } finally {

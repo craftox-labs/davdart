@@ -107,6 +107,11 @@ void main() {
     expect(r.changes, contains('delete collection "Work"'));
     expect(r.changes, contains('delete collection "Work calendar"'));
     expect(r.itemCount, 2);
+    expect(r.backupPaths, hasLength(2));
+    expect(
+      r.backupPaths!.any((p) => p.split('/').last.startsWith('j-cal-')),
+      isTrue,
+    );
     expect(maps.fold<int>(0, (n, m) => n + m.length), 2);
     expect(s.collections, isEmpty);
     expect(
