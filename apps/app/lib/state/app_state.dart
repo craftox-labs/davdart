@@ -952,21 +952,37 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Picks up collections created elsewhere since sign-in.
+  /// True while [refreshSpaces] runs (the Refresh button's busy state).
+  bool refreshingSpaces = false;
+
+  /// The last Refresh's result line ("Added 1, 2 no longer on the server",
+  /// "Up to date", or the error), shown in the Workspaces group header.
+  String? spacesResult;
+
+  /// Refresh workspaces: rescans the server for collections (adds new ones,
+  /// marks the ones no longer there), then syncs the open workspace. Sets
+  /// [spacesResult].
   Future<void> refreshSpaces() async {
     final c = catalog;
-    if (c == null || c.account == null) return;
+    if (c == null || c.account == null || refreshingSpaces) return;
+    refreshingSpaces = true;
+    spacesResult = null;
+    notifyListeners();
     try {
       final n = await c.refresh();
       final g = c.gone.length;
-      syncMessage = [
-        n == 0 ? 'No new collections' : 'Added $n',
-        if (g > 0) '$g no longer on the server',
-        if (c.userSpaceIssue != null) c.userSpaceIssue!,
-      ].join('; ');
+      spacesResult = n == 0 && g == 0
+          ? 'Up to date'
+          : ['Added $n', '$g no longer on the server'].join(', ');
+      if (c.userSpaceIssue != null) {
+        spacesResult = '$spacesResult; ${c.userSpaceIssue}';
+      }
+      final cur = c.current;
+      if (connected && cur != null && !c.gone.contains(cur)) await sync();
     } catch (e) {
-      syncMessage = 'Could not refresh: $e';
+      spacesResult = 'Could not refresh: $e';
     }
+    refreshingSpaces = false;
     notifyListeners();
   }
 

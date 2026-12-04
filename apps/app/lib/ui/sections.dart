@@ -23,11 +23,13 @@ import 'property/option_picker.dart';
 import 'property/property_row.dart';
 import 'property/property_trigger.dart';
 import 'side_panel.dart';
+import 'section_label.dart';
 import 'segmented.dart';
 import 'surface.dart';
 import 'empty_state.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
+import 'chips.dart';
 import 'motion.dart';
 import 'panel_tags_drawer.dart';
 import 'space_actions.dart';
@@ -321,6 +323,7 @@ class _WorkspacesGroup extends _Section {
       final on = sp.id == state.currentSpaceId;
       final isUserSpace = sp.id == state.catalog?.userSpaceId;
       final isHidden = sp.hidden && !isUserSpace;
+      final isGone = state.catalog?.gone.contains(sp.id) ?? false;
       final groups = [
         [
           NoteMenuItem(
@@ -374,14 +377,31 @@ class _WorkspacesGroup extends _Section {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sp.name, overflow: TextOverflow.ellipsis),
-                  Text(
-                    spaceSyncLabel(state, sp),
-                    style: t.type.captionStyle.copyWith(color: t.muted),
-                  ),
+                  if (isGone)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TagChip(
+                        'Not on server',
+                        key: Key('space-gone-${sp.id}'),
+                      ),
+                    )
+                  else
+                    Text(
+                      spaceSyncLabel(state, sp),
+                      style: t.type.captionStyle.copyWith(color: t.muted),
+                    ),
                 ],
               ),
             ),
             if (on) Icon(FLucideIcons.check, size: t.icons.md, color: t.accent),
+            if (isGone)
+              IconAction(
+                key: Key('space-remove-${sp.id}'),
+                compact: true,
+                icon: FLucideIcons.trash2,
+                tooltip: 'Remove from this device',
+                onPress: () => showRemoveSpaceDialog(context, state, sp),
+              ),
             KeyPopoverMenu(
               menuAnchor: Alignment.topRight,
               childAnchor: Alignment.bottomRight,
@@ -435,13 +455,6 @@ class _WorkspacesGroup extends _Section {
             onPick();
             showNewSpaceDialog(context, state);
           }),
-          if (state.accountUser != null)
-            _item(
-              FLucideIcons.refreshCw,
-              'Scan',
-              state.refreshSpaces,
-              key: const Key('workspaces-scan'),
-            ),
           if (state.currentSpaceId != null) ...[
             _item(FLucideIcons.pencil, 'Rename this workspace…', () {
               onPick();
@@ -1203,13 +1216,34 @@ class AccountSection extends _Section {
         else if (!state.currentOnServer)
           _item(FLucideIcons.cloudOff, 'Disconnect', state.disconnect),
       ],
-      _label(context, 'WORKSPACES'),
+      SectionLabel(
+        'Workspaces',
+        key: const Key('workspaces-label'),
+        padding: EdgeInsets.fromLTRB(
+          tokensOf(context).space.cardPadding,
+          tokensOf(context).space.groupInset,
+          tokensOf(context).space.cardPadding,
+          tokensOf(context).space.rowGap,
+        ),
+        action: state.accountUser == null
+            ? null
+            : IconAction(
+                key: const Key('workspaces-refresh'),
+                compact: true,
+                icon: FLucideIcons.refreshCw,
+                spinning: state.refreshingSpaces,
+                tooltip: 'Refresh workspaces: rescan the server and sync',
+                onPress: state.refreshingSpaces ? null : state.refreshSpaces,
+              ),
+      ),
+      if (state.spacesResult != null)
+        _Muted(state.spacesResult!, key: const Key('workspaces-result')),
       _WorkspacesGroup(state: state, onPick: onPick),
       if (state.connected) ...[
         _label(context, 'SYNC'),
         _item(
           FLucideIcons.refreshCcw,
-          state.syncing ? 'Syncing…' : 'Sync now',
+          state.syncing ? 'Syncing…' : 'Sync this workspace now',
           state.sync,
         ),
         if (state.serverLabel != null) _Muted(state.serverLabel!),

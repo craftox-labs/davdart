@@ -454,7 +454,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'sync.now',
-      title: 'Sync now',
+      title: 'Sync this workspace',
       group: 'Sync',
       keywords: const ['synchronise', 'synchronize', 'server', 'update'],
       enabled: (s) => s.connected,
@@ -462,9 +462,9 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'spaces.refresh',
-      title: 'Scan for workspaces',
+      title: 'Refresh workspaces',
       group: 'Sync',
-      keywords: const ['reload', 'collections', 'account', 'server'],
+      keywords: const ['reload', 'scan', 'collections', 'account', 'server'],
       enabled: (s) => s.accountUser != null,
       run: (c) => c.state.refreshSpaces(),
     ),

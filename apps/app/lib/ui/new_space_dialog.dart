@@ -178,9 +178,14 @@ Future<void> showRemoveSpaceDialog(
       ActionButton(
         'Remove',
         key: const Key('space-remove-confirm'),
-        onPress: (ctx) {
+        onPress: (ctx) async {
           Navigator.of(ctx).pop();
-          state.removeSpace(sp.id);
+          // The open workspace is left first, for the user space.
+          final own = state.catalog?.userSpaceId;
+          if (sp.id == state.currentSpaceId && own != null && own != sp.id) {
+            if (!await state.switchSpace(own)) return;
+          }
+          await state.removeSpace(sp.id);
         },
       ),
     ],
