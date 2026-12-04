@@ -837,6 +837,22 @@ class AppState extends ChangeNotifier {
   /// every Space deleted): the app shows the first-run screen.
   bool get noSpace => catalog != null && catalog!.current == null;
 
+  /// Whether the user's own Space is the one open. False before the first
+  /// Space exists, and for a fixed notes source with no catalog.
+  bool get isMeMounted {
+    final c = catalog;
+    return c != null && c.meId != null && c.current == c.meId;
+  }
+
+  /// Opens the Me Space when another one is mounted, through the same guarded
+  /// switch as every other Space change. False means the caller must stop.
+  Future<bool> mountMe() async {
+    final id = catalog?.meId;
+    if (id == null) return false;
+    if (isMeMounted) return true;
+    return switchSpace(id);
+  }
+
   /// Opens another Space: fresh selection and filters, its own notes.
   /// Returns false when it stayed put (same Space, or the user chose to keep
   /// editing unsaved changes).
@@ -1057,7 +1073,9 @@ class AppState extends ChangeNotifier {
   /// nearest remaining one; removing another leaves the open Space alone.
   Future<void> removeSpace(String id) async {
     final c = catalog;
-    if (c == null || !c.spaces.any((s) => s.id == id)) return;
+    if (c == null || c.meId == id || !c.spaces.any((s) => s.id == id)) {
+      return;
+    }
     final isCurrent = c.current == id;
     final viewsKey = id == SpaceCatalog.planningId
         ? _viewsKey

@@ -157,6 +157,7 @@ class SpaceCatalog {
 
   static const planningId = 'planning';
   static const _accountKey = 'davdart.account.v1';
+  static const _meKey = 'davdart.me.v1';
 
   /// The signed-in server account, if any. Its collections are the account
   /// Spaces; its password lives here once, not in every Space.
@@ -180,6 +181,13 @@ class SpaceCatalog {
   final List<SpaceInfo> spaces = [];
   final Set<String> _deleted = {};
   String? current;
+
+  String? _meId;
+
+  /// The user's own Space. The first Space on an install becomes Me, and its
+  /// id is persisted so adding or renaming other Spaces never changes it. Null
+  /// only before the first Space exists (the first-run screen).
+  String? get meId => _meId;
 
   void _load() {
     try {
@@ -226,6 +234,31 @@ class SpaceCatalog {
       current = c;
     } else if (spaces.isNotEmpty) {
       current = spaces.first.id;
+    }
+    final me = storage.read(_meKey);
+    if (me != null && me.isNotEmpty) {
+      if (spaces.any((s) => s.id == me)) {
+        _meId = me;
+      } else {
+        // A stored Me that vanished outside the app is re-created: the Me
+        // section always has a workspace of its own.
+        final again = add('Me');
+        if (current == null) current = again.id;
+        _save();
+      }
+    } else if (spaces.isNotEmpty) {
+      // The legacy Planning Space is the default local one; on a newer
+      // install it is simply the first Space the user made.
+      _meId = spaces.any((s) => s.id == planningId)
+          ? planningId
+          : spaces.first.id;
+      storage.write(_meKey, _meId!);
+    }
+    // An old hidden flag on Me is ignored: it never leaves the rail.
+    final at = spaces.indexWhere((s) => s.id == _meId);
+    if (at >= 0 && spaces[at].hidden) {
+      spaces[at] = spaces[at].withHidden(false);
+      _save();
     }
   }
 
@@ -307,6 +340,12 @@ class SpaceCatalog {
   });
 
   void _save() {
+    if (_meId == null && spaces.isNotEmpty) {
+      _meId = spaces.any((s) => s.id == planningId)
+          ? planningId
+          : spaces.first.id;
+      storage.write(_meKey, _meId!);
+    }
     storage.write(
       _listKey,
       jsonEncode([
@@ -330,7 +369,7 @@ class SpaceCatalog {
   /// cannot be hidden: it is the fixed Projects entry.
   void setHidden(String id, {required bool hidden}) {
     final i = spaces.indexWhere((s) => s.id == id);
-    if (i < 0 || (hidden && id == current)) return;
+    if (i < 0 || id == meId || (hidden && id == current)) return;
     if (spaces[i].hidden == hidden) return;
     spaces[i] = spaces[i].withHidden(hidden);
     _save();
@@ -805,6 +844,7 @@ class SpaceCatalog {
     final a = account;
     final info = spaces.where((s) => s.id == id).firstOrNull;
     final path = info?.collection;
+    if (id == meId) return 'Your Me workspace cannot be deleted';
     if (a == null || path == null) return 'Not an account workspace';
     final service = _service(a);
     final dir = backupDir ?? backup.backupDirectory();
@@ -870,7 +910,7 @@ class SpaceCatalog {
   /// [ItemStore] are removed too.
   Future<bool> remove(String id) async {
     final at = spaces.indexWhere((s) => s.id == id);
-    if (at < 0) return false;
+    if (at < 0 || id == meId) return false;
     gone.remove(id);
     _deleted.add(id);
     final prefix = id == planningId ? '' : 'sp.$id.';
