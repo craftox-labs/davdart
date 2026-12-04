@@ -166,6 +166,27 @@ void main() {
     expect(proj.section, Section.tasks);
   });
 
+  test('hidden round-trips through the catalog, old JSON is visible', () {
+    final m = MemoryStorage();
+    m.write(
+      'davdart.spaces.v1',
+      '[{"id":"a","name":"A"},{"id":"b","name":"B","hidden":true}]',
+    );
+    final c = SpaceCatalog(m);
+    expect(c.spaces[0].hidden, isFalse); // old JSON
+    expect(c.spaces[1].hidden, isTrue);
+    // The active Space cannot be hidden.
+    c.setHidden(c.spaces[0].id, hidden: true);
+    expect(c.spaces[0].hidden, isFalse);
+    c.setHidden(c.spaces[0].id, hidden: false);
+    c.current = c.spaces[0].id;
+    c.setHidden(c.spaces[1].id, hidden: false);
+    c.setHidden(c.spaces[1].id, hidden: true);
+    final again = SpaceCatalog(m);
+    expect(again.spaces[0].hidden, isFalse);
+    expect(again.spaces[1].hidden, isTrue);
+  });
+
   test('persisted Space JSON without component fields supports all', () {
     final m = MemoryStorage();
     m.write(

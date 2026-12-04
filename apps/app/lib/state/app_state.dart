@@ -1042,6 +1042,15 @@ class AppState extends ChangeNotifier {
         : await c.sourceFor(id).localChangeCount();
   }
 
+  /// Hides Space [id] from the rail, or shows it again. The open Space
+  /// stays on the rail, whatever is asked for it.
+  void setSpaceHidden(String id, {required bool hidden}) {
+    final c = catalog;
+    if (c == null) return;
+    c.setHidden(id, hidden: hidden);
+    notifyListeners();
+  }
+
   /// Removes Space [id] from this device only (server data is never
   /// touched; no request is made). Removing the open Space opens the
   /// nearest remaining one; removing another leaves the open Space alone.
@@ -2956,7 +2965,8 @@ class AppState extends ChangeNotifier {
       if (!again) {
         // A retry that succeeds does not erase a failure the first loop
         // already reported: keep it for the backoff and the visible message.
-        if (!ok && failureMessage != null &&
+        if (!ok &&
+            failureMessage != null &&
             session.syncMessage != failureMessage) {
           session.syncMessage = failureMessage;
           session.notifyListeners();

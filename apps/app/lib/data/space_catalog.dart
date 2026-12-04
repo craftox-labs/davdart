@@ -24,6 +24,7 @@ class SpaceInfo {
     bool notes = true,
     bool tasks = true,
     bool events = true,
+    this.hidden = false,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
        // tasks and events too, whatever the collection advertises. A paired
        // Space takes notes from the journal and tasks/events from the
@@ -61,6 +62,13 @@ class SpaceInfo {
   final String id;
   final String name;
 
+  /// Hidden from the rail but still listed in the Workspaces panel. The
+  /// active Space is always shown there, whatever this says.
+  final bool hidden;
+
+  SpaceInfo withHidden(bool value) =>
+      SpaceInfo(id, name, source: source, hidden: value);
+
   /// The Space's collection, component set and kind in one descriptor.
   /// [Source.account] is left null here: the account is device-level and
   /// applied when the catalog hands out a [SpaceNoteSource]. The component
@@ -75,7 +83,8 @@ class SpaceInfo {
   bool get tasks => source.components.tasks;
   bool get events => source.components.events;
 
-  SpaceInfo renamed(String n) => SpaceInfo(id, n, source: source);
+  SpaceInfo renamed(String n) =>
+      SpaceInfo(id, n, source: source, hidden: hidden);
 
   /// The server collection (path under /dav/) of an account Space; null for
   /// a local Space.
@@ -191,6 +200,7 @@ class SpaceCatalog {
                 notes: j['notes'] != false,
                 tasks: j['tasks'] != false,
                 events: j['events'] != false,
+                hidden: j['hidden'] == true,
               ),
             );
           }
@@ -291,7 +301,6 @@ class SpaceCatalog {
     'davdart.events.v1.unreadable',
   ];
 
-  /// Whether this device holds data of the legacy Planning Space.
   bool get hasLegacyData => legacyKeys.any((k) {
     final v = storage.read(k);
     return v != null && v.isNotEmpty;
@@ -310,10 +319,21 @@ class SpaceCatalog {
             if (!s.notes) 'notes': false,
             if (!s.tasks) 'tasks': false,
             if (!s.events) 'events': false,
+            if (s.hidden) 'hidden': true,
           },
       ]),
     );
     storage.write(_currentKey, current ?? '');
+  }
+
+  /// Hides Space [id] from the rail, or shows it again. The active Space
+  /// cannot be hidden: it is the fixed Projects entry.
+  void setHidden(String id, {required bool hidden}) {
+    final i = spaces.indexWhere((s) => s.id == id);
+    if (i < 0 || (hidden && id == current)) return;
+    if (spaces[i].hidden == hidden) return;
+    spaces[i] = spaces[i].withHidden(hidden);
+    _save();
   }
 
   SpaceInfo? get currentInfo {
@@ -524,6 +544,7 @@ class SpaceCatalog {
       notes: f.notes,
       tasks: f.tasks,
       events: f.events,
+      hidden: s.hidden,
     );
     if (updated.source != s.source) spaces[i] = updated;
   }
@@ -556,6 +577,7 @@ class SpaceCatalog {
           notes: f.notes,
           tasks: f.tasks,
           events: f.events,
+          hidden: spaces[at].hidden,
         );
         _applyName(at, f.name);
         added++;
@@ -830,7 +852,7 @@ class SpaceCatalog {
     for (var i = 0; i < spaces.length; i++) {
       final s = spaces[i];
       if (s.collection == null) continue;
-      spaces[i] = SpaceInfo(s.id, s.name);
+      spaces[i] = SpaceInfo(s.id, s.name, hidden: s.hidden);
       // It is a plain local copy now: forget the sync bases, so signing in
       // again merges by note id and never replays local deletes to the server.
       final own = _scoped(s.id);
