@@ -131,9 +131,17 @@ class UpcomingItem {
     required this.title,
     required this.isEvent,
     required this.day,
+    required this.at,
     this.project,
   });
   final String uid, title;
+
+  /// Unique among the items of one list: a recurring event has one item per
+  /// occurrence, so the uid alone repeats.
+  String get id => '${isEvent ? 'e' : 't'}-$uid-${at.toIso8601String()}';
+
+  /// The occurrence's start (a task's due day).
+  final DateTime at;
   final bool isEvent;
 
   /// The wall day (UTC-flagged midnight).
@@ -231,6 +239,7 @@ class WorkspaceStats {
             title: i.title,
             isEvent: false,
             day: d,
+            at: d,
             project: projectNameOf(i.uid),
           ),
         );
@@ -249,6 +258,7 @@ class WorkspaceStats {
             title: o.summary,
             isEvent: true,
             day: wallDay(o.start),
+            at: o.start,
             project: projectNameOf(e.uid),
           ),
         );

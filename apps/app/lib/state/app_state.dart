@@ -717,7 +717,16 @@ class AppState extends ChangeNotifier {
 
   /// Shows the Home tab in the main area (the Home rail action and the
   /// palette entry). Home is personal, so it clears the project scope.
-  void showHome() => _show(null);
+  void showHome() {
+    // Home is the personal view: any workspace page is left.
+    session.workspacePage = null;
+    _show(null);
+  }
+
+  /// Whether the panel lists workspace pages (Tasks, Calendar, Notes) and the
+  /// Overview page: every workspace but the user's own, whose Home is its
+  /// overview.
+  bool get hasWorkspacePages => !isUserSpaceMounted;
 
   /// The workspace page in the main pane (null: Home or a tab). Pages are not
   /// tabs, so a tab being active hides it; the session remembers the page, so
@@ -5479,6 +5488,7 @@ class AppState extends ChangeNotifier {
     _tabsLoaded = false;
     _tabs.tabs.clear();
     session.activePage = null;
+    session.workspacePage = null;
     session.peekCollapsed = false;
     session.pageScope.clear();
   }

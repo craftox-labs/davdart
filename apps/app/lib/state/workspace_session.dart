@@ -1136,6 +1136,8 @@ class WorkspaceSession extends ChangeNotifier {
   void resetForOpen(NoteSource src, {String? workspaceId}) {
     // An Undo belongs to the Space it was posted in.
     pendingUndo = null;
+    // The page belongs to the workspace left behind.
+    workspacePage = null;
     source = src;
     this.workspaceId = workspaceId;
     notes = [];

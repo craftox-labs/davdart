@@ -22,12 +22,6 @@ import 'status_bar.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
-/// The workspace's name for headings; 'Workspace' when it has none.
-String workspaceTitle(AppState state) {
-  final n = state.currentSpaceName?.trim() ?? '';
-  return n.isEmpty ? 'Workspace' : n;
-}
-
 /// The Workspace Overview: a fixed dashboard of the open workspace (header,
 /// stat strip, Portfolio, Tasks by status, Upcoming), computed from all of its
 /// tasks, events and projects by [WorkspaceStats].
@@ -103,7 +97,7 @@ class WorkspaceOverviewPage extends StatelessWidget {
             child: CardStack(
               children: [
                 tiles,
-                _Portfolio(state: state, stats: s),
+                _Portfolio(state: state, stats: s, now: clock),
               ],
             ),
           ),
@@ -121,9 +115,14 @@ class WorkspaceOverviewPage extends StatelessWidget {
 /// One row per project: name, open, overdue, progress, next due, status. A
 /// press opens the project's tab. On a narrow card each row stacks its cells.
 class _Portfolio extends StatelessWidget {
-  const _Portfolio({required this.state, required this.stats});
+  const _Portfolio({
+    required this.state,
+    required this.stats,
+    required this.now,
+  });
   final AppState state;
   final WorkspaceStats stats;
+  final DateTime now;
 
   static const _health = {
     ProjectHealth.active: 'Active',
@@ -141,7 +140,7 @@ class _Portfolio extends StatelessWidget {
   Widget _card(BuildContext context, bool wide) {
     final t = tokensOf(context);
     final muted = t.type.captionStyle.copyWith(color: t.muted);
-    final today = wallDay(wallNow(DateTime.now()));
+    final today = wallDay(wallNow(now));
 
     Widget chip(ProjectRow r) {
       final label = _health[r.health]!;
@@ -324,7 +323,7 @@ class _NextUp extends StatelessWidget {
         else
           for (final i in stats.upcoming)
             ItemRow(
-              key: Key('ws-upcoming-${i.uid}'),
+              key: Key('ws-upcoming-${i.id}'),
               icon: i.isEvent ? FLucideIcons.calendar : FLucideIcons.listChecks,
               title: i.title,
               note: [dayLabel(i.day, today), ?i.project].join(' · '),

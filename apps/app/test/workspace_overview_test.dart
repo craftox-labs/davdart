@@ -3,6 +3,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/home_page.dart' show HomeViewSwitcher;
+import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,7 @@ bool _lit(WidgetTester t, String key) => t
 void main() {
   figures();
   homeTab();
+  userSpaceAndRecurring();
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -107,7 +109,16 @@ void main() {
       );
       expect(_text(t, 'ws-count-done'), '1');
       expect(_text(t, 'ws-share-done'), '25%');
-      expect(_k('ws-upcoming-ev'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'ws-upcoming-e-ev-',
+              ),
+        ),
+        findsOneWidget,
+      );
       expect(t.takeException(), isNull);
       await t.pump(const Duration(seconds: 1));
     });
@@ -350,6 +361,29 @@ void homeTab() {
       });
     }
 
+    test('a page does not follow the user to another workspace', () async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final a = c.add('A');
+      final b = c.add('B');
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      await s.switchSpace(a.id);
+      s.showWorkspacePage(WorkspacePage.tasks);
+      await s.switchSpace(b.id);
+      expect(s.workspacePage, WorkspacePage.overview);
+      await s.switchSpace(c.userSpaceId!);
+      expect(s.isUserSpaceMounted, isTrue);
+      expect(s.workspacePage, isNull);
+    });
+
+    test('Home actions leave a workspace page', () async {
+      final s = await shared();
+      s.showWorkspacePage(WorkspacePage.tasks);
+      s.showHome();
+      expect(s.workspacePage, WorkspacePage.overview);
+    });
+
     test('the user space keeps its own Home', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
@@ -357,6 +391,52 @@ void homeTab() {
       await s.load();
       expect(s.isUserSpaceMounted, isTrue);
       expect(s.workspacePage, isNull);
+    });
+  });
+}
+
+void userSpaceAndRecurring() {
+  group('user space and recurring events', () {
+    testWidgets('the user space panel has Overview as Home, no pages', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      expect(s.isUserSpaceMounted, isTrue);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      expect(_k('ws-nav-tasks'), findsNothing);
+      expect(_k('ws-nav-calendar'), findsNothing);
+      expect(_k('ws-nav-notes'), findsNothing);
+      expect(_lit(t, 'projects-all'), isTrue);
+      await t.tap(_k('projects-all'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, isNull);
+      expect(_k('home-page'), findsOneWidget);
+      expect(_lit(t, 'projects-all'), isTrue);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a daily event lists one row per occurrence, keys unique', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: _notes,
+        events: [mkEvent('daily', summary: 'Standup', rrule: 'FREQ=DAILY')],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('Standup'), findsWidgets);
+      await t.pump(const Duration(seconds: 1));
     });
   });
 }

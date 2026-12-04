@@ -53,7 +53,7 @@ class Grid12 extends StatelessWidget {
   /// Width of [span] columns of a grid [width] wide with [gap] between
   /// columns: the columns' share plus the gaps inside the span.
   static double columnsWidth(double width, double gap, int span) =>
-      (width - gap * 11) / 12 * span + gap * (span - 1);
+      math.max(0, (width - gap * 11) / 12 * span + gap * (span - 1));
 
   /// The cells split into rows of at most 12 columns.
   static List<List<GridCell>> rowsOf(List<GridCell> cells) {
@@ -76,6 +76,14 @@ class Grid12 extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
+        // An unbounded width (a horizontal scroller) has no columns to share.
+        if (!w.isFinite) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [for (final x in cells) x.child],
+          );
+        }
         Widget stacked(Iterable<GridCell> row) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
@@ -192,7 +200,9 @@ class _RenderBand extends RenderBox
     var x = 0.0;
     for (var i = 0; i < cells.length; i++) {
       final w = _cellWidth(width, _spans[i]);
-      if (_crossAxis == CrossAxisAlignment.stretch) {
+      // A cell already as tall as the row keeps its first layout.
+      if (_crossAxis == CrossAxisAlignment.stretch &&
+          cells[i].size.height != tallest) {
         cells[i].layout(
           BoxConstraints.tightFor(width: w, height: tallest),
           parentUsesSize: true,

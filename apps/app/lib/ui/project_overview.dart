@@ -639,6 +639,7 @@ class StatTiles extends StatelessWidget {
     }
     if (spread) {
       // Equal tiles on the grid: 12 / n columns each (n divides 12).
+      assert(12 % stats.length == 0, 'spread tiles need 1, 2, 3, 4, 6 or 12');
       final span = 12 ~/ stats.length;
       return KeyedSubtree(
         key: tilesKey,

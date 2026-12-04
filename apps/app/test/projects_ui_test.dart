@@ -272,11 +272,14 @@ void main() {
       final s = await _app(t);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
-      await t.tap(_k('projects-all'));
-      await t.pumpAndSettle();
       Surface overview() => t.widget<Surface>(
         find.descendant(of: _k('projects-all'), matching: find.byType(Surface)),
       );
+      // At Home the workspace Overview page is not the page shown.
+      expect(s.atHome, isTrue);
+      expect(overview().selected, isFalse);
+      await t.tap(_k('projects-all'));
+      await t.pumpAndSettle();
       expect(overview().selected, isTrue);
       s.openFolder('a');
       await t.pumpAndSettle();
