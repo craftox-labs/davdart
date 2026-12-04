@@ -23,6 +23,7 @@ import 'property/property_defs.dart';
 import 'property/property_row.dart';
 import 'section_card.dart';
 import 'section_label.dart';
+import 'status_bar.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
 import 'theme.dart';
@@ -324,22 +325,7 @@ class _Progress extends StatelessWidget {
     final overdue = c?.overdue ?? 0;
     final percent = total == 0 ? 0 : (done * 100 / total).round();
     final by = c?.byStatus ?? const <String, int>{};
-    const known = {'backlog', 'todo', 'doing', 'blocked', 'review', 'done'};
-    final other = by.entries
-        .where((e) => !known.contains(e.key))
-        .fold(0, (a, e) => a + e.value);
-    final segments = <(String, String, Color, int)>[
-      ('backlog', 'Backlog', t.muted, by['backlog'] ?? 0),
-      ('todo', 'To Do', t.statusTodo, (by['todo'] ?? 0) + other),
-      (
-        'doing',
-        'In Progress',
-        t.statusDoing,
-        (by['doing'] ?? 0) + (by['blocked'] ?? 0),
-      ),
-      ('review', 'Review', t.muted, by['review'] ?? 0),
-      ('done', 'Done', t.statusDone, by['done'] ?? 0),
-    ];
+    final segments = taskStatusSegments(t, by);
     final muted = t.type.captionStyle.copyWith(color: t.muted);
     return SectionCard(
       key: const Key('proj-progress'),
@@ -377,33 +363,17 @@ class _Progress extends StatelessWidget {
             ),
           ),
         SizedBox(height: t.space.rowGap),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(t.radii.small),
-          child: Row(
-            children: [
-              for (final s in segments)
-                if (s.$4 > 0)
-                  Expanded(
-                    flex: s.$4,
-                    child: Container(
-                      key: Key('proj-bar-${s.$1}'),
-                      height: t.sizes.progressBar,
-                      color: s.$3,
-                    ),
-                  ),
-            ],
-          ),
-        ),
+        SegmentedBar(segments: segments, keyPrefix: 'proj-bar'),
         SizedBox(height: t.space.rowGap),
         Wrap(
           spacing: t.space.inlineGap,
           runSpacing: t.space.inlineGapTight,
           children: [
             for (final s in segments)
-              if (s.$4 > 0)
+              if (s.count > 0)
                 Text(
-                  '${s.$2} ${s.$4}',
-                  key: Key('proj-count-${s.$1}'),
+                  '${s.label} ${s.count}',
+                  key: Key('proj-count-${s.id}'),
                   style: muted,
                 ),
           ],
@@ -592,9 +562,22 @@ class NotesViewBody extends StatelessWidget {
 
 /// One number for [StatTiles]: [id] is used in its keys.
 class StatTileData {
-  const StatTileData(this.id, this.label, this.value, {this.onPress});
+  const StatTileData(
+    this.id,
+    this.label,
+    this.value, {
+    this.onPress,
+    this.valueText,
+    this.caption,
+  });
   final String id, label;
   final int value;
+
+  /// Shown instead of [value] (a percent, say); [value] still names the figure.
+  final String? valueText;
+
+  /// A muted line under the label ('3 completed').
+  final String? caption;
 
   /// Where a press on the tile goes (its section); null is a plain figure.
   final VoidCallback? onPress;
@@ -681,7 +664,7 @@ class _Tile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '${stat.value}',
+            stat.valueText ?? '${stat.value}',
             key: Key('$keyPrefix-$id-value'),
             style: t.type.titleStyle,
           ),
@@ -691,6 +674,14 @@ class _Tile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: t.type.captionStyle.copyWith(color: t.muted),
           ),
+          if (stat.caption != null)
+            Text(
+              stat.caption!,
+              key: Key('$keyPrefix-$id-caption'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: t.type.captionStyle.copyWith(color: t.muted),
+            ),
         ],
       ),
     );
