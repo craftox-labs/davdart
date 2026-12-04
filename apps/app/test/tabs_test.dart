@@ -276,6 +276,26 @@ void main() {
       expect(third.tabs, [const DocTab.note('b')]);
     });
 
+    testWidgets('a saved view tab is dropped on restore, its notes stay', (
+      t,
+    ) async {
+      final prefs = MemoryStorage();
+      final first = _state(prefs: prefs);
+      await first.load();
+      first.setQuery('alpha');
+      await first.saveView('Alphas');
+      final v = first.savedViews.single;
+      first.applyView(v);
+      first.openNoteTab('a');
+      expect(first.tabs, contains(DocTab.view(v.uid)));
+      final second = _state(prefs: prefs);
+      await second.load();
+      expect(second.tabs, [const DocTab.note('a')]);
+      // Only the tab goes; nothing deletes the saved view.
+      expect(first.savedViews.single.uid, v.uid);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('mirrored layout keeps the strip with a main note', (t) async {
       final s = await _pump(t, side: LayoutSide.end);
       s.openNoteTab('a');

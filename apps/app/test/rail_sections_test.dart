@@ -75,11 +75,7 @@ void main() {
       expect(s.sidebarCollapsed, isFalse);
       expect(_k('tasks-view'), findsOneWidget);
       s.setTaskFilter(TaskFilter.all);
-      s.keepListSection();
       expect(s.section, Section.tasks);
-      s.setSection(Section.settings);
-      s.keepListSection();
-      expect(s.section, Section.notes);
       await _end(t);
     });
 

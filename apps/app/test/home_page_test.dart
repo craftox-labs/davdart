@@ -226,15 +226,8 @@ void main() {
     s.setSection(Section.overview); // not supported here: resolves to Notes
     s.showHome();
     await s.switchSpace(other);
-    s.keepListSection();
     await t.pumpAndSettle();
     expect(_k('home-page'), findsOneWidget);
-    // A panel section that cannot land in the new Space is rewritten without
-    // leaving Home (the Overview case).
-    s.section = Section.overview;
-    s.keepListSection();
-    await t.pumpAndSettle();
-    expect(s.section, Section.notes);
     expect(_k('home-page'), findsOneWidget);
   });
 

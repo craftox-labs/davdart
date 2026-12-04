@@ -731,25 +731,6 @@ class AppState extends ChangeNotifier {
     setSidebarCollapsed(true);
   }
 
-  /// After a Space switch: the Tasks and Events lists stay (the choice on
-  /// the rail survives), any other section falls back to Notes (a project
-  /// page too: the other Space's project scope is gone).
-  void keepListSection() {
-    if (section == Section.tasks ||
-        section == Section.events ||
-        section == Section.projects) {
-      return;
-    }
-    // A Space switch keeps the main area where it was (Home stays Home); it
-    // only moves a panel that cannot land in the new Space. Writing the
-    // field directly is deliberate: setSection would also leave Home.
-    final s = _supportedSection(Section.notes);
-    if (section == s) return;
-    section = s;
-    prefs?.write(_sectionKey, s.name);
-    notifyListeners();
-  }
-
   /// The open Space's state. Public members below forward to it.
   final WorkspaceSession session;
 
@@ -5452,7 +5433,11 @@ class AppState extends ChangeNotifier {
   /// empty list on the first restore of an offline or empty Space. Pruning
   /// then would drop and save the user's tabs for good.
   bool _tabExists(DocTab t) =>
-      !_tabWorkspaceGone(t) && (_tabUnverified(t) || _tabFound(t));
+      // Saved-view tabs cannot be opened any more (the Views UI is gone): a
+      // restored one is dropped from the strip. The saved-view notes stay.
+      t.kind != TabKind.view &&
+      !_tabWorkspaceGone(t) &&
+      (_tabUnverified(t) || _tabFound(t));
 
   /// A tab naming a workspace this device no longer has: nothing can be shown
   /// for it, so it goes. (Without a catalog there is one fixed source and a
