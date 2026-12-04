@@ -42,6 +42,8 @@ class NoteMenuItem {
     this.key,
     this.children = const [],
     this.selected = false,
+    this.enabled = true,
+    this.hint,
   });
   final String label;
   final IconData icon;
@@ -51,6 +53,10 @@ class NoteMenuItem {
 
   /// Marks the row with a check (the current choice of a submenu).
   final bool selected;
+
+  /// A disabled row stays visible with its reason under the label.
+  final bool enabled;
+  final String? hint;
 }
 
 /// Builds the rows of a menu group: [items] as plain rows, or submenus. The
@@ -64,33 +70,42 @@ List<FItemMixin> menuRows(
   // A sheet has no hover submenus: a submenu's row drills into its options
   // (the sheet then shows them alone, under a Back row).
   final nav = SheetMenuScope.navOf(context);
+  Widget? hint(String? text) => text == null
+      ? null
+      : Text(text, style: t.type.captionStyle.copyWith(color: t.muted));
   if (nav != null) {
     return [
       for (final i in items)
         if (i.children.isNotEmpty)
           FItem(
             key: i.key,
+            enabled: i.enabled,
             prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
             title: Text(i.label),
+            subtitle: hint(i.hint),
             suffix: Icon(
               FLucideIcons.chevronRight,
               size: t.icons.md,
               color: t.muted,
             ),
-            onPress: () => nav.open(i),
+            onPress: i.enabled ? () => nav.open(i) : null,
           )
         else
           FItem(
             key: i.key,
+            enabled: i.enabled,
             prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
             title: Text(i.label),
+            subtitle: hint(i.hint),
             suffix: i.selected
                 ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
                 : null,
-            onPress: () {
-              c.hide();
-              i.onPress();
-            },
+            onPress: i.enabled
+                ? () {
+                    c.hide();
+                    i.onPress();
+                  }
+                : null,
           ),
     ];
   }
@@ -99,8 +114,10 @@ List<FItemMixin> menuRows(
       if (i.children.isNotEmpty)
         FSubmenuItem(
           key: i.key,
+          enabled: i.enabled,
           prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
           title: Text(i.label),
+          subtitle: hint(i.hint),
           // forui picks the anchors by platform, and the web counts as not
           // desktop: the submenu would open stacked over its row.
           submenuAnchor: Alignment.topLeft,
@@ -110,15 +127,19 @@ List<FItemMixin> menuRows(
       else
         FItem(
           key: i.key,
+          enabled: i.enabled,
           prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
           title: Text(i.label),
+          subtitle: hint(i.hint),
           suffix: i.selected
               ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
               : null,
-          onPress: () {
-            c.hide();
-            i.onPress();
-          },
+          onPress: i.enabled
+              ? () {
+                  c.hide();
+                  i.onPress();
+                }
+              : null,
         ),
   ];
 }

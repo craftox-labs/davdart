@@ -317,6 +317,7 @@ class SpacesSection extends _Section {
 
     Widget space(SpaceInfo sp) {
       final on = sp.id == state.currentSpaceId;
+      final show = sp.hidden;
       void open() {
         state.switchSpace(sp.id);
         state.keepListSection();
@@ -372,6 +373,18 @@ class SpacesSection extends _Section {
               ),
               key: Key('menu-space-rename-${sp.id}'),
             ),
+            NoteMenuItem(
+              show ? 'Show on rail' : 'Hide from rail',
+              show ? FLucideIcons.eye : FLucideIcons.eyeOff,
+              () => state.setSpaceHidden(sp.id, hidden: !show),
+              key: Key(
+                show ? 'menu-space-show-${sp.id}' : 'menu-space-hide-${sp.id}',
+              ),
+              enabled: show || !on,
+              hint: !show && on
+                  ? 'The open workspace stays on the rail.'
+                  : null,
+            ),
             if (state.catalog?.gone.contains(sp.id) ?? false)
               NoteMenuItem(
                 'Remove from this device…',
@@ -381,7 +394,9 @@ class SpacesSection extends _Section {
               ),
           ],
         ],
-        child: rowWidget,
+        child: sp.hidden
+            ? Opacity(opacity: t.dimmed, child: rowWidget)
+            : rowWidget,
       );
     }
 

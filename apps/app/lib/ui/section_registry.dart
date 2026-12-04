@@ -208,7 +208,8 @@ List<SectionDef> railBottomEntries(AppState? state) => [
 
 /// The wide rail's workspace entries: the active Space keeps the fixed
 /// Projects entry, every other Space gets its own keyed entry, in catalog
-/// order. A fixed source with no catalog keeps only the Projects entry.
+/// order; hidden Spaces are left out. A fixed source with no catalog keeps
+/// only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
   final active = sectionDefs.firstWhere((d) => d.id == 'projects');
   final spaces = state.spaces;
@@ -217,7 +218,7 @@ List<SectionDef> workspaceRailEntries(AppState state) {
     for (final sp in spaces)
       if (sp.id == state.currentSpaceId)
         active
-      else
+      else if (!sp.hidden)
         SectionDef(
           id: 'ws-${sp.id}',
           label: sp.name,
