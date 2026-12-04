@@ -55,6 +55,12 @@ Spaces are component-aware. A collection is listed when it holds `VJOURNAL`, `VT
 
 Spaces are discovered at sign-in or with Account > Refresh spaces; collections added on the server later do not appear until you refresh. A fresh install has no Space and starts with a create-a-Space screen.
 
+### Paired workspaces (CLI and MCP)
+
+A server workspace can be a pair: a journal collection holding VJOURNAL notes, folders, comments, inbox items and activity, plus `<name>-cal` holding VTODO tasks and VEVENT events. The journal carries `{urn:davdart}calendar` with the calendar's name. The CLI and MCP read that property once when they start (or when a `collection` argument selects a workspace) and cache it for the run; `--collection NAME` and the MCP `collection` parameter always name the journal, never the calendar. A collection without the property is a legacy single collection and behaves as before, with all three kinds in one place. Parent links are UIDs, so a task in the calendar can sit under a note in the journal.
+
+`collections create NAME` creates the pair, writes the pairing and rolls back on failure. `collections list` shows the workspace once (its calendar is folded in); `collections rename` changes the journal's display name; `collections delete NAME --confirm NAME` backs up and deletes both halves. `ItemService(client, calendarClient: ...)` gives library callers the same routing.
+
 ## Layout
 
 - Desktop (880 px and wider): icon rail, a left panel listing notes, tasks or events for the rail section, and tabs in the main area. Items open in a peek pane or a main tab, depending on the open setting. Right-click menus and drag to move work in the tree, boards and Spaces.

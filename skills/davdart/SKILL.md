@@ -141,6 +141,11 @@ counts, only through these commands. Names are lower case, without `@`.
   use the CLI. Always `--dry-run` first, show the plan to the human and ask before the real run.
 - `--collection HREF|NAME`: run an item command in another collection under the home instead of
   the configured one (names and hrefs from `collections list`; anything not listed is refused).
+  A paired workspace is named by its journal: notes, comments, inbox items and activity stay there,
+  tasks and events go to its calendar. The CLI reads the pairing once per run and hides the calendar
+  from `collections list`; a legacy single collection keeps all three kinds as before.
+- `collections create NAME` creates a paired workspace (journal + `NAME-cal`) and writes the
+  pairing; rename changes the journal's display name; delete backs up and removes both halves.
 - `collections list`, `collections probe [ID]` (what the server supports, for example
   whether it accepts events or notes) are read-only and safe.
 - Exit codes: 0 ok, 1 failed, 2 usage, 3 refused by a flag. Errors are plain text on stderr
