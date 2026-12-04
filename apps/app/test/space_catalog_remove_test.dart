@@ -123,21 +123,21 @@ void main() {
   test('removing a Space finishes even when its records cannot be', () async {
     final storage = MemoryStorage();
     final c = SpaceCatalog(storage, items: BrokenItemStore());
+    final keep = c.add('Keep'); // Me stays; the other Space is removable.
     final one = c.add('One');
-    final two = c.add('Two');
     // Legacy keys belong to the Space being removed.
     storage.write('sp.${one.id}.davdart.space.v1', 'legacy');
     storage.write('sp.${one.id}.tasks.v1', 'legacy');
 
     expect(await c.remove(one.id), isTrue);
 
-    expect(c.spaces.map((s) => s.id), [two.id]);
+    expect(c.spaces.map((s) => s.id), [keep.id]);
     expect(c.current, isNot(one.id));
     expect(storage.read('sp.${one.id}.davdart.space.v1'), isNull);
     expect(storage.read('sp.${one.id}.tasks.v1'), isNull);
     // The removal is saved, so a reload does not bring the Space back.
     final again = SpaceCatalog(storage, items: BrokenItemStore());
-    expect(again.spaces.map((s) => s.id), [two.id]);
+    expect(again.spaces.map((s) => s.id), [keep.id]);
   });
 
   test(
@@ -161,6 +161,7 @@ void main() {
     final storage = MemoryStorage();
     final items = _LateWriteStore(MemoryItemStore());
     final c = SpaceCatalog(storage, items: items);
+    c.add('Keep'); // Me stays; the other Space is removable.
     final one = c.add('One');
     final prefix = 'sp.${one.id}.davdart.space.v1';
     await items.write('$prefix/item/kept', '{}');
@@ -179,6 +180,7 @@ void main() {
     final storage = MemoryStorage();
     final items = _FlakyRemoveStore(MemoryItemStore());
     final c = SpaceCatalog(storage, items: items);
+    c.add('Keep'); // Me stays; the other Space is removable.
     final one = c.add('One');
     final record = 'sp.${one.id}.davdart.space.v1/item/n1';
     await items.write(record, '{}');

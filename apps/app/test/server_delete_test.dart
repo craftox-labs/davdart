@@ -182,9 +182,14 @@ void main() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
+    // Me keeps its disabled menu entry, with a reason, instead of hiding it.
     expect(
-      find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
-      findsNothing,
+      t
+          .widget<FItem>(
+            find.byKey(Key('menu-space-delete-server-${s.catalog!.current}')),
+          )
+          .enabled,
+      isFalse,
     );
     await t.tapAt(const Offset(1300, 10));
     await t.pumpAndSettle();
