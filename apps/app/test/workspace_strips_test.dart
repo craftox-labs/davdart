@@ -5,7 +5,6 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/dot_badge.dart';
-import 'package:davdart_app/ui/workspace_avatar.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -162,46 +161,23 @@ void main() {
   });
 
   group('workspace clarity cues', () {
-    testWidgets('the strip starts with a chip naming the workspace', (t) async {
+    testWidgets('the Home tab names the workspace and no chip precedes it', (
+      t,
+    ) async {
       final o = await _open();
       await _pump(t, o.app);
-
-      expect(_k('workspace-chip'), findsOneWidget);
+      expect(_k('workspace-chip'), findsNothing);
       expect(
-        find.descendant(
-          of: _k('workspace-chip'),
-          matching: find.byType(WorkspaceAvatar),
-        ),
+        find.descendant(of: _k('tab-home'), matching: find.text('Planning')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: _k('workspace-chip'),
-          matching: find.text('Planning'),
-        ),
-        findsOneWidget,
-      );
-
       await o.app.openItemIn(o.other.id, 'x');
       await t.pumpAndSettle();
+      expect(_k('workspace-chip'), findsNothing);
       expect(
-        find.descendant(of: _k('workspace-chip'), matching: find.text('Other')),
+        find.descendant(of: _k('tab-home'), matching: find.text('Other')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: _k('workspace-chip'),
-          matching: find.text('Planning'),
-        ),
-        findsNothing,
-      );
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('a single workspace shows no chip', (t) async {
-      final o = await _open(two: false);
-      await _pump(t, o.app);
-      expect(_k('workspace-chip'), findsNothing);
       await t.pump(const Duration(seconds: 1));
     });
 
