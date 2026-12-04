@@ -718,6 +718,19 @@ class AppState extends ChangeNotifier {
   /// palette entry). Home is personal, so it clears the project scope.
   void showHome() => _show(null);
 
+  /// The workspace page in the main pane (null: Home or a tab). Pages are not
+  /// tabs, so a tab being active hides it.
+  WorkspacePage? get workspacePage =>
+      activeTab == null ? session.workspacePage : null;
+
+  /// Shows workspace page [p] in the main pane: leaves any tab for Home's
+  /// place (clearing the scope) and puts the page there. No tab is made.
+  void showWorkspacePage(WorkspacePage p) {
+    showHome();
+    session.workspacePage = p;
+    notifyListeners();
+  }
+
   /// True when the main area shows Home: no document tab is focused.
   bool get atHome => activeTab == null;
 
@@ -5757,6 +5770,7 @@ class AppState extends ChangeNotifier {
         }),
       );
     }
+    session.workspacePage = null;
     if (t == null) {
       session.activePage = null;
       // Home is the whole workspace: it resets the scope.

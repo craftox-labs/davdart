@@ -143,7 +143,10 @@ void main() {
           t.getRect(_k('projects-all')).top,
           lessThan(t.getRect(_k('project-p1')).top),
         );
-        // One tap on a project scopes to it and closes the menu.
+        // One tap on a project scopes to it and closes the menu (the page
+        // entries above it push the cards down on a short phone).
+        await t.ensureVisible(_k('project-p2'));
+        await t.pumpAndSettle();
         await t.tap(_k('project-p2'));
         await t.pumpAndSettle();
         expect(_k('side-menu'), findsNothing);
@@ -308,6 +311,8 @@ void main() {
               .visible,
           isFalse,
         );
+        await t.ensureVisible(_k('project-p2'));
+        await t.pumpAndSettle();
         await t.longPress(_k('project-p2'));
         await t.pumpAndSettle();
         expect(_k('menu-project-delete-p2'), findsOneWidget);

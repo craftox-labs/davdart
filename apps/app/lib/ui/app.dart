@@ -27,6 +27,8 @@ import 'detail_header.dart';
 import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
+import 'workspace_overview.dart';
+import '../state/workspace_session.dart' show WorkspacePage;
 import 'key_nav_ui.dart';
 import '../state/key_nav.dart';
 import 'list_view.dart';
@@ -456,7 +458,15 @@ class _ShellState extends State<Shell>
               if (state.activeTab != null && state.mainProjectUid == null)
                 ScopeText(state: state),
               if (state.activeTab == null)
-                Expanded(child: HomePage(state: state))
+                Expanded(
+                  child: switch (state.workspacePage) {
+                    null => HomePage(state: state),
+                    WorkspacePage.overview => WorkspaceOverviewPage(
+                      state: state,
+                    ),
+                    final p => WorkspacePlaceholderPage(state: state, page: p),
+                  },
+                )
               else
                 Expanded(
                   child: state.view == ViewMode.board

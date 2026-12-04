@@ -241,7 +241,9 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('Overview clears the scope and shows Home', (t) async {
+    testWidgets('Overview clears the scope and shows the workspace page', (
+      t,
+    ) async {
       final s = await _app(t);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
@@ -259,14 +261,17 @@ void main() {
       await t.pumpAndSettle();
       expect(s.scopeUid, isNull);
       expect(s.atHome, isTrue);
-      expect(_k('home-page'), findsOneWidget);
+      expect(_k('ws-overview'), findsOneWidget);
+      expect(_k('home-page'), findsNothing);
       expect(_k('overview-page'), findsNothing);
       await _end(t);
     });
 
-    testWidgets('Overview is lit only while no project is in scope', (t) async {
+    testWidgets('Overview is lit only while its page is shown', (t) async {
       final s = await _app(t);
       s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      await t.tap(_k('projects-all'));
       await t.pumpAndSettle();
       Surface overview() => t.widget<Surface>(
         find.descendant(of: _k('projects-all'), matching: find.byType(Surface)),

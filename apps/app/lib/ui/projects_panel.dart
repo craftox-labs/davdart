@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
+import '../state/workspace_session.dart' show WorkspacePage;
 import 'edit_note_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'key_nav_ui.dart';
@@ -104,6 +105,23 @@ class ProjectProgressBar extends StatelessWidget {
 /// The first row's label in the Projects panel (one place to rename it).
 const projectsOverviewLabel = 'Overview';
 
+/// The workspace pages above the projects, in order. They open in the main
+/// pane and are never tabs.
+const _pageEntries = [
+  (
+    page: WorkspacePage.overview,
+    label: projectsOverviewLabel,
+    icon: FLucideIcons.layoutDashboard,
+  ),
+  (page: WorkspacePage.tasks, label: 'Tasks', icon: FLucideIcons.listChecks),
+  (
+    page: WorkspacePage.calendar,
+    label: 'Calendar',
+    icon: FLucideIcons.calendar,
+  ),
+  (page: WorkspacePage.notes, label: 'Notes', icon: FLucideIcons.fileText),
+];
+
 /// The Projects panel: the Space's projects, in title order, as cards.
 /// A card opens (or focuses) that project's own tab; the Overview row leaves
 /// any project and shows the workspace's Home. Row actions are behind the ⋯
@@ -146,12 +164,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
         /// the project list. Overview leaves any project: Home is shown first,
         /// then the scope is cleared, so a loose scope saved for Home does not
         /// come back with it.
-        Future<void> open(String? uid) async {
+        Future<void> open(String? uid, [WorkspacePage? page]) async {
           var picked = false;
           await state.guarded(() {
             if (uid == null) {
               state.showHome();
               state.openFolder(null);
+              state.showWorkspacePage(page ?? WorkspacePage.overview);
             } else {
               state.openProjectTab(uid);
             }
@@ -162,6 +181,8 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
 
         final rows = <NavEntry>[
           NavEntry('all', open: (_) => open(null)),
+          for (final p in _pageEntries)
+            NavEntry('ws-${p.page.name}', open: (_) => open(null, p.page)),
           for (final p in projects)
             NavEntry(p.uid, uid: p.uid, open: (_) => open(p.uid)),
         ];
@@ -378,29 +399,34 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             scrollCacheExtent: navCacheExtent,
             padding: EdgeInsets.symmetric(horizontal: t.space.lg),
             children: [
-              row(
-                key: const Key('projects-all'),
-                id: 'all',
-                on: scope == null,
-                onPress: () => open(null),
-                child: Row(
-                  children: [
-                    Icon(
-                      FLucideIcons.layoutDashboard,
-                      size: t.icons.tree,
-                      color: t.muted,
-                    ),
-                    SizedBox(width: t.space.sm),
-                    Expanded(
-                      child: Text(
-                        projectsOverviewLabel,
-                        key: const Key('projects-overview-label'),
-                        style: t.type.bodyStyle,
+              for (final p in _pageEntries)
+                row(
+                  key: Key(
+                    p.page == WorkspacePage.overview
+                        ? 'projects-all'
+                        : 'ws-nav-${p.page.name}',
+                  ),
+                  id: p.page == WorkspacePage.overview
+                      ? 'all'
+                      : 'ws-${p.page.name}',
+                  on: state.workspacePage == p.page,
+                  onPress: () => open(null, p.page),
+                  child: Row(
+                    children: [
+                      Icon(p.icon, size: t.icons.tree, color: t.muted),
+                      SizedBox(width: t.space.sm),
+                      Expanded(
+                        child: Text(
+                          p.label,
+                          key: p.page == WorkspacePage.overview
+                              ? const Key('projects-overview-label')
+                              : Key('ws-nav-label-${p.page.name}'),
+                          style: t.type.bodyStyle,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               SectionLabel(
                 'Projects',
                 key: const Key('projects-label'),

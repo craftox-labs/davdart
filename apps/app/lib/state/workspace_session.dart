@@ -199,6 +199,11 @@ class WorkspaceSession extends ChangeNotifier {
   /// order, contents and save) belongs to [AppState].
   DocTab? activePage;
 
+  /// The workspace page shown in the main pane while [activePage] is null
+  /// (Home's place): Overview, Tasks, Calendar or Notes. Never a tab; null
+  /// shows Home. Any other page being shown clears it.
+  WorkspacePage? workspacePage;
+
   /// The scope each page last showed: Home under the null key, a tab under
   /// itself. Leaving a page books its scope, showing it restores it.
   final Map<DocTab?, String?> pageScope = {};
@@ -1160,3 +1165,7 @@ class WorkspaceSession extends ChangeNotifier {
     lastPassOk = true;
   }
 }
+
+/// The pages of a workspace listed in its side panel above the projects. They
+/// fill the main pane and are never tabs.
+enum WorkspacePage { overview, tasks, calendar, notes }

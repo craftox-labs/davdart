@@ -1,0 +1,169 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/surface.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'tasks_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+Note _f(String uid, String name, {String? parent, bool container = false}) =>
+    Note(
+      uid: uid,
+      summary: name,
+      parentUid: parent,
+      categories: [folderTag, if (container) projectsTag],
+    );
+
+final _notes = [
+  _f('c', 'Projects', container: true),
+  _f('a', 'Alpha', parent: 'c'),
+  _f('b', 'Beta', parent: 'c'),
+  _f('e', 'Empty', parent: 'c'),
+];
+
+Future<AppState> _app(
+  WidgetTester t, {
+  Size size = const Size(1280, 900),
+  bool viaPanel = true,
+}) async {
+  final s = await pumpTasksApp(
+    t,
+    notes: _notes,
+    size: size,
+    tasks: [
+      mkTask('a1', parent: 'a', days: 2),
+      mkTask('a2', parent: 'a', days: -1),
+      mkTask('b1', parent: 'b', status: 'COMPLETED'),
+      mkTask('loose', days: 4),
+    ],
+    events: [mkEvent('ev', summary: 'Kickoff', days: 1, parent: 'a')],
+  );
+  await s.activateTab(null);
+  if (viaPanel) {
+    s.setSection(Section.projects);
+    await t.pumpAndSettle();
+    await t.tap(_k('projects-all'));
+  } else {
+    s.showWorkspacePage(WorkspacePage.overview);
+  }
+  await t.pumpAndSettle();
+  return s;
+}
+
+String _text(WidgetTester t, String key) => t.widget<Text>(_k(key)).data!;
+
+bool _lit(WidgetTester t, String key) => t
+    .widget<Surface>(
+      find.descendant(of: _k(key), matching: find.byType(Surface)),
+    )
+    .selected;
+
+void main() {
+  setUp(() => LocalZone.use('Asia/Bangkok'));
+  tearDown(() => LocalZone.use(null));
+
+  group('workspace overview', () {
+    testWidgets('header, stat strip and portfolio rows', (t) async {
+      final s = await _app(t);
+      expect(s.workspacePage, WorkspacePage.overview);
+      expect(_k('ws-overview'), findsOneWidget);
+      expect(_text(t, 'ws-title'), 'Workspace');
+      expect(_text(t, 'ws-subtitle'), 'Health of every project in Workspace');
+      expect(_k('ws-new-project'), findsOneWidget);
+      expect(_text(t, 'ws-tile-projects-value'), '3');
+      expect(_text(t, 'ws-tile-projects-caption'), '1 completed');
+      expect(_text(t, 'ws-tile-tasks-value'), '4');
+      expect(_text(t, 'ws-tile-tasks-caption'), '3 open');
+      expect(_text(t, 'ws-tile-rate-value'), '25%');
+      expect(_text(t, 'ws-tile-events-value'), '1');
+      expect(_text(t, 'ws-open-a'), '2');
+      expect(_text(t, 'ws-overdue-a'), '1');
+      expect(_text(t, 'ws-percent-b'), '100%');
+      expect(
+        find.descendant(of: _k('ws-health-a'), matching: find.text('At risk')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('ws-health-b'),
+          matching: find.text('Completed'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: _k('ws-health-e'), matching: find.text('Empty')),
+        findsOneWidget,
+      );
+      expect(_text(t, 'ws-count-done'), '1');
+      expect(_text(t, 'ws-share-done'), '25%');
+      expect(_k('ws-upcoming-ev'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a project row opens its tab', (t) async {
+      final s = await _app(t);
+      await t.tap(_k('ws-project-b'));
+      await t.pumpAndSettle();
+      expect(s.mainProjectUid, 'b');
+      expect(s.workspacePage, isNull);
+      expect(_k('ws-overview'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('narrow width does not overflow', (t) async {
+      await _app(t, size: const Size(360, 800), viaPanel: false);
+      expect(t.takeException(), isNull);
+      expect(_k('ws-summary-a'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('no projects shows the empty state', (t) async {
+      final s = await pumpTasksApp(t);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      expect(_k('ws-portfolio-empty'), findsOneWidget);
+      expect(_k('ws-by-status-empty'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('workspace pages', () {
+    testWidgets('panel lists the pages and lights the current one', (t) async {
+      final s = await _app(t);
+      expect(_lit(t, 'projects-all'), isTrue);
+      expect(_lit(t, 'ws-nav-tasks'), isFalse);
+      await t.tap(_k('ws-nav-tasks'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.tasks);
+      expect(_lit(t, 'ws-nav-tasks'), isTrue);
+      expect(_lit(t, 'projects-all'), isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Tasks, Calendar and Notes are placeholders, not tabs', (
+      t,
+    ) async {
+      final s = await _app(t);
+      final tabs = s.tabs.length;
+      for (final p in ['tasks', 'calendar', 'notes']) {
+        await t.tap(_k('ws-nav-$p'));
+        await t.pumpAndSettle();
+        expect(_k('ws-page-$p'), findsOneWidget);
+        expect(_k('placeholder-ws-$p'), findsOneWidget);
+        expect(find.text('Coming soon'), findsOneWidget);
+        expect(s.tabs.length, tabs);
+      }
+      expect(find.text('Every note across 3 projects'), findsOneWidget);
+      await t.tap(_k('projects-all'));
+      await t.pumpAndSettle();
+      expect(_k('ws-overview'), findsOneWidget);
+      expect(s.tabs.length, tabs);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+}
