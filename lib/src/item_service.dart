@@ -752,13 +752,17 @@ ICalDate parseWhen(String s) {
   );
 }
 
-/// Item operations over one CalDAV collection, generic over note, task and
-/// event, for any front-end (CLI, MCP, app). Every write goes through
-/// [CalDavClient] (ETag preconditions; a lost race is merged and retried once)
-/// and has a `dryRun` option that changes nothing.
+/// Item operations over a CalDAV collection, generic over note, task and
+/// event, for any front-end (CLI, MCP, app). With [calendarClient], notes
+/// (including comments, inbox items and activity) stay in [client] while tasks
+/// and events live in the paired calendar; without it, everything is in
+/// [client] as before. Every write goes through a [CalDavClient] (ETag
+/// preconditions; a lost race is merged and retried on that client) and has
+/// a `dryRun` option that changes nothing.
 class ItemService {
   ItemService(
     this.client, {
+    this.calendarClient,
     DateTime Function()? now,
     String? actor,
     String actorKind = 'human',
@@ -767,7 +771,19 @@ class ItemService {
         defaultActorKind =
             authorKinds.contains(actorKind) ? actorKind : 'human';
 
+  /// The journal collection: notes, folders, comments, inbox items and views.
   final CalDavClient client;
+
+  /// The paired calendar collection, when tasks and events live apart.
+  final CalDavClient? calendarClient;
+
+  /// The collection that stores [kind]. Legacy services use [client] for all
+  /// three kinds.
+  CalDavClient clientFor(ItemKind kind) => switch (kind) {
+        ItemKind.note => client,
+        _ => calendarClient ?? client,
+      };
+
   final DateTime Function() _now;
 
   /// Actor recorded in the item's activity trail when a call names neither
@@ -778,6 +794,7 @@ class ItemService {
   /// This service writing as [actor] of [actorKind] (the MCP server: agents).
   ItemService withActor(String? actor, String actorKind) => ItemService(
         client,
+        calendarClient: calendarClient,
         now: _now,
         actor: actor ?? defaultActor,
         actorKind: actorKind,
@@ -811,10 +828,10 @@ class ItemService {
       out.addAll((await client.listNotes()).map(_Ref.new));
     }
     if (only == null || only == ItemKind.task) {
-      out.addAll((await client.listTasks()).map(_Ref.new));
+      out.addAll((await clientFor(ItemKind.task).listTasks()).map(_Ref.new));
     }
     if (only == null || only == ItemKind.event) {
-      out.addAll((await client.listEvents()).map(_Ref.new));
+      out.addAll((await clientFor(ItemKind.event).listEvents()).map(_Ref.new));
     }
     return out
         .where(
@@ -1186,7 +1203,8 @@ class ItemService {
       return ItemChange('create', true, desc, d, inbox: r.$1);
     }
     _stamper(creator, writer).stamp(null, ref.raw, ref._extra);
-    final saved = (await ref.put(client, ref)).toData(client.collection);
+    final c = clientFor(kind);
+    final saved = (await ref.put(c, ref)).toData(c.collection);
     final r = await _syncAssignInbox(saved, null, who, by, false);
     return ItemChange('create', false, desc, saved, inbox: r.$1);
   }
@@ -1301,8 +1319,8 @@ class ItemService {
         project = _projectUidOf(
           ProjectIndex(
             await client.listNotes(),
-            await client.listTasks(),
-            await client.listEvents(),
+            await clientFor(ItemKind.task).listTasks(),
+            await clientFor(ItemKind.event).listEvents(),
           ),
           item,
         );
@@ -1371,7 +1389,8 @@ class ItemService {
       edit._extra,
       labelOf: (u) => titles[u],
     );
-    final saved = (await edit.put(client, base)).toData(client.collection);
+    final c = clientFor(edit.kind);
+    final saved = (await edit.put(c, base)).toData(c.collection);
     return ItemChange(action, false, changes, saved);
   }
 
@@ -1906,7 +1925,7 @@ class ItemService {
       ..sort((a, b) => compareBoardItems(a.boardItem!, b.boardItem!));
     if (!dryRun) {
       for (final en in edits.entries) {
-        await en.value.put(client, en.key);
+        await en.value.put(clientFor(en.key.kind), en.key);
       }
     }
     return RankChange(dryRun, col(st), changes, [
@@ -1964,7 +1983,7 @@ class ItemService {
       for (final k in kids) {
         final edit = k.clone()..parentUid = ref.parentUid;
         edit.stampWriter(writer);
-        await edit.put(client, k);
+        await edit.put(clientFor(k.kind), k);
       }
       // Comments and inbox items first: if the target delete then fails, a
       // retry still finds the target.
@@ -1977,7 +1996,7 @@ class ItemService {
       for (final n in assigned) {
         await _putProject(n, null);
       }
-      await ref.delete(client);
+      await ref.delete(clientFor(ref.kind));
     }
     return ItemChange('delete', dryRun, changes, ref.toData());
   }
@@ -2439,7 +2458,11 @@ class ItemService {
   }) async {
     String norm(Uri u) =>
         '${u.host}:${u.port}${u.path.endsWith('/') ? u.path : '${u.path}/'}';
-    if (norm(client.collection) == norm(target.client.collection)) {
+    bool same(CalDavClient? a, CalDavClient? b) => a == null || b == null
+        ? a == b
+        : norm(a.collection) == norm(b.collection);
+    if (same(client, target.client) &&
+        same(calendarClient, target.calendarClient)) {
       throw ItemServiceException('source and target are the same collection');
     }
     if (!dryRun && (backupDir == null || backupDir.isEmpty)) {
@@ -2463,19 +2486,26 @@ class ItemService {
         );
       }
     }
-    // Unreadable resources in the source.
-    final raw = await client.listRaw();
-    final readable = <String>{
+    // Unreadable resources in either half of the source workspace. Paths
+    // are per client: the two collections can use the same href names.
+    final sources = <CalDavClient>[client, if (calendarClient != null) calendarClient!];
+    final rawEntries = [
+      for (final c in sources)
+        for (final r in await c.listRaw()) (c: c, r: r),
+    ];
+    final readable = <(CalDavClient, String)>{
       for (final n in await client.listNotes())
-        if (n.href != null) client.pathOf(n.href!),
-      for (final t in await client.listTasks())
-        if (t.href != null) client.pathOf(t.href!),
-      for (final e in await client.listEvents())
-        if (e.href != null) client.pathOf(e.href!),
+        if (n.href != null) (client, client.pathOf(n.href!)),
+      for (final t in await clientFor(ItemKind.task).listTasks())
+        if (t.href != null)
+          (clientFor(ItemKind.task), clientFor(ItemKind.task).pathOf(t.href!)),
+      for (final e in await clientFor(ItemKind.event).listEvents())
+        if (e.href != null)
+          (clientFor(ItemKind.event), clientFor(ItemKind.event).pathOf(e.href!)),
     };
     final unreadable = [
-      for (final r in raw)
-        if (!readable.contains(client.pathOf(r.href))) r.href,
+      for (final x in rawEntries)
+        if (!readable.contains((x.c, x.c.pathOf(x.r.href)))) x.r.href,
     ];
     if (unreadable.isNotEmpty && !allowUnreadable) {
       throw ItemServiceException(
@@ -2551,23 +2581,28 @@ class ItemService {
     }
 
     // Backup of the raw source set.
-    final rawByPath = {for (final r in raw) client.pathOf(r.href): r};
+    final rawByClient = <CalDavClient, Map<String, RawResource>>{
+      for (final c in sources) c: {},
+    };
+    for (final x in rawEntries) {
+      rawByClient[x.c]![x.c.pathOf(x.r.href)] = x.r;
+    }
     final files = <String, String>{};
     final total = set.length + threadSet.length;
     final width = '$total'.length;
     var i = 0;
-    for (final (title, h) in [
-      for (final r in set) (r.title, r.href),
-      for (final n in threadSet) ('thread note ${n.uid}', n.href),
+    for (final (title, h, c) in [
+      for (final r in set) (r.title, r.href, clientFor(r.kind)),
+      for (final n in threadSet) ('thread note ${n.uid}', n.href, client),
     ]) {
-      final body = h == null ? null : rawByPath[client.pathOf(h)]?.data;
+      final body = h == null ? null : rawByClient[c]?[c.pathOf(h)]?.data;
       if (h == null || body == null || body.trim().isEmpty) {
         throw ItemServiceException(
           'cannot back up "$title": no raw copy or it is empty; '
           'nothing was moved',
         );
       }
-      final label = client.pathOf(h).split('/').where((x) => x.isNotEmpty).last;
+      final label = c.pathOf(h).split('/').where((x) => x.isNotEmpty).last;
       final safe = label
           .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
           .replaceAll(RegExp(r'^\.+'), '_');
@@ -2596,7 +2631,7 @@ class ItemService {
       for (final x in entries) {
         final copy = byUid[x.oldUid]!.reuid(x.newUid, x.newParent);
         copy.stampWriter(writer);
-        await copy.putNew(target.client);
+        await copy.putNew(target.clientFor(copy.kind));
         made.add(x.newUid);
       }
       for (final n in threadSet) {
@@ -2688,7 +2723,7 @@ class ItemService {
       for (final k in [...kids, ...views]) {
         final edit = k.clone()..parentUid = root.parentUid;
         edit.stampWriter(writer);
-        await edit.put(client, k);
+        await edit.put(clientFor(k.kind), k);
       }
     } catch (e) {
       throw ItemServiceException(
@@ -2701,7 +2736,7 @@ class ItemService {
         await client.deleteNote(n);
       }
       for (final r in set.reversed) {
-        await r.delete(client);
+        await r.delete(clientFor(r.kind));
         deleted++;
       }
     } catch (e) {
