@@ -625,7 +625,28 @@ class SpaceCatalog {
     final path = spaces[i].collection;
     if (path != null && a != null) {
       try {
-        await _service(a).rename(_davBase.resolve(path), n);
+        final calPath = spaces[i].calendar;
+        if (calPath == null) {
+          await _service(a).rename(_davBase.resolve(path), n);
+        } else {
+          // The calendar's display name follows the journal's. If the second
+          // write fails the local name stays put, so the pair is still
+          // described by one name on this device.
+          await CalDavClient.renameCollection(
+            _davBase.resolve(calPath),
+            '$n calendar',
+            username: a.user,
+            password: a.password,
+            client: httpClient,
+          );
+          await CalDavClient.renameCollection(
+            _davBase.resolve(path),
+            n,
+            username: a.user,
+            password: a.password,
+            client: httpClient,
+          );
+        }
       } catch (e) {
         return 'Could not rename on the server: $e';
       }
@@ -648,17 +669,70 @@ class SpaceCatalog {
     final a = account;
     if (a == null) throw StateError('Not signed in');
     final shown = _unique(name);
-    final url = (await _service(a).create(
+    final service = _service(a);
+    final url = (await service.create(
       shown,
       components: notes
           ? const ['VJOURNAL', 'VTODO', 'VEVENT']
           : const ['VTODO', 'VEVENT'],
     )).href!;
     final path = davPath(_davBase, url);
+    String? calPath;
+    if (notes) {
+      // A paired workspace keeps notes on the journal and tasks/events in a
+      // sibling collection named after its path id.
+      final id = path.split('/').where((s) => s.isNotEmpty).last;
+      final calName = '$id-cal';
+      final calUrl = service.home.resolve('$calName/');
+      var created = false;
+      try {
+        await CalDavClient.createCollection(
+          service.home,
+          '$shown calendar',
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+          components: const ['VTODO', 'VEVENT'],
+          id: calName,
+        );
+        created = true;
+        await CalDavClient.setPairing(
+          url,
+          calUrl,
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+        );
+      } catch (_) {
+        // Nothing is recorded locally until both collections exist and the
+        // server knows they belong together.
+        if (created) {
+          await _ignoreServerError(
+            () => CalDavClient.deleteCollection(
+              calUrl,
+              username: a.user,
+              password: a.password,
+              client: httpClient,
+            ),
+          );
+        }
+        await _ignoreServerError(
+          () => CalDavClient.deleteCollection(
+            url,
+            username: a.user,
+            password: a.password,
+            client: httpClient,
+          ),
+        );
+        rethrow;
+      }
+      calPath = davPath(_davBase, calUrl);
+    }
     final info = SpaceInfo(
       'srv-${Uri.encodeComponent(path)}',
       shown,
       collection: path,
+      calendar: calPath,
       notes: notes,
     );
     await _clearIfPending(info.id);
@@ -707,15 +781,31 @@ class SpaceCatalog {
     bool keepBackup = true,
   }) async {
     final a = account;
-    final path = spaces.where((s) => s.id == id).firstOrNull?.collection;
+    final info = spaces.where((s) => s.id == id).firstOrNull;
+    final path = info?.collection;
     if (a == null || path == null) return 'Not an account workspace';
+    final service = _service(a);
+    final dir = backupDir ?? backup.backupDirectory();
+    final writer = keepBackup ? backup.backupWriter() : (_, _) => null;
     try {
-      await _service(a).delete(
+      final calPath = info!.calendar;
+      if (calPath != null) {
+        // The paired calendar is hidden from ordinary collection listings,
+        // so it is removed directly; the journal keeps the backed-up,
+        // confirmed delete below.
+        await CalDavClient.deleteCollection(
+          _davBase.resolve(calPath),
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+        );
+      }
+      await service.delete(
         _davBase.resolve(path),
         confirmName: confirmName,
-        backupDir: backupDir ?? backup.backupDirectory(),
+        backupDir: dir,
         allowNonEmpty: true,
-        backupWriter: keepBackup ? backup.backupWriter() : (_, _) => null,
+        backupWriter: writer,
       );
       return null;
     } on CollectionSafetyException catch (e) {
@@ -723,6 +813,13 @@ class SpaceCatalog {
     } catch (e) {
       return 'Could not delete on the server: $e';
     }
+  }
+
+  /// Best effort rollback of a collection that was just created.
+  Future<void> _ignoreServerError(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (_) {}
   }
 
   /// Signs out. Account Spaces stay on this device as local copies.

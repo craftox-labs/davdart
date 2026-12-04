@@ -770,7 +770,11 @@ void main() {
       expect(seen.any((e) => e.startsWith('MKCALENDAR /dav/tm/')), isTrue);
       expect(s.currentSpaceName, 'Fresh');
       expect(s.currentOnServer, isTrue);
-      expect(mkBodies.single, contains('VJOURNAL'));
+      expect(mkBodies, hasLength(2));
+      expect(mkBodies.first, contains('VJOURNAL'));
+      // The paired calendar holds tasks and events, not notes.
+      expect(mkBodies.last, isNot(contains('VJOURNAL')));
+      expect(mkBodies.last, contains('VTODO'));
       // A calendar-app Space is created without VJOURNAL and has no notes.
       await s.createSpace('Cal', onServer: true, notes: false);
       expect(mkBodies.last, isNot(contains('VJOURNAL')));
