@@ -13,17 +13,13 @@ import '../state/app_state.dart';
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
 enum SectionGroup {
-  /// The personal layer: Inbox, at the top of the rail.
+  /// The Me section: Home, Inbox, Notes, Tasks and Events, at the top.
   personal,
 
-  /// The workspaces: a picker for the active Space's projects and an avatar
-  /// for every other Space.
+  /// One avatar per other workspace, below the Me section.
   projects,
 
-  /// The active Space's own lists, directly under its avatars.
-  workspace,
-
-  /// Space-wide tools, under the lists.
+  /// Global tools, under the avatars.
   global,
 }
 
@@ -65,9 +61,15 @@ class SectionDef {
 const spacesIcon = FLucideIcons.layoutGrid;
 const workspacesLabel = 'Workspaces';
 
-/// Every entry, in wide-rail order: Inbox, the workspaces, the active
-/// Space's lists, then the global tools.
+/// Every entry, in rail order: the Me section, the workspace avatars, then
+/// the global tools.
 const List<SectionDef> sectionDefs = [
+  SectionDef(
+    id: 'home',
+    label: 'Home',
+    icon: FLucideIcons.house,
+    group: SectionGroup.personal,
+  ),
   SectionDef(
     id: 'inbox',
     label: 'Inbox',
@@ -76,31 +78,17 @@ const List<SectionDef> sectionDefs = [
     section: Section.inbox,
   ),
   SectionDef(
-    id: 'projects',
-    label: 'Projects',
-    icon: FLucideIcons.folderKanban,
-    group: SectionGroup.projects,
-    section: Section.projects,
-    workspaceAvatar: true,
-  ),
-  SectionDef(
-    id: 'home',
-    label: 'Home',
-    icon: FLucideIcons.house,
-    group: SectionGroup.workspace,
-  ),
-  SectionDef(
     id: 'notes',
     label: 'Notes',
     icon: FLucideIcons.fileText,
-    group: SectionGroup.workspace,
+    group: SectionGroup.personal,
     section: Section.notes,
   ),
   SectionDef(
     id: 'tasks',
     label: 'Tasks',
     icon: FLucideIcons.listChecks,
-    group: SectionGroup.workspace,
+    group: SectionGroup.personal,
     section: Section.tasks,
   ),
   // The Events section lists the agenda; the calendar grids live on Home and in projects.
@@ -108,8 +96,16 @@ const List<SectionDef> sectionDefs = [
     id: 'events',
     label: 'Events',
     icon: FLucideIcons.calendar,
-    group: SectionGroup.workspace,
+    group: SectionGroup.personal,
     section: Section.events,
+  ),
+  SectionDef(
+    id: 'projects',
+    label: 'Projects',
+    icon: FLucideIcons.folderKanban,
+    group: SectionGroup.projects,
+    section: Section.projects,
+    workspaceAvatar: true,
   ),
   SectionDef(
     id: 'search',
@@ -203,38 +199,36 @@ Map<String, SectionDef> _visibleDefs(AppState? state) => {
     if (showsInRail(d, state)) d.id: d,
 };
 
-/// The wide rail above the tools: Inbox, the workspace avatars, then the
-/// active Space's Home, Notes, Tasks and Events.
+/// The rail's Me entries: their section lives in the user's own Space,
+/// whichever workspace is mounted.
+const meSectionIds = {'home', 'inbox', 'notes', 'tasks', 'events'};
+
+bool isMeSection(SectionDef d) => meSectionIds.contains(d.id);
+
+/// The wide rail above the tools: the Me section, then one avatar per other
+/// workspace. A fixed notes source with no catalog keeps the Projects entry.
 List<SectionDef> railEntries(AppState? state) {
   final visible = _visibleDefs(state);
-  final top = <SectionDef>[];
-  final inbox = visible['inbox'];
-  if (inbox != null) top.add(inbox);
-  final projects = visible['projects'];
-  if (projects != null) {
-    top.addAll(state == null ? [projects] : workspaceRailEntries(state));
-  }
-  for (final id in const ['home', 'notes', 'tasks', 'events']) {
-    final d = visible[id];
-    if (d != null) top.add(d);
+  final top = <SectionDef>[
+    for (final d in sectionDefs)
+      if (isMeSection(d) && visible[d.id] != null) d,
+  ];
+  if (state == null) {
+    final projects = visible['projects'];
+    if (projects != null) top.add(projects);
+  } else {
+    top.addAll(workspaceRailEntries(state));
   }
   return top;
 }
 
-/// The phone strip keeps its own order and grouping: Home, Inbox, Notes,
-/// Tasks, Events, then the one Projects entry, with no avatar per Space.
+/// The phone strip keeps the Me section and one Projects entry, with no
+/// avatar per Space.
 List<SectionDef> phoneRailEntries(AppState? state) {
   final visible = _visibleDefs(state);
   return [
-    for (final id in const [
-      'home',
-      'inbox',
-      'notes',
-      'tasks',
-      'events',
-      'projects',
-    ])
-      if (visible[id] != null) visible[id]!,
+    for (final d in sectionDefs)
+      if ((isMeSection(d) || d.id == 'projects') && visible[d.id] != null) d,
   ];
 }
 
@@ -244,19 +238,30 @@ List<SectionDef> railBottomEntries(AppState? state) => [
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,
 ];
 
-/// The wide rail's workspace entries: the active Space keeps the fixed
-/// Projects entry, every other Space gets its own keyed entry, in catalog
-/// order; hidden Spaces are left out. A fixed source with no catalog keeps
-/// only the Projects entry.
+/// The wide rail's workspace avatars: Me is excluded (it has its own
+/// section), hidden Spaces are left out, and the mounted non-Me Space keeps
+/// the fixed Projects key. Catalog order is unchanged. A fixed source with no
+/// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
   final active = sectionDefs.firstWhere((d) => d.id == 'projects');
-  final spaces = state.spaces;
-  if (spaces.isEmpty || state.currentSpaceId == null) return [active];
-  return [
-    for (final sp in spaces)
-      if (sp.id == state.currentSpaceId)
-        active
-      else if (!sp.hidden)
+  final c = state.catalog;
+  if (c == null || c.meId == null) return [active];
+  final out = <SectionDef>[];
+  for (final sp in state.spaces) {
+    if (sp.id == c.meId || sp.hidden) continue;
+    if (sp.id == state.currentSpaceId) {
+      out.add(
+        SectionDef(
+          id: 'projects',
+          label: sp.name,
+          icon: active.icon,
+          group: active.group,
+          section: active.section,
+          workspaceAvatar: true,
+        ),
+      );
+    } else {
+      out.add(
         SectionDef(
           id: 'ws-${sp.id}',
           label: sp.name,
@@ -266,5 +271,8 @@ List<SectionDef> workspaceRailEntries(AppState state) {
           workspaceAvatar: true,
           workspaceId: sp.id,
         ),
-  ];
+      );
+    }
+  }
+  return out;
 }

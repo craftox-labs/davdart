@@ -1,5 +1,6 @@
 import 'dot_badge.dart';
 
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
 
@@ -490,10 +491,9 @@ class SectionButton extends StatelessWidget {
 }
 
 /// A slim vertical rail, built from the [sectionDefs] registry: the logo,
-/// Inbox, one workspace entry per Space, the active Space's Home, Notes,
-/// Tasks and Events, a gap, then the global tools (Search, Views, Spaces,
-/// Account, Settings). Entries whose section the Space cannot hold are left
-/// out.
+/// the Me section (Home, Inbox, Notes, Tasks, Events), one avatar per other
+/// Space, a gap, then the global tools (Search, Views, Spaces, Account,
+/// Settings). Entries whose section the Space cannot hold are left out.
 ///
 /// [strip] is the phone's version, inside the side menu: no logo, the
 /// touch-target size (44dp), a press that only sets the section, and the one
@@ -532,6 +532,11 @@ class IconRail extends StatelessWidget {
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     final bottom = railBottomEntries(state);
     final all = [...top, ...bottom];
+    final meId = state.catalog?.meId;
+
+    /// A Me item acts in the user's own Space, so mount it first. A fixed
+    /// source without a catalog keeps today's behaviour.
+    bool needsMe(SectionDef d) => meId != null && isMeSection(d);
 
     /// Home: the main area's personal overview, not a panel.
     Future<void> home() async {
@@ -560,6 +565,7 @@ class IconRail extends StatelessWidget {
         NavEntry(
           d.id,
           open: (_) async {
+            if (needsMe(d) && !await state.mountMe()) return;
             if (d.workspaceId != null) {
               await openWorkspace(d);
               return;
@@ -576,7 +582,7 @@ class IconRail extends StatelessWidget {
         ),
     ]);
 
-    void open(SectionDef d) {
+    void performOpen(SectionDef d) {
       if (d.workspaceId != null) {
         openWorkspace(d);
         return;
@@ -593,6 +599,16 @@ class IconRail extends StatelessWidget {
       if (d.section == Section.search) state.nav.focusSearch();
     }
 
+    void open(SectionDef d) {
+      if (!needsMe(d)) {
+        performOpen(d);
+        return;
+      }
+      unawaited(() async {
+        if (await state.mountMe()) performOpen(d);
+      }());
+    }
+
     Widget button(SectionDef d, {bool tabJoined = true}) {
       final s = d.section;
       final workspaceId = d.workspaceId;
@@ -601,9 +617,23 @@ class IconRail extends StatelessWidget {
                 ? state.currentSpaceName ?? workspacesLabel
                 : d.label
           : null;
+      final isMeItem = needsMe(d);
+      final isAvatar = d.workspaceAvatar && !isMeItem;
+      // An avatar is lit only for the Space it opens, and only while its
+      // Projects panel is showing. The fixed source without a catalog keeps
+      // the old Projects behaviour.
+      final mountedAvatar = workspaceId == null
+          ? meId == null || state.currentSpaceId != meId
+          : workspaceId == state.currentSpaceId;
       // Folded at Home, no panel is docked: Home is the one current place, so
       // the section the folded panel would reopen is not lit as well.
       final onlyHome = !strip && state.atHome && state.sidebarCollapsed;
+      final sectionLit =
+          active == s ||
+          (s == Section.projects && state.mainProjectUid != null);
+      final meLit = !isMeItem || state.isMeMounted;
+      final avatarLit =
+          isAvatar && mountedAvatar && sectionLit && !state.sidebarCollapsed;
       final b = NavRow(
         nav: state.nav,
         list: KeyNav.railList,
@@ -619,19 +649,15 @@ class IconRail extends StatelessWidget {
           active: s == null
               // Home is lit only when it is the one current place (the panel
               // folded); with a section's panel showing, that section is.
-              ? !strip && state.atHome && state.sidebarCollapsed
-              : !onlyHome &&
-                    workspaceId == null &&
-                    (active == s ||
-                        (s == Section.projects &&
-                            state.mainProjectUid != null)),
+              ? meLit && !strip && state.atHome && state.sidebarCollapsed
+              : !onlyHome && meLit && (isAvatar ? avatarLit : sectionLit),
           tab: s != null && tabJoined && (strip || !state.sidebarCollapsed),
           tabMargin: (t.sizes.rail - item) / 2,
           size: item,
           tipRight: !strip,
           mirror: mirror,
           badge: s == Section.inbox ? state.inboxCount : 0,
-          dot: workspaceId == null && s != null && state.sectionHasUnseen(s),
+          dot: !d.workspaceAvatar && s != null && state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );
@@ -649,11 +675,11 @@ class IconRail extends StatelessWidget {
       );
     }
 
-    /// The entries with a wider gap between groups: Inbox, the workspaces
-    /// and the active Space's lists are separate on the wide rail. The phone
-    /// strip keeps its lists in one personal group, as before.
+    /// The entries with a wider gap between groups: the Me section, the
+    /// workspace avatars and the tools are separate on the wide rail. The
+    /// phone strip keeps its Me items in one group, as before.
     SectionGroup groupOf(SectionDef d) =>
-        strip && d.group == SectionGroup.workspace
+        strip && d.group == SectionGroup.projects
         ? SectionGroup.personal
         : d.group;
 

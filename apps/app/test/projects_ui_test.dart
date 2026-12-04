@@ -64,8 +64,12 @@ Future<AppState> _namedApp(WidgetTester t, String name) async {
   t.view.physicalSize = const Size(1280, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final storage = MemoryStorage();
-  storage.write('davdart.spaces.v1', '[{"id":"planning","name":"$name"}]');
+  final storage = MemoryStorage()
+    ..write(
+      'davdart.spaces.v1',
+      '[{"id":"planning","name":"Me"},{"id":"other","name":"$name"}]',
+    )
+    ..write('davdart.currentspace.v1', 'other');
   final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
   final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
   await t.pumpWidget(DavdartApp(state: s));
@@ -162,54 +166,44 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the rail has one avatar per Space, in catalog order', (
-      t,
-    ) async {
-      // The current Space is catalog entry two: it keeps the Projects key,
-      // but still appears after entry one on the rail.
+    testWidgets('the mounted non-Me Space keeps the Projects key', (t) async {
       await _twoSpaceApp(t, currentId: 'other');
       expect(_k('rail-projects'), findsOneWidget);
-      expect(_k('rail-ws-planning'), findsOneWidget);
+      expect(_k('rail-ws-planning'), findsNothing); // Me has its own group
       expect(_k('rail-ws-other'), findsNothing);
-      expect(
-        t.getRect(_k('rail-ws-planning')).top,
-        lessThan(t.getRect(_k('rail-projects')).top),
-      );
       final active = t.widget<SectionButton>(_k('rail-projects'));
-      final other = t.widget<SectionButton>(_k('rail-ws-planning'));
       expect(active.label, 'Second');
       expect(active.avatarName, 'Second');
-      expect(other.label, 'First');
-      expect(other.avatarName, 'First');
       expect(
-        find.descendant(of: _k('rail-ws-planning'), matching: find.text('F')),
+        find.descendant(of: _k('rail-projects'), matching: find.text('S')),
         findsOneWidget,
       );
       expect(_k('rail-spaces'), findsOneWidget);
       await _end(t);
     });
 
-    testWidgets('the wide rail groups Inbox, workspaces, then the Space', (
+    testWidgets('the wide rail groups Me, workspaces, then the tools', (
       t,
     ) async {
       await _twoSpaceApp(t);
       final keys = [
-        'rail-inbox',
-        'rail-projects',
-        'rail-ws-other',
         'rail-home',
+        'rail-inbox',
         'rail-notes',
         'rail-tasks',
         'rail-events',
+        'rail-ws-other',
         'rail-search',
       ];
       final ys = [for (final k in keys) t.getRect(_k(k)).top];
       expect(ys, [...ys]..sort());
-      // The lists sit together; the three groups are set apart.
-      final step = ys[5] - ys[4];
-      expect(ys[1] - ys[0], greaterThan(step));
-      expect(ys[3] - ys[2], greaterThan(step));
-      expect(ys[7] - ys[6], greaterThan(step));
+      // The Me items sit together; the avatars and tools are set apart.
+      final step = ys[1] - ys[0];
+      for (var i = 2; i < 5; i++) {
+        expect(ys[i] - ys[i - 1], closeTo(step, 1));
+      }
+      expect(ys[5] - ys[4], greaterThan(step));
+      expect(ys[6] - ys[5], greaterThan(step));
       await _end(t);
     });
 
@@ -223,7 +217,21 @@ void main() {
       expect(s.section, Section.projects);
       expect(_k('projects-view'), findsOneWidget);
       expect(t.widget<SectionButton>(_k('rail-projects')).label, 'Second');
-      expect(_k('rail-ws-planning'), findsOneWidget);
+      expect(_k('rail-ws-planning'), findsNothing);
+      await _end(t);
+    });
+
+    testWidgets('a Me item mounts Me before acting', (t) async {
+      final s = await _twoSpaceApp(t, currentId: 'other');
+      expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
+      await t.tap(_k('rail-notes'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, s.catalog!.meId);
+      expect(s.section, Section.notes);
+      // The first press folds an already-open Notes panel; the next opens it.
+      await t.tap(_k('rail-notes'));
+      await t.pumpAndSettle();
+      expect(t.widget<SectionButton>(_k('rail-notes')).active, isTrue);
       await _end(t);
     });
 

@@ -410,27 +410,25 @@ void main() {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // Inbox leads the rail, then the workspaces and the active Space's
-      // own lists.
-      expect(s.nav.cursorId(KeyNav.railList), 'inbox');
-      // The editable Space keeps Projects on the rail even with none.
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'projects');
-      await _press(t, _j);
+      // The Me section leads: Home, Inbox, Notes, Tasks, Events.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
+      await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'inbox');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'notes');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'tasks');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'events');
-      // Past the workspace's lists the tools follow.
+      // Then the workspace entry and the tools.
+      await _press(t, _j);
+      expect(s.nav.cursorId(KeyNav.railList), 'projects');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'search');
-      await _press(t, _k_); // back to Events
-      expect(s.nav.cursorId(KeyNav.railList), 'events');
+      await _press(t, _k_); // back to Projects
+      expect(s.nav.cursorId(KeyNav.railList), 'projects');
       await _press(t, LogicalKeyboardKey.enter);
-      expect(s.section, Section.events);
+      expect(s.section, Section.projects);
       expect(s.nav.area, NavArea.panel);
     });
   });

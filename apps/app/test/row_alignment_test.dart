@@ -61,25 +61,27 @@ void main() {
     }
   }
 
-  testWidgets('rail: Inbox under the logo, lists together, tools set apart', (
+  testWidgets('rail: Home under the logo, Me items together, tools apart', (
     t,
   ) async {
     await _pump(t, 1280, LayoutSide.start);
     final logo = t.getRect(_k('logo-slot'));
-    final inbox = t.getRect(_k('rail-inbox'));
     final home = t.getRect(_k('rail-home'));
+    final inbox = t.getRect(_k('rail-inbox'));
     final notes = t.getRect(_k('rail-notes'));
     final tasks = t.getRect(_k('rail-tasks'));
     final events = t.getRect(_k('rail-events'));
+    final projects = t.getRect(_k('rail-projects'));
     final search = t.getRect(_k('rail-search'));
-    expect(inbox.top, greaterThanOrEqualTo(logo.bottom));
-    // One step inside the workspace's lists; wider gaps before them and
-    // where the tools start.
-    final step = notes.top - home.top;
+    expect(home.top, greaterThanOrEqualTo(logo.bottom));
+    // One step inside the Me group; wider gaps before the workspace entry
+    // and where the tools start.
+    final step = inbox.top - home.top;
+    expect(notes.top - inbox.top, closeTo(step, 1));
     expect(tasks.top - notes.top, closeTo(step, 1));
     expect(events.top - tasks.top, closeTo(step, 1));
-    expect(home.top - inbox.top, greaterThan(step));
-    expect(search.top - events.top, greaterThan(step));
+    expect(projects.top - events.top, greaterThan(step));
+    expect(search.top - projects.top, greaterThan(step));
   });
 
   testWidgets('header controls share one centreline at 1280', (t) async {
