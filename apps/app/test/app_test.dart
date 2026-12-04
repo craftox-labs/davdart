@@ -1113,7 +1113,8 @@ void main() {
       await t.tap(find.byKey(const Key('space-create')));
       await t.pumpAndSettle();
       expect(find.text('Inbox'), findsWidgets);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      // A new shared workspace opens its Home tab on the workspace Overview.
+      expect(find.byKey(const Key('ws-overview')), findsOneWidget);
     });
 
     testWidgets('space menu renames and deletes', (t) async {

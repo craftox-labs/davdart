@@ -1,8 +1,8 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
-import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/home_page.dart' show HomeViewSwitcher;
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +75,10 @@ void main() {
       final s = await _app(t);
       expect(s.workspacePage, WorkspacePage.overview);
       expect(_k('ws-overview'), findsOneWidget);
-      expect(_text(t, 'ws-title'), 'Workspace');
+      // The shared page header names the workspace once; no view switcher.
+      expect(_k('ws-title'), findsNothing);
+      expect(_k('page-title'), findsOneWidget);
+      expect(find.byType(HomeViewSwitcher), findsNothing);
       expect(_text(t, 'ws-subtitle'), 'Health of every project in Workspace');
       expect(_k('ws-new-project'), findsOneWidget);
       expect(_text(t, 'ws-tile-projects-value'), '3');
@@ -106,6 +109,24 @@ void main() {
       expect(_text(t, 'ws-share-done'), '25%');
       expect(_k('ws-upcoming-ev'), findsOneWidget);
       expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('wide: tiles and Portfolio on two thirds, the rest beside', (
+      t,
+    ) async {
+      await _app(t);
+      final tiles = t.getRect(_k('ws-tile-projects'));
+      final folio = t.getRect(_k('ws-portfolio'));
+      final status = t.getRect(_k('ws-by-status'));
+      final next = t.getRect(_k('ws-upcoming'));
+      expect(tiles.left, folio.left);
+      expect(tiles.bottom, lessThan(folio.top));
+      expect(folio.width, greaterThan(status.width * 1.8));
+      expect(status.left, greaterThan(folio.right));
+      expect(status.left, next.left);
+      expect(next.top, greaterThan(status.bottom));
+      expect(status.top, lessThan(tiles.top));
       await t.pump(const Duration(seconds: 1));
     });
 

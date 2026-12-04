@@ -1044,7 +1044,11 @@ class TopBar extends StatelessWidget {
         // The page's own view switcher, right-aligned beside the actions:
         // Home's Overview | Calendar, or the open project's tabs.
         switcher: state.activeTab == null
-            ? (compact) => HomeViewSwitcher(state: state, iconsOnly: compact)
+            // A workspace page has no view switcher.
+            ? (state.workspacePage != null
+                  ? null
+                  : (compact) =>
+                        HomeViewSwitcher(state: state, iconsOnly: compact))
             : projectUid != null
             ? (compact) => ProjectTabSwitcher(
                 state: state,

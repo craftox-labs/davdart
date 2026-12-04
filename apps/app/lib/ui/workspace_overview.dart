@@ -30,12 +30,11 @@ String workspaceTitle(AppState state) {
 /// The page title block: [title], a muted [subtitle] and an optional [action]
 /// at the right.
 class _WorkspaceHeader extends StatelessWidget {
-  const _WorkspaceHeader({
-    required this.title,
-    required this.subtitle,
-    this.action,
-  });
-  final String title, subtitle;
+  const _WorkspaceHeader({this.title, required this.subtitle, this.action});
+
+  /// Omitted when the shared page header already names the workspace.
+  final String? title;
+  final String subtitle;
   final Widget? action;
 
   @override
@@ -50,13 +49,14 @@ class _WorkspaceHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: t.space.rowGap,
             children: [
-              Text(
-                title,
-                key: const Key('ws-title'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.type.titleStyle,
-              ),
+              if (title != null)
+                Text(
+                  title!,
+                  key: const Key('ws-title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.type.titleStyle,
+                ),
               Text(
                 subtitle,
                 key: const Key('ws-subtitle'),
@@ -139,39 +139,36 @@ class WorkspaceOverviewPage extends StatelessWidget {
       fab: true,
       child: LayoutBuilder(
         builder: (context, c) {
-          final twoUp = c.maxWidth >= Tokens.stackBreakpoint;
-          return Column(
+          final twoUp = c.maxWidth >= Tokens.wideBreakpoint;
+          final header = _WorkspaceHeader(
+            subtitle: 'Health of every project in $name',
+            action: state.editable
+                ? ActionButton(
+                    'New project',
+                    key: const Key('ws-new-project'),
+                    onPress: (ctx) => showNewProjectDialog(ctx, state),
+                  )
+                : null,
+          );
+          final portfolio = _Portfolio(state: state, stats: s);
+          Widget stack(List<Widget> children) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
-            children: [
-              _WorkspaceHeader(
-                title: name,
-                subtitle: 'Health of every project in $name',
-                action: state.editable
-                    ? ActionButton(
-                        'New project',
-                        key: const Key('ws-new-project'),
-                        onPress: (ctx) => showNewProjectDialog(ctx, state),
-                      )
-                    : null,
-              ),
-              tiles,
-              _Portfolio(state: state, stats: s, wide: twoUp),
-              if (twoUp)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: t.space.cardGap,
-                  children: [
-                    Expanded(child: byStatus),
-                    Expanded(child: upcoming),
-                  ],
-                )
-              else ...[
-                byStatus,
-                upcoming,
-              ],
-            ],
+            children: children,
           );
+          // Wide: Portfolio, with the header and tiles above it, takes two
+          // thirds; the right third runs the full height beside them.
+          if (twoUp) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: t.space.cardGap,
+              children: [
+                Expanded(flex: 2, child: stack([header, tiles, portfolio])),
+                Expanded(child: stack([byStatus, upcoming])),
+              ],
+            );
+          }
+          return stack([header, tiles, portfolio, byStatus, upcoming]);
         },
       ),
     );
@@ -181,14 +178,9 @@ class WorkspaceOverviewPage extends StatelessWidget {
 /// One row per project: name, open, overdue, progress, next due, status. A
 /// press opens the project's tab. On a narrow card each row stacks its cells.
 class _Portfolio extends StatelessWidget {
-  const _Portfolio({
-    required this.state,
-    required this.stats,
-    required this.wide,
-  });
+  const _Portfolio({required this.state, required this.stats});
   final AppState state;
   final WorkspaceStats stats;
-  final bool wide;
 
   static const _health = {
     ProjectHealth.active: 'Active',
@@ -198,7 +190,12 @@ class _Portfolio extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) =>
+        _card(context, c.maxWidth >= Tokens.tableBreakpoint),
+  );
+
+  Widget _card(BuildContext context, bool wide) {
     final t = tokensOf(context);
     final muted = t.type.captionStyle.copyWith(color: t.muted);
     final today = wallDay(wallNow(DateTime.now()));

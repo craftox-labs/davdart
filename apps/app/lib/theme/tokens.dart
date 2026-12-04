@@ -1021,4 +1021,7 @@ class Tokens {
 
   /// Width below which the Home Today cards stack in one column.
   static const double stackBreakpoint = 600;
+
+  /// Card width below which a table's rows stack their cells (the Portfolio).
+  static const double tableBreakpoint = 480;
 }

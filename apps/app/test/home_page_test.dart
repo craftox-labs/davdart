@@ -227,8 +227,9 @@ void main() {
     s.showHome();
     await s.switchSpace(other);
     await t.pumpAndSettle();
-    expect(_k('home-page'), findsOneWidget);
-    expect(_k('home-page'), findsOneWidget);
+    // Still on the Home tab; a shared workspace shows its Overview there.
+    expect(s.atHome, isTrue);
+    expect(_k('ws-overview'), findsOneWidget);
   });
 
   testWidgets('previews stop at five rows', (t) async {
