@@ -46,6 +46,17 @@ void main() {
       expect(s.components.notes, isFalse);
     });
 
+    test('a paired source carries the calendar path as a value', () {
+      const a = Source(
+        collection: 'tm/journal/',
+        calendar: 'tm/journal-cal/',
+        account: 'tm',
+      );
+      expect(a.calendar, 'tm/journal-cal/');
+      expect(a.withAccount('other').calendar, 'tm/journal-cal/');
+      expect(a, isNot(const Source(collection: 'tm/journal/', account: 'tm')));
+    });
+
     test('withAccount rebinds the account and keeps the rest', () {
       const s = Source(
         kind: SourceKind.icsFeed,

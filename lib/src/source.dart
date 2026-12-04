@@ -9,11 +9,11 @@ enum SourceKind {
 
   /// Parses a kind name (`caldav`, `icsFeed`) back to a [SourceKind].
   static SourceKind parse(String s) => SourceKind.values.firstWhere(
-    (k) => k.name == s.trim(),
-    orElse: () => throw FormatException(
-      'unknown source kind "$s" (expected caldav or icsFeed)',
-    ),
-  );
+        (k) => k.name == s.trim(),
+        orElse: () => throw FormatException(
+          'unknown source kind "$s" (expected caldav or icsFeed)',
+        ),
+      );
 }
 
 /// Which item components a [Source] holds: notes (VJOURNAL), tasks (VTODO)
@@ -66,6 +66,7 @@ class Source {
     this.kind = SourceKind.caldav,
     this.account,
     this.collection,
+    this.calendar,
     this.components = const ComponentSet(),
   });
 
@@ -77,8 +78,12 @@ class Source {
   final String? account;
 
   /// The collection path under the account's home, or null for a local
-  /// source.
+  /// source. For a paired Space this is the journal (notes) collection.
   final String? collection;
+
+  /// The paired calendar collection's path, when notes and tasks/events live
+  /// in two collections of the same account.
+  final String? calendar;
 
   /// Which components the collection holds.
   final ComponentSet components;
@@ -89,11 +94,21 @@ class Source {
   /// A copy of this source bound to [account] (the server user, or null for
   /// a local source); the collection, component set and kind are unchanged.
   Source withAccount(String? account) => Source(
-    kind: kind,
-    account: account,
-    collection: collection,
-    components: components,
-  );
+        kind: kind,
+        account: account,
+        collection: collection,
+        calendar: calendar,
+        components: components,
+      );
+
+  /// A copy bound to [path] as its paired calendar collection.
+  Source withCalendar(String? path) => Source(
+        kind: kind,
+        account: account,
+        collection: collection,
+        calendar: path,
+        components: components,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -101,13 +116,15 @@ class Source {
       other.kind == kind &&
       other.account == account &&
       other.collection == collection &&
+      other.calendar == calendar &&
       other.components == components;
 
   @override
-  int get hashCode => Object.hash(kind, account, collection, components);
+  int get hashCode =>
+      Object.hash(kind, account, collection, calendar, components);
 
   @override
   String toString() =>
       'Source(kind: ${kind.name}, account: $account, collection: $collection, '
-      'components: $components)';
+      'calendar: $calendar, components: $components)';
 }

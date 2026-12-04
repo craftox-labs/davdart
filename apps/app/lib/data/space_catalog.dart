@@ -5,8 +5,7 @@ import 'package:davdart/davdart.dart';
 import 'package:http/http.dart' as http;
 
 import 'collection_backup_native.dart'
-    if (dart.library.js_interop) 'collection_backup_web.dart'
-    as backup;
+    if (dart.library.js_interop) 'collection_backup_web.dart' as backup;
 import 'key_value_storage.dart';
 import 'item_store.dart';
 import 'note_source.dart';
@@ -20,21 +19,29 @@ class SpaceInfo {
     this.name, {
     Source? source,
     String? collection,
+    String? calendar,
     bool notes = true,
     bool tasks = true,
     bool events = true,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
-       // tasks and events too, whatever the collection advertises.
-       source = source == null
-           ? Source(
-               collection: collection,
-               components: ComponentSet(
-                 notes: notes,
-                 tasks: tasks || notes,
-                 events: events || notes,
-               ),
-             )
-           : _project(source);
+        // tasks and events too, whatever the collection advertises. A paired
+        // Space takes notes from the journal and tasks/events from the
+        // calendar, so it has all three overall.
+        source = _project(
+          source == null
+              ? Source(
+                  collection: collection,
+                  calendar: calendar,
+                  components: ComponentSet(
+                    notes: notes,
+                    tasks: tasks || notes,
+                    events: events || notes,
+                  ),
+                )
+              : calendar != null && calendar != source.calendar
+                  ? source.withCalendar(calendar)
+                  : source,
+        );
 
   /// [s] with the same project-Space rule the flag constructor applies.
   static Source _project(Source s) {
@@ -45,6 +52,7 @@ class SpaceInfo {
       kind: s.kind,
       account: s.account,
       collection: s.collection,
+      calendar: s.calendar,
       components: ComponentSet(notes: c.notes, tasks: tasks, events: events),
     );
   }
@@ -71,6 +79,10 @@ class SpaceInfo {
   /// The server collection (path under /dav/) of an account Space; null for
   /// a local Space.
   String? get collection => source.collection;
+
+  /// The paired calendar collection (path under /dav/); null for a Space
+  /// that keeps all three components in one collection.
+  String? get calendar => source.calendar;
   bool get onServer => source.onServer;
 }
 
@@ -95,9 +107,9 @@ class PrefixedStorage implements KeyValueStorage {
   void remove(String key) => inner.remove('$prefix$key');
   @override
   Iterable<String> get keys => [
-    for (final k in inner.keys)
-      if (k.startsWith(prefix)) k.substring(prefix.length),
-  ];
+        for (final k in inner.keys)
+          if (k.startsWith(prefix)) k.substring(prefix.length),
+      ];
 }
 
 /// The Spaces on this device and which one is open. The legacy `planning`
@@ -172,6 +184,8 @@ class SpaceCatalog {
                 collection: j['collection'] is String
                     ? j['collection'] as String
                     : null,
+                calendar:
+                    j['calendar'] is String ? j['calendar'] as String : null,
                 notes: j['notes'] != false,
                 tasks: j['tasks'] != false,
                 events: j['events'] != false,
@@ -277,9 +291,9 @@ class SpaceCatalog {
 
   /// Whether this device holds data of the legacy Planning Space.
   bool get hasLegacyData => legacyKeys.any((k) {
-    final v = storage.read(k);
-    return v != null && v.isNotEmpty;
-  });
+        final v = storage.read(k);
+        return v != null && v.isNotEmpty;
+      });
 
   void _save() {
     storage.write(
@@ -290,6 +304,7 @@ class SpaceCatalog {
             'id': s.id,
             'name': s.name,
             if (s.collection != null) 'collection': s.collection,
+            if (s.calendar != null) 'calendar': s.calendar,
             if (!s.notes) 'notes': false,
             if (!s.tasks) 'tasks': false,
             if (!s.events) 'events': false,
@@ -441,6 +456,7 @@ class SpaceCatalog {
       s.id,
       s.name,
       collection: s.collection,
+      calendar: s.calendar,
       notes: f.notes,
       tasks: f.tasks,
       events: f.events,
@@ -522,11 +538,11 @@ class SpaceCatalog {
 
   /// The shared core service for the signed-in account's collections.
   CollectionService _service(Account a) => CollectionService(
-    home: _davBase.resolve('${Uri.encodeComponent(a.user)}/'),
-    username: a.user,
-    password: a.password,
-    httpClient: httpClient,
-  );
+        home: _davBase.resolve('${Uri.encodeComponent(a.user)}/'),
+        username: a.user,
+        password: a.password,
+        httpClient: httpClient,
+      );
 
   /// Renames Space [id]. For an account Space the server's display name is
   /// changed first, so other apps see it; null means done, else the reason.
@@ -570,7 +586,8 @@ class SpaceCatalog {
       components: notes
           ? const ['VJOURNAL', 'VTODO', 'VEVENT']
           : const ['VTODO', 'VEVENT'],
-    )).href!;
+    ))
+        .href!;
     final path = davPath(_davBase, url);
     final info = SpaceInfo(
       'srv-${Uri.encodeComponent(path)}',
