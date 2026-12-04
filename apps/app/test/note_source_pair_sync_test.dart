@@ -34,7 +34,7 @@ void main() {
     );
   });
 
-  final flags = MemoryStorage();
+  late MemoryStorage flags;
 
   Future<SpaceNoteSource> paired() async {
     final src = SpaceNoteSource(
@@ -64,7 +64,7 @@ void main() {
   setUp(() {
     journal = FakeCalDav();
     calendar = FakeCalDav();
-    flags.write(SpaceNoteSource.resyncKey, '');
+    flags = MemoryStorage();
     reports.clear();
     bodies.clear();
   });
@@ -140,11 +140,38 @@ void main() {
     return src;
   }
 
-  test('clean items missing from a recreated pair are removed', () async {
-    // Documents the engines' rule for an ordinary full listing.
+  test('an empty remote on a full listing is a recreated pair, not deletions',
+      () async {
+    // Device B: it never saw the flag, only an empty collection.
     final src = await syncedThenWiped();
+
     await src.syncAll(notes: true, tasks: true, events: true);
-    expect(await src.space.notes(), isEmpty);
+
+    expect((await src.space.notes()).map((n) => n.uid), ['n']);
+    expect((await src.loadTasks()).map((t) => t.uid), ['t']);
+    expect((await src.loadEvents()).map((e) => e.uid), ['e']);
+    expect(journal.ics.keys, hasLength(1));
+    expect(calendar.ics.keys, hasLength(2));
+  });
+
+  test('a partly empty remote still means real deletions', () async {
+    final src = await syncedThenWiped();
+    journal.external('other.ics', noteIcs('other'));
+
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect((await src.space.notes()).map((n) => n.uid), ['other']);
+  });
+
+  test('a pending local deletion is not re-uploaded into an empty remote',
+      () async {
+    final src = await syncedThenWiped();
+    await src.deleteTask('t');
+
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect(await src.loadTasks(), isEmpty);
+    expect(calendar.ics.keys.where((k) => k.contains('t.ics')), isEmpty);
   });
 
   test('a recreated pair keeps and re-uploads the clean local items', () async {

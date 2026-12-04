@@ -108,10 +108,15 @@ class EventSyncEngine {
         // Present but unreadable: never treated as deleted.
         for (final h in res.unparsableHrefs) _path(h),
       };
-      for (final s in all) {
-        final href = s.base?.href;
-        if (href != null && !present.contains(_path(href))) {
-          await _remoteDeleted(s);
+      if (present.isEmpty && await _remoteWasWiped(all)) {
+        // The whole collection is empty while synced items exist here: it
+        // was recreated, not emptied one item at a time. Send them again.
+      } else {
+        for (final s in all) {
+          final href = s.base?.href;
+          if (href != null && !present.contains(_path(href))) {
+            await _remoteDeleted(s);
+          }
         }
       }
     } else {
@@ -124,6 +129,26 @@ class EventSyncEngine {
       }
     }
     await store.setSyncToken(res.syncToken);
+  }
+
+  /// True, after re-attaching every item, when a full listing came back empty
+  /// but clean synced items exist here. Pending local deletions are dropped
+  /// (the item is gone remotely anyway); the rest count as not yet uploaded.
+  Future<bool> _remoteWasWiped(List<StoredEvent> all) async {
+    final synced = all.where((s) => s.base?.href != null).toList();
+    if (!synced.any((s) => !s.dirty && !s.deleted)) return false;
+    for (final s in synced) {
+      if (s.deleted) {
+        await store.remove(s.local.uid);
+        continue;
+      }
+      s.base = null;
+      s.local.href = null;
+      s.local.etag = null;
+      s.dirty = true;
+      await store.put(s.local.uid, s);
+    }
+    return true;
   }
 
   Future<void> _remoteDeleted(StoredEvent s) async {
