@@ -61,11 +61,46 @@ void main() {
     expect(find.byKey(Key('rail-ws-${other.id}')), findsNothing);
   });
 
+  testWidgets('the Me workspace has no hide, remove or server delete', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = await _state();
+    final me = s.catalog!.meId!;
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rail-spaces')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('space-$me')), buttons: kSecondaryButton);
+    await t.pumpAndSettle();
+    for (final key in [
+      'menu-space-hide-$me',
+      'menu-space-remove-$me',
+      'menu-space-delete-server-$me',
+    ]) {
+      final item = find.byKey(Key(key));
+      expect(item, findsOneWidget, reason: key);
+      expect(t.widget<FItem>(item).enabled, isFalse, reason: key);
+    }
+    expect(find.text('Your Me workspace stays on the rail.'), findsOneWidget);
+    expect(find.text('Your Me workspace cannot be removed.'), findsOneWidget);
+    expect(
+      find.text('Your Me workspace cannot be deleted from the server.'),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(Key('menu-space-hide-$me')));
+    await t.pumpAndSettle();
+    expect(s.catalog!.spaces.firstWhere((e) => e.id == me).hidden, isFalse);
+  });
+
   testWidgets('the open workspace cannot be hidden', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final s = await _state();
+    await s.switchSpace(s.catalog!.spaces.last.id); // not Me
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-spaces')));

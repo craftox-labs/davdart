@@ -126,13 +126,28 @@ Widget _label(BuildContext context, String text) {
   );
 }
 
-Widget _item(IconData icon, String text, VoidCallback tap, {bool on = false}) =>
-    FSidebarItem(
-      icon: Icon(icon),
-      label: OverflowTip(text),
-      selected: on,
-      onPress: tap,
-    );
+Widget _item(
+  IconData icon,
+  String text,
+  VoidCallback? tap, {
+  bool on = false,
+  String? hint,
+  Key? key,
+}) => FSidebarItem(
+  key: key,
+  icon: Icon(icon),
+  label: hint == null
+      ? OverflowTip(text)
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OverflowTip(text),
+            ExcludeSemantics(child: _Muted(hint)),
+          ],
+        ),
+  selected: on,
+  onPress: tap,
+);
 
 /// A settings row that picks one of [options] in the shared picker. The
 /// [hint] shows under the row and is part of the row's own semantics.
@@ -268,6 +283,7 @@ class SpacesSection extends _Section {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final other = state.spaces.any((s) => s.id != state.currentSpaceId);
+    final currentIsMe = state.catalog?.meId == state.currentSpaceId;
     state.nav.publish('spaces', [
       for (final sp in state.spaces)
         NavEntry(
@@ -317,7 +333,8 @@ class SpacesSection extends _Section {
 
     Widget space(SpaceInfo sp) {
       final on = sp.id == state.currentSpaceId;
-      final show = sp.hidden;
+      final isMe = sp.id == state.catalog?.meId;
+      final show = sp.hidden && !isMe;
       void open() {
         state.switchSpace(sp.id);
         state.keepListSection();
@@ -380,30 +397,36 @@ class SpacesSection extends _Section {
               key: Key(
                 show ? 'menu-space-show-${sp.id}' : 'menu-space-hide-${sp.id}',
               ),
-              enabled: show || !on,
-              hint: !show && on
+              enabled: !isMe && (show || !on),
+              hint: isMe
+                  ? 'Your Me workspace stays on the rail.'
+                  : !show && on
                   ? 'The open workspace stays on the rail.'
                   : null,
             ),
-            if (!on)
+            if (!on || isMe)
               NoteMenuItem(
                 'Remove from this device…',
                 FLucideIcons.trash2,
                 () => showRemoveSpaceDialog(context, state, sp),
                 key: Key('menu-space-remove-${sp.id}'),
+                enabled: !isMe,
+                hint: isMe ? 'Your Me workspace cannot be removed.' : null,
               ),
-            if (!on && sp.onServer)
+            if ((!on && sp.onServer) || isMe)
               NoteMenuItem(
                 'Delete from server…',
                 FLucideIcons.cloudOff,
                 () => showDeleteFromServerDialog(context, state, sp: sp),
                 key: Key('menu-space-delete-server-${sp.id}'),
+                enabled: !isMe,
+                hint: isMe
+                    ? 'Your Me workspace cannot be deleted from the server.'
+                    : null,
               ),
           ],
         ],
-        child: sp.hidden
-            ? Opacity(opacity: t.dimmed, child: rowWidget)
-            : rowWidget,
+        child: show ? Opacity(opacity: t.dimmed, child: rowWidget) : rowWidget,
       );
     }
 
@@ -438,19 +461,33 @@ class SpacesSection extends _Section {
               onPick();
               showRenameSpaceDialog(context, state);
             }),
-            _item(FLucideIcons.trash2, 'Delete this workspace…', () {
-              onPick();
-              showDeleteSpaceDialog(context, state);
-            }),
+            _item(
+              FLucideIcons.trash2,
+              'Delete this workspace…',
+              currentIsMe
+                  ? null
+                  : () {
+                      onPick();
+                      showDeleteSpaceDialog(context, state);
+                    },
+              hint: currentIsMe
+                  ? 'Your Me workspace stays on this device.'
+                  : null,
+            ),
             if (state.currentOnServer)
-              FSidebarItem(
+              _item(
+                FLucideIcons.cloudOff,
+                'Delete from server…',
+                currentIsMe
+                    ? null
+                    : () {
+                        onPick();
+                        showDeleteFromServerDialog(context, state);
+                      },
                 key: const Key('space-server-delete'),
-                icon: const Icon(FLucideIcons.cloudOff),
-                label: const OverflowTip('Delete from server…'),
-                onPress: () {
-                  onPick();
-                  showDeleteFromServerDialog(context, state);
-                },
+                hint: currentIsMe
+                    ? 'Your Me workspace cannot be deleted from the server.'
+                    : null,
               ),
           ],
         ],
