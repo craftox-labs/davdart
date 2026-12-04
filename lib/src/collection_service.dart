@@ -130,22 +130,115 @@ class CollectionService {
         client: httpClient,
       );
 
-  Future<List<CollectionInfo>> list() => CalDavClient.discover(
+  /// Everything the server lists, including calendars claimed by a journal.
+  Future<List<CollectionInfo>> _discoverAll() => CalDavClient.discover(
         home,
         username: username,
         password: password,
         client: httpClient,
       );
 
+  static String _path(Uri u) =>
+      u.path.endsWith('/') ? u.path : '${u.path}/';
+
+  /// Workspaces under the home. A calendar claimed by a journal is folded
+  /// into that workspace and is not listed as a separate one.
+  Future<List<CollectionInfo>> list() async {
+    final all = await _discoverAll();
+    final claimed = {
+      for (final c in all)
+        if (c.calendarHref != null) _path(c.calendarHref!),
+    };
+    return all.where((c) => !claimed.contains(_path(c.href))).toList();
+  }
+
   Future<CollectionInfo> _info(Uri href) async {
     final h =
         href.path.endsWith('/') ? href : href.replace(path: '${href.path}/');
-    final all = await list();
+    final all = await _discoverAll();
     final hit = all.where((c) => c.href.path == h.path).firstOrNull;
     if (hit == null) {
       throw CollectionSafetyException('no collection at ${h.path}');
     }
     return hit;
+  }
+
+  /// Creates a workspace as a pair: the journal holds VJOURNAL (notes,
+  /// folders, comments, inbox items) and `<name>-cal` holds VTODO and VEVENT.
+  /// The pairing is stored on the journal as `{urn:davdart}calendar`. A
+  /// failure after either creation removes what was made, so no half pair is
+  /// left behind. [id] chooses the journal's collection id (its calendar gets
+  /// `<id>-cal`); by default both ids are random. Legacy [create] is unchanged.
+  Future<CollectionChange> createWorkspace(
+    String name, {
+    String? id,
+    bool dryRun = false,
+  }) async {
+    if (name.trim().isEmpty) {
+      throw CollectionSafetyException('collection name is empty');
+    }
+    final calName = '$name-cal';
+    final desc = [
+      'create journal "$name" (VJOURNAL)',
+      'create calendar "$calName" (VTODO, VEVENT)',
+      'pair "$name" with "$calName"',
+    ];
+    if (dryRun) {
+      return CollectionChange('create-workspace', true, desc);
+    }
+    final journal = await CalDavClient.createCollection(
+      home,
+      name,
+      username: username,
+      password: password,
+      client: httpClient,
+      id: id,
+      components: const ['VJOURNAL'],
+    );
+    Uri? calendar;
+    try {
+      calendar = await CalDavClient.createCollection(
+        home,
+        calName,
+        username: username,
+        password: password,
+        client: httpClient,
+        id: id == null ? null : '$id-cal',
+        components: const ['VTODO', 'VEVENT'],
+      );
+      await CalDavClient.setPairing(
+        journal,
+        calendar,
+        username: username,
+        password: password,
+        client: httpClient,
+      );
+    } catch (_) {
+      // Best effort rollback: report the original failure, not a cleanup one.
+      try {
+        if (calendar != null) {
+          await CalDavClient.deleteCollection(
+            calendar,
+            username: username,
+            password: password,
+            client: httpClient,
+          );
+        }
+        await CalDavClient.deleteCollection(
+          journal,
+          username: username,
+          password: password,
+          client: httpClient,
+        );
+      } catch (_) {}
+      rethrow;
+    }
+    return CollectionChange(
+      'create-workspace',
+      false,
+      desc,
+      href: journal,
+    );
   }
 
   /// Creates a collection named [name]; returns its URL in the result.
@@ -193,8 +286,10 @@ class CollectionService {
     return CollectionChange('rename', dryRun, desc, href: info.href);
   }
 
-  /// Deletes the collection at [href]. Refused unless [confirmName] equals
-  /// the collection's name exactly, and unless it is empty or
+  /// Deletes the workspace at [href]. For a paired journal both it and its
+  /// calendar are backed up and deleted; the confirmation names the journal.
+  /// Refused unless [confirmName] equals the journal's name exactly, and
+  /// unless each collection is empty or
   /// [allowNonEmpty] is set. Before deleting, every resource is written as an
   /// .ics file into a new folder under [backupDir]; its path is returned.
   /// Resources that cannot be read as notes, tasks or events (parse failure,
@@ -219,6 +314,41 @@ class CollectionService {
         '"${info.name}"',
       );
     }
+    final targets = [info];
+    if (info.calendarHref != null) {
+      targets.add(await _info(info.calendarHref!));
+    }
+    final results = <CollectionChange>[];
+    for (final c in targets) {
+      results.add(await _deleteOne(
+        c,
+        backupDir: backupDir,
+        allowNonEmpty: allowNonEmpty,
+        allowUnreadable: allowUnreadable,
+        dryRun: dryRun,
+        backupWriter: backupWriter,
+      ));
+    }
+    return CollectionChange(
+      'delete',
+      dryRun,
+      [for (final r in results) ...r.changes],
+      href: info.href,
+      backupPath: results.first.backupPath,
+      itemCount: results.fold<int>(0, (n, r) => n + (r.itemCount ?? 0)),
+    );
+  }
+
+  /// Backs up and deletes one collection. Safety and dry-run rules live here
+  /// so [delete] can apply them to both halves of a pair.
+  Future<CollectionChange> _deleteOne(
+    CollectionInfo info, {
+    required String backupDir,
+    bool allowNonEmpty = false,
+    bool allowUnreadable = false,
+    bool dryRun = false,
+    BackupWriter? backupWriter,
+  }) async {
     final errors = <String?>[];
     final c = CalDavClient(
       collection: info.href,

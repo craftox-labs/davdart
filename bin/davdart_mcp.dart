@@ -103,7 +103,7 @@ Future<void> main(List<String> args) async {
 
   final ({ItemService items, CollectionService collections}) svc;
   try {
-    svc = servicesFromConfig();
+    svc = await pairedServicesFromConfig();
   } on StateError catch (e) {
     _die(e.message);
   }
