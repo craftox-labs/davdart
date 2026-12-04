@@ -86,6 +86,7 @@ class CollectionInfo {
     this.holdsTasks = true,
     this.holdsEvents = true,
     this.calendarHref,
+    this.isMe = false,
   });
 
   /// Absolute URL of the collection.
@@ -107,6 +108,10 @@ class CollectionInfo {
   /// one. The server stores only its name, so it is resolved against this
   /// collection's parent (paths differ behind a `/dav` proxy).
   final Uri? calendarHref;
+
+  /// True when the journal collection carries `{urn:davdart}me`. Such a
+  /// paired collection is the user's own workspace, wherever it is mounted.
+  final bool isMe;
 }
 
 /// A resource as the server lists it: href, etag and raw calendar-data
@@ -186,7 +191,7 @@ class CalDavClient {
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
   xmlns:x="urn:davdart">
   <d:prop><d:displayname/><d:resourcetype/>
-  <c:supported-calendar-component-set/><x:calendar/></d:prop>
+  <c:supported-calendar-component-set/><x:calendar/><x:me/></d:prop>
 </d:propfind>''';
 
   /// The parent URL of [url], with a trailing slash.
@@ -198,6 +203,13 @@ class CalDavClient {
 
   /// The paired calendar's name from a PROPFIND answer, or null. The DAV
   /// property holds just a name; an empty element means no pairing.
+  static bool _isMe(XmlElement response) => response.descendantElements
+      .where(
+        (e) => e.name.local == 'me' && e.namespaceUri == 'urn:davdart',
+      )
+      .map((e) => e.innerText.trim().toLowerCase())
+      .any((v) => v == '1' || v == 'true');
+
   static Uri? _pairedCalendar(Uri journal, XmlElement response) {
     final value = response.descendantElements
         .where(
@@ -270,6 +282,7 @@ class CalDavClient {
           holdsTasks: comps.isEmpty || comps.contains('VTODO'),
           holdsEvents: comps.isEmpty || comps.contains('VEVENT'),
           calendarHref: _pairedCalendar(url, resp),
+          isMe: _isMe(resp),
         ),
       );
     }
@@ -349,7 +362,7 @@ class CalDavClient {
     required String password,
     http.Client? client,
   }) =>
-      _proppatch(
+      setProperty(
         url,
         'DAV:',
         'displayname',
@@ -360,8 +373,8 @@ class CalDavClient {
       );
 
   /// Writes one property on [url] in [namespace]. Shared by the display name
-  /// and the pairing property; the status check is the same for both.
-  static Future<void> _proppatch(
+  /// and the DAVDART properties; the status check is the same for all.
+  static Future<void> setProperty(
     Uri url,
     String namespace,
     String property,
@@ -436,7 +449,7 @@ class CalDavClient {
     if (name.isEmpty) {
       throw ArgumentError.value(calendarHref, 'calendarHref', 'has no name');
     }
-    return _proppatch(
+    return setProperty(
       url,
       'urn:davdart',
       'calendar',
@@ -446,6 +459,23 @@ class CalDavClient {
       client: client,
     );
   }
+
+  /// Flags the journal collection at [url] as the user's Me workspace.
+  static Future<void> setMe(
+    Uri url, {
+    required String username,
+    required String password,
+    http.Client? client,
+  }) =>
+      setProperty(
+        url,
+        'urn:davdart',
+        'me',
+        '1',
+        username: username,
+        password: password,
+        client: client,
+      );
 
   /// Like [setPairing], for this client's journal collection.
   Future<void> pairWith(Uri calendarHref, {http.Client? client}) => setPairing(

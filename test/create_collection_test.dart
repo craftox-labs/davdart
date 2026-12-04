@@ -109,6 +109,27 @@ void main() {
     },
   );
 
+  test('setMe writes the DAVDART me marker', () async {
+    late http.Request seen;
+    final client = MockClient((r) async {
+      seen = r;
+      return http.Response(
+        '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+        207,
+      );
+    });
+    await CalDavClient.setMe(
+      Uri.parse('http://h/dav/bot/me/'),
+      username: 'bot',
+      password: 'pw',
+      client: client,
+    );
+    expect(seen.method, 'PROPPATCH');
+    expect(seen.url.path, '/dav/bot/me/');
+    expect(seen.body, contains('xmlns:x="urn:davdart"'));
+    expect(seen.body, contains('<x:me>1</x:me>'));
+  });
+
   test('setPairing reports a refused property', () async {
     final client = MockClient(
       (_) async => http.Response(

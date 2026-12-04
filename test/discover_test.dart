@@ -12,6 +12,7 @@ const _body = '''<?xml version="1.0"?>
    <resourcetype><collection/><C:calendar/></resourcetype>
    <C:supported-calendar-component-set><C:comp name="VJOURNAL"/></C:supported-calendar-component-set>
    <X:calendar xmlns:X="urn:davdart">craftox2-cal</X:calendar>
+   <X:me xmlns:X="urn:davdart">1</X:me>
  </prop></propstat></response>
  <response><href>/dav/bot/aaaa-events/</href><propstat><prop>
    <displayname>Events</displayname>
@@ -39,6 +40,7 @@ void main() {
     expect(seen.method, 'PROPFIND');
     expect(seen.headers['Depth'], '1');
     expect(seen.body, contains('urn:davdart'));
+    expect(seen.body, contains('<x:me/>'));
     expect(found.map((c) => c.name), ['planning', 'Events', 'no-name']);
     expect(found.map((c) => c.holdsNotes), [true, false, true]);
     expect(found.first.href.toString(), 'http://h/dav/bot/872f44ec-0001/');
@@ -47,6 +49,7 @@ void main() {
       'http://h/dav/bot/craftox2-cal/',
     );
     expect(found[1].calendarHref, isNull);
+    expect(found.map((c) => c.isMe), [true, false, false]);
   });
 
   test('a calendar resourcetype is not mistaken for a pairing', () async {
