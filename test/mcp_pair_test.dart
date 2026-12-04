@@ -71,6 +71,49 @@ void main() {
     }
   });
 
+  test('collection rename and delete refuse a claimed calendar', () async {
+    final c = await connect(buildMcpServer(
+      items: ItemService(CalDavClient(
+        collection: s.journalUrl,
+        username: 'u',
+        password: 'p',
+        client: s.client,
+      )),
+      collections: CollectionService(
+        home: s.home,
+        username: 'u',
+        password: 'p',
+        httpClient: s.client,
+      ),
+      groups: {ToolGroup.read, ToolGroup.admin},
+      backupDir: '/tmp/backup',
+    ));
+    for (final (args, error) in [
+      (
+        {
+          'action': 'delete',
+          'href': FakePairedHome.calendarPath,
+          'confirm': 'Work calendar',
+        },
+        'journal instead',
+      ),
+      (
+        {
+          'action': 'rename',
+          'href': FakePairedHome.calendarPath,
+          'new_name': 'Renamed',
+        },
+        'journal instead',
+      ),
+    ]) {
+      final (failed, result) = await call(c, 'collections', args);
+      expect(failed, isTrue, reason: '$result');
+      expect(result, contains(error));
+    }
+    expect(s.collections, hasLength(2));
+    expect(s.collections[FakePairedHome.calendarPath]?.name, 'Work calendar');
+  });
+
   test('the collection argument finds the journal and its calendar', () async {
     // Configured elsewhere, so `collection: Work` goes through svcFor.
     final items = ItemService(

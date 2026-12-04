@@ -94,6 +94,22 @@ void main() {
     }
   });
 
+  test('collection delete refuses a calendar claimed by a journal', () async {
+    expect(
+      await cli([
+        'collections',
+        'delete',
+        'Work calendar',
+        '--confirm',
+        'Work calendar',
+        '--allow-admin',
+      ]),
+      1,
+    );
+    expect(err.toString(), contains('no collection'));
+    expect(s.collections, hasLength(2));
+  });
+
   test('collections create and delete act on the whole pair', () async {
     final c = await jcli(['collections', 'create', 'Next', '--allow-admin']);
     expect(c['action'], 'create-workspace');
