@@ -137,8 +137,8 @@ class FoundCollection {
   /// True when the journal carries the server's user-space marker.
   final bool isUserSpace;
 
-  /// Owner username from that marker; empty for a legacy marker, null when
-  /// the collection is not a user space.
+  /// Owner username from that marker, null when the collection is not a user
+  /// space.
   final String? userSpaceOwner;
 }
 

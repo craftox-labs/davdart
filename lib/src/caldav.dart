@@ -109,13 +109,9 @@ class CollectionInfo {
   /// collection's parent (paths differ behind a `/dav` proxy).
   final Uri? calendarHref;
 
-  /// The owner from `{urn:davdart}user`, or [unknownUserSpaceOwner] for a
-  /// legacy `{urn:davdart}me` marker whose value only says "yes". Null when
-  /// neither property marks this as a user space.
+  /// The owner from `{urn:davdart}user`. Null when the property is absent
+  /// or empty (not a user space).
   final String? userSpace;
-
-  /// Legacy markers carry no owner; this non-null value keeps them flagged.
-  static const unknownUserSpaceOwner = '';
 
   /// True when the collection carries a user-space marker.
   bool get isUserSpace => userSpace != null;
@@ -198,7 +194,7 @@ class CalDavClient {
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
   xmlns:x="urn:davdart">
   <d:prop><d:displayname/><d:resourcetype/>
-  <c:supported-calendar-component-set/><x:calendar/><x:user/><x:me/></d:prop>
+  <c:supported-calendar-component-set/><x:calendar/><x:user/></d:prop>
 </d:propfind>''';
 
   /// The parent URL of [url], with a trailing slash.
@@ -209,19 +205,13 @@ class CalDavClient {
       _withSlash(url).pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
 
   /// The user-space owner from a PROPFIND answer: `{urn:davdart}user` holds
-  /// the username, while a legacy `{urn:davdart}me` value of 1 or true only
-  /// flags the collection and has no owner. Null when neither is present.
+  /// the username. Null when it is absent or empty.
   static String? _userSpaceOwner(XmlElement response) {
     final owner = response.descendantElements
         .where((e) => e.name.local == 'user' && e.namespaceUri == 'urn:davdart')
         .map((e) => e.innerText.trim())
         .firstOrNull;
-    if (owner != null && owner.isNotEmpty) return owner;
-    final legacy = response.descendantElements
-        .where((e) => e.name.local == 'me' && e.namespaceUri == 'urn:davdart')
-        .map((e) => e.innerText.trim().toLowerCase())
-        .any((v) => v == '1' || v == 'true');
-    return legacy ? CollectionInfo.unknownUserSpaceOwner : null;
+    return owner != null && owner.isNotEmpty ? owner : null;
   }
 
   static Uri? _pairedCalendar(Uri journal, XmlElement response) {
@@ -523,8 +513,7 @@ class CalDavClient {
   }
 
   /// Flags the journal collection at [url] as [username]'s own workspace.
-  /// The `{urn:davdart}user` property carries the owner; any legacy
-  /// `{urn:davdart}me` property already on the collection is left alone.
+  /// The `{urn:davdart}user` property carries the owner.
   static Future<void> setUserSpace(
     Uri url, {
     required String username,

@@ -21,7 +21,6 @@ String _journal(
   String name, {
   String? pairing,
   String? owner,
-  bool legacy = false,
 }) =>
     '<response><href>/dav/tm/$id/</href><propstat><prop>'
     '<displayname>$name</displayname>'
@@ -30,7 +29,6 @@ String _journal(
     '</C:supported-calendar-component-set>'
     '${pairing == null ? '' : '<X:calendar>$pairing</X:calendar>'}'
     '${owner == null ? '' : '<X:user>$owner</X:user>'}'
-    '${legacy ? '<X:me>1</X:me>' : ''}'
     '</prop></propstat></response>';
 
 String _calendar(String id, String name) =>
@@ -90,24 +88,6 @@ void main() {
       expect(await c.deleteOnServer(own.id, confirmName: 'Mine'), isNotNull);
     },
   );
-
-  test('a legacy me marker still adopts the flagged journal', () async {
-    final body = _listing(
-      _journal('mine', 'Mine', pairing: 'mine-cal', legacy: true) +
-          _calendar('mine-cal', 'Mine calendar'),
-    );
-    final client = MockClient((r) async {
-      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(body, 207);
-      }
-      return http.Response('', 404);
-    });
-    final c = _catalog(MemoryStorage(), client);
-
-    await c.signIn('tm', 'pw');
-
-    expect(c.userSpaceInfo!.collection, 'tm/mine/');
-  });
 
   test(
     'an account without a flagged collection creates the pair once',
