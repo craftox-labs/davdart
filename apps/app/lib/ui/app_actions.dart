@@ -258,10 +258,6 @@ List<AppAction> buildActions(AppState state) {
       'p',
       enabled: (s) => s.supportsSection(Section.projects),
     ),
-    go('go.views', 'Go to Views', Section.views, const [
-      'saved',
-      'filters',
-    ], 'v'),
     go('go.search', 'Go to Search', Section.search, const ['find'], 's'),
     // The open Space's projects, the recent ones first, then the way back to
     // the whole Space.

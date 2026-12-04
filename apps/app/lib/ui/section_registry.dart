@@ -115,13 +115,6 @@ const List<SectionDef> sectionDefs = [
     section: Section.search,
   ),
   SectionDef(
-    id: 'views',
-    label: 'Views',
-    icon: FLucideIcons.bookmark,
-    group: SectionGroup.global,
-    section: Section.views,
-  ),
-  SectionDef(
     id: 'spaces',
     label: workspacesLabel,
     icon: spacesIcon,

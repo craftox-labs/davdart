@@ -265,7 +265,7 @@ void main() {
     final xs = <Section, double>{};
     for (final (sec, label) in [
       (Section.notes, 'Notes'),
-      (Section.views, 'Views'),
+      (Section.tasks, 'Tasks'),
       (Section.search, 'Search'),
     ]) {
       s.setSection(sec);

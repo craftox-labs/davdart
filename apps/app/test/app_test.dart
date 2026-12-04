@@ -1266,14 +1266,11 @@ void main() {
       expect(painter.fill, Tokens.light.activeItem);
       expect(
         find.descendant(
-          of: find.byKey(const Key('rail-views')),
+          of: find.byKey(const Key('rail-search')),
           matching: find.byKey(const Key('rail-tab')),
         ),
         findsNothing,
       );
-      await t.tap(find.byKey(const Key('rail-views')));
-      await t.pumpAndSettle();
-      expect(find.text('No saved views yet'), findsOneWidget);
       await t.tap(find.byKey(const Key('rail-settings')));
       await t.pumpAndSettle();
       expect(find.text('APPEARANCE'), findsOneWidget);
@@ -1298,18 +1295,18 @@ void main() {
             2 * Tokens.light.borders.hairline,
       );
       // Another icon while collapsed reopens that section.
-      await t.tap(find.byKey(const Key('rail-views')));
+      await t.tap(find.byKey(const Key('rail-tasks')));
       await t.pumpAndSettle();
       expect(state.sidebarCollapsed, isFalse);
-      expect(state.section, Section.views);
+      expect(state.section, Section.tasks);
       expect(find.byType(Sidebar), findsOneWidget);
       // The same icon again collapses; pressing it once more reopens it.
-      await t.tap(find.byKey(const Key('rail-views')));
+      await t.tap(find.byKey(const Key('rail-tasks')));
       await t.pumpAndSettle();
       expect(find.byType(Sidebar), findsNothing);
-      await t.tap(find.byKey(const Key('rail-views')));
+      await t.tap(find.byKey(const Key('rail-tasks')));
       await t.pumpAndSettle();
-      expect(state.section, Section.views);
+      expect(state.section, Section.tasks);
       expect(find.byType(Sidebar), findsOneWidget);
       expect(
         AppState(FakeSource(sample), prefs: prefs).sidebarCollapsed,
@@ -1468,14 +1465,14 @@ void main() {
 
     testWidgets('the section persists in prefs', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.views);
+      state.setSection(Section.tasks);
       final again = AppState(FakeSource(sample), prefs: state.prefs);
-      expect(again.section, Section.views);
+      expect(again.section, Section.tasks);
     });
 
     testWidgets('the Spaces panel lists the current Space first', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.views);
+      state.setSection(Section.tasks);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-spaces')));
       await t.pumpAndSettle();
@@ -1551,7 +1548,6 @@ void main() {
           'rail-tasks',
           'rail-events',
           'rail-search',
-          'rail-views',
           'rail-spaces',
           'rail-settings',
         ];
@@ -1661,9 +1657,6 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-views')));
-      await t.pumpAndSettle();
-      expect(find.text('No saved views yet'), findsOneWidget);
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
       expect(find.text('Core slice'), findsWidgets);
@@ -1688,9 +1681,6 @@ void main() {
       expect(node.getSemanticsData().hasAction(SemanticsAction.focus), isTrue);
       await t.tap(tag);
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-views')));
-      await t.pumpAndSettle();
-      expect(find.text('Save this view'), findsOneWidget);
       sem.dispose();
     });
 

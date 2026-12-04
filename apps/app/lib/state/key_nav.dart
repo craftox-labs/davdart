@@ -559,7 +559,6 @@ String? navListId(AppState s, NavArea a) => switch (a) {
     Section.tasks => 'tasks',
     Section.events => 'events',
     Section.projects => 'projects',
-    Section.views => 'views',
     Section.search => 'search',
     _ => null,
   },

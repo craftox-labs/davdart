@@ -50,7 +50,6 @@ enum Section {
 
   /// A project's own page (a placeholder for now); needs a project scope.
   overview,
-  views,
   search,
   account,
   settings,
@@ -693,13 +692,13 @@ class AppState extends ChangeNotifier {
       ? _supportedSection(Section.notes)
       : s;
 
-  /// [s], or the first list section the Space supports (Views when none).
+  /// [s], or the first list section the Space supports (Notes when none).
   Section _supportedSection(Section s) {
     if (supportsSection(s)) return s;
     for (final o in const [Section.notes, Section.tasks, Section.events]) {
       if (supportsSection(o)) return o;
     }
-    return Section.views;
+    return Section.notes;
   }
 
   /// [s] as the panel can show it: the section itself, or the first list

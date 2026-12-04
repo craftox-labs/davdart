@@ -452,8 +452,6 @@ void main() {
       expect(s.nav.area, NavArea.panel);
       await go(LogicalKeyboardKey.keyE);
       expect(s.section, Section.events);
-      await go(LogicalKeyboardKey.keyV);
-      expect(s.section, Section.views);
       await go(LogicalKeyboardKey.keyS);
       expect(s.section, Section.search);
       // Search opens on its field; Esc hands the keys back.

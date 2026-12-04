@@ -271,7 +271,6 @@ void main() {
         // Every sidebar section builds with no Space.
         if (size.width >= 880) {
           for (final id in const [
-            'rail-views',
             'rail-search',
             'rail-account',
             'rail-settings',

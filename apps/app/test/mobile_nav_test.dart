@@ -399,7 +399,6 @@ void main() {
             'rail-tasks',
             'rail-events',
             'rail-search',
-            'rail-views',
             'rail-spaces',
             'rail-settings',
           ])

@@ -307,19 +307,6 @@ void main() {
       expect(_k('menu-board-new-doing'), findsOneWidget);
     });
 
-    testWidgets('a saved view has a menu', (t) async {
-      final s = await _pump(t);
-      s.setQuery('Alpha');
-      await s.saveView('Mine');
-      s.setSection(Section.views);
-      await t.pumpAndSettle();
-      await t.tap(find.text('Mine'), buttons: kSecondaryButton);
-      await t.pumpAndSettle();
-      expect(_k('menu-view-rename-Mine'), findsOneWidget);
-      await t.tap(_k('menu-view-delete-Mine'));
-      await t.pumpAndSettle();
-      expect(s.savedViews, isEmpty);
-    });
   });
 
   group('drag to move', () {

@@ -104,7 +104,6 @@ void main() {
         'go.notes',
         'go.tasks',
         'go.events',
-        'go.views',
         'go.search',
         'note.new',
         'folder.new',
