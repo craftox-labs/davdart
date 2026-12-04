@@ -15,14 +15,21 @@ String _listing(String entries) =>
     '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" '
     'xmlns:X="urn:davdart">$entries</multistatus>';
 
-String _journal(String id, String name, {String? pairing, bool me = false}) =>
+String _journal(
+  String id,
+  String name, {
+  String? pairing,
+  String? owner,
+  bool legacy = false,
+}) =>
     '<response><href>/dav/tm/$id/</href><propstat><prop>'
     '<displayname>$name</displayname>'
     '<resourcetype><collection/><C:calendar/></resourcetype>'
     '<C:supported-calendar-component-set><C:comp name="VJOURNAL"/>'
     '</C:supported-calendar-component-set>'
     '${pairing == null ? '' : '<X:calendar>$pairing</X:calendar>'}'
-    '${me ? '<X:me>1</X:me>' : ''}'
+    '${owner == null ? '' : '<X:user>$owner</X:user>'}'
+    '${legacy ? '<X:me>1</X:me>' : ''}'
     '</prop></propstat></response>';
 
 String _calendar(String id, String name) =>
@@ -45,7 +52,7 @@ void main() {
     'a flagged paired journal becomes the user space without creating anything',
     () async {
       final body = _listing(
-        _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
+        _journal('mine', 'Mine', pairing: 'mine-cal', owner: 'tm') +
             _calendar('mine-cal', 'Mine calendar'),
       );
       final methods = <String>[];
@@ -83,6 +90,24 @@ void main() {
     },
   );
 
+  test('a legacy me marker still adopts the flagged journal', () async {
+    final body = _listing(
+      _journal('mine', 'Mine', pairing: 'mine-cal', legacy: true) +
+          _calendar('mine-cal', 'Mine calendar'),
+    );
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(body, 207);
+      }
+      return http.Response('', 404);
+    });
+    final c = _catalog(MemoryStorage(), client);
+
+    await c.signIn('tm', 'pw');
+
+    expect(c.userSpaceInfo!.collection, 'tm/mine/');
+  });
+
   test(
     'an account without a flagged collection creates the pair once',
     () async {
@@ -118,7 +143,7 @@ void main() {
         contains('<d:displayname>tm calendar</d:displayname>'),
       );
       expect(patches.join(), contains('<x:calendar>tm-cal</x:calendar>'));
-      expect(patches.join(), contains('<x:me>1</x:me>'));
+      expect(patches.join(), contains('<x:user>tm</x:user>'));
       expect(c.userSpaceInfo!.collection, 'tm/tm/');
       expect(c.userSpaceInfo!.calendar, 'tm/tm-cal/');
       expect(c.userSpaceInfo!.name, 'tm');
@@ -231,7 +256,7 @@ void main() {
         methods.add('${r.method} ${r.url.path}');
         if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
           return http.Response(
-            _listing(_journal('solo', 'Solo', me: true)),
+            _listing(_journal('solo', 'Solo', owner: 'tm')),
             207,
           );
         }
@@ -248,9 +273,9 @@ void main() {
 
   test('several flagged journals use the first path', () async {
     final body = _listing(
-      _journal('b', 'B', pairing: 'b-cal', me: true) +
+      _journal('b', 'B', pairing: 'b-cal', owner: 'tm') +
           _calendar('b-cal', 'B calendar') +
-          _journal('a', 'A', pairing: 'a-cal', me: true) +
+          _journal('a', 'A', pairing: 'a-cal', owner: 'tm') +
           _calendar('a-cal', 'A calendar'),
     );
     final client = MockClient((r) async {
@@ -270,7 +295,7 @@ void main() {
     'a user-space journal deleted elsewhere is recreated as the user space',
     () async {
       var body = _listing(
-        _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
+        _journal('tm', 'tm', pairing: 'tm-cal', owner: 'tm') +
             _calendar('tm-cal', 'tm calendar'),
       );
       final methods = <String>[];
@@ -313,7 +338,7 @@ void main() {
     'a failed user-space recovery keeps the stale Space and its local data',
     () async {
       var body = _listing(
-        _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
+        _journal('tm', 'tm', pairing: 'tm-cal', owner: 'tm') +
             _calendar('tm-cal', 'tm calendar'),
       );
       var allowCreate = true;
@@ -390,7 +415,7 @@ void main() {
   test('signing out restores the local default as the user space', () async {
     final storage = MemoryStorage();
     final body = _listing(
-      _journal('mine', 'Mine', pairing: 'mine-cal', me: true) +
+      _journal('mine', 'Mine', pairing: 'mine-cal', owner: 'tm') +
           _calendar('mine-cal', 'Mine calendar'),
     );
     final client = MockClient((r) async {

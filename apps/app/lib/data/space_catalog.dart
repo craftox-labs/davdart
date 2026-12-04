@@ -565,6 +565,7 @@ class SpaceCatalog {
                 ? null
                 : davPath(_davBase, c.calendarHref!),
             isUserSpace: c.isUserSpace,
+            userSpaceOwner: c.userSpace,
           ),
     ];
     final byPath = {for (final f in all) _norm(f.path): f};
@@ -594,6 +595,7 @@ class SpaceCatalog {
             calendarHref: calPath,
             calendarMissing: true,
             isUserSpace: f.isUserSpace,
+            userSpaceOwner: f.userSpaceOwner,
           ),
         );
         continue;
@@ -607,6 +609,7 @@ class SpaceCatalog {
           events: f.events || cal.events,
           calendarHref: calPath,
           isUserSpace: f.isUserSpace,
+          userSpaceOwner: f.userSpaceOwner,
         ),
       );
     }
@@ -756,10 +759,11 @@ class SpaceCatalog {
     if (local != null) _chooseUserSpace(local);
   }
 
-  /// Discovery's marker decides the user space. Without one, an account gets its
-  /// own user-space
-  /// pair once; a local Space keeps being the fallback while signed out.
+  /// Discovery's marker decides the user space. Without one, an account gets
+  /// its own user-space pair once; a local Space keeps being the fallback
+  /// while signed out.
   Future<int> _resolveUserSpace(List<FoundCollection> found, Account a) async {
+    // Owner matching waits for per-person logins; any flagged journal is adopted.
     final flagged = _flaggedUserSpace(found);
     if (flagged != null) {
       final at = spaces.indexWhere((s) => s.collection == flagged.path);
@@ -770,7 +774,7 @@ class SpaceCatalog {
       }
       return 0;
     }
-    // A marker on something that is not a paired journal still means an
+    // A marker on something that is not a paired journal still means a
     // user-space collection exists: never create a second one behind its back.
     if (found.any((f) => f.isUserSpace)) {
       _fallbackLocalUserSpace();
@@ -942,6 +946,7 @@ class SpaceCatalog {
         journalPath,
         calendarHref: calPath,
         isUserSpace: true,
+        userSpaceOwner: a.user,
       ),
     ]);
     final at = spaces.indexWhere((s) => s.collection == journalPath);

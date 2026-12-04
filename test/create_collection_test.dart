@@ -109,7 +109,7 @@ void main() {
     },
   );
 
-  test('setUserSpace writes the DAVDART me marker', () async {
+  test('setUserSpace writes the DAVDART user marker', () async {
     late http.Request seen;
     final client = MockClient((r) async {
       seen = r;
@@ -127,7 +127,8 @@ void main() {
     expect(seen.method, 'PROPPATCH');
     expect(seen.url.path, '/dav/bot/me/');
     expect(seen.body, contains('xmlns:x="urn:davdart"'));
-    expect(seen.body, contains('<x:me>1</x:me>'));
+    expect(seen.body, contains('<x:user>bot</x:user>'));
+    expect(seen.body, isNot(contains('<x:me>')));
   });
 
   test('setPairing reports a refused property', () async {

@@ -120,6 +120,7 @@ class FoundCollection {
     this.calendarHref,
     this.calendarMissing = false,
     this.isUserSpace = false,
+    this.userSpaceOwner,
   });
   final String name;
   final String path;
@@ -135,6 +136,10 @@ class FoundCollection {
 
   /// True when the journal carries the server's user-space marker.
   final bool isUserSpace;
+
+  /// Owner username from that marker; empty for a legacy marker, null when
+  /// the collection is not a user space.
+  final String? userSpaceOwner;
 }
 
 class SpaceNoteSource implements EditableNoteSource {
@@ -432,6 +437,7 @@ class SpaceNoteSource implements EditableNoteSource {
             tasks: c.holdsTasks,
             events: c.holdsEvents,
             isUserSpace: c.isUserSpace,
+            userSpaceOwner: c.userSpace,
           ),
     ];
   }
