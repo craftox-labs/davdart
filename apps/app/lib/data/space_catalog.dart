@@ -184,10 +184,31 @@ class SpaceCatalog {
 
   String? _meId;
 
-  /// The user's own Space. The first Space on an install becomes Me, and its
-  /// id is persisted so adding or renaming other Spaces never changes it. Null
-  /// only before the first Space exists (the first-run screen).
+  /// The user's own Space. Offline it is the first local Space; a signed-in
+  /// account's flagged Me collection overrides that fallback on discovery.
+  /// Null only before the first Space exists (the first-run screen).
   String? get meId => _meId;
+
+  SpaceInfo? get meInfo {
+    final id = _meId;
+    if (id == null) return null;
+    for (final s in spaces) {
+      if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  /// Makes [id] the Me Space and keeps it on the rail. The old fallback is
+  /// just an ordinary Space now: it keeps its hidden flag and can be removed.
+  void _chooseMe(String id) {
+    final i = spaces.indexWhere((s) => s.id == id);
+    _meId = id;
+    storage.write(_meKey, id);
+    if (i >= 0 && spaces[i].hidden) {
+      spaces[i] = spaces[i].withHidden(false);
+    }
+    _save();
+  }
 
   void _load() {
     try {
@@ -427,7 +448,7 @@ class SpaceCatalog {
     );
     final added = await _addFound(found);
     _updateGone(found);
-    return added;
+    return added + await _resolveMe(found, account!);
   }
 
   /// Finds collections created elsewhere since sign-in.
@@ -437,7 +458,7 @@ class SpaceCatalog {
     final found = await _discover(a.user, a.password);
     final added = await _addFound(found);
     _updateGone(found);
-    return added;
+    return added + await _resolveMe(found, a);
   }
 
   /// A paired Space is gone when its journal is gone or the calendar it
@@ -488,6 +509,7 @@ class SpaceCatalog {
             calendarHref: c.calendarHref == null
                 ? null
                 : davPath(_davBase, c.calendarHref!),
+            isMe: c.isMe,
           ),
     ];
     final byPath = {for (final f in all) _norm(f.path): f};
@@ -516,6 +538,7 @@ class SpaceCatalog {
             events: f.events,
             calendarHref: calPath,
             calendarMissing: true,
+            isMe: f.isMe,
           ),
         );
         continue;
@@ -528,6 +551,7 @@ class SpaceCatalog {
           tasks: f.tasks || cal.tasks,
           events: f.events || cal.events,
           calendarHref: calPath,
+          isMe: f.isMe,
         ),
       );
     }
@@ -654,6 +678,147 @@ class SpaceCatalog {
     if (current == null && spaces.isNotEmpty) current = spaces.first.id;
     _save();
     return added;
+  }
+
+  /// The flagged paired journal with the lowest path, when discovery saw one.
+  FoundCollection? _flaggedMe(List<FoundCollection> found) {
+    final flagged =
+        found.where((f) => f.isMe && f.notes && f.calendarHref != null).toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+    return flagged.firstOrNull;
+  }
+
+  /// Discovery's marker decides Me. Without one, an account gets its own Me
+  /// pair once; a local Space keeps being the fallback while signed out.
+  Future<int> _resolveMe(List<FoundCollection> found, Account a) async {
+    final flagged = _flaggedMe(found);
+    if (flagged != null) {
+      final at = spaces.indexWhere((s) => s.collection == flagged.path);
+      if (at >= 0) _chooseMe(spaces[at].id);
+      return 0;
+    }
+    // A marker on something that is not a paired journal still means an
+    // Me collection exists: never create a second one behind its back.
+    if (found.any((f) => f.isMe)) return 0;
+    return _createMePair(a);
+  }
+
+  static bool _alreadyExists(Object e) =>
+      e is CalDavException && {405, 409, 412}.contains(e.statusCode);
+
+  /// Creates the account's Me journal and calendar with the chosen paths,
+  /// sets both properties and records the pair. An existing pair is found,
+  /// never duplicated. Returns how many workspaces were newly listed.
+  Future<int> _createMePair(Account a) async {
+    final home = _service(a).home;
+    final journal = home.resolve('me/');
+    final calendar = home.resolve('me-cal/');
+    final journalPath = davPath(_davBase, journal);
+    final calPath = davPath(_davBase, calendar);
+
+    // A pair made before the marker was stored is found by its chosen path.
+    final existing = spaces.indexWhere(
+      (s) => _norm(s.collection ?? '') == _norm(journalPath),
+    );
+    if (existing >= 0) {
+      final linked = spaces[existing].calendar;
+      final cal = linked == null ? calendar : _davBase.resolve(linked);
+      await _ignoreServerError(
+        () => CalDavClient.setPairing(
+          journal,
+          cal,
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+        ),
+      );
+      await _ignoreServerError(
+        () => CalDavClient.setMe(
+          journal,
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+        ),
+      );
+      _chooseMe(spaces[existing].id);
+      return 0;
+    }
+
+    var createdJournal = false;
+    var createdCalendar = false;
+    try {
+      try {
+        await CalDavClient.createCollection(
+          home,
+          'Me',
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+          id: 'me',
+          components: const ['VJOURNAL', 'VTODO', 'VEVENT'],
+        );
+        createdJournal = true;
+      } on CalDavException catch (e) {
+        if (!_alreadyExists(e)) rethrow;
+      }
+      try {
+        await CalDavClient.createCollection(
+          home,
+          'Me calendar',
+          username: a.user,
+          password: a.password,
+          client: httpClient,
+          id: 'me-cal',
+          components: const ['VTODO', 'VEVENT'],
+        );
+        createdCalendar = true;
+      } on CalDavException catch (e) {
+        if (!_alreadyExists(e)) rethrow;
+      }
+      await CalDavClient.setPairing(
+        journal,
+        calendar,
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+      );
+      await CalDavClient.setMe(
+        journal,
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+      );
+    } catch (_) {
+      if (createdCalendar) {
+        await _ignoreServerError(
+          () => CalDavClient.deleteCollection(
+            calendar,
+            username: a.user,
+            password: a.password,
+            client: httpClient,
+          ),
+        );
+      }
+      if (createdJournal) {
+        await _ignoreServerError(
+          () => CalDavClient.deleteCollection(
+            journal,
+            username: a.user,
+            password: a.password,
+            client: httpClient,
+          ),
+        );
+      }
+      return 0;
+    }
+
+    final before = spaces.length;
+    await _addFound([
+      FoundCollection('Me', journalPath, calendarHref: calPath, isMe: true),
+    ]);
+    final at = spaces.indexWhere((s) => s.collection == journalPath);
+    if (at >= 0) _chooseMe(spaces[at].id);
+    return spaces.length - before;
   }
 
   /// Rewrites a hand-made login so the Space uses the account's password.
@@ -908,6 +1073,10 @@ class SpaceCatalog {
       own.write(SpaceNoteSource.loginKey, '');
     }
     _save();
+    // Offline, the local default is Me again; the server's pair is now a
+    // plain local Space and can be hidden or removed like any other.
+    final fallback = _defaultMeId();
+    if (fallback != null && fallback != _meId) _chooseMe(fallback);
   }
 
   /// Deletes a Space from this device and everything stored for it (never

@@ -752,8 +752,8 @@ void main() {
       await s.load();
       await s.signIn(' tm ', 'pw');
       expect(s.accountUser, 'tm');
-      expect(s.spaces.map((e) => e.name), ['Planning', 'Work']);
-      final work = s.spaces.last;
+      expect(s.spaces.map((e) => e.name), ['Planning', 'Work', 'Me']);
+      final work = s.spaces.firstWhere((e) => e.name == 'Work');
       expect(work.onServer, isTrue);
       // Opening it attaches and pulls the server's notes.
       await s.switchSpace(work.id);
@@ -770,7 +770,8 @@ void main() {
       expect(seen.any((e) => e.startsWith('MKCALENDAR /dav/tm/')), isTrue);
       expect(s.currentSpaceName, 'Fresh');
       expect(s.currentOnServer, isTrue);
-      expect(mkBodies, hasLength(2));
+      // The first two are the auto-created Me pair; the last two are Fresh's.
+      expect(mkBodies, hasLength(4));
       expect(mkBodies.first, contains('VJOURNAL'));
       // The paired calendar holds tasks and events, not notes.
       expect(mkBodies.last, isNot(contains('VJOURNAL')));
@@ -789,13 +790,13 @@ void main() {
       server.log.clear();
       await s.switchSpace(work.id);
       await s.deleteSpace();
-      expect(s.spaces.map((e) => e.name), ['Planning', 'Fresh', 'Cal']);
+      expect(s.spaces.map((e) => e.name), ['Planning', 'Me', 'Fresh', 'Cal']);
       expect(server.log.where((e) => e.startsWith('DELETE')), isEmpty);
       await s.refreshSpaces();
       expect(s.spaces.map((e) => e.name), contains('Work'));
       // Fresh and Cal were created by MKCALENDAR but the fake server's
       // listing does not hold them: they show as gone, and stay.
-      expect(c.gone.length, 2);
+      expect(c.gone.length, 3); // Me, Fresh and Cal
       expect(
         spaceSyncLabel(s, s.spaces.firstWhere((e) => e.name == 'Fresh')),
         'Not on the server any more',
