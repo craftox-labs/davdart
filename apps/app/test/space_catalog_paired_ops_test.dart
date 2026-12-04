@@ -149,11 +149,12 @@ void main() {
         isNull,
       );
 
-      // The journal's checks and backup happen first; the calendar goes
-      // only once the paired delete has succeeded.
+      // Both halves are prepared, backed up and signature-checked first.
+      // The calendar is deleted before the journal so a failed journal
+      // delete leaves a retryable dangling pairing, never an orphan calendar.
       expect(log.where((l) => l.startsWith('DELETE')), [
-        'DELETE /dav/tm/abc/',
         'DELETE /dav/tm/abc-cal/',
+        'DELETE /dav/tm/abc/',
       ]);
     },
   );
