@@ -937,6 +937,7 @@ class AppState extends ChangeNotifier {
       syncMessage = n == 0
           ? 'Signed in; no new collections'
           : 'Signed in; added $n workspace${n == 1 ? '' : 's'}';
+      if (c.meIssue != null) syncMessage = '$syncMessage; ${c.meIssue}';
       // The open Space may just have been linked to the server.
       final src = source;
       if (src is EmptyNoteSource && c.current != null) {
@@ -965,6 +966,7 @@ class AppState extends ChangeNotifier {
       syncMessage = [
         n == 0 ? 'No new collections' : 'Added $n',
         if (g > 0) '$g no longer on the server',
+        if (c.meIssue != null) c.meIssue!,
       ].join('; ');
     } catch (e) {
       syncMessage = 'Could not refresh: $e';
