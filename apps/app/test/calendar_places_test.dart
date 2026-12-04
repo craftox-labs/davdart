@@ -463,7 +463,9 @@ void main() {
     await t.runAsync(() => s.switchSpace(other));
     await t.pumpAndSettle();
     expect(s.homeView, HomeView.overview);
-    expect(_k('home-page'), findsOneWidget);
+    // A shared workspace's Home tab shows its workspace Overview page; the
+    // Home view pref underneath is still its own (Overview, none written).
+    expect(_k('ws-overview'), findsOneWidget);
     expect(storage.read('davdart.home.view.v1.$other'), isNull);
     // Back: Calendar again, but the view was rebuilt for the Space, so the
     // selected day is today rather than the day picked before the switch.
