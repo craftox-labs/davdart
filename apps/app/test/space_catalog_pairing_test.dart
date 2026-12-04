@@ -2,6 +2,39 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+const _header =
+    '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" '
+    'xmlns:X="urn:davdart">';
+const _journal =
+    '<response><href>/dav/tm/abc/</href><propstat><prop>'
+    '<displayname>Work</displayname>'
+    '<resourcetype><collection/><C:calendar/></resourcetype>'
+    '<C:supported-calendar-component-set><C:comp name="VJOURNAL"/>'
+    '</C:supported-calendar-component-set>';
+const _calendar =
+    '<response><href>/dav/tm/abc-cal/</href><propstat><prop>'
+    '<displayname>Work calendar</displayname>'
+    '<resourcetype><collection/><C:calendar/></resourcetype>'
+    '<C:supported-calendar-component-set><C:comp name="VTODO"/>'
+    '<C:comp name="VEVENT"/></C:supported-calendar-component-set>'
+    '</prop></propstat></response>';
+
+http.Client _server(String body) => MockClient((r) async {
+  if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+    return http.Response(body, 207);
+  }
+  return http.Response('', 404);
+});
+
+SpaceCatalog _catalog(MemoryStorage storage, http.Client client) =>
+    SpaceCatalog(
+      storage,
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: client,
+    );
 
 void main() {
   test('a paired Space keeps the calendar path in its Source', () {
@@ -36,13 +69,84 @@ void main() {
   });
 
   test('an old catalog without a calendar round-trips unchanged', () {
-    const raw = '[{"id":"srv-journal","name":"Work","collection":"tm/journal/",'
+    const raw =
+        '[{"id":"srv-journal","name":"Work","collection":"tm/journal/",'
         '"notes":false}]';
     final storage = MemoryStorage()..write('davdart.spaces.v1', raw);
     final c = SpaceCatalog(storage);
     expect(c.spaces.single.calendar, isNull);
     c.select(c.spaces.single.id);
     expect(storage.read('davdart.spaces.v1'), raw);
+  });
+
+  test('sign-in folds a claimed calendar into one workspace', () async {
+    final body =
+        _header +
+        _journal +
+        '<X:calendar>abc-cal</X:calendar>'
+            '</prop></propstat></response>' +
+        _calendar +
+        '</multistatus>';
+    final c = _catalog(MemoryStorage(), _server(body));
+    await c.signIn('tm', 'pw');
+
+    expect(c.spaces.map((s) => s.name), ['Work']);
+    final work = c.spaces.single;
+    expect(work.collection, 'tm/abc/');
+    expect(work.calendar, 'tm/abc-cal/');
+    expect((work.notes, work.tasks, work.events), (true, true, true));
+    expect(c.gone, isEmpty);
+  });
+
+  test('sign-in follows the server when the pairing changed', () async {
+    final storage = MemoryStorage();
+    storage.write(
+      'davdart.spaces.v1',
+      '[{"id":"srv-tm%2Fabc%2F","name":"Work",'
+          '"collection":"tm/abc/","calendar":"tm/old-cal/"}]',
+    );
+    final body =
+        _header +
+        _journal +
+        '</prop></propstat></response>' +
+        _calendar +
+        '</multistatus>';
+    final c = _catalog(storage, _server(body));
+    await c.signIn('tm', 'pw');
+
+    expect(c.spaces.map((s) => s.name), ['Work', 'Work calendar']);
+    expect(c.spaces.first.calendar, isNull);
+    expect(c.spaces.last.calendar, isNull);
+  });
+
+  test('a paired workspace is gone when its calendar disappears', () async {
+    var body =
+        _header +
+        _journal +
+        '<X:calendar>abc-cal</X:calendar>'
+            '</prop></propstat></response>' +
+        _calendar +
+        '</multistatus>';
+    final client = MockClient((r) async {
+      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+        return http.Response(body, 207);
+      }
+      return http.Response('', 404);
+    });
+    final c = _catalog(MemoryStorage(), client);
+    await c.signIn('tm', 'pw');
+    final id = c.spaces.single.id;
+
+    body =
+        _header +
+        _journal +
+        '<X:calendar>abc-cal</X:calendar>'
+            '</prop></propstat></response>' +
+        '</multistatus>';
+    await c.refresh();
+
+    expect(c.gone, {id});
+    expect(c.spaces.single.calendar, 'tm/abc-cal/');
   });
 
   test('a paired catalog entry loads, saves and renames', () {

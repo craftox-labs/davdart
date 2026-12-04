@@ -117,12 +117,20 @@ class FoundCollection {
     this.notes = true,
     this.tasks = true,
     this.events = true,
+    this.calendarHref,
+    this.calendarMissing = false,
   });
   final String name;
   final String path;
 
   /// Which components (VJOURNAL, VTODO, VEVENT) the server collection takes.
   final bool notes, tasks, events;
+
+  /// The paired calendar path, when the journal collection claims one.
+  final String? calendarHref;
+
+  /// True when the claimed calendar was not among the discovered collections.
+  final bool calendarMissing;
 }
 
 class SpaceNoteSource implements EditableNoteSource {

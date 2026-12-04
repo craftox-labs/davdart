@@ -5,7 +5,8 @@ import 'package:davdart/davdart.dart';
 import 'package:http/http.dart' as http;
 
 import 'collection_backup_native.dart'
-    if (dart.library.js_interop) 'collection_backup_web.dart' as backup;
+    if (dart.library.js_interop) 'collection_backup_web.dart'
+    as backup;
 import 'key_value_storage.dart';
 import 'item_store.dart';
 import 'note_source.dart';
@@ -24,24 +25,24 @@ class SpaceInfo {
     bool tasks = true,
     bool events = true,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
-        // tasks and events too, whatever the collection advertises. A paired
-        // Space takes notes from the journal and tasks/events from the
-        // calendar, so it has all three overall.
-        source = _project(
-          source == null
-              ? Source(
-                  collection: collection,
-                  calendar: calendar,
-                  components: ComponentSet(
-                    notes: notes,
-                    tasks: tasks || notes,
-                    events: events || notes,
-                  ),
-                )
-              : calendar != null && calendar != source.calendar
-                  ? source.withCalendar(calendar)
-                  : source,
-        );
+       // tasks and events too, whatever the collection advertises. A paired
+       // Space takes notes from the journal and tasks/events from the
+       // calendar, so it has all three overall.
+       source = _project(
+         source == null
+             ? Source(
+                 collection: collection,
+                 calendar: calendar,
+                 components: ComponentSet(
+                   notes: notes,
+                   tasks: tasks || notes,
+                   events: events || notes,
+                 ),
+               )
+             : calendar != null && calendar != source.calendar
+             ? source.withCalendar(calendar)
+             : source,
+       );
 
   /// [s] with the same project-Space rule the flag constructor applies.
   static Source _project(Source s) {
@@ -107,9 +108,9 @@ class PrefixedStorage implements KeyValueStorage {
   void remove(String key) => inner.remove('$prefix$key');
   @override
   Iterable<String> get keys => [
-        for (final k in inner.keys)
-          if (k.startsWith(prefix)) k.substring(prefix.length),
-      ];
+    for (final k in inner.keys)
+      if (k.startsWith(prefix)) k.substring(prefix.length),
+  ];
 }
 
 /// The Spaces on this device and which one is open. The legacy `planning`
@@ -184,8 +185,9 @@ class SpaceCatalog {
                 collection: j['collection'] is String
                     ? j['collection'] as String
                     : null,
-                calendar:
-                    j['calendar'] is String ? j['calendar'] as String : null,
+                calendar: j['calendar'] is String
+                    ? j['calendar'] as String
+                    : null,
                 notes: j['notes'] != false,
                 tasks: j['tasks'] != false,
                 events: j['events'] != false,
@@ -291,9 +293,9 @@ class SpaceCatalog {
 
   /// Whether this device holds data of the legacy Planning Space.
   bool get hasLegacyData => legacyKeys.any((k) {
-        final v = storage.read(k);
-        return v != null && v.isNotEmpty;
-      });
+    final v = storage.read(k);
+    return v != null && v.isNotEmpty;
+  });
 
   void _save() {
     storage.write(
@@ -356,7 +358,9 @@ class SpaceCatalog {
       _accountKey,
       jsonEncode({'user': user, 'password': password}),
     );
-    return await _addFound(found);
+    final added = await _addFound(found);
+    _updateGone(found);
+    return added;
   }
 
   /// Finds collections created elsewhere since sign-in.
@@ -365,17 +369,32 @@ class SpaceCatalog {
     if (a == null) return 0;
     final found = await _discover(a.user, a.password);
     final added = await _addFound(found);
-    // An empty listing is not trusted as "everything was deleted".
-    if (found.isEmpty) return added;
-    final here = {for (final f in found) _norm(f.path)};
+    _updateGone(found);
+    return added;
+  }
+
+  /// A paired Space is gone when its journal is gone or the calendar it
+  /// claims is no longer on the server. An empty listing is not trusted as
+  /// "everything was deleted", so it leaves [gone] alone.
+  void _updateGone(List<FoundCollection> found) {
+    if (found.isEmpty) return;
+    final here = {
+      for (final f in found) ...[
+        _norm(f.path),
+        if (f.calendarHref != null) _norm(f.calendarHref!),
+      ],
+    };
+    final journals = {for (final f in found) _norm(f.path): f};
     gone
       ..clear()
       ..addAll([
         for (final s in spaces)
-          if (s.collection != null && !here.contains(_norm(s.collection!)))
+          if (s.collection != null &&
+              (!here.contains(_norm(s.collection!)) ||
+                  (s.calendar != null &&
+                      journals[_norm(s.collection!)]?.calendarMissing == true)))
             s.id,
       ]);
-    return added;
   }
 
   /// Ids of account Spaces whose collection the last refresh did not find on
@@ -390,7 +409,7 @@ class SpaceCatalog {
       password: password,
       client: httpClient,
     );
-    return [
+    final all = [
       for (final c in found)
         if (c.holdsNotes || c.holdsTasks || c.holdsEvents)
           FoundCollection(
@@ -399,8 +418,53 @@ class SpaceCatalog {
             notes: c.holdsNotes,
             tasks: c.holdsTasks,
             events: c.holdsEvents,
+            calendarHref: c.calendarHref == null
+                ? null
+                : davPath(_davBase, c.calendarHref!),
           ),
     ];
+    final byPath = {for (final f in all) _norm(f.path): f};
+    final claimed = {
+      for (final f in all)
+        if (f.calendarHref != null) _norm(f.calendarHref!),
+    };
+    final out = <FoundCollection>[];
+    for (final f in all) {
+      // A calendar a journal has claimed is part of that workspace, not a
+      // second one. The journal's own display name is the one shown.
+      if (claimed.contains(_norm(f.path))) continue;
+      final calPath = f.calendarHref;
+      if (calPath == null) {
+        out.add(f);
+        continue;
+      }
+      final cal = byPath[_norm(calPath)];
+      if (cal == null) {
+        out.add(
+          FoundCollection(
+            f.name,
+            f.path,
+            notes: f.notes,
+            tasks: f.tasks,
+            events: f.events,
+            calendarHref: calPath,
+            calendarMissing: true,
+          ),
+        );
+        continue;
+      }
+      out.add(
+        FoundCollection(
+          f.name,
+          f.path,
+          notes: f.notes,
+          tasks: f.tasks || cal.tasks,
+          events: f.events || cal.events,
+          calendarHref: calPath,
+        ),
+      );
+    }
+    return out;
   }
 
   static String _norm(String p) {
@@ -449,18 +513,19 @@ class SpaceCatalog {
   /// The server's component set wins, like its name.
   void _applyComponents(int i, FoundCollection f) {
     final s = spaces[i];
-    if (s.notes == f.notes && s.tasks == f.tasks && s.events == f.events) {
-      return;
-    }
-    spaces[i] = SpaceInfo(
+    // The server wins: a pairing that disappeared there disappears here too.
+    final source = f.calendarHref == null
+        ? s.source.withCalendar(null)
+        : s.source;
+    final updated = SpaceInfo(
       s.id,
       s.name,
-      collection: s.collection,
-      calendar: s.calendar,
+      source: source,
       notes: f.notes,
       tasks: f.tasks,
       events: f.events,
     );
+    if (updated.source != s.source) spaces[i] = updated;
   }
 
   Future<int> _addFound(List<FoundCollection> found) async {
@@ -487,6 +552,7 @@ class SpaceCatalog {
           spaces[at].id,
           spaces[at].name,
           collection: f.path,
+          calendar: f.calendarHref,
           notes: f.notes,
           tasks: f.tasks,
           events: f.events,
@@ -508,6 +574,7 @@ class SpaceCatalog {
           id,
           _unique(f.name),
           collection: f.path,
+          calendar: f.calendarHref,
           notes: f.notes,
           tasks: f.tasks,
           events: f.events,
@@ -538,11 +605,11 @@ class SpaceCatalog {
 
   /// The shared core service for the signed-in account's collections.
   CollectionService _service(Account a) => CollectionService(
-        home: _davBase.resolve('${Uri.encodeComponent(a.user)}/'),
-        username: a.user,
-        password: a.password,
-        httpClient: httpClient,
-      );
+    home: _davBase.resolve('${Uri.encodeComponent(a.user)}/'),
+    username: a.user,
+    password: a.password,
+    httpClient: httpClient,
+  );
 
   /// Renames Space [id]. For an account Space the server's display name is
   /// changed first, so other apps see it; null means done, else the reason.
@@ -586,8 +653,7 @@ class SpaceCatalog {
       components: notes
           ? const ['VJOURNAL', 'VTODO', 'VEVENT']
           : const ['VTODO', 'VEVENT'],
-    ))
-        .href!;
+    )).href!;
     final path = davPath(_davBase, url);
     final info = SpaceInfo(
       'srv-${Uri.encodeComponent(path)}',
