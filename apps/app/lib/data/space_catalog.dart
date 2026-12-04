@@ -977,6 +977,7 @@ class SpaceCatalog {
         prefix: '$prefix$eventKey',
       ),
       source: info.source.withAccount(info.onServer ? account?.user : null),
+      calendarPath: info.calendar,
       account: info.onServer ? account : null,
       flags: scoped,
       davBase: davBase,
