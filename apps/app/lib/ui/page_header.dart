@@ -25,7 +25,9 @@ class PageHeaderRow extends StatelessWidget {
   /// A page-level switcher (Home's views, a project's tabs), right-aligned
   /// beside the actions when a page has one. It is built with [compact] set
   /// when the row is too narrow for a full pill (the labels go into the
-  /// tooltips), so the title never has to give up its place to fit it.
+  /// tooltips), so the title never has to give up its place to fit it. In a
+  /// very narrow content column the icon-only pill is dropped: the same
+  /// views stay reachable from the rail, and the actions keep their room.
   final Widget Function(bool compact)? switcher;
 
   /// Page actions, right-aligned: reload, menus, view toggles.
@@ -46,8 +48,11 @@ class PageHeaderRow extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           // A full pill needs roughly this much beside the actions; below it
-          // the pill goes icon-only.
+          // the pill goes icon-only. Four icon segments plus the page actions
+          // still need room: with less than this, drop the pill entirely.
           final compact = c.maxWidth < t.sizes.headerPill;
+          final showSwitcher =
+              switcher != null && c.maxWidth >= t.sizes.headerPill * 0.7;
           return Row(
             children: [
               Expanded(
@@ -57,7 +62,7 @@ class PageHeaderRow extends StatelessWidget {
                   style: t.type.titleStyle.copyWith(color: t.paneTitleColor),
                 ),
               ),
-              if (switcher != null) ...[
+              if (showSwitcher) ...[
                 SizedBox(width: t.space.md),
                 switcher!(compact),
                 SizedBox(width: t.space.md),
