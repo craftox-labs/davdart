@@ -1,0 +1,124 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/note_source.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../../../test/support/fake_caldav.dart';
+
+String noteIcs(String uid) => serializeNote(Note(uid: uid, summary: 'Note'));
+String taskIcs(String uid) => serializeTask(Task(uid: uid, summary: 'Task'));
+String eventIcs(String uid) => serializeEvent(
+  Event(uid: uid, summary: 'Event', dtstart: ICalDate('20261201T100000Z', '')),
+);
+
+void main() {
+  late FakeCalDav journal, calendar;
+  final reports = <String>[];
+  final bodies = <String>[];
+
+  http.Client net() => MockClient((r) async {
+    final fake = r.url.path.startsWith('/dav/journal/') ? journal : calendar;
+    if (r.method == 'REPORT' && r.body.contains('sync-collection')) {
+      reports.add(r.url.path);
+      bodies.add(r.body);
+    }
+    final response = await fake.respond(r);
+    if (r.method != 'REPORT') return response;
+    // The fake uses one collection path for every href; give each half its
+    // own, so a deletion in one can never name an item in the other.
+    return http.Response(
+      response.body.replaceAll('/dav/c/', r.url.path),
+      response.statusCode,
+    );
+  });
+
+  Future<SpaceNoteSource> paired() async {
+    final src = SpaceNoteSource(
+      Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
+      source: const Source(
+        account: 'tm',
+        collection: 'journal/',
+        calendar: 'calendar/',
+      ),
+      account: const Account('tm', 'pw'),
+      flags: MemoryStorage(),
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: net(),
+      taskStore: MemoryTaskStore(),
+      eventStore: MemoryEventStore(),
+    );
+    await src.connect('journal/', 'tm', 'pw', viaAccount: true);
+    return src;
+  }
+
+  Future<void> tokens(SpaceNoteSource src, String notes, String items) async {
+    await src.space.store.setSyncToken(notes);
+    await src.taskStore.setSyncToken(items);
+    await src.eventStore.setSyncToken(items);
+  }
+
+  setUp(() {
+    journal = FakeCalDav();
+    calendar = FakeCalDav();
+    reports.clear();
+    bodies.clear();
+  });
+
+  test('two clients fetch and delete only their own components', () async {
+    journal.external('n.ics', noteIcs('n'));
+    calendar
+      ..external('t.ics', taskIcs('t'))
+      ..external('e.ics', eventIcs('e'));
+    final src = await paired();
+    await tokens(src, 'v0', 'v0');
+
+    final first = await src.syncAll(notes: true, tasks: true, events: true);
+    expect(reports, ['/dav/journal/', '/dav/calendar/']);
+    expect(first.notes!.report!.pulled, 1);
+    expect(first.tasks!.report!.pulled, 1);
+    expect(first.events!.report!.pulled, 1);
+
+    journal.externalDelete('n.ics');
+    calendar.externalDelete('t.ics');
+    reports.clear();
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect(reports, ['/dav/journal/', '/dav/calendar/']);
+    expect(await src.space.notes(), isEmpty);
+    expect(await src.loadTasks(), isEmpty);
+    expect((await src.loadEvents()).map((e) => e.uid), ['e']);
+  });
+
+  test('a stale journal token does not reach the calendar fetch', () async {
+    journal.rejectTokens = true;
+    final src = await paired();
+    await tokens(src, 'bad', 'v0');
+
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect(reports, ['/dav/journal/', '/dav/journal/', '/dav/calendar/']);
+    expect(bodies.last, isNot(contains('bad')));
+    expect(bodies.last, contains('<d:sync-token>v0</d:sync-token>'));
+  });
+
+  test('a legacy Space keeps the one-fetch shared-token path', () async {
+    calendar = journal;
+    final src = SpaceNoteSource(
+      Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
+      source: const Source(account: 'tm', collection: 'journal/'),
+      account: const Account('tm', 'pw'),
+      davBase: Uri.parse('https://fake.test/dav/'),
+      httpClient: net(),
+      taskStore: MemoryTaskStore(),
+      eventStore: MemoryEventStore(),
+    );
+    await src.connect('journal/', 'tm', 'pw');
+    await tokens(src, 'v0', 'v0');
+
+    await src.syncAll(notes: true, tasks: true, events: true);
+
+    expect(reports, ['/dav/journal/']);
+  });
+}

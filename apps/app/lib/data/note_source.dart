@@ -513,6 +513,9 @@ class SpaceNoteSource implements EditableNoteSource {
     if (!connected || (!notes && !tasks && !events)) {
       return const SpaceSyncOutcome();
     }
+    if (pairedConnected) {
+      return _syncPaired(notes: notes, tasks: tasks, events: events);
+    }
     final client = space.client;
     final token =
         client != null &&
@@ -572,6 +575,102 @@ class SpaceNoteSource implements EditableNoteSource {
           ? await _applied(
               () => _events.applyFetchedAndPush(
                 bundle.events,
+                tokenUsed: usedToken,
+              ),
+            )
+          : null,
+    );
+  }
+
+  /// Paired Spaces use two fetches: the journal for notes, the calendar for
+  /// tasks and events. Each pass has its own store token and its own deleted
+  /// hrefs, so a deletion in one collection can never reach the other's
+  /// store. The shared-token shortcut is only safe within the calendar pass.
+  Future<SpaceSyncOutcome> _syncPaired({
+    required bool notes,
+    required bool tasks,
+    required bool events,
+  }) async {
+    final journal = space.client;
+    final calendar = _calClient;
+    if (journal == null || calendar == null) {
+      final failed = ComponentSyncOutcome(error: StateError('Not connected'));
+      return SpaceSyncOutcome(
+        notes: notes ? failed : null,
+        tasks: tasks ? failed : null,
+        events: events ? failed : null,
+      );
+    }
+
+    ComponentSyncOutcome? noteOutcome;
+    if (notes) {
+      final token = await _commonToken(
+        notes: true,
+        tasks: false,
+        events: false,
+      );
+      noteOutcome = await _applied(() async {
+        late SyncResult fetched;
+        var usedToken = token;
+        try {
+          fetched = await journal.sync(syncToken: token);
+        } on SyncTokenInvalid {
+          usedToken = null;
+          fetched = await journal.sync();
+        }
+        return space.applyFetchedAndPush(fetched, tokenUsed: usedToken);
+      });
+    }
+
+    final calendarToken = await _commonToken(
+      notes: false,
+      tasks: tasks,
+      events: events,
+    );
+    var usedToken = calendarToken;
+    SyncBundle? bundle;
+    Object? calendarError;
+    try {
+      try {
+        bundle = await calendar.syncAll(
+          syncToken: calendarToken,
+          notes: false,
+          tasks: tasks,
+          events: events,
+        );
+      } on SyncTokenInvalid {
+        usedToken = null;
+        bundle = await calendar.syncAll(
+          notes: false,
+          tasks: tasks,
+          events: events,
+        );
+      }
+    } catch (e) {
+      calendarError = e;
+    }
+    if (bundle == null) {
+      final failed = ComponentSyncOutcome(error: calendarError);
+      return SpaceSyncOutcome(
+        notes: noteOutcome,
+        tasks: tasks ? failed : null,
+        events: events ? failed : null,
+      );
+    }
+    return SpaceSyncOutcome(
+      notes: noteOutcome,
+      tasks: tasks
+          ? await _applied(
+              () => _tasks.applyFetchedAndPush(
+                bundle!.tasks,
+                tokenUsed: usedToken,
+              ),
+            )
+          : null,
+      events: events
+          ? await _applied(
+              () => _events.applyFetchedAndPush(
+                bundle!.events,
                 tokenUsed: usedToken,
               ),
             )
