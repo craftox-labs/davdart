@@ -379,6 +379,7 @@ class SizeTokens {
     this.progressBar = 4,
     this.statLabel = 80,
     this.tileMin = 88,
+    this.sideColumnMin = 320,
     this.folderIndent = 12,
     this.barButton = 50,
     this.tabStripLine = 35,
@@ -521,6 +522,9 @@ class SizeTokens {
 
   /// Least width of a stat tile (twice [touchTarget]).
   final double tileMin;
+
+  /// Least width of the secondary column beside a page's main one.
+  final double sideColumnMin;
 
   /// Prefix width of one folder level in a folder picker.
   final double folderIndent;

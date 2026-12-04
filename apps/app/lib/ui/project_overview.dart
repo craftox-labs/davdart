@@ -613,7 +613,7 @@ class StatTiles extends StatelessWidget {
       Widget row(List<StatTileData> pair) => IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.inlineGap,
+          spacing: t.space.cardGap,
           children: [
             for (final s in pair)
               Expanded(child: _Tile(keyPrefix, s, fill: true, large: spread)),
@@ -641,7 +641,7 @@ class StatTiles extends StatelessWidget {
         key: tilesKey,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.inlineGap,
+          spacing: t.space.cardGap,
           children: [
             for (final s in stats)
               Expanded(child: _Tile(keyPrefix, s, fill: true, large: true)),
@@ -651,8 +651,8 @@ class StatTiles extends StatelessWidget {
     }
     return Wrap(
       key: tilesKey,
-      spacing: t.space.inlineGap,
-      runSpacing: t.space.inlineGap,
+      spacing: t.space.cardGap,
+      runSpacing: t.space.cardGap,
       children: [for (final s in stats) _Tile(keyPrefix, s)],
     );
   }

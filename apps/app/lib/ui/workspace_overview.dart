@@ -109,8 +109,16 @@ class WorkspaceOverviewPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: t.space.cardGap,
               children: [
-                Expanded(flex: 2, child: stack([tiles, portfolio])),
-                Expanded(child: stack([byStatus, upcoming])),
+                Expanded(flex: 3, child: stack([tiles, portfolio])),
+                Expanded(
+                  flex: 2,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: t.sizes.sideColumnMin,
+                    ),
+                    child: stack([byStatus, upcoming]),
+                  ),
+                ),
               ],
             );
           }

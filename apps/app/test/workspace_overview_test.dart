@@ -122,7 +122,7 @@ void main() {
       final next = t.getRect(_k('ws-upcoming'));
       expect(tiles.left, folio.left);
       expect(tiles.bottom, lessThan(folio.top));
-      expect(folio.width, greaterThan(status.width * 1.8));
+      expect(folio.width / status.width, closeTo(1.5, 0.1));
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));
@@ -145,6 +145,21 @@ void main() {
         t.getRect(find.byKey(const Key('page-title'))).left,
         closeTo(folio.left, 0.5),
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('around the breakpoint nothing overflows and the side column '
+        'keeps its minimum', (t) async {
+      for (final w in [1500.0, 1280.0, 1100.0, 1000.0, 960.0, 900.0, 800.0]) {
+        await _app(t, size: Size(w, 900), viaPanel: false);
+        expect(t.takeException(), isNull, reason: 'width $w');
+        final status = t.getRect(_k('ws-by-status'));
+        final folio = t.getRect(_k('ws-portfolio'));
+        if (status.left > folio.right) {
+          expect(status.width, greaterThanOrEqualTo(320), reason: 'width $w');
+        }
+        expect(folio.width, greaterThan(0));
+      }
       await t.pump(const Duration(seconds: 1));
     });
 
