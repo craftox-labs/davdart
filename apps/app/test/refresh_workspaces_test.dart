@@ -18,6 +18,8 @@ class _Server {
   bool paired = false; // Notes is paired with the Cal calendar
   bool calExists = true;
   bool calReport404 = false;
+  bool wiped = false; // only a brand-new collection is listed
+  bool truncated = false; // the home's own response says 507
   bool partial = false; // Bot answers 403 instead of being listed
   late final http.Client client = MockClient((r) async {
     if (down) return http.Response('', 401);
@@ -41,9 +43,11 @@ class _Server {
         '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
         '<response><href>/dav/tm/</href><propstat><prop>'
         '<resourcetype><collection/></resourcetype></prop></propstat>'
-        '</response>${coll('/dav/tm/notes/', 'Notes', extra: paired ? '<x:calendar xmlns:x="urn:davdart">cal</x:calendar>' : '')}'
+        '${truncated ? '<status>HTTP/1.1 507 Insufficient Storage</status>' : ''}'
+        '</response>${wiped ? coll('/dav/tm/fresh/', 'Fresh') : ''}'
+        '${wiped ? '' : coll('/dav/tm/notes/', 'Notes', extra: paired ? '<x:calendar xmlns:x="urn:davdart">cal</x:calendar>' : '')}'
         '${paired && calExists ? coll('/dav/tm/cal/', 'Cal') : ''}'
-        '${bot ? coll('/dav/tm/bot/', 'Bot') : ''}'
+        '${bot && !wiped ? coll('/dav/tm/bot/', 'Bot') : ''}'
         '${partial ? '<response><href>/dav/tm/bot/</href><propstat><prop/><status>HTTP/1.1 403 Forbidden</status></propstat></response>' : ''}'
         '</multistatus>',
         207,
@@ -174,6 +178,52 @@ void main() {
     expect(s.spacesResult, contains('Could not read every collection'));
   });
 
+  test('reaching a hidden workspace shows it again', () async {
+    final (s, c, _) = await _open();
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    c.setHidden(bot.id, hidden: true);
+    expect(c.spaces.firstWhere((e) => e.id == bot.id).hidden, isTrue);
+    await s.switchSpace(bot.id);
+    expect(c.spaces.firstWhere((e) => e.id == bot.id).hidden, isFalse);
+  });
+
+  test('a truncated home listing (507) marks nothing', () async {
+    final (s, c, server) = await _open();
+    server.bot = false;
+    server.truncated = true;
+    await s.refreshSpaces();
+    expect(c.gone, isEmpty);
+    expect(s.spacesResult, contains('Could not read every collection'));
+  });
+
+  test('a wiped server is a mass loss: no bulk removal', () async {
+    final (s, c, server) = await _open();
+    server.wiped = true; // only a brand-new collection is listed
+    await s.refreshSpaces();
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    expect(c.gone, contains(bot.id));
+    expect(c.massLoss, isTrue);
+    expect(s.goneSuspect, isTrue);
+    // A normal single loss is not suspect.
+    server.wiped = false;
+    server.bot = false;
+    await s.refreshSpaces();
+    expect(c.massLoss, isFalse);
+  });
+
+  test(
+    'removeGoneSpaces skips a flag cleared since the list was shown',
+    () async {
+      final (s, c, _) = await _open();
+      final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+      c.markGone(bot.id);
+      final ids = [bot.id];
+      c.clearGone(bot.id); // a sync saw the collection meanwhile
+      expect(await s.removeGoneSpaces(ids), 0);
+      expect(c.spaces.any((e) => e.id == bot.id), isTrue);
+    },
+  );
+
   test('a paired calendar is never not-on-server or removable', () async {
     final m = MemoryStorage();
     final (s, c, server) = await _open(m);
@@ -226,6 +276,66 @@ void main() {
     await s.sync();
     expect(c.gone, isNot(contains(bot.id)));
     expect(server.bot, isTrue);
+  });
+
+  testWidgets('a wiped server offers no bulk Remove, and a single Remove '
+      'warns the copy may be the last', (t) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, server) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    server.wiped = true;
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(s.refreshSpaces);
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('workspaces-remove-gone')), findsNothing);
+    expect(find.byKey(const Key('workspaces-suspect')), findsOneWidget);
+    // The per-row Remove stays, with a warning.
+    await t.runAsync(() async {
+      await t.tap(find.byKey(Key('space-remove-${bot.id}')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    final text = t
+        .widget<Text>(find.byKey(const Key('space-remove-text')))
+        .data!;
+    expect(text, contains('may be the last one'));
+    expect(text, contains('item'));
+    expect(text, contains('check the server'));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a single Remove rescans: a stale flag removes nothing', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1500, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, c, _) =
+        await t.runAsync(_open) as (AppState, SpaceCatalog, _Server);
+    final bot = c.spaces.firstWhere((e) => e.name == 'Bot');
+    c.markGone(bot.id); // the server still has Bot
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.runAsync(() async {
+      await t.tap(find.byKey(Key('space-remove-${bot.id}')));
+    });
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('space-remove-confirm')), findsNothing);
+    expect(c.spaces.any((e) => e.id == bot.id), isTrue);
+    await t.pump(const Duration(seconds: 1));
   });
 
   testWidgets('Remove n rescans first: nothing goes on a stale flag or a '
@@ -289,7 +399,7 @@ void main() {
     final text = t
         .widget<Text>(find.byKey(const Key('remove-gone-text')))
         .data!;
-    expect(text, contains('Bot (1 not synced)'));
+    expect(text, contains('Bot (1 item, 1 not synced)'));
     expect(text, contains('Warning'));
     // A workspace flagged while the dialog is open is not in its list.
     final extra = c.add('Extra');

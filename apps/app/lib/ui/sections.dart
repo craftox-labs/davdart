@@ -1244,7 +1244,12 @@ class AccountSection extends _Section {
       ),
       if (state.spacesResult != null)
         _Muted(state.spacesResult!, key: const Key('workspaces-result')),
-      if (state.removableGone.isNotEmpty)
+      if (state.removableGone.isNotEmpty && state.goneSuspect)
+        const _Muted(
+          'The server lists none of your workspaces. Check it before removing.',
+          key: Key('workspaces-suspect'),
+        )
+      else if (state.removableGone.isNotEmpty)
         _item(
           FLucideIcons.trash2,
           'Remove ${state.removableGone.length} not on the server…',

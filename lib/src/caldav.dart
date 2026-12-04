@@ -323,14 +323,13 @@ class CalDavClient {
                 .firstOrNull,
           )
           .toList();
-      final failed =
-          (own.isNotEmpty && !is2xx(own.first.innerText)) ||
+      final failed = (own.isNotEmpty && !is2xx(own.first.innerText)) ||
           (stats.isNotEmpty &&
               stats.every((x) => x != null) &&
               !stats.any((x) => is2xx(x!)));
-      if (failed && href != null && h.resolve(href).path != h.path) {
-        onPartial?.call();
-      }
+      // On the home's own response an error status is the WebDAV marker of a
+      // truncated result set (507, 403): the listing is incomplete too.
+      if (failed) onPartial?.call();
       // `calendar` is also the CalDAV resourcetype: only the DAVDART
       // namespace is the pairing property.
       if (href == null ||

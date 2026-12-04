@@ -479,7 +479,12 @@ class SpaceCatalog {
     if (cur != null && cur.user != user) {
       throw StateError('Sign out of ${cur.user} first');
     }
-    final found = await _discover(user, password);
+    var partial = false;
+    final found = await _discover(
+      user,
+      password,
+      onPartial: () => partial = true,
+    );
     account = Account(user, password);
     gone.clear();
     _saveGone();
@@ -490,8 +495,9 @@ class SpaceCatalog {
     );
     _deferUserSpace = true;
     try {
+      final before = {for (final s in spaces) s.id};
       final added = await _addFound(found);
-      _updateGone(found);
+      _updateGone(found, partial, before);
       return added + await _resolveUserSpace(found, account!);
     } finally {
       _deferUserSpace = false;
@@ -506,12 +512,19 @@ class SpaceCatalog {
   Future<int> refresh() async {
     final a = account;
     if (a == null) return 0;
-    final found = await _discover(a.user, a.password);
+    var partial = false;
+    final found = await _discover(
+      a.user,
+      a.password,
+      onPartial: () => partial = true,
+    );
+    _lastPartial = partial;
     userSpaceIssue = null;
     _deferUserSpace = true;
     try {
+      final before = {for (final s in spaces) s.id};
       final added = await _addFound(found);
-      _updateGone(found);
+      _updateGone(found, partial, before);
       return added + await _resolveUserSpace(found, a);
     } finally {
       _deferUserSpace = false;
@@ -522,10 +535,14 @@ class SpaceCatalog {
   /// A paired Space is gone when its journal is gone or the calendar it
   /// claims is no longer on the server. An empty listing is not trusted as
   /// "everything was deleted", so it leaves [gone] alone.
-  bool _updateGone(List<FoundCollection> found) {
+  bool _updateGone(
+    List<FoundCollection> found,
+    bool partial, [
+    Set<String>? before,
+  ]) {
     // Not trusted as "everything was deleted" (empty), nor when some listed
     // collection answered with an error (partial): change nothing.
-    if (found.isEmpty || _partial) return false;
+    if (found.isEmpty || partial) return false;
     final here = {
       for (final f in found) ...[
         _norm(f.path),
@@ -554,9 +571,33 @@ class SpaceCatalog {
         calendarMissing.add(s.id);
       }
     }
+    // A listing that lacks every server-backed workspace (a wiped or empty
+    // server, a user space just recreated) is suspect: bulk removal is off.
+    final known = [
+      for (final s in spaces)
+        if (serverPathOf(s) != null &&
+            s.id != userSpaceId &&
+            (before == null || before.contains(s.id)))
+          s.id,
+    ];
+    if (known.isNotEmpty && known.every(gone.contains)) {
+      _massLossIds = {...known};
+    } else if (!_massLossIds.every(gone.contains)) {
+      _massLossIds = {}; // one of them is back: the server recovered
+    }
+    massLoss = _massLossIds.isNotEmpty && _massLossIds.every(gone.contains);
     _saveGone();
     return true;
   }
+
+  /// The last successful listing lacked ALL server-backed workspaces other
+  /// than the user space: the server may have lost data, so only an explicit
+  /// per-workspace Remove is offered. Not saved (every removal rescans).
+  bool massLoss = false;
+
+  /// The workspaces that vanished together; the suspicion holds while all
+  /// of them stay missing (a later rescan sees the new collections only).
+  Set<String> _massLossIds = {};
 
   /// Spaces whose collection is now the paired calendar of another workspace
   /// (id to that workspace's name). Not saved.
@@ -566,11 +607,11 @@ class SpaceCatalog {
   /// journal is still there. Not saved; shown as a sync note, not removable.
   final Set<String> calendarMissing = {};
 
-  bool _partial = false;
+  bool _lastPartial = false;
 
   /// The last discovery listed some collection only as an error answer, so
   /// nothing was judged missing.
-  bool get lastListingPartial => _partial;
+  bool get lastListingPartial => _lastPartial;
 
   /// Looks at the server again and returns the ids of Spaces still missing
   /// from a successful, complete listing; null when the check could not be
@@ -579,8 +620,13 @@ class SpaceCatalog {
     final a = account;
     if (a == null) return null;
     try {
-      final found = await _discover(a.user, a.password);
-      if (!_updateGone(found)) return null;
+      var partial = false;
+      final found = await _discover(
+        a.user,
+        a.password,
+        onPartial: () => partial = true,
+      );
+      if (!_updateGone(found, partial)) return null;
       return {...gone};
     } catch (_) {
       return null;
@@ -629,14 +675,17 @@ class SpaceCatalog {
   /// until the user removes it, as it may hold unsynced notes.
   final Set<String> gone = {};
 
-  Future<List<FoundCollection>> _discover(String user, String password) async {
-    _partial = false;
+  Future<List<FoundCollection>> _discover(
+    String user,
+    String password, {
+    void Function()? onPartial,
+  }) async {
     final found = await CalDavClient.discover(
       _davBase.resolve('${Uri.encodeComponent(user)}/'),
       username: user,
       password: password,
       client: httpClient,
-      onPartial: () => _partial = true,
+      onPartial: onPartial,
     );
     final all = [
       for (final c in found)

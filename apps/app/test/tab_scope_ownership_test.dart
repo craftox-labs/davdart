@@ -179,6 +179,18 @@ void main() {
     expect(s.scopeUid, 'pf');
   });
 
+  testWidgets('leaving a project through a folder scope is saved', (t) async {
+    final prefs = MemoryStorage();
+    final s = await _app(t, prefs: prefs);
+    s.openProjectTab('p');
+    s.openFolder('f'); // outside the project: back to Home
+    await t.pumpAndSettle();
+    expect(s.activeTab, isNull);
+    final again = await _app(t, prefs: prefs);
+    expect(again.activeTab, isNull);
+    expect(again.scopeUid, 'f');
+  });
+
   testWidgets('picking a project in the panel opens its tab and scope', (
     t,
   ) async {

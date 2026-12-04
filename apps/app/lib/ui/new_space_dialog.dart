@@ -175,14 +175,18 @@ Future<void> showRemoveSpaceDialog(
     }
   }
   final unsynced = await state.unsyncedIn(sp.id);
+  final total = gone ? await state.localItemsIn(sp.id) : 0;
   if (!context.mounted) return;
   final warn = unsynced == 0
       ? ''
       : ' Warning: $unsynced note${unsynced == 1 ? ' has' : 's have'} '
             'changes that are not synced and will be lost.';
+  final suspect = state.goneSuspect;
   final body = gone
       ? 'This workspace is not on the server any more. This removes only this '
-            'device\'s copy; nothing on the server is touched.'
+            'device\'s copy ($total item${total == 1 ? '' : 's'}); nothing on '
+            'the server is touched. If the server lost its data, this copy '
+            'may be the last one.${suspect ? ' The server lists none of your other workspaces either: check the server before removing anything.' : ''}'
       : 'This removes only this device\'s copy: its notes and saved views are '
             'deleted here. The workspace and its data stay on the server.';
   return showAppDialog(
@@ -196,6 +200,9 @@ Future<void> showRemoveSpaceDialog(
         key: const Key('space-remove-confirm'),
         onPress: (ctx) async {
           Navigator.of(ctx).pop();
+          // A flag cleared since the dialog opened (a sync saw the
+          // collection) cancels the removal.
+          if (gone && !(state.catalog?.gone.contains(sp.id) ?? false)) return;
           // The open workspace is left first, for the user space.
           final own = state.catalog?.userSpaceId;
           if (sp.id == state.currentSpaceId && own != null && own != sp.id) {
@@ -341,14 +348,32 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
     );
     return;
   }
+  if (state.goneSuspect) {
+    // The listing lacks every server-backed workspace: the server may have
+    // lost its data (or been wiped), and these copies may be the only ones.
+    return showAppDialog(
+      context,
+      title: 'The server lists none of your workspaces',
+      content: const Text(
+        'Nothing was removed. The server may have lost its data, and the '
+        'copies on this device may be the last ones. Check the server first. '
+        'If you are sure, remove a single workspace from its own row.',
+        key: Key('remove-gone-suspect'),
+      ),
+      actions: [const CancelButton()],
+    );
+  }
   final counts = {for (final sp in list) sp.id: await state.unsyncedIn(sp.id)};
+  final totals = {
+    for (final sp in list) sp.id: await state.localItemsIn(sp.id),
+  };
   if (!context.mounted) return;
   final unsynced = counts.values.fold<int>(0, (a, b) => a + b);
   final names = list
       .map(
-        (sp) => counts[sp.id] == 0
-            ? sp.name
-            : '${sp.name} (${counts[sp.id]} not synced)',
+        (sp) =>
+            '${sp.name} (${totals[sp.id]} item${totals[sp.id] == 1 ? '' : 's'}'
+            '${counts[sp.id] == 0 ? '' : ', ${counts[sp.id]} not synced'})',
       )
       .join(', ');
   final ids = [for (final sp in list) sp.id];
@@ -357,7 +382,8 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
     title: 'Remove ${list.length} from this device?',
     content: Text(
       'Not on the server any more: $names. The local copies on this device '
-      'are deleted. Nothing on the server is touched.'
+      'are deleted; if the server lost its data they may be the last '
+      'copies. Nothing on the server is touched.'
       '${unsynced == 0 ? '' : ' Warning: $unsynced item${unsynced == 1 ? ' has' : 's have'} changes that were never synced and will be lost.'}',
       key: const Key('remove-gone-text'),
     ),

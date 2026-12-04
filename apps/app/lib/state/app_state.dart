@@ -841,6 +841,10 @@ class AppState extends ChangeNotifier {
     _taskDrafts.clear();
     _eventDrafts.clear();
     c.select(id);
+    // Never on a hidden workspace: reaching one (search, inbox) shows it.
+    if (c.spaces.any((s) => s.id == id && s.hidden)) {
+      c.setHidden(id, hidden: false);
+    }
     nav.clearPending();
     navHistory.clear();
     await _openCurrent();
@@ -951,6 +955,10 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// The last listing lacked every server-backed workspace: bulk removal is
+  /// off, only a per-workspace Remove (with a warning) is offered.
+  bool get goneSuspect => catalog?.massLoss ?? false;
+
   /// The open workspace's collection is not on the server.
   bool get currentIsGone {
     final c = catalog;
@@ -980,6 +988,9 @@ class AppState extends ChangeNotifier {
     var n = 0;
     for (final id in ids) {
       if (!c.spaces.any((s) => s.id == id) || id == c.userSpaceId) continue;
+      // A flag cleared since the list was shown (a sync saw the collection)
+      // takes the workspace out of the removal.
+      if (!c.gone.contains(id)) continue;
       final own = c.userSpaceId;
       if (id == currentSpaceId && own != null && own != id) {
         if (!await switchSpace(own)) continue;
@@ -1081,7 +1092,13 @@ class AppState extends ChangeNotifier {
   /// notes with unsaved edits plus notes not yet synced to the server.
   Future<int> unsyncedInCurrent() async {
     final src = source;
-    final synced = src is SpaceNoteSource ? await src.unsyncedCount() : 0;
+    // An account workspace counts its dirty entries even while the client is
+    // down (unsyncedCount reads 0 then); a local one has no server copy.
+    final synced = src is! SpaceNoteSource
+        ? 0
+        : catalog?.currentInfo?.onServer == true
+        ? await src.localChangeCount()
+        : await src.unsyncedCount();
     return _drafts.keys.where(dirtyFor).length +
         _taskDrafts.keys.where(dirtyTaskFor).length +
         _eventDrafts.keys.where(dirtyEventFor).length +
@@ -1104,6 +1121,14 @@ class AppState extends ChangeNotifier {
     return id == c.current
         ? unsyncedInCurrent()
         : await c.sourceFor(id).localChangeCount();
+  }
+
+  /// How many items (notes, tasks, events) this device holds for Space [id].
+  Future<int> localItemsIn(String id) async {
+    final c = catalog;
+    if (c == null || !c.spaces.any((s) => s.id == id)) return 0;
+    final src = id == c.current ? source : c.sourceFor(id);
+    return src is SpaceNoteSource ? await src.localItemCount() : 0;
   }
 
   /// Hides Space [id] from the rail, or shows it again. Hiding the open Space
@@ -2288,6 +2313,7 @@ class AppState extends ChangeNotifier {
         (uid == null || !tree.descendants(open).any((n) => n.uid == uid))) {
       // The scope leaves the open project: so does the page.
       session.activePage = null;
+      _saveTabs();
     }
     scopeUid = uid;
     // The panels now list another scope, so a pick of an item that is no
@@ -5779,6 +5805,11 @@ class AppState extends ChangeNotifier {
     final w = t?.workspaceId;
     if (t != null && _foreignPage(t) && w != null) {
       // A page of another workspace opens in that workspace's strip.
+      if (t.kind == TabKind.project) {
+        return () async {
+          if (await switchSpace(w)) openProjectTab(t.id);
+        }();
+      }
       return openItemIn(w, t.id);
     }
     navHistory.clear();

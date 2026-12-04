@@ -868,6 +868,22 @@ class SpaceNoteSource implements EditableNoteSource {
     return n;
   }
 
+  /// All items held on this device (notes, tasks, events), not counting
+  /// those deleted locally: what removing the Space from this device drops.
+  Future<int> localItemCount() async {
+    var n = 0;
+    for (final e in await space.store.all()) {
+      if (!e.deleted) n++;
+    }
+    for (final e in await taskStore.all()) {
+      if (!e.deleted) n++;
+    }
+    for (final e in await eventStore.all()) {
+      if (!e.deleted) n++;
+    }
+    return n;
+  }
+
   /// Earlier versions kept when a sync merge had to pick a winner.
   Future<List<Revision>> revisions(String uid) => space.store.revisions(uid);
 }
