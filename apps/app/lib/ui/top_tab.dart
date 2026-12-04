@@ -14,7 +14,11 @@ class TopTabPill extends StatelessWidget {
     required this.label,
     required this.onPress,
     this.labelKey,
+    this.subtitle,
   });
+
+  /// A small muted line under the label (the workspace the page belongs to).
+  final String? subtitle;
 
   final IconData icon;
   final String label;
@@ -60,12 +64,28 @@ class TopTabPill extends StatelessWidget {
                       // Same size as the logo.
                       Icon(icon, size: t.icons.lg, color: t.fg),
                       Flexible(
-                        child: Text(
-                          label,
-                          key: labelKey ?? const Key('top-title'),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: style,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              key: labelKey ?? const Key('top-title'),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              style: style,
+                            ),
+                            if (subtitle != null)
+                              Text(
+                                subtitle!,
+                                key: const Key('top-subtitle'),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: t.type.microStyle.copyWith(
+                                  color: t.muted,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ],

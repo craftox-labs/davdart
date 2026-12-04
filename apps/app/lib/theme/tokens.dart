@@ -201,6 +201,10 @@ class SpaceTokens {
 
   /// Gap between items in a tight line.
   double get inlineGapTight => xs;
+
+  /// Side inset inside a chip or tab (the workspace chip, the tab strip's
+  /// tabs).
+  double get chipInset => md;
 }
 
 /// Corner radii.

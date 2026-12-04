@@ -667,11 +667,18 @@ class IconRail extends StatelessWidget {
           tipRight: !strip,
           mirror: mirror,
           badge: ownCounts && s == Section.inbox ? state.inboxCount : 0,
-          dot:
-              ownCounts &&
-              !d.workspaceAvatar &&
-              s != null &&
-              state.sectionHasUnseen(s),
+          dot: isAvatar
+              // A workspace avatar carries a dot while that workspace has
+              // tabs open (its own strip is not empty).
+              ? workspaceId != null || state.currentSpaceId != null
+                    ? state.workspaceHasOpenTabs(
+                        workspaceId ?? state.currentSpaceId!,
+                      )
+                    : false
+              : ownCounts &&
+                    !d.workspaceAvatar &&
+                    s != null &&
+                    state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );

@@ -17,6 +17,7 @@ import 'task_menu.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
+import 'workspace_avatar.dart';
 
 /// The icon a document tab shows: the desktop strip and the phone's top tab
 /// use this one mapping.
@@ -100,14 +101,29 @@ class TabStrip extends StatelessWidget {
                       t.space.md,
                   t.sizes.tabMax,
                 );
+                // The workspace this strip belongs to, once there are several.
+                final wsName = state.spaces.length > 1
+                    ? state.currentSpaceName?.trim()
+                    : null;
+                final chipW = wsName == null || wsName.isEmpty
+                    ? 0.0
+                    : WorkspaceChip.widthFor(context, wsName);
                 final n = math.max(tabs.length, 1);
-                final per = (((c.maxWidth - plus - homeW - 2 * flare) / n))
-                    .clamp(t.sizes.tabMin, t.sizes.tabMax);
+                final per =
+                    (((c.maxWidth - plus - homeW - chipW - 2 * flare) / n))
+                        .clamp(t.sizes.tabMin, t.sizes.tabMax);
                 return Row(
                   // Top-aligned, so the "+" shares the centreline of every
                   // other header control (tabStrip / 2 below the top).
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (chipW > 0)
+                      SizedBox(
+                        key: const Key('workspace-chip'),
+                        width: chipW,
+                        height: t.sizes.tabStrip,
+                        child: WorkspaceChip(name: wsName!),
+                      ),
                     ActionContextMenu(
                       groups: [
                         [
@@ -124,7 +140,7 @@ class TabStrip extends StatelessWidget {
                       ],
                       child: TabItem(
                         key: const Key('tab-home'),
-                        flushStart: flushStart,
+                        flushStart: flushStart && chipW == 0,
                         width: homeW,
                         icon: FLucideIcons.house,
                         title: state.homeTitle,

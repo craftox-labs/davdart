@@ -970,6 +970,8 @@ class TopBar extends StatelessWidget {
     return TopTabPill(
       icon: tab == null ? homeTabIcon : tabStripIcon(state, tab),
       label: state.mainPageTitle,
+      // Which workspace the page belongs to, once there is more than one.
+      subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,
       onPress: () => state.openPanel(state.resolveSection(Section.projects)),
     );
   }
