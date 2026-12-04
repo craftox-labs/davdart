@@ -601,22 +601,25 @@ class SpaceCatalog {
     spaces[i] = s.renamed(n);
   }
 
-  /// The server's component set wins, like its name.
+  /// The server's component set and pairing win, like its name. A pairing
+  /// that appears or moves on the server is adopted here too, so devices
+  /// never split tasks and events between the journal and a stale calendar.
   void _applyComponents(int i, FoundCollection f) {
     final s = spaces[i];
-    // The server wins: a pairing that disappeared there disappears here too.
-    final source = f.calendarHref == null
-        ? s.source.withCalendar(null)
-        : s.source;
-    final updated = SpaceInfo(
-      s.id,
-      s.name,
-      source: source,
-      notes: f.notes,
-      tasks: f.tasks,
-      events: f.events,
-      hidden: s.hidden,
+    final source = Source(
+      kind: s.source.kind,
+      account: s.source.account,
+      collection: s.source.collection,
+      calendar: f.calendarHref,
+      components: ComponentSet(
+        notes: f.notes,
+        // A journal Space is a project Space: it takes tasks and events too,
+        // whatever its collection advertises.
+        tasks: f.tasks || f.notes,
+        events: f.events || f.notes,
+      ),
     );
+    final updated = SpaceInfo(s.id, s.name, source: source, hidden: s.hidden);
     if (updated.source != s.source) spaces[i] = updated;
   }
 
