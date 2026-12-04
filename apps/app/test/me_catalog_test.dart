@@ -281,10 +281,12 @@ void main() {
       if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
       return http.Response('', 404);
     });
-    final c = _catalog(MemoryStorage(), client);
+    final storage = MemoryStorage();
+    final c = _catalog(storage, client);
     await c.signIn('tm', 'pw');
     final old = c.meInfo!;
     expect(old.collection, 'tm/tm/');
+    storage.write('sp.${old.id}.davdart.space.v1', 'local note');
 
     // Another client deleted both halves; discovery no longer sees them,
     // but does see another collection (an empty listing is untrusted).
@@ -300,8 +302,48 @@ void main() {
     expect(again!.id, old.id);
     expect(again.collection, 'tm/tm/');
     expect(again.calendar, 'tm/tm-cal/');
+    expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
     expect(c.gone, isEmpty);
   });
+
+  test(
+    'a failed Me recovery keeps the stale Space and its local data',
+    () async {
+      var body = _listing(
+        _journal('tm', 'tm', pairing: 'tm-cal', me: true) +
+            _calendar('tm-cal', 'tm calendar'),
+      );
+      var allowCreate = true;
+      final methods = <String>[];
+      final client = MockClient((r) async {
+        methods.add('${r.method} ${r.url.path}');
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(body, 207);
+        }
+        if (r.method == 'MKCALENDAR') {
+          return http.Response('', allowCreate ? 201 : 403);
+        }
+        if (r.method == 'PROPPATCH') return http.Response(_okPatch, 207);
+        return http.Response('', 404);
+      });
+      final storage = MemoryStorage();
+      final c = _catalog(storage, client);
+      await c.signIn('tm', 'pw');
+      final old = c.meInfo!;
+      storage.write('sp.${old.id}.davdart.space.v1', 'local note');
+
+      allowCreate = false;
+      body = _listing(_journal('work', 'Work'));
+      await c.refresh();
+
+      expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
+      expect(c.spaces.any((s) => s.id == old.id), isTrue);
+      expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
+      expect(c.gone, contains(old.id));
+      expect(c.meId, isNot(old.id));
+      expect(c.meIssue, contains('Me workspace'));
+    },
+  );
 
   test(
     'a failed Me creation is reported and never locks a server Space',

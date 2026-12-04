@@ -858,16 +858,10 @@ class SpaceCatalog {
       _chooseMe(spaces[existing].id);
       return 0;
     }
-    if (existing >= 0) {
-      final stale = spaces[existing];
-      final wasMe = stale.id == _meId;
-      // Keep the records until the new Space is added: its id is the same,
-      // and _addFound clears everything the old Space left behind.
-      await remove(stale.id, force: true);
-      if (wasMe) _meId = null;
-      _meUnresolved = true;
-      storage.write(_meKey, '');
-    }
+    // A stale local Space at this path is never removed here: it may hold
+    // the only copy of unsynced notes. When the pair below is recreated at
+    // the same path, _addFound adopts it in place; if creation fails it stays
+    // a (gone) workspace for the user to remove through the normal prompt.
 
     var createdJournal = false;
     var createdCalendar = false;
@@ -936,6 +930,8 @@ class SpaceCatalog {
     ]);
     final at = spaces.indexWhere((s) => s.collection == journalPath);
     if (at >= 0) {
+      // The journal is back on the server, so this Space is no longer gone.
+      gone.remove(spaces[at].id);
       _chooseMe(spaces[at].id);
     } else {
       _meCreationFailed('the new pair was not listed');
