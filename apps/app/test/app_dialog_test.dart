@@ -150,6 +150,46 @@ void main() {
         expect(find.byType(FButton), findsOneWidget);
         expect(_k('dialog-close'), findsOneWidget);
       });
+
+      testWidgets('while busy nothing closes it: X, Escape, scrim, Cancel', (
+        t,
+      ) async {
+        final busy = ValueNotifier<bool>(true);
+        addTearDown(busy.dispose);
+        await _pump(
+          t,
+          width,
+          (context) =>
+              () => showAppDialog(
+                context,
+                title: 'Sample',
+                destructive: true,
+                busy: busy,
+                content: const Text('working'),
+                actions: [const CancelButton()],
+              ),
+        );
+        await t.tap(_k('open'));
+        await t.pumpAndSettle();
+        await t.tap(_k('dialog-close'), warnIfMissed: false);
+        await t.pumpAndSettle();
+        expect(find.text('Sample'), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(find.text('Sample'), findsOneWidget);
+        await t.tapAt(const Offset(4, 4));
+        await t.pumpAndSettle();
+        expect(find.text('Sample'), findsOneWidget);
+        await t.tap(find.text('Cancel'));
+        await t.pumpAndSettle();
+        expect(find.text('Sample'), findsOneWidget);
+        // Done: it closes again.
+        busy.value = false;
+        await t.pumpAndSettle();
+        await t.tap(_k('dialog-close'));
+        await t.pumpAndSettle();
+        expect(find.text('Sample'), findsNothing);
+      });
     });
   }
 }

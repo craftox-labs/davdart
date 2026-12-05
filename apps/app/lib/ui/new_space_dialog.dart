@@ -240,17 +240,20 @@ Future<void> showDeleteFromServerDialog(
   if (!context.mounted) return;
   final typed = TextEditingController();
   var backup = true;
+  final working = ValueNotifier<bool>(false);
   var busy = false;
   String? error;
   return showAppDialog(
     context,
     destructive: true,
+    busy: working,
     title: 'Delete "${info.name}" from the server?',
     content: StatefulBuilder(
       builder: (ctx, setLocal) {
         final match = typed.text == info.name;
         Future<void> submit() async {
           if (!match || busy) return;
+          working.value = true;
           setLocal(() {
             busy = true;
             error = null;
@@ -260,6 +263,7 @@ Future<void> showDeleteFromServerDialog(
             confirmName: typed.text,
             keepBackup: backup,
           );
+          working.value = false;
           if (!ctx.mounted) return;
           if (err == null) {
             Navigator.of(ctx).pop();

@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart' show Note;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -480,6 +481,10 @@ TextStyle paneTitleStyle(Tokens t, {bool muted = false}) =>
 /// the dialog is [destructive] (a delete, removal or discard confirmation,
 /// where the two-choice footer matters). A picker that applies on selection
 /// passes no actions and has no footer.
+///
+/// While [busy] is true (a dialog that runs a server write) nothing closes
+/// it: the X is disabled and Escape, Back and Cancel are ignored, and the
+/// scrim never closes it.
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
@@ -487,6 +492,7 @@ Future<T?> showAppDialog<T>(
   required List<Widget> actions,
   double? width,
   bool destructive = false,
+  ValueListenable<bool>? busy,
 }) {
   final shown = destructive
       ? actions
@@ -496,84 +502,110 @@ Future<T?> showAppDialog<T>(
         ];
   return showFDialog<T>(
     context: context,
+    // A dialog with a [busy] state ignores the scrim altogether: forui's
+    // barrier pops the route without asking PopScope.
+    barrierDismissible: busy == null,
     builder: (ctx, style, animation) => Padding(
       padding: EdgeInsets.symmetric(horizontal: tokensOf(ctx).space.md),
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(ctx).maybePop(),
-        },
-        child: Focus(
-          autofocus: true,
-          skipTraversal: true,
-          child: FDialog(
-            animation: animation,
-            constraints: BoxConstraints(
-              maxWidth: width ?? tokensOf(ctx).sizes.dialog,
-            ),
-            builder: (ctx, style) {
-              final t = tokensOf(ctx);
-              final narrow = narrowLayout(ctx);
-              return Padding(
-                padding: EdgeInsets.all(t.space.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+      child: _Busy(
+        busy: busy,
+        builder: (isBusy) => PopScope(
+          canPop: !isBusy,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  Navigator.of(ctx).maybePop(),
+            },
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              child: FDialog(
+                animation: animation,
+                constraints: BoxConstraints(
+                  maxWidth: width ?? tokensOf(ctx).sizes.dialog,
+                ),
+                builder: (ctx, style) {
+                  final t = tokensOf(ctx);
+                  final narrow = narrowLayout(ctx);
+                  return Padding(
+                    padding: EdgeInsets.all(t.space.xxl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Text(title, style: style.titleTextStyle),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(title, style: style.titleTextStyle),
+                            ),
+                            SizedBox(width: t.space.inlineGap),
+                            IconAction(
+                              key: const Key('dialog-close'),
+                              tooltip: 'Close',
+                              icon: FLucideIcons.x,
+                              onPress: isBusy
+                                  ? null
+                                  : () => Navigator.of(ctx).maybePop(),
+                            ),
+                          ],
                         ),
-                        SizedBox(width: t.space.inlineGap),
-                        IconAction(
-                          key: const Key('dialog-close'),
-                          tooltip: 'Close',
-                          icon: FLucideIcons.x,
-                          onPress: () => Navigator.of(ctx).maybePop(),
+                        SizedBox(height: t.space.lg),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: DefaultTextStyle.merge(
+                              style: style.bodyTextStyle,
+                              child: content,
+                            ),
+                          ),
                         ),
+                        if (shown.isNotEmpty) ...[
+                          SizedBox(height: t.space.xl),
+                          if (narrow && (shown.length == 1 || shown.length > 2))
+                            // Full width on a phone; the primary action is last
+                            // in [actions] and goes on top.
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = shown.length - 1; i >= 0; i--) ...[
+                                  shown[i],
+                                  if (i > 0) SizedBox(height: t.space.md),
+                                ],
+                              ],
+                            )
+                          else
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: t.space.md,
+                              runSpacing: t.space.md,
+                              children: shown,
+                            ),
+                        ],
                       ],
                     ),
-                    SizedBox(height: t.space.lg),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: DefaultTextStyle.merge(
-                          style: style.bodyTextStyle,
-                          child: content,
-                        ),
-                      ),
-                    ),
-                    if (shown.isNotEmpty) ...[
-                      SizedBox(height: t.space.xl),
-                      if (narrow && (shown.length == 1 || shown.length > 2))
-                        // Full width on a phone; the primary action is last
-                        // in [actions] and goes on top.
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = shown.length - 1; i >= 0; i--) ...[
-                              shown[i],
-                              if (i > 0) SizedBox(height: t.space.md),
-                            ],
-                          ],
-                        )
-                      else
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: t.space.md,
-                          runSpacing: t.space.md,
-                          children: shown,
-                        ),
-                    ],
-                  ],
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
     ),
   );
+}
+
+/// Rebuilds [builder] with the busy state of a dialog (false when it has none).
+class _Busy extends StatelessWidget {
+  const _Busy({required this.busy, required this.builder});
+  final ValueListenable<bool>? busy;
+  final Widget Function(bool busy) builder;
+
+  @override
+  Widget build(BuildContext context) => busy == null
+      ? builder(false)
+      : ValueListenableBuilder<bool>(
+          valueListenable: busy!,
+          builder: (_, b, _) => builder(b),
+        );
 }
 
 /// The Cancel button every dialog carries.
@@ -588,7 +620,7 @@ class CancelButton extends StatelessWidget {
   Widget build(BuildContext context) => FButton(
     variant: FButtonVariant.outline,
     mainAxisSize: MainAxisSize.min,
-    onPress: onPress ?? () => Navigator.of(context).pop(),
+    onPress: onPress ?? () => Navigator.of(context).maybePop(),
     child: Text(label),
   );
 }
