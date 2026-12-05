@@ -2,10 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
+import 'picker_grid.dart';
 import 'theme.dart';
 
-/// The one colour picker: the palette colours as round swatches, spread
-/// across the full width in balanced rows, with a check on the [selected] one.
+/// The one colour picker: the palette colours as round swatches in the
+/// shared [PickerGrid], with a check on the [selected] one.
 /// [id] is the entity's stable id: while nothing is chosen the check shows on
 /// its default colour, so the picker always agrees with the avatar.
 /// Used by every dialog that sets a workspace or project colour.
@@ -37,8 +38,6 @@ class ColourPicker extends StatelessWidget {
         selected: on,
         onPress: () => onChanged(c.key),
         builder: (context, states, _) => Container(
-          width: t.sizes.swatch,
-          height: t.sizes.swatch,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: c.solid, shape: BoxShape.circle),
           child: on
@@ -48,32 +47,7 @@ class ColourPicker extends StatelessWidget {
       );
     }
 
-    // As many swatches as fit the width, in the fewest rows, balanced and
-    // spread edge to edge so the picker spans the dialog like the icon grid
-    // above it. A short last row keeps the columns of the rows above.
-    return LayoutBuilder(
-      builder: (context, box) {
-        final fit = t.sizes.swatchesPerRow(box.maxWidth);
-        final rows = (all.length / fit).ceil();
-        final per = (all.length / rows).ceil();
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.sizes.swatchGap,
-          children: [
-            for (var i = 0; i < all.length; i += per)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final c in all.skip(i).take(per)) swatch(c),
-                  for (var k = all.skip(i).take(per).length; k < per; k++)
-                    SizedBox(width: t.sizes.swatch, height: t.sizes.swatch),
-                ],
-              ),
-          ],
-        );
-      },
-    );
+    return PickerGrid(children: [for (final c in all) swatch(c)]);
   }
 }
 

@@ -1,3 +1,4 @@
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/parts.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -62,5 +63,27 @@ void main() {
       t.getTopLeft(find.byKey(const Key('b0'))).dy,
       t.getTopLeft(find.byKey(const Key('b2'))).dy,
     );
+  });
+
+  testWidgets('the title row sits the card top inset below the frame', (
+    t,
+  ) async {
+    await _open(t, 800, 1);
+    final sp = Tokens.light.space;
+    final pad = find.byWidgetPredicate(
+      (w) =>
+          w is Padding &&
+          w.padding ==
+              EdgeInsets.fromLTRB(sp.xxl, sp.cardInsetTop, sp.xxl, sp.xxl),
+    );
+    expect(pad, findsOneWidget);
+    // The frame's padding starts at the card top inset: the shared token.
+    final frame = t.getRect(pad);
+    final close = t.getRect(find.byKey(const Key('dialog-close')));
+    final inset = Tokens.light.space.cardInsetTop;
+    expect(close.top - frame.top, closeTo(inset, 2));
+    // The title is centred in the same row as the close button.
+    final title = t.getRect(find.text('Unsaved changes'));
+    expect(title.center.dy, closeTo(close.center.dy, 1));
   });
 }

@@ -527,8 +527,16 @@ Future<T?> showAppDialog<T>(
                 builder: (ctx, style) {
                   final t = tokensOf(ctx);
                   final narrow = narrowLayout(ctx);
+                  final edge = t.space.xxl;
                   return Padding(
-                    padding: EdgeInsets.all(t.space.xxl),
+                    // The title row starts the card's top inset below the edge
+                    // (the dashboard cards' [SpaceTokens.cardInsetTop]).
+                    padding: EdgeInsets.fromLTRB(
+                      edge,
+                      t.space.cardInsetTop,
+                      edge,
+                      edge,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,

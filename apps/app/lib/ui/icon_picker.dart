@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import 'entity_icons.dart';
+import 'picker_grid.dart';
 import 'theme.dart';
 
 /// The one icon picker: a grid of the shared icon set ([entityIcons]) with a
@@ -28,9 +29,7 @@ class IconPicker extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: t.sizes.pickerMaxHeight),
       child: SingleChildScrollView(
         key: const Key('icon-picker-scroll'),
-        child: Wrap(
-          spacing: t.space.inlineGap,
-          runSpacing: t.space.inlineGap,
+        child: PickerGrid(
           children: [
             for (final e in entityIcons.entries)
               FTappable(
@@ -41,8 +40,6 @@ class IconPicker extends StatelessWidget {
                 builder: (context, states, _) {
                   final on = selected == e.key;
                   return Container(
-                    width: t.sizes.pickerCell,
-                    height: t.sizes.pickerCell,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: on ? t.accentTint : t.field,

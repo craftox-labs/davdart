@@ -400,7 +400,6 @@ class SizeTokens {
     this.ring = 2,
     this.progressBar = 4,
     this.cardHeader = 32,
-    this.pickerCell = 32,
     this.swatch = 28,
     this.swatchColumns = 12,
     this.swatchGap = 8,
@@ -564,9 +563,9 @@ class SizeTokens {
   /// Least height of every card title row (large text may grow it).
   final double cardHeader;
 
-  /// Side of one cell of the icon picker, the side of a colour swatch, and
-  /// how many swatches sit in a row.
-  final double pickerCell, swatch;
+  /// The least side of a picker grid cell (icons and colours alike), and the
+  /// most cells in a row.
+  final double swatch;
   final int swatchColumns;
 
   /// Gap between swatches, and the tallest the icon grid grows before it
@@ -764,7 +763,7 @@ class PaletteColour {
   final Color solid, on;
 }
 
-/// The one palette of workspace and project colours: eight named colours with
+/// The one palette of workspace and project colours: 22 named colours (the first eight are the defaults) with
 /// a variant per brightness ([PaletteTokens.light], [PaletteTokens.dark]).
 /// An entity stores only the [PaletteColour.key]; one with no stored colour
 /// takes [defaultFor] its stable id, so every entity has a steady colour with
@@ -821,6 +820,12 @@ class PaletteTokens {
     PaletteColour('rose', Color(0xFFE11D48), Color(0xFFFFFFFF)),
     PaletteColour('brown', Color(0xFF92400E), Color(0xFFFFFFFF)),
     PaletteColour('slate', Color(0xFF475569), Color(0xFFFFFFFF)),
+    PaletteColour('cyan', Color(0xFF0E7490), Color(0xFFFFFFFF)),
+    PaletteColour('emerald', Color(0xFF047857), Color(0xFFFFFFFF)),
+    PaletteColour('fuchsia', Color(0xFFA21CAF), Color(0xFFFFFFFF)),
+    PaletteColour('navy', Color(0xFF1E3A8A), Color(0xFFFFFFFF)),
+    PaletteColour('gold', Color(0xFF8A6A00), Color(0xFFFFFFFF)),
+    PaletteColour('maroon', Color(0xFF7F1D1D), Color(0xFFFFFFFF)),
   ]);
 
   static const dark = PaletteTokens([
@@ -840,6 +845,12 @@ class PaletteTokens {
     PaletteColour('rose', Color(0xFFFB7185), Color(0xFF111111)),
     PaletteColour('brown', Color(0xFFD6A77A), Color(0xFF111111)),
     PaletteColour('slate', Color(0xFF94A3B8), Color(0xFF111111)),
+    PaletteColour('cyan', Color(0xFF22D3EE), Color(0xFF111111)),
+    PaletteColour('emerald', Color(0xFF34D399), Color(0xFF111111)),
+    PaletteColour('fuchsia', Color(0xFFE879F9), Color(0xFF111111)),
+    PaletteColour('navy', Color(0xFF7C9CF0), Color(0xFF111111)),
+    PaletteColour('gold', Color(0xFFFACC15), Color(0xFF111111)),
+    PaletteColour('maroon', Color(0xFFF28B8B), Color(0xFF111111)),
   ]);
 }
 

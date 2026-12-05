@@ -114,7 +114,7 @@ List<String> _lines(Note n) => [
 
 void main() {
   group('palette', () {
-    test('sixteen named colours with a light and a dark variant', () {
+    test('22 named colours with a light and a dark variant', () {
       expect(
         [for (final c in PaletteTokens.light.colours) c.key],
         [
@@ -130,6 +130,7 @@ void main() {
             'brown',
             'slate',
           ],
+          ...['cyan', 'emerald', 'fuchsia', 'navy', 'gold', 'maroon'],
         ],
       );
       for (final p in [PaletteTokens.light, PaletteTokens.dark]) {
@@ -695,7 +696,10 @@ void main() {
         grid.height,
         lessThanOrEqualTo(Tokens.light.sizes.pickerMaxHeight),
       );
-      expect(t.getSize(_k('colour-pick-red')).width, Tokens.light.sizes.swatch);
+      expect(
+        t.getSize(_k('colour-pick-red')).width,
+        greaterThanOrEqualTo(Tokens.light.sizes.swatch),
+      );
       await t.pump(const Duration(seconds: 1));
     });
 
