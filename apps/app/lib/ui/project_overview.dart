@@ -2,29 +2,28 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import 'about_card.dart';
 import 'activity_section.dart';
+import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/project_status.dart';
 import '../state/task_rules.dart';
-import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'events_panel.dart';
 import 'grid.dart';
 import 'home_board.dart';
 import 'inbox_panel.dart';
-import 'markdown_lite.dart';
 import 'placeholder_card.dart';
 import 'sections.dart' show NotesSection;
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
-import 'note_inline.dart';
+import 'note_inline.dart' show noteInlineValue;
+import 'workspace_avatar.dart' show AvatarTitle;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
-import 'property/property_row.dart';
 import 'section_card.dart';
-import 'section_label.dart';
 import 'status_bar.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
@@ -211,7 +210,27 @@ class _OverviewTab extends StatelessWidget {
     final notes = state.notesInScope;
     final allTasks = state.scopedTasks;
     final events = state.scopedEvents;
-    final about = _About(state: state, uid: state.scopeUid);
+    final uid = state.scopeUid;
+    final about = uid == null
+        ? const SizedBox.shrink()
+        : AboutCard(
+            keyPrefix: 'project-about',
+            lead: AvatarTitle(
+              _projectName(state, uid),
+              look: state.projectLookOf(uid),
+              text: _projectName(state, uid),
+              style: tokensOf(context).type.titleStyle,
+              avatarKey: const Key('project-about-avatar'),
+            ),
+            text: noteInlineValue(state, uid),
+            editable: state.editable,
+            placeholder: 'Describe the project…',
+            onSave: (text) async {
+              if (!await state.setNoteText(uid, text)) {
+                state.reportNotSaved(state.error ?? 'could not save');
+              }
+            },
+          );
     final inboxItems = state.scopeUid == null
         ? const <InboxItem>[]
         : state.inboxOfProject(
@@ -234,15 +253,36 @@ class _OverviewTab extends StatelessWidget {
             ],
           );
     final progress = _Progress(counts: counts);
-    final comingUp = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.cardGap,
-      children: [
-        _Tasks(state: state, tasks: open, now: clock),
-        _Upcoming(state: state, tasks: open, events: events, now: clock),
+    final tasks = _Tasks(state: state, tasks: open, now: clock);
+    final upcoming = _Upcoming(
+      state: state,
+      tasks: open,
+      events: events,
+      now: clock,
+    );
+    final details = DetailsCard(
+      state: state,
+      uid: uid,
+      keyPrefix: 'proj-detail',
+      now: clock,
+      rows: [
+        DetailSpec.derived(
+          'status',
+          'Status',
+          Props.status.icon,
+          ProjectStatus.of(
+            total: counts?.total ?? 0,
+            finished: counts?.done ?? 0,
+          ).label,
+          textKey: const Key('proj-detail-status'),
+        ),
+        DetailSpec.text('lead', 'Lead', FLucideIcons.circleUser, 'lead'),
+        DetailSpec.text('team', 'Team', FLucideIcons.command, 'team'),
+        DetailSpec.date('start', 'Start', Props.start.icon, 'start'),
+        DetailSpec.date('due', 'Due', Props.due.icon, 'due'),
+        DetailSpec.text('members', 'Members', FLucideIcons.fileText, 'members'),
       ],
     );
-    final details = _Details(state: state, uid: state.scopeUid, counts: counts);
     const milestones = PlaceholderCard(
       name: 'project-milestones',
       title: 'Milestones',
@@ -255,54 +295,42 @@ class _OverviewTab extends StatelessWidget {
       events: events,
       now: clock,
     );
+    // The workspace Overview's grid: 7 columns beside 5, stacked below the
+    // grid breakpoint, one card gap everywhere.
     return PageScroll(
       key: const Key('overview-page'),
       fab: true,
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final twoUp = c.maxWidth >= Tokens.stackBreakpoint;
-          final summary = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.cardGap,
-            children: [about, progress, comingUp, ?inbox],
-          );
-          final right = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.cardGap,
-            children: [details, milestones, recent],
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.cardGap,
-            children: [
-              if (twoUp)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: t.space.cardGap,
-                  children: [
-                    Expanded(child: summary),
-                    Expanded(child: right),
-                  ],
-                )
-              else ...[
-                about,
-                progress,
-                details,
-                milestones,
-                comingUp,
-                ?inbox,
-                recent,
-              ],
-              if (state.scopeUid case final id?)
-                CommentsSection(state: state, uid: id),
-              if (state.scopeUid case final id?)
-                ActivitySection(state: state, uid: id, project: true),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: t.space.cardGap,
+        children: [
+          Grid12(
+            cells: [
+              GridCell(
+                span: 7,
+                child: CardStack(
+                  children: [about, progress, tasks, upcoming, ?inbox],
+                ),
+              ),
+              GridCell(
+                span: 5,
+                minWidth: t.sizes.sideColumnMin,
+                child: CardStack(children: [details, milestones, recent]),
+              ),
             ],
-          );
-        },
+          ),
+          if (uid != null) CommentsSection(state: state, uid: uid),
+          if (uid != null)
+            ActivitySection(state: state, uid: uid, project: true),
+        ],
       ),
     );
   }
+}
+
+String _projectName(AppState state, String uid) {
+  final n = state.tree.find(uid)?.note;
+  return n == null || n.summary.isEmpty ? 'Untitled' : n.summary;
 }
 
 /// Progress is real and derived: percent, done over total tasks, overdue, and
@@ -385,129 +413,6 @@ class _Progress extends StatelessWidget {
           'Days until due needs a project due date.',
           key: const Key('proj-placeholder-due'),
           style: muted,
-        ),
-      ],
-    );
-  }
-}
-
-/// The project's About: the note's own text, edited in place.
-class _About extends StatelessWidget {
-  const _About({required this.state, required this.uid});
-  final AppState state;
-  final String? uid;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final id = uid;
-    if (id == null) return const SizedBox.shrink();
-    return Column(
-      key: const Key('project-about'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.rowGap,
-      children: [
-        SectionLabel('About'),
-        if (!state.editable)
-          Text(
-            noteInlineValue(state, id),
-            key: const Key('project-about-text'),
-            style: t.type.bodyStyle,
-          )
-        else
-          NoteInlineText(
-            key: const Key('edit-project-about'),
-            state: state,
-            uid: id,
-            multiline: true,
-            placeholder: 'Describe the project…',
-            textKey: const Key('project-about-text'),
-            preview: MarkdownLite.new,
-          ),
-      ],
-    );
-  }
-}
-
-/// The project's details: Status is derived from its tasks, and the rest are
-/// header fields of the project note, edited in place.
-class _Details extends StatelessWidget {
-  const _Details({
-    required this.state,
-    required this.uid,
-    required this.counts,
-  });
-  final AppState state;
-  final String? uid;
-  final ({
-    int total,
-    int done,
-    int open,
-    int overdue,
-    Map<String, int> byStatus,
-  })?
-  counts;
-
-  /// The note fields the rows edit, in row order.
-  static const fields = ['lead', 'team', 'start', 'due', 'members'];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final total = counts?.total ?? 0;
-    final done = counts?.done ?? 0;
-    final status = ProjectStatus.of(total: total, finished: done).label;
-    final id = uid;
-    Widget row(String key, String label, Widget value) => PropertyRow(
-      key: Key('proj-detail-row-$key'),
-      icon: switch (key) {
-        'status' => Props.status.icon,
-        'lead' => FLucideIcons.circleUser,
-        'team' => FLucideIcons.command,
-        'start' => Props.start.icon,
-        'due' => Props.due.icon,
-        _ => FLucideIcons.fileText,
-      },
-      label: label,
-      value: value,
-    );
-    return Column(
-      key: const Key('proj-details'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.rowGap,
-      children: [
-        const SectionLabel('Details'),
-        PropertySection(
-          rows: [
-            row(
-              'status',
-              'Status',
-              Text(
-                status,
-                key: const Key('proj-detail-status'),
-                style: t.type.bodyStyle,
-              ),
-            ),
-            for (final f in fields)
-              row(
-                f,
-                '${f[0].toUpperCase()}${f.substring(1)}',
-                id == null || !state.editable
-                    ? Text(
-                        noteInlineValue(state, id ?? '', field: f),
-                        key: Key('proj-detail-$f'),
-                        style: t.type.bodyStyle,
-                      )
-                    : NoteInlineText(
-                        key: Key('edit-proj-detail-$f'),
-                        state: state,
-                        uid: id,
-                        field: f,
-                        placeholder: '—',
-                        textKey: Key('proj-detail-$f'),
-                      ),
-              ),
-          ],
         ),
       ],
     );
@@ -722,7 +627,7 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// One block: a small capitalised heading, then a body (or its empty state).
+/// One card: a title, then a body (or its empty state).
 class _Block extends StatelessWidget {
   const _Block({
     required this.id,
@@ -739,20 +644,16 @@ class _Block extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return Column(
-      key: Key('overview-$id'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionLabel(title, padding: EdgeInsets.only(bottom: t.space.rowGap)),
-        if (children.isEmpty)
-          EmptyState(empty, key: emptyKey == null ? null : Key(emptyKey!))
-        else
-          ...children,
-      ],
-    );
-  }
+  Widget build(BuildContext context) => SectionCard(
+    key: Key('overview-$id'),
+    title: title,
+    children: [
+      if (children.isEmpty)
+        EmptyState(empty, key: emptyKey == null ? null : Key(emptyKey!))
+      else
+        ...children,
+    ],
+  );
 }
 
 /// The project's open tasks, soonest due first (the order [AppState.openTasks]

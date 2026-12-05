@@ -20,6 +20,7 @@ class AboutCard extends StatefulWidget {
     this.editable = true,
     this.keyPrefix = 'about',
     this.editHint = 'Markdown is supported',
+    this.lead,
   });
 
   final String text;
@@ -27,6 +28,9 @@ class AboutCard extends StatefulWidget {
   final String title;
   final String placeholder;
   final bool editable;
+
+  /// A line above the text (a project's avatar and name).
+  final Widget? lead;
 
   /// Shown in the edit field under the placeholder's words.
   final String editHint;
@@ -82,6 +86,7 @@ class _AboutCardState extends State<AboutCard> {
           ? EditAction(key: Key('$p-edit'), onPress: _start)
           : null,
       children: [
+        ?widget.lead,
         if (_editing) ...[
           field(
             key: Key('$p-field'),
