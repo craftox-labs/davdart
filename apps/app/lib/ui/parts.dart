@@ -126,28 +126,34 @@ class ItemRow extends StatelessWidget {
           horizontal: t.space.inlineGapTight,
           vertical: t.space.rowGap,
         ),
-        child: Row(
-          children: [
-            Icon(icon, size: t.icons.md, color: t.muted),
-            SizedBox(width: t.space.inlineGap),
-            Expanded(
-              child: OverflowTip(
-                title.isEmpty ? 'Untitled' : title,
-                style: t.type.bodyStyle,
-              ),
-            ),
-            if (note.isNotEmpty) ...[
+        // The note keeps its own width (capped at half the row, then cut);
+        // the title takes everything else, so the note ends at the row's
+        // right edge and the title grows with the card.
+        child: LayoutBuilder(
+          builder: (context, c) => Row(
+            children: [
+              Icon(icon, size: t.icons.md, color: t.muted),
               SizedBox(width: t.space.inlineGap),
-              Flexible(
-                child: Text(
-                  note,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.captionStyle.copyWith(color: t.muted),
+              Expanded(
+                child: OverflowTip(
+                  title.isEmpty ? 'Untitled' : title,
+                  style: t.type.bodyStyle,
                 ),
               ),
+              if (note.isNotEmpty) ...[
+                SizedBox(width: t.space.inlineGap),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth / 2),
+                  child: Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.type.captionStyle.copyWith(color: t.muted),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
