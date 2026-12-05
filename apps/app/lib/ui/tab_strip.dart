@@ -9,7 +9,6 @@ import '../state/app_state.dart';
 import '../state/note_drag.dart';
 import '../state/tab_state.dart';
 import 'event_menu.dart';
-import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'save_view_dialog.dart';
 import 'section_registry.dart' show workspaceOverviewIcon;
@@ -38,8 +37,7 @@ IconData homeTabIconOf(AppState state) =>
 
 /// The document tab strip across the top of the content area: the pinned home
 /// tab (the Board or List), one closable tab per open note or applied saved
-/// view, and a "+" that adds a note. It lives in the shell's header row, on
-/// the frame tone. The active tab is a [JoinedTab]: panel-coloured and flush
+/// view. It lives in the shell's header row, on the frame tone. The active tab is a [JoinedTab]: panel-coloured and flush
 /// on the panel's top edge; the others are unframed. Tabs shrink to a least
 /// width, then the strip scrolls. [startPad] and [endPad] keep the active
 /// tab's concave corners clear of whatever borders the strip. All look values
@@ -73,7 +71,6 @@ class TabStrip extends StatelessWidget {
       builder: (context, _) {
         final tabs = state.tabs;
         final active = state.activeTab;
-        final plus = t.sizes.tabStrip; // square "+" box
         final flare = t.radii.tab; // concave corner reach beside a tab
         return SizedBox(
           key: const Key('tab-strip'),
@@ -105,11 +102,11 @@ class TabStrip extends StatelessWidget {
                   t.sizes.tabMax,
                 );
                 final n = math.max(tabs.length, 1);
-                final per = (((c.maxWidth - plus - homeW - 2 * flare) / n))
+                final per = (((c.maxWidth - homeW - 2 * flare) / n))
                     .clamp(t.sizes.tabMin, t.sizes.tabMax);
                 return Row(
-                  // Top-aligned, so the "+" shares the centreline of every
-                  // other header control (tabStrip / 2 below the top).
+                  // Top-aligned, so tabs share the centreline of every other
+                  // header control (tabStrip / 2 below the top).
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ActionContextMenu(
@@ -176,36 +173,6 @@ class TabStrip extends StatelessWidget {
                             // moves the tab to the end.
                             Expanded(child: _EndDropZone(state: state)),
                           ],
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: plus,
-                      height: t.sizes.tabStrip,
-                      child: Center(
-                        child: FTooltip(
-                          tipBuilder: (_, _) => const Text('New note'),
-                          child: FTappable(
-                            key: const Key('tab-new'),
-                            semanticsLabel: 'New note',
-                            onPress: () => showNewNoteDialog(
-                              context,
-                              state,
-                              inTab: true,
-                              personal: createsPersonal(state),
-                            ),
-                            builder: (context, states, _) => _Box(
-                              size: t.sizes.tabCloseHit,
-                              hovered: states.contains(
-                                FTappableVariant.hovered,
-                              ),
-                              child: Icon(
-                                FLucideIcons.plus,
-                                size: t.icons.md,
-                                color: t.muted,
-                              ),
-                            ),
-                          ),
                         ),
                       ),
                     ),

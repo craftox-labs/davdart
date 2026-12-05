@@ -89,9 +89,8 @@ void main() {
     final s = await _pump(t, 1280, LayoutSide.start);
     s.select('a');
     await t.pumpAndSettle();
-    final plus = _k('tab-new');
-    final line = t.getRect(plus).center.dy;
-    for (final k in ['peek-collapse', 'detail-tab', 'tab-home', 'logo-slot']) {
+    final line = t.getRect(_k('tab-home')).center.dy;
+    for (final k in ['peek-collapse', 'detail-tab', 'logo-slot']) {
       expect(
         (t.getRect(_k(k)).center.dy - line).abs(),
         lessThanOrEqualTo(1),

@@ -194,19 +194,6 @@ void main() {
       expect(s.activeTab, isNull);
     });
 
-    testWidgets('+ opens a new note in a tab', (t) async {
-      final s = await _pump(t);
-      await t.tap(_k('tab-new'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('new-note-title'), 'Fresh');
-      await t.tap(_k('new-note-add'));
-      await t.pumpAndSettle();
-      expect(s.tabs, hasLength(1));
-      final tab = s.activeTab!;
-      expect(s.tabTitle(tab), 'Fresh');
-      expect(s.mainNoteUid, tab.id);
-    });
-
     testWidgets('applying a saved view opens and focuses a view tab', (
       t,
     ) async {
