@@ -2,6 +2,11 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/event_rules.dart' show dayLabel;
+import 'package:davdart_app/theme/tokens.dart';
+import 'package:davdart_app/ui/details_card.dart';
+import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
+import 'package:forui/forui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -99,8 +104,9 @@ void main() {
 
     testWidgets('the page carries real details and one placeholder', (t) async {
       await _app(t);
-      // The header row names the project; the old chips are gone.
-      expect(_text(t, 'page-title'), 'Alpha');
+      // The tab names the project, so the header row carries no title; the
+      // old chips are gone.
+      expect(_k('page-title'), findsNothing);
       for (final chip in [
         'proj-chip-star',
         'proj-chip-status',
@@ -113,7 +119,9 @@ void main() {
       // About is a real field now; milestones is still marked.
       expect(_k('placeholder-project-about'), findsNothing);
       expect(_k('project-about'), findsOneWidget);
-      expect(_k('edit-project-about'), findsOneWidget);
+      expect(_k('project-about-edit'), findsOneWidget);
+      expect(_k('project-about-avatar'), findsOneWidget);
+      expect(find.text('Alpha'), findsWidgets);
       expect(_k('placeholder-project-milestones'), findsOneWidget);
       expect(_k('proj-placeholder-due'), findsOneWidget);
       // Status is derived; the other details are empty note fields.
@@ -123,20 +131,23 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill sits in the page header, right of the title', (
-      t,
-    ) async {
+    testWidgets('the tab pill leads the page header; no title', (t) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));
-      final title = t.getRect(_k('page-title'));
-      // Same row as the title, inside it, to the right of the title.
+      expect(_k('page-title'), findsNothing);
+      // The switcher is the first thing in the row, inside it, on the page's
+      // own left inset.
       expect(pill.top, greaterThanOrEqualTo(header.top));
       expect(pill.bottom, lessThanOrEqualTo(header.bottom));
-      expect(pill.left, greaterThan(title.right));
-      // And right-aligned: nothing of the page's own below the header.
-      expect(pill.right, lessThanOrEqualTo(header.right));
-      // No separate switcher row under the header any more.
+      expect(
+        pill.left,
+        closeTo(header.left + Tokens.light.space.pagePaddingH, 1),
+      );
+      // The actions stay on the right.
+      final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
+      expect(sync.left, greaterThan(pill.right));
+      // No separate switcher row under the header.
       expect(
         find.descendant(of: _k('proj-page'), matching: _k('proj-tabs')),
         findsNothing,
@@ -147,12 +158,12 @@ void main() {
     testWidgets('About and the details save as the project note', (t) async {
       final s = await _app(t);
       // About is the note's own text, edited in place.
-      await t.ensureVisible(_k('edit-project-about'));
+      await t.ensureVisible(_k('project-about-edit'));
       await t.pumpAndSettle();
-      await t.tap(_k('edit-project-about'));
+      await t.tap(_k('project-about-edit'));
       await t.pumpAndSettle();
-      await t.enterText(_k('edit-project-about'), 'A short project.');
-      await t.pump(const Duration(milliseconds: 900));
+      await t.enterText(_k('project-about-field'), 'A short project.');
+      await t.tap(_k('project-about-save'));
       await t.pumpAndSettle();
       final uid = s.scopeUid!;
       expect(
@@ -182,6 +193,44 @@ void main() {
       await t.pump(const Duration(milliseconds: 900));
       await t.pumpAndSettle();
       expect(PlanItem.fromNote(s.tree.find(uid)!.note).fields['lead'], isNull);
+      await _end(t);
+    });
+
+    testWidgets('Start and Due are date rows: set, clear, old text kept', (
+      t,
+    ) async {
+      final s = await _app(t);
+      final uid = s.scopeUid!;
+      String? field(String f) =>
+          PlanItem.fromNote(s.tree.find(uid)!.note).fields[f];
+      final today = formatFieldDay(dayFromToday(0, DateTime.now()));
+      await t.ensureVisible(_k('property-proj-detail-start'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-proj-detail-start'));
+      await t.pumpAndSettle();
+      t.takeException(); // the test font overflows the calendar header
+      await t.tap(_k('property-date-proj-detail-start-today'));
+      await t.pumpAndSettle();
+      expect(field('start'), today);
+      expect(
+        _text(t, 'proj-detail-start'),
+        dayLabel(dayFromToday(0, DateTime.now())),
+      );
+      // Clear removes the field.
+      await t.tap(_k('property-proj-detail-start'));
+      await t.pumpAndSettle();
+      t.takeException();
+      await t.ensureVisible(_k('property-date-proj-detail-start-clear'));
+      await t.pumpAndSettle();
+      await t.tap(_k('property-date-proj-detail-start-clear'));
+      await t.pumpAndSettle();
+      expect(field('start'), isNull);
+      // A free-text value of an older note shows as written.
+      await s.setNoteField(uid, 'due', 'next spring');
+      await t.pumpAndSettle();
+      expect(_text(t, 'proj-detail-due'), 'next spring');
+      expect(fieldDay('next spring'), isNull);
+      expect(fieldDay('2026-12-05'), DateTime.utc(2026, 12, 5));
       await _end(t);
     });
 

@@ -7,18 +7,25 @@ import 'theme.dart';
 /// left, then the page's own [switcher] pill right-aligned beside the page's
 /// actions, so every page gives the pill the same place and the content below
 /// starts straight away. The title gives up width first when the row is
-/// tight (it truncates; the pill and the actions do not shrink).
+/// tight (it truncates; the pill and the actions do not shrink). With
+/// [switcherFirst] the pill leads the row (project and Home views), followed
+/// by the [title] when there is one.
 class PageHeaderRow extends StatelessWidget {
   const PageHeaderRow({
     super.key,
-    required this.title,
+    this.title,
     this.textKey,
     this.switcher,
     this.actions = const [],
     this.alignToPage = false,
+    this.switcherFirst = false,
   });
 
-  final String title;
+  /// The page's title; none when the page's tab already names it.
+  final String? title;
+
+  /// The switcher at the start of the row, before the title.
+  final bool switcherFirst;
 
   /// Key for the title text (tests).
   final Key? textKey;
@@ -60,20 +67,29 @@ class PageHeaderRow extends StatelessWidget {
           final compact = c.maxWidth < t.sizes.headerPill;
           final showSwitcher =
               switcher != null && c.maxWidth >= t.sizes.headerPillMin;
+          final gap = SizedBox(width: t.space.md);
+          final label = Expanded(
+            child: title == null
+                ? const SizedBox.shrink()
+                : OverflowTip(
+                    title!,
+                    textKey: textKey,
+                    style: t.type.titleStyle.copyWith(color: t.paneTitleColor),
+                  ),
+          );
+          if (switcherFirst) {
+            return Row(
+              children: [
+                if (showSwitcher) ...[switcher!(compact), gap],
+                label,
+                ...actions,
+              ],
+            );
+          }
           return Row(
             children: [
-              Expanded(
-                child: OverflowTip(
-                  title,
-                  textKey: textKey,
-                  style: t.type.titleStyle.copyWith(color: t.paneTitleColor),
-                ),
-              ),
-              if (showSwitcher) ...[
-                SizedBox(width: t.space.md),
-                switcher!(compact),
-                SizedBox(width: t.space.md),
-              ],
+              label,
+              if (showSwitcher) ...[gap, switcher!(compact), gap],
               ...actions,
             ],
           );

@@ -100,7 +100,10 @@ void main() {
       expect(t.widget<Text>(_k('page-title')).style?.color, Tokens.light.fg);
       expect(title.width, greaterThan(0));
       expect(row.height, _z.paneHeader);
-      expect(title.centerLeft.dx, closeTo(row.left + Tokens.light.space.md, 1));
+      // The view switcher leads the row, the title follows it.
+      final pill = t.getRect(_k('home-tabs'));
+      expect(pill.left, closeTo(row.left + Tokens.light.space.md, 1));
+      expect(title.left, greaterThan(pill.right));
       expect(title.center.dy, closeTo(row.center.dy, 1));
       expect(sync.right, lessThan(row.right));
       expect(sync.left, greaterThan(row.right - _z.touchTarget));

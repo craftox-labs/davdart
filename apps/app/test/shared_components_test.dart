@@ -225,11 +225,13 @@ void main() {
       final s = await pumpHomeApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      expect(
-        t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
-        s.mainPageTitle,
-      );
-      expect(_k('page-title'), findsOneWidget);
+      // The project's tab names it, so the header row has no title and the
+      // switcher leads.
+      final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
+      expect(row.title, isNull);
+      expect(row.switcherFirst, isTrue);
+      expect(s.mainPageTitle, isNotEmpty);
+      expect(_k('page-title'), findsNothing);
     });
 
     testWidgets('desktop header carries the page switcher and its actions', (
