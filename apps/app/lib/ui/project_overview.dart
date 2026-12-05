@@ -484,7 +484,15 @@ class StatTiles extends StatelessWidget {
           spacing: t.space.cardGap,
           children: [
             for (final s in pair)
-              Expanded(child: _Tile(keyPrefix, s, fill: true, large: spread)),
+              Expanded(
+                child: _Tile(
+                  keyPrefix,
+                  s,
+                  fill: true,
+                  large: spread,
+                  expand: true,
+                ),
+              ),
             for (var i = pair.length; i < perRow && stats.length > perRow; i++)
               const Expanded(child: SizedBox.shrink()),
           ],
@@ -537,6 +545,7 @@ class _Tile extends StatelessWidget {
     this.stat, {
     this.fill = false,
     this.large = false,
+    this.expand = false,
   });
   final String keyPrefix;
   final StatTileData stat;
@@ -546,6 +555,9 @@ class _Tile extends StatelessWidget {
 
   /// Fills the width it is given (the phone's single row).
   final bool fill;
+
+  /// Also fills the height it is given (needs a bounded height).
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -588,8 +600,10 @@ class _Tile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       semanticsLabel: stat.label,
       onPress: go,
-      // Filling: the card takes the row's height (content stays at the top).
-      child: fill ? SizedBox.expand(child: card) : card,
+      // Expanding: the card takes the row's height (content stays at the
+      // top). Only where the height is bounded (the phone's equal-height
+      // row), not in a Grid12 cell, which measures without a height.
+      child: expand ? SizedBox.expand(child: card) : card,
     );
   }
 }
