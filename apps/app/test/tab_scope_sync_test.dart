@@ -35,7 +35,9 @@ Future<void> _settle(WidgetTester t) async {
   await t.pump(_slow);
 }
 
-String _title(WidgetTester t) => t.widget<Text>(_k('page-title')).data ?? '';
+// A project's header row has no title (its tab names it): the title is the
+// state's, and the row carries none.
+String _title(AppState s) => s.mainPageTitle;
 
 void main() {
   group('a tab tap syncs scope, page and title', () {
@@ -47,20 +49,20 @@ void main() {
       s.openProjectTab('q');
       await _settle(t);
       expect(s.scopeUid, 'q');
-      expect(_title(t), 'Beta');
+      expect(_title(s), 'Beta');
 
       await t.tap(_k('tab-p:p'));
       await _settle(t);
       expect(s.activeTab, const DocTab.project('p'));
       expect(s.scopeUid, 'p');
       expect(s.mainProjectUid, 'p');
-      expect(_title(t), 'Alpha');
+      expect(_title(s), 'Alpha');
       expect(_k('overview-page'), findsOneWidget);
 
       await t.tap(_k('tab-p:q'));
       await _settle(t);
       expect(s.scopeUid, 'q');
-      expect(_title(t), 'Beta');
+      expect(_title(s), 'Beta');
     });
 
     testWidgets('tapping Home clears the scope and shows the Home page', (
@@ -141,7 +143,7 @@ void main() {
       expect(s.section, Section.tasks);
       expect(s.activeTab, const DocTab.project('p'));
       expect(s.scopeUid, 'p');
-      expect(_title(t), 'Alpha');
+      expect(_title(s), 'Alpha');
     });
 
     testWidgets('saved Events section on Home comes back, no scope', (t) async {
