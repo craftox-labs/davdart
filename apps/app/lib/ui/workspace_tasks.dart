@@ -137,7 +137,6 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                   context,
                   FButton(
                     key: const Key('ws-new-task'),
-                    size: FButtonSizeVariant.xs,
                     mainAxisSize: MainAxisSize.min,
                     prefix: const Icon(FLucideIcons.plus),
                     onPress: () => showNewTaskDialog(context, state),
@@ -215,6 +214,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
         : IconAction(
             key: const Key('wt-fold-all'),
             compact: true,
+            iconSize: t.icons.lg,
             tooltip: anyOpen ? 'Collapse all' : 'Expand all',
             icon: anyOpen
                 ? FLucideIcons.chevronsDownUp
@@ -240,7 +240,17 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 TableHeadCell(
                   'Task',
                   inset: t.sizes.listLead,
-                  leading: foldAll,
+                  // Centred in the glyph column (the button is wider than
+                  // it), over the group chevrons and the kind icons.
+                  leading: foldAll == null
+                      ? null
+                      : SizedBox(
+                          width: t.sizes.listGlyph,
+                          child: OverflowBox(
+                            maxWidth: double.infinity,
+                            child: foldAll,
+                          ),
+                        ),
                 ),
                 TableHeadCell('Status', width: t.sizes.tableColStatus),
                 TableHeadCell('Priority', width: t.sizes.listColPriority),
@@ -264,6 +274,9 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               title: g.label,
               upper: false,
               count: g.entries.length,
+              headerPadding: EdgeInsets.symmetric(
+                horizontal: t.space.inlineGapTight,
+              ),
               leading: leading(g),
               collapsed: _isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _setCollapsed(_groupKey(g), c)),

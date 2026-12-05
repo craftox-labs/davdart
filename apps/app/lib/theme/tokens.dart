@@ -415,6 +415,7 @@ class SizeTokens {
     this.listRow = 44,
     this.listCheckSlot = 20,
     this.listLead = 56,
+    this.listGlyph = 18,
     this.listColMore = 32,
     this.listColPriority = 88,
     this.listColDue = 104,
@@ -593,12 +594,17 @@ class SizeTokens {
       tableColProgress,
       tablePercent;
 
+  /// [listGlyph] is the width of the list's first column: the fold-all button,
+  /// the group chevron and a row's kind icon are centred in it (all drawn at
+  /// [IconTokens.lg]), so they share one centreline.
+  ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
   /// column is [tableColStatus]).
   final double listRow,
       listCheckSlot,
       listLead,
+      listGlyph,
       listColMore,
       listColPriority,
       listColDue,

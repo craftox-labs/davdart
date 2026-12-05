@@ -90,7 +90,6 @@ class ToolbarMenuButton extends StatelessWidget {
         FButton(
           key: Key(keyName),
           variant: FButtonVariant.outline,
-          size: FButtonSizeVariant.xs,
           mainAxisSize: MainAxisSize.min,
           prefix: Icon(icon),
           onPress: controller.toggle,

@@ -73,11 +73,14 @@ class WorkItemRow extends StatelessWidget {
         width: t.sizes.listLead,
         child: Row(
           children: [
-            Icon(
-              kindIcon(entry.isTask),
-              key: Key('wt-kind-$uid'),
-              size: t.icons.md,
-              color: t.muted,
+            SizedBox(
+              width: t.sizes.listGlyph,
+              child: Icon(
+                kindIcon(entry.isTask),
+                key: Key('wt-kind-$uid'),
+                size: t.icons.lg,
+                color: t.muted,
+              ),
             ),
             SizedBox(width: t.space.inlineGap),
             SizedBox(

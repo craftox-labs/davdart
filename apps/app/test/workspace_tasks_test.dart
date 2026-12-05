@@ -296,6 +296,40 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('fold-all, group chevron and kind icon share one centreline', (
+    t,
+  ) async {
+    await _app(t);
+    double cx(Finder f) => t.getCenter(f).dx;
+    final fold = cx(_k('wt-fold-all'));
+    final chevron = cx(
+      find.descendant(
+        of: _k('wt-group-status-todo'),
+        matching: find.byIcon(FLucideIcons.chevronDown),
+      ),
+    );
+    final kind = cx(_k('wt-kind-a1'));
+    final kindNote = cx(_k('wt-kind-n1'));
+    expect(chevron, closeTo(fold, 0.5));
+    expect(kind, closeTo(fold, 0.5));
+    expect(kindNote, closeTo(fold, 0.5));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('search, Filter, Group and New task share one control height', (
+    t,
+  ) async {
+    await _app(t);
+    final h = t.getSize(_k('wt-search')).height;
+    expect(t.getSize(_k('wt-filter')).height, h);
+    expect(t.getSize(_k('wt-group')).height, h);
+    expect(t.getSize(_k('ws-new-task')).height, h);
+    final c = t.getCenter(_k('wt-search')).dy;
+    expect(t.getCenter(_k('wt-filter')).dy, closeTo(c, 0.5));
+    expect(t.getCenter(_k('wt-group')).dy, closeTo(c, 0.5));
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('menus are the shared toolbar button', (t) async {
     await _app(t);
     expect(find.byType(ToolbarMenuButton), findsNWidgets(2));
