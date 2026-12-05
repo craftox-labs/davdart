@@ -1559,9 +1559,14 @@ void main() {
       },
     );
 
-    test('a saved picker selection falls back to a list', () {
-      // Spaces and Projects lead the rail but are not landing pages.
-      for (final saved in ['spaces', 'projects']) {
+    test('a saved Projects panel restores; retired sections fall back', () {
+      final p = MemoryStorage()..write('davdart.section.v1', 'projects');
+      expect(
+        AppState(FakeSource(sample), prefs: p).section,
+        Section.projects,
+      );
+      // Spaces and the old Overview are not landing pages.
+      for (final saved in ['spaces', 'overview']) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(

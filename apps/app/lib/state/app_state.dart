@@ -684,11 +684,11 @@ class AppState extends ChangeNotifier {
     return ix.projects().isNotEmpty || ix.containers().isNotEmpty;
   }
 
-  /// The section to open on: the rail's pickers (Projects) lead the rail but
-  /// are not landing pages, so a saved one falls back to a list.
-  Section _landing(Section s) => s == Section.projects || s == Section.overview
-      ? _supportedSection(Section.notes)
-      : s;
+  /// The section to open on: the saved one. Projects is the workspace panel
+  /// and restores as itself; the retired Overview section falls back to a
+  /// list, and one the Space cannot hold is resolved once it loads.
+  Section _landing(Section s) =>
+      s == Section.overview ? _supportedSection(Section.notes) : s;
 
   /// [s], or the first list section the Space supports (Notes when none).
   Section _supportedSection(Section s) {
