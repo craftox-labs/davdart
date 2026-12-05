@@ -734,11 +734,17 @@ class AppState extends ChangeNotifier {
   /// the Home tab brings it back after any tab.
   WorkspacePage? get workspacePage {
     if (activeTab != null) return null;
-    final c = catalog;
     // A workspace other than the user's own: its Home tab shows the page its
     // session last had, the workspace Overview until one is chosen.
-    final shared = c != null && c.userSpaceId != null && !isUserSpaceMounted;
-    return session.workspacePage ?? (shared ? WorkspacePage.overview : null);
+    return session.workspacePage ??
+        (inWorkspace ? WorkspacePage.overview : null);
+  }
+
+  /// True when the open workspace is not the user's own (its first tab and
+  /// Home place show the workspace Overview, not personal Home).
+  bool get inWorkspace {
+    final c = catalog;
+    return c != null && c.userSpaceId != null && !isUserSpaceMounted;
   }
 
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's

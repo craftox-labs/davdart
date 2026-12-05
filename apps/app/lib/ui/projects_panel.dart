@@ -17,6 +17,7 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
+import 'section_registry.dart' show workspaceOverviewIcon;
 import 'section_label.dart';
 import 'parts.dart';
 import 'side_panel.dart';
@@ -70,7 +71,7 @@ const _pageEntries = [
   (
     page: WorkspacePage.overview,
     label: projectsOverviewLabel,
-    icon: FLucideIcons.layoutDashboard,
+    icon: workspaceOverviewIcon,
   ),
   (page: WorkspacePage.tasks, label: 'Tasks', icon: FLucideIcons.listChecks),
   (

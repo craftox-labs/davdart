@@ -978,7 +978,7 @@ class TopBar extends StatelessWidget {
     }
     final tab = state.activeTab;
     return TopTabPill(
-      icon: tab == null ? homeTabIcon : tabStripIcon(state, tab),
+      icon: tab == null ? homeTabIconOf(state) : tabStripIcon(state, tab),
       label: state.mainPageTitle,
       // Which workspace the page belongs to, once there is more than one.
       subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,

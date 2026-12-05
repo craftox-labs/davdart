@@ -228,7 +228,7 @@ List<AppAction> buildActions(AppState state) {
       id: 'go.home',
       title: 'Go to Home',
       group: 'Go to',
-      keywords: const ['open', 'today', 'dashboard'],
+      keywords: const ['open', 'today', 'dashboard', 'overview'],
       shortcuts: const ['g h'],
       enabled: yes,
       run: (c) async {

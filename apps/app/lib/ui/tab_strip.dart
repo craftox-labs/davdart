@@ -12,6 +12,7 @@ import 'event_menu.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'save_view_dialog.dart';
+import 'section_registry.dart' show workspaceOverviewIcon;
 import 'shell_frame.dart';
 import 'task_menu.dart';
 import 'surface.dart';
@@ -29,8 +30,11 @@ IconData tabStripIcon(AppState state, DocTab tab) => switch (tab.kind) {
     state.tabIsFolder(tab) ? FLucideIcons.folder : FLucideIcons.fileText,
 };
 
-/// The fixed Home tab's icon (it is not a [DocTab]).
-const homeTabIcon = FLucideIcons.house;
+/// The fixed first tab's icon (it is not a [DocTab]): the house for personal
+/// Home, the workspace dashboard glyph when the open workspace is not the
+/// user's own (its first tab shows the workspace Overview).
+IconData homeTabIconOf(AppState state) =>
+    state.inWorkspace ? workspaceOverviewIcon : FLucideIcons.house;
 
 /// The document tab strip across the top of the content area: the pinned home
 /// tab (the Board or List), one closable tab per open note or applied saved
@@ -126,9 +130,11 @@ class TabStrip extends StatelessWidget {
                         key: const Key('tab-home'),
                         flushStart: flushStart,
                         width: homeW,
-                        icon: FLucideIcons.house,
+                        icon: homeTabIconOf(state),
                         title: state.homeTitle,
-                        tooltip: 'Home: your personal dashboard',
+                        tooltip: state.inWorkspace
+                            ? 'Overview: this workspace'
+                            : 'Home: your personal dashboard',
                         active: active == null,
                         onPress: () => state.activateTab(null),
                       ),

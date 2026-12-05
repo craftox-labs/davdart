@@ -18,7 +18,7 @@ import 'parts.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
 import 'task_menu.dart';
-import 'tab_strip.dart' show tabStripIcon;
+import 'tab_strip.dart' show homeTabIconOf, tabStripIcon;
 import 'card_box.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
@@ -513,7 +513,7 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(FLucideIcons.house, size: t.icons.md, color: t.muted),
+            Icon(homeTabIconOf(widget.state), size: t.icons.md, color: t.muted),
             SizedBox(height: t.space.sm),
             Text(
               widget.state.homeTitle,
