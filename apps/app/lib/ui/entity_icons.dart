@@ -22,6 +22,33 @@ const entityIcons = <String, IconData>{
   'heart': FLucideIcons.heart,
   'folder': FLucideIcons.folder,
   'shapes': FLucideIcons.shapes,
+  // Work and tech.
+  'book': FLucideIcons.book,
+  'bookmark': FLucideIcons.bookmark,
+  'calendar': FLucideIcons.calendar,
+  'chart-bar': FLucideIcons.chartBar,
+  'cpu': FLucideIcons.cpu,
+  'database': FLucideIcons.database,
+  'flag': FLucideIcons.flag,
+  'lightbulb': FLucideIcons.lightbulb,
+  'package': FLucideIcons.package,
+  'pen-tool': FLucideIcons.penTool,
+  'phone': FLucideIcons.phone,
+  'wrench': FLucideIcons.wrench,
+  // People and places.
+  'users': FLucideIcons.users,
+  'house': FLucideIcons.house,
+  'compass': FLucideIcons.compass,
+  'plane': FLucideIcons.plane,
+  'shopping-cart': FLucideIcons.shoppingCart,
+  'graduation-cap': FLucideIcons.graduationCap,
+  // Everyday and nature.
+  'coffee': FLucideIcons.coffee,
+  'gift': FLucideIcons.gift,
+  'star': FLucideIcons.star,
+  'trophy': FLucideIcons.trophy,
+  'leaf': FLucideIcons.leaf,
+  'flask-conical': FLucideIcons.flaskConical,
 };
 
 /// The icon stored as [name], or null for none or an unknown name.

@@ -32,7 +32,7 @@ class EntityValues {
 
 /// The one create/edit dialog for a workspace or a project: an avatar preview
 /// beside the name field, an optional Description, the icon grid
-/// ([IconPicker]) beside the colour swatches ([ColourPicker]), and Cancel and
+/// ([IconPicker]) above the colour swatches ([ColourPicker]), and Cancel and
 /// [submitLabel] buttons. [id] is the entity's stable id (its default colour);
 /// [description] null leaves the field out. [extra] adds a part under the
 /// pickers (a new workspace's server options); it gets a rebuild callback.
@@ -140,34 +140,26 @@ Future<void> showEntityEditDialog(
                 minLines: 3,
                 maxLines: 6,
               ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: t.space.cardGap,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: t.space.rowGap,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: t.space.rowGap,
-                    children: [
-                      const SectionLabel('Icon'),
-                      IconPicker(
-                        selected: pickedIcon,
-                        onChanged: (v) => setLocal(() => pickedIcon = v),
-                      ),
-                    ],
-                  ),
+                const SectionLabel('Icon'),
+                IconPicker(
+                  selected: pickedIcon,
+                  onChanged: (v) => setLocal(() => pickedIcon = v),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: t.space.rowGap,
-                  children: [
-                    const SectionLabel('Colour'),
-                    ColourPicker(
-                      selected: pickedColour,
-                      id: id,
-                      onChanged: (v) => setLocal(() => pickedColour = v),
-                    ),
-                  ],
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: t.space.rowGap,
+              children: [
+                const SectionLabel('Colour'),
+                ColourPicker(
+                  selected: pickedColour,
+                  id: id,
+                  onChanged: (v) => setLocal(() => pickedColour = v),
                 ),
               ],
             ),

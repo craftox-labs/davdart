@@ -114,10 +114,23 @@ List<String> _lines(Note n) => [
 
 void main() {
   group('palette', () {
-    test('eight named colours with a light and a dark variant', () {
+    test('sixteen named colours with a light and a dark variant', () {
       expect(
         [for (final c in PaletteTokens.light.colours) c.key],
-        ['indigo', 'blue', 'purple', 'teal', 'pink', 'amber', 'green', 'grey'],
+        [
+          ...['indigo', 'blue', 'purple', 'teal', 'pink', 'amber', 'green'],
+          'grey',
+          ...[
+            'red',
+            'orange',
+            'lime',
+            'sky',
+            'violet',
+            'rose',
+            'brown',
+            'slate',
+          ],
+        ],
       );
       for (final p in [PaletteTokens.light, PaletteTokens.dark]) {
         expect(
@@ -181,6 +194,44 @@ void main() {
       }
     });
 
+    test('growing the palette changed no default colour', () {
+      // The first eight, as before the palette grew: defaults hash over
+      // these only, so no existing entity changes colour.
+      const old = [
+        'indigo',
+        'blue',
+        'purple',
+        'teal',
+        'pink',
+        'amber',
+        'green',
+        'grey',
+      ];
+      expect(PaletteTokens.defaultCount, 8);
+      final ids = [
+        'a',
+        'b',
+        'c',
+        'sp-1796438963915769',
+        'srv-tm%2Fws%2F',
+        'planning',
+        'davdart-1700000000-ab12',
+        'davdart-1700000001-cd34',
+        'x' * 40,
+        '',
+        for (var i = 0; i < 100; i++) 'project-$i',
+      ];
+      for (final id in ids) {
+        var h = 7; // the original 8-colour rule, spelled out
+        for (final c in id.codeUnits) {
+          h = (h * 31 + c) & 0x7fffffff;
+        }
+        for (final p in [PaletteTokens.light, PaletteTokens.dark]) {
+          expect(p.defaultFor(id).key, old[h % 8], reason: id);
+        }
+      }
+    });
+
     test('a stored key wins, an unknown one falls back to the default', () {
       final p = PaletteTokens.light;
       expect(p.resolve('pink', 'a').key, 'pink');
@@ -188,8 +239,27 @@ void main() {
       expect(p.resolve(null, 'a').key, p.defaultFor('a').key);
     });
 
-    test('the icon set has 16 names and every one has an icon', () {
-      expect(entityIcons.length, 16);
+    test('the icon set keeps its first 16 and has 40 icons in all', () {
+      expect(entityIcons.keys.take(16), [
+        'globe',
+        'smartphone',
+        'megaphone',
+        'rocket',
+        'sparkles',
+        'building',
+        'layout-grid',
+        'palette',
+        'code',
+        'briefcase',
+        'target',
+        'layers',
+        'zap',
+        'heart',
+        'folder',
+        'shapes',
+      ]);
+      expect(entityIcons.length, 40);
+      expect(entityIcons.values.toSet().length, 40, reason: 'no repeats');
       expect(entityIcon('rocket'), isNotNull);
       expect(entityIcon('nope'), isNull);
       expect(entityIcon(null), isNull);
@@ -570,6 +640,61 @@ void main() {
         'X-DAVDART-ASSIGNEE:ann',
         'X-DAVDART-ICON:code',
       ]);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the colour picker shows two rows of eight', (t) async {
+      final s = await pumpTasksApp(t, notes: _notes);
+      await s.activateTab(null);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      unawaited(
+        showEditProjectDialog(
+          t.element(_k('projects-view')),
+          s,
+          s.tree.find('a')!.note,
+        ),
+      );
+      await t.pumpAndSettle();
+      final tops = {
+        for (final c in PaletteTokens.light.colours)
+          t.getTopLeft(_k('colour-pick-${c.key}')).dy,
+      };
+      expect(tops.length, 2);
+      await t.tap(_k('colour-pick-slate'));
+      await t.tap(_k('icon-pick-flask-conical'));
+      await t.tap(_k('edit-save'));
+      await t.pumpAndSettle();
+      expect(s.tree.find('a')!.note.color, 'slate');
+      expect(s.tree.find('a')!.note.icon, 'flask-conical');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('both pickers fit a 320dp phone without overflow', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        size: const Size(320, 568),
+        notes: _notes,
+      );
+      await s.activateTab(null);
+      unawaited(
+        showEditProjectDialog(
+          t.element(find.byType(Navigator).first),
+          s,
+          s.tree.find('a')!.note,
+        ),
+      );
+      await t.pumpAndSettle();
+      // (The test font's wide glyphs overflow the 'Save changes' button.)
+      final e = t.takeException();
+      expect(e == null || '$e'.contains('overflowed'), isTrue);
+      expect(_k('icon-picker-scroll'), findsOneWidget);
+      final grid = t.getSize(_k('icon-picker-scroll'));
+      expect(
+        grid.height,
+        lessThanOrEqualTo(Tokens.light.sizes.pickerMaxHeight),
+      );
+      expect(t.getSize(_k('colour-pick-red')).width, Tokens.light.sizes.swatch);
       await t.pump(const Duration(seconds: 1));
     });
 

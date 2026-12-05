@@ -397,7 +397,9 @@ class SizeTokens {
     this.cardHeader = 32,
     this.pickerCell = 32,
     this.swatch = 28,
-    this.swatchColumns = 4,
+    this.swatchColumns = 8,
+    this.swatchGap = 8,
+    this.pickerMaxHeight = 152,
     this.tableRow = 62,
     this.tableHead = 36,
     this.tableColGap = 24,
@@ -554,6 +556,18 @@ class SizeTokens {
   /// how many swatches sit in a row.
   final double pickerCell, swatch;
   final int swatchColumns;
+
+  /// Gap between swatches, and the tallest the icon grid grows before it
+  /// scrolls inside the dialog.
+  final double swatchGap, pickerMaxHeight;
+
+  /// How many swatches fit a row of [width] (at most [swatchColumns], at
+  /// least one).
+  int swatchesPerRow(double width) =>
+      ((width + swatchGap) / (swatch + swatchGap)).floor().clamp(
+        1,
+        swatchColumns,
+      );
 
   /// The Portfolio table: least row height, and the fixed column widths (the
   /// project column takes the rest). [tablePercent] is the percent's width
@@ -745,8 +759,13 @@ class PaletteTokens {
     return null;
   }
 
+  /// How many of the first [colours] an entity can get by default. Only
+  /// these hash; the rest are choices. Growing the palette must never change
+  /// this, or every entity with no stored colour would change colour.
+  static const defaultCount = 8;
+
   /// A hash of [id] that is the same on every platform (31-multiplier, kept
-  /// to 31 bits); the default colour is its remainder over the palette size.
+  /// to 31 bits); the default colour is its remainder over [defaultCount].
   static int hash(String id) {
     var h = 7;
     for (final c in id.codeUnits) {
@@ -756,7 +775,7 @@ class PaletteTokens {
   }
 
   /// The colour an entity with id [id] shows when it has none stored.
-  PaletteColour defaultFor(String id) => colours[hash(id) % colours.length];
+  PaletteColour defaultFor(String id) => colours[hash(id) % defaultCount];
 
   /// The stored [key]'s colour, else the default of [id].
   PaletteColour resolve(String? key, String id) => byKey(key) ?? defaultFor(id);
@@ -770,6 +789,14 @@ class PaletteTokens {
     PaletteColour('amber', Color(0xFFB45309), Color(0xFFFFFFFF)),
     PaletteColour('green', Color(0xFF15803D), Color(0xFFFFFFFF)),
     PaletteColour('grey', Color(0xFF6B7280), Color(0xFFFFFFFF)),
+    PaletteColour('red', Color(0xFFDC2626), Color(0xFFFFFFFF)),
+    PaletteColour('orange', Color(0xFFC2410C), Color(0xFFFFFFFF)),
+    PaletteColour('lime', Color(0xFF4D7C0F), Color(0xFFFFFFFF)),
+    PaletteColour('sky', Color(0xFF0369A1), Color(0xFFFFFFFF)),
+    PaletteColour('violet', Color(0xFF6D28D9), Color(0xFFFFFFFF)),
+    PaletteColour('rose', Color(0xFFE11D48), Color(0xFFFFFFFF)),
+    PaletteColour('brown', Color(0xFF92400E), Color(0xFFFFFFFF)),
+    PaletteColour('slate', Color(0xFF475569), Color(0xFFFFFFFF)),
   ]);
 
   static const dark = PaletteTokens([
@@ -781,6 +808,14 @@ class PaletteTokens {
     PaletteColour('amber', Color(0xFFFBBF24), Color(0xFF111111)),
     PaletteColour('green', Color(0xFF4ADE80), Color(0xFF111111)),
     PaletteColour('grey', Color(0xFF9CA3AF), Color(0xFF111111)),
+    PaletteColour('red', Color(0xFFF87171), Color(0xFF111111)),
+    PaletteColour('orange', Color(0xFFFB923C), Color(0xFF111111)),
+    PaletteColour('lime', Color(0xFFA3E635), Color(0xFF111111)),
+    PaletteColour('sky', Color(0xFF38BDF8), Color(0xFF111111)),
+    PaletteColour('violet', Color(0xFFC4B5FD), Color(0xFF111111)),
+    PaletteColour('rose', Color(0xFFFB7185), Color(0xFF111111)),
+    PaletteColour('brown', Color(0xFFD6A77A), Color(0xFF111111)),
+    PaletteColour('slate', Color(0xFF94A3B8), Color(0xFF111111)),
   ]);
 }
 

@@ -22,39 +22,47 @@ class IconPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return Wrap(
-      spacing: t.space.inlineGap,
-      runSpacing: t.space.inlineGap,
-      children: [
-        for (final e in entityIcons.entries)
-          FTappable(
-            key: Key('icon-pick-${e.key}'),
-            semanticsLabel: e.key,
-            selected: selected == e.key,
-            onPress: () => onChanged(selected == e.key ? null : e.key),
-            builder: (context, states, _) {
-              final on = selected == e.key;
-              return Container(
-                width: t.sizes.pickerCell,
-                height: t.sizes.pickerCell,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: on ? t.accentTint : t.field,
-                  borderRadius: BorderRadius.circular(t.radii.control),
-                  border: Border.all(
-                    color: on ? t.accent : t.field,
-                    width: t.borders.focus,
-                  ),
-                ),
-                child: Icon(
-                  e.value,
-                  size: t.icons.md,
-                  color: on ? t.accent : t.fg,
-                ),
-              );
-            },
-          ),
-      ],
+    // A wrapping grid with a greatest height: past it the grid scrolls inside
+    // the dialog, and a focused cell scrolls into view.
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: t.sizes.pickerMaxHeight),
+      child: SingleChildScrollView(
+        key: const Key('icon-picker-scroll'),
+        child: Wrap(
+          spacing: t.space.inlineGap,
+          runSpacing: t.space.inlineGap,
+          children: [
+            for (final e in entityIcons.entries)
+              FTappable(
+                key: Key('icon-pick-${e.key}'),
+                semanticsLabel: e.key,
+                selected: selected == e.key,
+                onPress: () => onChanged(selected == e.key ? null : e.key),
+                builder: (context, states, _) {
+                  final on = selected == e.key;
+                  return Container(
+                    width: t.sizes.pickerCell,
+                    height: t.sizes.pickerCell,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: on ? t.accentTint : t.field,
+                      borderRadius: BorderRadius.circular(t.radii.control),
+                      border: Border.all(
+                        color: on ? t.accent : t.field,
+                        width: t.borders.focus,
+                      ),
+                    ),
+                    child: Icon(
+                      e.value,
+                      size: t.icons.md,
+                      color: on ? t.accent : t.fg,
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

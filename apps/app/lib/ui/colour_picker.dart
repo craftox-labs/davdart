@@ -4,8 +4,8 @@ import 'package:forui/forui.dart';
 import '../theme/tokens.dart';
 import 'theme.dart';
 
-/// The one colour picker: the eight palette colours as round swatches, in
-/// rows of [SizeTokens.swatchColumns], with a check on the [selected] one.
+/// The one colour picker: the palette colours as round swatches, in
+/// rows of up to [SizeTokens.swatchColumns], with a check on the [selected] one.
 /// [id] is the entity's stable id: while nothing is chosen the check shows on
 /// its default colour, so the picker always agrees with the avatar.
 /// Used by every dialog that sets a workspace or project colour.
@@ -28,7 +28,6 @@ class ColourPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final shown = selected ?? t.palette.defaultFor(id).key;
-    final cols = t.sizes.swatchColumns;
     final all = t.palette.colours;
     Widget swatch(PaletteColour c) {
       final on = shown == c.key;
@@ -49,18 +48,25 @@ class ColourPicker extends StatelessWidget {
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: t.space.inlineGap,
-      children: [
-        for (var i = 0; i < all.length; i += cols)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: t.space.inlineGap,
-            children: [for (final c in all.skip(i).take(cols)) swatch(c)],
-          ),
-      ],
+    // Rows of up to [SizeTokens.swatchColumns]: two rows of eight in the
+    // dialog, more rows on a narrow screen.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cols = t.sizes.swatchesPerRow(box.maxWidth);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: t.sizes.swatchGap,
+          children: [
+            for (var i = 0; i < all.length; i += cols)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: t.sizes.swatchGap,
+                children: [for (final c in all.skip(i).take(cols)) swatch(c)],
+              ),
+          ],
+        );
+      },
     );
   }
 }
