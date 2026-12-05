@@ -25,6 +25,8 @@ class SpaceInfo {
     bool tasks = true,
     bool events = true,
     this.hidden = false,
+    this.description = '',
+    this.descriptionPending = false,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
        // tasks and events too, whatever the collection advertises. A paired
        // Space takes notes from the journal and tasks/events from the
@@ -66,8 +68,32 @@ class SpaceInfo {
   /// active Space is always shown there, whatever this says.
   final bool hidden;
 
-  SpaceInfo withHidden(bool value) =>
-      SpaceInfo(id, name, source: source, hidden: value);
+  SpaceInfo withHidden(bool value) => SpaceInfo(
+    id,
+    name,
+    source: source,
+    hidden: value,
+    description: description,
+    descriptionPending: descriptionPending,
+  );
+
+  /// What the workspace is about (the Overview's About card). On the server
+  /// it is the journal collection's `{urn:davdart}description`; a local
+  /// workspace keeps it here only.
+  final String description;
+
+  /// True while a description edit has not reached the server: discovery
+  /// then keeps this value instead of the server's older one.
+  final bool descriptionPending;
+
+  SpaceInfo withDescription(String text, {bool pending = false}) => SpaceInfo(
+    id,
+    name,
+    source: source,
+    hidden: hidden,
+    description: text,
+    descriptionPending: pending,
+  );
 
   /// The Space's collection, component set and kind in one descriptor.
   /// [Source.account] is left null here: the account is device-level and
@@ -83,8 +109,14 @@ class SpaceInfo {
   bool get tasks => source.components.tasks;
   bool get events => source.components.events;
 
-  SpaceInfo renamed(String n) =>
-      SpaceInfo(id, n, source: source, hidden: hidden);
+  SpaceInfo renamed(String n) => SpaceInfo(
+    id,
+    n,
+    source: source,
+    hidden: hidden,
+    description: description,
+    descriptionPending: descriptionPending,
+  );
 
   /// The server collection (path under /dav/) of an account Space; null for
   /// a local Space.
@@ -247,6 +279,10 @@ class SpaceCatalog {
                 tasks: j['tasks'] != false,
                 events: j['events'] != false,
                 hidden: j['hidden'] == true,
+                description: j['description'] is String
+                    ? j['description'] as String
+                    : '',
+                descriptionPending: j['descriptionPending'] == true,
               ),
             );
           }
@@ -429,6 +465,8 @@ class SpaceCatalog {
             if (!s.tasks) 'tasks': false,
             if (!s.events) 'events': false,
             if (s.hidden) 'hidden': true,
+            if (s.description.isNotEmpty) 'description': s.description,
+            if (s.descriptionPending) 'descriptionPending': true,
           },
       ]),
     );
@@ -718,6 +756,7 @@ class SpaceCatalog {
                 : davPath(_davBase, c.calendarHref!),
             isUserSpace: c.isUserSpace,
             userSpaceOwner: c.userSpace,
+            description: c.description,
           ),
     ];
     final byPath = {for (final f in all) _norm(f.path): f};
@@ -748,6 +787,7 @@ class SpaceCatalog {
             calendarMissing: true,
             isUserSpace: f.isUserSpace,
             userSpaceOwner: f.userSpaceOwner,
+            description: f.description,
           ),
         );
         continue;
@@ -762,6 +802,7 @@ class SpaceCatalog {
           calendarHref: calPath,
           isUserSpace: f.isUserSpace,
           userSpaceOwner: f.userSpaceOwner,
+          description: f.description,
         ),
       );
     }
@@ -829,8 +870,23 @@ class SpaceCatalog {
         events: f.events || f.notes,
       ),
     );
-    final updated = SpaceInfo(s.id, s.name, source: source, hidden: s.hidden);
+    final updated = SpaceInfo(
+      s.id,
+      s.name,
+      source: source,
+      hidden: s.hidden,
+      description: s.description,
+      descriptionPending: s.descriptionPending,
+    );
     if (updated.source != s.source) spaces[i] = updated;
+  }
+
+  /// The server's description wins, unless a local edit has not reached the
+  /// server yet (then the local text is kept, never lost to an older value).
+  void _applyDescription(int i, FoundCollection f) {
+    final s = spaces[i];
+    if (s.descriptionPending || s.description == f.description) return;
+    spaces[i] = s.withDescription(f.description);
   }
 
   Future<int> _addFound(List<FoundCollection> found) async {
@@ -841,6 +897,7 @@ class SpaceCatalog {
       if (have >= 0) {
         _applyName(have, f.name);
         _applyComponents(have, f);
+        _applyDescription(have, f);
         continue;
       }
       // A local copy left by an earlier sign-out, or a Space connected to
@@ -862,6 +919,11 @@ class SpaceCatalog {
           tasks: f.tasks,
           events: f.events,
           hidden: spaces[at].hidden,
+          description: f.description.isNotEmpty
+              ? f.description
+              : spaces[at].description,
+          descriptionPending:
+              f.description.isEmpty && spaces[at].description.isNotEmpty,
         );
         _applyName(at, f.name);
         added++;
@@ -884,6 +946,7 @@ class SpaceCatalog {
           notes: f.notes,
           tasks: f.tasks,
           events: f.events,
+          description: f.description,
         ),
       );
       added++;
@@ -1215,6 +1278,39 @@ class SpaceCatalog {
     return null;
   }
 
+  /// Sets the description of Space [id]. The local value is kept first, so
+  /// the text is never lost; an account Space then writes it to its journal
+  /// collection (PROPPATCH). Null means done, else why the server write
+  /// failed (the text stays, marked unsent, until the next successful save).
+  Future<String?> setDescription(String id, String text) async {
+    final t = text.trim();
+    final i = spaces.indexWhere((s) => s.id == id);
+    if (i < 0) return 'No such workspace';
+    final a = account;
+    final path = spaces[i].collection;
+    final remote = path != null && a != null;
+    spaces[i] = spaces[i].withDescription(t, pending: remote);
+    _save();
+    if (!remote) return null;
+    try {
+      await CalDavClient.setDescription(
+        _davBase.resolve(path),
+        t,
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+      );
+    } catch (e) {
+      return 'could not reach the server ($e)';
+    }
+    final j = spaces.indexWhere((s) => s.id == id);
+    if (j >= 0 && spaces[j].description == t) {
+      spaces[j] = spaces[j].withDescription(t);
+      _save();
+    }
+    return null;
+  }
+
   /// Creates a new collection on the server and a Space for it.
   /// With [notes] false the collection is created without VJOURNAL (tasks
   /// and events only), which calendar apps such as Vivaldi can read.
@@ -1385,7 +1481,12 @@ class SpaceCatalog {
     for (var i = 0; i < spaces.length; i++) {
       final s = spaces[i];
       if (s.collection == null) continue;
-      spaces[i] = SpaceInfo(s.id, s.name, hidden: s.hidden);
+      spaces[i] = SpaceInfo(
+        s.id,
+        s.name,
+        hidden: s.hidden,
+        description: s.description,
+      );
       // It is a plain local copy now: forget the sync bases, so signing in
       // again merges by note id and never replays local deletes to the server.
       final own = _scoped(s.id);

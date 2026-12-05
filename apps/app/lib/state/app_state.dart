@@ -839,6 +839,22 @@ class AppState extends ChangeNotifier {
   String? get currentSpaceName => catalog?.currentInfo?.name;
   String? get currentSpaceId => catalog?.current;
 
+  /// Whether the open workspace can keep a description (a catalog Space).
+  bool get canDescribe => catalog?.currentInfo != null;
+
+  /// The open workspace's description (empty when none).
+  String get currentDescription => catalog?.currentInfo?.description ?? '';
+
+  /// Saves the open workspace's description. The text is kept locally even
+  /// when the server write fails; that shows the "Not saved" notice.
+  Future<void> setWorkspaceDescription(String text) async {
+    final c = catalog, id = c?.current;
+    if (c == null || id == null) return;
+    final err = await c.setDescription(id, text);
+    notifyListeners();
+    if (err != null) reportNotSaved('description kept here only: $err');
+  }
+
   /// True when there is a catalog but no Space in it (a new install, or
   /// every Space deleted): the app shows the first-run screen.
   bool get noSpace => catalog != null && catalog!.current == null;
@@ -2523,11 +2539,6 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, List<WorkItem>>? _workCache;
-
-  /// When the project last changed: the newest modification stamp of its
-  /// notes, tasks and events (the folder itself included), or null. Computed
-  /// once in the project index.
-  DateTime? projectLastChanged(String uid) => projectIndex.lastChangedOf(uid);
 
   /// The Space's projects, the ones opened most recently first: the scope
   /// picker and the palette list them in this order.

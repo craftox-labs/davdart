@@ -121,6 +121,7 @@ class FoundCollection {
     this.calendarMissing = false,
     this.isUserSpace = false,
     this.userSpaceOwner,
+    this.description = '',
   });
   final String name;
   final String path;
@@ -140,6 +141,9 @@ class FoundCollection {
   /// Owner username from that marker, null when the collection is not a user
   /// space.
   final String? userSpaceOwner;
+
+  /// The workspace description from the collection's DAVDART property.
+  final String description;
 }
 
 class SpaceNoteSource implements EditableNoteSource {
@@ -447,6 +451,7 @@ class SpaceNoteSource implements EditableNoteSource {
             events: c.holdsEvents,
             isUserSpace: c.isUserSpace,
             userSpaceOwner: c.userSpace,
+            description: c.description,
           ),
     ];
   }
