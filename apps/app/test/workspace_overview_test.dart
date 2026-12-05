@@ -30,7 +30,7 @@ final _notes = [
 
 Future<AppState> _app(
   WidgetTester t, {
-  Size size = const Size(1280, 900),
+  Size size = const Size(1500, 900),
   bool viaPanel = true,
 }) async {
   final s = await pumpTasksApp(
@@ -131,13 +131,16 @@ void main() {
       final folio = t.getRect(_k('ws-portfolio'));
       final status = t.getRect(_k('ws-by-status'));
       final next = t.getRect(_k('ws-upcoming'));
+      final about = t.getRect(_k('ws-about'));
+      expect(about.left, folio.left);
+      expect(about.bottom, lessThan(tiles.top));
       expect(tiles.left, folio.left);
       expect(tiles.bottom, lessThan(folio.top));
       expect(folio.width / status.width, closeTo(7 / 5, 0.1));
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));
-      expect(status.top, closeTo(tiles.top, 0.5));
+      expect(status.top, closeTo(about.top, 0.5));
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -260,6 +263,7 @@ void figures() {
     Future<AppState> seeded(WidgetTester t) async {
       final s = await pumpTasksApp(
         t,
+        size: const Size(1500, 900),
         notes: [
           ..._notes,
           _item('n1', 'a', 'doing'),

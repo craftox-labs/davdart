@@ -504,14 +504,17 @@ Future<T?> showAppDialog<T>(
 
 /// The Cancel button every dialog carries.
 class CancelButton extends StatelessWidget {
-  const CancelButton({super.key, this.label = 'Cancel'});
+  const CancelButton({super.key, this.label = 'Cancel', this.onPress});
   final String label;
+
+  /// Replaces closing the dialog (an inline form's cancel).
+  final VoidCallback? onPress;
 
   @override
   Widget build(BuildContext context) => FButton(
     variant: FButtonVariant.outline,
     mainAxisSize: MainAxisSize.min,
-    onPress: () => Navigator.of(context).pop(),
+    onPress: onPress ?? () => Navigator.of(context).pop(),
     child: Text(label),
   );
 }

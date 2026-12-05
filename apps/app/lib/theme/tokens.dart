@@ -193,6 +193,12 @@ class SpaceTokens {
   /// Padding inside a card.
   double get cardPadding => md;
 
+  /// Padding inside a dashboard card (the workspace Overview's cards).
+  double get cardPaddingRoomy => xl;
+
+  /// Gap between a table's header row and its first row.
+  double get tableHeadGap => lg;
+
   /// Gap between rows or lines inside a card.
   double get rowGap => sm;
 
@@ -380,6 +386,13 @@ class SizeTokens {
     this.calendarHourRow = 48,
     this.ring = 2,
     this.progressBar = 4,
+    this.tableRow = 46,
+    this.tableColCount = 40,
+    this.tableColOverdue = 52,
+    this.tableColDate = 72,
+    this.tableColStatus = 80,
+    this.tableColProgress = 136,
+    this.tablePercent = 36,
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
@@ -519,6 +532,17 @@ class SizeTokens {
 
   /// Height of the thin progress bar on a project row.
   final double progressBar;
+
+  /// The Portfolio table: least row height, and the fixed column widths (the
+  /// project column takes the rest). [tablePercent] is the percent's width
+  /// inside the progress column, to the right of the bar.
+  final double tableRow,
+      tableColCount,
+      tableColOverdue,
+      tableColDate,
+      tableColStatus,
+      tableColProgress,
+      tablePercent;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).
   final double statLabel;
@@ -1033,6 +1057,7 @@ class Tokens {
   /// Width below which the Home Today cards stack in one column.
   static const double stackBreakpoint = 600;
 
-  /// Card width below which a table's rows stack their cells (the Portfolio).
-  static const double tableBreakpoint = 480;
+  /// Card width below which a table's rows stack their cells (the Portfolio):
+  /// the fixed columns, their gaps, the card padding and a project name.
+  static const double tableBreakpoint = 560;
 }

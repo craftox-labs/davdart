@@ -6,6 +6,7 @@ import '../state/event_rules.dart';
 import '../state/workspace_session.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
+import 'about_card.dart';
 import 'card_box.dart';
 import 'grid.dart';
 import 'count_badge.dart';
@@ -96,6 +97,12 @@ class WorkspaceOverviewPage extends StatelessWidget {
             span: 7,
             child: CardStack(
               children: [
+                AboutCard(
+                  keyPrefix: 'ws-about',
+                  text: state.currentDescription,
+                  editable: state.editable && state.canDescribe,
+                  onSave: state.setWorkspaceDescription,
+                ),
                 tiles,
                 _Portfolio(state: state, stats: s, now: clock),
               ],
@@ -156,14 +163,22 @@ class _Portfolio extends StatelessWidget {
       spacing: t.space.inlineGap,
       children: [
         Expanded(child: ProjectProgressBar(r.progress)),
-        Text('${r.percent}%', key: Key('ws-percent-${r.uid}'), style: muted),
+        SizedBox(
+          width: t.sizes.tablePercent,
+          child: Text(
+            '${r.percent}%',
+            key: Key('ws-percent-${r.uid}'),
+            style: muted,
+            maxLines: 1,
+          ),
+        ),
       ],
     );
 
     Widget nameCell(ProjectRow r) => Row(
       spacing: t.space.inlineGap,
       children: [
-        WorkspaceAvatar(name: r.name, size: t.icons.tree),
+        WorkspaceAvatar(name: r.name, size: t.icons.avatar),
         Expanded(child: OverflowTip(r.name, style: t.type.bodyStyle)),
       ],
     );
@@ -171,28 +186,35 @@ class _Portfolio extends StatelessWidget {
     String due(ProjectRow r) =>
         r.nextDue == null ? 'None' : dayLabel(r.nextDue!, today);
 
-    Widget head(String text, int flex) => Expanded(
-      flex: flex,
-      child: Text(text, style: muted),
-    );
+    // The fixed columns, as the header and the rows both lay them out.
+    Widget col(double width, Widget child) =>
+        SizedBox(width: width, child: child);
+
+    Widget head(String text, [double? width]) {
+      final label = Text(text, style: muted, maxLines: 1);
+      return width == null ? Expanded(child: label) : col(width, label);
+    }
 
     Widget wideRow(ProjectRow r) => Row(
       spacing: t.space.inlineGap,
       children: [
-        Expanded(flex: 4, child: nameCell(r)),
-        Expanded(
-          flex: 1,
-          child: Text('${r.open}', key: Key('ws-open-${r.uid}')),
+        Expanded(child: nameCell(r)),
+        col(
+          t.sizes.tableColCount,
+          Text('${r.open}', key: Key('ws-open-${r.uid}')),
         ),
-        Expanded(
-          flex: 1,
-          child: Text('${r.overdue}', key: Key('ws-overdue-${r.uid}')),
+        col(
+          t.sizes.tableColOverdue,
+          Text('${r.overdue}', key: Key('ws-overdue-${r.uid}')),
         ),
-        Expanded(flex: 3, child: progress(r)),
-        Expanded(flex: 2, child: Text(due(r), key: Key('ws-due-${r.uid}'))),
-        Expanded(
-          flex: 2,
-          child: Align(alignment: Alignment.centerLeft, child: chip(r)),
+        col(t.sizes.tableColProgress, progress(r)),
+        col(
+          t.sizes.tableColDate,
+          Text(due(r), key: Key('ws-due-${r.uid}'), maxLines: 1),
+        ),
+        col(
+          t.sizes.tableColStatus,
+          Align(alignment: Alignment.centerLeft, child: chip(r)),
         ),
       ],
     );
@@ -226,31 +248,40 @@ class _Portfolio extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       semanticsLabel: r.name,
       onPress: () => state.guarded(() => state.openProjectTab(r.uid)),
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
-        child: wide ? wideRow(r) : narrowRow(r),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: t.sizes.tableRow),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
+            child: wide ? wideRow(r) : narrowRow(r),
+          ),
+        ),
       ),
     );
 
     return SectionCard(
       key: const Key('ws-portfolio'),
       title: 'Portfolio',
+      roomy: true,
       children: [
         if (stats.projects.isEmpty)
           const EmptyState('No projects yet', key: Key('ws-portfolio-empty'))
         else ...[
-          if (wide)
+          if (wide) ...[
             Row(
               spacing: t.space.inlineGap,
               children: [
-                head('Project', 4),
-                head('Open', 1),
-                head('Overdue', 1),
-                head('Progress', 3),
-                head('Next due', 2),
-                head('Status', 2),
+                head('Project'),
+                head('Open', t.sizes.tableColCount),
+                head('Overdue', t.sizes.tableColOverdue),
+                head('Progress', t.sizes.tableColProgress),
+                head('Next due', t.sizes.tableColDate),
+                head('Status', t.sizes.tableColStatus),
               ],
             ),
+            SizedBox(height: t.space.tableHeadGap),
+          ],
           for (final r in stats.projects) row(r),
         ],
       ],
@@ -271,6 +302,7 @@ class _ByStatus extends StatelessWidget {
     return SectionCard(
       key: const Key('ws-by-status'),
       title: 'Tasks by status',
+      roomy: true,
       children: [
         if (stats.taskTotal == 0)
           const EmptyState('No tasks yet', key: Key('ws-by-status-empty'))
@@ -317,6 +349,7 @@ class _NextUp extends StatelessWidget {
     return SectionCard(
       key: const Key('ws-upcoming'),
       title: 'Upcoming',
+      roomy: true,
       children: [
         if (stats.upcoming.isEmpty)
           const EmptyState('Nothing coming up', key: Key('ws-upcoming-empty'))

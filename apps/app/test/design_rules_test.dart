@@ -297,11 +297,6 @@ final _rules = <_Rule>[
     // page file to the `only` list when it moves onto the grid.
     RegExp(r'\b(?:Expanded|Flexible)\(\s*flex:'),
     only: RegExp(r'lib/ui/(?:workspace_overview)\.dart$'),
-    allow: {
-      // The Portfolio table's column weights (head and rows), not page
-      // columns; a table component would own them.
-      'lib/ui/workspace_overview.dart': 7,
-    },
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
   _Rule(
@@ -387,7 +382,7 @@ final _rules = <_Rule>[
       'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
       'lib/ui/project_overview.dart': 3,
-      'lib/ui/projects_panel.dart': 18,
+      'lib/ui/projects_panel.dart': 13,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 13,
       'lib/ui/sections.dart': 31,
