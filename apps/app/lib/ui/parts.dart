@@ -138,7 +138,14 @@ class ItemRow extends StatelessWidget {
             ),
             if (note.isNotEmpty) ...[
               SizedBox(width: t.space.inlineGap),
-              Text(note, style: t.type.captionStyle.copyWith(color: t.muted)),
+              Flexible(
+                child: Text(
+                  note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
             ],
           ],
         ),

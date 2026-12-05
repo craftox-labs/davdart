@@ -204,7 +204,10 @@ class _RenderBand extends RenderBox
       if (_crossAxis == CrossAxisAlignment.stretch &&
           cells[i].size.height != tallest) {
         cells[i].layout(
-          BoxConstraints.tightFor(width: w, height: tallest),
+          // A least height, not a tight one: tight constraints would make the
+          // cell a relayout boundary, and its own growth (an inline editor
+          // opening) would then never reach this band.
+          BoxConstraints(minWidth: w, maxWidth: w, minHeight: tallest),
           parentUsesSize: true,
         );
       }

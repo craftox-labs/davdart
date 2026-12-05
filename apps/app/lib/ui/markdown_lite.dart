@@ -39,9 +39,11 @@ String? _trimUrl(String raw) {
   return scheme < 0 || u.length == scheme + 3 ? null : u;
 }
 
-/// Small renderer for the note text the planning notes use: `#` headings,
-/// `-` lists, numbered lists, `**bold**`, `*italic*`, `` `code` ``, `[links](url)`,
-/// GFM pipe tables and paragraphs. An
+/// Small plain-Dart Markdown renderer: `#`..`####` headings, rules, fenced
+/// code, quotes, bullet, ordered, nested and task lists, GFM pipe tables,
+/// paragraphs with hard breaks, `**bold**`, `*italic*`, `~~strike~~`,
+/// `` `code` ``, `[links](url)`, autolinks and `\\` escapes. No raw HTML and no
+/// images (the alt text shows). An
 /// http/https link in the text is tappable and opens outside the app.
 class MarkdownLite extends StatefulWidget {
   const MarkdownLite(this.text, {super.key, this.onOpenUrl = openExternalUrl});
@@ -76,23 +78,63 @@ class _MarkdownLiteState extends State<MarkdownLite> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final base = context.theme.typography.body.sm.copyWith(color: t.fg);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: _blocks(widget.text.split('\n'), t, base),
+    );
+  }
+
+  /// A thematic break: three or more of one of `-`, `*`, `_` on a line (a
+  /// lone `--` is not one).
+  static final _rule = RegExp(r'^\s{0,3}([-*_])(?:\s*\1){2,}\s*$');
+  static final _fence = RegExp(r'^\s{0,3}(```|~~~)');
+  static final _listItem = RegExp(r'^(\s*)([-*+]|\d+[.)])\s+(.*)$');
+  static final _task = RegExp(r'^\[([ xX])\]\s+(.*)$');
+
+  /// The blocks of [lines]: headings, rules, fenced code, quotes, lists
+  /// (nested, ordered, task), tables and paragraphs.
+  List<Widget> _blocks(List<String> lines, Tokens t, TextStyle base) {
     final out = <Widget>[];
     final para = <String>[];
 
     void flush() {
       if (para.isEmpty) return;
+      // A line ending in two spaces or a backslash breaks the line; any
+      // other line end is a space.
+      final b = StringBuffer();
+      for (var k = 0; k < para.length; k++) {
+        final raw = para[k];
+        final hard = raw.endsWith('  ') || raw.endsWith(r'\');
+        var text = raw.trim();
+        if (raw.endsWith(r'\')) text = text.substring(0, text.length - 1);
+        b.write(text);
+        if (k < para.length - 1) b.write(hard ? '\n' : ' ');
+      }
       out.add(
         Padding(
           padding: EdgeInsets.only(bottom: t.space.rowInset),
-          child: Text.rich(_inline(para.join(' '), base, t)),
+          child: Text.rich(_inline(b.toString(), base, t)),
         ),
       );
       para.clear();
     }
 
-    final lines = widget.text.split('\n');
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i].trimRight();
+      final raw = lines[i];
+      final line = raw.trimRight();
+      if (_fence.hasMatch(line)) {
+        flush();
+        final mark = _fence.firstMatch(line)!.group(1)!;
+        final code = <String>[];
+        var j = i + 1;
+        while (j < lines.length && !lines[j].trimLeft().startsWith(mark)) {
+          code.add(lines[j]);
+          j++;
+        }
+        out.add(_codeBlock(code.join('\n'), t, base));
+        i = j; // past the closing fence (or the end)
+        continue;
+      }
       // A GFM pipe table: a header row, then a `|---|---|` separator row,
       // then body rows while the lines start with a pipe.
       if (_isRow(line) && i + 1 < lines.length && _isSeparator(lines[i + 1])) {
@@ -107,11 +149,26 @@ class _MarkdownLiteState extends State<MarkdownLite> {
         i = j - 1;
         continue;
       }
-      final h = RegExp(r'^(#{1,4})\s+(.*)$').firstMatch(line);
-      final li = RegExp(r'^\s*([-*]|\d+\.)\s+(.*)$').firstMatch(line);
       if (line.trim().isEmpty) {
         flush();
-      } else if (h != null) {
+        continue;
+      }
+      if (_rule.hasMatch(line)) {
+        flush();
+        out.add(
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: t.space.rowInset),
+            child: Container(
+              key: const Key('md-rule'),
+              height: t.borders.hairline,
+              color: t.divider,
+            ),
+          ),
+        );
+        continue;
+      }
+      final h = RegExp(r'^(#{1,4})\s+(.*)$').firstMatch(line);
+      if (h != null) {
         flush();
         final size = t.type.markdownHeadings[h.group(1)!.length - 1];
         out.add(
@@ -130,31 +187,117 @@ class _MarkdownLiteState extends State<MarkdownLite> {
             ),
           ),
         );
-      } else if (li != null) {
+        continue;
+      }
+      if (line.trimLeft().startsWith('>')) {
         flush();
-        final marker = li.group(1)!.endsWith('.') ? li.group(1)! : '•';
+        final quoted = <String>[];
+        var j = i;
+        while (j < lines.length && lines[j].trimLeft().startsWith('>')) {
+          quoted.add(lines[j].trimLeft().replaceFirst(RegExp(r'^>\s?'), ''));
+          j++;
+        }
         out.add(
           Padding(
-            padding: EdgeInsets.only(left: t.space.sm, bottom: t.space.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: t.sizes.listMarker,
-                  child: Text(marker, style: base),
+            padding: EdgeInsets.only(bottom: t.space.rowInset),
+            child: Container(
+              key: const Key('md-quote'),
+              padding: EdgeInsets.only(left: t.space.cardGap),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: t.divider, width: t.borders.focus),
                 ),
-                Expanded(child: Text.rich(_inline(li.group(2)!, base, t))),
-              ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _blocks(quoted, t, base.copyWith(color: t.muted)),
+              ),
             ),
           ),
         );
-      } else {
-        para.add(line.trim());
+        i = j - 1;
+        continue;
       }
+      final li = _listItem.firstMatch(line);
+      if (li != null) {
+        flush();
+        out.add(_listRow(li, t, base));
+        continue;
+      }
+      para.add(raw);
     }
     flush();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
+    return out;
   }
+
+  /// One list row: a bullet or number (a read-only box for a task item),
+  /// indented one marker width per two leading spaces.
+  Widget _listRow(RegExpMatch li, Tokens t, TextStyle base) {
+    final level = li.group(1)!.replaceAll('\t', '  ').length ~/ 2;
+    final ordered = RegExp(r'^\d').hasMatch(li.group(2)!);
+    var body = li.group(3)!;
+    final task = ordered ? null : _task.firstMatch(body);
+    Widget marker;
+    if (task != null) {
+      body = task.group(2)!;
+      final on = task.group(1) != ' ';
+      marker = Icon(
+        on ? FLucideIcons.squareCheck : FLucideIcons.square,
+        key: Key(on ? 'md-task-done' : 'md-task-open'),
+        size: t.icons.sm,
+        color: on ? t.accent : t.muted,
+      );
+    } else {
+      marker = Text(
+        ordered ? li.group(2)! : (level == 0 ? '•' : '◦'),
+        style: base,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(
+        left: t.space.sm + level * t.sizes.listMarker,
+        bottom: t.space.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: t.sizes.listMarker,
+            child: Align(alignment: Alignment.centerLeft, child: marker),
+          ),
+          Expanded(
+            child: Text.rich(
+              _inline(
+                body,
+                task != null && task.group(1) != ' '
+                    ? base.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                        color: t.muted,
+                      )
+                    : base,
+                t,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A fenced code block: monospace on the field fill, no inline parsing.
+  Widget _codeBlock(String code, Tokens t, TextStyle base) => Padding(
+    padding: EdgeInsets.only(bottom: t.space.rowInset),
+    child: Container(
+      key: const Key('md-code'),
+      width: double.infinity,
+      padding: EdgeInsets.all(t.space.cardPadding),
+      decoration: BoxDecoration(
+        color: t.field,
+        borderRadius: BorderRadius.circular(t.radii.small),
+      ),
+      child: Text(code, style: t.type.monoStyle.copyWith(color: t.fg)),
+    ),
+  );
 
   static bool _isRow(String l) => l.trimLeft().startsWith('|');
 
@@ -227,7 +370,10 @@ class _MarkdownLiteState extends State<MarkdownLite> {
   TextSpan _inline(String s, TextStyle base, Tokens t) {
     final spans = <InlineSpan>[];
     final re = RegExp(
-      r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?://[^)\s]+)\)|'
+      r'\\([\\`*_{}\[\]()#+\-.!|>~])|'
+      r'!\[([^\]]*)\]\([^)]*\)|'
+      r'\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`|'
+      r'\[([^\]]+)\]\((https?://[^)\s]+)\)|'
       r'(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])|'
       r'(?<![\w_])_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])',
     );
@@ -261,33 +407,48 @@ class _MarkdownLiteState extends State<MarkdownLite> {
     for (final m in re.allMatches(s)) {
       if (m.start > pos) plain(s.substring(pos, m.start));
       if (m.group(1) != null) {
-        spans.add(TextSpan(text: m.group(1), style: t.type.boldStyle));
-      } else if (m.group(3) != null) {
+        // An escaped mark is the plain character.
+        spans.add(TextSpan(text: m.group(1)));
+      } else if (m.group(0)!.startsWith('![')) {
+        // No images: the alt text stands in.
+        spans.add(TextSpan(text: m.group(2)));
+      } else if (m.group(3) != null || m.group(4) != null) {
+        spans.add(
+          TextSpan(text: m.group(3) ?? m.group(4), style: t.type.boldStyle),
+        );
+      } else if (m.group(5) != null) {
         spans.add(
           TextSpan(
-            text: m.group(3),
-            style: base.copyWith(
-              color: t.accent,
-              decoration: TextDecoration.underline,
-              decorationColor: t.accent,
-            ),
-            recognizer: _recognizer(m.group(4)!),
-            mouseCursor: SystemMouseCursors.click,
+            text: m.group(5),
+            style: const TextStyle(decoration: TextDecoration.lineThrough),
           ),
         );
-      } else if (m.group(5) != null || m.group(6) != null) {
-        spans.add(
-          TextSpan(text: m.group(5) ?? m.group(6), style: t.type.italicStyle),
-        );
-      } else {
+      } else if (m.group(6) != null) {
         spans.add(
           TextSpan(
-            text: m.group(2),
+            text: m.group(6),
             style: t.type.monoStyle.copyWith(
               fontSize: (base.fontSize ?? t.type.body) - 1,
               color: t.accent,
             ),
           ),
+        );
+      } else if (m.group(7) != null) {
+        spans.add(
+          TextSpan(
+            text: m.group(7),
+            style: base.copyWith(
+              color: t.accent,
+              decoration: TextDecoration.underline,
+              decorationColor: t.accent,
+            ),
+            recognizer: _recognizer(m.group(8)!),
+            mouseCursor: SystemMouseCursors.click,
+          ),
+        );
+      } else {
+        spans.add(
+          TextSpan(text: m.group(9) ?? m.group(10), style: t.type.italicStyle),
         );
       }
       pos = m.end;

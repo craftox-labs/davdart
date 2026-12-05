@@ -87,10 +87,13 @@ class WorkspaceOverviewPage extends StatelessWidget {
     return PageScroll(
       key: const Key('ws-overview'),
       fab: true,
-      // Wide: tiles and Portfolio in the left 7 columns, the right 5 run the
-      // full height beside them; narrow, everything stacks in that order.
+      // Wide: the stat strip first, then About and Portfolio in 7 columns
+      // beside Tasks by status and Upcoming in 5; narrow, all stack in
+      // that order.
       child: Grid12(
         cells: [
+          // The stat strip across all twelve columns, then two columns.
+          GridCell(span: 12, child: tiles),
           GridCell(
             span: 7,
             child: CardStack(
@@ -101,7 +104,6 @@ class WorkspaceOverviewPage extends StatelessWidget {
                   editable: state.editable && state.canDescribe,
                   onSave: state.setWorkspaceDescription,
                 ),
-                tiles,
                 _Portfolio(state: state, stats: s, now: clock),
               ],
             ),

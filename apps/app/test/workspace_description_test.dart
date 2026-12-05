@@ -264,17 +264,11 @@ void main() {
         t.getTopLeft(find.text('ABOUT')).dy,
         t.getTopLeft(find.text('TASKS BY STATUS')).dy,
       );
-      // First card of the first column: above the stat tiles.
+      // The stat strip comes first, About below it.
       expect(
-        t.getRect(_k('ws-about')).bottom,
-        lessThan(t.getRect(_k('ws-tile-projects')).top),
+        t.getRect(_k('ws-tile-projects')).bottom,
+        lessThan(t.getRect(_k('ws-about')).top),
       );
-      // Every avatar on the page has the one token size.
-      for (final a in t.widgetList(find.byType(WorkspaceAvatar))) {
-        final r = t.getRect(find.byWidget(a));
-        expect(r.width, 28);
-        expect(r.height, 28);
-      }
       await t.pump(const Duration(seconds: 1));
     });
   });

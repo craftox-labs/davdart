@@ -32,7 +32,7 @@ final _notes = [
 
 Future<AppState> _app(
   WidgetTester t, {
-  Size size = const Size(1500, 900),
+  Size size = const Size(1700, 900),
   bool viaPanel = true,
 }) async {
   final s = await pumpTasksApp(
@@ -129,42 +129,79 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('wide: tiles and Portfolio on two thirds, the rest beside', (
-      t,
-    ) async {
+    testWidgets('wide: the stat strip first, then two columns', (t) async {
       await _app(t);
       final tiles = t.getRect(_k('ws-tile-projects'));
+      final about = t.getRect(_k('ws-about'));
       final folio = t.getRect(_k('ws-portfolio'));
       final status = t.getRect(_k('ws-by-status'));
       final next = t.getRect(_k('ws-upcoming'));
-      final about = t.getRect(_k('ws-about'));
+      // The strip sits above both columns.
+      expect(tiles.bottom, lessThan(about.top));
+      expect(tiles.bottom, lessThan(status.top));
+      // Left: About, then Portfolio; right: Tasks by status, then Upcoming.
       expect(about.left, folio.left);
-      expect(about.bottom, lessThan(tiles.top));
-      expect(tiles.left, folio.left);
-      expect(tiles.bottom, lessThan(folio.top));
+      expect(about.bottom, lessThan(folio.top));
       expect(folio.width / status.width, closeTo(7 / 5, 0.1));
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));
+      // The two top cards start at the same y and share a title line.
       expect(status.top, closeTo(about.top, 0.5));
+      expect(
+        t.getTopLeft(find.text('ABOUT')).dy,
+        t.getTopLeft(find.text('TASKS BY STATUS')).dy,
+      );
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the four tiles fill the left column; title lines up', (
+    testWidgets('the four tiles span the full width; title lines up', (
       t,
     ) async {
       await _app(t);
       final folio = t.getRect(_k('ws-portfolio'));
+      final status = t.getRect(_k('ws-by-status'));
       final ids = ['projects', 'tasks', 'rate', 'events'];
       final rects = [for (final i in ids) t.getRect(_k('ws-tile-$i'))];
       expect(rects.first.left, folio.left);
-      expect(rects.last.right, closeTo(folio.right, 0.5));
+      expect(rects.last.right, closeTo(status.right, 0.5));
       expect({for (final r in rects) r.width.round()}.length, 1);
       expect({for (final r in rects) r.height.round()}.length, 1);
       expect(
         t.getRect(find.byKey(const Key('page-title'))).left,
         closeTo(folio.left, 0.5),
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a long project name is cut and the columns never overlap', (
+      t,
+    ) async {
+      final long = 'L' * 60;
+      final s = await pumpTasksApp(
+        t,
+        size: const Size(1700, 900),
+        notes: [
+          _f('c', 'Projects', container: true),
+          _f('x', long, parent: 'c'),
+        ],
+        tasks: [mkTask('x1', parent: 'x', days: 2)],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      final name = t.getRect(find.byKey(const Key('ws-project-x')));
+      final open = t.getRect(_k('ws-open-x'));
+      final overdue = t.getRect(_k('ws-overdue-x'));
+      final due = t.getRect(_k('ws-due-x'));
+      final pill = t.getRect(_k('ws-health-x'));
+      final pct = t.getRect(_k('ws-percent-x'));
+      expect(pill.right, lessThan(pct.left));
+      expect(pct.right + 24, lessThanOrEqualTo(open.left + 0.5));
+      expect(open.right, lessThan(overdue.left));
+      expect(overdue.right, lessThan(due.left));
+      expect(due.right, lessThanOrEqualTo(name.right));
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -285,7 +322,7 @@ void figures() {
     Future<AppState> seeded(WidgetTester t) async {
       final s = await pumpTasksApp(
         t,
-        size: const Size(1500, 900),
+        size: const Size(1700, 900),
         notes: [
           ..._notes,
           _item('n1', 'a', 'doing'),

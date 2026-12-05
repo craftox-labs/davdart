@@ -240,5 +240,88 @@ void markdownExtras() {
       expect(span('site').recognizer, isNotNull);
       expect(span('code').style?.fontFamily, isNotNull);
     });
+
+    testWidgets('rules: three marks, never a lone --', (t) async {
+      await pump(t, 'a\n\n---\n\n***\n\n___\n\n--\n\nb');
+      expect(find.byKey(const Key('md-rule')), findsNWidgets(3));
+      expect(find.text('--'), findsOneWidget);
+    });
+
+    testWidgets('ordered, nested and task lists', (t) async {
+      await pump(
+        t,
+        '1. one\n2. two\n- top\n  - nested\n    - deeper\n- [ ] todo\n- [x] done',
+      );
+      expect(find.text('1.'), findsOneWidget);
+      expect(find.text('2.'), findsOneWidget);
+      double left(String x) => t.getTopLeft(find.text(x)).dx;
+      expect(left('nested'), greaterThan(left('top')));
+      expect(left('deeper'), greaterThan(left('nested')));
+      expect(find.byKey(const Key('md-task-open')), findsOneWidget);
+      expect(find.byKey(const Key('md-task-done')), findsOneWidget);
+      expect(find.text('todo'), findsOneWidget);
+    });
+
+    testWidgets('blockquote with inner markdown', (t) async {
+      await pump(t, '> quoted **bold**\n> more\n\nafter');
+      expect(find.byKey(const Key('md-quote')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('md-quote')),
+          matching: find.text('quoted bold more', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a fenced code block keeps its text unparsed', (t) async {
+      await pump(
+        t,
+        'before\n\n```dart\nfinal a = **x**;\n  indented\n```\n\nafter',
+      );
+      final code = find.descendant(
+        of: find.byKey(const Key('md-code')),
+        matching: find.byType(Text),
+      );
+      expect(t.widget<Text>(code).data, 'final a = **x**;\n  indented');
+      expect(find.text('after'), findsOneWidget);
+    });
+
+    testWidgets('strikethrough, escapes, images and hard breaks', (t) async {
+      await pump(
+        t,
+        '~~gone~~ \\*not italic\\* ![alt words](http://x.test/i.png)\n'
+        'line one  \nline two',
+      );
+      final spans = <TextSpan>[];
+      for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+        w.text.visitChildren((s) {
+          if (s is TextSpan && s.text != null) spans.add(s);
+          return true;
+        });
+      }
+      expect(
+        spans.firstWhere((s) => s.text == 'gone').style?.decoration,
+        TextDecoration.lineThrough,
+      );
+      final all = spans.map((s) => s.text).join();
+      expect(all, contains('*not italic*'));
+      expect(all, contains('alt words'));
+      expect(all, isNot(contains('i.png')));
+      expect(all, contains('line one\nline two'));
+    });
+
+    testWidgets('soft line breaks join with a space; h1 to h4', (t) async {
+      await pump(t, '# H1\n## H2\n### H3\n#### H4\n\nsoft\nbreak');
+      for (final h in ['H1', 'H2', 'H3', 'H4']) {
+        expect(find.text(h), findsOneWidget);
+      }
+      expect(find.text('soft break'), findsOneWidget);
+    });
+
+    testWidgets('raw HTML stays plain text', (t) async {
+      await pump(t, '<b>not bold</b> <script>x</script>');
+      expect(find.textContaining('<b>not bold</b>'), findsOneWidget);
+    });
   });
 }
