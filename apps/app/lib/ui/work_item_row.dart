@@ -12,7 +12,8 @@ import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'option_keys.dart' show KeyPopoverMenu;
 import 'parts.dart' show IconAction;
-import 'property/property_defs.dart' show priorityBucket, statusWordOf;
+import 'property/property_defs.dart'
+    show priorityBucket, priorityText, statusWordOf;
 import 'surface.dart';
 import 'task_menu.dart';
 import 'task_parts.dart' show TaskCheckbox, dueLabel;
@@ -241,7 +242,7 @@ class _Cells {
       children: [
         Icon(FLucideIcons.flag, size: t.icons.sm, color: c),
         Text(
-          '${bucket[0].toUpperCase()}${bucket.substring(1)}',
+          priorityText(bucket),
           style: t.type.captionStyle.copyWith(color: c),
         ),
       ],

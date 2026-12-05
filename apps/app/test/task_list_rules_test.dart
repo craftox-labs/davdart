@@ -83,6 +83,7 @@ void main() {
     expect(e['t4']!.bucket, DueBucket.later);
     expect(e['t5']!.bucket, DueBucket.done);
     expect(e['t5']!.overdue, isFalse);
+    expect(e['t5']!.due, isNull); // finished: no due date
     expect(e['n1']!.bucket, DueBucket.none);
     expect(e['n1']!.priority, 1);
     expect(e['t2']!.priority, 1);

@@ -149,7 +149,8 @@ List<TaskListEntry> taskListEntries({
           note: byUid[i.uid],
           status: WorkspaceStats.foldStatus(i.status),
           projectUid: projectOf(i.uid),
-          due: day,
+          // A finished task has no due date (as on the Overview).
+          due: closed ? null : day,
           overdue: overdue,
           bucket: bucket,
           priority: t != null
