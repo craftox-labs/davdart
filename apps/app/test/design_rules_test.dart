@@ -296,7 +296,7 @@ final _rules = <_Rule>[
     // an Expanded or Flexible with a flex is a hand-made column split. Add a
     // page file to the `only` list when it moves onto the grid.
     RegExp(r'\b(?:Expanded|Flexible)\(\s*flex:'),
-    only: RegExp(r'lib/ui/(?:workspace_overview)\.dart$'),
+    only: RegExp(r'lib/ui/(?:workspace_overview|project_overview)\.dart$'),
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
   _Rule(
@@ -373,10 +373,15 @@ final _rules = <_Rule>[
     // stat tile; these page files add no insets of their own beyond the
     // table rows' vertical gap.
     RegExp(r'EdgeInsets\.|\broomy\b'),
-    only: RegExp(r'lib/ui/(?:workspace_overview|about_card)\.dart$'),
+    only: RegExp(
+      r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card)\.dart$',
+    ),
     allow: {
       'lib/ui/workspace_overview.dart':
           3, // Portfolio rows (2), placeholder page card (cardInset)
+      // The phone switcher's page inset, the progress line, the stat tile's
+      // cardInset, the "+n more" link and the upcoming group gap.
+      'lib/ui/project_overview.dart': 5,
     },
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
   ),
@@ -482,7 +487,7 @@ final _rules = <_Rule>[
       'lib/ui/mobile_nav.dart': 8,
       'lib/ui/move_folder_dialog.dart': 1,
       'lib/ui/note_editor.dart': 3,
-      'lib/ui/page_header.dart': 3,
+      'lib/ui/page_header.dart': 2,
       'lib/ui/panel_tags_drawer.dart': 9,
       'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
