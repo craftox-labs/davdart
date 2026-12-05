@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import 'card_box.dart';
 import 'section_label.dart';
@@ -26,7 +27,23 @@ class SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionLabel(title, action: action),
+          // One fixed header height, so titles of cards side by side share a
+          // baseline whatever action sits at the end.
+          SizedBox(
+            height: t.sizes.cardHeader,
+            child: Row(
+              children: [
+                Expanded(child: SectionLabel(title)),
+                ?action == null
+                    ? null
+                    : OverflowBox(
+                        maxHeight: double.infinity,
+                        fit: OverflowBoxFit.deferToChild,
+                        child: action,
+                      ),
+              ],
+            ),
+          ),
           SizedBox(height: t.space.cardHeadGap),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

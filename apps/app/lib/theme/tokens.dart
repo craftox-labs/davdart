@@ -397,6 +397,7 @@ class SizeTokens {
     this.calendarHourRow = 48,
     this.ring = 2,
     this.progressBar = 4,
+    this.cardHeader = 32,
     this.tableRow = 46,
     this.tableColCount = 40,
     this.tableColOverdue = 52,
@@ -543,6 +544,9 @@ class SizeTokens {
 
   /// Height of the thin progress bar on a project row.
   final double progressBar;
+
+  /// Height of every card's title row; a trailing action never grows it.
+  final double cardHeader;
 
   /// The Portfolio table: least row height, and the fixed column widths (the
   /// project column takes the rest). [tablePercent] is the percent's width

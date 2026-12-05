@@ -257,6 +257,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Titles of the two top cards share a baseline, pencil or not.
+      await s.setWorkspaceDescription('# Heading\n\nBody');
+      await t.pumpAndSettle();
+      expect(
+        t.getTopLeft(find.text('ABOUT')).dy,
+        t.getTopLeft(find.text('TASKS BY STATUS')).dy,
+      );
       // First card of the first column: above the stat tiles.
       expect(
         t.getRect(_k('ws-about')).bottom,

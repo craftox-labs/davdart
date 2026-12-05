@@ -116,7 +116,11 @@ class _MarkdownLiteState extends State<MarkdownLite> {
         final size = t.type.markdownHeadings[h.group(1)!.length - 1];
         out.add(
           Padding(
-            padding: EdgeInsets.only(top: t.space.md, bottom: t.space.sm),
+            // The first block starts flush at the top.
+            padding: EdgeInsets.only(
+              top: out.isEmpty ? 0 : t.space.md,
+              bottom: t.space.sm,
+            ),
             child: Text.rich(
               _inline(
                 h.group(2)!,
