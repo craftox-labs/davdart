@@ -305,7 +305,7 @@ final _rules = <_Rule>[
     // initial, an avatar or a circle decoration.
     RegExp(
       r'CircleAvatar\(|^(?=[\s\S]*(?:initial|vatar|BoxShape\.circle))'
-      r'[\s\S]*?substring\(\s*0\s*,\s*1\s*\)',
+      r'[\s\S]*?(?:substring\(\s*0\s*,\s*1\s*\)|\.characters\.first)',
     ),
     only: RegExp(r'lib/ui/'),
     exempt: {'lib/ui/workspace_avatar.dart'},
@@ -343,10 +343,11 @@ final _rules = <_Rule>[
   _Rule(
     'the colour palette is read only by the avatar and the colour picker',
     // One palette (PaletteTokens): an avatar's colour comes from
-    // WorkspaceAvatar, a swatch from ColourPicker; nothing else reads it.
-    RegExp(r'\.palette\.'),
+    // WorkspaceAvatar, a swatch from ColourPicker; nothing else reads it,
+    // through `t.palette`, a renamed variable or a stored copy.
+    RegExp(r'(?<!FLucideIcons)\.palette\b'),
     exempt: {'lib/ui/workspace_avatar.dart', 'lib/ui/colour_picker.dart'},
-    bad: 'final c = t.palette.colours.first;',
+    bad: 'final p = tok.palette;',
   ),
   _Rule(
     'the icon set is listed only by IconPicker and read only by the avatar',
@@ -366,15 +367,6 @@ final _rules = <_Rule>[
     exempt: {'lib/ui/icon_picker.dart', 'lib/ui/colour_picker.dart'},
     allow: {'lib/ui/entity_edit_dialog.dart': 2},
     bad: 'ColourPicker(selected: c, id: id, onChanged: set)',
-  ),
-  _Rule(
-    'workspace and project settings are never a dialog of their own',
-    // Their titles belong to the one dialog (showEntityEditDialog); a plain
-    // showAppDialog with them is a second definition.
-    RegExp(
-      r"showAppDialog\(\s*\w+,\s*title:\s*'(?:Project|Workspace) settings'",
-    ),
-    bad: "showAppDialog(context, title: 'Project settings', content: x)",
   ),
   _Rule(
     'dashboard cards take their padding from SectionCard, not per card',

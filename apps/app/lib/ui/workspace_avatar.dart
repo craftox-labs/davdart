@@ -26,7 +26,7 @@ class WorkspaceAvatar extends StatelessWidget {
     final colour = t.palette.resolve(look.colour, look.id);
     final icon = entityIcon(look.icon);
     final text = name.trim();
-    final initial = text.isEmpty ? '?' : text.substring(0, 1).toUpperCase();
+    final initial = text.isEmpty ? '?' : text.characters.first.toUpperCase();
     return Container(
       width: t.icons.avatar,
       height: t.icons.avatar,

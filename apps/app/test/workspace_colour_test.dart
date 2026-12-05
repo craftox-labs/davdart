@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
@@ -114,18 +115,15 @@ List<String> _lines(Note n) => [
 void main() {
   group('palette', () {
     test('eight named colours with a light and a dark variant', () {
-      expect(PaletteTokens.keys, [
-        'indigo',
-        'blue',
-        'purple',
-        'teal',
-        'pink',
-        'amber',
-        'green',
-        'grey',
-      ]);
+      expect(
+        [for (final c in PaletteTokens.light.colours) c.key],
+        ['indigo', 'blue', 'purple', 'teal', 'pink', 'amber', 'green', 'grey'],
+      );
       for (final p in [PaletteTokens.light, PaletteTokens.dark]) {
-        expect([for (final c in p.colours) c.key], PaletteTokens.keys);
+        expect(
+          [for (final c in p.colours) c.key],
+          [for (final c in PaletteTokens.light.colours) c.key],
+        );
       }
       expect(Tokens.light.palette, same(PaletteTokens.light));
       expect(Tokens.dark.palette, same(PaletteTokens.dark));
@@ -140,22 +138,47 @@ void main() {
     test('the default colour is a stable function of the id', () {
       final ids = ['a', 'b', 'srv-tm%2Fws%2F', 'davdart-1700000000-ab12', ''];
       for (final id in ids) {
-        final i = PaletteTokens.indexFor(id);
-        expect(i, inInclusiveRange(0, 7));
-        expect(PaletteTokens.indexFor(id), i);
-        expect(PaletteTokens.light.defaultFor(id).key, PaletteTokens.keys[i]);
+        final i = PaletteTokens.hash(id) % 8;
+        expect(PaletteTokens.hash(id), PaletteTokens.hash(id));
+        expect(
+          PaletteTokens.light.defaultFor(id).key,
+          PaletteTokens.light.colours[i].key,
+        );
         expect(
           PaletteTokens.dark.defaultFor(id).key,
           PaletteTokens.light.defaultFor(id).key,
         );
       }
       // Pinned: a stored colour can never change what an id maps to.
-      expect(PaletteTokens.indexFor('a'), 2); // (7 * 31 + 97) % 8, purple
+      expect(PaletteTokens.hash('a'), 314); // 7 * 31 + 97; 314 % 8 = 2, purple
       // Ids spread over the palette.
       final seen = {
-        for (var i = 0; i < 64; i++) PaletteTokens.indexFor('project-$i'),
+        for (var i = 0; i < 64; i++) PaletteTokens.hash('project-$i') % 8,
       };
       expect(seen.length, greaterThanOrEqualTo(6));
+    });
+
+    test('every solid/on pair meets 4.5:1 contrast, light and dark', () {
+      double lin(double c) => c <= 0.03928
+          ? c / 12.92
+          : math.pow((c + 0.055) / 1.055, 2.4) as double;
+      double lum(Color c) =>
+          0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+      double ratio(Color a, Color b) {
+        final hi = math.max(lum(a), lum(b)), lo = math.min(lum(a), lum(b));
+        return (hi + 0.05) / (lo + 0.05);
+      }
+
+      for (final p in [PaletteTokens.light, PaletteTokens.dark]) {
+        for (final c in p.colours) {
+          expect(
+            ratio(c.solid, c.on),
+            greaterThanOrEqualTo(4.5),
+            reason:
+                '${c.key} in ${identical(p, PaletteTokens.light) ? 'light' : 'dark'}',
+          );
+        }
+      }
     });
 
     test('a stored key wins, an unknown one falls back to the default', () {
@@ -196,6 +219,15 @@ void main() {
       expect(find.text('B'), findsOneWidget);
       expect(find.byType(Icon), findsNothing);
       expect(_fill(t), PaletteTokens.light.defaultFor('some-id').solid);
+    });
+
+    testWidgets('the initial is the first character, not a code unit', (
+      t,
+    ) async {
+      await _pumpAvatar(t, const EntityLook('x'), name: '\u{1F680} Launch');
+      expect(find.text('\u{1F680}'), findsOneWidget);
+      await _pumpAvatar(t, const EntityLook('x'), name: 'e\u0301cole');
+      expect(find.text('E\u0301'), findsOneWidget);
     });
 
     testWidgets('an unknown icon name falls back to the initial', (t) async {
@@ -585,7 +617,9 @@ void main() {
       final p = s.projectIndex.projects().single;
       expect(p.summary, 'Fresh');
       expect(p.icon, 'layers');
-      expect(PaletteTokens.keys, contains(p.color));
+      expect([
+        for (final c in PaletteTokens.light.colours) c.key,
+      ], contains(p.color));
       expect(PlanItem.fromNote(p).text, 'Fresh text');
       await t.pump(const Duration(seconds: 1));
     });

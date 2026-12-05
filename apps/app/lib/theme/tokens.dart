@@ -716,14 +716,14 @@ class CalendarAddTokens {
 }
 
 /// One named colour of the shared palette, as the avatar and the pickers use
-/// it: a soft [tint] background, the [solid] colour (avatar fill, swatch) and
-/// the [on] colour for text or an icon on the solid one.
+/// it: the [solid] colour (avatar fill, swatch) and the [on] colour for text
+/// or an icon on it, chosen so the pair meets 4.5:1 contrast.
 class PaletteColour {
-  const PaletteColour(this.key, this.tint, this.solid, this.on);
+  const PaletteColour(this.key, this.solid, this.on);
 
   /// The stored name (`indigo`, `teal`, ...).
   final String key;
-  final Color tint, solid, on;
+  final Color solid, on;
 }
 
 /// The one palette of workspace and project colours: eight named colours with
@@ -734,19 +734,8 @@ class PaletteColour {
 class PaletteTokens {
   const PaletteTokens(this.colours);
 
+  /// The colours in picker order; both variants list the same keys.
   final List<PaletteColour> colours;
-
-  /// The eight keys, in picker order.
-  static const keys = [
-    'indigo',
-    'blue',
-    'purple',
-    'teal',
-    'pink',
-    'amber',
-    'green',
-    'grey',
-  ];
 
   /// The colour named [key], or null for an empty or unknown key.
   PaletteColour? byKey(String? key) {
@@ -756,122 +745,42 @@ class PaletteTokens {
     return null;
   }
 
-  /// The index of the default colour of [id]: a hash of its characters that
-  /// is the same on every platform (31-multiplier, kept to 32 bits).
-  static int indexFor(String id) {
+  /// A hash of [id] that is the same on every platform (31-multiplier, kept
+  /// to 31 bits); the default colour is its remainder over the palette size.
+  static int hash(String id) {
     var h = 7;
     for (final c in id.codeUnits) {
       h = (h * 31 + c) & 0x7fffffff;
     }
-    return h % keys.length;
+    return h;
   }
 
   /// The colour an entity with id [id] shows when it has none stored.
-  PaletteColour defaultFor(String id) => colours[indexFor(id)];
+  PaletteColour defaultFor(String id) => colours[hash(id) % colours.length];
 
   /// The stored [key]'s colour, else the default of [id].
   PaletteColour resolve(String? key, String id) => byKey(key) ?? defaultFor(id);
 
   static const light = PaletteTokens([
-    PaletteColour(
-      'indigo',
-      Color(0xFFE0E7FF),
-      Color(0xFF4F46E5),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'blue',
-      Color(0xFFDBEAFE),
-      Color(0xFF2563EB),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'purple',
-      Color(0xFFEDE9FE),
-      Color(0xFF7C3AED),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'teal',
-      Color(0xFFCCFBF1),
-      Color(0xFF0D9488),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'pink',
-      Color(0xFFFCE7F3),
-      Color(0xFFDB2777),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'amber',
-      Color(0xFFFEF3C7),
-      Color(0xFFD97706),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'green',
-      Color(0xFFDCFCE7),
-      Color(0xFF16A34A),
-      Color(0xFFFFFFFF),
-    ),
-    PaletteColour(
-      'grey',
-      Color(0xFFE5E7EB),
-      Color(0xFF6B7280),
-      Color(0xFFFFFFFF),
-    ),
+    PaletteColour('indigo', Color(0xFF4F46E5), Color(0xFFFFFFFF)),
+    PaletteColour('blue', Color(0xFF2563EB), Color(0xFFFFFFFF)),
+    PaletteColour('purple', Color(0xFF7C3AED), Color(0xFFFFFFFF)),
+    PaletteColour('teal', Color(0xFF0F766E), Color(0xFFFFFFFF)),
+    PaletteColour('pink', Color(0xFFDB2777), Color(0xFFFFFFFF)),
+    PaletteColour('amber', Color(0xFFB45309), Color(0xFFFFFFFF)),
+    PaletteColour('green', Color(0xFF15803D), Color(0xFFFFFFFF)),
+    PaletteColour('grey', Color(0xFF6B7280), Color(0xFFFFFFFF)),
   ]);
 
   static const dark = PaletteTokens([
-    PaletteColour(
-      'indigo',
-      Color(0xFF262A55),
-      Color(0xFF818CF8),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'blue',
-      Color(0xFF1E3A5F),
-      Color(0xFF60A5FA),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'purple',
-      Color(0xFF33295B),
-      Color(0xFFA78BFA),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'teal',
-      Color(0xFF134E4A),
-      Color(0xFF2DD4BF),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'pink',
-      Color(0xFF4A1D36),
-      Color(0xFFF472B6),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'amber',
-      Color(0xFF4A3410),
-      Color(0xFFFBBF24),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'green',
-      Color(0xFF14432A),
-      Color(0xFF4ADE80),
-      Color(0xFF111111),
-    ),
-    PaletteColour(
-      'grey',
-      Color(0xFF2F333A),
-      Color(0xFF9CA3AF),
-      Color(0xFF111111),
-    ),
+    PaletteColour('indigo', Color(0xFF818CF8), Color(0xFF111111)),
+    PaletteColour('blue', Color(0xFF60A5FA), Color(0xFF111111)),
+    PaletteColour('purple', Color(0xFFA78BFA), Color(0xFF111111)),
+    PaletteColour('teal', Color(0xFF2DD4BF), Color(0xFF111111)),
+    PaletteColour('pink', Color(0xFFF472B6), Color(0xFF111111)),
+    PaletteColour('amber', Color(0xFFFBBF24), Color(0xFF111111)),
+    PaletteColour('green', Color(0xFF4ADE80), Color(0xFF111111)),
+    PaletteColour('grey', Color(0xFF9CA3AF), Color(0xFF111111)),
   ]);
 }
 
