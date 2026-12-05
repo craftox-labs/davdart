@@ -45,7 +45,8 @@ class Segmented<T> extends StatelessWidget {
       final on = value == s.value;
       final icon = s.icon;
       final narrow = narrowLayout(context) || iconsOnly;
-      // The label is sized by an invisible semibold copy, so an item keeps
+      // The label is sized by an invisible semibold copy (after the label, so a finder
+      // meets the shown text first), so an item keeps
       // its width whether or not it is the selected one and the items beside
       // it never shift.
       Widget text() {
@@ -59,6 +60,12 @@ class Segmented<T> extends StatelessWidget {
         return Stack(
           alignment: Alignment.center,
           children: [
+            label(
+              base.copyWith(
+                color: on ? t.fg : t.muted,
+                fontWeight: on ? t.type.semibold : t.type.regular,
+              ),
+            ),
             Visibility(
               visible: false,
               maintainSize: true,
@@ -66,12 +73,6 @@ class Segmented<T> extends StatelessWidget {
               maintainState: true,
               child: ExcludeSemantics(
                 child: label(base.copyWith(fontWeight: t.type.semibold)),
-              ),
-            ),
-            label(
-              base.copyWith(
-                color: on ? t.fg : t.muted,
-                fontWeight: on ? t.type.semibold : t.type.regular,
               ),
             ),
           ],
