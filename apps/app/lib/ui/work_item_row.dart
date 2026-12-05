@@ -1,0 +1,302 @@
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import '../state/app_state.dart';
+import '../state/entity_look.dart';
+import '../state/task_list_rules.dart';
+import 'chips.dart' show StatusWordPill, priorityColorOf, statusColor;
+import 'home_board.dart' show kindIcon;
+import 'key_nav_ui.dart';
+import 'note_menu.dart';
+import 'overflow_tip.dart';
+import 'option_keys.dart' show KeyPopoverMenu;
+import 'parts.dart' show IconAction;
+import 'property/property_defs.dart' show priorityBucket, statusWordOf;
+import 'surface.dart';
+import 'task_menu.dart';
+import 'task_parts.dart' show TaskCheckbox, dueLabel;
+import 'theme.dart';
+import 'workspace_avatar.dart';
+
+/// Which project a row names: its [name] and avatar [look].
+typedef WorkItemProject = ({String name, EntityLook look});
+
+/// One board item (a task or a status note) as a list row: kind icon, a
+/// checkbox for a task, the title, status pill, priority, due and project,
+/// and the item's ⋯ menu. A click opens it as the "open in" setting says; a
+/// right-click opens the item's menu. Wide (a card of at least
+/// [Tokens.tableBreakpoint]) the cells are columns; narrower the row stacks
+/// its cells under the title. The row is a keyboard row of [navList] when
+/// [navList] is set.
+class WorkItemRow extends StatelessWidget {
+  const WorkItemRow({
+    super.key,
+    required this.state,
+    required this.entry,
+    required this.wide,
+    required this.now,
+    this.project,
+    this.navList,
+  });
+  final AppState state;
+  final TaskListEntry entry;
+  final bool wide;
+  final DateTime now;
+
+  /// The project cell; none for an item in no project.
+  final WorkItemProject? project;
+  final String? navList;
+
+  /// The keyboard row id of [entry] on a list.
+  static String navIdOf(String uid) => 'item-$uid';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final uid = entry.uid;
+    final task = entry.task;
+    final closed = entry.status == 'done' || (task?.isClosed ?? false);
+    final selected = state.peekUid == uid || state.mainTaskUid == uid;
+
+    final title = Expanded(
+      child: OverflowTip(
+        entry.title.isEmpty ? 'Untitled' : entry.title,
+        textKey: Key('wt-title-$uid'),
+        style: closed ? t.type.strikethrough.copyWith(color: t.muted) : null,
+      ),
+    );
+    final lead = [
+      Icon(
+        kindIcon(entry.isTask),
+        key: Key('wt-kind-$uid'),
+        size: t.icons.md,
+        color: t.muted,
+      ),
+      SizedBox(width: t.space.inlineGap),
+      SizedBox(
+        width: t.sizes.listCheckSlot,
+        child: task == null ? null : TaskCheckbox(state: state, task: task),
+      ),
+      SizedBox(width: t.space.inlineGap),
+    ];
+    final cells = _Cells(
+      state: state,
+      entry: entry,
+      now: now,
+      project: project,
+    );
+    final more = _More(state: state, entry: entry);
+
+    final body = wide
+        ? Row(
+            spacing: t.sizes.tableColGap,
+            children: [
+              Expanded(child: Row(children: [...lead, title])),
+              cells.statusCol(context),
+              cells.priorityCol(context),
+              cells.dueCol(context),
+              cells.projectCol(context),
+              more,
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...lead,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: t.space.rowGap,
+                  children: [
+                    Row(children: [title, more]),
+                    Wrap(
+                      spacing: t.space.inlineGap,
+                      runSpacing: t.space.rowGap,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        cells.statusCol(context, fixed: false),
+                        ?cells.priorityChip(context),
+                        ?cells.dueChip(context),
+                        ?cells.projectChip(context),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+    Widget row = FTappable(
+      key: Key('wt-row-$uid'),
+      onPress: () {
+        if (state.selectClick(uid)) return;
+        state.clickNote(uid);
+      },
+      child: Surface(
+        selected: selected || state.isSelected(uid),
+        square: true,
+        constraints: BoxConstraints(
+          minHeight: narrowLayout(context)
+              ? t.sizes.touchTarget
+              : t.sizes.listRow,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: t.space.inlineGapTight,
+          vertical: t.space.rowGap,
+        ),
+        child: Align(alignment: Alignment.centerLeft, child: body),
+      ),
+    );
+    if (navList != null) {
+      row = NavRow(
+        key: ValueKey('nav-wt-$uid'),
+        nav: state.nav,
+        list: navList!,
+        id: navIdOf(uid),
+        child: row,
+      );
+    }
+    return task != null
+        ? TaskContextMenu(state: state, uid: uid, child: row)
+        : NoteContextMenu(state: state, uid: uid, child: row);
+  }
+}
+
+/// The cells of a [WorkItemRow]: each as a fixed-width column, and as a chip
+/// (null when empty) for the stacked row. One lookup per cell, so a column
+/// (an assignee, say) is one more method here.
+class _Cells {
+  const _Cells({
+    required this.state,
+    required this.entry,
+    required this.now,
+    required this.project,
+  });
+  final AppState state;
+  final TaskListEntry entry;
+  final DateTime now;
+  final WorkItemProject? project;
+
+  Widget _col(BuildContext context, double width, Widget? child) => SizedBox(
+    width: width,
+    child: child == null
+        ? null
+        : Align(alignment: Alignment.centerLeft, child: child),
+  );
+
+  Widget statusCol(BuildContext context, {bool fixed = true}) => fixed
+      ? _col(
+          context,
+          tokensOf(context).sizes.tableColStatus,
+          _statusPill(context),
+        )
+      : _statusPill(context);
+
+  Widget _statusPill(BuildContext context) => StatusWordPill(
+    statusWordOf(entry.status),
+    statusColor(entry.status, context),
+    key: Key('wt-status-${entry.uid}'),
+  );
+
+  Widget priorityCol(BuildContext context) => _col(
+    context,
+    tokensOf(context).sizes.listColPriority,
+    priorityChip(context),
+  );
+
+  Widget? priorityChip(BuildContext context) {
+    final bucket = priorityBucket(entry.priority);
+    if (bucket == 'none') return null;
+    final t = tokensOf(context);
+    final c = priorityColorOf(t, bucket);
+    return Row(
+      key: Key('wt-priority-${entry.uid}'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: t.space.inlineGap,
+      children: [
+        Icon(FLucideIcons.flag, size: t.icons.sm, color: c),
+        Text(
+          '${bucket[0].toUpperCase()}${bucket.substring(1)}',
+          style: t.type.captionStyle.copyWith(color: c),
+        ),
+      ],
+    );
+  }
+
+  Widget dueCol(BuildContext context) =>
+      _col(context, tokensOf(context).sizes.listColDue, dueChip(context));
+
+  Widget? dueChip(BuildContext context) {
+    final task = entry.task;
+    if (task == null || entry.due == null) return null;
+    final t = tokensOf(context);
+    final c = entry.overdue ? t.error : t.muted;
+    return Row(
+      key: Key('wt-due-${entry.uid}'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: t.space.inlineGap,
+      children: [
+        Icon(FLucideIcons.calendar, size: t.icons.sm, color: c),
+        Flexible(
+          child: Text(
+            dueLabel(task, now),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: c),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget projectCol(BuildContext context) => _col(
+    context,
+    tokensOf(context).sizes.listColProject,
+    projectChip(context),
+  );
+
+  Widget? projectChip(BuildContext context) {
+    final p = project;
+    if (p == null) return null;
+    return KeyedSubtree(
+      key: Key('wt-project-${entry.uid}'),
+      child: AvatarTitle(p.name, look: p.look, text: p.name),
+    );
+  }
+}
+
+/// The ⋯ button of a row: the item's own menu (task or note).
+class _More extends StatelessWidget {
+  const _More({required this.state, required this.entry});
+  final AppState state;
+  final TaskListEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = entry.uid;
+    // The menu object only builds the rows; it is never placed.
+    const none = SizedBox.shrink();
+    return KeyPopoverMenu(
+      menuAnchor: Alignment.topRight,
+      childAnchor: Alignment.bottomRight,
+      menuBuilder: (ctx, controller, _) => entry.isTask
+          ? TaskContextMenu(
+              state: state,
+              uid: uid,
+              child: none,
+            ).pageGroups(context, ctx, controller)
+          : NoteContextMenu(
+              state: state,
+              uid: uid,
+              child: none,
+            ).pageGroups(context, ctx, controller),
+      builder: (ctx, controller, _) => IconAction(
+        key: Key('wt-more-$uid'),
+        compact: true,
+        tooltip: 'More',
+        icon: FLucideIcons.ellipsis,
+        onPress: controller.toggle,
+      ),
+    );
+  }
+}

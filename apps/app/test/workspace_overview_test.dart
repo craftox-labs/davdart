@@ -321,12 +321,10 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Tasks, Calendar and Notes are placeholders, not tabs', (
-      t,
-    ) async {
+    testWidgets('Calendar and Notes are placeholders, not tabs', (t) async {
       final s = await _app(t);
       final tabs = s.tabs.length;
-      for (final p in ['tasks', 'calendar', 'notes']) {
+      for (final p in ['calendar', 'notes']) {
         await t.tap(_k('ws-nav-$p'));
         await t.pumpAndSettle();
         expect(_k('ws-page-$p'), findsOneWidget);
