@@ -15,6 +15,8 @@ const _body = '''<?xml version="1.0"?>
    <X:user xmlns:X="urn:davdart">tm</X:user>
    <X:description xmlns:X="urn:davdart">Client site
  &amp; shop</X:description>
+   <X:color xmlns:X="urn:davdart">teal</X:color>
+   <X:icon xmlns:X="urn:davdart">rocket</X:icon>
  </prop></propstat></response>
  <response><href>/dav/bot/aaaa-events/</href><propstat><prop>
    <displayname>Events</displayname>
@@ -57,6 +59,12 @@ void main() {
     expect(seen.body, contains('<x:description/>'));
     expect(found.first.description, 'Client site\n & shop');
     expect(found[1].description, '');
+    expect(seen.body, contains('<x:color/>'));
+    expect(seen.body, contains('<x:icon/>'));
+    expect(found.first.color, 'teal');
+    expect(found.first.icon, 'rocket');
+    expect(found[1].color, '');
+    expect(found[1].icon, '');
   });
 
   test('a calendar resourcetype is not mistaken for a pairing', () async {

@@ -1,3 +1,4 @@
+import 'appearance.dart';
 import 'rank.dart';
 
 /// A note or task-like journal entry, stored as an iCalendar VJOURNAL.
@@ -66,6 +67,14 @@ class Note {
   /// for none. Kept in [extraLines].
   double? get rank => rankOfLines(extraLines);
   set rank(double? v) => setRankInLines(extraLines, v);
+
+  /// Palette colour key (`X-DAVDART-COLOR`), null for none. In [extraLines].
+  String? get color => colorOfLines(extraLines);
+  set color(String? v) => setColorLine(extraLines, v);
+
+  /// Icon name (`X-DAVDART-ICON`), null for none. In [extraLines].
+  String? get icon => iconOfLines(extraLines);
+  set icon(String? v) => setIconLine(extraLines, v);
 
   Note copyWith({
     String? summary,

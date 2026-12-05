@@ -197,6 +197,33 @@ void main() {
     expect(found.single.description, text);
   });
 
+  test('setAppearance writes colour and icon in one PROPPATCH', () async {
+    var calls = 0;
+    late http.Request seen;
+    final client = MockClient((r) async {
+      calls++;
+      seen = r;
+      return http.Response(
+        '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+        207,
+      );
+    });
+    await CalDavClient.setAppearance(
+      Uri.parse('http://h/dav/bot/ws/'),
+      color: 'teal',
+      icon: '',
+      username: 'bot',
+      password: 'pw',
+      client: client,
+    );
+    expect(calls, 1);
+    expect(seen.method, 'PROPPATCH');
+    expect(seen.body, contains('xmlns:x="urn:davdart"'));
+    expect(seen.body, contains('<x:color>teal</x:color>'));
+    // An empty value is written, which clears the property.
+    expect(seen.body, anyOf(contains('<x:icon></x:icon>'), contains('<x:icon/>')));
+  });
+
   test('setPairing reports a refused property', () async {
     final client = MockClient(
       (_) async => http.Response(

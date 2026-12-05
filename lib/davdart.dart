@@ -3,6 +3,7 @@ library;
 
 export 'src/activity.dart';
 export 'src/board_order.dart';
+export 'src/appearance.dart';
 export 'src/assignee.dart';
 export 'src/caldav.dart';
 export 'src/ical.dart'

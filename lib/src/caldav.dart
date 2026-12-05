@@ -88,6 +88,8 @@ class CollectionInfo {
     this.calendarHref,
     this.userSpace,
     this.description = '',
+    this.color = '',
+    this.icon = '',
   });
 
   /// Absolute URL of the collection.
@@ -117,6 +119,13 @@ class CollectionInfo {
   /// The workspace description from `{urn:davdart}description`; empty when
   /// the property is absent.
   final String description;
+
+  /// The workspace colour key from `{urn:davdart}color` (a palette name such
+  /// as `teal`); empty when the property is absent.
+  final String color;
+
+  /// The workspace icon name from `{urn:davdart}icon`; empty when absent.
+  final String icon;
 
   /// True when the collection carries a user-space marker.
   bool get isUserSpace => userSpace != null;
@@ -199,7 +208,7 @@ class CalDavClient {
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
   xmlns:x="urn:davdart">
   <d:prop><d:displayname/><d:resourcetype/>
-  <c:supported-calendar-component-set/><x:calendar/><x:user/><x:description/></d:prop>
+  <c:supported-calendar-component-set/><x:calendar/><x:user/><x:description/><x:color/><x:icon/></d:prop>
 </d:propfind>''';
 
   /// The parent URL of [url], with a trailing slash.
@@ -222,11 +231,14 @@ class CalDavClient {
   /// The `{urn:davdart}description` text of a PROPFIND answer; empty when
   /// absent. Kept as written apart from the outer whitespace.
   static String _description(XmlElement response) =>
+      _davdartText(response, 'description');
+
+  /// The text of the first `{urn:davdart}<local>` element of [response], or
+  /// empty when absent.
+  static String _davdartText(XmlElement response, String local) =>
       response.descendantElements
           .where(
-            (e) =>
-                e.name.local == 'description' &&
-                e.namespaceUri == 'urn:davdart',
+            (e) => e.name.local == local && e.namespaceUri == 'urn:davdart',
           )
           .map((e) => e.innerText.trim())
           .firstOrNull ??
@@ -376,6 +388,8 @@ class CalDavClient {
           calendarHref: _pairedCalendar(url, resp),
           userSpace: _userSpaceOwner(resp),
           description: _description(resp),
+          color: _davdartText(resp, 'color'),
+          icon: _davdartText(resp, 'icon'),
         ),
       );
     }
@@ -475,6 +489,24 @@ class CalDavClient {
     required String username,
     required String password,
     http.Client? client,
+  }) =>
+      setProperties(
+        url,
+        namespace,
+        {property: value},
+        username: username,
+        password: password,
+        client: client,
+      );
+
+  /// Writes several properties of one [namespace] in a single PROPPATCH.
+  static Future<void> setProperties(
+    Uri url,
+    String namespace,
+    Map<String, String> values, {
+    required String username,
+    required String password,
+    http.Client? client,
   }) async {
     final u = _withSlash(url);
     final c = CalDavClient(
@@ -495,10 +527,12 @@ class CalDavClient {
             b.element(
               'd:prop',
               nest: () {
-                b.element(
-                  namespace == 'DAV:' ? 'd:$property' : 'x:$property',
-                  nest: value,
-                );
+                values.forEach((property, value) {
+                  b.element(
+                    namespace == 'DAV:' ? 'd:$property' : 'x:$property',
+                    nest: value,
+                  );
+                });
               },
             );
           },
@@ -585,6 +619,26 @@ class CalDavClient {
         'urn:davdart',
         'description',
         description,
+        username: username,
+        password: password,
+        client: client,
+      );
+
+  /// Writes the workspace colour and icon of the journal collection at [url]
+  /// (`{urn:davdart}color` and `{urn:davdart}icon`, one PROPPATCH). An empty
+  /// value clears that property.
+  static Future<void> setAppearance(
+    Uri url, {
+    required String color,
+    required String icon,
+    required String username,
+    required String password,
+    http.Client? client,
+  }) =>
+      setProperties(
+        url,
+        'urn:davdart',
+        {'color': color, 'icon': icon},
         username: username,
         password: password,
         client: client,
