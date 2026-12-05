@@ -154,15 +154,14 @@ void main() {
       expect(_k('home-page'), findsOneWidget);
     });
 
-    testWidgets('a saved Projects picker is not a landing page: Notes', (
+    testWidgets('a saved Projects panel restores with its project tab', (
       t,
     ) async {
       final s = await restart(t, (a) {
         a.setSection(Section.projects);
         a.openProjectTab('q');
       });
-      expect(s.section, isNot(Section.projects));
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
       expect(s.activeTab, const DocTab.project('q'));
       expect(s.scopeUid, 'q');
     });
