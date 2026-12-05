@@ -824,7 +824,7 @@ void main() {
       expect(_avatarFill(t, 'projects-header-avatar'), purple);
       expect(
         find.descendant(
-          of: _k('rail-projects'),
+          of: _k('rail-ws-$id'),
           matching: find.byIcon(entityIcons['briefcase']!),
         ),
         findsOneWidget,
