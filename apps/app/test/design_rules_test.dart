@@ -300,6 +300,54 @@ final _rules = <_Rule>[
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
   _Rule(
+    'an avatar circle with an initial is drawn only by WorkspaceAvatar',
+    RegExp(r'CircleAvatar\(|substring\(\s*0\s*,\s*1\s*\)'),
+    exempt: {'lib/ui/workspace_avatar.dart'},
+    bad: "final initial = name.substring(0, 1);",
+  ),
+  _Rule(
+    'WorkspaceAvatar has one size: no size argument',
+    RegExp(r'WorkspaceAvatar\([^)]*\bsize:'),
+    bad: 'WorkspaceAvatar(name: n, size: 20)',
+  ),
+  _Rule(
+    'the edit pencil is the shared EditAction (menu items are counted)',
+    RegExp(r'FLucideIcons\.pencil\b|\bIcons\.edit'),
+    exempt: {'lib/ui/parts.dart'}, // EditAction
+    allow: {
+      // Menu rows and state icons, not edit buttons.
+      'lib/ui/comments_section.dart': 1, // edit-comment button (own tooltip)
+      'lib/ui/inbox_panel.dart': 1, // the "captured" reason icon
+      'lib/ui/mobile_item.dart': 1, // the preview/edit toggle
+      'lib/ui/note_menu.dart': 1,
+      'lib/ui/projects_panel.dart': 1,
+      'lib/ui/scope_bar.dart': 1,
+      'lib/ui/sections.dart': 2,
+      'lib/ui/tab_strip.dart': 1,
+    },
+    bad: 'IconAction(tooltip: "Edit", icon: FLucideIcons.pencil)',
+  ),
+  _Rule(
+    'progress bars, status pills, badges and icon buttons are defined once',
+    // The shared ones: ProjectProgressBar (progress_bar.dart), SegmentedBar
+    // (status_bar.dart), IconAction and EditAction (parts.dart), CountBadge,
+    // DotBadge, TagChip, TopTabPill, WorkspaceAvatar in their own files.
+    RegExp(
+      r'class\s+_?\w*(?:ProgressBar|SegmentedBar|StatusPill|IconAction|'
+      r'IconButton|EditAction|Pill|Badge|Avatar)\w*\s+extends',
+    ),
+    exempt: {
+      'lib/ui/progress_bar.dart',
+      'lib/ui/status_bar.dart',
+      'lib/ui/parts.dart',
+      'lib/ui/count_badge.dart',
+      'lib/ui/dot_badge.dart',
+      'lib/ui/top_tab.dart',
+      'lib/ui/workspace_avatar.dart',
+    },
+    bad: 'class MyProgressBar extends StatelessWidget {}',
+  ),
+  _Rule(
     'the tight line gap is not a vertical gap',
     // inlineGapTight is for items side by side in a tight line; a gap above,
     // below or between stacked rows is the vertical role (rowGap).

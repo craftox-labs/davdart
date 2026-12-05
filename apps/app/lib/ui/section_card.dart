@@ -30,7 +30,7 @@ class SectionCard extends StatelessWidget {
       padding: EdgeInsets.all(roomy ? t.space.cardPaddingRoomy : t.space.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.xs,
+        spacing: roomy ? t.space.cardHeadGap : t.space.xs,
         children: [
           SectionLabel(title, action: action),
           ...children,

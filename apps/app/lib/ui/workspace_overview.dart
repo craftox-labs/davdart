@@ -178,7 +178,7 @@ class _Portfolio extends StatelessWidget {
     Widget nameCell(ProjectRow r) => Row(
       spacing: t.space.inlineGap,
       children: [
-        WorkspaceAvatar(name: r.name, size: t.icons.avatar),
+        WorkspaceAvatar(name: r.name),
         Expanded(child: OverflowTip(r.name, style: t.type.bodyStyle)),
       ],
     );

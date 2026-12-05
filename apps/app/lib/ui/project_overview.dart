@@ -753,13 +753,7 @@ class _Block extends StatelessWidget {
       key: Key('overview-$id'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: t.space.rowGap),
-          child: Text(
-            title.toUpperCase(),
-            style: t.type.labelStyle.copyWith(color: t.muted),
-          ),
-        ),
+        SectionLabel(title, padding: EdgeInsets.only(bottom: t.space.rowGap)),
         if (children.isEmpty)
           EmptyState(empty, key: emptyKey == null ? null : Key(emptyKey!))
         else

@@ -203,11 +203,9 @@ class InboxEntry extends StatelessWidget {
                   onPress: open,
                 ),
               if (captured) ...[
-                IconAction(
+                EditAction(
                   key: Key('$prefix-edit-$uid'),
                   compact: !narrowLayout(context),
-                  tooltip: 'Edit',
-                  icon: FLucideIcons.pencil,
                   onPress: () => showEditCaptureDialog(context, state, item),
                 ),
                 if (state.tasksEditable)

@@ -196,6 +196,9 @@ class SpaceTokens {
   /// Padding inside a dashboard card (the workspace Overview's cards).
   double get cardPaddingRoomy => xl;
 
+  /// Gap under a dashboard card's title.
+  double get cardHeadGap => lg;
+
   /// Gap between a table's header row and its first row.
   double get tableHeadGap => lg;
 
@@ -300,10 +303,11 @@ class IconTokens {
     this.lg = 18,
     this.rail = 20,
     this.tree = 15,
-    this.avatar = 24,
+    this.avatar = 28,
   });
 
-  /// [avatar] is a project or workspace avatar in a list row.
+  /// [avatar] is the one size of every workspace and project avatar (rail,
+  /// panel header, list rows, tables).
   final double sm, md, lg, rail, tree, avatar;
 }
 

@@ -303,10 +303,8 @@ class DetailView extends StatelessWidget {
                     onPress: () => showMoveSpaceDialog(context, state, note),
                   ),
                 if (draft == null)
-                  IconAction(
+                  EditAction(
                     key: const Key('edit-note'),
-                    tooltip: 'Edit',
-                    icon: FLucideIcons.pencil,
                     onPress: () => state.startEdit(uid),
                   ),
                 IconAction(

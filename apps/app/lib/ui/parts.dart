@@ -45,6 +45,22 @@ class IconAction extends StatelessWidget {
   );
 }
 
+/// The one Edit button: a pencil icon button with the "Edit" tooltip. The
+/// item detail header and the About card both use it.
+class EditAction extends StatelessWidget {
+  const EditAction({super.key, required this.onPress, this.compact = false});
+  final VoidCallback? onPress;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => IconAction(
+    compact: compact,
+    tooltip: 'Edit',
+    icon: FLucideIcons.pencil,
+    onPress: onPress,
+  );
+}
+
 /// An icon that turns continuously while it is mounted; callers mount it only
 /// while busy, so no ticker runs when idle. Still under reduced motion.
 class SpinIcon extends StatefulWidget {

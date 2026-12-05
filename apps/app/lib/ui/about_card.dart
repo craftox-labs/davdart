@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart';
 
 import 'parts.dart';
 import 'section_card.dart';
@@ -76,15 +75,7 @@ class _AboutCardState extends State<AboutCard> {
       title: widget.title,
       roomy: true,
       action: widget.editable && !_editing
-          ? FButton(
-              key: Key('$p-edit'),
-              variant: FButtonVariant.ghost,
-              size: FButtonSizeVariant.xs,
-              mainAxisSize: MainAxisSize.min,
-              prefix: const Icon(FLucideIcons.pencil),
-              onPress: _start,
-              child: const Text('Edit'),
-            )
+          ? EditAction(key: Key('$p-edit'), onPress: _start)
           : null,
       children: [
         if (_editing) ...[

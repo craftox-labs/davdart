@@ -4,6 +4,8 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/about_card.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/parts.dart' show EditAction;
+import 'package:davdart_app/ui/workspace_avatar.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
@@ -188,6 +190,13 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('Edit is the shared pencil EditAction', (t) async {
+      await pumpCard(t, text: 'Hello');
+      expect(find.byType(EditAction), findsOneWidget);
+      expect(find.byIcon(FLucideIcons.pencil), findsOneWidget);
+      expect(find.byType(WorkspaceAvatar), findsNothing);
+    });
+
     testWidgets('Cancel drops the edit', (t) async {
       final saved = await pumpCard(t, text: 'Hello');
       await t.tap(_k('ab-edit'));
@@ -235,6 +244,12 @@ void main() {
         t.getRect(_k('ws-about')).bottom,
         lessThan(t.getRect(_k('ws-tile-projects')).top),
       );
+      // Every avatar on the page has the one token size.
+      for (final a in t.widgetList(find.byType(WorkspaceAvatar))) {
+        final r = t.getRect(find.byWidget(a));
+        expect(r.width, 28);
+        expect(r.height, 28);
+      }
       await t.pump(const Duration(seconds: 1));
     });
   });

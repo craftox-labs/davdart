@@ -262,7 +262,6 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   WorkspaceAvatar(
                     key: Key('project-avatar-${p.uid}'),
                     name: name(p),
-                    size: t.icons.avatar,
                   ),
                   SizedBox(width: t.space.sm),
                   Expanded(
