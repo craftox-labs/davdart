@@ -13,7 +13,6 @@ import 'calendar_view.dart';
 import 'events_panel.dart';
 import 'grid.dart';
 import 'home_board.dart';
-import 'inbox_panel.dart';
 import 'placeholder_card.dart';
 import 'sections.dart' show NotesSection;
 import 'empty_state.dart';
@@ -222,27 +221,6 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
-    final inboxItems = state.scopeUid == null
-        ? const <InboxItem>[]
-        : state.inboxOfProject(
-            state.projectIndex.projectOf(state.scopeUid!)?.uid ??
-                state.scopeUid!,
-          );
-    final inbox = inboxItems.isEmpty
-        ? null
-        : SectionCard(
-            key: const Key('proj-inbox'),
-            title: 'Inbox (${inboxItems.length})',
-            children: [
-              for (final i in inboxItems)
-                InboxEntry(
-                  state: state,
-                  item: i,
-                  now: clock,
-                  prefix: 'proj-inbox',
-                ),
-            ],
-          );
     final progress = _Progress(counts: counts);
     final tasks = _Tasks(state: state, tasks: open, now: clock);
     final upcoming = _Upcoming(
@@ -299,9 +277,7 @@ class _OverviewTab extends StatelessWidget {
             cells: [
               GridCell(
                 span: 7,
-                child: CardStack(
-                  children: [about, progress, tasks, upcoming, ?inbox],
-                ),
+                child: CardStack(children: [about, progress, tasks, upcoming]),
               ),
               GridCell(
                 span: 5,
@@ -310,7 +286,9 @@ class _OverviewTab extends StatelessWidget {
               ),
             ],
           ),
-          if (uid != null) CommentsSection(state: state, uid: uid),
+          // The last thing on the page: full width, collapsed until opened.
+          if (uid != null)
+            CommentsSection(state: state, uid: uid, initiallyCollapsed: true),
           if (uid != null)
             ActivitySection(state: state, uid: uid, project: true),
         ],

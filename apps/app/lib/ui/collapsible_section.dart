@@ -68,9 +68,17 @@ class CollapsibleSection extends StatefulWidget {
 }
 
 class _CollapsibleSectionState extends State<CollapsibleSection> {
-  late bool _collapsed = widget.prefKey != null
-      ? widget.prefs?.read(widget.prefKey!) == 'true'
-      : widget.initiallyCollapsed;
+  late bool _collapsed = _initial();
+
+  /// The saved state when there is one, else [CollapsibleSection.initiallyCollapsed].
+  bool _initial() {
+    final saved = widget.prefKey == null
+        ? null
+        : widget.prefs?.read(widget.prefKey!);
+    return saved == null || saved.isEmpty
+        ? widget.initiallyCollapsed
+        : saved == 'true';
+  }
 
   bool get _isCollapsed => widget.collapsed ?? _collapsed;
 

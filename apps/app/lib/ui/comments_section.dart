@@ -38,9 +38,18 @@ String relativeTime(DateTime? at, DateTime now) {
 /// The Comments section of a note or task page: the thread oldest first and a
 /// composer at the bottom. Own comments can be edited and deleted.
 class CommentsSection extends StatelessWidget {
-  const CommentsSection({super.key, required this.state, required this.uid});
+  const CommentsSection({
+    super.key,
+    required this.state,
+    required this.uid,
+    this.initiallyCollapsed = false,
+  });
   final AppState state;
   final String uid;
+
+  /// Starts collapsed when nothing saved says otherwise; the choice is kept
+  /// per item.
+  final bool initiallyCollapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +67,9 @@ class CommentsSection extends StatelessWidget {
           id: 'comments-$uid',
           title: 'Comments',
           count: comments.isEmpty ? null : comments.length,
+          prefs: state.prefs,
+          prefKey: 'davdart.comments-collapsed.v1.$uid',
+          initiallyCollapsed: initiallyCollapsed,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

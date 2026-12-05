@@ -441,7 +441,6 @@ int _projectPage(AppState s, String uid, DateTime now) {
       s.notesInScope.length +
       s.scopedTasks.length +
       s.scopedEvents.length +
-      s.inboxOfProject(uid).length +
       stats.total +
       counts.total;
 }

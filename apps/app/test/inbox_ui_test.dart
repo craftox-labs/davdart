@@ -370,19 +370,14 @@ void projectTests() {
       expect(_k('home-inbox-project-n1'), findsNothing);
     });
 
-    testWidgets('a project Overview lists its open items, hidden when none', (
-      t,
-    ) async {
+    testWidgets('a project Overview has no Inbox block (the user space is '
+        'the inbox)', (t) async {
       final s = await _app(t, notes: _projNotes);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(_k('proj-inbox'), findsOneWidget);
-      expect(_k('proj-inbox-item-a1'), findsOneWidget);
-      expect(_k('proj-inbox-item-b1'), findsNothing);
-      expect(_k('proj-inbox-item-a2'), findsNothing); // closed
-      await s.closeInboxItem('a1');
-      await t.pumpAndSettle();
       expect(_k('proj-inbox'), findsNothing);
+      expect(_k('proj-inbox-item-a1'), findsNothing);
+      expect(find.textContaining('Inbox ('), findsNothing);
     });
 
     testWidgets('capturing in a scoped project files the item there', (

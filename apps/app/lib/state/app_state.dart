@@ -2017,12 +2017,6 @@ class AppState extends ChangeNotifier {
     return tree.find(p)?.note;
   }
 
-  /// Open inbox items filed under project [uid], newest first.
-  List<InboxItem> inboxOfProject(String uid) => [
-    for (final i in inboxOpen)
-      if (i.projectUid == uid) i,
-  ];
-
   /// Files item [uid] under project [projectUid], or takes it out of any
   /// project when that is null. False when it did not go through.
   Future<bool> setInboxProject(String uid, String? projectUid) async {

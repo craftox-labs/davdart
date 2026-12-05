@@ -237,6 +237,27 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('Comments is the last, full-width, collapsed section', (
+      t,
+    ) async {
+      final s = await _app(t);
+      final uid = s.scopeUid!;
+      final id = 'comments-$uid';
+      expect(_k(id), findsOneWidget);
+      // Collapsed by default: the toggle is there, the body is not.
+      expect(_k('$id-toggle'), findsOneWidget);
+      expect(find.byKey(const Key('comment-field')), findsNothing);
+      // Below every card of the grid, spanning the page's width.
+      final comments = t.getRect(_k(id));
+      for (final card in ['proj-progress', 'overview-recent', 'proj-detail']) {
+        expect(comments.top, greaterThanOrEqualTo(t.getRect(_k(card)).bottom));
+      }
+      final about = t.getRect(_k('project-about'));
+      expect(comments.left, closeTo(about.left, 1));
+      expect(_k('proj-inbox'), findsNothing);
+      await _end(t);
+    });
+
     testWidgets('a restored project scope opens its page again', (t) async {
       final prefs = MemoryStorage()
         ..write('davdart.tabs.v1.default', '["p:p"]')
