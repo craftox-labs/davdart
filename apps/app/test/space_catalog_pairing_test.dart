@@ -217,58 +217,64 @@ void main() {
     expect((work.notes, work.tasks, work.events), (false, true, false));
   });
 
-  test('a paired workspace is not gone when only its calendar disappears', () async {
-    var body =
-        _header +
-        _journal +
-        '<X:calendar>abc-cal</X:calendar>'
-            '</prop></propstat></response>' +
-        _calendar +
-        '</multistatus>';
-    final client = MockClient((r) async {
-      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(body, 207);
-      }
-      return http.Response('', 404);
-    });
-    final c = _catalog(MemoryStorage(), client);
-    await c.signIn('tm', 'pw');
-    final id = c.spaces.single.id;
+  test(
+    'a paired workspace is not gone when only its calendar disappears',
+    () async {
+      var body =
+          _header +
+          _journal +
+          '<X:calendar>abc-cal</X:calendar>'
+              '</prop></propstat></response>' +
+          _calendar +
+          '</multistatus>';
+      final client = MockClient((r) async {
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(body, 207);
+        }
+        return http.Response('', 404);
+      });
+      final c = _catalog(MemoryStorage(), client);
+      await c.signIn('tm', 'pw');
+      final id = c.spaces.single.id;
 
-    body =
-        _header +
-        _journal +
-        '<X:calendar>abc-cal</X:calendar>'
-            '</prop></propstat></response>' +
-        '</multistatus>';
-    await c.refresh();
+      body =
+          _header +
+          _journal +
+          '<X:calendar>abc-cal</X:calendar>'
+              '</prop></propstat></response>' +
+          '</multistatus>';
+      await c.refresh();
 
-    // The journal is still on the server: never flagged or removable; the
-    // missing calendar is a separate note.
-    expect(c.gone, isEmpty);
-    expect(c.calendarMissing, {id});
-    expect(c.spaces.single.calendar, 'tm/abc-cal/');
-  });
+      // The journal is still on the server: never flagged or removable; the
+      // missing calendar is a separate note.
+      expect(c.gone, isEmpty);
+      expect(c.calendarMissing, {id});
+      expect(c.spaces.single.calendar, 'tm/abc-cal/');
+    },
+  );
 
-  test('a calendar later claimed by another journal is absorbed, not gone', () async {
-    final storage = MemoryStorage();
-    storage.write(
-      'davdart.spaces.v1',
-      '[{"id":"srv-tm%2Fabc-cal%2F","name":"Calendar",'
-          '"collection":"tm/abc-cal/"}]',
-    );
-    final body =
-        '$_header$_journal<X:calendar>abc-cal</X:calendar>'
-        '</prop></propstat></response>$_calendar</multistatus>';
-    final c = _catalog(storage, _server(body));
+  test(
+    'a calendar later claimed by another journal is absorbed, not gone',
+    () async {
+      final storage = MemoryStorage();
+      storage.write(
+        'davdart.spaces.v1',
+        '[{"id":"srv-tm%2Fabc-cal%2F","name":"Calendar",'
+            '"collection":"tm/abc-cal/"}]',
+      );
+      final body =
+          '$_header$_journal<X:calendar>abc-cal</X:calendar>'
+          '</prop></propstat></response>$_calendar</multistatus>';
+      final c = _catalog(storage, _server(body));
 
-    await c.signIn('tm', 'pw');
+      await c.signIn('tm', 'pw');
 
-    // It still exists on the server as part of the journal's workspace.
-    expect(c.gone, isEmpty);
-    expect(c.absorbed.keys, {'srv-tm%2Fabc-cal%2F'});
-    expect(c.spaces.map((s) => s.name), contains('Calendar'));
-  });
+      // It still exists on the server as part of the journal's workspace.
+      expect(c.gone, isEmpty);
+      expect(c.absorbed.keys, {'srv-tm%2Fabc-cal%2F'});
+      expect(c.spaces.map((s) => s.name), contains('Calendar'));
+    },
+  );
 
   test('a paired catalog entry loads, saves and renames', () {
     final storage = MemoryStorage();

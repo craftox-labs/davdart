@@ -20,7 +20,6 @@ import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
 import 'note_inline.dart' show noteInlineValue;
-import 'workspace_avatar.dart' show AvatarTitle;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
 import 'section_card.dart';
@@ -215,16 +214,8 @@ class _OverviewTab extends StatelessWidget {
         ? const SizedBox.shrink()
         : AboutCard(
             keyPrefix: 'project-about',
-            lead: AvatarTitle(
-              _projectName(state, uid),
-              look: state.projectLookOf(uid),
-              text: _projectName(state, uid),
-              style: tokensOf(context).type.titleStyle,
-              avatarKey: const Key('project-about-avatar'),
-            ),
             text: noteInlineValue(state, uid),
             editable: state.editable,
-            placeholder: 'Describe the project…',
             onSave: (text) async {
               if (!await state.setNoteText(uid, text)) {
                 state.reportNotSaved(state.error ?? 'could not save');
@@ -326,11 +317,6 @@ class _OverviewTab extends StatelessWidget {
       ),
     );
   }
-}
-
-String _projectName(AppState state, String uid) {
-  final n = state.tree.find(uid)?.note;
-  return n == null || n.summary.isEmpty ? 'Untitled' : n.summary;
 }
 
 /// Progress is real and derived: percent, done over total tasks, overdue, and

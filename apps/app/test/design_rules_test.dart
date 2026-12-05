@@ -407,6 +407,14 @@ final _rules = <_Rule>[
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
   ),
   _Rule(
+    'there is one About card',
+    // The workspace and the project pages share AboutCard: no second class
+    // named for it and no other card titled About.
+    RegExp(r"class\s+_?\w*About\w*\s+extends|title:\s*'About'"),
+    exempt: {'lib/ui/about_card.dart'},
+    bad: "SectionCard(title: 'About', children: [])",
+  ),
+  _Rule(
     'progress bars, status pills, badges and icon buttons are defined once',
     // The shared ones: ProjectProgressBar (progress_bar.dart), SegmentedBar
     // (status_bar.dart), IconAction and EditAction (parts.dart), CountBadge,

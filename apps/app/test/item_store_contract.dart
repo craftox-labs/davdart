@@ -16,7 +16,8 @@ void runItemStoreContract(String backend, ItemStore Function() create) {
 
     test('a record written is read back unchanged', () async {
       const key = 'davdart.space.v1/item/n1';
-      const value = '{"local":{"ics":"BEGIN:VJOURNAL\\nUID:n1\\nEND:VJOURNAL\\n"},'
+      const value =
+          '{"local":{"ics":"BEGIN:VJOURNAL\\nUID:n1\\nEND:VJOURNAL\\n"},'
           '"dirty":true}';
       await items.write(key, value);
 
@@ -57,20 +58,26 @@ void runItemStoreContract(String backend, ItemStore Function() create) {
       await items.writeMany({'b': '2', 'a': '1', 'c': ''});
 
       expect(await items.keys(), ['b', 'a', 'c']);
-      expect(await items.readMany(['b', 'a', 'c']), {'b': '2', 'a': '1', 'c': ''});
-    });
-
-    test('a bulk write replaces the records it names and keeps the rest',
-        () async {
-      await items.writeMany({'a': '1', 'b': '2'});
-      await items.writeMany({'b': '22', 'c': '3'});
-
-      expect(await items.readMany(['a', 'b', 'c']), {
+      expect(await items.readMany(['b', 'a', 'c']), {
+        'b': '2',
         'a': '1',
-        'b': '22',
-        'c': '3',
+        'c': '',
       });
     });
+
+    test(
+      'a bulk write replaces the records it names and keeps the rest',
+      () async {
+        await items.writeMany({'a': '1', 'b': '2'});
+        await items.writeMany({'b': '22', 'c': '3'});
+
+        expect(await items.readMany(['a', 'b', 'c']), {
+          'a': '1',
+          'b': '22',
+          'c': '3',
+        });
+      },
+    );
 
     test('a bulk read returns the keys asked for, in that order', () async {
       await items.writeMany({'a': '1', 'b': '2', 'c': '3'});

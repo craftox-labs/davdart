@@ -161,10 +161,7 @@ void main() {
 
     // One record reads back changed: the import must notice and keep the blob,
     // even though every other record came back unchanged.
-    final items = _MangledBulkItems(
-      newItemStore(),
-      'davdart.space.v1/item/n2',
-    );
+    final items = _MangledBulkItems(newItemStore(), 'davdart.space.v1/item/n2');
     final store = PersistentNoteStore(storage, items: items);
     expect([for (final s in await store.all()) s.local.summary]..sort(), [
       'A',

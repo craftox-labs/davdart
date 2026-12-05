@@ -32,8 +32,7 @@ class FakeSyncClock {
 
   /// Timers a scheduler still expects to fire. After a pause or a Space
   /// switch every timer must have been cancelled or fired.
-  Iterable<FakeSyncTimer> get activeTimers =>
-      timers.where((t) => t.isActive);
+  Iterable<FakeSyncTimer> get activeTimers => timers.where((t) => t.isActive);
 
   /// A cancelled callback that nevertheless reaches the scheduler, as a
   /// timer that was already in flight when the Space changed can.

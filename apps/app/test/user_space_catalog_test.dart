@@ -16,12 +16,7 @@ String _listing(String entries) =>
     '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" '
     'xmlns:X="urn:davdart">$entries</multistatus>';
 
-String _journal(
-  String id,
-  String name, {
-  String? pairing,
-  String? owner,
-}) =>
+String _journal(String id, String name, {String? pairing, String? owner}) =>
     '<response><href>/dav/tm/$id/</href><propstat><prop>'
     '<displayname>$name</displayname>'
     '<resourcetype><collection/><C:calendar/></resourcetype>'

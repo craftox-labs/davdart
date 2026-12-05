@@ -60,23 +60,24 @@ void main() {
     expect(s.scopeUid, isNull);
   });
 
-  testWidgets('pruning the active project tab falls back to the whole workspace', (
-    t,
-  ) async {
-    final prefs = MemoryStorage();
-    final s = await pumpTasksApp(t, notes: _notes, prefs: prefs);
-    s.openFolder('f');
-    s.openProjectTab('p');
-    await t.pumpAndSettle();
-    expect(s.scopeUid, 'p');
-    await s.deleteNote('p');
-    await t.pumpAndSettle();
-    expect(s.activeTab, isNull);
-    // Home is the whole workspace: the loose scope does not come back.
-    expect(s.scopeUid, isNull);
-    s.openNoteTab('n1');
-    s.showHome();
-    await t.pumpAndSettle();
-    expect(s.scopeUid, isNull);
-  });
+  testWidgets(
+    'pruning the active project tab falls back to the whole workspace',
+    (t) async {
+      final prefs = MemoryStorage();
+      final s = await pumpTasksApp(t, notes: _notes, prefs: prefs);
+      s.openFolder('f');
+      s.openProjectTab('p');
+      await t.pumpAndSettle();
+      expect(s.scopeUid, 'p');
+      await s.deleteNote('p');
+      await t.pumpAndSettle();
+      expect(s.activeTab, isNull);
+      // Home is the whole workspace: the loose scope does not come back.
+      expect(s.scopeUid, isNull);
+      s.openNoteTab('n1');
+      s.showHome();
+      await t.pumpAndSettle();
+      expect(s.scopeUid, isNull);
+    },
+  );
 }

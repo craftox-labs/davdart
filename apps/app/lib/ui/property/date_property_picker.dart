@@ -10,7 +10,11 @@ import 'option_picker.dart';
 /// The next Monday after [now] (a Monday gives the one a week on).
 DateTime nextWeekDay([DateTime? now]) {
   final today = dayFromToday(0, now);
-  return today.add(Duration(days: DateTime.daysPerWeek - today.weekday + 1));
+  return DateTime.utc(
+    today.year,
+    today.month,
+    today.day + DateTime.daysPerWeek - today.weekday + 1,
+  );
 }
 
 /// A date in a picker: Today, Tomorrow and Next week (the next Monday), then

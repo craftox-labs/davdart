@@ -5,6 +5,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart' show dayLabel;
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/details_card.dart';
+import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
 import 'package:forui/forui.dart';
 import 'package:flutter/widgets.dart';
@@ -120,8 +121,10 @@ void main() {
       expect(_k('placeholder-project-about'), findsNothing);
       expect(_k('project-about'), findsOneWidget);
       expect(_k('project-about-edit'), findsOneWidget);
-      expect(_k('project-about-avatar'), findsOneWidget);
-      expect(find.text('Alpha'), findsWidgets);
+      // The same card as the workspace's: a label, no avatar or title line.
+      expect(find.text('ABOUT'), findsOneWidget);
+      expect(find.text('Add a description'), findsOneWidget);
+      expect(find.byType(AvatarTitle), findsNothing);
       expect(_k('placeholder-project-milestones'), findsOneWidget);
       expect(_k('proj-placeholder-due'), findsOneWidget);
       // Status is derived; the other details are empty note fields.

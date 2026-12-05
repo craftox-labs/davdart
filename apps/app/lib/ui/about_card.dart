@@ -15,25 +15,13 @@ class AboutCard extends StatefulWidget {
     super.key,
     required this.text,
     required this.onSave,
-    this.title = 'About',
-    this.placeholder = 'Add a description',
     this.editable = true,
     this.keyPrefix = 'about',
-    this.editHint = 'Markdown is supported',
-    this.lead,
   });
 
   final String text;
   final Future<void> Function(String text) onSave;
-  final String title;
-  final String placeholder;
   final bool editable;
-
-  /// A line above the text (a project's avatar and name).
-  final Widget? lead;
-
-  /// Shown in the edit field under the placeholder's words.
-  final String editHint;
 
   /// Prefix of the keys of the card's parts (`-text`, `-edit`, `-field`,
   /// `-save`, `-cancel`, `-placeholder`).
@@ -44,6 +32,8 @@ class AboutCard extends StatefulWidget {
 }
 
 class _AboutCardState extends State<AboutCard> {
+  static const _placeholder = 'Add a description';
+
   final _controller = TextEditingController();
   bool _editing = false;
   bool _saving = false;
@@ -81,18 +71,17 @@ class _AboutCardState extends State<AboutCard> {
     final text = widget.text.trim();
     return SectionCard(
       key: Key(p),
-      title: widget.title,
+      title: 'About',
       action: widget.editable && !_editing
           ? EditAction(key: Key('$p-edit'), onPress: _start)
           : null,
       children: [
-        ?widget.lead,
         if (_editing) ...[
           field(
             key: Key('$p-field'),
             controller: _controller,
             autofocus: true,
-            hint: '${widget.placeholder} (${widget.editHint})',
+            hint: '${_placeholder} (${'Markdown is supported'})',
             minLines: 3,
             maxLines: 8,
           ),
@@ -115,7 +104,7 @@ class _AboutCardState extends State<AboutCard> {
           ),
         ] else if (text.isEmpty)
           Text(
-            widget.placeholder,
+            _placeholder,
             key: Key('$p-placeholder'),
             style: t.type.bodyStyle.copyWith(color: t.muted),
           )
