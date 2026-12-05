@@ -257,14 +257,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Titles of the two top cards share a baseline, pencil or not.
+      // A heading first in the text sits flush under the card title row.
       await s.setWorkspaceDescription('# Heading\n\nBody');
       await t.pumpAndSettle();
-      expect(
-        t.getTopLeft(find.text('ABOUT')).dy,
-        t.getTopLeft(find.text('TASKS BY STATUS')).dy,
-      );
-      // The stat strip comes first, About below it.
+      // The stat tiles come first, About below them.
       expect(
         t.getRect(_k('ws-tile-projects')).bottom,
         lessThan(t.getRect(_k('ws-about')).top),

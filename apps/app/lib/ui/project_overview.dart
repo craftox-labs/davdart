@@ -620,7 +620,7 @@ class StatTiles extends StatelessWidget {
       );
       return Column(
         key: tilesKey,
-        spacing: t.space.rowGap,
+        spacing: t.space.cardGap,
         children: [
           for (var i = 0; i < stats.length; i += perRow)
             row(

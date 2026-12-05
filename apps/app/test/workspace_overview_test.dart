@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/home_page.dart' show HomeViewSwitcher;
 import 'package:davdart_app/ui/app.dart';
@@ -129,48 +130,73 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('wide: the stat strip first, then two columns', (t) async {
+    testWidgets('wide: tiles, About and Portfolio on two thirds, the rest '
+        'beside', (t) async {
       await _app(t);
       final tiles = t.getRect(_k('ws-tile-projects'));
       final about = t.getRect(_k('ws-about'));
       final folio = t.getRect(_k('ws-portfolio'));
       final status = t.getRect(_k('ws-by-status'));
       final next = t.getRect(_k('ws-upcoming'));
-      // The strip sits above both columns.
+      expect(tiles.left, folio.left);
       expect(tiles.bottom, lessThan(about.top));
-      expect(tiles.bottom, lessThan(status.top));
-      // Left: About, then Portfolio; right: Tasks by status, then Upcoming.
       expect(about.left, folio.left);
       expect(about.bottom, lessThan(folio.top));
       expect(folio.width / status.width, closeTo(7 / 5, 0.1));
       expect(status.left, greaterThan(folio.right));
       expect(status.left, next.left);
       expect(next.top, greaterThan(status.bottom));
-      // The two top cards start at the same y and share a title line.
-      expect(status.top, closeTo(about.top, 0.5));
-      expect(
-        t.getTopLeft(find.text('ABOUT')).dy,
-        t.getTopLeft(find.text('TASKS BY STATUS')).dy,
-      );
+      expect(status.top, closeTo(tiles.top, 0.5));
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the four tiles span the full width; title lines up', (
+    testWidgets('the four tiles fill the left column; title lines up', (
       t,
     ) async {
       await _app(t);
       final folio = t.getRect(_k('ws-portfolio'));
-      final status = t.getRect(_k('ws-by-status'));
       final ids = ['projects', 'tasks', 'rate', 'events'];
       final rects = [for (final i in ids) t.getRect(_k('ws-tile-$i'))];
       expect(rects.first.left, folio.left);
-      expect(rects.last.right, closeTo(status.right, 0.5));
+      expect(rects.last.right, closeTo(folio.right, 0.5));
       expect({for (final r in rects) r.width.round()}.length, 1);
       expect({for (final r in rects) r.height.round()}.length, 1);
       expect(
         t.getRect(find.byKey(const Key('page-title'))).left,
         closeTo(folio.left, 0.5),
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('phone: one gap between tiles, cards and columns', (t) async {
+      await _app(t, size: const Size(390, 900), viaPanel: false);
+      expect(t.takeException(), isNull);
+      final gap = Tokens.light.space.cardGap;
+      Rect r(String k) => t.getRect(_k(k));
+      final tiles = [
+        for (final i in ['projects', 'tasks', 'rate', 'events'])
+          r('ws-tile-$i'),
+      ];
+      // 2 x 2 tiles: the horizontal and the vertical gap are the card gap.
+      expect(tiles[1].left - tiles[0].right, closeTo(gap, 0.5));
+      expect(tiles[3].left - tiles[2].right, closeTo(gap, 0.5));
+      expect(tiles[2].top - tiles[0].bottom, closeTo(gap, 0.5));
+      // Down the page: tiles, About, Portfolio, then the stacked second
+      // column, every neighbouring pair one gap apart.
+      final stack = [
+        tiles[2],
+        r('ws-about'),
+        r('ws-portfolio'),
+        r('ws-by-status'),
+        r('ws-upcoming'),
+      ];
+      for (var i = 1; i < stack.length; i++) {
+        expect(
+          stack[i].top - stack[i - 1].bottom,
+          closeTo(gap, 0.5),
+          reason: 'between item ${i - 1} and $i',
+        );
+      }
       await t.pump(const Duration(seconds: 1));
     });
 
