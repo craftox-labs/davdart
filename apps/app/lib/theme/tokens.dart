@@ -312,7 +312,7 @@ class IconTokens {
     this.lg = 18,
     this.rail = 20,
     this.tree = 15,
-    this.avatar = 28,
+    this.avatar = 24,
   });
 
   /// [avatar] is the one size of every workspace and project avatar (rail,

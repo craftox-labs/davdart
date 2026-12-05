@@ -33,7 +33,7 @@ class WorkspaceAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: colour.solid, shape: BoxShape.circle),
       child: icon != null
-          ? Icon(icon, size: t.icons.md, color: colour.on, semanticLabel: name)
+          ? Icon(icon, size: t.icons.sm, color: colour.on, semanticLabel: name)
           : Text(
               initial,
               semanticsLabel: name,
