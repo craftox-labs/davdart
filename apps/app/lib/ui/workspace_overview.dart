@@ -98,10 +98,17 @@ class WorkspaceOverviewPage extends StatelessWidget {
               children: [
                 tiles,
                 AboutCard(
+                  // One card per workspace: a switch drops an open edit
+                  // (its draft is cancelled), and Save writes to the
+                  // workspace the card was built for.
+                  key: ValueKey('about-${state.currentSpaceId}'),
                   keyPrefix: 'ws-about',
                   text: state.currentDescription,
                   editable: state.editable && state.canDescribe,
-                  onSave: state.setWorkspaceDescription,
+                  onSave: (text) => state.setWorkspaceDescription(
+                    text,
+                    id: state.currentSpaceId,
+                  ),
                 ),
                 _Portfolio(state: state, stats: s, now: clock),
               ],

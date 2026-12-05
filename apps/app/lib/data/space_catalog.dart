@@ -919,11 +919,14 @@ class SpaceCatalog {
           tasks: f.tasks,
           events: f.events,
           hidden: spaces[at].hidden,
-          description: f.description.isNotEmpty
-              ? f.description
-              : spaces[at].description,
+          // An unsent local text wins and is sent; else the server's text,
+          // and a local text the empty server lacks is sent too.
+          description: spaces[at].descriptionPending || f.description.isEmpty
+              ? spaces[at].description
+              : f.description,
           descriptionPending:
-              f.description.isEmpty && spaces[at].description.isNotEmpty,
+              spaces[at].descriptionPending ||
+              (f.description.isEmpty && spaces[at].description.isNotEmpty),
         );
         _applyName(at, f.name);
         added++;
@@ -1278,10 +1281,16 @@ class SpaceCatalog {
     return null;
   }
 
+  /// True for a refusal that means the share is read-only.
+  static bool _readOnly(Object e) =>
+      e is CalDavException && (e.statusCode == 403 || e.statusCode == 405);
+
   /// Sets the description of Space [id]. The local value is kept first, so
   /// the text is never lost; an account Space then writes it to its journal
   /// collection (PROPPATCH). Null means done, else why the server write
-  /// failed (the text stays, marked unsent, until the next successful save).
+  /// failed (the text stays, marked unsent, until a retry succeeds). A
+  /// read-only refusal returns 'read-only' and clears the mark: the local
+  /// text stays only until the next discovery.
   Future<String?> setDescription(String id, String text) async {
     final t = text.trim();
     final i = spaces.indexWhere((s) => s.id == id);
@@ -1289,26 +1298,63 @@ class SpaceCatalog {
     final a = account;
     final path = spaces[i].collection;
     final remote = path != null && a != null;
-    spaces[i] = spaces[i].withDescription(t, pending: remote);
+    // A signed-out copy of an account workspace keeps its edit unsent, for
+    // the next sign-in.
+    final owed = remote || (path == null && id.startsWith('srv-'));
+    spaces[i] = spaces[i].withDescription(t, pending: owed);
     _save();
     if (!remote) return null;
+    final err = await _sendDescription(id, path, t, a);
+    return err;
+  }
+
+  Future<String?> _sendDescription(
+    String id,
+    String path,
+    String text,
+    Account a,
+  ) async {
     try {
       await CalDavClient.setDescription(
         _davBase.resolve(path),
-        t,
+        text,
         username: a.user,
         password: a.password,
         client: httpClient,
       );
     } catch (e) {
+      if (_readOnly(e)) {
+        final j = spaces.indexWhere((s) => s.id == id);
+        if (j >= 0 && spaces[j].description == text) {
+          spaces[j] = spaces[j].withDescription(text);
+          _save();
+        }
+        return 'read-only';
+      }
       return 'could not reach the server ($e)';
     }
     final j = spaces.indexWhere((s) => s.id == id);
-    if (j >= 0 && spaces[j].description == t) {
-      spaces[j] = spaces[j].withDescription(t);
+    if (j >= 0 && spaces[j].description == text) {
+      spaces[j] = spaces[j].withDescription(text);
       _save();
     }
     return null;
+  }
+
+  /// Sends every unsent description of an account workspace. The mark is
+  /// cleared only by a success (or a read-only refusal). Returns the names of
+  /// the workspaces that turned out to be read-only.
+  Future<List<String>> flushDescriptions() async {
+    final a = account;
+    if (a == null) return const [];
+    final readOnly = <String>[];
+    for (final s in [...spaces]) {
+      final path = s.collection;
+      if (path == null || !s.descriptionPending) continue;
+      final err = await _sendDescription(s.id, path, s.description, a);
+      if (err == 'read-only') readOnly.add(s.name);
+    }
+    return readOnly;
   }
 
   /// Creates a new collection on the server and a Space for it.
@@ -1486,6 +1532,9 @@ class SpaceCatalog {
         s.name,
         hidden: s.hidden,
         description: s.description,
+        // An unsent description survives sign-out and goes out at the next
+        // sign-in.
+        descriptionPending: s.descriptionPending,
       );
       // It is a plain local copy now: forget the sync bases, so signing in
       // again merges by note id and never replays local deletes to the server.

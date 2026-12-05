@@ -128,6 +128,72 @@ void main() {
     );
   });
 
+  group('pending descriptions', () {
+    test('sign-out keeps an unsent text and the next sign-in sends it, '
+        'whatever the server holds', () async {
+      for (final server in ['', 'Server text']) {
+        final fake = _Fake(_listing(description: server));
+        final c = _catalog(MemoryStorage(), fake);
+        await c.signIn('tm', 'pw');
+        final id = c.spaces.firstWhere((s) => s.collection == 'tm/ws/').id;
+        fake.patchStatus = 500;
+        await c.setDescription(id, 'Unsent');
+        c.signOut();
+        var sp = c.spaces.firstWhere((s) => s.id == id);
+        expect(sp.description, 'Unsent', reason: 'kept at sign-out');
+        expect(sp.descriptionPending, isTrue);
+        fake.patchStatus = 207;
+        fake.patches.clear();
+        await c.signIn('tm', 'pw');
+        sp = c.spaces.firstWhere((s) => s.id == id);
+        expect(sp.description, 'Unsent', reason: 'local pending text wins');
+        await c.flushDescriptions();
+        expect(fake.patches.join(), contains('Unsent'));
+        sp = c.spaces.firstWhere((s) => s.id == id);
+        expect(sp.descriptionPending, isFalse);
+      }
+    });
+
+    test(
+      'a retry sends the pending text and clears the flag only on success',
+      () async {
+        final fake = _Fake(_listing());
+        final c = _catalog(MemoryStorage(), fake);
+        await c.signIn('tm', 'pw');
+        final id = c.spaces.firstWhere((s) => s.collection == 'tm/ws/').id;
+        fake.patchStatus = 500;
+        await c.setDescription(id, 'Later');
+        expect(await c.flushDescriptions(), isEmpty);
+        expect(
+          c.spaces.firstWhere((s) => s.id == id).descriptionPending,
+          isTrue,
+        );
+        fake.patchStatus = 207;
+        await c.flushDescriptions();
+        expect(
+          c.spaces.firstWhere((s) => s.id == id).descriptionPending,
+          isFalse,
+        );
+      },
+    );
+
+    test('a read-only share (403) clears the flag and says so', () async {
+      final fake = _Fake(_listing(description: 'Server'));
+      final c = _catalog(MemoryStorage(), fake);
+      await c.signIn('tm', 'pw');
+      final id = c.spaces.firstWhere((s) => s.collection == 'tm/ws/').id;
+      fake.patchStatus = 403;
+      expect(await c.setDescription(id, 'Mine'), 'read-only');
+      expect(
+        c.spaces.firstWhere((s) => s.id == id).descriptionPending,
+        isFalse,
+      );
+      // The next discovery brings the server's text back.
+      await c.signIn('tm', 'pw');
+      expect(c.spaces.firstWhere((s) => s.id == id).description, 'Server');
+    });
+  });
+
   group('About card', () {
     Future<List<String>> pumpCard(
       WidgetTester t, {
@@ -224,6 +290,57 @@ void main() {
     testWidgets('read-only shows no Edit button', (t) async {
       await pumpCard(t, text: 'Hello', editable: false);
       expect(_k('ab-edit'), findsNothing);
+    });
+  });
+
+  group('saving into the right workspace', () {
+    test(
+      'Save goes to the workspace id it was given, not the open one',
+      () async {
+        final storage = MemoryStorage();
+        final c = catalogWithPlanning(storage);
+        final a = c.add('A');
+        final b = c.add('B');
+        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        await s.load();
+        await s.switchSpace(b.id);
+        await s.setWorkspaceDescription('for A', id: a.id);
+        expect(c.spaces.firstWhere((x) => x.id == a.id).description, 'for A');
+        expect(c.spaces.firstWhere((x) => x.id == b.id).description, '');
+      },
+    );
+
+    testWidgets('a switch mid-edit cancels the draft; B stays untouched', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final a = c.add('A');
+      final b = c.add('B');
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      await s.switchSpace(a.id);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      await t.tap(_k('ws-about-edit'));
+      await t.pump();
+      await t.enterText(find.byType(EditableText).first, 'half typed');
+      await s.switchSpace(b.id);
+      await t.pumpAndSettle();
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      // The editor of A is gone; B shows its own empty About card.
+      expect(_k('ws-about-field'), findsNothing);
+      expect(_k('ws-about-placeholder'), findsOneWidget);
+      expect(c.spaces.firstWhere((x) => x.id == a.id).description, '');
+      expect(c.spaces.firstWhere((x) => x.id == b.id).description, '');
+      await t.pump(const Duration(seconds: 1));
     });
   });
 

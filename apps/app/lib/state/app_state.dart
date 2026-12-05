@@ -847,12 +847,21 @@ class AppState extends ChangeNotifier {
 
   /// Saves the open workspace's description. The text is kept locally even
   /// when the server write fails; that shows the "Not saved" notice.
-  Future<void> setWorkspaceDescription(String text) async {
-    final c = catalog, id = c?.current;
+  ///
+  /// The text goes to workspace [id] (the open one by default): an editor
+  /// passes the workspace it started on, so a switch mid-edit never saves
+  /// into another workspace.
+  Future<void> setWorkspaceDescription(String text, {String? id}) async {
+    final c = catalog;
+    id ??= c?.current;
     if (c == null || id == null) return;
     final err = await c.setDescription(id, text);
     notifyListeners();
-    if (err != null) reportNotSaved('description kept here only: $err');
+    if (err == 'read-only') {
+      reportNotSaved('read-only');
+    } else if (err != null) {
+      reportNotSaved('description kept here only: $err');
+    }
   }
 
   /// True when there is a catalog but no Space in it (a new install, or
@@ -3098,6 +3107,13 @@ class AppState extends ChangeNotifier {
   Future<bool?> _syncPass() async {
     var ok = true;
     String? failureMessage;
+    // Unsent workspace descriptions go out on every pass (the one retry
+    // hook: sync, refresh, resume and start all run through here).
+    final readOnly = await catalog?.flushDescriptions() ?? const <String>[];
+    if (readOnly.isNotEmpty) {
+      reportNotSaved('read-only');
+      notifyListeners();
+    }
     while (true) {
       final again = await session.syncPass(
         supportsNotes: () => supportsNotes,
