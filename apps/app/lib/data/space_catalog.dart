@@ -26,10 +26,9 @@ class SpaceInfo {
     bool events = true,
     this.hidden = false,
     this.description = '',
-    this.descriptionPending = false,
     this.color = '',
     this.icon = '',
-    this.appearancePending = false,
+    this.pending = const {},
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
        // tasks and events too, whatever the collection advertises. A paired
        // Space takes notes from the journal and tasks/events from the
@@ -78,45 +77,62 @@ class SpaceInfo {
   /// workspace keeps it here only.
   final String description;
 
-  /// True while a description edit has not reached the server: discovery
-  /// then keeps this value instead of the server's older one.
-  final bool descriptionPending;
-
-  SpaceInfo withDescription(String text, {bool pending = false}) =>
-      _copy(description: text, descriptionPending: pending);
-
   /// The workspace's palette colour key (`teal`; empty for the id's default
   /// colour) and icon name (empty for the initial). On the server they are
   /// the journal collection's `{urn:davdart}color` and `{urn:davdart}icon`; a
   /// local workspace keeps them here only.
   final String color, icon;
 
-  /// True while a colour or icon edit has not reached the server: discovery
-  /// then keeps these values instead of the server's older ones.
-  final bool appearancePending;
+  /// The synced properties (`description`, `color`, `icon`) whose last edit
+  /// has not reached the server: discovery keeps their local values instead
+  /// of the server's older ones, and every sync pass resends them.
+  final Set<String> pending;
 
-  SpaceInfo withAppearance(String color, String icon, {bool pending = false}) =>
-      _copy(color: color, icon: icon, appearancePending: pending);
+  /// The names of the synced properties, in write order.
+  static const props = ['description', 'color', 'icon'];
+
+  bool get descriptionPending => pending.contains('description');
+  bool get appearancePending =>
+      pending.contains('color') || pending.contains('icon');
+
+  /// The value of synced property [name].
+  String prop(String name) => switch (name) {
+    'description' => description,
+    'color' => color,
+    _ => icon,
+  };
+
+  /// This Space with the synced properties in [values] set; each is marked
+  /// unsent when [pending] is true, else settled.
+  SpaceInfo withProps(Map<String, String> values, {bool pending = false}) =>
+      _copy(
+        description: values['description'],
+        color: values['color'],
+        icon: values['icon'],
+        pending: {
+          for (final n in this.pending)
+            if (!values.containsKey(n)) n,
+          if (pending) ...values.keys,
+        },
+      );
 
   SpaceInfo _copy({
     String? name,
     Source? source,
     bool? hidden,
     String? description,
-    bool? descriptionPending,
     String? color,
     String? icon,
-    bool? appearancePending,
+    Set<String>? pending,
   }) => SpaceInfo(
     id,
     name ?? this.name,
     source: source ?? this.source,
     hidden: hidden ?? this.hidden,
     description: description ?? this.description,
-    descriptionPending: descriptionPending ?? this.descriptionPending,
     color: color ?? this.color,
     icon: icon ?? this.icon,
-    appearancePending: appearancePending ?? this.appearancePending,
+    pending: pending ?? this.pending,
   );
 
   /// The Space's collection, component set and kind in one descriptor.
@@ -299,10 +315,14 @@ class SpaceCatalog {
                 description: j['description'] is String
                     ? j['description'] as String
                     : '',
-                descriptionPending: j['descriptionPending'] == true,
                 color: j['color'] is String ? j['color'] as String : '',
                 icon: j['icon'] is String ? j['icon'] as String : '',
-                appearancePending: j['appearancePending'] == true,
+                pending: {
+                  if (j['pending'] is List)
+                    for (final n in j['pending'] as List)
+                      if (n is String && SpaceInfo.props.contains(n)) n,
+                  if (j['descriptionPending'] == true) 'description',
+                },
               ),
             );
           }
@@ -486,10 +506,9 @@ class SpaceCatalog {
             if (!s.events) 'events': false,
             if (s.hidden) 'hidden': true,
             if (s.description.isNotEmpty) 'description': s.description,
-            if (s.descriptionPending) 'descriptionPending': true,
             if (s.color.isNotEmpty) 'color': s.color,
             if (s.icon.isNotEmpty) 'icon': s.icon,
-            if (s.appearancePending) 'appearancePending': true,
+            if (s.pending.isNotEmpty) 'pending': s.pending.toList(),
           },
       ]),
     );
@@ -903,22 +922,22 @@ class SpaceCatalog {
     if (updated.source != s.source) spaces[i] = updated;
   }
 
-  /// The server's description wins, unless a local edit has not reached the
-  /// server yet (then the local text is kept, never lost to an older value).
-  void _applyDescription(int i, FoundCollection f) {
+  /// The server's description, colour and icon win, each unless a local
+  /// edit of it has not reached the server yet (then the local value is kept,
+  /// never lost to an older one).
+  void _applyProps(int i, FoundCollection f) {
     final s = spaces[i];
-    if (s.descriptionPending || s.description == f.description) return;
-    spaces[i] = s.withDescription(f.description);
-  }
-
-  /// Like the description: the server's colour and icon win, unless a local
-  /// edit has not reached the server yet.
-  void _applyAppearance(int i, FoundCollection f) {
-    final s = spaces[i];
-    if (s.appearancePending || (s.color == f.color && s.icon == f.icon)) {
-      return;
-    }
-    spaces[i] = s.withAppearance(f.color, f.icon);
+    final served = {
+      'description': f.description,
+      'color': f.color,
+      'icon': f.icon,
+    };
+    final take = {
+      for (final e in served.entries)
+        if (!s.pending.contains(e.key) && s.prop(e.key) != e.value)
+          e.key: e.value,
+    };
+    if (take.isNotEmpty) spaces[i] = s.withProps(take);
   }
 
   Future<int> _addFound(List<FoundCollection> found) async {
@@ -929,8 +948,7 @@ class SpaceCatalog {
       if (have >= 0) {
         _applyName(have, f.name);
         _applyComponents(have, f);
-        _applyDescription(have, f);
-        _applyAppearance(have, f);
+        _applyProps(have, f);
         continue;
       }
       // A local copy left by an earlier sign-out, or a Space connected to
@@ -944,7 +962,15 @@ class SpaceCatalog {
       }
       if (at >= 0) {
         final local = spaces[at];
-        final served = f.color.isNotEmpty || f.icon.isNotEmpty;
+        final served = {
+          'description': f.description,
+          'color': f.color,
+          'icon': f.icon,
+        };
+        String keep(String n, String server) =>
+            local.pending.contains(n) || server.isEmpty
+            ? local.prop(n)
+            : server;
         spaces[at] = SpaceInfo(
           spaces[at].id,
           spaces[at].name,
@@ -954,18 +980,17 @@ class SpaceCatalog {
           tasks: f.tasks,
           events: f.events,
           hidden: spaces[at].hidden,
-          // An unsent local text wins and is sent; else the server's text,
-          // and a local text the empty server lacks is sent too.
-          description: spaces[at].descriptionPending || f.description.isEmpty
-              ? spaces[at].description
-              : f.description,
-          descriptionPending:
-              spaces[at].descriptionPending ||
-              (f.description.isEmpty && spaces[at].description.isNotEmpty),
-          color: served ? f.color : local.color,
-          icon: served ? f.icon : local.icon,
-          appearancePending:
-              !served && (local.color.isNotEmpty || local.icon.isNotEmpty),
+          // Per property: an unsent local value wins and is sent; else the
+          // server's, and a local value the empty server lacks is sent too.
+          description: keep('description', f.description),
+          color: keep('color', f.color),
+          icon: keep('icon', f.icon),
+          pending: {
+            for (final n in SpaceInfo.props)
+              if (local.pending.contains(n) ||
+                  (served[n]!.isEmpty && local.prop(n).isNotEmpty))
+                n,
+          },
         );
         _applyName(at, f.name);
         added++;
@@ -1326,114 +1351,106 @@ class SpaceCatalog {
   static bool _readOnly(Object e) =>
       e is CalDavException && (e.statusCode == 403 || e.statusCode == 405);
 
-  /// Sets the description of Space [id]. The local value is kept first, so
-  /// the text is never lost; an account Space then writes it to its journal
-  /// collection (PROPPATCH). Null means done, else why the server write
-  /// failed (the text stays, marked unsent, until a retry succeeds). A
-  /// read-only refusal returns 'read-only' and clears the mark: the local
-  /// text stays only until the next discovery.
-  Future<String?> setDescription(String id, String text) async {
-    final t = text.trim();
+  /// Sets the description of Space [id]; see [setProps].
+  Future<String?> setDescription(String id, String text) =>
+      setProps(id, {'description': text.trim()});
+
+  /// Sets the colour key and icon name of Space [id] (empty for none); see
+  /// [setProps]. Only a value that changed is written, so saving a dialog
+  /// with no colour or icon change sends nothing.
+  Future<String?> setAppearance(String id, String color, String icon) {
+    final sp = spaces.where((s) => s.id == id).firstOrNull;
+    return setProps(id, {
+      if (sp == null || sp.color != color || sp.pending.contains('color'))
+        'color': color,
+      if (sp == null || sp.icon != icon || sp.pending.contains('icon'))
+        'icon': icon,
+    });
+  }
+
+  /// Sets synced properties of Space [id] (`description`, `color`, `icon`).
+  /// The local values are kept first, so nothing is lost; an account Space
+  /// then writes them to its journal collection in one PROPPATCH. Null means
+  /// done, else why the server write failed (the values stay, marked unsent,
+  /// until a retry succeeds). A read-only refusal returns 'read-only' and
+  /// clears the marks: the local values stay only until the next discovery.
+  Future<String?> setProps(String id, Map<String, String> values) async {
     final i = spaces.indexWhere((s) => s.id == id);
     if (i < 0) return 'No such workspace';
+    if (values.isEmpty) return null;
     final a = account;
     final path = spaces[i].collection;
     final remote = path != null && a != null;
     // A signed-out copy of an account workspace keeps its edit unsent, for
     // the next sign-in.
     final owed = remote || (path == null && id.startsWith('srv-'));
-    spaces[i] = spaces[i].withDescription(t, pending: owed);
+    spaces[i] = spaces[i].withProps(values, pending: owed);
     _save();
     if (!remote) return null;
-    final err = await _sendDescription(id, path, t, a);
-    return err;
+    return _sendProps(id, path, values, a);
   }
 
-  Future<String?> _sendDescription(
+  Future<String?> _sendProps(
     String id,
     String path,
-    String text,
+    Map<String, String> values,
     Account a,
   ) async {
+    void settle() {
+      final j = spaces.indexWhere((s) => s.id == id);
+      if (j < 0) return;
+      // Only values still equal to what was sent are settled: a newer edit
+      // made meanwhile stays unsent.
+      final done = {
+        for (final e in values.entries)
+          if (spaces[j].prop(e.key) == e.value) e.key: e.value,
+      };
+      if (done.isEmpty) return;
+      spaces[j] = spaces[j].withProps(done);
+      _save();
+    }
+
     try {
-      await CalDavClient.setDescription(
+      await CalDavClient.setProperties(
         _davBase.resolve(path),
-        text,
+        'urn:davdart',
+        values,
         username: a.user,
         password: a.password,
         client: httpClient,
       );
     } catch (e) {
       if (_readOnly(e)) {
-        final j = spaces.indexWhere((s) => s.id == id);
-        if (j >= 0 && spaces[j].description == text) {
-          spaces[j] = spaces[j].withDescription(text);
-          _save();
-        }
+        settle();
         return 'read-only';
       }
       return 'could not reach the server ($e)';
     }
-    final j = spaces.indexWhere((s) => s.id == id);
-    if (j >= 0 && spaces[j].description == text) {
-      spaces[j] = spaces[j].withDescription(text);
-      _save();
-    }
+    settle();
     return null;
   }
 
-  /// True when an account workspace has a description to send.
-  bool get hasPendingDescriptions =>
+  /// True when an account workspace has a synced property to send.
+  bool get hasPending =>
       account != null &&
-      spaces.any((s) => s.collection != null && s.descriptionPending);
+      spaces.any((s) => s.collection != null && s.pending.isNotEmpty);
 
-  /// Sends every unsent description of an account workspace. The mark is
-  /// cleared only by a success (or a read-only refusal). Returns the names of
-  /// the workspaces that turned out to be read-only.
-  Future<List<String>> flushDescriptions() async {
+  /// Sends every unsent property of an account workspace. A mark is cleared
+  /// only by a success (or a read-only refusal). Returns the names of the
+  /// workspaces that turned out to be read-only.
+  Future<List<String>> flushPending() async {
     final a = account;
     if (a == null) return const [];
     final readOnly = <String>[];
     for (final s in [...spaces]) {
       final path = s.collection;
-      if (path == null || !s.descriptionPending) continue;
-      final err = await _sendDescription(s.id, path, s.description, a);
+      if (path == null || s.pending.isEmpty) continue;
+      final err = await _sendProps(s.id, path, {
+        for (final n in s.pending) n: s.prop(n),
+      }, a);
       if (err == 'read-only') readOnly.add(s.name);
     }
     return readOnly;
-  }
-
-  /// Sets the colour key and icon name of Space [id] (empty for none). Kept
-  /// locally first; an account Space then writes both to its journal
-  /// collection (one PROPPATCH). Null means done, else why the server write
-  /// failed (the values stay, marked unsent, until the next successful save).
-  Future<String?> setAppearance(String id, String color, String icon) async {
-    final i = spaces.indexWhere((s) => s.id == id);
-    if (i < 0) return 'No such workspace';
-    final a = account;
-    final path = spaces[i].collection;
-    final remote = path != null && a != null;
-    spaces[i] = spaces[i].withAppearance(color, icon, pending: remote);
-    _save();
-    if (!remote) return null;
-    try {
-      await CalDavClient.setAppearance(
-        _davBase.resolve(path),
-        color: color,
-        icon: icon,
-        username: a.user,
-        password: a.password,
-        client: httpClient,
-      );
-    } catch (e) {
-      return 'could not reach the server ($e)';
-    }
-    final j = spaces.indexWhere((s) => s.id == id);
-    if (j >= 0 && spaces[j].color == color && spaces[j].icon == icon) {
-      spaces[j] = spaces[j].withAppearance(color, icon);
-      _save();
-    }
-    return null;
   }
 
   /// Creates a new collection on the server and a Space for it.
@@ -1613,7 +1630,7 @@ class SpaceCatalog {
         description: s.description,
         // An unsent description survives sign-out and goes out at the next
         // sign-in.
-        descriptionPending: s.descriptionPending,
+        pending: s.pending,
         color: s.color,
         icon: s.icon,
       );

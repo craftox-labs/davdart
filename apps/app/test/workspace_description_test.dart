@@ -147,7 +147,7 @@ void main() {
         await c.signIn('tm', 'pw');
         sp = c.spaces.firstWhere((s) => s.id == id);
         expect(sp.description, 'Unsent', reason: 'local pending text wins');
-        await c.flushDescriptions();
+        await c.flushPending();
         expect(fake.patches.join(), contains('Unsent'));
         sp = c.spaces.firstWhere((s) => s.id == id);
         expect(sp.descriptionPending, isFalse);
@@ -163,13 +163,13 @@ void main() {
         final id = c.spaces.firstWhere((s) => s.collection == 'tm/ws/').id;
         fake.patchStatus = 500;
         await c.setDescription(id, 'Later');
-        expect(await c.flushDescriptions(), isEmpty);
+        expect(await c.flushPending(), isEmpty);
         expect(
           c.spaces.firstWhere((s) => s.id == id).descriptionPending,
           isTrue,
         );
         fake.patchStatus = 207;
-        await c.flushDescriptions();
+        await c.flushPending();
         expect(
           c.spaces.firstWhere((s) => s.id == id).descriptionPending,
           isFalse,

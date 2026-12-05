@@ -96,7 +96,7 @@ Future<void> showEditWorkspaceDialog(
     submitKey: const Key('space-rename'),
     onSubmit: (v) async {
       if (v.name != name.trim()) {
-        final err = await state.renameSpace(v.name, id: id);
+        final err = await state.renameSpace(v.name, id: sid);
         if (err != null) return err;
       }
       await state.setWorkspaceAppearance(sid, colour: v.colour, icon: v.icon);

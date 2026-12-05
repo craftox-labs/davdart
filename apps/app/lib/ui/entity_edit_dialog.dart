@@ -84,6 +84,8 @@ Future<void> showEntityEditDialog(
             colour: pickedColour,
           );
           if (closeFirst) {
+            // A second Enter or press while the dialog closes does nothing.
+            busy = true;
             Navigator.of(ctx).pop();
             await onSubmit(values);
             return;

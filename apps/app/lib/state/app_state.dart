@@ -874,7 +874,11 @@ class AppState extends ChangeNotifier {
     if (c == null) return;
     final err = await c.setAppearance(id, colour ?? '', icon ?? '');
     notifyListeners();
-    if (err != null) reportNotSaved('colour and icon kept here only: $err');
+    if (err == 'read-only') {
+      reportNotSaved('read-only');
+    } else if (err != null) {
+      reportNotSaved('colour and icon kept here only: $err');
+    }
   }
 
   /// How project [project] looks: its folder note's colour and icon lines,
@@ -3167,11 +3171,11 @@ class AppState extends ChangeNotifier {
   Future<bool?> _syncPass() async {
     var ok = true;
     String? failureMessage;
-    // Unsent workspace descriptions go out on every pass (the one retry
+    // Unsent workspace properties (description, colour, icon) go out on every pass (the one retry
     // hook: sync, refresh, resume and start all run through here).
     // Without a pending one this adds no request and no await.
-    if (catalog?.hasPendingDescriptions ?? false) {
-      final readOnly = await catalog!.flushDescriptions();
+    if (catalog?.hasPending ?? false) {
+      final readOnly = await catalog!.flushPending();
       if (readOnly.isNotEmpty) {
         reportNotSaved('read-only');
         notifyListeners();

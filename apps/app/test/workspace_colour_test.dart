@@ -302,6 +302,113 @@ void main() {
     });
   });
 
+  group('pending appearance shares the description mechanism', () {
+    Future<(SpaceCatalog, _Fake, String)> signedIn({
+      String color = '',
+      MemoryStorage? storage,
+    }) async {
+      final fake = _Fake(_listing(color: color));
+      final c = _catalog(storage ?? MemoryStorage(), fake);
+      await c.signIn('tm', 'pw');
+      return (c, fake, c.spaces.firstWhere((s) => s.collection == 'tm/ws/').id);
+    }
+
+    SpaceInfo of(SpaceCatalog c, String id) =>
+        c.spaces.firstWhere((s) => s.id == id);
+
+    test(
+      'a retry sends the unsent values and clears them on success',
+      () async {
+        final (c, fake, id) = await signedIn();
+        fake.patchStatus = 500;
+        await c.setAppearance(id, 'pink', 'heart');
+        expect(c.hasPending, isTrue);
+        expect(await c.flushPending(), isEmpty);
+        expect(of(c, id).appearancePending, isTrue);
+        fake.patchStatus = 207;
+        fake.patches.clear();
+        await c.flushPending();
+        expect(fake.patches, hasLength(1));
+        expect(fake.patches.single, contains('<x:color>pink</x:color>'));
+        expect(of(c, id).pending, isEmpty);
+        expect(c.hasPending, isFalse);
+      },
+    );
+
+    test('description and appearance share one retry write', () async {
+      final (c, fake, id) = await signedIn();
+      fake.patchStatus = 500;
+      await c.setDescription(id, 'Text');
+      await c.setAppearance(id, 'teal', '');
+      fake.patchStatus = 207;
+      fake.patches.clear();
+      await c.flushPending();
+      expect(fake.patches, hasLength(1));
+      expect(fake.patches.single, contains('<x:description>Text'));
+      expect(fake.patches.single, contains('<x:color>teal</x:color>'));
+    });
+
+    test(
+      'a read-only share (403) clears the flag; discovery restores',
+      () async {
+        final (c, fake, id) = await signedIn(color: 'blue');
+        fake.patchStatus = 403;
+        expect(await c.setAppearance(id, 'amber', ''), 'read-only');
+        expect(of(c, id).appearancePending, isFalse);
+        await c.signIn('tm', 'pw');
+        expect(of(c, id).color, 'blue');
+      },
+    );
+
+    test('sign-out keeps unsent values; the next sign-in sends them', () async {
+      final (c, fake, id) = await signedIn(color: 'blue');
+      fake.patchStatus = 500;
+      await c.setAppearance(id, 'amber', 'zap');
+      c.signOut();
+      expect(of(c, id).color, 'amber');
+      expect(of(c, id).appearancePending, isTrue);
+      fake.patchStatus = 207;
+      fake.patches.clear();
+      await c.signIn('tm', 'pw');
+      expect(of(c, id).color, 'amber', reason: 'local pending value wins');
+      await c.flushPending();
+      expect(fake.patches.join(), contains('<x:color>amber</x:color>'));
+      expect(of(c, id).appearancePending, isFalse);
+    });
+
+    test('an edit made while signed out is owed to the server', () async {
+      final (c, fake, id) = await signedIn(color: 'blue');
+      c.signOut();
+      expect(await c.setAppearance(id, 'green', 'globe'), isNull);
+      expect(of(c, id).appearancePending, isTrue);
+      fake.patches.clear();
+      await c.signIn('tm', 'pw');
+      await c.flushPending();
+      expect(fake.patches.join(), contains('<x:icon>globe</x:icon>'));
+      expect(of(c, id).color, 'green');
+    });
+
+    test('saving with no colour or icon change sends nothing', () async {
+      final (c, fake, id) = await signedIn(color: 'blue');
+      fake.patches.clear();
+      expect(await c.setAppearance(id, 'blue', ''), isNull);
+      expect(fake.patches, isEmpty);
+      // Only the changed property is written.
+      await c.setAppearance(id, 'blue', 'code');
+      expect(fake.patches.single, contains('<x:icon>code</x:icon>'));
+      expect(fake.patches.single, isNot(contains('x:color')));
+    });
+
+    test('pending state persists across a restart', () async {
+      final storage = MemoryStorage();
+      final (c, fake, id) = await signedIn(storage: storage);
+      fake.patchStatus = 500;
+      await c.setAppearance(id, 'pink', '');
+      final again = _catalog(storage, fake);
+      expect(of(again, id).pending, {'color'});
+    });
+  });
+
   group('project colour and icon', () {
     testWidgets('Project settings sets name, About, icon and colour', (
       t,
@@ -416,6 +523,21 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('a double press on Create makes one project', (t) async {
+      final s = await pumpTasksApp(t, notes: const []);
+      await s.activateTab(null);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      await t.tap(_k('new-project'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('new-project-title'), 'Once');
+      await t.tap(_k('new-project-add'));
+      await t.tap(_k('new-project-add'), warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(s.projectIndex.projects(), hasLength(1));
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('an empty name shows an error and keeps the dialog', (t) async {
       final s = await pumpTasksApp(t, notes: const []);
       await s.activateTab(null);
@@ -480,6 +602,32 @@ void main() {
         ),
         findsOneWidget,
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the dialog writes to the workspace it was opened for', (
+      t,
+    ) async {
+      final s = await app(t);
+      final cur = s.currentSpaceId!;
+      final other = s.catalog!.spaces.firstWhere((e) => e.id != cur);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      unawaited(
+        showEditWorkspaceDialog(
+          t.element(_k('projects-view')),
+          s,
+          id: other.id,
+          currentName: other.name,
+        ),
+      );
+      await t.pumpAndSettle();
+      // The dialog was opened for a workspace that is not the open one.
+      await t.tap(_k('colour-pick-pink'));
+      await t.tap(_k('space-rename'));
+      await t.pumpAndSettle();
+      expect(s.workspaceLook(other.id).colour, 'pink');
+      expect(s.workspaceLook(cur).colour, isNull);
       await t.pump(const Duration(seconds: 1));
     });
 
