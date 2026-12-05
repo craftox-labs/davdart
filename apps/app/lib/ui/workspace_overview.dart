@@ -20,6 +20,7 @@ import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
 import 'status_bar.dart';
+import 'table_head.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -181,11 +182,6 @@ class _Portfolio extends StatelessWidget {
     Widget col(double width, Widget child) =>
         SizedBox(width: width, child: child);
 
-    Widget head(String text, [double? width]) {
-      final label = Text(text, style: muted, maxLines: 1);
-      return width == null ? Expanded(child: label) : col(width, label);
-    }
-
     Widget wideRow(ProjectRow r) => Row(
       spacing: t.sizes.tableColGap,
       children: [
@@ -280,22 +276,16 @@ class _Portfolio extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (wide) ...[
-                SizedBox(
-                  height: t.sizes.tableHead,
-                  child: Row(
-                    spacing: t.sizes.tableColGap,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      head('Project'),
-                      head('Status', t.sizes.tableColStatus),
-                      head('Progress', t.sizes.tableColProgress),
-                      head('Open', t.sizes.tableColCount),
-                      head('Overdue', t.sizes.tableColOverdue),
-                      head('Due', t.sizes.tableColDate),
-                    ],
-                  ),
+                TableHeadRow(
+                  cells: [
+                    const TableHeadCell('Project'),
+                    TableHeadCell('Status', width: t.sizes.tableColStatus),
+                    TableHeadCell('Progress', width: t.sizes.tableColProgress),
+                    TableHeadCell('Open', width: t.sizes.tableColCount),
+                    TableHeadCell('Overdue', width: t.sizes.tableColOverdue),
+                    TableHeadCell('Due', width: t.sizes.tableColDate),
+                  ],
                 ),
-                rule(),
               ],
               for (final (i, r) in stats.projects.indexed) ...[
                 if (i > 0) rule(),

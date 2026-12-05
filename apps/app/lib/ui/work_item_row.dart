@@ -6,6 +6,7 @@ import '../state/entity_look.dart';
 import '../state/task_list_rules.dart';
 import 'chips.dart' show StatusWordPill, priorityColorOf, statusColor;
 import 'home_board.dart' show kindIcon;
+import 'empty_cell.dart';
 import 'key_nav_ui.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
@@ -65,19 +66,29 @@ class WorkItemRow extends StatelessWidget {
         style: closed ? t.type.strikethrough.copyWith(color: t.muted) : null,
       ),
     );
+    // Kind icon and checkbox in one fixed column, so the title column lines
+    // up under the table header.
     final lead = [
-      Icon(
-        kindIcon(entry.isTask),
-        key: Key('wt-kind-$uid'),
-        size: t.icons.md,
-        color: t.muted,
-      ),
-      SizedBox(width: t.space.inlineGap),
       SizedBox(
-        width: t.sizes.listCheckSlot,
-        child: task == null ? null : TaskCheckbox(state: state, task: task),
+        width: t.sizes.listLead,
+        child: Row(
+          children: [
+            Icon(
+              kindIcon(entry.isTask),
+              key: Key('wt-kind-$uid'),
+              size: t.icons.md,
+              color: t.muted,
+            ),
+            SizedBox(width: t.space.inlineGap),
+            SizedBox(
+              width: t.sizes.listCheckSlot,
+              child: task == null
+                  ? null
+                  : TaskCheckbox(state: state, task: task),
+            ),
+          ],
+        ),
       ),
-      SizedBox(width: t.space.inlineGap),
     ];
     final cells = _Cells(
       state: state,
@@ -85,7 +96,10 @@ class WorkItemRow extends StatelessWidget {
       now: now,
       project: project,
     );
-    final more = _More(state: state, entry: entry);
+    final more = SizedBox(
+      width: t.sizes.listColMore,
+      child: _More(state: state, entry: entry),
+    );
 
     final body = wide
         ? Row(
@@ -201,8 +215,16 @@ class _Cells {
   Widget priorityCol(BuildContext context) => _col(
     context,
     tokensOf(context).sizes.listColPriority,
-    priorityChip(context),
+    priorityCell(context),
   );
+
+  Widget priorityCell(BuildContext context) =>
+      priorityChip(context) ?? const EmptyCell();
+
+  Widget dueCell(BuildContext context) => dueChip(context) ?? const EmptyCell();
+
+  Widget projectCell(BuildContext context) =>
+      projectChip(context) ?? const EmptyCell();
 
   Widget? priorityChip(BuildContext context) {
     final bucket = priorityBucket(entry.priority);
@@ -224,7 +246,7 @@ class _Cells {
   }
 
   Widget dueCol(BuildContext context) =>
-      _col(context, tokensOf(context).sizes.listColDue, dueChip(context));
+      _col(context, tokensOf(context).sizes.listColDue, dueCell(context));
 
   Widget? dueChip(BuildContext context) {
     final task = entry.task;
@@ -252,7 +274,7 @@ class _Cells {
   Widget projectCol(BuildContext context) => _col(
     context,
     tokensOf(context).sizes.listColProject,
-    projectChip(context),
+    projectCell(context),
   );
 
   Widget? projectChip(BuildContext context) {
