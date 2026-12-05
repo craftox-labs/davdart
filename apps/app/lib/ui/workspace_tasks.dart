@@ -6,7 +6,6 @@ import '../state/key_nav.dart';
 import '../state/task_list_rules.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
-import 'card_box.dart';
 import 'chips.dart' show StatusDot, statusColor;
 import 'collapsible_section.dart';
 import 'empty_state.dart';
@@ -128,17 +127,16 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 ),
             ],
           ),
-          CardBox(
-            padding: EdgeInsets.all(t.space.cardInset),
-            child: LayoutBuilder(
-              builder: (context, c) => _card(
-                context,
-                projects: projects,
-                groups: groups,
-                total: entries.length,
-                wide: c.maxWidth >= Tokens.tableBreakpoint,
-                now: clock,
-              ),
+          // No card: the list sits on the page. The cells stack when the
+          // page's content is narrower than [Tokens.tableBreakpoint].
+          LayoutBuilder(
+            builder: (context, c) => _list(
+              context,
+              projects: projects,
+              groups: groups,
+              total: entries.length,
+              wide: c.maxWidth >= Tokens.tableBreakpoint,
+              now: clock,
             ),
           ),
         ],
@@ -151,7 +149,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     _ => statusWordOf(s),
   };
 
-  Widget _card(
+  Widget _list(
     BuildContext context, {
     required List<({String uid, String name})> projects,
     required List<TaskGroup> groups,

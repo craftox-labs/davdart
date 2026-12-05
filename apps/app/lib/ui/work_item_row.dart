@@ -25,7 +25,7 @@ typedef WorkItemProject = ({String name, EntityLook look});
 /// One board item (a task or a status note) as a list row: kind icon, a
 /// checkbox for a task, the title, status pill, priority, due and project,
 /// and the item's ⋯ menu. A click opens it as the "open in" setting says; a
-/// right-click opens the item's menu. Wide (a card of at least
+/// right-click opens the item's menu. Wide (a list of at least
 /// [Tokens.tableBreakpoint]) the cells are columns; narrower the row stacks
 /// its cells under the title. The row is a keyboard row of [navList] when
 /// [navList] is set.

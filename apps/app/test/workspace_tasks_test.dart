@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:flutter/widgets.dart';
@@ -217,6 +218,15 @@ void main() {
     expect(
       find.descendant(of: dash('n1'), matching: find.text('—')),
       findsOneWidget,
+    );
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the list sits on the page, not in one card', (t) async {
+    await _app(t);
+    expect(
+      find.descendant(of: _k('ws-page-tasks'), matching: find.byType(CardBox)),
+      findsNothing,
     );
     await t.pump(const Duration(seconds: 1));
   });
