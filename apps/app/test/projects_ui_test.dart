@@ -8,7 +8,6 @@ import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forui/forui.dart';
 
 import 'tasks_helper.dart';
 
@@ -125,7 +124,7 @@ void main() {
         expect(_k('proj-changed-a'), findsNothing);
         expect(_k('proj-placeholder-a'), findsNothing);
         expect(find.text('Status, members'), findsNothing);
-        expect(t.widget<Text>(_k('projects-else-counts')).data, '1 open');
+        expect(find.text('Not in a project'), findsNothing);
         await _end(t);
       },
     );
@@ -310,23 +309,6 @@ void main() {
       s.openFolder('sub');
       await t.pumpAndSettle();
       expect(s.projectIndex.projectOf(s.scopeUid!)!.uid, 'a');
-      await _end(t);
-    });
-
-    testWidgets('Everything else is a non-interactive count row', (t) async {
-      final s = await _app(t);
-      await t.tap(_k('rail-projects'));
-      await t.pumpAndSettle();
-      s.openFolder('a');
-      await t.pumpAndSettle();
-      expect(
-        find.ancestor(
-          of: _k('projects-else'),
-          matching: find.byType(FTappable),
-        ),
-        findsNothing,
-      );
-      expect(s.scopeUid, 'a');
       await _end(t);
     });
 

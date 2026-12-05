@@ -56,14 +56,6 @@ Future<void> showNewProjectDialog(BuildContext context, AppState state) {
   );
 }
 
-/// "3 open · 1 review · 2 done"; zero parts are left out, and nothing to
-/// count gives an empty text.
-String projectCounts(ProjectStats s) => [
-  if (s.open > 0) '${s.open} open',
-  if (s.review > 0) '${s.review} review',
-  if (s.done > 0) '${s.done} done',
-].join(' · ');
-
 /// The first row's label in the Projects panel (one place to rename it).
 const projectsOverviewLabel = 'Overview';
 
@@ -285,7 +277,6 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           );
         }
 
-        final rest = ix.everythingElse;
         final wsName = state.currentSpaceName?.trim() ?? '';
         return SidePanelFrame(
           title: wsName.isEmpty
@@ -393,29 +384,6 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   ),
                 ),
               for (final p in projects) project(p),
-              Padding(
-                key: const Key('projects-else'),
-                padding: EdgeInsets.symmetric(
-                  horizontal: t.space.md,
-                  vertical: t.space.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: t.space.xs,
-                  children: [
-                    Text(
-                      'Not in a project',
-                      style: t.type.bodyStyle.copyWith(color: t.muted),
-                    ),
-                    if (projectCounts(rest).isNotEmpty)
-                      Text(
-                        projectCounts(rest),
-                        key: const Key('projects-else-counts'),
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ),
         );

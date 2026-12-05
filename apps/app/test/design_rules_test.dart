@@ -567,7 +567,7 @@ final _rules = <_Rule>[
       'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
       'lib/ui/project_overview.dart': 1,
-      'lib/ui/projects_panel.dart': 12,
+      'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 13,
       'lib/ui/sections.dart': 31,
