@@ -402,7 +402,7 @@ class SizeTokens {
     this.cardHeader = 32,
     this.pickerCell = 32,
     this.swatch = 28,
-    this.swatchColumns = 8,
+    this.swatchColumns = 12,
     this.swatchGap = 8,
     this.pickerMaxHeight = 152,
     this.tableRow = 62,
