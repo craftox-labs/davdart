@@ -28,6 +28,7 @@ import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
 import 'workspace_overview.dart';
+import 'workspace_tasks.dart';
 import '../state/workspace_session.dart' show WorkspacePage;
 import 'key_nav_ui.dart';
 import '../state/key_nav.dart';
@@ -463,6 +464,11 @@ class _ShellState extends State<Shell>
                   child: switch (state.workspacePage) {
                     null => HomePage(state: state),
                     WorkspacePage.overview => WorkspaceOverviewPage(
+                      state: state,
+                    ),
+                    WorkspacePage.tasks => WorkspaceTasksPage(
+                      // A workspace switch starts the page's filter over.
+                      key: ValueKey('ws-tasks-${state.currentSpaceId}'),
                       state: state,
                     ),
                     final p => WorkspacePlaceholderPage(state: state, page: p),

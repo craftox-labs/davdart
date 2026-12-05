@@ -229,7 +229,7 @@ class WorkspaceStats {
     final upcoming = <UpcomingItem>[];
     for (final i in items) {
       total++;
-      final s = _fold(i.status);
+      final s = foldStatus(i.status);
       by[s] = by[s]! + 1;
       if (i.done) {
         done++;
@@ -290,6 +290,6 @@ class WorkspaceStats {
   }
 
   /// Folds blocked into doing and unknown words into todo.
-  static String _fold(String s) =>
+  static String foldStatus(String s) =>
       s == 'blocked' ? 'doing' : (statusOrder.contains(s) ? s : 'todo');
 }

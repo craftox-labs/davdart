@@ -1,0 +1,184 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/menu_button.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
+
+import 'tasks_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+Note _f(String uid, String name, {String? parent, bool container = false}) =>
+    Note(
+      uid: uid,
+      summary: name,
+      parentUid: parent,
+      categories: [folderTag, if (container) projectsTag],
+    );
+
+final _notes = [
+  _f('c', 'Projects', container: true),
+  _f('a', 'Alpha', parent: 'c'),
+  _f('b', 'Beta', parent: 'c'),
+  Note(
+    uid: 'n1',
+    summary: 'Spec note',
+    parentUid: 'a',
+    description: 'status: doing\npriority: high\n\nx',
+  ),
+  Note(uid: 'plain', summary: 'Plain', parentUid: 'a'),
+];
+
+Future<dynamic> _app(
+  WidgetTester t, {
+  Size size = const Size(1700, 900),
+}) async {
+  final s = await pumpTasksApp(
+    t,
+    notes: _notes,
+    size: size,
+    tasks: [
+      mkTask('a1', summary: 'Late one', parent: 'a', days: -1, priority: 1),
+      mkTask('a2', summary: 'Soon', parent: 'a', days: 2),
+      mkTask('b1', summary: 'Finished', parent: 'b', status: 'COMPLETED'),
+      mkTask('loose', summary: 'Loose end', days: 4),
+    ],
+  );
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.tasks);
+  await t.pumpAndSettle();
+  return s;
+}
+
+void main() {
+  setUp(() => LocalZone.use('Asia/Bangkok'));
+  tearDown(() => LocalZone.use(null));
+
+  testWidgets('lists every board item grouped by status, counts match', (
+    t,
+  ) async {
+    await _app(t);
+    expect(_k('ws-page-tasks'), findsOneWidget);
+    expect(find.text('Every task across 2 projects'), findsOneWidget);
+    expect(_k('placeholder-ws-tasks'), findsNothing);
+    for (final u in ['a1', 'a2', 'b1', 'loose', 'n1']) {
+      expect(_k('wt-row-$u'), findsOneWidget, reason: u);
+    }
+    expect(_k('wt-row-plain'), findsNothing);
+    // 3 todo (a1, a2, loose), 1 doing (note), 1 done.
+    expect(_k('wt-group-status-todo'), findsOneWidget);
+    expect(
+      find.descendant(of: _k('wt-group-status-todo'), matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: _k('wt-group-status-doing'),
+        matching: find.text('In Progress'),
+      ),
+      findsOneWidget,
+    );
+    // Kind marker: a checkbox for a task only.
+    expect(_k('task-check-a1'), findsOneWidget);
+    expect(_k('task-check-n1'), findsNothing);
+    expect(
+      find.descendant(
+        of: _k('wt-kind-a1'),
+        matching: find.byIcon(FLucideIcons.listChecks),
+      ),
+      findsNothing,
+    );
+    expect(find.byIcon(FLucideIcons.fileText), findsWidgets);
+    expect(_k('wt-priority-a1'), findsOneWidget);
+    expect(_k('wt-priority-n1'), findsOneWidget);
+    expect(_k('wt-due-a1'), findsOneWidget);
+    expect(_k('wt-due-n1'), findsNothing);
+    expect(_k('wt-project-a1'), findsOneWidget);
+    expect(_k('wt-project-loose'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('search, filter and group narrow the list', (t) async {
+    await _app(t);
+    await t.enterText(
+      find.descendant(of: _k('wt-search'), matching: find.byType(EditableText)),
+      'soon',
+    );
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a2'), findsOneWidget);
+    expect(_k('wt-row-a1'), findsNothing);
+    await t.enterText(
+      find.descendant(of: _k('wt-search'), matching: find.byType(EditableText)),
+      'zzz',
+    );
+    await t.pumpAndSettle();
+    expect(_k('wt-no-match'), findsOneWidget);
+    await t.enterText(
+      find.descendant(of: _k('wt-search'), matching: find.byType(EditableText)),
+      '',
+    );
+    await t.pumpAndSettle();
+
+    // Filter: project Beta only.
+    await t.tap(_k('wt-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-filter-project-b'));
+    await t.pumpAndSettle();
+    expect(_k('wt-filter-badge'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-b1'), findsOneWidget);
+    expect(_k('wt-row-a1'), findsNothing);
+
+    // Group by project: one group for Beta.
+    await t.tap(_k('wt-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-group-by-project'));
+    await t.pumpAndSettle();
+    expect(_k('wt-group-project-b'), findsOneWidget);
+    expect(_k('wt-group-status-done'), findsNothing);
+    expect(find.text('Group: Project'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a group collapses; a row opens the item', (t) async {
+    final s = await _app(t);
+    expect(_k('wt-row-a1'), findsOneWidget);
+    await t.tap(_k('wt-group-status-todo-toggle'));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a1'), findsNothing);
+    await t.tap(_k('wt-group-status-todo-toggle'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-row-a2'));
+    await t.pumpAndSettle();
+    expect(s.peekUid == 'a2' || s.mainTaskUid == 'a2', isTrue);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('New task opens the shared dialog', (t) async {
+    await _app(t);
+    await t.tap(_k('ws-new-task'));
+    await t.pumpAndSettle();
+    expect(find.text('New task'), findsWidgets);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: rows stack under the title, no overflow', (t) async {
+    await _app(t, size: const Size(390, 900));
+    expect(_k('wt-row-a1'), findsOneWidget);
+    final title = t.getTopLeft(_k('wt-title-a1'));
+    final pill = t.getTopLeft(_k('wt-status-a1'));
+    expect(pill.dy, greaterThan(title.dy));
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('menus are the shared toolbar button', (t) async {
+    await _app(t);
+    expect(find.byType(ToolbarMenuButton), findsNWidgets(2));
+    await t.pump(const Duration(seconds: 1));
+  });
+}
