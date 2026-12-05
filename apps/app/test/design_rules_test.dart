@@ -296,7 +296,9 @@ final _rules = <_Rule>[
     // an Expanded or Flexible with a flex is a hand-made column split. Add a
     // page file to the `only` list when it moves onto the grid.
     RegExp(r'\b(?:Expanded|Flexible)\(\s*flex:'),
-    only: RegExp(r'lib/ui/(?:workspace_overview|project_overview)\.dart$'),
+    only: RegExp(
+      r'lib/ui/(?:workspace_overview|project_overview|home_page)\.dart$',
+    ),
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
   _Rule(

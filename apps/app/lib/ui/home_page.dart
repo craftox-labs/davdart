@@ -8,7 +8,6 @@ import '../state/key_nav.dart';
 import '../state/task_rules.dart';
 import '../theme/tokens.dart';
 import 'calendar_view.dart';
-import 'events_panel.dart';
 import 'key_nav_ui.dart';
 import 'overflow_tip.dart';
 import 'parts.dart';
@@ -16,6 +15,11 @@ import 'project_overview.dart';
 import 'inbox_panel.dart';
 import 'page_layout.dart';
 import 'empty_state.dart';
+import 'home_board.dart' show eventKindIcon, kindIcon;
+import 'grid.dart';
+import 'tasks_by_status_card.dart';
+import 'upcoming_card.dart';
+import '../state/workspace_stats.dart';
 import 'section_card.dart';
 import 'theme.dart';
 import 'view_switcher.dart';
@@ -81,7 +85,6 @@ class HomePage extends StatelessWidget {
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
-    final ix = state.projectIndex;
     final navRows = <NavEntry>[];
 
     /// A row that is also one row of Home's keyboard grid.
@@ -102,9 +105,6 @@ class HomePage extends StatelessWidget {
       );
     }
 
-    // --- Space metrics (the whole Space, whatever the project scope) ---
-    // The tiles go to the section that lists them; Projects opens the
-    // Projects panel (Home has no projects card of its own).
     final open = state.personalOpenTasks(clock);
     // Each tile opens Tasks with the group it counted expanded.
     void toTasks(Set<String> groups) => state.guarded(() {
@@ -113,42 +113,6 @@ class HomePage extends StatelessWidget {
       state.openPanel(Section.tasks);
       if (!state.narrow) state.setSidebarCollapsed(false);
     });
-    final tiles = StatTiles(
-      keyPrefix: 'home-tile',
-      tilesKey: const Key('home-tiles'),
-      stats: [
-        if (state.supportsSection(Section.projects))
-          StatTileData(
-            'projects',
-            'Projects',
-            ix.projects().length,
-            onPress: () => state.guarded(() async {
-              state.openPanel(Section.projects);
-              if (!state.narrow) state.setSidebarCollapsed(false);
-            }),
-          ),
-        if (state.supportsTasks) ...[
-          StatTileData(
-            'open',
-            'Open tasks',
-            open.length,
-            onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
-          ),
-          StatTileData(
-            'overdue',
-            'Overdue',
-            state.personalOverdue(clock).length,
-            onPress: () => toTasks({'overdue'}),
-          ),
-          StatTileData(
-            'done',
-            'Done this week',
-            state.personalDoneThisWeek(clock).length,
-            onPress: () => toTasks({'completed'}),
-          ),
-        ],
-      ],
-    );
 
     // --- Personal lists: loose items only, through the "is this mine" seam ---
     bool loose(String uid) => !state.inProjectsLayer(uid);
@@ -239,7 +203,7 @@ class HomePage extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(FLucideIcons.listChecks, size: t.icons.md, color: t.muted),
+                Icon(kindIcon(true), size: t.icons.md, color: t.muted),
                 SizedBox(width: t.space.inlineGap),
                 Expanded(
                   child: OverflowTip(
@@ -279,54 +243,47 @@ class HomePage extends StatelessWidget {
       ],
     );
 
-    // --- Personal calendar: loose events and loose dated tasks, soonest first ---
-    final today0 = wallDay(wallNow(clock));
-    final calendarRows =
-        <({DateTime at, String id, String uid, Widget child})>[];
-    for (final g in upcomingGroups(looseEvents, clock, 7)) {
-      for (final o in g.items) {
-        calendarRows.add((
-          at: o.start,
-          id: 'home-cal-${eventRowId(o)}',
-          uid: o.event.uid,
-          child: EventRow(state: state, occurrence: o, showDay: true),
-        ));
-      }
-    }
-    for (final k in looseTasks) {
-      final day = taskDueDay(k);
-      if (day == null || day.isBefore(today0)) continue;
-      calendarRows.add((
-        at: day,
-        id: 'home-cal-task-${k.uid}',
-        uid: k.uid,
-        child: TaskDueRow(state: state, task: k, showDay: true),
-      ));
-    }
-    calendarRows.sort((a, b) => a.at.compareTo(b.at));
-
-    final calendarCard = SectionCard(
-      key: const Key('home-personal-calendar'),
-      title: 'Personal calendar',
-      action: _SeeAll(
-        key: const Key('home-calendar-all'),
-        label: 'See all',
-        onPress: () => seeAll(Section.events),
-      ),
-      children: [
-        if (calendarRows.isEmpty)
-          EmptyState('Nothing coming up', key: const Key('home-calendar-empty'))
-        else
-          for (final c in calendarRows.take(preview))
-            row(
-              c.id,
-              c.uid,
-              'calendar',
-              (mode) => state.openNote(c.uid, mode: mode),
-              c.child,
-            ),
+    // --- Personal stats: the workspace Overview's numbers, over loose own
+    // tasks and events only (no project layer), so the cards below share the
+    // same shared widgets ---
+    final stats = WorkspaceStats.compute(
+      projects: const [],
+      tasks: [
+        for (final k in state.tasks)
+          if (loose(k.uid) && state.isMine(k)) k,
       ],
+      notes: const [],
+      events: looseEvents,
+      projectOf: (_) => null,
+      now: clock,
     );
+    final upcomingCard = UpcomingCard(
+      keyPrefix: 'home-upcoming',
+      items: stats.upcoming,
+      now: clock,
+      onOpen: (i) =>
+          i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
+      // The card builds its rows later than this page publishes the keyboard
+      // rows, so the entries are registered here and the card only wraps.
+      wrap: (i, child) => NavRow(
+        key: Key('home-upcoming-${i.id}'),
+        nav: state.nav,
+        list: KeyNav.homeList,
+        id: 'home-upcoming-${i.id}',
+        child: child,
+      ),
+    );
+    for (final i in stats.upcoming) {
+      navRows.add(
+        NavEntry(
+          'home-upcoming-${i.id}',
+          uid: i.uid,
+          block: 'calendar',
+          open: (mode) => state.openNote(i.uid, mode: mode),
+        ),
+      );
+    }
+    final statusCard = TasksByStatusCard(stats: stats, keyPrefix: 'home');
 
     // --- Recently modified: loose notes and tasks ---
     final recent = <({DateTime at, String uid, String title, IconData icon})>[
@@ -335,7 +292,7 @@ class HomePage extends StatelessWidget {
           at: n.lastModified ?? n.dtstamp,
           uid: n.uid,
           title: n.summary,
-          icon: FLucideIcons.fileText,
+          icon: kindIcon(false),
         ),
       for (final k in state.tasks)
         if (loose(k.uid) && state.isMine(k))
@@ -343,7 +300,7 @@ class HomePage extends StatelessWidget {
             at: k.lastModified ?? k.dtstamp,
             uid: k.uid,
             title: k.summary,
-            icon: FLucideIcons.listChecks,
+            icon: kindIcon(true),
           ),
     ]..sort((a, b) => b.at.compareTo(a.at));
 
@@ -386,7 +343,7 @@ class HomePage extends StatelessWidget {
             (
               id: 'home-assigned-task-${k.uid}',
               uid: k.uid,
-              icon: FLucideIcons.listChecks,
+              icon: kindIcon(true),
               title: k.summary,
               note: switch (taskDueDay(k)) {
                 null => '',
@@ -401,7 +358,7 @@ class HomePage extends StatelessWidget {
             (
               id: 'home-assigned-event-${o.event.uid}',
               uid: o.event.uid,
-              icon: FLucideIcons.calendar,
+              icon: eventKindIcon,
               title: o.summary,
               note: when(wallDay(o.start)),
             ),
@@ -412,7 +369,7 @@ class HomePage extends StatelessWidget {
             (
               id: 'home-assigned-note-${n.uid}',
               uid: n.uid,
-              icon: FLucideIcons.fileText,
+              icon: kindIcon(false),
               title: n.summary,
               note: when(wallDay(wallNow(n.lastModified ?? n.dtstamp))),
             ),
@@ -475,26 +432,51 @@ class HomePage extends StatelessWidget {
       ],
     );
 
+    final tiles = StatTiles(
+      keyPrefix: 'home-tile',
+      tilesKey: const Key('home-tiles'),
+      spread: true,
+      stats: [
+        if (state.supportsTasks)
+          StatTileData(
+            'open',
+            'Open tasks',
+            open.length,
+            onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
+          ),
+        StatTileData(
+          'events',
+          'Events this week',
+          stats.eventsThisWeek,
+          onPress: () => seeAll(Section.events),
+        ),
+        StatTileData('assigned', 'Assigned to me', assignedTotal),
+        if (state.supportsTasks)
+          StatTileData(
+            'overdue',
+            'Overdue',
+            state.personalOverdue(clock).length,
+            onPress: () => toTasks({'overdue'}),
+          ),
+      ],
+    );
+
     state.nav.homeStacked = true;
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
-    /// Inbox, Assigned and Recent in the left column and Tasks, Calendar in
-    /// the right.
+    /// Inbox, Assigned, Tasks and Recent in the left column and Upcoming in
+    /// the right; stacked, the same order runs down one column.
     void publishNav({required bool wide}) {
       const columns = [
-        ['inbox', 'assigned', 'recent'],
-        ['tasks', 'calendar'],
+        ['inbox', 'assigned', 'tasks', 'recent'],
+        ['calendar'],
       ];
       state.nav.homeColumns = wide ? columns : const [];
-      final order = [for (final c in columns) ...c];
-      final rows = wide
-          ? [
-              for (final b in order)
-                for (final r in navRows)
-                  if (r.block == b) r,
-            ]
-          : navRows;
-      state.nav.publish(KeyNav.homeList, rows);
+      state.nav.publish(KeyNav.homeList, [
+        for (final b in [for (final c in columns) ...c])
+          for (final r in navRows)
+            if (r.block == b) r,
+      ]);
     }
 
     // Only the visible view publishes rows: the calendar grid has no keyboard
@@ -541,46 +523,31 @@ class HomePage extends StatelessWidget {
             fab: true,
             child: LayoutBuilder(
               builder: (context, box) {
-                publishNav(wide: box.maxWidth >= Tokens.stackBreakpoint);
+                publishNav(wide: box.maxWidth >= Tokens.gridBreakpoint);
                 final inbox = state.supportsNotes ? inboxCard : null;
-                // Wide: the tiles across the top, then Inbox and Recent on
-                // the left, Tasks and Calendar on the right. The phone
-                // keeps one column: Inbox, Tasks, Calendar, Recent.
-                if (box.maxWidth >= Tokens.stackBreakpoint) {
-                  Widget column(List<Widget> cards) => Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: t.space.cardGap,
-                      children: cards,
-                    ),
-                  );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: t.space.cardGap,
-                    children: [
-                      if (tiles.stats.isNotEmpty) tiles,
-                      Row(
-                        key: const Key('home-columns'),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: t.space.cardGap,
+                // Same split as the workspace Overview: the tiles and the
+                // personal lists in 7 columns, the charts in 5; narrow, one
+                // column in that order. Home has no About card.
+                return Grid12(
+                  key: const Key('home-columns'),
+                  cells: [
+                    GridCell(
+                      span: 7,
+                      child: CardStack(
                         children: [
-                          column([?inbox, assignedCard, recentCard]),
-                          column([tasksCard, calendarCard]),
+                          tiles,
+                          ?inbox,
+                          assignedCard,
+                          tasksCard,
+                          recentCard,
                         ],
                       ),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: t.space.cardGap,
-                  children: [
-                    if (tiles.stats.isNotEmpty) tiles,
-                    ?inbox,
-                    assignedCard,
-                    tasksCard,
-                    calendarCard,
-                    recentCard,
+                    ),
+                    GridCell(
+                      span: 5,
+                      minWidth: t.sizes.sideColumnMin,
+                      child: CardStack(children: [statusCard, upcomingCard]),
+                    ),
                   ],
                 );
               },
