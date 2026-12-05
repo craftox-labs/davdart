@@ -1,3 +1,4 @@
+import 'activity_section.dart' show showHistoryDialog;
 import 'dot_badge.dart';
 
 import 'package:davdart/davdart.dart';
@@ -229,6 +230,12 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                     () => showMoveSpaceDialog(context, state, folder),
                     key: const Key('scope-move'),
                   ),
+                NoteMenuItem(
+                  'History…',
+                  FLucideIcons.history,
+                  () => showHistoryDialog(context, state, folder.uid),
+                  key: Key('menu-project-history-${folder.uid}'),
+                ),
                 NoteMenuItem(
                   'Delete project…',
                   FLucideIcons.trash2,

@@ -237,24 +237,57 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('Comments is the last, full-width, collapsed section', (
+    testWidgets('Comments is the last card of the left column; no Activity', (
       t,
     ) async {
       final s = await _app(t);
       final uid = s.scopeUid!;
       final id = 'comments-$uid';
-      expect(_k(id), findsOneWidget);
-      // Collapsed by default: the toggle is there, the body is not.
-      expect(_k('$id-toggle'), findsOneWidget);
-      expect(find.byKey(const Key('comment-field')), findsNothing);
-      // Below every card of the grid, spanning the page's width.
-      final comments = t.getRect(_k(id));
-      for (final card in ['proj-progress', 'overview-recent', 'proj-detail']) {
-        expect(comments.top, greaterThanOrEqualTo(t.getRect(_k(card)).bottom));
+      for (var i = 1; i <= 7; i++) {
+        await s.addComment(uid, 'note $i');
       }
-      final about = t.getRect(_k('project-about'));
-      expect(comments.left, closeTo(about.left, 1));
+      await t.pumpAndSettle();
+      // A plain card (no toggle) under Upcoming, in the left column, with a
+      // count badge in its header.
+      expect(_k('$id-toggle'), findsNothing);
+      final comments = t.getRect(_k(id));
+      final upcoming = t.getRect(_k('overview-upcoming'));
+      expect(comments.left, closeTo(upcoming.left, 1));
+      expect(comments.top, greaterThanOrEqualTo(upcoming.bottom));
+      expect(t.getRect(_k('proj-detail')).left, greaterThan(comments.right));
+      expect(
+        find.descendant(of: _k(id), matching: find.text('7')),
+        findsOneWidget,
+      );
+      // The latest five, then Show all.
+      expect(find.textContaining('note 7'), findsOneWidget);
+      expect(find.textContaining('note 2'), findsNothing);
+      await t.ensureVisible(_k('comments-show-all-$uid'));
+      await t.tap(_k('comments-show-all-$uid'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('note 1'), findsOneWidget);
+      // The edit log is off the page; History… in the project menu has it.
+      expect(_k('activity-$uid'), findsNothing);
       expect(_k('proj-inbox'), findsNothing);
+      await _end(t);
+    });
+
+    testWidgets('History… in the project menu opens the activity list', (
+      t,
+    ) async {
+      final s = await _app(t);
+      final uid = s.scopeUid!;
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      await t.tap(_k('scope-more-$uid'));
+      await t.pumpAndSettle();
+      await t.tap(_k('scope-history'));
+      await t.pumpAndSettle();
+      expect(find.text('History'), findsOneWidget);
+      expect(_k('history-$uid'), findsOneWidget);
+      await t.tap(_k('dialog-close'));
+      await t.pumpAndSettle();
+      expect(_k('history-$uid'), findsNothing);
       await _end(t);
     });
 

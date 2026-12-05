@@ -38,7 +38,6 @@ class _ActivitySectionState extends State<ActivitySection> {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     final state = widget.state;
     final uid = widget.uid;
     return ListenableBuilder(
@@ -59,32 +58,88 @@ class _ActivitySectionState extends State<ActivitySection> {
           count: entries.isEmpty ? null : entries.length,
           child: !_open
               ? const SizedBox.shrink()
-              : entries.isEmpty
-              ? EmptyState(
-                  'No changes recorded yet.',
-                  key: Key('activity-empty-$uid'),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final e in entries)
-                      Padding(
-                        padding: EdgeInsets.only(top: t.space.rowGap),
-                        child: ActivityRow(
-                          key: Key('activity-row-${e.id}'),
-                          state: state,
-                          entry: e,
-                          now: now,
-                          named: widget.project,
-                        ),
-                      ),
-                  ],
+              : ActivityFeed(
+                  state: state,
+                  uid: uid,
+                  project: widget.project,
+                  entries: entries,
+                  now: now,
                 ),
         );
       },
     );
   }
 }
+
+/// The entries of an activity feed, newest first (or the empty line): the
+/// Activity section's body and the History dialog's content.
+class ActivityFeed extends StatelessWidget {
+  const ActivityFeed({
+    super.key,
+    required this.state,
+    required this.uid,
+    required this.entries,
+    required this.now,
+    this.project = false,
+  });
+  final AppState state;
+  final String uid;
+  final List<ActivityEntry> entries;
+  final DateTime now;
+  final bool project;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    if (entries.isEmpty) {
+      return EmptyState(
+        'No changes recorded yet.',
+        key: Key('activity-empty-$uid'),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in entries)
+          Padding(
+            padding: EdgeInsets.only(top: t.space.rowGap),
+            child: ActivityRow(
+              key: Key('activity-row-${e.id}'),
+              state: state,
+              entry: e,
+              now: now,
+              named: project,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The project's History dialog: the edit log of the project and everything
+/// under it, with Revert, the same list the Activity section shows on item
+/// pages.
+Future<void> showHistoryDialog(
+  BuildContext context,
+  AppState state,
+  String uid,
+) => showAppDialog(
+  context,
+  title: 'History',
+  width: tokensOf(context).sizes.dialogLg,
+  content: ListenableBuilder(
+    listenable: state,
+    builder: (context, _) => ActivityFeed(
+      key: Key('history-$uid'),
+      state: state,
+      uid: uid,
+      project: true,
+      entries: state.activityUnder(uid),
+      now: DateTime.now(),
+    ),
+  ),
+  actions: const [],
+);
 
 /// One activity entry.
 class ActivityRow extends StatelessWidget {

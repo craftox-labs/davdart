@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/activity_section.dart' show showHistoryDialog;
 import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -198,9 +201,10 @@ void main() {
     await s.activateTab(null);
     s.openProjectTab('p');
     await t.pumpAndSettle();
-    expect(_k('activity-p'), findsOneWidget);
-    await t.ensureVisible(_k('activity-p-toggle'));
-    await t.tap(_k('activity-p-toggle'));
+    // The edit log is off the Overview page; the project's History dialog
+    // (from its menu) carries it.
+    expect(_k('activity-p'), findsNothing);
+    unawaited(showHistoryDialog(t.element(_k('proj-page')), s, 'p'));
     await t.pumpAndSettle();
     expect(find.textContaining('on "Job"'), findsOneWidget);
     expect(t.takeException(), isNull);

@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import 'about_card.dart';
-import 'activity_section.dart';
 import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
@@ -277,7 +276,15 @@ class _OverviewTab extends StatelessWidget {
             cells: [
               GridCell(
                 span: 7,
-                child: CardStack(children: [about, progress, tasks, upcoming]),
+                child: CardStack(
+                  children: [
+                    about,
+                    progress,
+                    tasks,
+                    upcoming,
+                    if (uid != null) CommentsCard(state: state, uid: uid),
+                  ],
+                ),
               ),
               GridCell(
                 span: 5,
@@ -286,11 +293,6 @@ class _OverviewTab extends StatelessWidget {
               ),
             ],
           ),
-          // The last thing on the page: full width, collapsed until opened.
-          if (uid != null)
-            CommentsSection(state: state, uid: uid, initiallyCollapsed: true),
-          if (uid != null)
-            ActivitySection(state: state, uid: uid, project: true),
         ],
       ),
     );

@@ -8,6 +8,8 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import 'card_box.dart';
 import 'collapsible_section.dart';
+import 'section_card.dart';
+import 'count_badge.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'resize_handle.dart';
@@ -53,7 +55,6 @@ class CommentsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
@@ -61,7 +62,6 @@ class CommentsSection extends StatelessWidget {
         if (comments.isEmpty && !state.editable) {
           return const SizedBox.shrink();
         }
-        final now = DateTime.now();
         return CollapsibleSection(
           key: Key('comments-$uid'),
           id: 'comments-$uid',
@@ -70,31 +70,111 @@ class CommentsSection extends StatelessWidget {
           prefs: state.prefs,
           prefKey: 'davdart.comments-collapsed.v1.$uid',
           initiallyCollapsed: initiallyCollapsed,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final c in comments)
-                Padding(
-                  padding: EdgeInsets.only(top: t.space.md),
-                  child: CommentRow(
-                    key: Key('comment-${c.uid}'),
-                    state: state,
-                    comment: c,
-                    now: now,
-                  ),
+          child: CommentsThread(state: state, uid: uid),
+        );
+      },
+    );
+  }
+}
+
+/// A project page's Comments card: a plain [SectionCard] (not collapsible)
+/// with a count badge in its header and the thread inside, capped to the
+/// latest few with a Show all.
+class CommentsCard extends StatelessWidget {
+  const CommentsCard({super.key, required this.state, required this.uid});
+  final AppState state;
+  final String uid;
+
+  /// How many of the latest comments show before Show all.
+  static const shown = 5;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) {
+      final comments = state.commentsFor(uid);
+      if (comments.isEmpty && !state.editable) return const SizedBox.shrink();
+      return SectionCard(
+        key: Key('comments-$uid'),
+        title: 'Comments',
+        action: comments.isEmpty
+            ? null
+            : CountBadge(comments.length, key: Key('comments-count-$uid')),
+        children: [CommentsThread(state: state, uid: uid, limit: shown)],
+      );
+    },
+  );
+}
+
+/// A thread of comments, oldest first, with the composer under it. With a
+/// [limit] only the latest [limit] show and a Show all row opens the rest.
+class CommentsThread extends StatefulWidget {
+  const CommentsThread({
+    super.key,
+    required this.state,
+    required this.uid,
+    this.limit,
+  });
+  final AppState state;
+  final String uid;
+  final int? limit;
+
+  @override
+  State<CommentsThread> createState() => _CommentsThreadState();
+}
+
+class _CommentsThreadState extends State<CommentsThread> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final state = widget.state;
+    final uid = widget.uid;
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final all = state.commentsFor(uid);
+        final cap = widget.limit;
+        final hidden = cap == null || _all ? 0 : all.length - cap;
+        final comments = hidden > 0 ? all.sublist(all.length - cap!) : all;
+        final now = DateTime.now();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hidden > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FButton(
+                  key: Key('comments-show-all-$uid'),
+                  variant: FButtonVariant.ghost,
+                  size: FButtonSizeVariant.xs,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: () => setState(() => _all = true),
+                  child: Text('Show all ${all.length}'),
                 ),
-              if (state.editable)
-                Padding(
-                  padding: EdgeInsets.only(top: t.space.lg),
-                  child: CommentComposer(
-                    key: Key('comment-composer-$uid'),
-                    state: state,
-                    draftId: uid,
-                    onSubmit: (text) => state.addComment(uid, text),
-                  ),
+              ),
+            for (final c in comments)
+              Padding(
+                padding: EdgeInsets.only(top: t.space.md),
+                child: CommentRow(
+                  key: Key('comment-${c.uid}'),
+                  state: state,
+                  comment: c,
+                  now: now,
                 ),
-            ],
-          ),
+              ),
+            if (state.editable)
+              Padding(
+                padding: EdgeInsets.only(top: t.space.lg),
+                child: CommentComposer(
+                  key: Key('comment-composer-$uid'),
+                  state: state,
+                  draftId: uid,
+                  onSubmit: (text) => state.addComment(uid, text),
+                ),
+              ),
+          ],
         );
       },
     );

@@ -1,3 +1,5 @@
+import 'activity_section.dart' show showHistoryDialog;
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -270,6 +272,13 @@ List<NoteMenuItem> scopeActionItems(
         FLucideIcons.pencil,
         () => showEditNoteDialog(context, state, folder),
         key: const Key('scope-edit'),
+      ),
+    if (state.projectIndex.isProject(folder.uid))
+      NoteMenuItem(
+        'History…',
+        FLucideIcons.history,
+        () => showHistoryDialog(context, state, folder.uid),
+        key: const Key('scope-history'),
       ),
     NoteMenuItem(
       'Delete project…',
