@@ -14,13 +14,13 @@ import 'grid.dart';
 import 'chips.dart';
 import 'empty_state.dart';
 import 'page_layout.dart';
-import 'parts.dart' show ItemRow;
 import 'placeholder_card.dart';
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
-import 'status_bar.dart';
 import 'table_head.dart';
+import 'tasks_by_status_card.dart';
+import 'upcoming_card.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -85,8 +85,14 @@ class WorkspaceOverviewPage extends StatelessWidget {
         StatTileData('events', 'Events this week', s.eventsThisWeek),
       ],
     );
-    final byStatus = _ByStatus(stats: s);
-    final upcoming = _NextUp(state: state, stats: s, now: clock);
+    final byStatus = TasksByStatusCard(stats: s, keyPrefix: 'ws');
+    final upcoming = UpcomingCard(
+      keyPrefix: 'ws-upcoming',
+      items: s.upcoming,
+      now: clock,
+      onOpen: (i) =>
+          i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
+    );
     return PageScroll(
       key: const Key('ws-overview'),
       fab: true,
@@ -293,83 +299,6 @@ class _Portfolio extends StatelessWidget {
               ],
             ],
           ),
-      ],
-    );
-  }
-}
-
-/// A segmented bar of all tasks by status, with a count and share per status.
-class _ByStatus extends StatelessWidget {
-  const _ByStatus({required this.stats});
-  final WorkspaceStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final muted = t.type.captionStyle.copyWith(color: t.muted);
-    final segments = taskStatusSegments(t, stats.byStatus);
-    return SectionCard(
-      key: const Key('ws-by-status'),
-      title: 'Tasks by status',
-      children: [
-        if (stats.taskTotal == 0)
-          const EmptyState('No tasks yet', key: Key('ws-by-status-empty'))
-        else ...[
-          SegmentedBar(segments: segments, keyPrefix: 'ws-bar'),
-          SizedBox(height: t.space.rowGap),
-          for (final s in segments)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
-              child: Row(
-                spacing: t.space.inlineGap,
-                children: [
-                  StatusDot(null, color: s.color),
-                  Expanded(child: Text(s.label, style: t.type.bodyStyle)),
-                  Text(
-                    '${s.count}',
-                    key: Key('ws-count-${s.id}'),
-                    style: t.type.bodyStyle,
-                  ),
-                  Text(
-                    '${stats.percentOf(s.id)}%',
-                    key: Key('ws-share-${s.id}'),
-                    style: muted,
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-/// The next events and due tasks across the workspace, with their project.
-class _NextUp extends StatelessWidget {
-  const _NextUp({required this.state, required this.stats, required this.now});
-  final AppState state;
-  final WorkspaceStats stats;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final today = wallDay(wallNow(now));
-    return SectionCard(
-      key: const Key('ws-upcoming'),
-      title: 'Upcoming',
-      children: [
-        if (stats.upcoming.isEmpty)
-          const EmptyState('Nothing coming up', key: Key('ws-upcoming-empty'))
-        else
-          for (final i in stats.upcoming)
-            ItemRow(
-              key: Key('ws-upcoming-${i.id}'),
-              icon: i.isEvent ? FLucideIcons.calendar : FLucideIcons.listChecks,
-              title: i.title,
-              note: [dayLabel(i.day, today), ?i.project].join(' · '),
-              onPress: () =>
-                  i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
-            ),
       ],
     );
   }

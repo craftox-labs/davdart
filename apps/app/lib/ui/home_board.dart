@@ -33,6 +33,9 @@ import 'theme.dart';
 IconData kindIcon(bool isTask) =>
     isTask ? FLucideIcons.listChecks : FLucideIcons.fileText;
 
+/// The glyph of an event.
+const IconData eventKindIcon = FLucideIcons.calendar;
+
 /// Most tags a board card lists; the rest show as "+N".
 const boardCardMaxTags = 2;
 

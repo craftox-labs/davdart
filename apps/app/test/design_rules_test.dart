@@ -399,7 +399,7 @@ final _rules = <_Rule>[
     ),
     allow: {
       'lib/ui/workspace_overview.dart':
-          3, // Portfolio rows (2), placeholder page card (cardInset)
+          2, // Portfolio row (1), placeholder page card (cardInset)
       // The phone switcher's page inset, the progress line, the stat tile's
       // cardInset, the "+n more" link and the upcoming group gap.
       'lib/ui/project_overview.dart': 5,
