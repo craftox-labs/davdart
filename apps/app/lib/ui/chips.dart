@@ -75,11 +75,25 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final color = switch (status) {
+    return StatusWordPill(status.label, switch (status) {
       ProjectStatus.noTasks || ProjectStatus.notStarted => t.muted,
       ProjectStatus.inProgress => t.statusDoing,
       ProjectStatus.done => t.statusDone,
-    };
+    });
+  }
+}
+
+/// The outlined pill of a status word: a dot in [color] and the [label]. The
+/// one body of [StatusPill] (a project's health) and of a task or note's board
+/// status.
+class StatusWordPill extends StatelessWidget {
+  const StatusWordPill(this.label, this.color, {super.key});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
     return FBadge(
       variant: FBadgeVariant.outline,
       child: Row(
@@ -88,11 +102,7 @@ class StatusPill extends StatelessWidget {
         children: [
           StatusDot(null, color: color),
           Flexible(
-            child: Text(
-              status.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),

@@ -413,6 +413,11 @@ class SizeTokens {
     this.tableColDate = 72,
     this.tableColStatus = 116,
     this.tableColProgress = 140,
+    this.listRow = 44,
+    this.listCheckSlot = 20,
+    this.listColPriority = 88,
+    this.listColDue = 104,
+    this.listColProject = 168,
     this.tablePercent = 36,
     this.statLabel = 80,
     this.tileMin = 88,
@@ -586,6 +591,11 @@ class SizeTokens {
       tableColStatus,
       tableColProgress,
       tablePercent;
+
+  /// The work-item list (workspace Tasks): least row height and the fixed
+  /// priority, due and project columns (the title takes the rest; the status
+  /// column is [tableColStatus]).
+  final double listRow, listCheckSlot, listColPriority, listColDue, listColProject;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).
   final double statLabel;
