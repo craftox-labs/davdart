@@ -5,6 +5,7 @@ import 'package:forui/forui.dart';
 import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
+import '../state/project_status.dart';
 import '../state/task_rules.dart';
 import '../theme/tokens.dart';
 import 'calendar_view.dart';
@@ -455,13 +456,7 @@ class _Details extends StatelessWidget {
     final t = tokensOf(context);
     final total = counts?.total ?? 0;
     final done = counts?.done ?? 0;
-    final status = total == 0
-        ? 'No tasks yet'
-        : done == total
-        ? 'Done'
-        : done == 0
-        ? 'Not started'
-        : 'In progress';
+    final status = ProjectStatus.of(total: total, finished: done).label;
     final id = uid;
     Widget row(String key, String label, Widget value) => PropertyRow(
       key: Key('proj-detail-row-$key'),

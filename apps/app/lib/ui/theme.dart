@@ -103,6 +103,13 @@ FThemeData buildTheme(Brightness b, {required bool touch, Tokens? tokens}) {
       debugLabel: 'davdart ${dark ? 'dark' : 'light'}',
       colors: colors,
       typography: typography,
+      // The one pointer rule: anything pressable (rows, cards, buttons, every
+      // FTappable) shows the click cursor, a disabled one the arrow.
+      tappableStyle: FTappableStyle(
+        cursor: FVariants.raw(SystemMouseCursors.click, {
+          FTappableVariant.disabled: SystemMouseCursors.basic,
+        }),
+      ),
       style: FStyle.inherit(
         colors: colors,
         typography: typography,

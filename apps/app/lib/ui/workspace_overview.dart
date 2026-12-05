@@ -9,7 +9,6 @@ import '../theme/tokens.dart';
 import 'about_card.dart';
 import 'card_box.dart';
 import 'grid.dart';
-import 'count_badge.dart';
 import 'chips.dart';
 import 'empty_state.dart';
 import 'page_layout.dart';
@@ -118,7 +117,7 @@ class WorkspaceOverviewPage extends StatelessWidget {
   }
 }
 
-/// One row per project: name, open, overdue, progress, next due, status. A
+/// One row per project: name, status, progress, open, overdue, next due. A
 /// press opens the project's tab. On a narrow card each row stacks its cells.
 class _Portfolio extends StatelessWidget {
   const _Portfolio({
@@ -129,13 +128,6 @@ class _Portfolio extends StatelessWidget {
   final AppState state;
   final WorkspaceStats stats;
   final DateTime now;
-
-  static const _health = {
-    ProjectHealth.active: 'Active',
-    ProjectHealth.atRisk: 'At risk',
-    ProjectHealth.completed: 'Completed',
-    ProjectHealth.empty: 'Empty',
-  };
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -148,15 +140,10 @@ class _Portfolio extends StatelessWidget {
     final muted = t.type.captionStyle.copyWith(color: t.muted);
     final today = wallDay(wallNow(now));
 
-    Widget chip(ProjectRow r) {
-      final label = _health[r.health]!;
-      return KeyedSubtree(
-        key: Key('ws-health-${r.uid}'),
-        child: r.health == ProjectHealth.atRisk
-            ? CountBadge(r.overdue, tone: BadgeTone.danger, text: label)
-            : TagChip(label),
-      );
-    }
+    Widget chip(ProjectRow r) => KeyedSubtree(
+      key: Key('ws-health-${r.uid}'),
+      child: StatusPill(r.status),
+    );
 
     Widget progress(ProjectRow r) => Row(
       spacing: t.space.inlineGap,
@@ -177,7 +164,7 @@ class _Portfolio extends StatelessWidget {
     Widget nameCell(ProjectRow r) => AvatarTitle(r.name, text: r.name);
 
     String due(ProjectRow r) =>
-        r.nextDue == null ? 'None' : dayLabel(r.nextDue!, today);
+        r.nextDue == null ? '—' : dayLabel(r.nextDue!, today);
 
     // The fixed columns, as the header and the rows both lay them out.
     Widget col(double width, Widget child) =>
@@ -189,25 +176,39 @@ class _Portfolio extends StatelessWidget {
     }
 
     Widget wideRow(ProjectRow r) => Row(
-      spacing: t.space.inlineGap,
+      spacing: t.sizes.tableColGap,
       children: [
         Expanded(child: nameCell(r)),
+        col(
+          t.sizes.tableColStatus,
+          Align(alignment: Alignment.centerLeft, child: chip(r)),
+        ),
+        col(t.sizes.tableColProgress, progress(r)),
         col(
           t.sizes.tableColCount,
           Text('${r.open}', key: Key('ws-open-${r.uid}')),
         ),
         col(
           t.sizes.tableColOverdue,
-          Text('${r.overdue}', key: Key('ws-overdue-${r.uid}')),
+          Text(
+            '${r.overdue}',
+            key: Key('ws-overdue-${r.uid}'),
+            style: t.type.bodyStyle.copyWith(
+              color: r.overdue > 0 ? t.statusBlocked : t.muted,
+            ),
+          ),
         ),
-        col(t.sizes.tableColProgress, progress(r)),
         col(
           t.sizes.tableColDate,
-          Text(due(r), key: Key('ws-due-${r.uid}'), maxLines: 1),
-        ),
-        col(
-          t.sizes.tableColStatus,
-          Align(alignment: Alignment.centerLeft, child: chip(r)),
+          Text(
+            due(r),
+            key: Key('ws-due-${r.uid}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: r.nextDue == null
+                ? t.type.bodyStyle.copyWith(color: t.muted)
+                : null,
+          ),
         ),
       ],
     );
@@ -236,6 +237,8 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
+    Widget rule() => Container(height: t.borders.hairline, color: t.divider);
+
     Widget row(ProjectRow r) => FTappable(
       key: Key('ws-project-${r.uid}'),
       behavior: HitTestBehavior.opaque,
@@ -245,10 +248,12 @@ class _Portfolio extends StatelessWidget {
         constraints: BoxConstraints(minHeight: t.sizes.tableRow),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
-            child: wide ? wideRow(r) : narrowRow(r),
-          ),
+          child: wide
+              ? wideRow(r)
+              : Padding(
+                  padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
+                  child: narrowRow(r),
+                ),
         ),
       ),
     );
@@ -259,23 +264,34 @@ class _Portfolio extends StatelessWidget {
       children: [
         if (stats.projects.isEmpty)
           const EmptyState('No projects yet', key: Key('ws-portfolio-empty'))
-        else ...[
-          if (wide) ...[
-            Row(
-              spacing: t.space.inlineGap,
-              children: [
-                head('Project'),
-                head('Open', t.sizes.tableColCount),
-                head('Overdue', t.sizes.tableColOverdue),
-                head('Progress', t.sizes.tableColProgress),
-                head('Next due', t.sizes.tableColDate),
-                head('Status', t.sizes.tableColStatus),
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wide) ...[
+                SizedBox(
+                  height: t.sizes.tableHead,
+                  child: Row(
+                    spacing: t.sizes.tableColGap,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      head('Project'),
+                      head('Status', t.sizes.tableColStatus),
+                      head('Progress', t.sizes.tableColProgress),
+                      head('Open', t.sizes.tableColCount),
+                      head('Overdue', t.sizes.tableColOverdue),
+                      head('Due', t.sizes.tableColDate),
+                    ],
+                  ),
+                ),
+                rule(),
               ],
-            ),
-            SizedBox(height: t.space.tableHeadGap),
-          ],
-          for (final r in stats.projects) row(r),
-        ],
+              for (final (i, r) in stats.projects.indexed) ...[
+                if (i > 0) rule(),
+                row(r),
+              ],
+            ],
+          ),
       ],
     );
   }

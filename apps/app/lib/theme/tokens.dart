@@ -206,9 +206,6 @@ class SpaceTokens {
   /// Gap under a dashboard card's title.
   double get cardHeadGap => lg;
 
-  /// Gap between a table's header row and its first row.
-  double get tableHeadGap => lg;
-
   /// Gap between rows or lines inside a card.
   double get rowGap => sm;
 
@@ -398,12 +395,14 @@ class SizeTokens {
     this.ring = 2,
     this.progressBar = 4,
     this.cardHeader = 32,
-    this.tableRow = 46,
-    this.tableColCount = 40,
-    this.tableColOverdue = 52,
+    this.tableRow = 62,
+    this.tableHead = 36,
+    this.tableColGap = 8,
+    this.tableColCount = 48,
+    this.tableColOverdue = 56,
     this.tableColDate = 72,
-    this.tableColStatus = 80,
-    this.tableColProgress = 136,
+    this.tableColStatus = 108,
+    this.tableColProgress = 128,
     this.tablePercent = 36,
     this.statLabel = 80,
     this.tileMin = 88,
@@ -552,6 +551,8 @@ class SizeTokens {
   /// project column takes the rest). [tablePercent] is the percent's width
   /// inside the progress column, to the right of the bar.
   final double tableRow,
+      tableHead,
+      tableColGap,
       tableColCount,
       tableColOverdue,
       tableColDate,
@@ -1074,5 +1075,5 @@ class Tokens {
 
   /// Card width below which a table's rows stack their cells (the Portfolio):
   /// the fixed columns, their gaps, the card padding and a project name.
-  static const double tableBreakpoint = 560;
+  static const double tableBreakpoint = 600;
 }

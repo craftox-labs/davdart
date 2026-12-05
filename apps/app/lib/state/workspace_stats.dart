@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 
 import 'event_rules.dart';
+import 'project_status.dart';
 import 'task_rules.dart';
 
 /// A project's derived health in the Portfolio table.
@@ -112,6 +113,9 @@ class ProjectRow {
 
   double get progress => total == 0 ? 0 : done / total;
   int get percent => (progress * 100).round();
+
+  /// The status the project's tasks give it (shared with the project page).
+  ProjectStatus get status => ProjectStatus.of(total: total, finished: done);
 
   /// Empty without tasks, At risk with any overdue, Completed when every task
   /// is done, else Active.

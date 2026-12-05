@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
+import '../state/project_status.dart';
 import 'theme.dart';
 
 /// The colour of a priority bucket ('high', 'medium', 'low'; anything else is
@@ -59,6 +60,41 @@ class StatusDot extends StatelessWidget {
         color: hollow ? null : c,
         shape: BoxShape.circle,
         border: hollow ? Border.all(color: c, width: t.borders.hairline) : null,
+      ),
+    );
+  }
+}
+
+/// The one project status pill: a small outlined pill with a coloured dot and
+/// the status label. The dot is muted before work starts, [Tokens.statusDoing]
+/// in progress and [Tokens.statusDone] when done.
+class StatusPill extends StatelessWidget {
+  const StatusPill(this.status, {super.key});
+  final ProjectStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final color = switch (status) {
+      ProjectStatus.noTasks || ProjectStatus.notStarted => t.muted,
+      ProjectStatus.inProgress => t.statusDoing,
+      ProjectStatus.done => t.statusDone,
+    };
+    return FBadge(
+      variant: FBadgeVariant.outline,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: t.space.inlineGap,
+        children: [
+          StatusDot(null, color: color),
+          Flexible(
+            child: Text(
+              status.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }

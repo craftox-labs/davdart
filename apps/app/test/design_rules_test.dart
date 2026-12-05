@@ -364,6 +364,7 @@ final _rules = <_Rule>[
       'lib/ui/count_badge.dart',
       'lib/ui/dot_badge.dart',
       'lib/ui/top_tab.dart',
+      'lib/ui/chips.dart', // StatusPill
       'lib/ui/workspace_avatar.dart',
     },
     bad: 'class MyProgressBar extends StatelessWidget {}',

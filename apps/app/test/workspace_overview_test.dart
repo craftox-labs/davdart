@@ -5,6 +5,8 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/home_page.dart' show HomeViewSwitcher;
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/surface.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -91,20 +93,24 @@ void main() {
       expect(_text(t, 'ws-tile-events-value'), '1');
       expect(_text(t, 'ws-open-a'), '2');
       expect(_text(t, 'ws-overdue-a'), '1');
+      expect(_text(t, 'ws-due-e'), '—');
       expect(_text(t, 'ws-percent-b'), '100%');
       expect(
-        find.descendant(of: _k('ws-health-a'), matching: find.text('At risk')),
-        findsOneWidget,
-      );
-      expect(
         find.descendant(
-          of: _k('ws-health-b'),
-          matching: find.text('Completed'),
+          of: _k('ws-health-a'),
+          matching: find.text('Not started'),
         ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: _k('ws-health-e'), matching: find.text('Empty')),
+        find.descendant(of: _k('ws-health-b'), matching: find.text('Done')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('ws-health-e'),
+          matching: find.text('No tasks yet'),
+        ),
         findsOneWidget,
       );
       expect(_text(t, 'ws-count-done'), '1');
@@ -174,6 +180,22 @@ void main() {
         }
         expect(folio.width, greaterThan(0));
       }
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('pressable rows and buttons show the click cursor', (t) async {
+      await _app(t);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      Future<MouseCursor?> over(Finder f) async {
+        await mouse.moveTo(t.getCenter(f));
+        await t.pump();
+        return RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+      }
+
+      expect(await over(_k('ws-project-a')), SystemMouseCursors.click);
+      expect(await over(_k('rail-projects')), SystemMouseCursors.click);
       await t.pump(const Duration(seconds: 1));
     });
 
