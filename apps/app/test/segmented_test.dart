@@ -147,4 +147,46 @@ void main() {
     await _pump(t, SizedBox(width: 400, child: _icons(full: true)), width: 500);
     expect(t.getSize(find.byKey(const Key('icons'))).width, 400);
   });
+
+  group('selection never moves the items', () {
+    for (final width in [1000.0, 390.0]) {
+      for (final icons in [false, true]) {
+        testWidgets('width $width${icons ? ', with icons' : ''}', (t) async {
+          var value = 0;
+          late StateSetter set;
+          Segment<int> seg(int v, String label, IconData ic) =>
+              Segment(v, label, 's$v', icon: icons ? ic : null);
+          await _pump(
+            t,
+            StatefulBuilder(
+              builder: (_, setState) {
+                set = setState;
+                return Segmented<int>(
+                  value: value,
+                  fullWidth: width < 600,
+                  onChanged: (_) {},
+                  segments: [
+                    seg(0, 'Overview', FLucideIcons.layoutGrid),
+                    seg(1, 'Board', FLucideIcons.squareKanban),
+                    seg(2, 'Events', FLucideIcons.calendarDays),
+                    seg(3, 'Notes', FLucideIcons.fileText),
+                  ],
+                );
+              },
+            ),
+            width: width,
+          );
+          List<Rect> rects() => [
+            for (var i = 0; i < 4; i++) t.getRect(find.byKey(Key('s$i'))),
+          ];
+          final before = rects();
+          for (final next in [1, 2, 3, 0]) {
+            set(() => value = next);
+            await t.pumpAndSettle();
+            expect(rects(), before, reason: 'selected $next');
+          }
+        });
+      }
+    }
+  });
 }

@@ -45,15 +45,39 @@ class Segmented<T> extends StatelessWidget {
       final on = value == s.value;
       final icon = s.icon;
       final narrow = narrowLayout(context) || iconsOnly;
-      Widget text() => Text(
-        s.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: t.type.captionStyle.copyWith(
-          color: on ? t.fg : t.muted,
-          fontWeight: on ? t.type.semibold : t.type.regular,
-        ),
-      );
+      // The label is sized by an invisible semibold copy, so an item keeps
+      // its width whether or not it is the selected one and the items beside
+      // it never shift.
+      Widget text() {
+        final base = t.type.captionStyle;
+        Widget label(TextStyle style) => Text(
+          s.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        );
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: ExcludeSemantics(
+                child: label(base.copyWith(fontWeight: t.type.semibold)),
+              ),
+            ),
+            label(
+              base.copyWith(
+                color: on ? t.fg : t.muted,
+                fontWeight: on ? t.type.semibold : t.type.regular,
+              ),
+            ),
+          ],
+        );
+      }
+
       Widget content() {
         if (icon == null) return text();
         final mark = Icon(icon, size: t.icons.sm, color: on ? t.fg : t.muted);
