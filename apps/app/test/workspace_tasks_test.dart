@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +174,50 @@ void main() {
     final pill = t.getTopLeft(_k('wt-status-a1'));
     expect(pill.dy, greaterThan(title.dy));
     expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a header row labels the columns, aligned with the cells', (
+    t,
+  ) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    Finder head(String l) =>
+        find.descendant(of: _k('wt-head'), matching: find.text(l));
+    for (final l in ['Task', 'Status', 'Priority', 'Due', 'Project']) {
+      expect(head(l), findsOneWidget, reason: l);
+    }
+    expect(left(head('Task')), closeTo(left(_k('wt-title-a1')), 0.5));
+    expect(left(head('Status')), closeTo(left(_k('wt-status-a1')), 0.5));
+    expect(left(head('Priority')), closeTo(left(_k('wt-priority-a1')), 0.5));
+    expect(left(head('Due')), closeTo(left(_k('wt-due-a1')), 0.5));
+    expect(left(head('Project')), closeTo(left(_k('wt-project-a1')), 0.5));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('narrow hides the header', (t) async {
+    await _app(t, size: const Size(390, 900));
+    expect(_k('wt-head'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a missing due, priority or project shows a muted dash', (
+    t,
+  ) async {
+    await _app(t);
+    // 'loose' has a due date but no priority and no project; the note has
+    // no due date.
+    Finder dash(String uid) => find.descendant(
+      of: _k('wt-row-$uid'),
+      matching: find.byType(EmptyCell),
+    );
+    expect(dash('loose'), findsNWidgets(2));
+    expect(dash('n1'), findsOneWidget);
+    expect(dash('a1'), findsNothing);
+    expect(
+      find.descendant(of: dash('n1'), matching: find.text('—')),
+      findsOneWidget,
+    );
     await t.pump(const Duration(seconds: 1));
   });
 

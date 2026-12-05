@@ -16,6 +16,7 @@ import 'page_layout.dart';
 import 'parts.dart' show field;
 import 'property/property_defs.dart' show statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
+import 'table_head.dart';
 import 'theme.dart';
 import 'work_item_row.dart';
 
@@ -194,6 +195,22 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       spacing: t.space.cardGap,
       children: [
         _toolbar(context, projects, wide),
+        // The cells stack when narrow: the header goes with the columns.
+        if (wide && groups.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: t.space.inlineGapTight),
+            child: TableHeadRow(
+              key: const Key('wt-head'),
+              cells: [
+                TableHeadCell('Task', inset: t.sizes.listLead),
+                TableHeadCell('Status', width: t.sizes.tableColStatus),
+                TableHeadCell('Priority', width: t.sizes.listColPriority),
+                TableHeadCell('Due', width: t.sizes.listColDue),
+                TableHeadCell('Project', width: t.sizes.listColProject),
+                TableHeadCell('', width: t.sizes.listColMore),
+              ],
+            ),
+          ),
         if (total == 0)
           const EmptyState('No tasks yet', key: Key('wt-empty'))
         else if (groups.isEmpty)
