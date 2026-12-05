@@ -105,6 +105,7 @@ class ActivityRow extends StatelessWidget {
     if (r == null || !context.mounted || r.reverted || !r.hasConflict) return;
     final force = await showAppDialog<bool>(
       context,
+      destructive: true,
       title: 'Changed since',
       content: Text(
         '${r.conflictText}. Revert anyway and put back the earlier value?',

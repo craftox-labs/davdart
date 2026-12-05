@@ -917,6 +917,7 @@ class _LeaveGuardState extends State<_LeaveGuard> {
   Future<DraftChoice> _ask() async =>
       await showAppDialog<DraftChoice>(
         context,
+        destructive: true,
         title: 'Unsaved changes',
         content: const Text('This note has edits that are not saved yet.'),
         actions: [

@@ -128,8 +128,7 @@ class SyncScheduler<S> {
             ),
           );
     final scheduled = _scheduledSource;
-    if (_active &&
-        (scheduled == null || identical(scheduled, finishedWith))) {
+    if (_active && (scheduled == null || identical(scheduled, finishedWith))) {
       _scheduleTick();
     }
     return ok;

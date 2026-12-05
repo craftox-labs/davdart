@@ -131,10 +131,7 @@ Future<void> showEditNoteDialog(
         ],
       ),
     ),
-    actions: [
-      const CancelButton(),
-      ActionButton('Save', key: const Key('edit-save'), onPress: save),
-    ],
+    actions: [ActionButton('Save', key: const Key('edit-save'), onPress: save)],
   );
 }
 
@@ -147,6 +144,7 @@ Future<void> confirmDeleteNote(
 ) {
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete note?',
     content: Text(
       '"${note.summary}" will be deleted. Tasks and notes under it move up.',
@@ -207,6 +205,7 @@ Future<void> confirmDeleteProject(
 ) {
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete project?',
     content: Text(
       '"${project.summary}" will be deleted. Its notes, tasks and events are '

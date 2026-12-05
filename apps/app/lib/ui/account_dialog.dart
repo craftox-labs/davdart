@@ -62,7 +62,6 @@ Future<void> showAccountDialog(BuildContext context, AppState state) {
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Sign in', key: const Key('account-go'), onPress: submit),
     ],
   );

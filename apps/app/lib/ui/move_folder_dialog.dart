@@ -116,6 +116,6 @@ Future<void> showMoveFolderDialog(
         );
       },
     ),
-    actions: [const CancelButton()],
+    actions: const [],
   );
 }

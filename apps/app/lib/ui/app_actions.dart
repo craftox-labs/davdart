@@ -903,7 +903,7 @@ Future<void> showKeyboardHelp(BuildContext context, AppState state) {
         HelpColumns(groups: rows),
       ],
     ),
-    actions: const [CancelButton(label: 'Close')],
+    actions: const [],
   );
 }
 

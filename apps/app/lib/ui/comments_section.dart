@@ -110,6 +110,7 @@ class _CommentRowState extends State<CommentRow> {
 
   Future<void> _delete() => showAppDialog(
     context,
+    destructive: true,
     title: 'Delete comment?',
     content: const Text('This comment will be deleted.'),
     actions: [

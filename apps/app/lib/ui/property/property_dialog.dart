@@ -52,7 +52,7 @@ Future<void> _showParentPickerDialog(
       },
     ),
   ),
-  actions: [const CancelButton()],
+  actions: const [],
 );
 
 /// A date property in a dialog, through the shared [DatePropertyPicker]:
@@ -79,7 +79,7 @@ Future<void> showDateDialog(
       },
     ),
   ),
-  actions: [const CancelButton()],
+  actions: const [],
 );
 
 String _bulkTitle(PropertyDef def, AppState state) =>
@@ -102,7 +102,7 @@ Future<void> showBulkStatusDialog(BuildContext context, AppState state) =>
           },
         ),
       ),
-      actions: [const CancelButton()],
+      actions: const [],
     );
 
 /// Priority for every picked item (the first row clears it).
@@ -123,7 +123,7 @@ Future<void> showBulkPriorityDialog(BuildContext context, AppState state) =>
           },
         ),
       ),
-      actions: [const CancelButton()],
+      actions: const [],
     );
 
 /// An assignee for every picked item, in the shared assignee picker (`me` is
@@ -146,7 +146,7 @@ Future<void> showBulkAssignDialog(BuildContext context, AppState state) =>
           },
         ),
       ),
-      actions: [const CancelButton()],
+      actions: const [],
     );
 
 /// A project (or other parent) for every picked item, in the shared parent
@@ -171,7 +171,7 @@ Future<void> showBulkMoveDialog(BuildContext context, AppState state) =>
           },
         ),
       ),
-      actions: [const CancelButton()],
+      actions: const [],
     );
 
 /// Asks before deleting every picked item; one Undo brings them back.
@@ -179,6 +179,7 @@ Future<void> confirmBulkDelete(BuildContext context, AppState state) {
   final n = state.selectedCount;
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete $n item${n == 1 ? '' : 's'}?',
     content: const Text(
       'Tasks and notes under them move up. Undo restores them.',

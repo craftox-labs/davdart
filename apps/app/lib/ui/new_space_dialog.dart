@@ -128,6 +128,7 @@ Future<void> showDeleteSpaceDialog(BuildContext context, AppState state) async {
             'unsaved edits that will be lost.';
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete $name?',
     content: Text('$base$warn', key: const Key('space-delete-text')),
     actions: [
@@ -186,6 +187,7 @@ Future<void> showRemoveSpaceDialog(
             'deleted here. The workspace and its data stay on the server.';
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Remove ${sp.name} from this device?',
     content: Text('$body$warn', key: const Key('space-remove-text')),
     actions: [
@@ -229,6 +231,7 @@ Future<void> showDeleteFromServerDialog(
     if (!context.mounted) return;
     return showAppDialog(
       context,
+      destructive: true,
       title: 'Cannot delete from server',
       content: Text('$e', key: const Key('server-delete-error')),
       actions: [const CancelButton(label: 'Close')],
@@ -241,6 +244,7 @@ Future<void> showDeleteFromServerDialog(
   String? error;
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete "${info.name}" from the server?',
     content: StatefulBuilder(
       builder: (ctx, setLocal) {
@@ -348,6 +352,7 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
     // lost its data (or been wiped), and these copies may be the only ones.
     return showAppDialog(
       context,
+      destructive: true,
       title: 'The server lists none of your other workspaces',
       content: const EmptyState(
         'Nothing was removed. The server may have lost its data, and the '
@@ -375,6 +380,7 @@ Future<void> showRemoveGoneDialog(BuildContext context, AppState state) async {
   final ids = [for (final sp in list) sp.id];
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Remove ${list.length} from this device?',
     content: Text(
       'Not on the server any more: $names. The local copies on this device '

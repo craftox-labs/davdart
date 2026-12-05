@@ -169,7 +169,6 @@ Future<void> showEntityEditDialog(
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton(
         submitLabel,
         key: submitKey ?? const Key('entity-save'),

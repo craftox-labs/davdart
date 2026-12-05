@@ -77,7 +77,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Project settings'), findsOneWidget);
     expect(_k('edit-parent'), findsNothing, reason: 'no Inside picker');
-    await t.tap(find.text('Cancel'));
+    await t.tap(_k('dialog-close'));
     await t.pumpAndSettle();
     final del = items.firstWhere((i) => i.key == const Key('scope-delete'));
     del.onPress();

@@ -72,7 +72,6 @@ Future<void> showNewNoteDialog(
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Add', key: const Key('new-note-add'), onPress: submit),
     ],
   );

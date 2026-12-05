@@ -407,6 +407,27 @@ final _rules = <_Rule>[
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
   ),
   _Rule(
+    'a dialog gets its close and Cancel from the shared frame',
+    // showAppDialog draws the X and drops a Cancel from every dialog that is
+    // not `destructive`; only the destructive confirmations (and the About
+    // card's inline form) name a CancelButton or a "Cancel" label.
+    RegExp(r"\bCancelButton\(|Text\(\s*'Cancel'\s*\)"),
+    exempt: {'lib/ui/parts.dart'},
+    allow: {
+      'lib/ui/about_card.dart': 1, // the inline form, not a dialog
+      'lib/ui/activity_section.dart': 1, // Changed since
+      'lib/ui/app.dart': 1, // Unsaved changes (Keep editing)
+      'lib/ui/comments_section.dart': 2, // Delete comment, the inline edit form
+      'lib/ui/edit_note_dialog.dart': 2, // Delete note, Delete project
+      'lib/ui/event_menu.dart': 1, // Delete event
+      'lib/ui/new_space_dialog.dart': 6, // deletes, removals, no-server notes
+      'lib/ui/property/property_dialog.dart': 1, // Delete items
+      'lib/ui/space_actions.dart': 1, // Move to another workspace
+      'lib/ui/task_menu.dart': 1, // Delete task
+    },
+    bad: 'actions: [const CancelButton(), ActionButton("Save")]',
+  ),
+  _Rule(
     'there is one About card',
     // The workspace and the project pages share AboutCard: no second class
     // named for it and no other card titled About.

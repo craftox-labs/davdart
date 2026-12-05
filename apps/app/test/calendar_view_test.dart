@@ -292,7 +292,7 @@ void main() {
       await t.tap(_k('property-option-calendar-add-task'));
       await t.pumpAndSettle();
       expect(_k('new-task-title'), findsOneWidget);
-      await t.tap(find.text('Cancel'));
+      await t.tap(_k('dialog-close'));
       await t.pumpAndSettle();
       await mouse.removePointer();
     },
@@ -307,7 +307,7 @@ void main() {
     // No popover: the event dialog itself.
     expect(_k('property-option-calendar-add-task'), findsNothing);
     expect(_k('new-event-title'), findsOneWidget);
-    await t.tap(find.text('Cancel'));
+    await t.tap(_k('dialog-close'));
     await t.pumpAndSettle();
     expect(_k('new-event-title'), findsNothing);
   });
@@ -318,7 +318,7 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('property-option-calendar-add-event'), findsNothing);
     expect(_k('new-task-title'), findsOneWidget);
-    await t.tap(find.text('Cancel'));
+    await t.tap(_k('dialog-close'));
     await t.pumpAndSettle();
     expect(_k('new-task-title'), findsNothing);
   });

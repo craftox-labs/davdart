@@ -865,7 +865,7 @@ void main() {
         await t.tap(_k('new-event-allday'));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'dialog all day at $w');
-        await t.tap(find.text('Cancel'));
+        await t.tap(_k('dialog-close'));
         await t.pumpAndSettle();
         if (narrow) {
           await t.tap(_k('menu'));

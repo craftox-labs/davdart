@@ -42,7 +42,6 @@ Future<void> showSaveViewDialog(BuildContext context, AppState state) {
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Save', key: const Key('view-save'), onPress: submit),
     ],
   );
@@ -83,7 +82,6 @@ Future<void> showRenameViewDialog(
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Rename', key: const Key('view-rename'), onPress: submit),
     ],
   );

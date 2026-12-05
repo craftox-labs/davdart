@@ -66,7 +66,6 @@ Future<void> showNewFolderDialog(
       ),
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Create', key: const Key('new-folder-add'), onPress: submit),
     ],
   );

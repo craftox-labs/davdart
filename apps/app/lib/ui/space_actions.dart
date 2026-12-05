@@ -61,6 +61,7 @@ Future<void> moveNoteToSpace(
         : 'note';
     final ok = await showAppDialog<bool>(
       context,
+      destructive: true,
       title: 'Move $kind?',
       content: Text(
         '"${node.note.summary}" and everything in it will move to '

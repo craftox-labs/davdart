@@ -184,6 +184,7 @@ Future<void> confirmDeleteEvent(
 ) {
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete event?',
     content: Text(
       event.isRecurring
@@ -245,7 +246,7 @@ Future<void> showMoveEventDialog(
         ],
       ),
     ),
-    actions: [const CancelButton()],
+    actions: const [],
   );
 }
 
@@ -479,7 +480,6 @@ Future<String?> showNewEventDialog(
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Add', key: const Key('new-event-add'), onPress: submit),
     ],
   );

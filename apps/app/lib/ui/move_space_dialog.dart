@@ -56,6 +56,6 @@ Future<void> showMoveSpaceDialog(
         ],
       ),
     ),
-    actions: [const CancelButton()],
+    actions: const [],
   );
 }

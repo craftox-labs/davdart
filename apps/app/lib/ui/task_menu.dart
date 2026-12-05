@@ -234,6 +234,7 @@ Future<void> confirmDeleteTask(
 ) {
   return showAppDialog(
     context,
+    destructive: true,
     title: 'Delete task?',
     content: Text(
       '"${task.summary}" will be deleted. Tasks and notes under it move up.',
@@ -307,7 +308,7 @@ Future<void> showMoveTaskDialog(
         ],
       ),
     ),
-    actions: [const CancelButton()],
+    actions: const [],
   );
 }
 
@@ -501,7 +502,6 @@ Future<void> showNewTaskDialog(
       ),
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Add', key: const Key('new-task-add'), onPress: submit),
     ],
   );

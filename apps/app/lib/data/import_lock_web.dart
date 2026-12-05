@@ -63,11 +63,7 @@ class WebImportLock implements ImportLock {
         await locks.request(name, callback).toDart;
       } else {
         await locks
-            .request(
-              name,
-              web.LockOptions(signal: controller.signal),
-              callback,
-            )
+            .request(name, web.LockOptions(signal: controller.signal), callback)
             .toDart;
       }
       return !abandoned;

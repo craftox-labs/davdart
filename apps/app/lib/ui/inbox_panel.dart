@@ -351,7 +351,6 @@ Future<void> showCaptureDialog(BuildContext context, AppState state) {
       onSubmit: (_) => submit(context),
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Add', key: const Key('capture-add'), onPress: submit),
     ],
   );
@@ -398,7 +397,6 @@ Future<void> showEditCaptureDialog(
       ],
     ),
     actions: [
-      const CancelButton(),
       ActionButton(
         'Save',
         key: const Key('capture-edit-save'),

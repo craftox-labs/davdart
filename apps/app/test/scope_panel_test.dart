@@ -277,7 +277,7 @@ void main() {
         // this width; a real font fits. Nothing else may overflow.
         final wide = t.takeException();
         expect(wide == null || '$wide'.contains('overflowed'), isTrue);
-        await t.tap(find.text('Cancel'));
+        await t.tap(_k('dialog-close'));
         await t.pumpAndSettle();
         // Delete folder, same route: the confirm dialog, for this folder.
         await t.tap(_k('scope-more-p1'));

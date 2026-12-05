@@ -1,5 +1,5 @@
 import 'package:davdart/davdart.dart' show Note;
-import 'package:flutter/services.dart' show TextInputAction;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -464,66 +464,111 @@ Widget parentCrumb(AppState state, String uid) {
 TextStyle paneTitleStyle(Tokens t, {bool muted = false}) =>
     t.type.paneTitleStyle.copyWith(color: muted ? t.muted : t.paneTitleColor);
 
-/// Opens a forui dialog with a title, content and a row of actions.
+/// Opens the one dialog frame: a title row with a close X (tooltip Close, a
+/// touch-sized target on a phone), the scrolling [content], and a footer.
+/// The X, Escape, a tap on the scrim and the phone's Back all close it, and
+/// closing is always a cancel: nothing is saved.
+///
+/// The footer is the single primary action (Save, Create, Done), right-aligned
+/// and full width on a phone; a [CancelButton] in [actions] is dropped unless
+/// the dialog is [destructive] (a delete, removal or discard confirmation,
+/// where the two-choice footer matters). A picker that applies on selection
+/// passes no actions and has no footer.
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
   required Widget content,
   required List<Widget> actions,
   double? width,
-}) => showFDialog<T>(
-  context: context,
-  builder: (ctx, style, animation) => Padding(
-    padding: EdgeInsets.symmetric(horizontal: tokensOf(ctx).space.md),
-    child: FDialog(
-      animation: animation,
-      constraints: BoxConstraints(
-        maxWidth: width ?? tokensOf(ctx).sizes.dialog,
-      ),
-      builder: (ctx, style) {
-        final t = tokensOf(ctx);
-        return Padding(
-          padding: EdgeInsets.all(t.space.xxl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: style.titleTextStyle),
-              SizedBox(height: t.space.lg),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: DefaultTextStyle.merge(
-                    style: style.bodyTextStyle,
-                    child: content,
-                  ),
-                ),
-              ),
-              SizedBox(height: t.space.xl),
-              if (narrowLayout(ctx) && actions.length > 2)
-                // Primary action is last in [actions]; stack it on top.
-                Column(
+  bool destructive = false,
+}) {
+  final shown = destructive
+      ? actions
+      : [
+          for (final a in actions)
+            if (a is! CancelButton) a,
+        ];
+  return showFDialog<T>(
+    context: context,
+    builder: (ctx, style, animation) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: tokensOf(ctx).space.md),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(ctx).maybePop(),
+        },
+        child: Focus(
+          autofocus: true,
+          skipTraversal: true,
+          child: FDialog(
+            animation: animation,
+            constraints: BoxConstraints(
+              maxWidth: width ?? tokensOf(ctx).sizes.dialog,
+            ),
+            builder: (ctx, style) {
+              final t = tokensOf(ctx);
+              final narrow = narrowLayout(ctx);
+              return Padding(
+                padding: EdgeInsets.all(t.space.xxl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = actions.length - 1; i >= 0; i--) ...[
-                      actions[i],
-                      if (i > 0) SizedBox(height: t.space.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(title, style: style.titleTextStyle),
+                        ),
+                        SizedBox(width: t.space.inlineGap),
+                        IconAction(
+                          key: const Key('dialog-close'),
+                          tooltip: 'Close',
+                          icon: FLucideIcons.x,
+                          onPress: () => Navigator.of(ctx).maybePop(),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: t.space.lg),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: DefaultTextStyle.merge(
+                          style: style.bodyTextStyle,
+                          child: content,
+                        ),
+                      ),
+                    ),
+                    if (shown.isNotEmpty) ...[
+                      SizedBox(height: t.space.xl),
+                      if (narrow && (shown.length == 1 || shown.length > 2))
+                        // Full width on a phone; the primary action is last
+                        // in [actions] and goes on top.
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = shown.length - 1; i >= 0; i--) ...[
+                              shown[i],
+                              if (i > 0) SizedBox(height: t.space.md),
+                            ],
+                          ],
+                        )
+                      else
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: t.space.md,
+                          runSpacing: t.space.md,
+                          children: shown,
+                        ),
                     ],
                   ],
-                )
-              else
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: t.space.md,
-                  runSpacing: t.space.md,
-                  children: actions,
                 ),
-            ],
+              );
+            },
           ),
-        );
-      },
+        ),
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// The Cancel button every dialog carries.
 class CancelButton extends StatelessWidget {

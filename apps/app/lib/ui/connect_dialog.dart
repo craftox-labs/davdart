@@ -150,7 +150,6 @@ Future<void> showConnectDialog(BuildContext context, AppState state) {
       },
     ),
     actions: [
-      const CancelButton(),
       ActionButton('Connect', key: const Key('connect-go'), onPress: submit),
     ],
   );

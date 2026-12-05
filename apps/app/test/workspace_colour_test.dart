@@ -535,7 +535,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Project settings'), findsOneWidget);
       expect(_k('entity-preview'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
+      expect(_k('dialog-close'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
       expect(find.text('Save changes'), findsOneWidget);
       expect(
         t
