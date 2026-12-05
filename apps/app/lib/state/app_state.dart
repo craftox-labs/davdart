@@ -3453,8 +3453,11 @@ class AppState extends ChangeNotifier {
     final p = PlanItem.fromNote(copy);
     if (text != null) p.text = text;
     if (setLook) {
-      copy.color = colour;
-      copy.icon = icon;
+      // Only a changed value is written (in place), so a rename-only save
+      // leaves every extra line as it was.
+      String? clean(String? v) => v == null || v.trim().isEmpty ? null : v;
+      if (clean(copy.color) != clean(colour)) copy.color = colour;
+      if (clean(copy.icon) != clean(icon)) copy.icon = icon;
     }
     if (tags != null) {
       // Status tags are managed by the status menu, not here.

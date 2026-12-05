@@ -106,6 +106,11 @@ final _notes = [
   ),
 ];
 
+List<String> _lines(Note n) => [
+  for (final l in n.extraLines)
+    if (!l.startsWith('X-DAVDART-ACTIVITY')) l,
+];
+
 void main() {
   group('palette', () {
     test('eight named colours with a light and a dark variant', () {
@@ -471,6 +476,68 @@ void main() {
         _avatarFill(t, 'project-avatar-a'),
         Tokens.light.palette.byKey('teal')!.solid,
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a save leaves unchanged X- lines in place and in order', (
+      t,
+    ) async {
+      final folder = Note(
+        uid: 'a',
+        summary: 'Alpha',
+        parentUid: 'c',
+        categories: [folderTag],
+        extraLines: [
+          'X-DAVDART-COLOR:blue',
+          'X-DAVDART-ASSIGNEE:ann',
+          'X-DAVDART-ICON:code',
+        ],
+      );
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(
+            uid: 'c',
+            summary: 'Projects',
+            categories: [folderTag, projectsTag],
+          ),
+          folder,
+        ],
+      );
+      await s.activateTab(null);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      unawaited(
+        showEditProjectDialog(
+          t.element(_k('projects-view')),
+          s,
+          s.tree.find('a')!.note,
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.enterText(_k('edit-title'), 'Alpha 2'); // rename only
+      await t.tap(_k('edit-save'));
+      await t.pumpAndSettle();
+      var n = s.tree.find('a')!.note;
+      expect(n.summary, 'Alpha 2');
+      // (The activity log line the rename adds goes after them.)
+      expect(_lines(n), [
+        'X-DAVDART-COLOR:blue',
+        'X-DAVDART-ASSIGNEE:ann',
+        'X-DAVDART-ICON:code',
+      ]);
+      // Changing the colour replaces its line where it stands.
+      unawaited(showEditProjectDialog(t.element(_k('projects-view')), s, n));
+      await t.pumpAndSettle();
+      await t.tap(_k('colour-pick-green'));
+      await t.tap(_k('edit-save'));
+      await t.pumpAndSettle();
+      n = s.tree.find('a')!.note;
+      expect(_lines(n), [
+        'X-DAVDART-COLOR:green',
+        'X-DAVDART-ASSIGNEE:ann',
+        'X-DAVDART-ICON:code',
+      ]);
       await t.pump(const Duration(seconds: 1));
     });
 

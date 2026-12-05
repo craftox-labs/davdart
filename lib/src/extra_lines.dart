@@ -45,3 +45,29 @@ void setExtraValues(List<String> lines, String prop, Iterable<String?> values) {
 /// Sets (or, for null or empty, removes) the single [prop] line.
 void setExtraValue(List<String> lines, String prop, String? value) =>
     setExtraValues(lines, prop, [value]);
+
+/// Like [setExtraValue], but an existing [prop] line keeps its position (a
+/// changed value is replaced where it stands, extra copies are dropped); a
+/// new one is appended. A save that changes one line never reorders others.
+void setExtraValueInPlace(List<String> lines, String prop, String? value) {
+  final p = prop.toUpperCase();
+  final c = value == null ? '' : _oneLine(value);
+  final at = lines.indexWhere((l) => _isLine(l, p));
+  if (c.isEmpty) {
+    lines.removeWhere((l) => _isLine(l, p));
+    return;
+  }
+  if (at < 0) {
+    lines.add('$p:$c');
+    return;
+  }
+  var seen = false;
+  lines.removeWhere((l) {
+    if (!_isLine(l, p)) return false;
+    final drop = seen;
+    seen = true;
+    return drop;
+  });
+  final i = lines.indexWhere((l) => _isLine(l, p));
+  if (extraValue(lines, p) != c) lines[i] = '$p:$c';
+}

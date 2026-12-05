@@ -53,4 +53,27 @@ void main() {
     final remote = base.copyWith()..color = 'purple';
     expect(mergeNotes(base, local, remote).note.color, 'purple');
   });
+
+  test('changing a line keeps its position among other lines', () {
+    final n = _folder(extra: [
+      'X-DAVDART-COLOR:blue',
+      'X-DAVDART-ASSIGNEE:ann',
+      'X-DAVDART-ICON:code',
+      'X-DAVDART-RANK:2.0',
+    ]);
+    n.color = 'pink';
+    n.icon = 'code'; // unchanged value
+    expect(n.extraLines, [
+      'X-DAVDART-COLOR:pink',
+      'X-DAVDART-ASSIGNEE:ann',
+      'X-DAVDART-ICON:code',
+      'X-DAVDART-RANK:2.0',
+    ]);
+    n.icon = null;
+    expect(n.extraLines, [
+      'X-DAVDART-COLOR:pink',
+      'X-DAVDART-ASSIGNEE:ann',
+      'X-DAVDART-RANK:2.0',
+    ]);
+  });
 }

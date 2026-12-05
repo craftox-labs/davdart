@@ -17,13 +17,14 @@ String? colorOfLines(List<String> lines) =>
 String? iconOfLines(List<String> lines) =>
     _clean(extraValue(lines, iconProperty));
 
-/// Writes (or, for null or empty, removes) the colour line in [lines].
+/// Writes (or, for null or empty, removes) the colour line in [lines]; an
+/// existing line keeps its position.
 void setColorLine(List<String> lines, String? key) =>
-    setExtraValue(lines, colorProperty, _clean(key));
+    setExtraValueInPlace(lines, colorProperty, _clean(key));
 
 /// Writes (or, for null or empty, removes) the icon line in [lines].
 void setIconLine(List<String> lines, String? name) =>
-    setExtraValue(lines, iconProperty, _clean(name));
+    setExtraValueInPlace(lines, iconProperty, _clean(name));
 
 String? _clean(String? v) {
   final t = v?.trim();
