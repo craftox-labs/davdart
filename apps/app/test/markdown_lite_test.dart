@@ -323,5 +323,56 @@ void markdownExtras() {
       await pump(t, '<b>not bold</b> <script>x</script>');
       expect(find.textContaining('<b>not bold</b>'), findsOneWidget);
     });
+
+    testWidgets('thousands of > do not build a deep tree', (t) async {
+      await pump(t, '${'>' * 5000} deep');
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const Key('md-quote')).evaluate().length, lessThan(8));
+    });
+
+    testWidgets('a long run of ![ renders quickly', (t) async {
+      final sw = Stopwatch()..start();
+      await pump(t, '![' * 50000);
+      expect(t.takeException(), isNull);
+      expect(sw.elapsedMilliseconds, lessThan(5000));
+    });
+
+    testWidgets('a one-column | x then --- is not a table', (t) async {
+      await pump(t, '| x\n---\n');
+      expect(find.byKey(const Key('md-table')), findsNothing);
+      await pump(t, '| a | b |\n|---|---|\n| 1 | 2 |');
+      expect(find.byKey(const Key('md-table')), findsOneWidget);
+    });
+
+    testWidgets('a trailing backslash stays unless it breaks a line', (
+      t,
+    ) async {
+      await pump(t, 'ends with \\');
+      expect(find.text('ends with \\'), findsOneWidget);
+      await pump(t, 'one\\\ntwo');
+      expect(find.text('one\ntwo'), findsOneWidget);
+    });
+
+    testWidgets('mailto links are tappable', (t) async {
+      final opened = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (c, child) => FTheme(
+            data: buildTheme(Brightness.light, touch: false),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: MarkdownLite(
+              '[mail me](mailto:a@b.test)',
+              onOpenUrl: opened.add,
+            ),
+          ),
+        ),
+      );
+      final span = _links(t).single;
+      expect(span.text, 'mail me');
+      (span.recognizer! as TapGestureRecognizer).onTap!();
+      expect(opened, ['mailto:a@b.test']);
+    });
   });
 }

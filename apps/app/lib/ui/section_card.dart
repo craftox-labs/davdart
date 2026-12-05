@@ -26,13 +26,16 @@ class SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // One fixed header height, so titles of cards side by side share a
-          // baseline whatever action sits at the end.
-          SizedBox(
-            height: narrowLayout(context)
-                ? t.sizes.touchTarget
-                : t.sizes.cardHeader,
+          // One least header height, so titles of cards side by side share a
+          // baseline whatever action sits at the end; large text may grow it.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: narrowLayout(context)
+                  ? t.sizes.touchTarget
+                  : t.sizes.cardHeader,
+            ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: SectionLabel(title)),
                 ?action,

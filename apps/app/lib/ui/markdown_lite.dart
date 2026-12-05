@@ -43,8 +43,8 @@ String? _trimUrl(String raw) {
 /// code, quotes, bullet, ordered, nested and task lists, GFM pipe tables,
 /// paragraphs with hard breaks, `**bold**`, `*italic*`, `~~strike~~`,
 /// `` `code` ``, `[links](url)`, autolinks and `\\` escapes. No raw HTML and no
-/// images (the alt text shows). An
-/// http/https link in the text is tappable and opens outside the app.
+/// images (the alt text shows). http, https and mailto links are tappable and
+/// open outside the app.
 class MarkdownLite extends StatefulWidget {
   const MarkdownLite(this.text, {super.key, this.onOpenUrl = openExternalUrl});
   final String text;
@@ -69,18 +69,34 @@ class _MarkdownLiteState extends State<MarkdownLite> {
     super.dispose();
   }
 
-  TapGestureRecognizer _recognizer(String url) => _links.putIfAbsent(
-    url,
-    () => TapGestureRecognizer()..onTap = () => widget.onOpenUrl(url),
-  );
+  /// The links the latest build used; the rest are disposed after the frame.
+  final Set<String> _used = {};
+
+  TapGestureRecognizer _recognizer(String url) {
+    _used.add(url);
+    return _links.putIfAbsent(
+      url,
+      () => TapGestureRecognizer()..onTap = () => widget.onOpenUrl(url),
+    );
+  }
+
+  void _prune() {
+    if (!mounted) return;
+    for (final url in _links.keys.where((u) => !_used.contains(u)).toList()) {
+      _links.remove(url)!.dispose();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final base = context.theme.typography.body.sm.copyWith(color: t.fg);
+    _used.clear();
+    final blocks = _blocks(widget.text.split('\n'), t, base);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prune());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: _blocks(widget.text.split('\n'), t, base),
+      children: blocks,
     );
   }
 
@@ -93,7 +109,12 @@ class _MarkdownLiteState extends State<MarkdownLite> {
 
   /// The blocks of [lines]: headings, rules, fenced code, quotes, lists
   /// (nested, ordered, task), tables and paragraphs.
-  List<Widget> _blocks(List<String> lines, Tokens t, TextStyle base) {
+  List<Widget> _blocks(
+    List<String> lines,
+    Tokens t,
+    TextStyle base, [
+    int depth = 0,
+  ]) {
     final out = <Widget>[];
     final para = <String>[];
 
@@ -106,7 +127,10 @@ class _MarkdownLiteState extends State<MarkdownLite> {
         final raw = para[k];
         final hard = raw.endsWith('  ') || raw.endsWith(r'\');
         var text = raw.trim();
-        if (raw.endsWith(r'\')) text = text.substring(0, text.length - 1);
+        // The backslash is a hard break only before a following line.
+        if (raw.endsWith(r'\') && k < para.length - 1) {
+          text = text.substring(0, text.length - 1);
+        }
         b.write(text);
         if (k < para.length - 1) b.write(hard ? '\n' : ' ');
       }
@@ -137,7 +161,10 @@ class _MarkdownLiteState extends State<MarkdownLite> {
       }
       // A GFM pipe table: a header row, then a `|---|---|` separator row,
       // then body rows while the lines start with a pipe.
-      if (_isRow(line) && i + 1 < lines.length && _isSeparator(lines[i + 1])) {
+      if (_isRow(line) &&
+          i + 1 < lines.length &&
+          _isSeparator(lines[i + 1]) &&
+          lines[i + 1].contains('|')) {
         flush();
         final rows = [_cells(line)];
         var j = i + 2;
@@ -189,7 +216,8 @@ class _MarkdownLiteState extends State<MarkdownLite> {
         );
         continue;
       }
-      if (line.trimLeft().startsWith('>')) {
+      // Quotes nest to a depth of 6; deeper marks are plain text.
+      if (depth < 6 && line.trimLeft().startsWith('>')) {
         flush();
         final quoted = <String>[];
         var j = i;
@@ -210,7 +238,12 @@ class _MarkdownLiteState extends State<MarkdownLite> {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: _blocks(quoted, t, base.copyWith(color: t.muted)),
+                children: _blocks(
+                  quoted,
+                  t,
+                  base.copyWith(color: t.muted),
+                  depth + 1,
+                ),
               ),
             ),
           ),
@@ -371,9 +404,9 @@ class _MarkdownLiteState extends State<MarkdownLite> {
     final spans = <InlineSpan>[];
     final re = RegExp(
       r'\\([\\`*_{}\[\]()#+\-.!|>~])|'
-      r'!\[([^\]]*)\]\([^)]*\)|'
+      r'!\[([^\]]{0,200})\]\([^)]{0,2000}\)|'
       r'\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`|'
-      r'\[([^\]]+)\]\((https?://[^)\s]+)\)|'
+      r'\[([^\]]{1,200})\]\(((?:https?://|mailto:)[^)\s]{1,2000})\)|'
       r'(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])|'
       r'(?<![\w_])_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])',
     );

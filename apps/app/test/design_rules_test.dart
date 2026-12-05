@@ -301,7 +301,13 @@ final _rules = <_Rule>[
   ),
   _Rule(
     'an avatar circle with an initial is drawn only by WorkspaceAvatar',
-    RegExp(r'CircleAvatar\(|substring\(\s*0\s*,\s*1\s*\)'),
+    // `substring(0, 1)` counts only in a ui file that also talks of an
+    // initial, an avatar or a circle decoration.
+    RegExp(
+      r'CircleAvatar\(|^(?=[\s\S]*(?:initial|vatar|BoxShape\.circle))'
+      r'[\s\S]*?substring\(\s*0\s*,\s*1\s*\)',
+    ),
+    only: RegExp(r'lib/ui/'),
     exempt: {'lib/ui/workspace_avatar.dart'},
     bad: "final initial = name.substring(0, 1);",
   ),

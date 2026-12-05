@@ -544,7 +544,7 @@ class SizeTokens {
   /// Height of the thin progress bar on a project row.
   final double progressBar;
 
-  /// Height of every card's title row; a trailing action never grows it.
+  /// Least height of every card title row (large text may grow it).
   final double cardHeader;
 
   /// The Portfolio table: least row height, and the fixed column widths (the
