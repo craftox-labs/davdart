@@ -131,6 +131,31 @@ void main() {
     expect(seen.body, isNot(contains('<x:me>')));
   });
 
+  test('setDescription writes the DAVDART description', () async {
+    late http.Request seen;
+    final client = MockClient((r) async {
+      seen = r;
+      return http.Response(
+        '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+        207,
+      );
+    });
+    await CalDavClient.setDescription(
+      Uri.parse('http://h/dav/bot/ws/'),
+      'Fish & <chips>',
+      username: 'bot',
+      password: 'pw',
+      client: client,
+    );
+    expect(seen.method, 'PROPPATCH');
+    expect(seen.url.path, '/dav/bot/ws/');
+    expect(seen.body, contains('xmlns:x="urn:davdart"'));
+    expect(
+      seen.body,
+      contains('<x:description>Fish &amp; &lt;chips></x:description>'),
+    );
+  });
+
   test('setPairing reports a refused property', () async {
     final client = MockClient(
       (_) async => http.Response(

@@ -87,6 +87,7 @@ class CollectionInfo {
     this.holdsEvents = true,
     this.calendarHref,
     this.userSpace,
+    this.description = '',
   });
 
   /// Absolute URL of the collection.
@@ -112,6 +113,10 @@ class CollectionInfo {
   /// The owner from `{urn:davdart}user`. Null when the property is absent
   /// or empty (not a user space).
   final String? userSpace;
+
+  /// The workspace description from `{urn:davdart}description`; empty when
+  /// the property is absent.
+  final String description;
 
   /// True when the collection carries a user-space marker.
   bool get isUserSpace => userSpace != null;
@@ -194,7 +199,7 @@ class CalDavClient {
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"
   xmlns:x="urn:davdart">
   <d:prop><d:displayname/><d:resourcetype/>
-  <c:supported-calendar-component-set/><x:calendar/><x:user/></d:prop>
+  <c:supported-calendar-component-set/><x:calendar/><x:user/><x:description/></d:prop>
 </d:propfind>''';
 
   /// The parent URL of [url], with a trailing slash.
@@ -213,6 +218,19 @@ class CalDavClient {
         .firstOrNull;
     return owner != null && owner.isNotEmpty ? owner : null;
   }
+
+  /// The `{urn:davdart}description` text of a PROPFIND answer; empty when
+  /// absent. Kept as written apart from the outer whitespace.
+  static String _description(XmlElement response) =>
+      response.descendantElements
+          .where(
+            (e) =>
+                e.name.local == 'description' &&
+                e.namespaceUri == 'urn:davdart',
+          )
+          .map((e) => e.innerText.trim())
+          .firstOrNull ??
+      '';
 
   static Uri? _pairedCalendar(Uri journal, XmlElement response) {
     final value = response.descendantElements
@@ -357,6 +375,7 @@ class CalDavClient {
           holdsEvents: comps.isEmpty || comps.contains('VEVENT'),
           calendarHref: _pairedCalendar(url, resp),
           userSpace: _userSpaceOwner(resp),
+          description: _description(resp),
         ),
       );
     }
@@ -547,6 +566,25 @@ class CalDavClient {
         'urn:davdart',
         'user',
         username,
+        username: username,
+        password: password,
+        client: client,
+      );
+
+  /// Writes the workspace description of the journal collection at [url]
+  /// (`{urn:davdart}description`, PROPPATCH). An empty text clears it.
+  static Future<void> setDescription(
+    Uri url,
+    String description, {
+    required String username,
+    required String password,
+    http.Client? client,
+  }) =>
+      setProperty(
+        url,
+        'urn:davdart',
+        'description',
+        description,
         username: username,
         password: password,
         client: client,
