@@ -153,16 +153,19 @@ void main() {
       }
     });
 
-    testWidgets('the relative days, then the week, a calendar and Clear', (
+    testWidgets('Today, Tomorrow, Next week, a full-width calendar, Clear', (
       t,
     ) async {
-      await _pump(t, DatePropertyPicker(id: 'due', onPick: (_) {}));
+      await _pump(
+        t,
+        DatePropertyPicker(id: 'due', clearable: true, onPick: (_) {}),
+        width: 400,
+      );
       for (final (key, label) in [
-        ('yesterday', 'Yesterday'),
         ('today', 'Today'),
         ('tomorrow', 'Tomorrow'),
+        ('next-week', 'Next week'),
       ]) {
-        expect(_k('property-date-due-$key'), findsOneWidget);
         expect(
           find.descendant(
             of: _k('property-date-due-$key'),
@@ -171,19 +174,53 @@ void main() {
           findsOneWidget,
         );
       }
-      // The next seven days, each worded like an event's day.
+      // No Yesterday and no weekday list.
+      expect(_k('property-date-due-yesterday'), findsNothing);
       for (var d = 2; d <= 8; d++) {
-        expect(_k('property-date-due-$d'), findsOneWidget);
+        expect(_k('property-date-due-$d'), findsNothing);
       }
-      expect(_k('property-date-due-calendar'), findsOneWidget);
       expect(find.byType(FCalendar), findsOneWidget);
+      // The calendar spans the width it is given (no inner box), with day
+      // cells of the token size.
+      final cal = t.getSize(_k('property-date-due-calendar'));
+      final picker = t.getSize(find.byType(DatePropertyPicker));
+      expect(
+        cal.width,
+        closeTo(picker.width - 2 * _tokens.property.pickerPadding, 1),
+      );
       expect(_k('property-date-due-clear'), findsOneWidget);
       t.takeException(); // the test font overflows the calendar header
     });
 
-    testWidgets('a day row picks that day; Clear picks null', (t) async {
+    testWidgets('Next week is the next Monday', (t) async {
       final picked = <DateTime?>[];
       await _pump(t, DatePropertyPicker(id: 'due', onPick: picked.add));
+      await t.tap(_k('property-date-due-next-week'));
+      await t.pumpAndSettle();
+      expect(picked.single!.weekday, DateTime.monday);
+      final today = _day(0);
+      expect(picked.single!.isAfter(today), isTrue);
+      expect(picked.single!.difference(today).inDays, inInclusiveRange(1, 7));
+      t.takeException();
+    });
+
+    testWidgets('Clear shows only with a value or when clearable', (t) async {
+      await _pump(t, DatePropertyPicker(id: 'due', onPick: (_) {}));
+      expect(_k('property-date-due-clear'), findsNothing);
+      await _pump(
+        t,
+        DatePropertyPicker(id: 'due', value: _day(0), onPick: (_) {}),
+      );
+      expect(_k('property-date-due-clear'), findsOneWidget);
+      t.takeException();
+    });
+
+    testWidgets('a day row picks that day; Clear picks null', (t) async {
+      final picked = <DateTime?>[];
+      await _pump(
+        t,
+        DatePropertyPicker(id: 'due', clearable: true, onPick: picked.add),
+      );
       await t.tap(_k('property-date-due-tomorrow'));
       await t.pumpAndSettle();
       expect(picked, [_day(1)]);

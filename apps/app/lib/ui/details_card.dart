@@ -137,6 +137,7 @@ class DetailsCard extends StatelessWidget {
             context,
             def: PropertyDef(key, s.label.toLowerCase(), s.icon),
             value: day,
+            clearable: true,
             onPick: (d) async {
               final ok = await state.setNoteField(
                 id,

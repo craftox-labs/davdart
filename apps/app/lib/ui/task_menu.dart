@@ -261,6 +261,7 @@ Future<void> showTaskDueDialog(
   context,
   def: Props.due,
   value: task.due == null ? null : dueDate(task),
+  clearable: true,
   onPick: (d) =>
       state.setTaskDue(task.uid, d == null ? null : dueOfDay(d, task.due)),
 );
@@ -372,6 +373,7 @@ Future<void> showNewTaskDialog(
             picker: (_, control) => DatePropertyPicker(
               id: 'new-${def.id}',
               value: day,
+              clearable: true,
               onPick: (d) {
                 control.hide();
                 set(() => put(d));

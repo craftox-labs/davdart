@@ -646,7 +646,7 @@ class PropertyTokens {
     this.pickerIndent = 12,
     this.pickerListMaxHeight = 480,
     this.pickerDividerMargin = 4,
-    this.datePickerWidth = 380,
+    this.calendarDay = 40,
     this.formPadding = 12,
     this.formGap = 12,
     this.chipGap = 6,
@@ -703,7 +703,8 @@ class PropertyTokens {
   final double pickerListMaxHeight, pickerDividerMargin;
 
   /// Width the date picker's calendar is laid out at.
-  final double datePickerWidth;
+  /// Side of a day in the date picker's calendar (a comfortable tap size).
+  final double calendarDay;
 
   /// Pickers with a field (labels, parent): padding round the content, the
   /// gap between its parts, the gap between label chips and the gap under

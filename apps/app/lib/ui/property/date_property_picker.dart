@@ -7,8 +7,15 @@ import '../option_keys.dart';
 import '../theme.dart';
 import 'option_picker.dart';
 
-/// A date in a picker: the relative days first (same wording as [dayLabel]),
-/// then the next week, then a calendar, then Clear.
+/// The next Monday after [now] (a Monday gives the one a week on).
+DateTime nextWeekDay([DateTime? now]) {
+  final today = dayFromToday(0, now);
+  return today.add(Duration(days: DateTime.daysPerWeek - today.weekday + 1));
+}
+
+/// A date in a picker: Today, Tomorrow and Next week (the next Monday), then
+/// a calendar that fills the width it is given, then Clear (when a value is
+/// set or the field is [clearable]) as a plain secondary action.
 class DatePropertyPicker extends StatelessWidget {
   const DatePropertyPicker({
     super.key,
@@ -16,6 +23,7 @@ class DatePropertyPicker extends StatelessWidget {
     this.value,
     required this.onPick,
     this.now,
+    this.clearable = false,
   });
 
   /// Names the rows' keys (`property-date-<id>-...`).
@@ -28,41 +36,44 @@ class DatePropertyPicker extends StatelessWidget {
   /// The day "today" means; the real clock by default.
   final DateTime? now;
 
+  /// Shows Clear even while no day is set (a field that can be emptied).
+  final bool clearable;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final picked = value == null ? null : dayFromToday(0, value);
-    // Day offsets of the rows, then the Clear row: the keyboard cursor runs
-    // over them (the calendar below has its own keys).
-    final offsets = [for (var d = -1; d <= 8; d++) d];
+    final shortcuts = [
+      ('today', 'Today', dayFromToday(0, clock), null),
+      ('tomorrow', 'Tomorrow', dayFromToday(1, clock), null),
+      ('next-week', 'Next week', nextWeekDay(clock), true),
+    ];
+    final hasClear = value != null || clearable;
+    // The keyboard cursor runs over the shortcuts, then Clear.
     final current = picked == null
-        ? offsets.length
-        : offsets.indexWhere((d) => picked == dayFromToday(d, clock));
-    Widget day(int days, String label, int cursor, int at, {String? key}) =>
-        PickerRow(
-          key: Key('property-date-$id-${key ?? days}'),
-          label: label,
-          icon: FLucideIcons.calendar,
-          selected: picked != null && picked == dayFromToday(days, clock),
-          cursor: cursor == at,
-          onPress: () => onPick(dayFromToday(days, clock)),
-        );
+        ? 0
+        : shortcuts.indexWhere((s) => s.$3 == picked).clamp(0, 2);
     return OptionKeys(
-      count: offsets.length + 1,
+      count: shortcuts.length + (hasClear ? 1 : 0),
       initial: current,
-      onSelect: (i) =>
-          onPick(i < offsets.length ? dayFromToday(offsets[i], clock) : null),
+      onSelect: (i) => onPick(i < shortcuts.length ? shortcuts[i].$3 : null),
       builder: (context, cursor) => Padding(
         padding: EdgeInsets.all(t.property.pickerPadding),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            day(-1, 'Yesterday', cursor, 0, key: 'yesterday'),
-            day(0, 'Today', cursor, 1, key: 'today'),
-            day(1, 'Tomorrow', cursor, 2, key: 'tomorrow'),
-            for (var d = 2; d <= 8; d++)
-              day(d, dayLabel(dayFromToday(d, clock), clock), cursor, d + 1),
+            for (final (i, s) in shortcuts.indexed)
+              PickerRow(
+                key: Key('property-date-$id-${s.$1}'),
+                label: s.$2,
+                hint: s.$4 == null ? null : dayLabel(s.$3, clock),
+                icon: FLucideIcons.calendar,
+                selected: picked != null && picked == s.$3,
+                cursor: cursor == i,
+                onPress: () => onPick(s.$3),
+              ),
             Container(
               height: t.property.dividerThickness,
               margin: EdgeInsets.symmetric(
@@ -75,35 +86,55 @@ class DatePropertyPicker extends StatelessWidget {
                 maxHeight: t.property.pickerListMaxHeight,
               ),
               child: SingleChildScrollView(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: t.property.datePickerWidth,
-                    child: GridKeys(
-                      child: FCalendar.grid(
-                        key: Key('property-date-$id-calendar'),
-                        selectionControl: FDateSelectionControl.managedSingle(
-                          initial: value,
-                          onChange: (d) {
-                            if (d != null) {
-                              onPick(DateTime.utc(d.year, d.month, d.day));
-                            }
-                          },
+                child: LayoutBuilder(
+                  builder: (context, c) => GridKeys(
+                    child: FCalendar.grid(
+                      key: Key('property-date-$id-calendar'),
+                      // Seven columns across the width given, a comfortable
+                      // day size, and no box or border around it.
+                      style: FCalendarStyleDelta.delta(
+                        decoration: const DecorationDelta.value(
+                          BoxDecoration(),
                         ),
+                        padding: const EdgeInsetsGeometryDelta.value(
+                          EdgeInsets.zero,
+                        ),
+                        dayPickerStyle: FCalendarDayPickerStyleDelta.delta(
+                          daySize: Size(
+                            c.maxWidth / DateTime.daysPerWeek,
+                            t.property.calendarDay,
+                          ),
+                        ),
+                      ),
+                      selectionControl: FDateSelectionControl.managedSingle(
+                        initial: value,
+                        onChange: (d) {
+                          if (d != null) {
+                            onPick(DateTime.utc(d.year, d.month, d.day));
+                          }
+                        },
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            PickerRow(
-              key: Key('property-date-$id-clear'),
-              label: 'Clear',
-              icon: FLucideIcons.x,
-              selected: value == null,
-              cursor: cursor == offsets.length,
-              onPress: () => onPick(null),
-            ),
+            if (hasClear)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: EdgeInsets.only(top: t.property.pickerDividerMargin),
+                  child: FButton(
+                    key: Key('property-date-$id-clear'),
+                    variant: cursor == shortcuts.length
+                        ? FButtonVariant.secondary
+                        : FButtonVariant.outline,
+                    mainAxisSize: MainAxisSize.min,
+                    onPress: () => onPick(null),
+                    child: const Text('Clear'),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

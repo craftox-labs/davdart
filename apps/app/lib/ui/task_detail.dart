@@ -471,6 +471,7 @@ class TaskDetail extends StatelessWidget {
       picker: (context, control, apply) => DatePropertyPicker(
         id: id,
         value: day,
+        clearable: true,
         onPick: (d) {
           control.hide();
           apply(d);

@@ -158,6 +158,7 @@ class _CardPropertiesState extends State<CardProperties>
                       DatePropertyPicker(
                         id: 'card-due',
                         value: dueDate(task),
+                        clearable: true,
                         onPick: (d) => _apply(
                           c,
                           () => _state.setTaskDue(

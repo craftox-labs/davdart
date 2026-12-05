@@ -63,6 +63,7 @@ Future<void> showDateDialog(
   required PropertyDef def,
   required DateTime? value,
   required ValueChanged<DateTime?> onPick,
+  bool clearable = false,
 }) => showAppDialog(
   context,
   title: def.setLabel,
@@ -71,6 +72,7 @@ Future<void> showDateDialog(
     builder: (ctx) => DatePropertyPicker(
       id: def.id,
       value: value,
+      clearable: clearable,
       onPick: (d) {
         Navigator.of(ctx).pop();
         onPick(d);
