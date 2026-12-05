@@ -105,8 +105,13 @@ class OptionKeys extends StatefulWidget {
     this.initial = -1,
     this.enabled,
     this.autofocus = true,
+    this.startNone = false,
   });
   final int count;
+
+  /// The cursor starts on no option (Enter then does nothing until an arrow
+  /// key has moved it): the current value is not one of the options.
+  final bool startNone;
 
   /// The option the cursor starts on (the current value); the first enabled
   /// one when negative or not enabled.
@@ -130,6 +135,7 @@ class _OptionKeysState extends State<OptionKeys> {
       i >= 0 && i < widget.count && (widget.enabled?.call(i) ?? true);
 
   int _start() {
+    if (widget.startNone) return -1;
     if (_ok(widget.initial)) return widget.initial;
     for (var i = 0; i < widget.count; i++) {
       if (_ok(i)) return i;

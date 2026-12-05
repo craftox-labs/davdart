@@ -428,6 +428,16 @@ final _rules = <_Rule>[
     bad: 'actions: [const CancelButton(), ActionButton("Save")]',
   ),
   _Rule(
+    'a file with a CancelButton also marks its dialog destructive',
+    // The shared frame drops Cancel unless the dialog says `destructive:
+    // true`; a file that names a CancelButton without that flag anywhere
+    // would carry a dead one.
+    RegExp(r'^(?![\s\S]*destructive:\s*true)[\s\S]*?\bCancelButton\('),
+    only: RegExp(r'lib/ui/'),
+    exempt: {'lib/ui/parts.dart', 'lib/ui/about_card.dart'},
+    bad: 'actions: [const CancelButton(), ActionButton("Save")]',
+  ),
+  _Rule(
     'the workspace menu is built once',
     // The rail avatar, both ⋯ buttons and the Account rows share
     // workspaceMenuGroups; no other file spells its items.

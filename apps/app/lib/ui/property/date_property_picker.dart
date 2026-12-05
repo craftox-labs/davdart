@@ -28,6 +28,7 @@ class DatePropertyPicker extends StatelessWidget {
     required this.onPick,
     this.now,
     this.clearable = false,
+    this.held,
   });
 
   /// Names the rows' keys (`property-date-<id>-...`).
@@ -42,6 +43,11 @@ class DatePropertyPicker extends StatelessWidget {
 
   /// Shows Clear even while no day is set (a field that can be emptied).
   final bool clearable;
+
+  /// Text the field holds that is not a date (an older note's free text):
+  /// shown above the options, kept until a day is picked or Clear is pressed,
+  /// and the keyboard cursor starts on nothing so Enter never replaces it.
+  final String? held;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +65,7 @@ class DatePropertyPicker extends StatelessWidget {
         ? 0
         : shortcuts.indexWhere((s) => s.$3 == picked).clamp(0, 2);
     return OptionKeys(
+      startNone: held != null,
       count: shortcuts.length + (hasClear ? 1 : 0),
       initial: current,
       onSelect: (i) => onPick(i < shortcuts.length ? shortcuts[i].$3 : null),
@@ -68,6 +75,15 @@ class DatePropertyPicker extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (held != null)
+              Padding(
+                padding: EdgeInsets.all(t.property.pickerRowPadding),
+                child: Text(
+                  'Currently: $held',
+                  key: Key('property-date-$id-held'),
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
             for (final (i, s) in shortcuts.indexed)
               PickerRow(
                 key: Key('property-date-$id-${s.$1}'),

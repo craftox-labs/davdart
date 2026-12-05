@@ -138,6 +138,8 @@ class DetailsCard extends StatelessWidget {
             def: PropertyDef(key, s.label.toLowerCase(), s.icon),
             value: day,
             clearable: true,
+            // An older note's free text stays until a day or Clear is picked.
+            held: day == null && stored.isNotEmpty ? stored : null,
             onPick: (d) async {
               final ok = await state.setNoteField(
                 id,

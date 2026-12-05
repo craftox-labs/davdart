@@ -64,6 +64,7 @@ Future<void> showDateDialog(
   required DateTime? value,
   required ValueChanged<DateTime?> onPick,
   bool clearable = false,
+  String? held,
 }) => showAppDialog(
   context,
   title: def.setLabel,
@@ -73,6 +74,7 @@ Future<void> showDateDialog(
       id: def.id,
       value: value,
       clearable: clearable,
+      held: held,
       onPick: (d) {
         Navigator.of(ctx).pop();
         onPick(d);

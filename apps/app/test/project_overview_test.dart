@@ -8,6 +8,7 @@ import 'package:davdart_app/ui/details_card.dart';
 import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
 import 'package:forui/forui.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -324,6 +325,33 @@ void main() {
       // Back on Alpha the draft is gone too: nothing was saved anywhere.
       expect(PlanItem.fromNote(s.tree.find('q')!.note).text, isEmpty);
       expect(PlanItem.fromNote(s.tree.find('p')!.note).text, isEmpty);
+      await _end(t);
+    });
+
+    testWidgets('old free text in a date row is shown in the picker and only '
+        'a pick or Clear replaces it', (t) async {
+      final s = await _app(t);
+      final uid = s.scopeUid!;
+      await s.setNoteField(uid, 'due', 'Q1 2027');
+      await t.pumpAndSettle();
+      await t.ensureVisible(_k('property-proj-detail-due'));
+      await t.tap(_k('property-proj-detail-due'));
+      await t.pumpAndSettle();
+      t.takeException(); // the test font overflows the calendar header
+      expect(find.text('Currently: Q1 2027'), findsOneWidget);
+      // Enter with no cursor picks nothing; the text stays.
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      t.takeException();
+      expect(
+        PlanItem.fromNote(s.tree.find(uid)!.note).fields['due'],
+        'Q1 2027',
+      );
+      // Clear drops it.
+      await t.ensureVisible(_k('property-date-proj-detail-due-clear'));
+      await t.tap(_k('property-date-proj-detail-due-clear'));
+      await t.pumpAndSettle();
+      expect(PlanItem.fromNote(s.tree.find(uid)!.note).fields['due'], isNull);
       await _end(t);
     });
 
