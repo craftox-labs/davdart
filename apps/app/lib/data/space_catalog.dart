@@ -27,6 +27,9 @@ class SpaceInfo {
     this.hidden = false,
     this.description = '',
     this.descriptionPending = false,
+    this.color = '',
+    this.icon = '',
+    this.appearancePending = false,
   }) : // A Space that takes notes (VJOURNAL) is a project Space: it gets
        // tasks and events too, whatever the collection advertises. A paired
        // Space takes notes from the journal and tasks/events from the
@@ -68,14 +71,7 @@ class SpaceInfo {
   /// active Space is always shown there, whatever this says.
   final bool hidden;
 
-  SpaceInfo withHidden(bool value) => SpaceInfo(
-    id,
-    name,
-    source: source,
-    hidden: value,
-    description: description,
-    descriptionPending: descriptionPending,
-  );
+  SpaceInfo withHidden(bool value) => _copy(hidden: value);
 
   /// What the workspace is about (the Overview's About card). On the server
   /// it is the journal collection's `{urn:davdart}description`; a local
@@ -86,13 +82,41 @@ class SpaceInfo {
   /// then keeps this value instead of the server's older one.
   final bool descriptionPending;
 
-  SpaceInfo withDescription(String text, {bool pending = false}) => SpaceInfo(
+  SpaceInfo withDescription(String text, {bool pending = false}) =>
+      _copy(description: text, descriptionPending: pending);
+
+  /// The workspace's palette colour key (`teal`; empty for the id's default
+  /// colour) and icon name (empty for the initial). On the server they are
+  /// the journal collection's `{urn:davdart}color` and `{urn:davdart}icon`; a
+  /// local workspace keeps them here only.
+  final String color, icon;
+
+  /// True while a colour or icon edit has not reached the server: discovery
+  /// then keeps these values instead of the server's older ones.
+  final bool appearancePending;
+
+  SpaceInfo withAppearance(String color, String icon, {bool pending = false}) =>
+      _copy(color: color, icon: icon, appearancePending: pending);
+
+  SpaceInfo _copy({
+    String? name,
+    Source? source,
+    bool? hidden,
+    String? description,
+    bool? descriptionPending,
+    String? color,
+    String? icon,
+    bool? appearancePending,
+  }) => SpaceInfo(
     id,
-    name,
-    source: source,
-    hidden: hidden,
-    description: text,
-    descriptionPending: pending,
+    name ?? this.name,
+    source: source ?? this.source,
+    hidden: hidden ?? this.hidden,
+    description: description ?? this.description,
+    descriptionPending: descriptionPending ?? this.descriptionPending,
+    color: color ?? this.color,
+    icon: icon ?? this.icon,
+    appearancePending: appearancePending ?? this.appearancePending,
   );
 
   /// The Space's collection, component set and kind in one descriptor.
@@ -109,14 +133,7 @@ class SpaceInfo {
   bool get tasks => source.components.tasks;
   bool get events => source.components.events;
 
-  SpaceInfo renamed(String n) => SpaceInfo(
-    id,
-    n,
-    source: source,
-    hidden: hidden,
-    description: description,
-    descriptionPending: descriptionPending,
-  );
+  SpaceInfo renamed(String n) => _copy(name: n);
 
   /// The server collection (path under /dav/) of an account Space; null for
   /// a local Space.
@@ -283,6 +300,9 @@ class SpaceCatalog {
                     ? j['description'] as String
                     : '',
                 descriptionPending: j['descriptionPending'] == true,
+                color: j['color'] is String ? j['color'] as String : '',
+                icon: j['icon'] is String ? j['icon'] as String : '',
+                appearancePending: j['appearancePending'] == true,
               ),
             );
           }
@@ -467,6 +487,9 @@ class SpaceCatalog {
             if (s.hidden) 'hidden': true,
             if (s.description.isNotEmpty) 'description': s.description,
             if (s.descriptionPending) 'descriptionPending': true,
+            if (s.color.isNotEmpty) 'color': s.color,
+            if (s.icon.isNotEmpty) 'icon': s.icon,
+            if (s.appearancePending) 'appearancePending': true,
           },
       ]),
     );
@@ -757,6 +780,8 @@ class SpaceCatalog {
             isUserSpace: c.isUserSpace,
             userSpaceOwner: c.userSpace,
             description: c.description,
+            color: c.color,
+            icon: c.icon,
           ),
     ];
     final byPath = {for (final f in all) _norm(f.path): f};
@@ -788,6 +813,8 @@ class SpaceCatalog {
             isUserSpace: f.isUserSpace,
             userSpaceOwner: f.userSpaceOwner,
             description: f.description,
+            color: f.color,
+            icon: f.icon,
           ),
         );
         continue;
@@ -803,6 +830,8 @@ class SpaceCatalog {
           isUserSpace: f.isUserSpace,
           userSpaceOwner: f.userSpaceOwner,
           description: f.description,
+          color: f.color,
+          icon: f.icon,
         ),
       );
     }
@@ -870,14 +899,7 @@ class SpaceCatalog {
         events: f.events || f.notes,
       ),
     );
-    final updated = SpaceInfo(
-      s.id,
-      s.name,
-      source: source,
-      hidden: s.hidden,
-      description: s.description,
-      descriptionPending: s.descriptionPending,
-    );
+    final updated = s._copy(source: source);
     if (updated.source != s.source) spaces[i] = updated;
   }
 
@@ -889,6 +911,16 @@ class SpaceCatalog {
     spaces[i] = s.withDescription(f.description);
   }
 
+  /// Like the description: the server's colour and icon win, unless a local
+  /// edit has not reached the server yet.
+  void _applyAppearance(int i, FoundCollection f) {
+    final s = spaces[i];
+    if (s.appearancePending || (s.color == f.color && s.icon == f.icon)) {
+      return;
+    }
+    spaces[i] = s.withAppearance(f.color, f.icon);
+  }
+
   Future<int> _addFound(List<FoundCollection> found) async {
     var added = 0;
     for (final f in found) {
@@ -898,6 +930,7 @@ class SpaceCatalog {
         _applyName(have, f.name);
         _applyComponents(have, f);
         _applyDescription(have, f);
+        _applyAppearance(have, f);
         continue;
       }
       // A local copy left by an earlier sign-out, or a Space connected to
@@ -910,6 +943,8 @@ class SpaceCatalog {
         if (at >= 0) _adoptLogin(spaces[at].id);
       }
       if (at >= 0) {
+        final local = spaces[at];
+        final served = f.color.isNotEmpty || f.icon.isNotEmpty;
         spaces[at] = SpaceInfo(
           spaces[at].id,
           spaces[at].name,
@@ -927,6 +962,10 @@ class SpaceCatalog {
           descriptionPending:
               spaces[at].descriptionPending ||
               (f.description.isEmpty && spaces[at].description.isNotEmpty),
+          color: served ? f.color : local.color,
+          icon: served ? f.icon : local.icon,
+          appearancePending:
+              !served && (local.color.isNotEmpty || local.icon.isNotEmpty),
         );
         _applyName(at, f.name);
         added++;
@@ -950,6 +989,8 @@ class SpaceCatalog {
           tasks: f.tasks,
           events: f.events,
           description: f.description,
+          color: f.color,
+          icon: f.icon,
         ),
       );
       added++;
@@ -1362,6 +1403,39 @@ class SpaceCatalog {
     return readOnly;
   }
 
+  /// Sets the colour key and icon name of Space [id] (empty for none). Kept
+  /// locally first; an account Space then writes both to its journal
+  /// collection (one PROPPATCH). Null means done, else why the server write
+  /// failed (the values stay, marked unsent, until the next successful save).
+  Future<String?> setAppearance(String id, String color, String icon) async {
+    final i = spaces.indexWhere((s) => s.id == id);
+    if (i < 0) return 'No such workspace';
+    final a = account;
+    final path = spaces[i].collection;
+    final remote = path != null && a != null;
+    spaces[i] = spaces[i].withAppearance(color, icon, pending: remote);
+    _save();
+    if (!remote) return null;
+    try {
+      await CalDavClient.setAppearance(
+        _davBase.resolve(path),
+        color: color,
+        icon: icon,
+        username: a.user,
+        password: a.password,
+        client: httpClient,
+      );
+    } catch (e) {
+      return 'could not reach the server ($e)';
+    }
+    final j = spaces.indexWhere((s) => s.id == id);
+    if (j >= 0 && spaces[j].color == color && spaces[j].icon == icon) {
+      spaces[j] = spaces[j].withAppearance(color, icon);
+      _save();
+    }
+    return null;
+  }
+
   /// Creates a new collection on the server and a Space for it.
   /// With [notes] false the collection is created without VJOURNAL (tasks
   /// and events only), which calendar apps such as Vivaldi can read.
@@ -1540,6 +1614,8 @@ class SpaceCatalog {
         // An unsent description survives sign-out and goes out at the next
         // sign-in.
         descriptionPending: s.descriptionPending,
+        color: s.color,
+        icon: s.icon,
       );
       // It is a plain local copy now: forget the sync bases, so signing in
       // again merges by note id and never replays local deletes to the server.

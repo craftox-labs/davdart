@@ -122,6 +122,8 @@ class FoundCollection {
     this.isUserSpace = false,
     this.userSpaceOwner,
     this.description = '',
+    this.color = '',
+    this.icon = '',
   });
   final String name;
   final String path;
@@ -144,6 +146,10 @@ class FoundCollection {
 
   /// The workspace description from the collection's DAVDART property.
   final String description;
+
+  /// The workspace colour key and icon name from the DAVDART properties
+  /// (empty when absent).
+  final String color, icon;
 }
 
 class SpaceNoteSource implements EditableNoteSource {
@@ -452,6 +458,8 @@ class SpaceNoteSource implements EditableNoteSource {
             isUserSpace: c.isUserSpace,
             userSpaceOwner: c.userSpace,
             description: c.description,
+            color: c.color,
+            icon: c.icon,
           ),
     ];
   }
