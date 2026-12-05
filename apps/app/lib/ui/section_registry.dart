@@ -53,12 +53,16 @@ class SectionDef {
   /// stays as the fallback when no workspace is open.
   final bool workspaceAvatar;
 
-  /// The Space a workspace entry switches to; null for the fixed registry
-  /// entries, including the active Space's Projects entry.
+  /// The Space a workspace entry opens; null for the fixed registry entries.
   final String? workspaceId;
 }
 
 const spacesIcon = FLucideIcons.layoutGrid;
+
+/// The one glyph of a workspace Overview (the panel's Overview entry, the
+/// workspace Home tab, a project's Overview view): a dashboard. The house
+/// belongs to personal Home only.
+const workspaceOverviewIcon = FLucideIcons.layoutDashboard;
 const workspacesLabel = 'Workspaces';
 
 /// Every entry, in rail order: the user-space section, the workspace avatars, then
@@ -138,7 +142,7 @@ projectViews = [
   (
     id: 'overview',
     label: 'Overview',
-    icon: FLucideIcons.layoutDashboard,
+    icon: workspaceOverviewIcon,
     section: Section.overview,
   ),
   (
@@ -236,56 +240,32 @@ List<SectionDef> railBottomEntries(AppState? state) => [
     if (d.group == SectionGroup.global && showsInRail(d, state)) d,
 ];
 
-/// The wide rail's workspace avatars: the user space is excluded from the avatars (it
-/// has its own section) but keeps a fixed Projects entry when mounted.
-/// Hidden Spaces are left out unless they are open, and the mounted one keeps
-/// the Projects key. Catalog order is unchanged. A fixed source with no
+/// The wide rail's workspace avatars, one `ws-<id>` entry per workspace in
+/// catalog order. The user space has its own section and no avatar, and no
+/// Projects entry stands in for it: the rail is the same in every context.
+/// Hidden Spaces are left out unless they are open. A fixed source with no
 /// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
   final active = sectionDefs.firstWhere((d) => d.id == 'projects');
   final c = state.catalog;
   if (c == null || c.userSpaceId == null) return [active];
   final out = <SectionDef>[];
-  // the user space is a project Space too: when it is mounted, its Projects panel still
-  // needs an entry on the wide rail. The fixed icon marks it, not an avatar.
-  if (state.currentSpaceId == c.userSpaceId) {
-    out.add(
-      SectionDef(
-        id: active.id,
-        label: active.label,
-        icon: active.icon,
-        group: active.group,
-        section: active.section,
-      ),
-    );
-  }
   for (final sp in state.spaces) {
     if (sp.id == c.userSpaceId) continue;
     if (sp.hidden && sp.id != state.currentSpaceId) continue;
-    if (sp.id == state.currentSpaceId) {
-      out.add(
-        SectionDef(
-          id: 'projects',
-          label: sp.name,
-          icon: active.icon,
-          group: active.group,
-          section: active.section,
-          workspaceAvatar: true,
-        ),
-      );
-    } else {
-      out.add(
-        SectionDef(
-          id: 'ws-${sp.id}',
-          label: sp.name,
-          icon: active.icon,
-          group: active.group,
-          section: active.section,
-          workspaceAvatar: true,
-          workspaceId: sp.id,
-        ),
-      );
-    }
+    // Every avatar has the same key whichever workspace is open, so the
+    // rail is identical in every context; only its highlight moves.
+    out.add(
+      SectionDef(
+        id: 'ws-${sp.id}',
+        label: sp.name,
+        icon: active.icon,
+        group: active.group,
+        section: active.section,
+        workspaceAvatar: true,
+        workspaceId: sp.id,
+      ),
+    );
   }
   return out;
 }

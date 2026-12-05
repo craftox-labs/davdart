@@ -1,3 +1,5 @@
+import 'hairline.dart';
+
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:davdart/davdart.dart';
@@ -751,7 +753,7 @@ class _CalendarViewState extends State<CalendarView> {
               ),
             ),
             SizedBox(height: t.space.xs),
-            Container(height: t.borders.hairline, color: t.divider),
+            const HairlineRule(),
             LayoutBuilder(
               builder: (context, c) {
                 // The bar layer's pixels: one column per weekday, so a bar can
@@ -1014,7 +1016,7 @@ class _CalendarViewState extends State<CalendarView> {
             for (final d in dayList) head(d),
           ],
         ),
-        Container(height: t.borders.hairline, color: t.divider),
+        const HairlineRule(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1087,7 +1089,7 @@ class _CalendarViewState extends State<CalendarView> {
             ),
           ],
         ),
-        Container(height: t.borders.hairline, color: t.divider),
+        const HairlineRule(),
         _timedArea(
           context,
           t: t,

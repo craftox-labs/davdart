@@ -332,7 +332,7 @@ void main() {
   });
 
   group('rail reaches every mounted workspace', () {
-    test('a hidden mounted workspace keeps its lit Projects entry', () {
+    test('a hidden mounted workspace keeps its avatar entry', () {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
       c.spaces.add(
@@ -352,7 +352,8 @@ void main() {
       c.spaces[at] = c.spaces[at].withHidden(true);
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
 
-      final projects = workspaceRailEntries(s).where((d) => d.id == 'projects');
+      final projects = workspaceRailEntries(s)
+          .where((d) => d.id == 'ws-srv-cal');
 
       expect(projects, hasLength(1));
       expect(projects.single.label, 'Calendar');
@@ -360,7 +361,7 @@ void main() {
     });
 
     test(
-      'The user space mounted keeps a Projects entry with the folder icon',
+      'The user space mounted adds no Projects entry: the rail is constant',
       () {
         final storage = MemoryStorage();
         final c = catalogWithPlanning(storage);
@@ -370,9 +371,7 @@ void main() {
         final projects = railEntries(s)
             .where((d) => d.section == Section.projects);
 
-        expect(projects, hasLength(1));
-        expect(projects.single.workspaceAvatar, isFalse);
-        expect(projects.single.id, 'projects');
+        expect(projects, isEmpty);
       },
     );
 

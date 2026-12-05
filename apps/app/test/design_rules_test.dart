@@ -349,6 +349,27 @@ final _rules = <_Rule>[
     bad: 'final p = tok.palette;',
   ),
   _Rule(
+    'the workspace Overview glyph is one constant, never the house',
+    // workspaceOverviewIcon (section_registry.dart) is the dashboard glyph of
+    // the panel entry, the workspace Home tab and the project Overview; no
+    // other file spells it, so none can drift back to the personal house.
+    RegExp(r'FLucideIcons\.layoutDashboard\b'),
+    exempt: {'lib/ui/section_registry.dart'},
+    bad: 'icon: FLucideIcons.layoutDashboard,',
+  ),
+  _Rule(
+    'a hairline rule is the shared HairlineRule',
+    // The ratchet: files not yet moved to HairlineRule keep their count; a
+    // new rule drawn by hand fails.
+    RegExp(
+      r'Container\(\s*height:\s*\w+\.borders\.hairline,\s*color:\s*'
+      r'\w+\.divider\b',
+    ),
+    exempt: {'lib/ui/hairline.dart'},
+    allow: {},
+    bad: 'Container(height: t.borders.hairline, color: t.divider)',
+  ),
+  _Rule(
     'the icon set is listed only by IconPicker and read only by the avatar',
     RegExp(r'\bentityIcons?\b'),
     exempt: {

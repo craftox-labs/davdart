@@ -1,3 +1,5 @@
+import 'hairline.dart';
+
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
@@ -58,7 +60,7 @@ class SectionLabel extends StatelessWidget {
         children: [
           row,
           SizedBox(height: t.space.xs),
-          Container(height: t.borders.hairline, color: t.divider),
+          const HairlineRule(),
         ],
       );
     }

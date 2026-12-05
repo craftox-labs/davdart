@@ -15,7 +15,9 @@ import 'app_actions.dart';
 import 'count_badge.dart';
 import 'key_nav_ui.dart';
 import '../theme/tokens.dart';
+import 'hairline.dart';
 import 'logo.dart';
+import 'new_space_dialog.dart' show showNewSpaceDialog;
 import 'section_registry.dart';
 import 'sidebar.dart';
 import 'surface.dart';
@@ -503,6 +505,9 @@ class SectionButton extends StatelessWidget {
   }
 }
 
+/// The id of the rail's '+' entry in the keyboard list.
+const newWorkspaceId = 'new-workspace';
+
 /// A slim vertical rail, built from the [sectionDefs] registry: the logo,
 /// the user-space section (Home, Inbox, Notes, Tasks, Events), one avatar per other
 /// Space, a gap, then the global tools (Search, Account,
@@ -544,7 +549,6 @@ class IconRail extends StatelessWidget {
     // keeps the one Projects entry in its own order.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     final bottom = railBottomEntries(state);
-    final all = [...top, ...bottom];
     final userSpaceId = state.catalog?.userSpaceId;
 
     /// A user-space item acts in the user's own Space, so mount it first. A fixed
@@ -570,30 +574,40 @@ class IconRail extends StatelessWidget {
     /// Space's Projects panel (or its nearest supported list).
     Future<void> openWorkspace(SectionDef d) async {
       final id = d.workspaceId;
-      if (id == null || !await state.switchSpace(id)) return;
+      if (id == null) return;
+      if (id != state.currentSpaceId && !await state.switchSpace(id)) return;
       state.openPanel(state.resolveSection(Section.projects));
     }
 
+    Future<void> addWorkspace() => showNewSpaceDialog(context, state);
+
+    // The '+' under the last avatar: only where workspaces can be made (a
+    // catalog) and only on the wide rail, which is the one with avatars.
+    final canAdd = !strip && state.catalog != null;
+
+    NavEntry entry(SectionDef d) => NavEntry(
+      d.id,
+      open: (_) async {
+        if (needsUserSpace(d) && !await state.mountUserSpace()) return;
+        if (d.workspaceId != null) {
+          await openWorkspace(d);
+          return;
+        }
+        if (d.section == null) {
+          await home();
+          return;
+        }
+        state.setSection(d.section!);
+        focusPanel(state);
+        // Search opens on its field, like the bar's button and `/`.
+        if (d.section == Section.search) state.nav.focusSearch();
+      },
+    );
+
     state.nav.publish(KeyNav.railList, [
-      for (final d in all)
-        NavEntry(
-          d.id,
-          open: (_) async {
-            if (needsUserSpace(d) && !await state.mountUserSpace()) return;
-            if (d.workspaceId != null) {
-              await openWorkspace(d);
-              return;
-            }
-            if (d.section == null) {
-              await home();
-              return;
-            }
-            state.setSection(d.section!);
-            focusPanel(state);
-            // Search opens on its field, like the bar's button and `/`.
-            if (d.section == Section.search) state.nav.focusSearch();
-          },
-        ),
+      for (final d in top) entry(d),
+      if (canAdd) NavEntry(newWorkspaceId, open: (_) => addWorkspace()),
+      for (final d in bottom) entry(d),
     ]);
 
     void performOpen(SectionDef d) {
@@ -626,6 +640,7 @@ class IconRail extends StatelessWidget {
     Widget button(SectionDef d, {bool tabJoined = true}) {
       final s = d.section;
       final workspaceId = d.workspaceId;
+      // The fixed source with no catalog has one entry named for its Space.
       final workspace = d.workspaceAvatar
           ? workspaceId == null
                 ? state.currentSpaceName ?? workspacesLabel
@@ -640,9 +655,8 @@ class IconRail extends StatelessWidget {
       // An avatar is lit only for the Space it opens, and only while its
       // Projects panel is showing. The fixed source without a catalog keeps
       // the old Projects behaviour.
-      final mountedAvatar = workspaceId == null
-          ? userSpaceId == null || state.currentSpaceId != userSpaceId
-          : workspaceId == state.currentSpaceId;
+      final mountedAvatar =
+          workspaceId == null || workspaceId == state.currentSpaceId;
       // Folded at Home, no panel is docked: Home is the one current place, so
       // the section the folded panel would reopen is not lit as well.
       final onlyHome = !strip && state.atHome && state.sidebarCollapsed;
@@ -686,11 +700,10 @@ class IconRail extends StatelessWidget {
           dot: isAvatar
               // A workspace avatar carries a dot while that workspace has
               // tabs open (its own strip is not empty).
-              ? workspaceId != null || state.currentSpaceId != null
-                    ? state.workspaceHasOpenTabs(
-                        workspaceId ?? state.currentSpaceId!,
-                      )
-                    : false
+              ? state.currentSpaceId != null &&
+                    state.workspaceHasOpenTabs(
+                      workspaceId ?? state.currentSpaceId!,
+                    )
               : ownCounts &&
                     !d.workspaceAvatar &&
                     s != null &&
@@ -721,10 +734,39 @@ class IconRail extends StatelessWidget {
         ? SectionGroup.personal
         : d.group;
 
+    // The rule between the personal group and the workspace avatars runs
+    // across the item column, not edge to edge.
+    final railInset = (t.sizes.rail - item) / 2;
+
+    Widget plus() => NavRow(
+      nav: state.nav,
+      list: KeyNav.railList,
+      id: newWorkspaceId,
+      radius: t.radii.control,
+      child: RailButton(
+        key: const Key('rail-new-workspace'),
+        icon: FLucideIcons.plus,
+        label: 'New workspace',
+        active: false,
+        size: item,
+        tipRight: true,
+        mirror: mirror,
+        onPress: addWorkspace,
+      ),
+    );
+
     List<Widget> entries(List<SectionDef> defs) => [
       for (final (i, d) in defs.indexed) ...[
         if (i > 0 && groupOf(d) != groupOf(defs[i - 1]))
-          SizedBox(height: t.space.md),
+          groupOf(defs[i - 1]) == SectionGroup.personal
+              ? Padding(
+                  padding: EdgeInsets.symmetric(vertical: t.space.inlineGap),
+                  child: HairlineRule(
+                    key: const Key('rail-group-divider'),
+                    inset: railInset,
+                  ),
+                )
+              : SizedBox(height: t.space.md),
         button(d),
       ],
     ];
@@ -752,6 +794,7 @@ class IconRail extends StatelessWidget {
                       spacing: t.space.xs,
                       children: [
                         ...entries(top),
+                        if (canAdd) plus(),
                         const Spacer(),
                         ...entries(bottom),
                       ],
@@ -790,6 +833,7 @@ class IconRail extends StatelessWidget {
                       ),
                     ),
                     ...entries(top),
+                    if (canAdd) plus(),
                     const Spacer(),
                     ...entries(bottom),
                   ],

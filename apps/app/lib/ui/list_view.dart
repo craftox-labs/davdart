@@ -1,3 +1,4 @@
+import 'hairline.dart';
 import 'dot_badge.dart';
 
 import 'package:davdart/davdart.dart';
@@ -47,8 +48,7 @@ class NoteListView extends StatelessWidget {
     final list = ListView.separated(
       padding: EdgeInsets.only(bottom: fabInset(context)),
       itemCount: rows.length,
-      separatorBuilder: (_, _) =>
-          Container(height: t.borders.hairline, color: t.divider),
+      separatorBuilder: (_, _) => const HairlineRule(),
       itemBuilder: (context, i) {
         final (n, depth) = rows[i];
         final p = PlanItem.fromNote(n);

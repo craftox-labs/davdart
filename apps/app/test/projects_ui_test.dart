@@ -161,29 +161,30 @@ void main() {
       t,
     ) async {
       await _namedApp(t, 'craftox');
-      final rail = t.widget<SectionButton>(_k('rail-projects'));
+      final rail = t.widget<SectionButton>(_k('rail-ws-other'));
       expect(rail.label, 'craftox');
       expect(rail.avatarName, 'craftox');
       expect(
-        find.descendant(of: _k('rail-projects'), matching: find.text('C')),
+        find.descendant(of: _k('rail-ws-other'), matching: find.text('C')),
         findsOneWidget,
       );
       await _end(t);
     });
 
-    testWidgets('the mounted ordinary Space keeps the Projects key', (t) async {
+    testWidgets('the mounted ordinary Space keeps its own avatar key', (
+      t,
+    ) async {
       await _twoSpaceApp(t, currentId: 'other');
-      expect(_k('rail-projects'), findsOneWidget);
+      expect(_k('rail-projects'), findsNothing);
       expect(
         _k('rail-ws-planning'),
         findsNothing,
       ); // the user space has its own group
-      expect(_k('rail-ws-other'), findsNothing);
-      final active = t.widget<SectionButton>(_k('rail-projects'));
+      final active = t.widget<SectionButton>(_k('rail-ws-other'));
       expect(active.label, 'Second');
       expect(active.avatarName, 'Second');
       expect(
-        find.descendant(of: _k('rail-projects'), matching: find.text('S')),
+        find.descendant(of: _k('rail-ws-other'), matching: find.text('S')),
         findsOneWidget,
       );
       expect(_k('rail-account'), findsOneWidget);
@@ -225,7 +226,7 @@ void main() {
       expect(s.currentSpaceId, 'other');
       expect(s.section, Section.projects);
       expect(_k('projects-view'), findsOneWidget);
-      expect(t.widget<SectionButton>(_k('rail-projects')).label, 'Second');
+      expect(t.widget<SectionButton>(_k('rail-ws-other')).label, 'Second');
       expect(_k('rail-ws-planning'), findsNothing);
       await _end(t);
     });

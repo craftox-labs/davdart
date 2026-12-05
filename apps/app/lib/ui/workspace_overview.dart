@@ -1,3 +1,5 @@
+import 'hairline.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -246,7 +248,7 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
-    Widget rule() => Container(height: t.borders.hairline, color: t.divider);
+    Widget rule() => const HairlineRule();
 
     Widget row(ProjectRow r) => FTappable(
       key: Key('ws-project-${r.uid}'),
