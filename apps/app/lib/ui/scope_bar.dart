@@ -257,16 +257,20 @@ List<NoteMenuItem> scopeActionItems(
         () => showMoveSpaceDialog(context, state, folder),
         key: const Key('scope-move'),
       ),
-    NoteMenuItem(
-      state.projectIndex.isProject(folder.uid)
-          ? 'Edit project'
-          : 'Edit ${editKindOf(folder)}',
-      FLucideIcons.pencil,
-      () => state.projectIndex.isProject(folder.uid)
-          ? showEditProjectDialog(context, state, folder)
-          : showEditNoteDialog(context, state, folder),
-      key: const Key('scope-edit'),
-    ),
+    if (state.projectIndex.isProject(folder.uid))
+      NoteMenuItem(
+        'Settings…',
+        FLucideIcons.settings,
+        () => showEditProjectDialog(context, state, folder),
+        key: const Key('scope-settings'),
+      )
+    else
+      NoteMenuItem(
+        'Edit ${editKindOf(folder)}',
+        FLucideIcons.pencil,
+        () => showEditNoteDialog(context, state, folder),
+        key: const Key('scope-edit'),
+      ),
     NoteMenuItem(
       'Delete project…',
       FLucideIcons.trash2,

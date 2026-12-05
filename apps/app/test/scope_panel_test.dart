@@ -267,10 +267,10 @@ void main() {
         await t.pumpAndSettle();
         // Edit folder, from the selected row's \u22ef.
         await _openPicker(t);
-        expect(_k('scope-edit'), findsNothing, reason: 'behind the \u22ef');
+        expect(_k('scope-settings'), findsNothing, reason: 'behind the \u22ef');
         await t.tap(_k('scope-more-p1'));
         await t.pumpAndSettle();
-        await t.tap(_k('scope-edit'));
+        await t.tap(_k('scope-settings'));
         await t.pumpAndSettle();
         expect(find.text('Project settings'), findsOneWidget);
         // The test font's wide glyphs overflow the 'Save changes' button at
@@ -476,12 +476,12 @@ void main() {
           expect(_k('scope-more'), findsNothing);
           await _openPicker(t);
           // No rows of its own: the actions live behind the selected row's \u22ef.
-          expect(_k('scope-edit'), findsNothing);
+          expect(_k('scope-settings'), findsNothing);
           expect(_k('scope-close'), findsNothing);
           expect(_k('scope-more-p1'), findsOneWidget);
           await t.tap(_k('scope-more-p1'));
           await t.pumpAndSettle();
-          expect(_k('scope-edit'), findsOneWidget);
+          expect(_k('scope-settings'), findsOneWidget);
           expect(_k('scope-delete'), findsOneWidget);
           // "Show the whole space" is in the \u22ef menu too.
           expect(_k('scope-close'), findsOneWidget);

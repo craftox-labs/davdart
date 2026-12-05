@@ -210,10 +210,10 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             if (ix.projectOf(folder.uid)?.uid == folder.uid && state.editable)
               [
                 NoteMenuItem(
-                  'Edit project',
-                  FLucideIcons.pencil,
+                  'Settings…',
+                  FLucideIcons.settings,
                   () => showEditProjectDialog(context, state, folder),
-                  key: Key('menu-project-rename-${folder.uid}'),
+                  key: Key('menu-project-settings-${folder.uid}'),
                 ),
                 NoteMenuItem(
                   'New folder inside…',

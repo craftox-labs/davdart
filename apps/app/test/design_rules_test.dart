@@ -326,7 +326,6 @@ final _rules = <_Rule>[
       'lib/ui/inbox_panel.dart': 1, // the "captured" reason icon
       'lib/ui/mobile_item.dart': 1, // the preview/edit toggle
       'lib/ui/note_menu.dart': 1,
-      'lib/ui/projects_panel.dart': 1,
       'lib/ui/scope_bar.dart': 1,
       'lib/ui/tab_strip.dart': 1,
     },

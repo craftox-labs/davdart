@@ -72,7 +72,7 @@ void main() {
       s,
       s.notes.firstWhere((n) => n.uid == 'a'),
     );
-    final edit = items.firstWhere((i) => i.key == const Key('scope-edit'));
+    final edit = items.firstWhere((i) => i.key == const Key('scope-settings'));
     edit.onPress();
     await t.pumpAndSettle();
     expect(find.text('Project settings'), findsOneWidget);
