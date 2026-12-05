@@ -477,7 +477,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_k('space-${other.id}'), buttons: kSecondaryButton);
       await t.pumpAndSettle();
-      await t.tap(_k('menu-space-settings-${other.id}'));
+      await t.tap(_k('ws-menu-settings-${other.id}'));
       await t.pumpAndSettle();
       await t.enterText(_k('space-rename-name'), 'Renamed');
       await t.tap(_k('space-rename'));

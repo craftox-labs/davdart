@@ -33,6 +33,7 @@ import 'chips.dart';
 import 'motion.dart';
 import 'panel_tags_drawer.dart';
 import 'space_actions.dart';
+import 'workspace_menu.dart';
 
 // The panels the side panel shows, one per rail section. Each takes
 // [onPick], run after an action that should close the narrow sheet.
@@ -330,43 +331,7 @@ class _WorkspacesGroup extends _Section {
       final isUserSpace = sp.id == state.catalog?.userSpaceId;
       final isHidden = sp.hidden && !isUserSpace;
       final isGone = state.catalog?.gone.contains(sp.id) ?? false;
-      final groups = [
-        [
-          NoteMenuItem(
-            'Settings…',
-            FLucideIcons.settings,
-            () => showEditWorkspaceDialog(
-              context,
-              state,
-              id: sp.id,
-              currentName: sp.name,
-            ),
-            key: Key('menu-space-settings-${sp.id}'),
-          ),
-          if (!on || isUserSpace)
-            NoteMenuItem(
-              'Remove from this device…',
-              FLucideIcons.trash2,
-              () => showRemoveSpaceDialog(context, state, sp),
-              key: Key('menu-space-remove-${sp.id}'),
-              enabled: !isUserSpace,
-              hint: isUserSpace
-                  ? 'Your own workspace cannot be removed.'
-                  : null,
-            ),
-          if ((!on && sp.onServer) || isUserSpace)
-            NoteMenuItem(
-              'Delete from server…',
-              FLucideIcons.cloudOff,
-              () => showDeleteFromServerDialog(context, state, sp: sp),
-              key: Key('menu-space-delete-server-${sp.id}'),
-              enabled: !isUserSpace,
-              hint: isUserSpace
-                  ? 'Your own workspace cannot be deleted from the server.'
-                  : null,
-            ),
-        ],
-      ];
+      final groups = workspaceMenuGroups(context, state, sp);
       final rowWidget = row(
         sp,
         key: Key('space-${sp.id}'),
@@ -413,7 +378,8 @@ class _WorkspacesGroup extends _Section {
               childAnchor: Alignment.bottomRight,
               menuBuilder: (ctx, controller, _) => [
                 for (final g in groups)
-                  FItemGroup(children: menuRows(ctx, controller, g)),
+                  if (g.isNotEmpty)
+                    FItemGroup(children: menuRows(ctx, controller, g)),
               ],
               builder: (ctx, controller, _) => IconAction(
                 key: Key('space-more-${sp.id}'),

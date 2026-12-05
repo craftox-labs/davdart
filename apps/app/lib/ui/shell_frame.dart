@@ -21,6 +21,7 @@ import 'new_space_dialog.dart' show showNewSpaceDialog;
 import 'section_registry.dart';
 import 'sidebar.dart';
 import 'surface.dart';
+import 'workspace_menu.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -711,6 +712,19 @@ class IconRail extends StatelessWidget {
           onPress: () => open(d),
         ),
       );
+      // A workspace avatar's right-click opens that workspace's menu (the
+      // phone strip has no avatars).
+      final avatarSpace = isAvatar && workspaceId != null
+          ? state.spaces.where((x) => x.id == workspaceId).firstOrNull
+          : null;
+      if (avatarSpace != null) {
+        return WorkspaceContextMenu(
+          key: Key('ws-context-$workspaceId'),
+          state: state,
+          space: avatarSpace,
+          child: b,
+        );
+      }
       if (s != Section.account) return b;
       // A note dragged over it shows the Account panel, where the rows take
       // the drop (the panel replaced the popup).

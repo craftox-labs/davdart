@@ -428,6 +428,21 @@ final _rules = <_Rule>[
     bad: 'actions: [const CancelButton(), ActionButton("Save")]',
   ),
   _Rule(
+    'the workspace menu is built once',
+    // The rail avatar, both ⋯ buttons and the Account rows share
+    // workspaceMenuGroups; no other file spells its items.
+    RegExp(
+      r"'Remove from this device…'|'Delete from server…'|'Hide from rail'",
+    ),
+    exempt: {'lib/ui/workspace_menu.dart'},
+    allow: {
+      // Account > Workspaces: the inline eye toggle's tooltip and the MANAGE
+      // list for the open workspace, not the per-workspace menu.
+      'lib/ui/sections.dart': 2,
+    },
+    bad: "NoteMenuItem('Hide from rail', icon, () {})",
+  ),
+  _Rule(
     'there is one About card',
     // The workspace and the project pages share AboutCard: no second class
     // named for it and no other card titled About.

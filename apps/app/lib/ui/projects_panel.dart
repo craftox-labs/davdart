@@ -26,6 +26,7 @@ import 'surface.dart';
 import 'empty_state.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
+import 'workspace_menu.dart';
 
 /// Creates a project (a folder under the Space's Projects container) in the
 /// shared create/edit dialog: name, About text, icon and colour. The colour
@@ -294,6 +295,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   look: state.currentWorkspaceLook,
                   title: SidePanelTitle(wsName),
                   avatarKey: const Key('projects-header-avatar'),
+                ),
+          actions: state.catalog?.currentInfo == null
+              ? null
+              : WorkspaceMenuButton(
+                  keyName: 'ws-menu-panel-${state.catalog!.currentInfo!.id}',
+                  state: state,
+                  space: state.catalog!.currentInfo!,
                 ),
           body: ListView(
             key: const Key('projects-view'),

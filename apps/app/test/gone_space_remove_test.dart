@@ -173,7 +173,7 @@ void main() {
     // Every non-active Space offers the action, gone or not.
     await t.tap(find.byKey(Key('space-${fine.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
-    expect(find.byKey(Key('menu-space-remove-${fine.id}')), findsOneWidget);
+    expect(find.byKey(Key('ws-menu-remove-${fine.id}')), findsOneWidget);
     await t.tapAt(const Offset(1400, 10));
     await t.pumpAndSettle();
     await t.tap(
@@ -181,7 +181,7 @@ void main() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-remove-${other.id}')));
+    await t.tap(find.byKey(Key('ws-menu-remove-${other.id}')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('space-remove-text')), findsOneWidget);
     expect(
@@ -219,7 +219,7 @@ void dirtyWarning() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-remove-${other.id}')));
+    await t.tap(find.byKey(Key('ws-menu-remove-${other.id}')));
     await t.pumpAndSettle();
     expect(
       t.widget<Text>(find.byKey(const Key('space-remove-text'))).data,

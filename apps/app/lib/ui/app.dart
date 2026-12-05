@@ -49,6 +49,7 @@ import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
 import 'theme.dart';
+import 'workspace_menu.dart';
 
 /// The real app: Spaces kept in browser storage. `Planning` is filled once
 /// from the board server's feed; edits stay on this device until a server is
@@ -1071,6 +1072,15 @@ class TopBar extends StatelessWidget {
             : null,
         actions: [
           viewControl,
+          // A workspace page's ⋯ is the workspace's menu, as in the panel
+          // header and on its rail avatar.
+          if (state.activeTab == null &&
+              state.workspacePage != null &&
+              state.catalog?.currentInfo != null)
+            WorkspaceMenuButton(
+              state: state,
+              space: state.catalog!.currentInfo!,
+            ),
           // Menu first: Columns and refresh keep their place whether or not
           // a folder is open.
           if (home && state.activeTab != null) ScopeActions(state: state),

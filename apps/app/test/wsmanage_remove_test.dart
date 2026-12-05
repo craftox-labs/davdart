@@ -29,7 +29,7 @@ void main() {
       buttons: kSecondaryButton,
     );
     await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-remove-${other.id}')));
+    await t.tap(find.byKey(Key('ws-menu-remove-${other.id}')));
     await t.pumpAndSettle();
     expect(
       t.widget<Text>(find.byKey(const Key('space-remove-text'))).data,

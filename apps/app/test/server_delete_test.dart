@@ -180,7 +180,7 @@ void main() {
     expect(find.byKey(Key('space-${s.catalog!.current}')), findsNothing);
     await t.tap(find.byKey(Key('space-${work.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(Key('menu-space-delete-server-${work.id}')));
+    await t.tap(find.byKey(Key('ws-menu-delete-server-${work.id}')));
     await t.pumpAndSettle();
     expect(_goEnabled(t), isFalse);
     await t.enterText(find.byKey(const Key('server-delete-name')), 'wor');
