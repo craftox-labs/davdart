@@ -12,7 +12,7 @@ import 'empty_state.dart';
 import 'hairline.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
-import 'parts.dart' show field;
+import 'parts.dart' show IconAction, field;
 import 'property/property_defs.dart' show statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
 import 'table_head.dart';
@@ -38,7 +38,26 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   final _search = TextEditingController();
   var _filter = const TaskListFilter();
   var _by = TaskGroupBy.status;
+  // Collapsed groups: those the user set, over the default every group not
+  // set follows ([_defaultCollapsed], flipped by the collapse/expand-all
+  // toggle), so a group that appears later joins the "all" state.
   final _collapsed = <String>{};
+  final _expanded = <String>{};
+  var _defaultCollapsed = false;
+
+  bool _isCollapsed(String key) =>
+      _collapsed.contains(key) ||
+      (_defaultCollapsed && !_expanded.contains(key));
+
+  void _setCollapsed(String key, bool c) {
+    if (c) {
+      _collapsed.add(key);
+      _expanded.remove(key);
+    } else {
+      _collapsed.remove(key);
+      _expanded.add(key);
+    }
+  }
 
   AppState get state => widget.state;
 
@@ -91,7 +110,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             open: (mode) async {
               await state.openNote(e.uid, mode: mode);
             },
-            hidden: () => _collapsed.contains(_groupKey(g)),
+            hidden: () => _isCollapsed(_groupKey(g)),
           ),
     ]);
 
@@ -188,11 +207,29 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       _ => null,
     };
 
+    // Collapse or expand every group: one open collapses all, none open
+    // expands all. Not for an ungrouped list.
+    final anyOpen = groups.any((g) => !_isCollapsed(_groupKey(g)));
+    final Widget? foldAll = _by == TaskGroupBy.none || groups.isEmpty
+        ? null
+        : IconAction(
+            key: const Key('wt-fold-all'),
+            compact: true,
+            tooltip: anyOpen ? 'Collapse all' : 'Expand all',
+            icon: anyOpen
+                ? FLucideIcons.chevronsDownUp
+                : FLucideIcons.chevronsUpDown,
+            onPress: () => setState(() {
+              _collapsed.clear();
+              _expanded.clear();
+              _defaultCollapsed = anyOpen;
+            }),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.cardGap,
       children: [
-        _toolbar(context, projects, wide),
+        _toolbar(context, projects, wide, wide ? null : foldAll),
         // The cells stack when narrow: the header goes with the columns.
         if (wide && groups.isNotEmpty)
           Padding(
@@ -200,7 +237,11 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             child: TableHeadRow(
               key: const Key('wt-head'),
               cells: [
-                TableHeadCell('Task', inset: t.sizes.listLead),
+                TableHeadCell(
+                  'Task',
+                  inset: t.sizes.listLead,
+                  leading: foldAll,
+                ),
                 TableHeadCell('Status', width: t.sizes.tableColStatus),
                 TableHeadCell('Priority', width: t.sizes.listColPriority),
                 TableHeadCell('Due', width: t.sizes.listColDue),
@@ -224,12 +265,8 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               upper: false,
               count: g.entries.length,
               leading: leading(g),
-              collapsed: _collapsed.contains(_groupKey(g)),
-              onChanged: (c) => setState(() {
-                c
-                    ? _collapsed.add(_groupKey(g))
-                    : _collapsed.remove(_groupKey(g));
-              }),
+              collapsed: _isCollapsed(_groupKey(g)),
+              onChanged: (c) => setState(() => _setCollapsed(_groupKey(g), c)),
               child: rows(g),
             ),
       ],
@@ -240,6 +277,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     BuildContext context,
     List<({String uid, String name})> projects,
     bool wide,
+    Widget? foldAll,
   ) {
     final t = tokensOf(context);
     final search = field(
@@ -334,7 +372,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     final buttons = Wrap(
       spacing: t.space.inlineGap,
       runSpacing: t.space.inlineGap,
-      children: [filter, group],
+      children: [filter, group, ?foldAll],
     );
     return wide
         ? Row(

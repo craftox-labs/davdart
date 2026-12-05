@@ -7,10 +7,13 @@ import 'theme.dart';
 /// takes the rest). [inset] indents the label inside its cell (a column whose
 /// rows start with an icon).
 class TableHeadCell {
-  const TableHeadCell(this.label, {this.width, this.inset});
+  const TableHeadCell(this.label, {this.width, this.inset, this.leading});
   final String label;
   final double? width;
   final double? inset;
+
+  /// A control in the [inset] space before the label (left-aligned).
+  final Widget? leading;
 }
 
 /// The one table header: muted caption labels in the table's column widths
@@ -30,7 +33,12 @@ class TableHeadRow extends StatelessWidget {
       if (c.inset != null) {
         label = Row(
           children: [
-            SizedBox(width: c.inset),
+            SizedBox(
+              width: c.inset,
+              child: c.leading == null
+                  ? null
+                  : Align(alignment: Alignment.centerLeft, child: c.leading),
+            ),
             Expanded(child: label),
           ],
         );

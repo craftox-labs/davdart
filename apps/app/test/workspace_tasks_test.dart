@@ -231,6 +231,71 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('the fold toggle collapses all groups, then expands all', (
+    t,
+  ) async {
+    await _app(t);
+    expect(_k('wt-fold-all'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _k('wt-head'),
+        matching: find.byIcon(FLucideIcons.chevronsDownUp),
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Collapse all'), findsOneWidget);
+    await t.tap(_k('wt-fold-all'));
+    await t.pumpAndSettle();
+    for (final u in ['a1', 'b1', 'n1']) {
+      expect(_k('wt-row-$u'), findsNothing, reason: u);
+    }
+    expect(find.byIcon(FLucideIcons.chevronsUpDown), findsOneWidget);
+    expect(find.bySemanticsLabel('Expand all'), findsOneWidget);
+    // A group opened by hand makes the next press collapse again.
+    await t.tap(_k('wt-group-status-todo-toggle'));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a1'), findsOneWidget);
+    expect(find.bySemanticsLabel('Collapse all'), findsOneWidget);
+    await t.tap(_k('wt-fold-all'));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a1'), findsNothing);
+    await t.tap(_k('wt-fold-all'));
+    await t.pumpAndSettle();
+    for (final u in ['a1', 'b1', 'n1']) {
+      expect(_k('wt-row-$u'), findsOneWidget, reason: u);
+    }
+    // New groups follow the all state: collapse all, then group by project.
+    await t.tap(_k('wt-fold-all'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-group-by-project'));
+    await t.pumpAndSettle();
+    expect(_k('wt-group-project-a'), findsOneWidget);
+    expect(_k('wt-row-a1'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('no fold toggle when ungrouped', (t) async {
+    await _app(t);
+    await t.tap(_k('wt-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-group-by-none'));
+    await t.pumpAndSettle();
+    expect(_k('wt-fold-all'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: the toggle moves to the toolbar', (t) async {
+    await _app(t, size: const Size(390, 900));
+    expect(_k('wt-head'), findsNothing);
+    expect(_k('wt-fold-all'), findsOneWidget);
+    await t.tap(_k('wt-fold-all'));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a1'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('menus are the shared toolbar button', (t) async {
     await _app(t);
     expect(find.byType(ToolbarMenuButton), findsNWidgets(2));
