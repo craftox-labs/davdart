@@ -71,8 +71,20 @@ class Segmented<T> extends StatelessWidget {
               maintainSize: true,
               maintainAnimation: true,
               maintainState: true,
+              // A RichText, not a Text: it only sizes the item, and a text
+              // finder must meet the shown label alone.
               child: ExcludeSemantics(
-                child: label(base.copyWith(fontWeight: t.type.semibold)),
+                child: Builder(
+                  builder: (context) => RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      text: s.label,
+                      style: DefaultTextStyle.of(context).style
+                          .merge(base.copyWith(fontWeight: t.type.semibold)),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

@@ -194,8 +194,8 @@ void main() {
                 of: find.byKey(Key('s$i')),
                 matching: find.byWidgetPredicate(
                   (w) =>
-                      w is Text &&
-                      w.style?.fontWeight == Tokens.light.type.semibold,
+                      w is RichText &&
+                      w.text.style?.fontWeight == Tokens.light.type.semibold,
                   skipOffstage: false,
                 ),
                 skipOffstage: false,
