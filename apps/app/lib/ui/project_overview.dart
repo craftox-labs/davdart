@@ -85,10 +85,11 @@ class ProjectOverviewPage extends StatelessWidget {
         : scopeParent.summary;
 
     Widget tabBody() => switch (tab) {
-      ProjectTab.overview => _OverviewTab(
-        state: state,
-        clock: clock,
-        counts: counts,
+      // Keyed by project like the other tabs: the About editor, the Details
+      // drafts and the comment thread's Show all never carry over.
+      ProjectTab.overview => KeyedSubtree(
+        key: ValueKey('proj-overview-$projectUid'),
+        child: _OverviewTab(state: state, clock: clock, counts: counts),
       ),
       // The tab bodies keep local state (scroll, filters): the outer key
       // changes with the project so nothing leaks from one project to the

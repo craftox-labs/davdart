@@ -100,7 +100,14 @@ class CommentsCard extends StatelessWidget {
         action: comments.isEmpty
             ? null
             : CountBadge(comments.length, key: Key('comments-count-$uid')),
-        children: [CommentsThread(state: state, uid: uid, limit: shown)],
+        children: [
+          CommentsThread(
+            key: ValueKey('thread-$uid'),
+            state: state,
+            uid: uid,
+            limit: shown,
+          ),
+        ],
       );
     },
   );

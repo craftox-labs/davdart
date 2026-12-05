@@ -291,6 +291,42 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('switching project tabs drops the About draft and the '
+        'thread state; a save never lands on the other project', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          ..._seed,
+          _folder('q', 'Beta', parent: 'c'),
+        ],
+      );
+      await s.activateTab(null);
+      s.openProjectTab('p');
+      await t.pumpAndSettle();
+      await t.ensureVisible(_k('project-about-edit'));
+      await t.tap(_k('project-about-edit'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('project-about-field'), 'draft for Alpha');
+      // A long thread, Show all pressed.
+      for (var i = 1; i <= 7; i++) {
+        await s.addComment('p', 'c$i');
+      }
+      await t.pumpAndSettle();
+      await t.ensureVisible(_k('comments-show-all-p'));
+      await t.tap(_k('comments-show-all-p'));
+      await t.pumpAndSettle();
+      // Beta's tab: its own About, not in edit mode, and no carried draft.
+      s.openProjectTab('q');
+      await t.pumpAndSettle();
+      expect(_k('project-about-field'), findsNothing);
+      expect(_k('project-about-placeholder'), findsOneWidget);
+      expect(find.textContaining('draft for Alpha'), findsNothing);
+      // Back on Alpha the draft is gone too: nothing was saved anywhere.
+      expect(PlanItem.fromNote(s.tree.find('q')!.note).text, isEmpty);
+      expect(PlanItem.fromNote(s.tree.find('p')!.note).text, isEmpty);
+      await _end(t);
+    });
+
     testWidgets('a restored project scope opens its page again', (t) async {
       final prefs = MemoryStorage()
         ..write('davdart.tabs.v1.default', '["p:p"]')
