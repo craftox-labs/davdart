@@ -185,6 +185,31 @@ void main() {
             await t.pumpAndSettle();
             expect(rects(), before, reason: 'selected $next');
           }
+          // The test font has one width for every weight, so also check how
+          // the width is kept: every label carries a hidden semibold copy
+          // that sizes it, selected or not.
+          if (!icons || width >= 600) {
+            for (var i = 0; i < 4; i++) {
+              final bold = find.descendant(
+                of: find.byKey(Key('s$i')),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is Text &&
+                      w.style?.fontWeight == Tokens.light.type.semibold,
+                  skipOffstage: false,
+                ),
+                skipOffstage: false,
+              );
+              expect(bold, findsWidgets, reason: 'segment $i');
+              expect(
+                find.descendant(
+                  of: find.byKey(Key('s$i')),
+                  matching: find.byType(Visibility),
+                ),
+                findsOneWidget,
+              );
+            }
+          }
         });
       }
     }
