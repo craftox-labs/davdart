@@ -40,7 +40,8 @@ String? _trimUrl(String raw) {
 }
 
 /// Small renderer for the note text the planning notes use: `#` headings,
-/// `-` lists, numbered lists, `**bold**`, `` `code` `` and paragraphs. An
+/// `-` lists, numbered lists, `**bold**`, `*italic*`, `` `code` ``, `[links](url)`,
+/// GFM pipe tables and paragraphs. An
 /// http/https link in the text is tappable and opens outside the app.
 class MarkdownLite extends StatefulWidget {
   const MarkdownLite(this.text, {super.key, this.onOpenUrl = openExternalUrl});
@@ -89,8 +90,23 @@ class _MarkdownLiteState extends State<MarkdownLite> {
       para.clear();
     }
 
-    for (final raw in widget.text.split('\n')) {
-      final line = raw.trimRight();
+    final lines = widget.text.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trimRight();
+      // A GFM pipe table: a header row, then a `|---|---|` separator row,
+      // then body rows while the lines start with a pipe.
+      if (_isRow(line) && i + 1 < lines.length && _isSeparator(lines[i + 1])) {
+        flush();
+        final rows = [_cells(line)];
+        var j = i + 2;
+        while (j < lines.length && _isRow(lines[j].trim())) {
+          rows.add(_cells(lines[j]));
+          j++;
+        }
+        out.add(_table(rows, _aligns(lines[i + 1]), base, t));
+        i = j - 1;
+        continue;
+      }
       final h = RegExp(r'^(#{1,4})\s+(.*)$').firstMatch(line);
       final li = RegExp(r'^\s*([-*]|\d+\.)\s+(.*)$').firstMatch(line);
       if (line.trim().isEmpty) {
@@ -136,9 +152,81 @@ class _MarkdownLiteState extends State<MarkdownLite> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
   }
 
+  static bool _isRow(String l) => l.trimLeft().startsWith('|');
+
+  static final _sep = RegExp(r'^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
+  static bool _isSeparator(String l) => l.contains('-') && _sep.hasMatch(l);
+
+  static List<String> _cells(String l) {
+    var t = l.trim();
+    if (t.startsWith('|')) t = t.substring(1);
+    if (t.endsWith('|') && !t.endsWith(r'\|')) t = t.substring(0, t.length - 1);
+    return [
+      for (final c in t.split(RegExp(r'(?<!\\)\|')))
+        c.trim().replaceAll(r'\|', '|'),
+    ];
+  }
+
+  static List<TextAlign> _aligns(String sep) => [
+    for (final c in _cells(sep))
+      c.startsWith(':') && c.endsWith(':')
+          ? TextAlign.center
+          : c.endsWith(':')
+          ? TextAlign.right
+          : TextAlign.left,
+  ];
+
+  /// A table from [rows] (the first is the header), styled from tokens.
+  Widget _table(
+    List<List<String>> rows,
+    List<TextAlign> aligns,
+    TextStyle base,
+    Tokens t,
+  ) {
+    final cols = rows.first.length;
+    Widget cell(String text, int c, {bool head = false}) => Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: t.space.inlineGap,
+        vertical: t.space.rowGap,
+      ),
+      child: Text.rich(
+        _inline(
+          text,
+          head ? base.copyWith(fontWeight: t.type.semibold) : base,
+          t,
+        ),
+        textAlign: c < aligns.length ? aligns[c] : TextAlign.left,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: t.space.rowInset),
+      child: Table(
+        key: const Key('md-table'),
+        border: TableBorder.all(
+          color: t.divider,
+          width: t.borders.hairline,
+          borderRadius: BorderRadius.circular(t.radii.small),
+        ),
+        children: [
+          for (final (r, row) in rows.indexed)
+            TableRow(
+              children: [
+                for (var c = 0; c < cols; c++)
+                  cell(c < row.length ? row[c] : '', c, head: r == 0),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   TextSpan _inline(String s, TextStyle base, Tokens t) {
     final spans = <InlineSpan>[];
-    final re = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`');
+    final re = RegExp(
+      r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?://[^)\s]+)\)|'
+      r'(?<![*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])|'
+      r'(?<![\w_])_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])',
+    );
     var pos = 0;
     void plain(String text) {
       // Links only in plain text, never inside **bold** or `code`.
@@ -170,6 +258,23 @@ class _MarkdownLiteState extends State<MarkdownLite> {
       if (m.start > pos) plain(s.substring(pos, m.start));
       if (m.group(1) != null) {
         spans.add(TextSpan(text: m.group(1), style: t.type.boldStyle));
+      } else if (m.group(3) != null) {
+        spans.add(
+          TextSpan(
+            text: m.group(3),
+            style: base.copyWith(
+              color: t.accent,
+              decoration: TextDecoration.underline,
+              decorationColor: t.accent,
+            ),
+            recognizer: _recognizer(m.group(4)!),
+            mouseCursor: SystemMouseCursors.click,
+          ),
+        );
+      } else if (m.group(5) != null || m.group(6) != null) {
+        spans.add(
+          TextSpan(text: m.group(5) ?? m.group(6), style: t.type.italicStyle),
+        );
       } else {
         spans.add(
           TextSpan(

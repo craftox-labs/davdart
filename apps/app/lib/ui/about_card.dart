@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'markdown_lite.dart';
 import 'parts.dart';
 import 'section_card.dart';
 import 'theme.dart';
@@ -18,6 +19,7 @@ class AboutCard extends StatefulWidget {
     this.placeholder = 'Add a description',
     this.editable = true,
     this.keyPrefix = 'about',
+    this.editHint = 'Markdown is supported',
   });
 
   final String text;
@@ -25,6 +27,9 @@ class AboutCard extends StatefulWidget {
   final String title;
   final String placeholder;
   final bool editable;
+
+  /// Shown in the edit field under the placeholder's words.
+  final String editHint;
 
   /// Prefix of the keys of the card's parts (`-text`, `-edit`, `-field`,
   /// `-save`, `-cancel`, `-placeholder`).
@@ -73,7 +78,6 @@ class _AboutCardState extends State<AboutCard> {
     return SectionCard(
       key: Key(p),
       title: widget.title,
-      roomy: true,
       action: widget.editable && !_editing
           ? EditAction(key: Key('$p-edit'), onPress: _start)
           : null,
@@ -83,7 +87,7 @@ class _AboutCardState extends State<AboutCard> {
             key: Key('$p-field'),
             controller: _controller,
             autofocus: true,
-            hint: widget.placeholder,
+            hint: '${widget.placeholder} (${widget.editHint})',
             minLines: 3,
             maxLines: 8,
           ),
@@ -111,7 +115,7 @@ class _AboutCardState extends State<AboutCard> {
             style: t.type.bodyStyle.copyWith(color: t.muted),
           )
         else
-          Text(text, key: Key('$p-text'), style: t.type.bodyStyle),
+          KeyedSubtree(key: Key('$p-text'), child: MarkdownLite(text)),
       ],
     );
   }

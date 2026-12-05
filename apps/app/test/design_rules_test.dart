@@ -328,6 +328,27 @@ final _rules = <_Rule>[
     bad: 'IconAction(tooltip: "Edit", icon: FLucideIcons.pencil)',
   ),
   _Rule(
+    'an avatar is paired with its title by AvatarTitle',
+    // AvatarTitle owns the avatar gap; the rail has no title.
+    RegExp(r'\bWorkspaceAvatar\('),
+    exempt: {'lib/ui/workspace_avatar.dart'},
+    allow: {'lib/ui/shell_frame.dart': 1}, // the rail avatar, no title
+    bad: 'Row(children: [WorkspaceAvatar(name: n), Text(n)])',
+  ),
+  _Rule(
+    'dashboard cards take their padding from SectionCard, not per card',
+    // One card padding (SpaceTokens.cardInset) lives in SectionCard and the
+    // stat tile; these page files add no insets of their own beyond the
+    // table rows' vertical gap.
+    RegExp(r'EdgeInsets\.|\broomy\b'),
+    only: RegExp(r'lib/ui/(?:workspace_overview|about_card)\.dart$'),
+    allow: {
+      'lib/ui/workspace_overview.dart':
+          3, // Portfolio rows (2), placeholder page card (cardInset)
+    },
+    bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
+  ),
+  _Rule(
     'progress bars, status pills, badges and icon buttons are defined once',
     // The shared ones: ProjectProgressBar (progress_bar.dart), SegmentedBar
     // (status_bar.dart), IconAction and EditAction (parts.dart), CountBadge,
@@ -429,8 +450,8 @@ final _rules = <_Rule>[
       'lib/ui/panel_tags_drawer.dart': 9,
       'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
-      'lib/ui/project_overview.dart': 3,
-      'lib/ui/projects_panel.dart': 13,
+      'lib/ui/project_overview.dart': 1,
+      'lib/ui/projects_panel.dart': 12,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 13,
       'lib/ui/sections.dart': 31,

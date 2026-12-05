@@ -687,10 +687,7 @@ class _Tile extends StatelessWidget {
     final card = CardBox(
       key: Key('$keyPrefix-$id'),
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
-      padding: EdgeInsets.symmetric(
-        horizontal: t.space.md,
-        vertical: large ? t.space.pagePaddingTop : t.space.sm,
-      ),
+      padding: EdgeInsets.all(t.space.cardInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

@@ -15,7 +15,6 @@ import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
 import 'section_label.dart';
-import 'overflow_tip.dart';
 import 'parts.dart';
 import 'side_panel.dart';
 import 'surface.dart';
@@ -257,16 +256,11 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
               id: p.uid,
               on: on,
               onPress: () => open(p.uid),
-              child: Row(
-                children: [
-                  WorkspaceAvatar(
-                    key: Key('project-avatar-${p.uid}'),
-                    name: name(p),
-                  ),
-                  SizedBox(width: t.space.sm),
-                  Expanded(
-                    child: OverflowTip(name(p), style: t.type.bodyStyle),
-                  ),
+              child: AvatarTitle(
+                name(p),
+                text: name(p),
+                avatarKey: Key('project-avatar-${p.uid}'),
+                trailing: [
                   UnseenDot(state: state, uid: p.uid),
                   // Always laid out, shown only on the open project: the row
                   // keeps its height when it is picked.
@@ -286,19 +280,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
         final rest = ix.everythingElse;
         final wsName = state.currentSpaceName?.trim() ?? '';
         return SidePanelFrame(
-          title: Row(
-            spacing: t.space.inlineGap,
-            children: [
-              if (wsName.isNotEmpty)
-                WorkspaceAvatar(
-                  key: const Key('projects-header-avatar'),
-                  name: wsName,
+          title: wsName.isEmpty
+              ? const SidePanelTitle('Workspace')
+              : AvatarTitle(
+                  wsName,
+                  title: SidePanelTitle(wsName),
+                  avatarKey: const Key('projects-header-avatar'),
                 ),
-              Expanded(
-                child: SidePanelTitle(wsName.isEmpty ? 'Workspace' : wsName),
-              ),
-            ],
-          ),
           body: ListView(
             key: const Key('projects-view'),
             scrollCacheExtent: navCacheExtent,

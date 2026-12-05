@@ -171,7 +171,10 @@ void main() {
       expect(find.text('Add a description'), findsOneWidget);
       await pumpCard(t, text: 'Hello');
       expect(_k('ab-placeholder'), findsNothing);
-      expect(t.widget<Text>(_k('ab-text')).data, 'Hello');
+      expect(
+        find.descendant(of: _k('ab-text'), matching: find.text('Hello')),
+        findsOneWidget,
+      );
       expect(find.text('About'.toUpperCase()), findsOneWidget);
     });
 
@@ -186,7 +189,13 @@ void main() {
       await t.pumpAndSettle();
       expect(saved, ['Line one\nLine two']);
       expect(_k('ab-field'), findsNothing);
-      expect(t.widget<Text>(_k('ab-text')).data, 'Line one\nLine two');
+      expect(
+        find.descendant(
+          of: _k('ab-text'),
+          matching: find.text('Line one Line two'),
+        ),
+        findsOneWidget,
+      );
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -205,7 +214,10 @@ void main() {
       await t.tap(_k('ab-cancel'));
       await t.pump();
       expect(saved, isEmpty);
-      expect(t.widget<Text>(_k('ab-text')).data, 'Hello');
+      expect(
+        find.descendant(of: _k('ab-text'), matching: find.text('Hello')),
+        findsOneWidget,
+      );
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -238,7 +250,13 @@ void main() {
       await t.tap(_k('ws-about-save'));
       await t.pumpAndSettle();
       expect(s.currentDescription, 'About us');
-      expect(t.widget<Text>(_k('ws-about-text')).data, 'About us');
+      expect(
+        find.descendant(
+          of: _k('ws-about-text'),
+          matching: find.text('About us'),
+        ),
+        findsOneWidget,
+      );
       // First card of the first column: above the stat tiles.
       expect(
         t.getRect(_k('ws-about')).bottom,

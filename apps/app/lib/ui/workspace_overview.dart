@@ -12,7 +12,6 @@ import 'grid.dart';
 import 'count_badge.dart';
 import 'chips.dart';
 import 'empty_state.dart';
-import 'overflow_tip.dart';
 import 'page_layout.dart';
 import 'parts.dart' show ItemRow;
 import 'placeholder_card.dart';
@@ -175,13 +174,7 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
-    Widget nameCell(ProjectRow r) => Row(
-      spacing: t.space.inlineGap,
-      children: [
-        WorkspaceAvatar(name: r.name),
-        Expanded(child: OverflowTip(r.name, style: t.type.bodyStyle)),
-      ],
-    );
+    Widget nameCell(ProjectRow r) => AvatarTitle(r.name, text: r.name);
 
     String due(ProjectRow r) =>
         r.nextDue == null ? 'None' : dayLabel(r.nextDue!, today);
@@ -263,7 +256,6 @@ class _Portfolio extends StatelessWidget {
     return SectionCard(
       key: const Key('ws-portfolio'),
       title: 'Portfolio',
-      roomy: true,
       children: [
         if (stats.projects.isEmpty)
           const EmptyState('No projects yet', key: Key('ws-portfolio-empty'))
@@ -302,7 +294,6 @@ class _ByStatus extends StatelessWidget {
     return SectionCard(
       key: const Key('ws-by-status'),
       title: 'Tasks by status',
-      roomy: true,
       children: [
         if (stats.taskTotal == 0)
           const EmptyState('No tasks yet', key: Key('ws-by-status-empty'))
@@ -349,7 +340,6 @@ class _NextUp extends StatelessWidget {
     return SectionCard(
       key: const Key('ws-upcoming'),
       title: 'Upcoming',
-      roomy: true,
       children: [
         if (stats.upcoming.isEmpty)
           const EmptyState('Nothing coming up', key: Key('ws-upcoming-empty'))
@@ -412,7 +402,7 @@ class WorkspacePlaceholderPage extends StatelessWidget {
               style: t.type.captionStyle.copyWith(color: t.muted),
             ),
             CardBox(
-              padding: EdgeInsets.all(t.space.cardPadding),
+              padding: EdgeInsets.all(t.space.cardInset),
               child: PlaceholderCard(
                 name: 'ws-${page.name}',
                 title: label,

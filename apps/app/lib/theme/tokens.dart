@@ -1,4 +1,4 @@
-import 'dart:ui' show Color, FontWeight;
+import 'dart:ui' show Color, FontStyle, FontWeight;
 
 import 'package:flutter/animation.dart' show Curve, Curves;
 import 'package:flutter/painting.dart' show TextDecoration, TextStyle;
@@ -130,6 +130,9 @@ class TypeTokens {
   );
 
   /// Weight only (keeps the surrounding size), for bold inline runs.
+  /// Italic only, for inline emphasis.
+  TextStyle get italicStyle => const TextStyle(fontStyle: FontStyle.italic);
+
   TextStyle get boldStyle => TextStyle(fontWeight: bold);
   TextStyle get semiboldStyle => TextStyle(fontWeight: semibold);
 
@@ -193,8 +196,12 @@ class SpaceTokens {
   /// Padding inside a card.
   double get cardPadding => md;
 
-  /// Padding inside a dashboard card (the workspace Overview's cards).
-  double get cardPaddingRoomy => xl;
+  /// Padding inside every dashboard card and stat tile, on all four sides
+  /// (SectionCard and StatTiles; the one card padding).
+  double get cardInset => xl;
+
+  /// Gap between an avatar and its title, wherever the two are paired.
+  double get avatarGap => lg;
 
   /// Gap under a dashboard card's title.
   double get cardHeadGap => lg;

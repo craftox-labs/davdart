@@ -1,3 +1,4 @@
+import 'package:xml/xml.dart';
 import 'package:davdart/davdart.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -154,6 +155,46 @@ void main() {
       seen.body,
       contains('<x:description>Fish &amp; &lt;chips></x:description>'),
     );
+  });
+
+  test(
+      'a multi-line description with pipes survives the PROPPATCH body and '
+      'the discovery parse', () async {
+    const text = '# Title\n\n| a | b |\n|---|---|\n| <x> | Fish & chips |\n\n'
+        '2 < 3 and "quoted"';
+    late http.Request seen;
+    await CalDavClient.setDescription(
+      Uri.parse('http://h/dav/bot/ws/'),
+      text,
+      username: 'bot',
+      password: 'pw',
+      client: MockClient((r) async {
+        seen = r;
+        return http.Response(
+          '<multistatus xmlns="DAV:"><response><propstat><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>',
+          207,
+        );
+      }),
+    );
+    // What the server stores is the parsed element text of that body.
+    final stored = XmlDocument.parse(seen.body)
+        .descendantElements
+        .firstWhere((e) => e.name.local == 'description')
+        .innerText;
+    expect(stored, text);
+    final listing =
+        '<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
+        '<response><href>/dav/bot/ws/</href><propstat><prop>'
+        '<resourcetype><collection/><C:calendar/></resourcetype>'
+        '<X:description xmlns:X="urn:davdart">${text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</X:description>'
+        '</prop></propstat></response></multistatus>';
+    final found = await CalDavClient.discover(
+      Uri.parse('http://h/dav/bot/'),
+      username: 'bot',
+      password: 'pw',
+      client: MockClient((_) async => http.Response(listing, 207)),
+    );
+    expect(found.single.description, text);
   });
 
   test('setPairing reports a refused property', () async {

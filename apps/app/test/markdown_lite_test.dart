@@ -4,6 +4,7 @@ import 'package:davdart_app/ui/markdown_lite.dart';
 import 'package:davdart_app/ui/parts.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart' show MaterialApp, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -47,6 +48,7 @@ Future<void> _pump(WidgetTester t, Widget child) async {
 }
 
 void main() {
+  markdownExtras();
   group('urlsIn', () {
     test('finds http and https links, in order', () {
       expect(urlsIn('see http://a.test/x and HTTPS://b.test/y?q=1 for more'), [
@@ -177,6 +179,66 @@ void main() {
         ),
         findsNothing,
       );
+    });
+  });
+}
+
+void markdownExtras() {
+  Future<void> pump(WidgetTester t, String md) => t.pumpWidget(
+    MaterialApp(
+      builder: (c, child) => FTheme(
+        data: buildTheme(Brightness.light, touch: false),
+        child: child!,
+      ),
+      home: Scaffold(body: SingleChildScrollView(child: MarkdownLite(md))),
+    ),
+  );
+
+  group('markdown extras', () {
+    testWidgets('a pipe table renders a header and body cells', (t) async {
+      await pump(
+        t,
+        'Intro\n\n| Name | Qty |\n|---|--:|\n| Apple | 3 |\n| Pear | 12 |\n\nAfter',
+      );
+      expect(find.byKey(const Key('md-table')), findsOneWidget);
+      for (final x in [
+        'Name',
+        'Qty',
+        'Apple',
+        '3',
+        'Pear',
+        '12',
+        'Intro',
+        'After',
+      ]) {
+        expect(find.text(x), findsOneWidget, reason: x);
+      }
+      final table = t.widget<Table>(find.byKey(const Key('md-table')));
+      expect(table.children.length, 3);
+      expect(table.children.first.children.length, 2);
+    });
+
+    testWidgets('pipes without a separator row stay text', (t) async {
+      await pump(t, '| not | a table |');
+      expect(find.byKey(const Key('md-table')), findsNothing);
+    });
+
+    testWidgets('italic, links and inline code in a paragraph', (t) async {
+      await pump(
+        t,
+        'Some *slanted* and _also_ and [site](https://x.test/a) `code`',
+      );
+      final rich = t.widget<RichText>(find.byType(RichText).first);
+      final spans = <TextSpan>[];
+      rich.text.visitChildren((s) {
+        if (s is TextSpan && s.text != null) spans.add(s);
+        return true;
+      });
+      TextSpan span(String x) => spans.firstWhere((s) => s.text == x);
+      expect(span('slanted').style?.fontStyle, FontStyle.italic);
+      expect(span('also').style?.fontStyle, FontStyle.italic);
+      expect(span('site').recognizer, isNotNull);
+      expect(span('code').style?.fontFamily, isNotNull);
     });
   });
 }

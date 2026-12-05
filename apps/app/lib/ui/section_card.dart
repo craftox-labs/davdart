@@ -12,28 +12,27 @@ class SectionCard extends StatelessWidget {
     required this.title,
     required this.children,
     this.action,
-    this.roomy = false,
   });
 
   final String title;
   final List<Widget> children;
   final Widget? action;
 
-  /// The dashboard padding ([SpaceTokens.cardPaddingRoomy]) instead of the
-  /// compact one.
-  final bool roomy;
-
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return CardBox(
-      padding: EdgeInsets.all(roomy ? t.space.cardPaddingRoomy : t.space.md),
+      padding: EdgeInsets.all(t.space.cardInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: roomy ? t.space.cardHeadGap : t.space.xs,
         children: [
           SectionLabel(title, action: action),
-          ...children,
+          SizedBox(height: t.space.cardHeadGap),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: t.space.xs,
+            children: children,
+          ),
         ],
       ),
     );
