@@ -168,6 +168,24 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('a card title sits about the side inset below the top edge', (
+      t,
+    ) async {
+      await _app(t);
+      final inset = Tokens.light.space.cardInset;
+      for (final (card, title) in [
+        ('ws-about', 'ABOUT'),
+        ('ws-by-status', 'TASKS BY STATUS'),
+        ('ws-portfolio', 'PORTFOLIO'),
+        ('ws-upcoming', 'UPCOMING'),
+      ]) {
+        final top =
+            t.getTopLeft(find.text(title)).dy - t.getTopLeft(_k(card)).dy;
+        expect(top, closeTo(inset, 4), reason: title);
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('phone: one gap between tiles, cards and columns', (t) async {
       await _app(t, size: const Size(390, 900), viaPanel: false);
       expect(t.takeException(), isNull);

@@ -22,7 +22,12 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return CardBox(
-      padding: EdgeInsets.all(t.space.cardInset),
+      padding: EdgeInsets.fromLTRB(
+        t.space.cardInset,
+        t.space.cardInsetTop,
+        t.space.cardInset,
+        t.space.cardInset,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

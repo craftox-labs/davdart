@@ -203,6 +203,11 @@ class SpaceTokens {
   /// Gap between an avatar and its title, wherever the two are paired.
   double get avatarGap => lg;
 
+  /// Top padding of a dashboard card. Smaller than [cardInset]: the title row
+  /// is a least [SizeTokens.cardHeader] tall with the label centred in it, so
+  /// the label's glyphs end up about [cardInset] below the card's top edge.
+  double get cardInsetTop => md;
+
   /// Gap under a dashboard card's title.
   double get cardHeadGap => lg;
 
