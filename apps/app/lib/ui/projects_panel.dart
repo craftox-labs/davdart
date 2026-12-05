@@ -6,8 +6,11 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
+import '../state/uid.dart';
 import '../state/workspace_session.dart' show WorkspacePage;
 import 'edit_note_dialog.dart';
+import 'colour_picker.dart' show defaultColourKey;
+import 'entity_edit_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'key_nav_ui.dart';
 import 'note_menu.dart';
@@ -22,36 +25,31 @@ import 'empty_state.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
-/// Names a new project (a folder under the Space's Projects container).
+/// Creates a project (a folder under the Space's Projects container) in the
+/// shared create/edit dialog: name, About text, icon and colour. The colour
+/// starts on the default of a fresh uid and is stored with the project, so
+/// what the preview shows is what it keeps.
 Future<void> showNewProjectDialog(BuildContext context, AppState state) {
-  final title = TextEditingController();
-  void submit(BuildContext ctx) {
-    if (title.text.trim().isEmpty) return;
-    Navigator.of(ctx).pop();
-    state.addProject(title.text);
-  }
-
-  return showAppDialog(
+  final seed = newUid();
+  return showEntityEditDialog(
     context,
     title: 'New project',
-    width: tokensOf(context).sizes.dialog,
-    content: Builder(
-      builder: (ctx) => field(
-        key: const Key('new-project-title'),
-        controller: title,
-        autofocus: true,
-        hint: 'Name',
-        onSubmit: (_) => submit(ctx),
-      ),
-    ),
-    actions: [
-      const CancelButton(),
-      ActionButton(
-        'Create',
-        key: const Key('new-project-add'),
-        onPress: submit,
-      ),
-    ],
+    id: seed,
+    description: '',
+    colour: defaultColourKey(context, seed),
+    submitLabel: 'Create',
+    closeFirst: true,
+    nameKey: const Key('new-project-title'),
+    submitKey: const Key('new-project-add'),
+    onSubmit: (v) async {
+      await state.addProject(
+        v.name,
+        text: v.description,
+        colour: v.colour,
+        icon: v.icon,
+      );
+      return null;
+    },
   );
 }
 
@@ -258,6 +256,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
               onPress: () => open(p.uid),
               child: AvatarTitle(
                 name(p),
+                look: state.projectLook(p),
                 text: name(p),
                 avatarKey: Key('project-avatar-${p.uid}'),
                 trailing: [
@@ -284,6 +283,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
               ? const SidePanelTitle('Workspace')
               : AvatarTitle(
                   wsName,
+                  look: state.currentWorkspaceLook,
                   title: SidePanelTitle(wsName),
                   avatarKey: const Key('projects-header-avatar'),
                 ),

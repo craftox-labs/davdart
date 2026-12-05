@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import 'entity_edit_dialog.dart';
 import 'parts.dart';
 import 'scope_bar.dart';
 import 'theme.dart';
@@ -164,44 +165,37 @@ Future<void> confirmDeleteNote(
   );
 }
 
-/// Edits a project's name and description. A project has no "Inside" choice:
-/// it always stays under the Projects container.
+/// Project settings in the shared dialog: name, About text (the note's own
+/// text, the same one the project Overview edits), icon and colour. A project
+/// has no "Inside" choice: it always stays under the Projects container.
 Future<void> showEditProjectDialog(
   BuildContext context,
   AppState state,
   Note project,
 ) {
-  final title = TextEditingController(text: project.summary);
-  final body = TextEditingController(text: PlanItem.fromNote(project).text);
-  void save(BuildContext ctx) {
-    if (title.text.trim().isEmpty) return;
-    Navigator.of(ctx).pop();
-    state.updateNote(project.uid, title: title.text, text: body.text);
-  }
-
-  return showAppDialog(
+  final look = state.projectLook(project);
+  return showEntityEditDialog(
     context,
-    title: 'Edit project',
-    width: tokensOf(context).sizes.dialogXl,
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: tokensOf(context).space.lg,
-      children: [
-        field(key: const Key('edit-title'), controller: title, label: 'Name'),
-        field(
-          key: const Key('edit-body'),
-          controller: body,
-          minLines: 6,
-          maxLines: 14,
-          label: 'About this project',
-        ),
-      ],
-    ),
-    actions: [
-      const CancelButton(),
-      ActionButton('Save', key: const Key('edit-save'), onPress: save),
-    ],
+    title: 'Project settings',
+    id: project.uid,
+    name: project.summary,
+    description: PlanItem.fromNote(project).text,
+    icon: look.icon,
+    colour: look.colour,
+    nameKey: const Key('edit-title'),
+    descriptionKey: const Key('edit-body'),
+    submitKey: const Key('edit-save'),
+    onSubmit: (v) async {
+      await state.updateNote(
+        project.uid,
+        title: v.name,
+        text: v.description,
+        setLook: true,
+        colour: v.colour,
+        icon: v.icon,
+      );
+      return null;
+    },
   );
 }
 

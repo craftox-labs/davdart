@@ -1140,7 +1140,7 @@ void main() {
       await t.tap(find.byKey(const Key('space-create')));
       await t.pumpAndSettle();
       // The Spaces panel stays open: no second press (it would fold it).
-      await t.tap(find.text('Rename this workspace…'));
+      await t.tap(find.text('Workspace settings…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-rename-name')), 'Later');
       await t.tap(find.byKey(const Key('space-rename')));
@@ -1482,7 +1482,7 @@ void main() {
       expect(state.section, Section.account);
       expect(find.text('On this device only'), findsNWidgets(1));
       expect(find.text('New Workspace…'), findsOneWidget);
-      expect(find.text('Rename this workspace…'), findsOneWidget);
+      expect(find.text('Workspace settings…'), findsOneWidget);
       // The user space always exists and is not managed here.
       expect(find.byKey(const Key('space-planning')), findsNothing);
       expect(find.byKey(Key('space-${state.spaces.last.id}')), findsOneWidget);

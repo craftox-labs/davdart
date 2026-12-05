@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/entity_look.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import 'app_actions.dart';
@@ -308,10 +309,14 @@ class RailButton extends StatelessWidget {
     this.badge = 0,
     this.dot = false,
     this.avatarName,
+    this.avatarLook,
   });
 
   /// A workspace name to show as an initial instead of [icon].
   final String? avatarName;
+
+  /// That workspace's colour and icon.
+  final EntityLook? avatarLook;
 
   /// A still dot on the button's corner (something unseen in that section);
   /// a count [badge] takes its place when both are set.
@@ -355,7 +360,10 @@ class RailButton extends StatelessWidget {
           final hovered = states.contains(FTappableVariant.hovered);
           final name = avatarName?.trim();
           final Widget glyph = name != null && name.isNotEmpty
-              ? WorkspaceAvatar(name: name)
+              ? WorkspaceAvatar(
+                  name: name,
+                  look: avatarLook ?? EntityLook(name),
+                )
               : Icon(
                   icon,
                   size: t.icons.rail,
@@ -450,6 +458,7 @@ class SectionButton extends StatelessWidget {
     this.dot = false,
     this.label,
     this.avatarName,
+    this.avatarLook,
   });
   final SectionDef def;
   final int badge;
@@ -461,6 +470,9 @@ class SectionButton extends StatelessWidget {
 
   /// Workspace name to show as an initial; null uses the section's icon.
   final String? avatarName;
+
+  /// Its colour and icon (with [avatarName]).
+  final EntityLook? avatarLook;
   final bool active;
   final VoidCallback onPress;
   final bool tab;
@@ -477,6 +489,7 @@ class SectionButton extends StatelessWidget {
       icon: def.icon,
       label: label ?? def.label,
       avatarName: avatarName,
+      avatarLook: avatarLook,
       active: active,
       onPress: onPress,
       tab: tab,
@@ -654,6 +667,9 @@ class IconRail extends StatelessWidget {
           def: d,
           label: workspace ?? d.label,
           avatarName: workspace,
+          avatarLook: workspace == null
+              ? null
+              : state.workspaceLook(workspaceId ?? state.currentSpaceId ?? ''),
           // Home has no panel: it is marked while the main area shows it,
           // never as a tab joined to the panel.
           active: s == null

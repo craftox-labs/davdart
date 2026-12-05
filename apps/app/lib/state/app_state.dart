@@ -10,6 +10,7 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
+import 'entity_look.dart';
 import 'board_item.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
@@ -845,6 +846,49 @@ class AppState extends ChangeNotifier {
   /// The open workspace's description (empty when none).
   String get currentDescription => catalog?.currentInfo?.description ?? '';
 
+  /// How workspace [id] looks (default colour from its id, no icon unless
+  /// chosen).
+  EntityLook workspaceLook(String id) {
+    final sp = catalog?.spaces.where((s) => s.id == id).firstOrNull;
+    return EntityLook(
+      id,
+      colour: sp == null || sp.color.isEmpty ? null : sp.color,
+      icon: sp == null || sp.icon.isEmpty ? null : sp.icon,
+    );
+  }
+
+  /// The open workspace's look (a source with no catalog has the one id
+  /// `workspace`).
+  EntityLook get currentWorkspaceLook =>
+      workspaceLook(currentSpaceId ?? 'workspace');
+
+  /// Sets workspace [id]'s colour and icon (null or empty for none). The
+  /// values are kept locally even when the server write fails; that shows the
+  /// "Not saved" notice.
+  Future<void> setWorkspaceAppearance(
+    String id, {
+    String? colour,
+    String? icon,
+  }) async {
+    final c = catalog;
+    if (c == null) return;
+    final err = await c.setAppearance(id, colour ?? '', icon ?? '');
+    notifyListeners();
+    if (err != null) reportNotSaved('colour and icon kept here only: $err');
+  }
+
+  /// How project [project] looks: its folder note's colour and icon lines,
+  /// else the default colour of its uid.
+  EntityLook projectLook(Note project) =>
+      EntityLook(project.uid, colour: project.color, icon: project.icon);
+
+  /// [projectLook] of the project (or folder note) with uid [uid]; the
+  /// default look of the uid when it is not in the tree.
+  EntityLook projectLookOf(String uid) {
+    final n = tree.find(uid)?.note;
+    return n == null ? EntityLook(uid) : projectLook(n);
+  }
+
   /// Saves the open workspace's description. The text is kept locally even
   /// when the server write fails; that shows the "Not saved" notice.
   ///
@@ -939,17 +983,26 @@ class AppState extends ChangeNotifier {
     String name, {
     bool onServer = false,
     bool notes = true,
+    String? colour,
+    String? icon,
   }) async {
     final c = catalog;
     if (c == null || name.trim().isEmpty) return;
+    final look = (colour ?? '').isNotEmpty || (icon ?? '').isNotEmpty;
     if (!(onServer && c.account != null)) {
-      await switchSpace(c.add(name).id);
+      final info = c.add(name);
+      if (look) await c.setAppearance(info.id, colour ?? '', icon ?? '');
+      await switchSpace(info.id);
       return;
     }
     syncMessage = 'Creating on server…';
     notifyListeners();
     try {
       final info = await c.addOnServer(name, notes: notes);
+      if (look) {
+        final err = await c.setAppearance(info.id, colour ?? '', icon ?? '');
+        if (err != null) reportNotSaved('colour and icon kept here only: $err');
+      }
       await switchSpace(info.id);
     } catch (e) {
       syncMessage = 'Could not create on server: $e';
@@ -2868,7 +2921,12 @@ class AppState extends ChangeNotifier {
   /// it. The container (title "Projects") is created first when the Space
   /// has none; with several, the oldest is used. Returns the new project's
   /// uid, or null (empty title, read-only Space, failure).
-  Future<String?> addProject(String title) async {
+  Future<String?> addProject(
+    String title, {
+    String text = '',
+    String? colour,
+    String? icon,
+  }) async {
     if (title.trim().isEmpty || !editable) return null;
     final src = source;
     // A second call while one is running waits for it and re-reads the containers, so a
@@ -2890,7 +2948,9 @@ class AppState extends ChangeNotifier {
             projectIndex.containers().firstOrNull ?? tree.find(c.uid)?.note;
         if (container == null) return null;
       }
-      final n = _newFolder(title, parentUid: container.uid)!;
+      final n = _newFolder(title, parentUid: container.uid, text: text)!;
+      n.color = colour;
+      n.icon = icon;
       await _save(n);
       if (session.stale(src) || error != null) return null;
       openFolder(n.uid);
@@ -3370,6 +3430,9 @@ class AppState extends ChangeNotifier {
     List<String>? tags,
     bool setParent = false,
     String? parentUid,
+    bool setLook = false,
+    String? colour,
+    String? icon,
   }) async {
     final n = tree.find(uid)?.note;
     if (n == null) return;
@@ -3385,6 +3448,10 @@ class AppState extends ChangeNotifier {
     );
     final p = PlanItem.fromNote(copy);
     if (text != null) p.text = text;
+    if (setLook) {
+      copy.color = colour;
+      copy.icon = icon;
+    }
     if (tags != null) {
       // Status tags are managed by the status menu, not here.
       copy.categories = [

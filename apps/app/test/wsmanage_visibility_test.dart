@@ -129,7 +129,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('space-more-${other.id}')));
     await t.pumpAndSettle();
-    expect(find.byKey(Key('menu-space-rename-${other.id}')), findsOneWidget);
+    expect(find.byKey(Key('menu-space-settings-${other.id}')), findsOneWidget);
     expect(find.byKey(Key('menu-space-remove-${other.id}')), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
   });

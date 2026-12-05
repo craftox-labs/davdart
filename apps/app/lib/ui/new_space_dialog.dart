@@ -4,110 +4,104 @@ import 'package:forui/forui.dart';
 import '../data/space_catalog.dart' show SpaceCatalog, SpaceInfo;
 import '../state/app_state.dart';
 import 'empty_state.dart';
+import 'colour_picker.dart' show defaultColourKey;
+import 'entity_edit_dialog.dart';
 import 'parts.dart';
 import 'theme.dart';
 
-/// Names a new local Space and opens it.
+/// Creates a new workspace and opens it: the shared create/edit dialog with
+/// the server options (for a signed-in account) under the pickers. The
+/// colour starts on the default of a fresh id and is stored with the
+/// workspace, so what the preview shows is what it keeps.
 Future<void> showNewSpaceDialog(BuildContext context, AppState state) {
-  final name = TextEditingController();
   var onServer = state.accountUser != null;
   var calendarOnly = false;
-  void submit(BuildContext ctx) {
-    if (name.text.trim().isEmpty) return;
-    Navigator.of(ctx).pop();
-    state.createSpace(
-      name.text,
-      onServer: onServer,
-      notes: !(onServer && calendarOnly),
-    );
-  }
-
-  return showAppDialog(
+  final seed = '${DateTime.now().microsecondsSinceEpoch}';
+  return showEntityEditDialog(
     context,
     title: 'New Workspace',
-    content: StatefulBuilder(
-      builder: (ctx, setLocal) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: tokensOf(ctx).space.cardGap,
-        children: [
-          field(
-            key: const Key('space-name'),
-            controller: name,
-            autofocus: true,
-            hint: 'Name, for example Inbox',
-            onSubmit: (_) => submit(ctx),
+    id: seed,
+    colour: defaultColourKey(context, seed),
+    submitLabel: 'Create',
+    closeFirst: true,
+    namePlaceholder: 'Name, for example Inbox',
+    nameKey: const Key('space-name'),
+    submitKey: const Key('space-create'),
+    onSubmit: (v) async {
+      await state.createSpace(
+        v.name,
+        onServer: onServer,
+        notes: !(onServer && calendarOnly),
+        colour: v.colour,
+        icon: v.icon,
+      );
+      return null;
+    },
+    extra: (ctx, rebuild) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: tokensOf(ctx).space.cardGap,
+      children: [
+        if (state.accountUser != null)
+          FCheckbox(
+            key: const Key('space-on-server'),
+            value: onServer,
+            onChange: (v) {
+              onServer = v;
+              rebuild();
+            },
+            label: const Text('Create on the server and sync'),
           ),
-          if (state.accountUser != null)
-            FCheckbox(
-              key: const Key('space-on-server'),
-              value: onServer,
-              onChange: (v) => setLocal(() => onServer = v),
-              label: const Text('Create on the server and sync'),
+        if (state.accountUser != null && onServer)
+          FCheckbox(
+            key: const Key('space-calendar-only'),
+            value: calendarOnly,
+            onChange: (v) {
+              calendarOnly = v;
+              rebuild();
+            },
+            label: const Text(
+              'Calendar apps can read it (tasks and events, no notes)',
             ),
-          if (state.accountUser != null && onServer)
-            FCheckbox(
-              key: const Key('space-calendar-only'),
-              value: calendarOnly,
-              onChange: (v) => setLocal(() => calendarOnly = v),
-              label: const Text(
-                'Calendar apps can read it (tasks and events, no notes)',
-              ),
-              description: const Text(
-                'Apps such as Vivaldi cannot read a collection that holds notes.',
-              ),
+            description: const Text(
+              'Apps such as Vivaldi cannot read a collection that holds notes.',
             ),
-        ],
-      ),
+          ),
+      ],
     ),
-    actions: [
-      const CancelButton(),
-      ActionButton('Create', key: const Key('space-create'), onPress: submit),
-    ],
   );
 }
 
-/// Renames Space [id] (default: the open one) in place, never switching.
-Future<void> showRenameSpaceDialog(
+/// Workspace settings for Space [id] (default: the open one): name, icon and
+/// colour in the shared dialog. A rename is checked first (a taken name or a
+/// server refusal shows under the name); the colour and icon are kept locally
+/// even when the server write fails.
+Future<void> showEditWorkspaceDialog(
   BuildContext context,
   AppState state, {
   String? id,
   String? currentName,
 }) {
-  final name = TextEditingController(
-    text: id == null ? state.currentSpaceName ?? '' : currentName ?? '',
-  );
-  String? error;
-  void Function(void Function())? setError;
-  Future<void> submit(BuildContext ctx) async {
-    final err = await state.renameSpace(name.text, id: id);
-    if (!ctx.mounted) return;
-    if (err == null) {
-      Navigator.of(ctx).pop();
-    } else {
-      setError?.call(() => error = err);
-    }
-  }
-
-  return showAppDialog(
+  final sid = id ?? state.currentSpaceId ?? 'workspace';
+  final name = id == null ? state.currentSpaceName ?? '' : currentName ?? '';
+  final look = state.workspaceLook(sid);
+  return showEntityEditDialog(
     context,
-    title: 'Rename Workspace',
-    content: StatefulBuilder(
-      builder: (ctx, setState) {
-        setError = setState;
-        return field(
-          key: const Key('space-rename-name'),
-          controller: name,
-          autofocus: true,
-          error: error,
-          onSubmit: (_) => submit(ctx),
-        );
-      },
-    ),
-    actions: [
-      const CancelButton(),
-      ActionButton('Rename', key: const Key('space-rename'), onPress: submit),
-    ],
+    title: 'Workspace settings',
+    id: sid,
+    name: name,
+    icon: look.icon,
+    colour: look.colour,
+    nameKey: const Key('space-rename-name'),
+    submitKey: const Key('space-rename'),
+    onSubmit: (v) async {
+      if (v.name != name.trim()) {
+        final err = await state.renameSpace(v.name, id: id);
+        if (err != null) return err;
+      }
+      await state.setWorkspaceAppearance(sid, colour: v.colour, icon: v.icon);
+      return null;
+    },
   );
 }
 

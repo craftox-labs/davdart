@@ -169,7 +169,8 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
-    Widget nameCell(ProjectRow r) => AvatarTitle(r.name, text: r.name);
+    Widget nameCell(ProjectRow r) =>
+        AvatarTitle(r.name, look: state.projectLookOf(r.uid), text: r.name);
 
     String due(ProjectRow r) =>
         r.nextDue == null ? '—' : dayLabel(r.nextDue!, today);

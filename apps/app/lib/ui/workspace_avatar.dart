@@ -1,33 +1,44 @@
 import 'package:flutter/widgets.dart';
 
+import '../state/entity_look.dart';
+import 'entity_icons.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
 
-/// The one avatar for a workspace or project: its initial in a round accent
-/// chip of [IconTokens.avatar] (one size everywhere, no size parameter). Shared by any place that names a workspace with an avatar;
-/// [name] is also the text's semantics label, so the initial reads as the
-/// workspace rather than as a lone letter.
+/// The one avatar for a workspace or project: a round chip of
+/// [IconTokens.avatar] (one size everywhere, no size parameter) in the
+/// entity's palette colour, showing its icon when it has one and its initial
+/// otherwise. Shared by any place that names a workspace or project with an
+/// avatar; [name] is also the semantics label, so the glyph reads as the
+/// entity rather than as a lone letter or icon.
 class WorkspaceAvatar extends StatelessWidget {
-  const WorkspaceAvatar({super.key, required this.name});
+  const WorkspaceAvatar({super.key, required this.name, required this.look});
 
-  /// The workspace's name; the first character is shown.
+  /// The entity's name; its first character is shown when there is no icon.
   final String name;
+
+  /// Its id (default colour), chosen colour and icon.
+  final EntityLook look;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final colour = t.palette.resolve(look.colour, look.id);
+    final icon = entityIcon(look.icon);
     final text = name.trim();
     final initial = text.isEmpty ? '?' : text.substring(0, 1).toUpperCase();
     return Container(
       width: t.icons.avatar,
       height: t.icons.avatar,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
-      child: Text(
-        initial,
-        semanticsLabel: name,
-        style: t.type.labelStyle.copyWith(color: t.onAccent),
-      ),
+      decoration: BoxDecoration(color: colour.solid, shape: BoxShape.circle),
+      child: icon != null
+          ? Icon(icon, size: t.icons.md, color: colour.on, semanticLabel: name)
+          : Text(
+              initial,
+              semanticsLabel: name,
+              style: t.type.labelStyle.copyWith(color: colour.on),
+            ),
     );
   }
 }
@@ -40,6 +51,7 @@ class AvatarTitle extends StatelessWidget {
   const AvatarTitle(
     this.name, {
     super.key,
+    required this.look,
     this.text,
     this.title,
     this.style,
@@ -49,6 +61,9 @@ class AvatarTitle extends StatelessWidget {
 
   /// The name the avatar takes its initial from.
   final String name;
+
+  /// The avatar's colour and icon.
+  final EntityLook look;
   final String? text;
   final Widget? title;
   final TextStyle? style;
@@ -60,7 +75,7 @@ class AvatarTitle extends StatelessWidget {
     final t = tokensOf(context);
     return Row(
       children: [
-        WorkspaceAvatar(key: avatarKey, name: name),
+        WorkspaceAvatar(key: avatarKey, name: name, look: look),
         SizedBox(width: t.space.avatarGap),
         Expanded(
           child: title ?? OverflowTip(text!, style: style ?? t.type.bodyStyle),

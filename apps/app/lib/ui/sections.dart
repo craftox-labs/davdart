@@ -333,15 +333,15 @@ class _WorkspacesGroup extends _Section {
       final groups = [
         [
           NoteMenuItem(
-            'Rename…',
-            FLucideIcons.pencil,
-            () => showRenameSpaceDialog(
+            'Settings…',
+            FLucideIcons.settings,
+            () => showEditWorkspaceDialog(
               context,
               state,
               id: sp.id,
               currentName: sp.name,
             ),
-            key: Key('menu-space-rename-${sp.id}'),
+            key: Key('menu-space-settings-${sp.id}'),
           ),
           if (!on || isUserSpace)
             NoteMenuItem(
@@ -462,9 +462,9 @@ class _WorkspacesGroup extends _Section {
             showNewSpaceDialog(context, state);
           }),
           if (state.currentSpaceId != null) ...[
-            _item(FLucideIcons.pencil, 'Rename this workspace…', () {
+            _item(FLucideIcons.settings, 'Workspace settings…', () {
               onPick();
-              showRenameSpaceDialog(context, state);
+              showEditWorkspaceDialog(context, state);
             }),
             _item(
               FLucideIcons.trash2,

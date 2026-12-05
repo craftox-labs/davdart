@@ -75,7 +75,7 @@ void main() {
     final edit = items.firstWhere((i) => i.key == const Key('scope-edit'));
     edit.onPress();
     await t.pumpAndSettle();
-    expect(find.text('Edit project'), findsOneWidget);
+    expect(find.text('Project settings'), findsOneWidget);
     expect(_k('edit-parent'), findsNothing, reason: 'no Inside picker');
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();

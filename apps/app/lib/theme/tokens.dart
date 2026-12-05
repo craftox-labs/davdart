@@ -395,6 +395,9 @@ class SizeTokens {
     this.ring = 2,
     this.progressBar = 4,
     this.cardHeader = 32,
+    this.pickerCell = 32,
+    this.swatch = 28,
+    this.swatchColumns = 4,
     this.tableRow = 62,
     this.tableHead = 36,
     this.tableColGap = 24,
@@ -546,6 +549,11 @@ class SizeTokens {
 
   /// Least height of every card title row (large text may grow it).
   final double cardHeader;
+
+  /// Side of one cell of the icon picker, the side of a colour swatch, and
+  /// how many swatches sit in a row.
+  final double pickerCell, swatch;
+  final int swatchColumns;
 
   /// The Portfolio table: least row height, and the fixed column widths (the
   /// project column takes the rest). [tablePercent] is the percent's width
@@ -707,6 +715,166 @@ class CalendarAddTokens {
   final double cellPadding;
 }
 
+/// One named colour of the shared palette, as the avatar and the pickers use
+/// it: a soft [tint] background, the [solid] colour (avatar fill, swatch) and
+/// the [on] colour for text or an icon on the solid one.
+class PaletteColour {
+  const PaletteColour(this.key, this.tint, this.solid, this.on);
+
+  /// The stored name (`indigo`, `teal`, ...).
+  final String key;
+  final Color tint, solid, on;
+}
+
+/// The one palette of workspace and project colours: eight named colours with
+/// a variant per brightness ([PaletteTokens.light], [PaletteTokens.dark]).
+/// An entity stores only the [PaletteColour.key]; one with no stored colour
+/// takes [defaultFor] its stable id, so every entity has a steady colour with
+/// nothing written.
+class PaletteTokens {
+  const PaletteTokens(this.colours);
+
+  final List<PaletteColour> colours;
+
+  /// The eight keys, in picker order.
+  static const keys = [
+    'indigo',
+    'blue',
+    'purple',
+    'teal',
+    'pink',
+    'amber',
+    'green',
+    'grey',
+  ];
+
+  /// The colour named [key], or null for an empty or unknown key.
+  PaletteColour? byKey(String? key) {
+    for (final c in colours) {
+      if (c.key == key) return c;
+    }
+    return null;
+  }
+
+  /// The index of the default colour of [id]: a hash of its characters that
+  /// is the same on every platform (31-multiplier, kept to 32 bits).
+  static int indexFor(String id) {
+    var h = 7;
+    for (final c in id.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return h % keys.length;
+  }
+
+  /// The colour an entity with id [id] shows when it has none stored.
+  PaletteColour defaultFor(String id) => colours[indexFor(id)];
+
+  /// The stored [key]'s colour, else the default of [id].
+  PaletteColour resolve(String? key, String id) => byKey(key) ?? defaultFor(id);
+
+  static const light = PaletteTokens([
+    PaletteColour(
+      'indigo',
+      Color(0xFFE0E7FF),
+      Color(0xFF4F46E5),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'blue',
+      Color(0xFFDBEAFE),
+      Color(0xFF2563EB),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'purple',
+      Color(0xFFEDE9FE),
+      Color(0xFF7C3AED),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'teal',
+      Color(0xFFCCFBF1),
+      Color(0xFF0D9488),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'pink',
+      Color(0xFFFCE7F3),
+      Color(0xFFDB2777),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'amber',
+      Color(0xFFFEF3C7),
+      Color(0xFFD97706),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'green',
+      Color(0xFFDCFCE7),
+      Color(0xFF16A34A),
+      Color(0xFFFFFFFF),
+    ),
+    PaletteColour(
+      'grey',
+      Color(0xFFE5E7EB),
+      Color(0xFF6B7280),
+      Color(0xFFFFFFFF),
+    ),
+  ]);
+
+  static const dark = PaletteTokens([
+    PaletteColour(
+      'indigo',
+      Color(0xFF262A55),
+      Color(0xFF818CF8),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'blue',
+      Color(0xFF1E3A5F),
+      Color(0xFF60A5FA),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'purple',
+      Color(0xFF33295B),
+      Color(0xFFA78BFA),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'teal',
+      Color(0xFF134E4A),
+      Color(0xFF2DD4BF),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'pink',
+      Color(0xFF4A1D36),
+      Color(0xFFF472B6),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'amber',
+      Color(0xFF4A3410),
+      Color(0xFFFBBF24),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'green',
+      Color(0xFF14432A),
+      Color(0xFF4ADE80),
+      Color(0xFF111111),
+    ),
+    PaletteColour(
+      'grey',
+      Color(0xFF2F333A),
+      Color(0xFF9CA3AF),
+      Color(0xFF111111),
+    ),
+  ]);
+}
+
 /// Design tokens shared with the web board (apps/web/lib/web_app.dart). One
 /// place for colour, type, spacing, radius and size, so the look is set once.
 class Tokens {
@@ -751,6 +919,7 @@ class Tokens {
     this.motion = const MotionTokens(),
     this.property = const PropertyTokens(),
     this.calendarAdd = const CalendarAddTokens(),
+    this.palette = PaletteTokens.light,
   });
 
   /// Window background: behind the rail and around the panel.
@@ -934,6 +1103,9 @@ class Tokens {
   final PropertyTokens property;
   final CalendarAddTokens calendarAdd;
 
+  /// The shared colours of workspaces and projects (this brightness).
+  final PaletteTokens palette;
+
   /// A copy with some colours or groups replaced (used by tests and previews).
   Tokens copyWith({
     Color? frame,
@@ -989,6 +1161,7 @@ class Tokens {
     motion: motion,
     property: property ?? this.property,
     calendarAdd: calendarAdd ?? this.calendarAdd,
+    palette: palette,
   );
 
   // Neutral placeholders; real colours come later.
@@ -1058,6 +1231,7 @@ class Tokens {
     onError: Color(0xFFFAFAFA),
     tooltipBackground: Color(0xFF2B2B2B),
     tooltipText: Color(0xFFECECEC),
+    palette: PaletteTokens.dark,
   );
 
   /// Width at which the sidebar stays on screen instead of a drawer.

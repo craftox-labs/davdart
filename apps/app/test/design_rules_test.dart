@@ -328,7 +328,6 @@ final _rules = <_Rule>[
       'lib/ui/note_menu.dart': 1,
       'lib/ui/projects_panel.dart': 1,
       'lib/ui/scope_bar.dart': 1,
-      'lib/ui/sections.dart': 2,
       'lib/ui/tab_strip.dart': 1,
     },
     bad: 'IconAction(tooltip: "Edit", icon: FLucideIcons.pencil)',
@@ -340,6 +339,42 @@ final _rules = <_Rule>[
     exempt: {'lib/ui/workspace_avatar.dart'},
     allow: {'lib/ui/shell_frame.dart': 1}, // the rail avatar, no title
     bad: 'Row(children: [WorkspaceAvatar(name: n), Text(n)])',
+  ),
+  _Rule(
+    'the colour palette is read only by the avatar and the colour picker',
+    // One palette (PaletteTokens): an avatar's colour comes from
+    // WorkspaceAvatar, a swatch from ColourPicker; nothing else reads it.
+    RegExp(r'\.palette\.'),
+    exempt: {'lib/ui/workspace_avatar.dart', 'lib/ui/colour_picker.dart'},
+    bad: 'final c = t.palette.colours.first;',
+  ),
+  _Rule(
+    'the icon set is listed only by IconPicker and read only by the avatar',
+    RegExp(r'\bentityIcons?\b'),
+    exempt: {
+      'lib/ui/entity_icons.dart',
+      'lib/ui/icon_picker.dart',
+      'lib/ui/workspace_avatar.dart',
+    },
+    bad: 'for (final e in entityIcons.entries) Icon(e.value)',
+  ),
+  _Rule(
+    'icon and colour pickers are placed only by the shared edit dialog',
+    // Workspace and project create/edit are one dialog; a screen that needs
+    // an icon or colour opens showEntityEditDialog, never its own pickers.
+    RegExp(r'\b(?:IconPicker|ColourPicker)\('),
+    exempt: {'lib/ui/icon_picker.dart', 'lib/ui/colour_picker.dart'},
+    allow: {'lib/ui/entity_edit_dialog.dart': 2},
+    bad: 'ColourPicker(selected: c, id: id, onChanged: set)',
+  ),
+  _Rule(
+    'workspace and project settings are never a dialog of their own',
+    // Their titles belong to the one dialog (showEntityEditDialog); a plain
+    // showAppDialog with them is a second definition.
+    RegExp(
+      r"showAppDialog\(\s*\w+,\s*title:\s*'(?:Project|Workspace) settings'",
+    ),
+    bad: "showAppDialog(context, title: 'Project settings', content: x)",
   ),
   _Rule(
     'dashboard cards take their padding from SectionCard, not per card',
@@ -361,7 +396,8 @@ final _rules = <_Rule>[
     // DotBadge, TagChip, TopTabPill, WorkspaceAvatar in their own files.
     RegExp(
       r'class\s+_?\w*(?:ProgressBar|SegmentedBar|StatusPill|IconAction|'
-      r'IconButton|EditAction|Pill|Badge|Avatar)\w*\s+extends',
+      r'IconButton|EditAction|Pill|Badge|Avatar|Swatch|IconPicker|'
+      r'ColourPicker|EntityEdit)\w*\s+extends',
     ),
     exempt: {
       'lib/ui/progress_bar.dart',
@@ -372,6 +408,8 @@ final _rules = <_Rule>[
       'lib/ui/top_tab.dart',
       'lib/ui/chips.dart', // StatusPill
       'lib/ui/workspace_avatar.dart',
+      'lib/ui/icon_picker.dart',
+      'lib/ui/colour_picker.dart',
     },
     bad: 'class MyProgressBar extends StatelessWidget {}',
   ),
@@ -436,7 +474,7 @@ final _rules = <_Rule>[
       'lib/ui/detail_view.dart': 10,
       'lib/ui/dot_badge.dart': 2,
       'lib/ui/drag_drop.dart': 2,
-      'lib/ui/edit_note_dialog.dart': 3,
+      'lib/ui/edit_note_dialog.dart': 2,
       'lib/ui/empty_state.dart': 2,
       'lib/ui/event_detail.dart': 10,
       'lib/ui/event_menu.dart': 2,

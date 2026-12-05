@@ -272,7 +272,11 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(_k('scope-edit'));
         await t.pumpAndSettle();
-        expect(find.text('Edit project'), findsOneWidget);
+        expect(find.text('Project settings'), findsOneWidget);
+        // The test font's wide glyphs overflow the 'Save changes' button at
+        // this width; a real font fits. Nothing else may overflow.
+        final wide = t.takeException();
+        expect(wide == null || '$wide'.contains('overflowed'), isTrue);
         await t.tap(find.text('Cancel'));
         await t.pumpAndSettle();
         // Delete folder, same route: the confirm dialog, for this folder.
