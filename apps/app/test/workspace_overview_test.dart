@@ -296,23 +296,18 @@ void figures() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the Projects panel agrees with the Portfolio', (t) async {
+    testWidgets('the Projects panel rows carry no figures', (t) async {
       final s = await seeded(t);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
       for (final id in ['a', 'b']) {
-        final open = _text(t, 'ws-open-$id');
-        final overdue = _text(t, 'ws-overdue-$id');
-        final summary = _text(t, 'project-counts-$id');
-        expect(
-          summary,
-          overdue == '0' ? '$open open' : '$open open · $overdue overdue',
-        );
-        expect(_text(t, 'proj-percent-$id'), _text(t, 'ws-percent-$id'));
+        expect(_k('ws-open-$id'), findsOneWidget);
+        expect(_k('project-counts-$id'), findsNothing);
+        expect(_k('proj-percent-$id'), findsNothing);
       }
       // Project a: three tasks and one status note, one task done.
       expect(_text(t, 'ws-open-a'), '3');
-      expect(_text(t, 'proj-percent-a'), '25%');
+      expect(_text(t, 'ws-percent-a'), '25%');
       await t.pump(const Duration(seconds: 1));
     });
 

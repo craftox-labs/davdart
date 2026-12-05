@@ -16,7 +16,7 @@ import 'page_layout.dart';
 import 'parts.dart' show ItemRow;
 import 'placeholder_card.dart';
 import 'project_overview.dart' show StatTileData, StatTiles;
-import 'projects_panel.dart' show ProjectProgressBar;
+import 'progress_bar.dart';
 import 'section_card.dart';
 import 'status_bar.dart';
 import 'theme.dart';

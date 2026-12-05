@@ -105,26 +105,30 @@ Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
   group('rail and panel', () {
-    testWidgets('rail item opens the Projects panel with counts', (t) async {
-      final s = await _app(t);
-      await t.tap(_k('rail-projects'));
-      await t.pumpAndSettle();
-      expect(s.section, Section.projects);
-      expect(_k('projects-view'), findsOneWidget);
-      expect(_k('projects-all'), findsOneWidget);
-      expect(_k('project-a'), findsOneWidget);
-      expect(_k('project-b'), findsOneWidget);
-      expect(_k('project-sub'), findsNothing); // not a project
-      // Alpha: tasks t1 and t2 (open) plus status notes n1 (done, in Sub) and
-      // n2 (review): the same work items the workspace Portfolio counts.
-      expect(t.widget<Text>(_k('project-counts-a')).data, '3 open');
-      expect(t.widget<Text>(_k('proj-percent-a')).data, '25%');
-      expect(t.widget<Text>(_k('project-counts-b')).data, '0 open');
-      expect(_k('project-progress-a'), findsOneWidget);
-      expect(_k('proj-placeholder-a'), findsOneWidget);
-      expect(t.widget<Text>(_k('projects-else-counts')).data, '1 open');
-      await _end(t);
-    });
+    testWidgets(
+      'rail item opens the Projects panel with one line per project',
+      (t) async {
+        final s = await _app(t);
+        await t.tap(_k('rail-projects'));
+        await t.pumpAndSettle();
+        expect(s.section, Section.projects);
+        expect(_k('projects-view'), findsOneWidget);
+        expect(_k('projects-all'), findsOneWidget);
+        expect(_k('project-a'), findsOneWidget);
+        expect(_k('project-b'), findsOneWidget);
+        expect(_k('project-sub'), findsNothing); // not a project
+        // One line per project: avatar and name; no counts, progress or chips.
+        expect(_k('project-avatar-a'), findsOneWidget);
+        expect(_k('project-counts-a'), findsNothing);
+        expect(_k('proj-percent-a'), findsNothing);
+        expect(_k('project-progress-a'), findsNothing);
+        expect(_k('proj-changed-a'), findsNothing);
+        expect(_k('proj-placeholder-a'), findsNothing);
+        expect(find.text('Status, members'), findsNothing);
+        expect(t.widget<Text>(_k('projects-else-counts')).data, '1 open');
+        await _end(t);
+      },
+    );
 
     testWidgets('the panel lists projects by title, ignoring case', (t) async {
       final s = await _app(

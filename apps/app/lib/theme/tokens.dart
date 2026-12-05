@@ -294,8 +294,11 @@ class IconTokens {
     this.lg = 18,
     this.rail = 20,
     this.tree = 15,
+    this.avatar = 24,
   });
-  final double sm, md, lg, rail, tree;
+
+  /// [avatar] is a project or workspace avatar in a list row.
+  final double sm, md, lg, rail, tree, avatar;
 }
 
 /// Fixed dimensions of the shell and its parts.
