@@ -1341,6 +1341,11 @@ class SpaceCatalog {
     return null;
   }
 
+  /// True when an account workspace has a description to send.
+  bool get hasPendingDescriptions =>
+      account != null &&
+      spaces.any((s) => s.collection != null && s.descriptionPending);
+
   /// Sends every unsent description of an account workspace. The mark is
   /// cleared only by a success (or a read-only refusal). Returns the names of
   /// the workspaces that turned out to be read-only.

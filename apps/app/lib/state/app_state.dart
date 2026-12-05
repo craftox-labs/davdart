@@ -3109,10 +3109,13 @@ class AppState extends ChangeNotifier {
     String? failureMessage;
     // Unsent workspace descriptions go out on every pass (the one retry
     // hook: sync, refresh, resume and start all run through here).
-    final readOnly = await catalog?.flushDescriptions() ?? const <String>[];
-    if (readOnly.isNotEmpty) {
-      reportNotSaved('read-only');
-      notifyListeners();
+    // Without a pending one this adds no request and no await.
+    if (catalog?.hasPendingDescriptions ?? false) {
+      final readOnly = await catalog!.flushDescriptions();
+      if (readOnly.isNotEmpty) {
+        reportNotSaved('read-only');
+        notifyListeners();
+      }
     }
     while (true) {
       final again = await session.syncPass(
