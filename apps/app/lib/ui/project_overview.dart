@@ -504,28 +504,7 @@ class _Tile extends StatelessWidget {
       key: Key('$keyPrefix-$id'),
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
       padding: cardPadding(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // The same header as every card (CardHeader), then the figure.
-          CardHeader(stat.label, tall: !narrowLayout(context)),
-          SizedBox(height: t.space.cardHeadGap),
-          Text(
-            stat.valueText ?? '${stat.value}',
-            key: Key('$keyPrefix-$id-value'),
-            style: large ? t.type.displayStyle : t.type.titleStyle,
-          ),
-          if (stat.caption != null)
-            Text(
-              stat.caption!,
-              key: Key('$keyPrefix-$id-caption'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-        ],
-      ),
+      child: _body(context),
     );
     final go = stat.onPress;
     if (go == null) return card;
@@ -534,10 +513,59 @@ class _Tile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       semanticsLabel: stat.label,
       onPress: go,
-      // Expanding: the card takes the row's height (content stays at the
-      // top). Only where the height is bounded (the phone's equal-height
+      // Expanding: the card takes the row's height (the figure centres in
+      // it). Only where the height is bounded (the phone's equal-height
       // row), not in a Grid12 cell, which measures without a height.
       child: expand ? SizedBox.expand(child: card) : card,
+    );
+  }
+
+  /// The tile's content: the title at the top, the caption (if any) at the
+  /// bottom and the value centred between them.
+  ///
+  /// A grid row stretches its cells with a *least* height (see `Grid12`), not
+  /// a bounded one, and a Column spreads free space only under a bounded
+  /// height. So [IntrinsicHeight] hands the column a tight height — its own
+  /// natural height, or the least height the row gives the tile, whichever is
+  /// taller — and [MainAxisAlignment.spaceBetween] then keeps the title at the
+  /// top, the caption at the bottom and the figure centred between them,
+  /// however tall the tile is made. Two equal gaps round the figure keep its
+  /// centre the centre of that space; without a caption a zero-height last
+  /// child does the same for the space below the title.
+  Widget _body(BuildContext context) {
+    final t = tokensOf(context);
+    final id = stat.id;
+    final caption = stat.caption;
+    return IntrinsicHeight(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The same header as every card (CardHeader), then the figure.
+          CardHeader(
+            stat.label,
+            key: Key('$keyPrefix-$id-title'),
+            tall: !narrowLayout(context),
+          ),
+          SizedBox(height: t.space.rowGap),
+          Text(
+            stat.valueText ?? '${stat.value}',
+            key: Key('$keyPrefix-$id-value'),
+            style: large ? t.type.displayStyle : t.type.titleStyle,
+          ),
+          SizedBox(height: t.space.rowGap),
+          if (caption == null)
+            const SizedBox.shrink()
+          else
+            Text(
+              caption,
+              key: Key('$keyPrefix-$id-caption'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: t.type.captionStyle.copyWith(color: t.muted),
+            ),
+        ],
+      ),
     );
   }
 }
