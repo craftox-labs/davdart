@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,7 +120,7 @@ void main() {
     expect(s.notes.where((n) => n.categories.contains(personalTag)).length, 1);
   });
 
-  testWidgets('Home See all opens the personal Tasks list, not the project', (
+  testWidgets('Home See all opens the personal Tasks page, not the project', (
     t,
   ) async {
     final s = await _app(t);
@@ -132,16 +133,26 @@ void main() {
     await t.tap(_k('home-tasks-all'));
     await t.pumpAndSettle();
     expect(s.section, Section.tasks);
-    expect(
-      find.descendant(of: _k('tasks-view'), matching: find.text('Loose task')),
-      findsOneWidget,
-    );
+    // The shared Tasks page of the Space, not the project's: the link leaves
+    // the project scope behind.
+    expect(s.workspacePage, WorkspacePage.tasks);
+    expect(s.scopeUid, isNull);
+    expect(_k('ws-page-tasks'), findsOneWidget);
     expect(
       find.descendant(
-        of: _k('tasks-view'),
+        of: _k('ws-page-tasks'),
+        matching: find.text('Loose task'),
+      ),
+      findsOneWidget,
+    );
+    // The page is the whole Space's list (as a workspace's is), so a task in
+    // a project shows too; only the project's scope is gone.
+    expect(
+      find.descendant(
+        of: _k('ws-page-tasks'),
         matching: find.text('Project task'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
   });
 

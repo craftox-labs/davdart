@@ -90,8 +90,11 @@ void main() {
     final user = s.catalog!.userSpaceId!;
     await s.switchSpace(user);
     await t.pumpAndSettle();
-    s.showWorkspacePage(WorkspacePage.overview);
+    // The user space's Overview is Home (no page header menu); its personal
+    // pages carry the workspace menu like any other workspace's.
+    await t.tap(_k('rail-tasks'));
     await t.pumpAndSettle();
+    expect(_k('ws-page-tasks'), findsOneWidget);
     await t.tap(_k('ws-menu-$user'));
     await t.pumpAndSettle();
     expect(_items(t, user), ['settings', 'refresh']);
