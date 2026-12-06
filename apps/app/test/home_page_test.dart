@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/task_rules.dart';
@@ -148,7 +149,7 @@ void main() {
     await t.ensureVisible(_k('home-tasks-all'));
     await t.tap(_k('home-tasks-all'));
     await t.pumpAndSettle();
-    expect(s.section, Section.tasks);
+    expect(s.workspacePage, WorkspacePage.tasks);
     expect(s.scopeUid, isNull);
   });
 
@@ -182,7 +183,7 @@ void main() {
     }); // no project event, no past task
     await t.tap(_k('home-tile-events-go'));
     await t.pumpAndSettle();
-    expect(s.section, Section.events);
+    expect(s.workspacePage, WorkspacePage.calendar);
     expect(s.scopeUid, isNull);
   });
 
@@ -265,7 +266,7 @@ void main() {
     final s = await _app(t, tasks: many);
     expect(_uids(s, 'tasks').length, 5);
     expect(_uids(s, 'calendar').length, 6); // the shared Upcoming limit
-    expect(s.section, Section.notes);
+    expect(s.workspacePage, isNull); // Home is not a page
   });
 
   testWidgets('the Inbox is a real card with a capture box', (t) async {
@@ -346,17 +347,16 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  for (final (key, section, page) in [
-    ('home-tasks-all', Section.tasks, 'ws-page-tasks'),
-    ('home-tile-events-go', Section.events, 'ws-page-calendar'),
-    ('home-inbox-all', Section.inbox, 'ws-page-inbox'),
+  for (final (key, page) in [
+    ('home-tasks-all', 'ws-page-tasks'),
+    ('home-tile-events-go', 'ws-page-calendar'),
+    ('home-inbox-all', 'ws-page-inbox'),
   ]) {
     testWidgets('phone: $key opens the page', (t) async {
-      final s = await _app(t, size: const Size(360, 800));
+      await _app(t, size: const Size(360, 800));
       await t.ensureVisible(_k(key));
       await t.tap(_k(key));
       await t.pumpAndSettle();
-      expect(s.section, section);
       // The page takes the main area; the phone's side menu stays shut.
       expect(_k(page), findsOneWidget);
       expect(_k('home-page'), findsNothing);
@@ -364,17 +364,13 @@ void main() {
     });
   }
 
-  testWidgets('tiles open Tasks with their own group expanded', (t) async {
+  testWidgets('the Open and Overdue tiles open the Tasks page', (t) async {
     final s = await _app(t);
     await t.tap(_k('home-tile-overdue-go'));
     await t.pumpAndSettle();
-    expect(s.section, Section.tasks);
     expect(_k('ws-page-tasks'), findsOneWidget);
     expect(s.sidebarCollapsed, isTrue);
-    expect(s.taskGroupCollapsed('overdue'), isFalse);
-    for (final g in ['today', 'upcoming', 'no-date', 'completed']) {
-      expect(s.taskGroupCollapsed(g), isTrue, reason: g);
-    }
+    expect(s.workspacePage, WorkspacePage.tasks);
     // Back Home for the other tile: the page had replaced it.
     await t.tap(_k('rail-home'));
     await t.pumpAndSettle();
@@ -382,8 +378,6 @@ void main() {
     await t.tap(_k('home-tile-open-go'));
     await t.pumpAndSettle();
     expect(_k('ws-page-tasks'), findsOneWidget);
-    expect(s.taskGroupCollapsed('completed'), isTrue);
-    expect(s.taskGroupCollapsed('no-date'), isFalse);
   });
 
   testWidgets('the Home tab is named after the Space', (t) async {
@@ -776,7 +770,7 @@ void main() {
     final s = await _app(t);
     await t.tap(_k('home-upcoming-all'));
     await t.pumpAndSettle();
-    expect(s.section, Section.events);
+    expect(s.workspacePage, WorkspacePage.calendar);
   });
 
   testWidgets('wide: l crosses from Tasks to Upcoming and h returns', (

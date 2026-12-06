@@ -1271,7 +1271,8 @@ void main() {
     await t.pumpAndSettle();
     expect(s.homeDay, DateTime.utc(2026, 11, 21));
     expect(s.peekUid, 'visit');
-    expect(s.section, Section.events);
+    // The picked day is the page's own card; no panel moves.
+    expect(_k('calendar-day-card'), findsOneWidget);
   });
 
   testWidgets('dragging across days makes an all-day event in that range', (
@@ -1488,31 +1489,35 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('Home wide is the grid alone; a day press picks it', (t) async {
+  testWidgets('Home wide keeps the day card; a day press picks it', (t) async {
     final s = await _state(t, events: [_event('e20', 'Review', 20)]);
     await _pump(t, s);
-    // No day column, no day-card adds: the Calendar panel shows the day.
-    expect(_k('calendar-day-card'), findsNothing);
-    expect(_k('calendar-add-event'), findsNothing);
+    // The day card is the page's own at every width: the panel has no day.
     expect(s.homeDay, isNull);
     await t.tap(_k('calendar-day-2026-11-20'));
     await t.pumpAndSettle();
     expect(s.homeDay, DateTime.utc(2026, 11, 20));
-    // The panel opens on Calendar, unfolded, and the main area stays Home.
-    expect(s.section, Section.events);
-    expect(s.sidebarCollapsed, isFalse);
+    expect(_k('calendar-day-card'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _k('calendar-day-card'),
+        matching: find.text('Review'),
+      ),
+      findsOneWidget,
+    );
+    // Picking a day leaves the panel where it was: no section switch, no
+    // unfold.
+    final section = s.section;
     expect(s.atHome, isTrue);
-    // A press with the panel already there does not fold it.
     await t.tap(_k('calendar-day-2026-11-21'));
     await t.pumpAndSettle();
-    expect(s.sidebarCollapsed, isFalse);
-    expect(s.section, Section.events);
-    // A folded panel opens again on the Calendar section.
+    expect(s.section, section);
+    expect(s.homeDay, DateTime.utc(2026, 11, 21));
     s.setSidebarCollapsed(true);
     await t.pumpAndSettle();
     await t.tap(_k('calendar-day-2026-11-22'));
     await t.pumpAndSettle();
-    expect(s.sidebarCollapsed, isFalse);
+    expect(s.sidebarCollapsed, isTrue);
     expect(s.homeDay, DateTime.utc(2026, 11, 22));
   });
 
@@ -1536,8 +1541,7 @@ void main() {
     final last = _k('calendar-day-2026-12-6');
     expect(last, findsOneWidget);
     // The six rows share the height: the last one is on screen whole (never
-    // under the least row height, never stretched past the most), so there is
-    // nothing left for the view to scroll.
+    // under the least row height, never stretched past the most).
     final row = t.getRect(_k('calendar-day-2026-11-30'));
     final sizes = Tokens.light.sizes;
     expect(row.height, greaterThanOrEqualTo(sizes.calendarRowMin));
@@ -1551,7 +1555,8 @@ void main() {
           )
           .first,
     );
-    expect(scroll.position.maxScrollExtent, lessThan(1));
+    // The grid fits the window; under it the day card and the agenda scroll.
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
     // The bar on the last week's days is a whole bar inside that row, not the
     // sliver a row cut off by the window would leave.
     final bar = _k('calendar-bar-offsite@2026-11-27-2026-11-30');

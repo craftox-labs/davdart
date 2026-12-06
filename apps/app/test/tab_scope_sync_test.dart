@@ -83,16 +83,16 @@ void main() {
 
     testWidgets('a tab tap leaves the panel section as it was', (t) async {
       final s = await pumpTasksApp(t, notes: _notes);
-      s.setSection(Section.tasks);
+      s.setSection(Section.search);
       s.openProjectTab('p');
       s.openProjectTab('q');
       await _settle(t);
       await t.tap(_k('tab-p:p'));
       await _settle(t);
-      expect(s.section, Section.tasks);
+      expect(s.section, Section.search);
       await t.tap(_k('tab-home'));
       await _settle(t);
-      expect(s.section, Section.tasks);
+      expect(s.section, Section.search);
     });
 
     testWidgets('tapping between a project tab and a note tab swaps the page', (
@@ -135,20 +135,25 @@ void main() {
       return pumpTasksApp(t, notes: _notes, prefs: prefs, into: space);
     }
 
-    testWidgets('saved Tasks section and a project tab come back', (t) async {
+    testWidgets('a saved personal section lands on the panel, tab and scope '
+        'come back', (t) async {
       final s = await restart(t, (a) {
         a.setSection(Section.tasks);
         a.openProjectTab('p');
       });
-      expect(s.section, Section.tasks);
+      // A personal section is a page, never the panel's: it restores as the
+      // workspace navigation.
+      expect(s.section, Section.projects);
       expect(s.activeTab, const DocTab.project('p'));
       expect(s.scopeUid, 'p');
       expect(_title(s), 'Alpha');
     });
 
-    testWidgets('saved Events section on Home comes back, no scope', (t) async {
+    testWidgets('a saved personal section on Home falls back, no scope', (
+      t,
+    ) async {
       final s = await restart(t, (a) => a.setSection(Section.events));
-      expect(s.section, Section.events);
+      expect(s.section, Section.projects);
       expect(s.activeTab, isNull);
       expect(s.scopeUid, isNull);
       expect(_k('home-page'), findsOneWidget);
@@ -174,20 +179,20 @@ void main() {
         ..write('davdart.tabs.v1.default', '["p:gone","p:p"]')
         ..write('davdart.activetab.v1.default', 'p:gone');
       final s = await pumpTasksApp(t, notes: _notes, prefs: prefs);
-      expect(s.section, Section.tasks);
+      expect(s.section, Section.projects);
       expect(s.activeTab, isNull);
       expect(s.scopeUid, isNull);
       expect(s.tabs, [const DocTab.project('p')]);
       expect(_k('home-page'), findsOneWidget);
     });
 
-    testWidgets('an unknown saved section falls back to Notes', (t) async {
+    testWidgets('an unknown saved section falls back to the panel', (t) async {
       final prefs = MemoryStorage()
         ..write('davdart.section.v1', 'nonsense')
         ..write('davdart.tabs.v1.default', '["p:p"]')
         ..write('davdart.activetab.v1.default', 'p:p');
       final s = await pumpTasksApp(t, notes: _notes, prefs: prefs);
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
       expect(s.activeTab, const DocTab.project('p'));
       expect(s.scopeUid, 'p');
     });
@@ -202,7 +207,7 @@ void main() {
       final s = await pumpTasksApp(t, notes: _notes, prefs: prefs);
       expect(s.activeTab, const DocTab.project('q'));
       expect(s.scopeUid, 'q');
-      expect(s.section, Section.tasks);
+      expect(s.section, Section.projects);
     });
   });
 }

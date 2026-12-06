@@ -264,9 +264,8 @@ void main() {
     final ys = <Section, double>{};
     final xs = <Section, double>{};
     for (final (sec, label) in [
-      (Section.notes, 'Notes'),
-      (Section.tasks, 'Tasks'),
       (Section.search, 'Search'),
+      (Section.settings, 'Settings'),
     ]) {
       s.setSection(sec);
       await _settle(t);

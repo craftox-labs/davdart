@@ -5,8 +5,6 @@ import 'package:davdart_app/data/note_source.dart';
 import 'catalog_helper.dart';
 
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/ui/app.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Seed implements NoteSource {
@@ -31,14 +29,6 @@ AppState _state(MemoryStorage prefs, [Set<String> skip = const {}]) => AppState(
   ),
   prefs: prefs,
 );
-
-Future<void> _show(WidgetTester t, AppState s) async {
-  t.view.physicalSize = const Size(1500, 900);
-  t.view.devicePixelRatio = 1;
-  addTearDown(t.view.reset);
-  await t.pumpWidget(DavdartApp(state: s));
-  await t.pumpAndSettle();
-}
 
 void main() {
   group('folder state', () {
@@ -95,56 +85,6 @@ void main() {
       final r = open();
       await r.load();
       expect(r.collapsed, {'f'});
-    });
-  });
-
-  group('tags accordion', () {
-    testWidgets('is collapsed by default and opens on tap, remembered', (
-      t,
-    ) async {
-      final prefs = MemoryStorage();
-      final s = _state(prefs);
-      await s.load();
-      await _show(t, s);
-      expect(find.text('Tags (2)'), findsOneWidget);
-      expect(find.text('TAGS'), findsNothing);
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsNothing);
-      await t.tap(find.text('Tags (2)'));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsOneWidget);
-      expect(s.tagsOpen, isTrue);
-
-      final s2 = _state(prefs);
-      await s2.load();
-      await _show(t, s2);
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsOneWidget);
-      await t.tap(find.text('Tags (2)'));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsNothing);
-      expect(prefs.read('davdart.tags.open.v1.default'), isNull);
-    });
-
-    testWidgets('opens while a tag filter is active', (t) async {
-      final s = _state(MemoryStorage());
-      await s.load();
-      await _show(t, s);
-      s.setTag('red');
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsOneWidget);
-      s.setTag(null);
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('tag-red')).hitTestable(), findsNothing);
-    });
-
-    testWidgets('tapping a chip filters', (t) async {
-      final prefs = MemoryStorage()
-        ..write('davdart.tags.open.v1.default', 'true');
-      final s = _state(prefs);
-      await s.load();
-      await _show(t, s);
-      await t.tap(find.byKey(const Key('tag-blue')));
-      await t.pumpAndSettle();
-      expect(s.tag, 'blue');
     });
   });
 }

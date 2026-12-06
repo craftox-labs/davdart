@@ -16,7 +16,7 @@ import 'menu_button.dart';
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'drag_drop.dart' show MoveDropTarget;
-import 'sections.dart' show notesTreeRows;
+import 'notes_tree.dart' show notesTreeRows;
 import 'note_list_row.dart';
 import 'page_layout.dart';
 import 'parts.dart' show field, IconAction;
@@ -37,10 +37,10 @@ class NotesScope {
 /// view and Home's Notes view are all this component, differing only in
 /// [scope]. Notes are rows (project, updated, the row menu) grouped by
 /// Project (workspace only), Folder or None, or shown as the folder Tree
-/// (the panel's tree rows: indented, collapsible folders, drag to move, the
-/// folder menu with New note/folder inside); search and Filter narrow every
-/// mode. Built like [WorkspaceTasksPage]; filter, group and the collapsed
-/// groups live in the page (a workspace switch starts them over).
+/// (tree rows: indented, collapsible folders, drag to move, the folder menu
+/// with New note/folder inside); search and Filter narrow every mode. Built
+/// like [WorkspaceTasksPage]; filter, group and the collapsed groups live in
+/// the page (a workspace switch starts them over).
 class NotesListPage extends StatefulWidget {
   const NotesListPage({
     super.key,
@@ -312,7 +312,7 @@ class _NotesListPageState extends State<NotesListPage> {
           key: Key('wn-board-items-hidden'),
         );
 
-  /// The folder Tree: the panel's tree rows over this scope's folders and
+  /// The folder Tree: the shared tree rows over this scope's folders and
   /// notes, cut down to what the search and Filter keep. A folder press opens
   /// or closes it and makes it the place new items go; notes open as in the
   /// lists. The top level takes drops (a move to the scope's folder).

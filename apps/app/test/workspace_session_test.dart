@@ -1,7 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart'
-    show BoardUndo, SavedView, TaskFilter, ViewMode;
+    show BoardUndo, SavedView, ViewMode;
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -47,18 +47,12 @@ void main() {
       ..eventsLoaded = true
       ..savedViews.add(SavedView('v', ViewMode.list, 'q', ['t'], uid: 'v1'))
       ..selectedTaskUid = 't1'
-      ..taskFilter = TaskFilter.completed
       ..taskTagFilter = 'task-tag'
-      ..eventTagFilter = 'event-tag'
       ..query = 'q'
       ..tag = 'tag'
       ..collapsed.add('n1')
-      ..tagsOpen = true
-      ..taskTagsOpen = true
-      ..eventTagsOpen = true
       ..scopeUid = 'n1'
       ..homeDay = DateTime.utc(2026, 12, 1)
-      ..calendarSectionCollapsed = {'a': true}
       ..syncMessage = 'Synced'
       ..syncing = true
       ..syncAgain = true
@@ -70,7 +64,6 @@ void main() {
     session.viewNotes['v1'] = Note(uid: 'v1', summary: 'view');
     session.scopes['s'] = 'n1';
     session.recents['s'] = ['n1'];
-    session.taskGroupMemory['g'] = false;
     session.commentDrafts['n1'] = 'unsent';
     session.filing.add('i1');
     session.autosaveDelay = const Duration(milliseconds: 5);
@@ -93,19 +86,12 @@ void main() {
     );
     expect(session.savedViews, isEmpty);
     expect(session.selectedTaskUid, isNull);
-    expect(session.taskFilter, TaskFilter.open);
     expect(session.taskTagFilter, isNull);
-    expect(session.eventTagFilter, isNull);
     expect(session.query, '');
     expect(session.tag, isNull);
     expect(session.collapsed, isEmpty);
-    expect(
-      [session.tagsOpen, session.taskTagsOpen, session.eventTagsOpen],
-      [false, false, false],
-    );
     expect(session.scopeUid, isNull);
     expect(session.homeDay, isNull);
-    expect(session.calendarSectionCollapsed, isEmpty);
     expect(session.syncMessage, isNull);
     expect(session.syncing, isFalse);
     expect(session.syncAgain, isFalse);
@@ -120,7 +106,6 @@ void main() {
     expect(session.recents, {
       's': ['n1'],
     });
-    expect(session.taskGroupMemory, {'g': false});
     expect(session.commentDrafts, {'n1': 'unsent'});
     expect(session.filing, {'i1'});
     expect(session.restoreScopePending, isFalse);

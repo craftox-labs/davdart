@@ -32,8 +32,7 @@ String eventRowId(EventOccurrence o) {
   return 'event-row-${o.event.uid}@$at$id';
 }
 
-/// The key of an event's row, in the Events panel and the calendar's agenda
-/// alike.
+/// The key of an event's row on the calendar's agenda.
 Key eventRowKey(EventOccurrence o) => Key(eventRowId(o));
 
 /// One row of an agenda: an event occurrence, or a task due on [day]. Both
@@ -199,8 +198,8 @@ class AgendaCard extends StatelessWidget {
 /// it is overdue. An event drags onto a Space and opens its menu on a right
 /// click; either kind opens on a press.
 ///
-/// The Events panel and the calendar page's agenda both build their rows from
-/// it, and with it the Calendar's picked-day card.
+/// The calendar page's agenda and its picked-day card both build their rows
+/// from it.
 class AgendaRow extends StatelessWidget {
   const AgendaRow({
     super.key,

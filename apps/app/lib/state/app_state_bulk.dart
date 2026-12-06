@@ -50,25 +50,21 @@ extension BulkActions on AppState {
     if (bulk.clear()) _bulkChanged();
   }
 
-  /// The ids of the view the keyboard is in: the Tasks panel's rows or Home's
+  /// The ids of the view the keyboard is in: the Tasks page's rows or Home's
   /// board cards (the cards of an open Board tab), as the lists published
-  /// them. Empty elsewhere.
+  /// them.
   List<String> viewUids() {
     final area = navListId(this, nav.area);
-    final list = area == 'tasks' || area == KeyNav.homeList
-        ? area!
-        : section == Section.tasks && nav.area == NavArea.panel
-        ? 'tasks'
-        : navListId(this, NavArea.main) == KeyNav.homeList
-        ? KeyNav.homeList
-        : section == Section.tasks
-        ? 'tasks'
-        : null;
+    // The main list is the current page's: its task rows count on the Tasks
+    // page, its board columns on Home.
+    final tasksPage =
+        navListId(this, NavArea.main) == KeyNav.homeList &&
+        workspacePage == WorkspacePage.tasks;
+    final list = area == KeyNav.homeList || tasksPage ? KeyNav.homeList : null;
     if (list == null) return const [];
     return [
       for (final e in nav.rowsOf(list))
-        if (e.uid != null &&
-            (list == 'tasks' || e.block?.startsWith('col:') == true))
+        if (e.uid != null && (tasksPage || e.block?.startsWith('col:') == true))
           e.uid!,
     ];
   }

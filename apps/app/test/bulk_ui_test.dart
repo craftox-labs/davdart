@@ -3,10 +3,10 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
-import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,13 +30,15 @@ Future<void> _shiftTap(WidgetTester t, Finder f) async {
   await t.pumpAndSettle();
 }
 
+/// The Tasks page, whose rows can be picked like any list row.
 Future<AppState> _tasks(WidgetTester t, {Size? size}) async {
   final s = await pumpTasksApp(
     t,
     size: size ?? const Size(1280, 900),
     tasks: [mkTask('a'), mkTask('b'), mkTask('c')],
   );
-  s.setSection(Section.tasks);
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.tasks);
   await t.pumpAndSettle();
   return s;
 }
@@ -50,26 +52,21 @@ void main() {
     testWidgets('Shift-click picks a task row and shows the bar', (t) async {
       final s = await _tasks(t);
       expect(_k('bulk-count'), findsNothing);
-      await _shiftTap(t, _k('task-row-a'));
+      await _shiftTap(t, _k('wt-row-a'));
       expect(s.selectedUids, ['a']);
       expect(s.peekUid, isNull, reason: 'a pick does not open the task');
       expect(_count(t), '1 selected');
-      // The rows swap their complete checkbox for the select box.
-      expect(_k('select-a'), findsOneWidget);
-      expect(_k('select-b'), findsOneWidget);
-      expect(_k('task-check-a'), findsNothing);
       // A plain click now picks, a second click drops.
-      await t.tap(_k('task-row-b'));
+      await t.tap(_k('wt-row-b'));
       await t.pumpAndSettle();
       expect(_count(t), '2 selected');
-      await t.tap(_k('select-b'));
+      await t.tap(_k('wt-row-b'));
       await t.pumpAndSettle();
       expect(_count(t), '1 selected');
       await t.tap(_k('bulk-clear'));
       await t.pumpAndSettle();
       expect(s.selecting, isFalse);
       expect(_k('bulk-count'), findsNothing);
-      expect(_k('task-check-a'), findsOneWidget);
     });
 
     testWidgets('Ctrl-click while picking opens in the other pane', (t) async {
@@ -77,10 +74,10 @@ void main() {
       // Opening into the peek leaves the panel (and the picks) in place.
       s.setOpenMode(OpenMode.main);
       await t.pumpAndSettle();
-      await _shiftTap(t, _k('task-row-a'));
+      await _shiftTap(t, _k('wt-row-a'));
       expect(s.selectedUids, ['a']);
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await t.tap(_k('task-row-b'));
+      await t.tap(_k('wt-row-b'));
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await t.pumpAndSettle();
       expect(s.selectedUids, ['a'], reason: 'the click did not pick b');
@@ -89,7 +86,7 @@ void main() {
 
     testWidgets('the context menu has Select', (t) async {
       final s = await _tasks(t);
-      await t.tap(_k('task-row-a'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-a'));
       await t.pumpAndSettle();
       await t.tap(_k('menu-select'));
       await t.pumpAndSettle();
@@ -205,9 +202,10 @@ void main() {
 
     testWidgets('a read-only Space has no bar actions', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')], readOnly: true);
-      s.setSection(Section.tasks);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      await _shiftTap(t, _k('task-row-a'));
+      await _shiftTap(t, _k('wt-row-a'));
       expect(s.selecting, isFalse);
       expect(_k('bulk-count'), findsNothing);
     });
@@ -216,14 +214,14 @@ void main() {
   group('keyboard', () {
     testWidgets('v picks the cursor row, x picks more, Esc clears', (t) async {
       final s = await _tasks(t);
-      s.nav.focusArea(NavArea.panel, list: 'tasks');
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
       await _press(t, LogicalKeyboardKey.keyJ);
-      final first = s.nav.cursorId('tasks')!;
+      final first = s.nav.cursorEntry(KeyNav.homeList)!.uid!;
       await _press(t, LogicalKeyboardKey.keyV);
       expect(s.selectedUids, [first]);
       await _press(t, LogicalKeyboardKey.keyJ);
-      final second = s.nav.cursorId('tasks')!;
+      final second = s.nav.cursorEntry(KeyNav.homeList)!.uid!;
       expect(second, isNot(first));
       // While picking, x picks the row instead of completing the task.
       await _press(t, LogicalKeyboardKey.keyX);
@@ -246,12 +244,12 @@ void main() {
       AppAction a(String id) => buildActions(s).firstWhere((e) => e.id == id);
       expect(a('select.all').enabled(s), isTrue);
       expect(a('select.clear').enabled(s), isFalse);
-      a('select.all').run(ActionContext(s, t.element(_k('tasks-view'))));
+      a('select.all').run(ActionContext(s, t.element(_k('ws-page-tasks'))));
       await t.pumpAndSettle();
       expect(s.selectedUids.toSet(), {'a', 'b', 'c'});
       expect(_count(t), '3 selected');
       expect(a('select.clear').enabled(s), isTrue);
-      a('select.clear').run(ActionContext(s, t.element(_k('tasks-view'))));
+      a('select.clear').run(ActionContext(s, t.element(_k('ws-page-tasks'))));
       await t.pumpAndSettle();
       expect(s.selecting, isFalse);
     });
@@ -332,11 +330,11 @@ void main() {
         size: const Size(390, 844),
         tasks: [mkTask('a'), mkTask('b')],
       );
-      s.setSection(Section.tasks);
-      s.openMenu?.call();
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      expect(_k('task-row-a'), findsOneWidget);
-      await t.longPress(_k('task-row-a'));
+      expect(_k('wt-row-a'), findsOneWidget);
+      await t.longPress(_k('wt-row-a'));
       await t.pumpAndSettle();
       expect(s.selectedUids, ['a']);
     });
@@ -349,12 +347,9 @@ void main() {
       final s = await _tasks(t);
       s.selectAll(['a']);
       await t.pumpAndSettle();
-      // The pane's list pads the page role; the bar floats over the same pane,
-      // so its left edge is the row's.
-      expect(
-        t.getTopLeft(_k('bulk-bar')).dx,
-        t.getTopLeft(_k('task-row-a')).dx,
-      );
+      // The bar floats over the page's content (beside the docked panel), at
+      // the page's own inset.
+      expect(t.getTopLeft(_k('bulk-bar')).dx, t.getTopLeft(_k('wt-search')).dx);
       expect(t.getTopRight(_k('bulk-bar')).dx, lessThan(1280));
     });
 

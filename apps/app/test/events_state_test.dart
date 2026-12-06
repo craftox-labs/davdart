@@ -88,8 +88,8 @@ void main() {
       final s = await _open(m, seed: _Seed());
       expect(s.events, isEmpty);
       expect(s.eventError, isNull);
-      expect(s.upcomingOccurrences(_noon, 30), isEmpty);
-      expect(s.pastOccurrences(_noon), isEmpty);
+      expect(upcomingGroups(s.events, _noon, 30), isEmpty);
+      expect(pastAgenda(s.events, _noon, 30), isEmpty);
       expect(s.eventTags, isEmpty);
       expect(await s.searchAllSpaces('alpha'), hasLength(1));
       expect(m.keys.where((k) => k.contains('events')), isEmpty);
@@ -341,7 +341,7 @@ void main() {
           await src.saveEvent(e);
         }
         await s.load();
-        final g = s.upcomingOccurrences(_noon, 30);
+        final g = upcomingGroups(s.events, _noon, 30);
         expect(
           [for (final x in g) x.id],
           ['today', 'tomorrow', 'week', 'later'],
@@ -358,11 +358,11 @@ void main() {
           ['Today', 'Tomorrow', 'This week', 'Later'],
         );
         expect(
-          [for (final o in s.pastOccurrences(_noon)) o.event.uid],
+          [for (final o in pastAgenda(s.events, _noon, 30)) o.event.uid],
           ['old'],
         );
         expect(
-          [for (final o in s.pastOccurrences(_noon, 400)) o.event.uid],
+          [for (final o in pastAgenda(s.events, _noon, 400)) o.event.uid],
           ['old', 'ancient'],
         );
       },
@@ -382,7 +382,7 @@ void main() {
         ),
       );
       await s.load();
-      final g = s.upcomingOccurrences(_noon, 30);
+      final g = upcomingGroups(s.events, _noon, 30);
       final today = g.firstWhere((x) => x.id == 'today').items;
       expect([for (final o in today) o.event.uid], ['r1', 'weekly']);
       expect(today.last.isCancelled, isTrue);
@@ -407,7 +407,7 @@ void main() {
             if (o.event.uid == 'weekly') o,
       ];
       expect(weekly, hasLength(5));
-      expect(s.pastOccurrences(_noon, 30), isEmpty);
+      expect(pastAgenda(s.events, _noon, 30), isEmpty);
       // Past expansion: a daily event began 5 days ago.
       await src.saveEvent(
         _e(
@@ -418,7 +418,7 @@ void main() {
         ),
       );
       await s.load();
-      final past = s.pastOccurrences(_noon, 30);
+      final past = pastAgenda(s.events, _noon, 30);
       expect(past.where((o) => o.event.uid == 'daily'), hasLength(5));
       expect(past.first.start.isAfter(past.last.start), isTrue);
     });
@@ -431,13 +431,13 @@ void main() {
       await s.load();
       expect(
         [
-          for (final o in s.upcomingOccurrences(_noon, 30).single.items)
+          for (final o in upcomingGroups(s.events, _noon, 30).single.items)
             o.event.uid,
         ],
         ['trip'],
       );
       expect(
-        [for (final o in s.pastOccurrences(_noon)) o.event.uid],
+        [for (final o in pastAgenda(s.events, _noon, 30)) o.event.uid],
         ['ended'],
       );
     });
@@ -909,7 +909,7 @@ void main() {
         e.startWall!.month,
         e.startWall!.day,
       );
-      final g = s.upcomingOccurrences(day, 7);
+      final g = upcomingGroups(s.events, day, 7);
       expect(g.first.id, 'today');
       // Editing writes back UTC: the row holds local wall time.
       expect(eventWhenOf(s.eventById('u')!).start, e.startWall);

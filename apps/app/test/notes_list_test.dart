@@ -229,7 +229,6 @@ void main() {
       expect(_k('wn-row-w1'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
     });
-
   });
 
   testWidgets('the Tree keeps a folder with nothing to show in it', (t) async {
@@ -482,10 +481,12 @@ void main() {
         t.getTopLeft(find.text('Meeting')).dx,
         greaterThan(t.getTopLeft(find.text('Spec note')).dx),
       );
-      expect(
-        t.getTopLeft(find.text('Docs')).dx,
-        greaterThan(t.getTopLeft(find.text('Alpha')).dx),
-      );
+      double treeX(String text) => t
+          .getTopLeft(
+            find.descendant(of: _k('wn-tree'), matching: find.text(text)),
+          )
+          .dx;
+      expect(treeX('Docs'), greaterThan(treeX('Alpha')));
       await t.pump(const Duration(seconds: 1));
     });
 

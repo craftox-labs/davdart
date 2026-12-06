@@ -16,7 +16,6 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/list_view.dart';
-import 'package:davdart_app/ui/segmented.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,13 +28,6 @@ const _widths = [320.0, 360.0, 390.0];
 Finder _k(String k) => find.byKey(Key(k));
 
 String _px(double v) => v.toStringAsFixed(1);
-
-Rect _rect(WidgetTester t, String key) => t.getRect(_k(key));
-
-String _box(WidgetTester t, String key) {
-  final r = _rect(t, key);
-  return '$key ${_px(r.left)}..${_px(r.right)} (w ${_px(r.width)})';
-}
 
 /// Fails with the exception text (which names the overflow amount) when a
 /// screen overflowed.
@@ -57,27 +49,6 @@ void _present(WidgetTester t, String screen, double w, Finder f) {
     f,
     findsWidgets,
     reason: '$screen @${_px(w)}px: $f not found, the screen did not show',
-  );
-}
-
-/// Fails when the control at [control] does not span the same width as
-/// [ref], another full-width control beside it, within 1 px.
-void _spans(
-  WidgetTester t,
-  String screen,
-  double w,
-  Finder control,
-  String ref,
-) {
-  final c = t.getRect(control);
-  final r = _rect(t, ref);
-  expect(
-    (c.width - r.width).abs() <= 1,
-    isTrue,
-    reason:
-        '$screen @${_px(w)}px: control ${_px(c.left)}..${_px(c.right)} '
-        '(w ${_px(c.width)}) does not span the content width of '
-        '${_box(t, ref)}',
   );
 }
 
@@ -232,11 +203,13 @@ void main() {
   for (final w in _widths) {
     final at = '@${w.toInt()}px';
 
-    testWidgets('notes tree in the side menu $at', (t) async {
+    testWidgets('notes page $at', (t) async {
       final s = await _pump(t, w);
-      await _drawer(t, s, Section.notes);
-      _present(t, 'notes tree', w, _k('nav-notes-n1'));
-      _clean(t, 'notes tree', w);
+      s.showPersonalPage(Section.notes);
+      await t.pumpAndSettle();
+      _present(t, 'notes page', w, _k('notes-list'));
+      _present(t, 'notes page', w, _k('wn-search'));
+      _clean(t, 'notes page', w);
     });
 
     testWidgets('notes list $at', (t) async {
@@ -258,30 +231,22 @@ void main() {
       _clean(t, 'notes list', w);
     });
 
-    testWidgets('tasks panel $at', (t) async {
+    testWidgets('tasks page $at', (t) async {
       final s = await _pump(t, w);
-      await _drawer(t, s, Section.tasks);
-      _present(t, 'tasks panel', w, _k('tasks-view'));
-      _present(t, 'tasks panel', w, _k('task-row-t1'));
-      _clean(t, 'tasks panel', w);
-      // The filter segmented control and the folder selector both ask for the
-      // full content width on a phone (the panel's own rule, see
-      // Segmented.fullWidth and the folder selector in _Filters).
-      _spans(
-        t,
-        'tasks panel',
-        w,
-        find.byType(Segmented<TaskFilter>),
-        'tasks-folder-filter',
-      );
+      s.showPersonalPage(Section.tasks);
+      await t.pumpAndSettle();
+      _present(t, 'tasks page', w, _k('ws-page-tasks'));
+      _present(t, 'tasks page', w, _k('wt-row-t1'));
+      _clean(t, 'tasks page', w);
     });
 
-    testWidgets('events panel $at', (t) async {
+    testWidgets('calendar page $at', (t) async {
       final s = await _pump(t, w);
-      await _drawer(t, s, Section.events);
-      _present(t, 'events panel', w, _k('events-view'));
-      _present(t, 'events panel', w, _k('event-row-e1'));
-      _clean(t, 'events panel', w);
+      s.showPersonalPage(Section.events);
+      await t.pumpAndSettle();
+      _present(t, 'calendar page', w, _k('ws-page-calendar'));
+      _present(t, 'calendar page', w, _k('agenda-event-row-e1'));
+      _clean(t, 'calendar page', w);
     });
 
     testWidgets('search $at', (t) async {

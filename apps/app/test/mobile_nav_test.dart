@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
@@ -150,19 +151,16 @@ void main() {
             t.getRect(_k('rail-notes')).right,
             lessThanOrEqualTo(strip.right),
           );
-          expect(_k('menu-fold'), findsOneWidget);
-          // The fold control sits inline with + and new-folder; no Space
-          // chip heads the menu.
-          expect(
-            t.getRect(_k('menu-fold')).center.dy,
-            closeTo(t.getRect(_k('new-note')).center.dy, 1),
-          );
+          // The panel is the workspace navigation, with its own action; no
+          // Space chip heads the menu.
+          expect(_k('projects-view'), findsOneWidget);
+          expect(_k('new-project'), findsOneWidget);
           expect(
             find.descendant(of: _k('side-menu'), matching: _k('space-chip')),
             findsNothing,
           );
           await _section(t, 'tasks');
-          expect(s.section, Section.tasks);
+          expect(s.workspacePage, WorkspacePage.tasks);
           expect(_k('menu-fold'), findsNothing);
           // A personal item closes the drawer on its page.
           expect(_k('side-menu'), findsNothing);
@@ -445,8 +443,10 @@ void main() {
           await _openMenu(t);
           expect(_k('rail-notes'), findsOneWidget);
           expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
+          // A personal section is a page: the panel falls back to the
+          // workspace navigation, and the strip marks that entry.
           expect(
-            find.descendant(of: _k('rail-tasks'), matching: _k('rail-tab')),
+            find.descendant(of: _k('rail-projects'), matching: _k('rail-tab')),
             findsOneWidget,
           );
           _noError(t);
@@ -511,28 +511,6 @@ void main() {
               .any((e) => (e.widget as ExcludeSemantics).excluding),
           isTrue,
         );
-        _noError(t);
-      });
-
-      testWidgets('a task swipe starting inside the row completes it', (
-        t,
-      ) async {
-        final s = await pumpTasksApp(
-          t,
-          tasks: [mkTask('k1', summary: 'Pay rent')],
-          size: size,
-        );
-        // The side menu's Tasks panel (a rail press would close the menu on
-        // the page), then the row swipes like the desktop's.
-        s.setSection(Section.tasks);
-        await _openMenu(t);
-        final row = t.getRect(_k('task-row-k1'));
-        await t.dragFrom(
-          Offset(row.left + 4, row.center.dy),
-          const Offset(220, 0),
-        );
-        await t.pumpAndSettle();
-        expect(s.taskById('k1')!.isClosed, isTrue);
         _noError(t);
       });
 
@@ -713,7 +691,21 @@ void main() {
       testWidgets('Back closes grid, sheet, menu, then the item', (t) async {
         final s = await pumpTasksApp(
           t,
-          notes: [_note('n1', 'Alpha')],
+          notes: [
+            _note('n1', 'Alpha'),
+            // A project card the menu's panel can open a sheet on.
+            Note(
+              uid: 'c',
+              summary: 'Projects',
+              categories: const [folderTag, projectsTag],
+            ),
+            Note(
+              uid: 'p',
+              summary: 'Alpha',
+              parentUid: 'c',
+              categories: const [folderTag],
+            ),
+          ],
           size: size,
         );
         s.openNoteTab('n1');

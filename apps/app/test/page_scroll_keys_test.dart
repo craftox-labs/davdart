@@ -74,16 +74,16 @@ void main() {
     await _press(t, LogicalKeyboardKey.keyJ);
     expect(_offset(s, NavArea.main), 0);
     // In the panel's list j still moves the cursor, not the page.
-    s.setSection(Section.tasks);
+    s.setSection(Section.projects);
     await t.pumpAndSettle();
-    s.nav.focusArea(NavArea.panel, list: 'tasks');
+    s.nav.focusArea(NavArea.panel, list: 'projects');
     s.nav.node.requestFocus();
     await t.pump();
     expect(s.nav.area, NavArea.panel);
-    final before = s.nav.cursorEntry('tasks')?.id;
+    final before = s.nav.cursorEntry('projects')?.id;
     await _press(t, LogicalKeyboardKey.keyJ);
     await _press(t, LogicalKeyboardKey.keyJ);
-    expect(s.nav.cursorEntry('tasks')?.id, isNot(before));
+    expect(s.nav.cursorEntry('projects')?.id, isNot(before));
     expect(_offset(s, NavArea.main), 0);
   });
 

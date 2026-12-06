@@ -195,7 +195,6 @@ void main() {
       );
       final c = ActionContext(s, t.element(find.byType(Shell)));
       await _a(s, 'go.tasks').run(c);
-      expect(s.section, Section.tasks);
       expect(s.workspacePage, WorkspacePage.tasks);
       expect(s.sidebarCollapsed, isTrue);
       await _a(s, 'setting.open-mode').run(c);
@@ -244,7 +243,6 @@ void main() {
         await t.pumpAndSettle();
         expect(_k('palette'), findsNothing);
         // The page fills the main area; the phone's side menu stays shut.
-        expect(s.section, Section.notes);
         expect(s.workspacePage, WorkspacePage.notes);
         expect(_k('notes-list'), findsOneWidget);
         expect(_k('side-menu'), findsNothing);
@@ -428,7 +426,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump(const Duration(milliseconds: 50));
       expect(_k('palette'), findsNothing);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, WorkspacePage.notes);
       await _end(t);
     });
 
@@ -439,7 +437,7 @@ void main() {
       await _type(t, 'events');
       await t.tap(_k('palette-row-go.events'));
       await t.pump(const Duration(milliseconds: 50));
-      expect(s.section, Section.events);
+      expect(s.workspacePage, WorkspacePage.calendar);
       expect(PaletteRecents(prefs).read(), ['go.events']);
       await _open(t);
       expect(find.text('RECENT'), findsOneWidget);

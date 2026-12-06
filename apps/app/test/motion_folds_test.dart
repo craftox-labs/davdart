@@ -1,8 +1,7 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/motion.dart';
-import 'package:davdart_app/ui/tasks_panel.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,20 +13,27 @@ Note _folder(String uid) =>
     Note(uid: uid, summary: 'Folder $uid', categories: [folderTag]);
 
 Finder get _folding => find.descendant(
-  of: find.byKey(const Key('notes-body')),
+  of: find.byKey(const Key('wn-tree')),
   matching: find.byType(SizeTransition),
 );
 
 Finder _inBody(String text) => find.descendant(
-  of: find.byKey(const Key('notes-body')),
+  of: find.byKey(const Key('wn-tree')),
   matching: find.text(text),
 );
 
-Future<dynamic> _tree(WidgetTester t, List<Note> notes) => pumpTasksApp(
-  t,
-  notes: notes,
-  prefs: MemoryStorage()..write('davdart.notesview.v1', 'tree'),
-);
+/// The Notes page in its Tree mode: the one tree left, the shared fold rows.
+Future<dynamic> _tree(WidgetTester t, List<Note> notes) async {
+  final s = await pumpTasksApp(t, notes: notes);
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.notes);
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const Key('wn-group')));
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const Key('wn-group-by-tree')));
+  await t.pumpAndSettle();
+  return s;
+}
 
 void main() {
   setUp(() => Motion.off = false);
@@ -99,65 +105,6 @@ void main() {
       await t.pump(_m.medium ~/ 2);
       expect(_folding, findsOneWidget);
       await t.pumpAndSettle();
-    });
-  });
-
-  group('task group holds for its last row', () {
-    Widget host(List<String> ids, {bool canHold = true}) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: MediaQuery(
-        data: const MediaQueryData(),
-        child: InsertScope(
-          ids: ids,
-          child: HoldGroup(
-            empty: ids.isEmpty,
-            canHold: canHold,
-            builder: (onIdle) => Column(
-              children: [
-                const SizedBox(key: Key('hdr'), height: 10),
-                MotionRows(
-                  onIdle: onIdle,
-                  rows: [
-                    for (final id in ids)
-                      MotionRow(
-                        id,
-                        ValueKey(id),
-                        SizedBox(key: Key('row-$id'), height: 20),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    testWidgets('header and last row stay until the row has left', (t) async {
-      await t.pumpWidget(host(['a']));
-      await t.pumpWidget(host([]));
-      await t.pump(_m.medium ~/ 2);
-      expect(find.byKey(const Key('hdr')), findsOneWidget);
-      expect(find.byKey(const Key('row-a')), findsOneWidget);
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('hdr')), findsNothing);
-      expect(find.byKey(const Key('row-a')), findsNothing);
-    });
-
-    testWidgets('a collapsed group goes at once', (t) async {
-      await t.pumpWidget(host(['a'], canHold: false));
-      await t.pumpWidget(host([], canHold: false));
-      expect(find.byKey(const Key('hdr')), findsNothing);
-    });
-
-    testWidgets('a group refilled while held stays', (t) async {
-      await t.pumpWidget(host(['a']));
-      await t.pumpWidget(host([]));
-      await t.pump(_m.medium ~/ 4);
-      await t.pumpWidget(host(['b']));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('hdr')), findsOneWidget);
-      expect(find.byKey(const Key('row-b')), findsOneWidget);
     });
   });
 }

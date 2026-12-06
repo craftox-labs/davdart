@@ -4,10 +4,10 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/overflow_tip.dart';
-import 'package:davdart_app/ui/sidebar.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -162,14 +162,16 @@ void main() {
       expect(peek.height, main.height);
       expect(side.top, closeTo(main.top, .5));
       expect(peek.top, closeTo(main.top, .5));
-      // Same text style, so the titles share a baseline.
-      final notes = t.getRect(_in('side-header', find.text('Notes')));
+      // Same text style, so the titles share a baseline. The panel's title
+      // is the workspace's name, whatever it is.
+      final sideTitle = _in('side-header', find.byType(Text)).first;
+      final notes = t.getRect(sideTitle);
       final mainTitle = t.getRect(_in('main-note', _k('pane-title')));
       final peekTitle = t.getRect(_in('peek-view', _k('pane-title')));
       expect(mainTitle.center.dy, closeTo(notes.center.dy, .5));
       expect(peekTitle.center.dy, closeTo(notes.center.dy, .5));
       expect(mainTitle.height, closeTo(notes.height, .5));
-      final a = t.widget<Text>(_in('side-header', find.text('Notes'))).style!;
+      final a = t.widget<Text>(sideTitle).style!;
       final b = t.widget<Text>(_in('main-note', _k('pane-title'))).style!;
       expect(a.fontSize, b.fontSize);
       expect(a.fontWeight, b.fontWeight);
@@ -245,9 +247,17 @@ void main() {
 
   group('truncation tips in the app', () {
     testWidgets('a cut tree row offers its full title', (t) async {
-      await _pump(t);
+      final s = await _pump(t);
+      // The page's Tree grouping: the one tree left.
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
+      await t.pumpAndSettle();
       Finder tip(String text) => find.descendant(
-        of: find.byType(DockedSidebar),
+        of: _k('wn-tree'),
         matching: find.byWidgetPredicate(
           (w) => w is OverflowTip && w.text == text,
         ),

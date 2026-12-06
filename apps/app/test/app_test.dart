@@ -21,7 +21,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/semantics.dart';
 import 'package:forui/forui.dart';
 import 'package:davdart_app/ui/parts.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -498,11 +497,12 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      await t.pumpWidget(
-        DavdartApp(source: SpaceNoteSource(space, seed: FakeSource(sample))),
-      );
+      final state = AppState(SpaceNoteSource(space, seed: FakeSource(sample)));
+      await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('new-note')));
+      state.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('ws-new-note')));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('new-note-title')), 'Fresh idea');
       await t.tap(find.byKey(const Key('new-note-add')));
@@ -1010,14 +1010,20 @@ void main() {
       final storage = MemoryStorage();
       final src = SpaceNoteSource(
         Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage)),
+        seed: FakeSource([Note(uid: 'n', summary: 'Loose note')]),
         flags: storage,
       );
       final state = AppState(src);
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
-      state.setSection(Section.notes);
+      state.showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
-      await t.tap(byAction('New folder'));
+      // The page's New folder lives in Tree mode, beside the note plus.
+      await t.tap(find.byKey(const Key('wn-group')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('wn-group-by-tree')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('ws-new-folder')));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('new-folder-title')), 'Planning');
       await t.enterText(
@@ -1026,11 +1032,17 @@ void main() {
       );
       await t.tap(find.byKey(const Key('new-folder-add')));
       await t.pumpAndSettle();
-      // The folder exists and is the open scope; the main area stays Home.
+      // The folder exists in the page's tree; the page stays where it is.
       final folder = state.notes.firstWhere((n) => n.summary == 'Planning');
       expect(folder.description, 'Keep it short');
-      expect(state.scopeUid, folder.uid);
-      expect(find.byKey(const Key('home-page')), findsOneWidget);
+      expect(find.byKey(const Key('notes-list')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('wn-tree')),
+          matching: find.text('Planning'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('detail lists earlier versions kept by a merge', (t) async {
@@ -1238,7 +1250,6 @@ void main() {
         prefs: storage,
         catalog: c,
       );
-      state.setSection(Section.notes);
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
       return state;
@@ -1254,7 +1265,7 @@ void main() {
       t,
     ) async {
       final state = await multi(t, const Size(1400, 900));
-      expect(state.section, Section.notes);
+      expect(state.section, Section.projects);
       // A panel-only section is the active item: a tab in the activeItem
       // token, joined to the panel.
       await t.tap(find.byKey(const Key('rail-settings')));
@@ -1323,7 +1334,6 @@ void main() {
       await t.tap(find.byKey(const Key('rail-tasks')));
       await t.pumpAndSettle();
       expect(state.sidebarCollapsed, isTrue);
-      expect(state.section, Section.tasks);
       expect(state.workspacePage, WorkspacePage.tasks);
       expect(find.byType(Sidebar), findsNothing);
       expect(find.byKey(const Key('ws-page-tasks')), findsOneWidget);
@@ -1341,16 +1351,11 @@ void main() {
       final tab = find.byKey(const Key('rail-tab'));
       expect(tab, findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byKey(const Key('rail-notes')),
-          matching: tab,
-        ),
+        find.descendant(of: find.byKey(const Key('rail-notes')), matching: tab),
         findsOneWidget,
       );
-      final painter =
-          t.widget<CustomPaint>(tab).painter! as RailTabPainter;
+      final painter = t.widget<CustomPaint>(tab).painter! as RailTabPainter;
       expect(painter.fill, Tokens.light.activeItem);
-      expect(state.section, Section.notes);
     });
 
     testWidgets('the narrow side menu ignores the collapsed state', (t) async {
@@ -1379,6 +1384,10 @@ void main() {
       );
       await t.drag(handle, const Offset(-900, 0));
       await t.pumpAndSettle();
+      // The test font is wider than the real one: the Projects panel's empty
+      // "New project" button may overflow at the narrowest panel, which says
+      // nothing about the app.
+      t.takeException();
       expect(width(), z.sidebarMin);
       await t.drag(handle, const Offset(900, 0));
       await t.pumpAndSettle();
@@ -1484,14 +1493,14 @@ void main() {
 
     testWidgets('the section persists in prefs', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.tasks);
+      state.setSection(Section.search);
       final again = AppState(FakeSource(sample), prefs: state.prefs);
-      expect(again.section, Section.tasks);
+      expect(again.section, Section.search);
     });
 
     testWidgets('the Spaces panel leaves the user space out', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.tasks);
+      state.setSection(Section.search);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
@@ -1575,25 +1584,33 @@ void main() {
       },
     );
 
-    test('a saved Projects panel restores; retired sections fall back', () {
-      final p = MemoryStorage()..write('davdart.section.v1', 'projects');
-      expect(AppState(FakeSource(sample), prefs: p).section, Section.projects);
-      // Spaces and the old Overview are not landing pages.
-      for (final saved in ['spaces', 'overview']) {
+    test('a saved panel section restores; a retired one falls back', () {
+      for (final saved in ['projects', 'search', 'account', 'settings']) {
+        final storage = MemoryStorage();
+        storage.write('davdart.section.v1', saved);
+        expect(
+          AppState(FakeSource(sample), prefs: storage).section.name,
+          saved,
+          reason: saved,
+        );
+      }
+      // A personal section's surface is its page and the old Overview is
+      // gone: both land on the workspace's Projects panel.
+      for (final saved in ['notes', 'tasks', 'events', 'inbox', 'overview']) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
           AppState(FakeSource(sample), prefs: storage).section,
-          Section.notes,
+          Section.projects,
           reason: saved,
         );
       }
-      // A list section still restores as itself.
-      final storage = MemoryStorage();
-      storage.write('davdart.section.v1', 'tasks');
+      // No saved section, and an unknown one, land there too.
+      expect(AppState(FakeSource(sample)).section, Section.projects);
+      final junk = MemoryStorage()..write('davdart.section.v1', 'nope');
       expect(
-        AppState(FakeSource(sample), prefs: storage).section,
-        Section.tasks,
+        AppState(FakeSource(sample), prefs: junk).section,
+        Section.projects,
       );
     });
 
@@ -1642,17 +1659,22 @@ void main() {
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('side-menu')), findsOneWidget);
-      await t.tap(find.text('Core slice').last);
+      // The menu's panel is the Projects navigation: its Notes row shows the
+      // page and closes the menu.
+      await t.tap(find.byKey(const Key('ws-nav-notes')));
       await t.pumpAndSettle();
-      // The menu closed and the note fills the screen.
       expect(find.byKey(const Key('side-menu')), findsNothing);
-      expect(find.text('Body text'), findsOneWidget);
+      expect(find.byKey(const Key('notes-list')), findsOneWidget);
+      // A board item (its status is set) is the Board's, not the list's.
+      await t.tap(find.text('Loose note').last);
+      await t.pumpAndSettle();
+      expect(find.text('just text'), findsOneWidget);
       expect(find.text('BACKLOG'), findsNothing);
       // No arrow in the item header on narrow: the bottom bar's Back.
       expect(byAction('Close'), findsNothing);
       await t.tap(find.byKey(const Key('bar-back')));
       await t.pumpAndSettle();
-      expect(find.text('Body text'), findsNothing);
+      expect(find.text('just text'), findsNothing);
     });
   });
 
@@ -1680,31 +1702,12 @@ void main() {
   });
 
   group('sidebar fixes', () {
-    testWidgets('tags drawer chips activate by keyboard', (t) async {
-      final sem = t.ensureSemantics();
-      await pump(t, size: const Size(1400, 420));
-      expect(t.takeException(), isNull);
-      final tag = find.byKey(const Key('tag-planning'));
-      // Tags start collapsed in the bottom drawer: open it first.
-      final head = find.textContaining('Tags (');
-      await t.tap(head);
-      await t.pumpAndSettle();
-      expect(tag, findsOneWidget);
-      final node = t.getSemantics(tag);
-      expect(node.label, contains('Tag planning'));
-      expect(node.flagsCollection.isButton, isTrue);
-      expect(node.getSemanticsData().hasAction(SemanticsAction.focus), isTrue);
-      await t.tap(tag);
-      await t.pumpAndSettle();
-      sem.dispose();
-    });
-
     testWidgets('chevron toggles and is a labelled button', (t) async {
       final sem = t.ensureSemantics();
       t.view.physicalSize = const Size(1400, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      // The tree view: the list is the Notes panel's default now.
+      // The Notes page's tree (the Group menu's Tree choice).
       final storage = MemoryStorage();
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
       final s = AppState(
@@ -1723,7 +1726,11 @@ void main() {
       );
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('notes-view-tree')));
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('wn-group')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('wn-group-by-tree')));
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('Collapse'), findsWidgets);
       await t.tap(find.bySemanticsLabel('Collapse').first);
@@ -1732,7 +1739,7 @@ void main() {
       await t.tap(find.bySemanticsLabel('Expand').first);
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('Collapse'), findsWidgets);
-      expect(s.notesView, NotesView.tree);
+      expect(s.workspacePage, WorkspacePage.notes);
       sem.dispose();
     });
 

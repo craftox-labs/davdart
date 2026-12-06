@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -238,10 +239,8 @@ void main() {
       await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
       expect(s.currentSpaceId, s.catalog!.userSpaceId);
-      expect(s.section, Section.notes);
-      // The first press folds an already-open Notes panel; the next opens it.
-      await t.tap(_k('rail-notes'));
-      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.notes);
+      // The press folded the docked panel; the page is the current place.
       expect(t.widget<SectionButton>(_k('rail-notes')).active, isTrue);
       await _end(t);
     });

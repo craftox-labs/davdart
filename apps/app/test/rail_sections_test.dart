@@ -24,40 +24,21 @@ Future<void> _end(WidgetTester t) async {
 
 void main() {
   group('rail sections', () {
-    testWidgets('Notes keeps the tree and its header actions', (t) async {
-      final s = await pumpTasksApp(t, notes: const []);
-      expect(s.section, Section.notes);
-      expect(_header('Notes'), findsOneWidget);
-      expect(find.text('Files'), findsNothing);
-      expect(_k('new-note'), findsOneWidget);
-      expect(_k('new-folder'), findsOneWidget);
-      expect(_k('new-task'), findsNothing);
-    });
-
     testWidgets('each personal item shows its page in the main area', (
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')], events: []);
-      for (final (key, page, section) in [
-        ('rail-tasks', 'ws-page-tasks', Section.tasks),
-        ('rail-notes', 'notes-list', Section.notes),
-        ('rail-events', 'ws-page-calendar', Section.events),
-        ('rail-inbox', 'ws-page-inbox', Section.inbox),
+      for (final (key, page, workspacePage) in [
+        ('rail-tasks', 'ws-page-tasks', 'tasks'),
+        ('rail-notes', 'notes-list', 'notes'),
+        ('rail-events', 'ws-page-calendar', 'calendar'),
+        ('rail-inbox', 'ws-page-inbox', 'inbox'),
       ]) {
         await t.tap(_k(key));
         await t.pumpAndSettle();
         expect(_k(page), findsOneWidget, reason: key);
-        expect(
-          s.workspacePage?.name,
-          {
-            Section.tasks: 'tasks',
-            Section.notes: 'notes',
-            Section.events: 'calendar',
-            Section.inbox: 'inbox',
-          }[section],
-        );
+        expect(s.workspacePage?.name, workspacePage);
         expect(s.sidebarCollapsed, isTrue, reason: '$key folds the panel');
-        expect(s.section, section, reason: '$key keeps its section');
         // The page owns the row: the panel's frame is gone.
         expect(_k('side-header'), findsNothing);
         expect(t.widget<SectionButton>(_k(key)).active, isTrue);
@@ -84,35 +65,32 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
-      expect(s.section, Section.tasks);
       // A second press leaves the page where it is (no panel to fold).
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
-      // Unfolding shows the section's panel beside the page; the page's rail
-      // item stays the one current place.
+      // Unfolding shows the workspace's Projects panel beside the page; the
+      // page's rail item stays the one current place.
       s.setSidebarCollapsed(false);
       await t.pumpAndSettle();
-      expect(_k('tasks-view'), findsOneWidget);
+      expect(_k('projects-view'), findsOneWidget);
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(t.widget<SectionButton>(_k('rail-tasks')).active, isTrue);
-      s.setTaskFilter(TaskFilter.all);
-      expect(s.section, Section.tasks);
       await _end(t);
     });
 
-    testWidgets('the section persists per viewer', (t) async {
+    testWidgets('a panel section persists per viewer', (t) async {
       final prefs = MemoryStorage();
       await pumpTasksApp(t, prefs: prefs);
-      await t.tap(_k('rail-events'));
+      await t.tap(_k('rail-search'));
       await t.pumpAndSettle();
-      expect(prefs.read('davdart.section.v1'), 'events');
+      expect(prefs.read('davdart.section.v1'), 'search');
       final s2 = AppState(
         (await pumpTasksApp(t, prefs: prefs)).source,
         prefs: prefs,
       );
-      expect(s2.section, Section.events);
+      expect(s2.section, Section.search);
       await _end(t);
     });
 
@@ -233,15 +211,14 @@ void main() {
         tasks: [mkTask('a')],
         size: const Size(1400, 900),
       );
-      expect(s.section, Section.notes);
       await t.tap(home);
       await t.pumpAndSettle();
       expect(s.atHome, isTrue);
       expect(s.sidebarCollapsed, isTrue);
       expect(t.widget<SectionButton>(home).active, isTrue);
       // The folded panel's section is not lit as well.
-      expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
-      expect(fillOf(t, _k('rail-notes')), isNull);
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
+      expect(fillOf(t, _k('rail-tasks')), isNull);
       await _end(t);
     });
 
@@ -258,7 +235,6 @@ void main() {
       await t.pumpAndSettle();
       // The page takes the main area, folded as Home leaves it.
       expect(s.sidebarCollapsed, isTrue);
-      expect(s.section, Section.tasks);
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(_k('home-page'), findsNothing);
       // Exactly one item is the current place: the page's own.
@@ -287,7 +263,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.atHome, isTrue);
       expect(s.sidebarCollapsed, isFalse);
-      expect(_header('Notes'), findsOneWidget);
+      expect(_k('projects-view'), findsOneWidget);
       // The palette and 'Go to' route: AppState.showHome.
       s.openTaskTab('a');
       await t.pumpAndSettle();

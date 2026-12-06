@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/list_view.dart';
 import 'package:flutter/services.dart';
@@ -18,12 +19,6 @@ class _Seed implements NoteSource {
 
 Finder _k(String k) => find.byKey(Key(k));
 
-/// A widget inside the Tasks side panel.
-Finder _p(String k) => find.descendant(of: _k('tasks-view'), matching: _k(k));
-
-/// A widget inside the Events side panel.
-Finder _e(String k) => find.descendant(of: _k('events-view'), matching: _k(k));
-
 /// A pump that prepares one surface and returns its state and the row a
 /// user clicks on it.
 typedef _Surface = Future<(AppState, Finder)> Function(WidgetTester t);
@@ -33,9 +28,10 @@ Future<(AppState, Finder)> _taskRow(WidgetTester t) async {
     t,
     tasks: [mkTask('soon', summary: 'Soon one', days: 3)],
   );
-  s.openPanel(Section.tasks);
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.tasks);
   await t.pumpAndSettle();
-  return (s, _p('task-row-soon'));
+  return (s, _k('wt-row-soon'));
 }
 
 Future<(AppState, Finder)> _eventRow(WidgetTester t) async {
@@ -43,9 +39,9 @@ Future<(AppState, Finder)> _eventRow(WidgetTester t) async {
     t,
     events: [mkEvent('standup', summary: 'Standup', days: 0, hour: 9)],
   );
-  s.setSection(Section.events);
+  s.showPersonalPage(Section.events);
   await t.pumpAndSettle();
-  return (s, _e('event-row-standup'));
+  return (s, _k('agenda-event-row-standup'));
 }
 
 Future<(AppState, Finder)> _treeRow(WidgetTester t) async {
@@ -53,6 +49,12 @@ Future<(AppState, Finder)> _treeRow(WidgetTester t) async {
     t,
     notes: [Note(uid: 'a', summary: 'Alpha')],
   );
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.notes);
+  await t.pumpAndSettle();
+  await t.tap(_k('wn-group'));
+  await t.pumpAndSettle();
+  await t.tap(_k('wn-group-by-tree'));
   await t.pumpAndSettle();
   return (
     s,

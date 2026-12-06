@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../theme/tokens.dart';
 import 'theme.dart';
 
-/// The one "no results" caption shared by every filtered list (the personal
-/// Tasks panel and the workspace Tasks page, and later the notes lists).
+/// The one "no results" caption shared by every filtered list (the Tasks,
+/// Notes and Inbox pages).
 const noMatchesText = 'No matches';
 
 /// The one empty (and error) message of a list, board or card: [text] in the

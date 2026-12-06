@@ -191,7 +191,6 @@ final _rules = <_Rule>[
     allow: {
       'lib/ui/shell_frame.dart': 1, // the panel's inner corner radius
       'lib/ui/app.dart': 1, // strip edge inset from the panel corner
-      'lib/ui/panel_tags_drawer.dart': 2, // chip width from the drawer width
       'lib/ui/tab_strip.dart': 2, // tab widths from their parts
     },
     bad: 'padding: EdgeInsets.only(top: t.space.lg - t.space.xxs),',
@@ -377,20 +376,19 @@ final _rules = <_Rule>[
   _Rule(
     'every main-area notes list is the one NotesListPage',
     // The workspace Notes page, a project's Notes view and Home's Notes view
-    // are NotesListPage with a scope. The panel's NotesSection stays a panel
-    // (sidebar.dart); nothing else places the notes rows or the tree walk, or
-    // groups note entries, itself.
+    // are NotesListPage with a scope. The one tree (notes_tree.dart) is what
+    // the page's Tree mode places; nothing else places the notes rows or the
+    // tree walk, or groups note entries, itself.
     RegExp(
-      r'\bNotesSection\(|\bnotesTreeRows\(|\bNoteListRow\(|'
+      r'\bnotesTreeRows\(|\bNoteListRow\(|'
       r'\bgroupNoteEntries\(|\bnotesRowEntry\(',
     ),
     exempt: {
-      'lib/ui/sections.dart',
-      'lib/ui/sidebar.dart',
+      'lib/ui/notes_tree.dart',
       'lib/ui/notes_list_page.dart',
       'lib/ui/note_list_row.dart',
     },
-    bad: 'return NotesSection(state: state, onPick: () {}, scoped: true);',
+    bad: 'return notesTreeRows(context, state, roots: [], mode: m, rows: []);',
   ),
   _Rule(
     'an avatar circle with an initial is drawn only by WorkspaceAvatar',
@@ -654,7 +652,6 @@ final _rules = <_Rule>[
       'lib/ui/event_detail.dart': 10,
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
-      'lib/ui/events_panel.dart': 4,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
       'lib/ui/inbox_card.dart': 6,
@@ -665,13 +662,13 @@ final _rules = <_Rule>[
       'lib/ui/mobile_nav.dart': 8,
       'lib/ui/move_folder_dialog.dart': 1,
       'lib/ui/note_editor.dart': 3,
+      'lib/ui/notes_tree.dart': 2,
       'lib/ui/page_header.dart': 2,
-      'lib/ui/panel_tags_drawer.dart': 9,
       'lib/ui/parts.dart': 19,
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 13,
-      'lib/ui/sections.dart': 31,
+      'lib/ui/sections.dart': 17,
       'lib/ui/segmented.dart': 2,
       'lib/ui/shell_frame.dart': 7,
       'lib/ui/side_panel.dart': 2,
@@ -680,7 +677,6 @@ final _rules = <_Rule>[
       'lib/ui/task_detail.dart': 9,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
-      'lib/ui/tasks_panel.dart': 5,
       'lib/ui/top_tab.dart': 2,
       'lib/ui/vim_field.dart': 2,
     },

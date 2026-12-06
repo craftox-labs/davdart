@@ -731,6 +731,9 @@ class _ShellState extends State<Shell>
         ],
       );
     }
+    // The bar floats inside the content pane (so beside a docked panel, not
+    // over it), with the page's own inset: it lines up with the list under it.
+    content = BulkBarHost(state: state, child: content);
     if (showDock) {
       // Docked beside the content, on the side facing it: left of it
       // normally, right of it when the rail is on the right.
@@ -833,9 +836,7 @@ class _ShellState extends State<Shell>
       );
     }
 
-    // The bar floats inside the pane, so its inset is the page's and it lines
-    // up with the list under it.
-    final panel = BulkBarHost(state: state, child: content);
+    final panel = content;
     // One standing notice for the whole shell, above the panes: a session that
     // cannot save says so once, instead of the user finding out when an edit
     // does not come back. It sits outside the pane, because on a phone the

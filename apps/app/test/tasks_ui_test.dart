@@ -3,8 +3,8 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/state/tab_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -16,15 +16,9 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
-/// Text inside the Tasks side panel.
-Finder _panelText(String x) => find.descendant(
-  of: find.byKey(const Key('tasks-view')),
-  matching: find.text(x),
-);
-
-/// A widget inside the Tasks side panel (Home shows tasks too).
+/// A widget inside the Tasks page (Home shows tasks too).
 Finder _p(String k) =>
-    find.descendant(of: find.byKey(const Key('tasks-view')), matching: _k(k));
+    find.descendant(of: _k('ws-page-tasks'), matching: _k(k));
 
 List<Note> _notes() => [
   Note(uid: 'f', summary: 'Plans', categories: ['kind-folder']),
@@ -39,224 +33,86 @@ List<Task> _tasks() => [
   mkTask('done', summary: 'Finished', status: 'COMPLETED', days: -1),
 ];
 
-Future<AppState> _tab(
+/// The Tasks page in the app shell (the rail's Tasks item), at [size].
+Future<AppState> _page(
   WidgetTester t, {
   Size size = const Size(1280, 900),
 }) async {
   final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks(), size: size);
-  s.openPanel(Section.tasks);
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.tasks);
   await t.pumpAndSettle();
   return s;
 }
 
 void main() {
-  group('Tasks view', () {
+  group('Tasks page', () {
     testWidgets('the rail Tasks item shows the tasks page', (t) async {
       final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks());
       expect(_k('ws-page-tasks'), findsNothing);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
       expect(s.tabs, isEmpty);
-      // The shared page fills the main area; the panel is folded away.
+      // The shared page fills the main area; the docked panel is folded away.
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(_k('wt-row-late'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
-      expect(_k('tasks-view'), findsNothing);
       expect(_k('home-page'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the Tasks panel keeps its list and header', (t) async {
-      final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks());
-      // The panel stays reachable by its section until the sweep.
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
-      expect(_k('tasks-view'), findsOneWidget);
-      expect(
-        find.descendant(of: _k('side-header'), matching: find.text('Tasks')),
-        findsOneWidget,
-      );
-      expect(_k('new-task'), findsOneWidget);
-      expect(_k('home-page'), findsOneWidget);
-    });
-
-    testWidgets('a task row opens per the open setting', (t) async {
-      final s = await _tab(t);
-      await t.tap(_p('task-row-soon'));
-      await t.pumpAndSettle();
-      expect(s.peekUid, 'soon');
-      s.setOpenMode(OpenMode.main);
-      await t.tap(_p('task-row-nodate'));
-      await t.pumpAndSettle();
-      expect(s.mainTaskUid, 'nodate');
-    });
-
-    testWidgets('New task opens the dialog; adding creates the task', (
+    testWidgets('a row opens per the open setting; double click promotes', (
       t,
     ) async {
-      final s = await _tab(t);
-      final before = s.tasks.length;
-      await t.tap(_k('new-task'));
-      await t.pumpAndSettle();
-      expect(s.tasks.length, before);
-      expect(_k('task-quick-add'), findsNothing);
-      expect(_k('new-task-title'), findsOneWidget);
-      await t.enterText(_k('new-task-title'), 'Brand new');
-      await t.tap(_k('new-task-add'));
-      await t.pumpAndSettle();
-      expect(_k('new-task-title'), findsNothing);
-      final k = s.tasks.firstWhere((k) => k.summary == 'Brand new');
-      expect(_p('task-row-${k.uid}'), findsOneWidget);
-    });
-
-    testWidgets('groups, open filter hides Completed, All shows it', (t) async {
-      final s = await _tab(t);
-      for (final g in ['overdue', 'today', 'upcoming', 'no-date']) {
-        expect(_p('tasks-$g-toggle'), findsOneWidget, reason: g);
-      }
-      expect(_p('tasks-completed-toggle'), findsNothing);
-      expect(_p('task-row-late'), findsOneWidget);
-      expect(_p('task-row-done'), findsNothing);
-      await t.tap(_p('tasks-filter-all'));
-      await t.pumpAndSettle();
-      expect(s.taskFilter, TaskFilter.all);
-      expect(_p('tasks-completed-toggle'), findsOneWidget);
-      expect(_p('task-row-done'), findsOneWidget);
-      await t.tap(_p('tasks-filter-completed'));
-      await t.pumpAndSettle();
-      expect(_p('task-row-late'), findsNothing);
-      expect(_p('tasks-overdue-toggle'), findsNothing);
-      expect(_p('task-row-done'), findsOneWidget);
-    });
-
-    testWidgets('a group collapses and persists', (t) async {
-      final prefs = MemoryStorage();
-      final s = await pumpTasksApp(
-        t,
-        notes: _notes(),
-        tasks: _tasks(),
-        prefs: prefs,
-      );
-      s.openPanel(Section.tasks);
-      await t.pumpAndSettle();
-      await t.tap(_p('tasks-overdue-toggle'));
-      await t.pumpAndSettle();
-      expect(_p('task-row-late'), findsNothing);
-      expect(_p('task-row-today'), findsOneWidget);
-      expect(prefs.read('davdart.tasks.overdue.collapsed.v1'), 'true');
-    });
-
-    testWidgets('rows show a due chip, tags, and checkbox completes', (
-      t,
-    ) async {
-      final s = await _tab(t);
-      expect(
-        find.descendant(of: _p('task-row-late'), matching: find.text('#home')),
-        findsOneWidget,
-      );
-      expect(_p('due-late'), findsOneWidget);
-      expect(_p('due-nodate'), findsNothing);
-      await t.tap(_p('task-check-soon'));
-      await t.pumpAndSettle();
-      expect(s.taskById('soon')!.isCompleted, isTrue);
-      expect(_p('task-row-soon'), findsNothing);
-    });
-
-    testWidgets('the tag filter narrows the Personal list; scope does not', (
-      t,
-    ) async {
-      final s = await _tab(t);
-      s.setTaskTagFilter('home');
-      await t.pumpAndSettle();
-      expect(_p('task-row-late'), findsOneWidget);
-      expect(_p('task-row-today'), findsNothing);
-      // The project scope belongs to project pages: it does not narrow this.
-      s.openFolder('f');
-      await t.pumpAndSettle();
-      expect(_p('task-row-today'), findsNothing);
-      expect(_p('task-row-late'), findsOneWidget);
-      s.openFolder(null);
-      await t.pumpAndSettle();
-      expect(_p('task-row-late'), findsOneWidget);
-      expect(_k('tasks-tags-drawer'), findsOneWidget);
-      expect(_k('tasks-tag-filter'), findsNothing);
-    });
-
-    testWidgets('no match and empty messages', (t) async {
-      final s = await _tab(t);
-      s.setTaskTagFilter('no-such-tag');
-      await t.pumpAndSettle();
-      expect(_p('tasks-no-match'), findsOneWidget);
-      final e = await pumpTasksApp(t);
-      e.openPanel(Section.tasks);
-      await t.pumpAndSettle();
-      expect(_p('tasks-empty'), findsOneWidget);
-      expect(_k('task-quick-add'), findsNothing);
-    });
-
-    testWidgets('click follows the open setting; double click promotes', (
-      t,
-    ) async {
-      final s = await _tab(t);
+      final s = await _page(t);
       // Fake time: a slow machine cannot stretch the gap between clicks.
       s.clickClock = t.binding.clock.now;
-      await t.tap(_panelText('Soon one'));
+      await t.tap(_p('wt-row-soon'));
       await t.pumpAndSettle();
       expect(s.peekUid, 'soon');
       expect(_k('task-detail'), findsOneWidget);
       s.setOpenMode(OpenMode.main);
-      await t.tap(_panelText('Whenever'));
+      await t.tap(_p('wt-row-nodate'));
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'nodate');
       expect(_k('tab-t:nodate'), findsOneWidget);
-      s.openPanel(Section.tasks);
       s.setOpenMode(OpenMode.peek);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      final late = find.descendant(
-        of: _p('task-row-late'),
-        matching: find.text('Late one'),
-      );
+      final late = _p('wt-row-late');
       await t.tap(late);
       await t.pump(const Duration(milliseconds: 50));
       await t.tap(late);
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'late');
       expect(s.peekUid, isNot('late'));
+      await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('right-click menu: open, complete, due, delete confirm', (
+    testWidgets('the row menu completes, sets a due date and deletes', (
       t,
     ) async {
-      final s = await _tab(t);
-      await t.tap(_panelText('Soon one'), buttons: kSecondaryButton);
+      final s = await _page(t);
+      await t.tap(_k('wt-more-soon'));
       await t.pumpAndSettle();
-      for (final k in [
-        'menu-open-peek',
-        'menu-open-main',
-        'menu-task-toggle',
-        'menu-task-due',
-        'menu-move-space',
-        'menu-delete',
-      ]) {
-        // Move to space only with another Space.
-        if (k == 'menu-move-space') continue;
-        expect(_k(k), findsOneWidget, reason: k);
-      }
-      await t.tap(_p('menu-open-main'));
-      await t.pumpAndSettle();
-      expect(s.mainTaskUid, 'soon');
-      s.openPanel(Section.tasks);
+      // A page row has no open rows in its menu: the row itself opens it.
+      expect(_k('menu-open-peek'), findsNothing);
+      expect(_k('menu-task-toggle'), findsOneWidget);
+      expect(_k('menu-move-space'), findsNothing); // one Space only
+      await t.tapAt(const Offset(5, 5));
       await t.pumpAndSettle();
       // Complete.
-      await t.tap(_panelText('Today one'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-today'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-task-toggle'));
+      await t.tap(_k('menu-task-toggle'));
       await t.pumpAndSettle();
       expect(s.taskById('today')!.isCompleted, isTrue);
-      // Set due tomorrow in the shared date picker, then clear it.
-      await t.tap(_panelText('Whenever'), buttons: kSecondaryButton);
+      // Set due tomorrow, then clear it.
+      await t.tap(_k('wt-more-nodate'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-task-due'));
+      await t.tap(_k('menu-task-due'));
       await t.pumpAndSettle();
       // The test font is wider than the real one: the calendar header may
       // overflow, which says nothing about the app.
@@ -264,19 +120,10 @@ void main() {
       await t.tap(_k('property-date-due-tomorrow'));
       await t.pumpAndSettle();
       expect(s.taskById('nodate')!.due, dueIn(1));
-      expect(
-        find.descendant(
-          of: _p('task-row-nodate'),
-          matching: find.text('Tomorrow'),
-        ),
-        findsOneWidget,
-      );
-      await t.tap(_panelText('Whenever'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-nodate'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-task-due'));
+      await t.tap(_k('menu-task-due'));
       await t.pumpAndSettle();
-      // The test font is wider than the real one: the calendar header may
-      // overflow, which says nothing about the app.
       t.takeException();
       await t.ensureVisible(_k('property-date-due-clear'));
       await t.pumpAndSettle();
@@ -284,28 +131,29 @@ void main() {
       await t.pumpAndSettle();
       expect(s.taskById('nodate')!.due, isNull);
       // Delete asks first.
-      await t.tap(_panelText('Whenever'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-nodate'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-delete'));
+      await t.tap(_k('menu-delete'));
       await t.pumpAndSettle();
       expect(find.text('Delete task?'), findsOneWidget);
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(s.taskById('nodate'), isNotNull);
-      await t.tap(_panelText('Whenever'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-nodate'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-delete'));
+      await t.tap(_k('menu-delete'));
       await t.pumpAndSettle();
       await t.tap(_k('delete-confirm'));
       await t.pumpAndSettle();
       expect(s.taskById('nodate'), isNull);
+      await t.pump(const Duration(seconds: 1));
     });
 
     testWidgets('a pick-a-date dialog sets the due date', (t) async {
-      final s = await _tab(t);
-      await t.tap(_panelText('Whenever'), buttons: kSecondaryButton);
+      final s = await _page(t);
+      await t.tap(_k('wt-more-nodate'));
       await t.pumpAndSettle();
-      await t.tap(_p('menu-task-due'));
+      await t.tap(_k('menu-task-due'));
       await t.pumpAndSettle();
       // The test font is wider than the real one: the calendar header may
       // overflow here, which says nothing about the app.
@@ -317,23 +165,27 @@ void main() {
       await t.tap(find.text('$day').last);
       await t.pumpAndSettle();
       expect(s.taskById('nodate')!.due, ICalDate.date(n.year, n.month, day));
+      await t.pump(const Duration(seconds: 1));
     });
 
     testWidgets('a repeating task row has a disabled checkbox', (t) async {
-      await pumpTasksApp(
+      final s = await pumpTasksApp(
         t,
         tasks: [mkTask('r', rrule: 'FREQ=DAILY', days: 0)],
-      ).then((s) async {
-        s.openPanel(Section.tasks);
-        await t.pumpAndSettle();
-        expect(t.widget<FCheckbox>(_p('task-check-r')).enabled, isFalse);
-        await t.tap(_panelText('r'), buttons: kSecondaryButton);
-        await t.pumpAndSettle();
-        expect(_p('menu-task-toggle'), findsNothing);
-      });
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
+      await t.pumpAndSettle();
+      expect(t.widget<FCheckbox>(_p('task-check-r')).enabled, isFalse);
+      await t.tap(_k('wt-more-r'));
+      await t.pumpAndSettle();
+      expect(_k('menu-task-toggle'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the tab persists per Space and survives a reload', (t) async {
+    testWidgets('a task tab persists per Space and survives a reload', (
+      t,
+    ) async {
       final prefs = MemoryStorage();
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
       final s = await pumpTasksApp(
@@ -343,7 +195,6 @@ void main() {
         prefs: prefs,
         into: space,
       );
-      s.openPanel(Section.tasks);
       s.openTaskTab('soon');
       await t.pumpAndSettle();
       await pumpTasksApp(
@@ -360,7 +211,7 @@ void main() {
     testWidgets('a dropped task tab is pruned when the task is deleted', (
       t,
     ) async {
-      final s = await _tab(t);
+      final s = await _page(t);
       s.openTaskTab('soon');
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'soon');
@@ -369,21 +220,6 @@ void main() {
       expect(s.tabs, isEmpty);
       expect(s.mainTaskUid, isNull);
     });
-
-    for (final w in [320.0, 880.0, 1280.0, 1911.0]) {
-      testWidgets('no overflow at $w', (t) async {
-        final s = await _tab(t, size: Size(w, 900));
-        if (_k('menu').evaluate().isNotEmpty) {
-          // Narrow: the panel is in the side menu, which openPanel
-          // (the Home "All tasks" link) opened.
-          expect(_k('side-menu'), findsOneWidget);
-        }
-        await t.tap(_k('tasks-filter-all'));
-        await t.pumpAndSettle();
-        expect(s.section, Section.tasks);
-        expect(t.takeException(), isNull);
-      });
-    }
   });
 
   group('task detail', () {
@@ -727,15 +563,11 @@ void main() {
           size: Size(w, 900),
         );
         expect(t.takeException(), isNull);
-        s.openPanel(Section.tasks);
+        await s.activateTab(null);
+        s.showWorkspacePage(WorkspacePage.tasks);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
-        await t.tap(
-          find
-              .descendant(of: _k('task-row-l1'), matching: find.byType(Text))
-              .first,
-          buttons: kSecondaryButton,
-        );
+        await t.tap(_k('wt-more-l1'));
         await t.pumpAndSettle();
         expect(_k('menu-task-toggle'), findsOneWidget);
         expect(t.takeException(), isNull);
@@ -808,18 +640,20 @@ void main() {
         notes: _notes(),
         tasks: [mkTask('k', summary: 'Hidden task', parent: 'f')],
       );
-      // The tree view; the list is the Notes panel's default now.
-      s.setNotesView(NotesView.tree);
+      // The Notes page's tree: tasks are not rows there either.
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
       await t.pumpAndSettle();
       expect(
-        find.descendant(
-          of: _k('drop-root'),
-          matching: find.text('Hidden task'),
-        ),
+        find.descendant(of: _k('wn-tree'), matching: find.text('Hidden task')),
         findsNothing,
       );
       await t.tap(
-        find.descendant(of: _k('drop-root'), matching: find.text('Plans')),
+        find.descendant(of: _k('wn-tree'), matching: find.text('Plans')),
         buttons: kSecondaryButton,
       );
       await t.pumpAndSettle();
@@ -830,44 +664,6 @@ void main() {
       await t.pumpAndSettle();
       final made = s.tasks.firstWhere((k) => k.summary == 'Inside Plans');
       expect(made.parentUid, 'f');
-    });
-
-    testWidgets('a task dropped on a Space in the popup moves there', (
-      t,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      t.view.physicalSize = const Size(1500, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: SeedNotes(_notes()));
-      final other = c.add('Other');
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-      await t.pumpWidget(DavdartApp(state: s));
-      await t.pumpAndSettle();
-      await t.runAsync(() => s.addTask('Mover'));
-      s.openPanel(Section.tasks);
-      await t.pumpAndSettle();
-      final uid = s.tasks.single.uid;
-      final from = t.getCenter(_k('task-row-$uid'));
-      final g = await t.startGesture(from, kind: PointerDeviceKind.mouse);
-      await t.pump();
-      await g.moveTo(from + const Offset(0, 12));
-      await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-account')));
-      await t.pump();
-      await g.moveTo(t.getCenter(_k('rail-account')) + const Offset(1, 1));
-      await t.pumpAndSettle();
-      final target = t.getCenter(_k('space-drop-${other.id}'));
-      await g.moveTo(target);
-      await t.pump();
-      await g.moveTo(target + const Offset(1, 1));
-      await t.pump();
-      await g.up();
-      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
-      await t.pumpAndSettle();
-      expect(s.taskById(uid), isNull);
     });
 
     testWidgets('Move to space dialog lists the other Spaces', (t) async {
@@ -881,9 +677,10 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       await t.runAsync(() => s.addTask('Mover'));
-      s.openPanel(Section.tasks);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      await t.tap(_panelText('Mover'), buttons: kSecondaryButton);
+      await t.tap(_k('wt-more-${s.tasks.single.uid}'));
       await t.pumpAndSettle();
       await t.tap(_k('menu-move-space'));
       await t.pumpAndSettle();
@@ -908,7 +705,8 @@ void main() {
           );
           switch (variant) {
             case 'tasks-tab':
-              s.openPanel(Section.tasks);
+              await s.activateTab(null);
+              s.showWorkspacePage(WorkspacePage.tasks);
             case 'task-peek':
               s.select('soon');
             case 'task-tab':

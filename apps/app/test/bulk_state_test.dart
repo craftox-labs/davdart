@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/task_rules.dart' show priorityOfBucket;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -91,7 +92,18 @@ void main() {
     await t.runAsync(() => s.deleteTask('t1'));
     await t.pumpAndSettle();
     expect(s.selectedUids, ['t2']);
-    s.setSection(Section.events);
+    s.setSection(Section.search);
+    expect(s.selecting, isFalse);
+  });
+
+  testWidgets('selection clears on a page change', (t) async {
+    final s = await _app(t);
+    s.showWorkspacePage(WorkspacePage.tasks);
+    await t.pumpAndSettle();
+    s.selectAll(['t1', 't2']);
+    expect(s.selecting, isTrue);
+    s.showWorkspacePage(WorkspacePage.notes);
+    await t.pumpAndSettle();
     expect(s.selecting, isFalse);
   });
 

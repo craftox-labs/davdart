@@ -181,12 +181,10 @@ bool showsInRail(SectionDef d, AppState? state) {
     'inbox' => state.supportsNotes,
     'tasks' => state.supportsTasks,
     'events' => state.supportsEvents,
-    // Projects are an optional layer: a read-only Space with none leaves the
-    // item out. An editable one keeps it, so the first project can be made
-    // from the panel's empty state.
-    'projects' =>
-      state.supportsSection(Section.projects) &&
-          (state.hasProjects || state.editable),
+    // The panel is the workspace navigation and lives behind the Projects
+    // entry, so the entry stays in every Space (its projects list is empty
+    // until one is made, and a read-only Space can still open its pages).
+    'projects' => state.supportsSection(Section.projects),
     _ => true,
   };
 }

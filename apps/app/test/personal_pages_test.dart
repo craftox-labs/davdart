@@ -49,22 +49,16 @@ void main() {
     testWidgets('each personal rail item shows its page, folded', (t) async {
       final (s, _) = await _app(t);
       expect(s.isUserSpaceMounted, isTrue);
-      for (final (id, page, section, name) in [
-        ('rail-tasks', 'ws-page-tasks', Section.tasks, WorkspacePage.tasks),
-        ('rail-notes', 'notes-list', Section.notes, WorkspacePage.notes),
-        (
-          'rail-events',
-          'ws-page-calendar',
-          Section.events,
-          WorkspacePage.calendar,
-        ),
-        ('rail-inbox', 'ws-page-inbox', Section.inbox, WorkspacePage.inbox),
+      for (final (id, page, name) in [
+        ('rail-tasks', 'ws-page-tasks', WorkspacePage.tasks),
+        ('rail-notes', 'notes-list', WorkspacePage.notes),
+        ('rail-events', 'ws-page-calendar', WorkspacePage.calendar),
+        ('rail-inbox', 'ws-page-inbox', WorkspacePage.inbox),
       ]) {
         await t.tap(_k(id));
         await t.pumpAndSettle();
         expect(_k(page), findsOneWidget, reason: id);
         expect(s.workspacePage, name, reason: id);
-        expect(s.section, section, reason: id);
         expect(s.sidebarCollapsed, isTrue, reason: id);
         expect(_k('home-page'), findsNothing, reason: id);
         expect(_activeRail(t), id.substring('rail-'.length), reason: id);
@@ -140,7 +134,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the Inbox has no panel: unfolding shows the space panel', (
+    testWidgets('the Inbox page keeps the workspace panel behind it', (
       t,
     ) async {
       final (s, _) = await _app(t);
@@ -148,11 +142,11 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
-      // The Inbox is a page only: its section has no panel, so the panel is
-      // the workspace's (the rail still marks the Inbox).
+      // A personal section is a page, so the panel stays the workspace's;
+      // the rail still marks the Inbox.
       s.setSidebarCollapsed(false);
       await t.pumpAndSettle();
-      expect(s.panelSection, Section.projects);
+      expect(s.section, Section.projects);
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(
         find.descendant(of: _k('side-header'), matching: find.text('Planning')),

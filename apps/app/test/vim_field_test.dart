@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/property/inline_text.dart';
@@ -392,7 +393,7 @@ void main() {
       await _keys(t, 'g');
       expect(t.widget<Text>(_k('vim-pending')).data, '<Space>g');
       await _keys(t, 't');
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
       expect(s.draftFor('n1'), isNotNull);
     });
 
@@ -437,7 +438,7 @@ void main() {
         LogicalKeyboardKey.controlLeft,
         LogicalKeyboardKey.shiftLeft,
       ], LogicalKeyboardKey.keyQ);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
     });
 
     testWidgets('chords work in NORMAL', (t) async {
@@ -447,7 +448,7 @@ void main() {
         LogicalKeyboardKey.controlLeft,
         LogicalKeyboardKey.shiftLeft,
       ], LogicalKeyboardKey.keyQ);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
     });
   });
 

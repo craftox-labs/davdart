@@ -7,6 +7,7 @@ import 'catalog_helper.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/state/tab_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/home_board.dart';
 import 'package:flutter/foundation.dart';
@@ -58,10 +59,15 @@ Future<AppState> _pump(
   final s =
       state ??
       AppState(SpaceNoteSource(space, seed: _Seed()), prefs: MemoryStorage());
-  // These are the tree's drags: the Notes panel's tree view.
-  s.setNotesView(NotesView.tree);
-  s.setSection(Section.notes); // the old Day | Board main view, not Home
   await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  // These are the tree's drags: the Notes page's Tree grouping.
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.notes);
+  await t.pumpAndSettle();
+  await t.tap(_k('wn-group'));
+  await t.pumpAndSettle();
+  await t.tap(_k('wn-group-by-tree'));
   await t.pumpAndSettle();
   return s;
 }
@@ -71,14 +77,12 @@ Future<AppState> _pump(
 Future<AppState> _pumpBoard(WidgetTester t) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.linux;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
-  final s = await pumpHomeApp(t, notes: await _Seed().load());
-  s.setNotesView(NotesView.tree);
-  return s;
+  return pumpHomeApp(t, notes: await _Seed().load());
 }
 
 Finder _k(String k) => find.byKey(Key(k));
 Finder _tree(String text) =>
-    find.descendant(of: _k('drop-root'), matching: find.text(text));
+    find.descendant(of: _k('wn-tree'), matching: find.text(text));
 
 /// A mouse drag from [from] to [to], through a pause so targets see it.
 Future<void> _drag(WidgetTester t, Offset from, Offset to) async {
@@ -219,15 +223,6 @@ void main() {
       expect(_parent(s, 'c'), 'g');
     });
 
-    testWidgets('the empty tree area offers new note and folder', (t) async {
-      await _pump(t);
-      final at = t.getBottomLeft(_k('drop-root')) + const Offset(40, -40);
-      await t.tapAt(at, buttons: kSecondaryButton);
-      await t.pumpAndSettle();
-      expect(_k('menu-tree-new-note'), findsOneWidget);
-      expect(_k('menu-tree-new-folder'), findsOneWidget);
-    });
-
     testWidgets('a main tab offers close others and to the right', (t) async {
       final s = await _pump(t);
       s.openNoteTab('a');
@@ -313,13 +308,6 @@ void main() {
       final s = await _pump(t);
       await _drag(t, t.getCenter(_tree('Gamma')), t.getCenter(_tree('Ideas')));
       expect(_parent(s, 'c'), 'g');
-    });
-
-    testWidgets('dropping on the tree area moves to the top', (t) async {
-      final s = await _pump(t);
-      final blank = t.getBottomLeft(_k('drop-root')) + const Offset(40, -40);
-      await _drag(t, t.getCenter(_tree('Alpha')), blank);
-      expect(_parent(s, 'a'), isNull);
     });
 
     testWidgets('a folder cannot be dropped into its own descendant', (

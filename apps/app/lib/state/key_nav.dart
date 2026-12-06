@@ -11,9 +11,20 @@ enum NavArea { rail, panel, main, peek }
 /// it), the item [uid] when the row is a note, task or event, and how to open
 /// it. [hidden] is asked at move time (a row inside a folded group).
 class NavEntry {
-  const NavEntry(this.id, {this.uid, this.open, this.hidden, this.block});
+  const NavEntry(
+    this.id, {
+    this.uid,
+    this.open,
+    this.hidden,
+    this.block,
+    this.tree = false,
+  });
   final String id;
   final String? uid;
+
+  /// A notes-tree row: h and l fold its folder or step to a parent or child,
+  /// whatever surface the tree is on.
+  final bool tree;
 
   /// Home grid only: the block (Tasks card, Events card, a board column) the
   /// row belongs to. Board columns are named `col:<status>`.
@@ -580,16 +591,16 @@ class KeyNav extends ChangeNotifier {
 /// The list the cursor of [a] moves in right now, or null (no list there).
 String? navListId(AppState s, NavArea a) => switch (a) {
   NavArea.rail => KeyNav.railList,
-  NavArea.panel => switch (s.panelSection) {
+  NavArea.panel => switch (s.section) {
     Section.account => 'spaces',
-    // No panel: [AppState.panelSection] sends the Inbox to Projects.
-    Section.inbox => null,
-    Section.notes => 'notes',
-    Section.tasks => 'tasks',
-    Section.events => 'events',
+    Section.notes ||
+    Section.tasks ||
+    Section.events ||
+    Section.inbox ||
+    Section.overview => null, // a page's surface; never a panel
     Section.projects => 'projects',
     Section.search => 'search',
-    _ => null,
+    Section.settings => null, // no list
   },
   NavArea.main =>
     !s.noSpace &&

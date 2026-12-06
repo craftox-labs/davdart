@@ -101,12 +101,13 @@ void main() {
       expect(find.byKey(const Key('rail-notes')), findsOneWidget);
       expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
       expect(find.byKey(const Key('rail-events')), findsOneWidget);
-      // The mounted workspace falls back to its own Tasks panel: no Notes
-      // panel and no Notes action, whatever the fixed user-space rail shows.
-      expect(s.resolveSection(Section.notes), Section.tasks);
-      expect(find.byKey(const Key('tasks-view')), findsOneWidget);
+      // The mounted workspace's panel is its navigation, whatever the
+      // fixed user-space rail shows: its own Tasks page is one row of it.
+      expect(s.resolveSection(Section.notes), Section.projects);
+      expect(find.byKey(const Key('projects-view')), findsOneWidget);
+      expect(find.byKey(const Key('ws-nav-tasks')), findsOneWidget);
+      expect(find.byKey(const Key('ws-nav-notes')), findsNothing);
       expect(find.byKey(const Key('new-note')), findsNothing);
-      expect(find.byKey(const Key('new-task')), findsOneWidget);
       expect(t.takeException(), isNull);
     },
   );
@@ -165,16 +166,17 @@ void main() {
     },
   );
 
-  test('sections redirect to a supported one in the state itself', () async {
+  test('a retired or unsupported section falls back to a panel', () async {
     final (bot, _) = await open(['VEVENT', 'VTODO'], 'Bot');
+    // A personal section is a page, never the panel's.
     bot.setSection(Section.notes);
-    expect(bot.section, Section.tasks);
+    expect(bot.section, Section.projects);
     bot.openPanel(Section.events);
-    expect(bot.section, Section.events);
-    // An org-style collection has no Notes; a project one keeps Tasks.
+    expect(bot.section, Section.projects);
+    // The panel is the navigation in every collection, notes or not.
     final (proj, _) = await open(['VJOURNAL', 'VEVENT'], 'Bot');
     proj.openPanel(Section.tasks);
-    expect(proj.section, Section.tasks);
+    expect(proj.section, Section.projects);
   });
 
   test('hidden round-trips through the catalog, old JSON is visible', () {

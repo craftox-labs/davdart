@@ -136,13 +136,9 @@ int _byWhen(_CellItem a, _CellItem b) {
 }
 
 /// The one calendar: a month grid and the selected day's items, with a way to
-/// add an event or a task on that day.
-///
-/// Wide, Home shows the grid alone and the picked day in the Calendar panel
-/// beside it ([AppState.homeDay]): pressing a day or a bar there opens that
-/// panel on the day. A project's Calendar keeps its own picked day in a card
-/// under the grid, at every width (it has no panel day of its own), so its
-/// grid gets the same full width Home's does.
+/// add an event or a task on that day. The picked day is the card under the
+/// grid at every width: Home keeps it in [AppState.homeDay], a project's
+/// Calendar in its own state.
 ///
 /// [scoped] picks the source. A project's page passes true: the open
 /// [AppState.scopeUid] narrows the items (the project index, as everywhere
@@ -193,8 +189,8 @@ class _CalendarViewState extends State<CalendarView> {
   AppState get state => widget.state;
 
   /// The picked day (a plain UTC-flagged date); null shows today. A project's
-  /// Calendar keeps its own here; Home's is [AppState.homeDay], shared with
-  /// the Calendar panel that shows the day beside the grid.
+  /// Calendar keeps its own here; Home's is [AppState.homeDay], the day its
+  /// card under the grid shows.
   DateTime? _selected;
 
   /// Any day inside the shown period (the first of the month on the Month
@@ -231,7 +227,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// The time grid's own scroll, so the timed area never fights the page's.
   final _timeScroll = ScrollController();
 
-  /// The view's own toolbar search (the Calendar's, not the side panel's) and
+  /// The view's own toolbar search (the Calendar's) and
   /// its Filter; a project switch or a tab change starts them over, as it
   /// starts the picked day over.
   final _search = TextEditingController();
@@ -258,9 +254,8 @@ class _CalendarViewState extends State<CalendarView> {
   @override
   void initState() {
     super.initState();
-    // Home's filter is the Calendar panel's too, so it outlives a trip to
-    // another Home view (as the picked day does): the grid comes back as the
-    // panel's pinned day already reads it.
+    // Home's picked day and filter outlive a trip to another page (they are
+    // the Space's), so the grid comes back as it was left.
     if (!_own) {
       _filter = state.homeCalendarFilter;
       _search.text = _filter.query;
@@ -298,8 +293,8 @@ class _CalendarViewState extends State<CalendarView> {
 
   static DateTime _monthOf(DateTime d) => DateTime.utc(d.year, d.month);
 
-  /// Sets the toolbar's search and Filter. On Home it is the Calendar
-  /// panel's too: the day the panel pins lists exactly what the grid keeps.
+  /// Sets the toolbar's search and Filter. On Home it is the Space's too, so
+  /// a trip to another page leaves the grid as it was.
   void _applyFilter(CalendarFilter f) {
     setState(() => _filter = f);
     if (!_own) state.setHomeCalendarFilter(f);
@@ -383,9 +378,8 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   /// Picks [day]. A project's Calendar keeps it to itself (the card under its
-  /// grid); Home's shares it with the Calendar panel, which a wide press
-  /// opens.
-  void _select(DateTime day, {bool openPanel = false}) {
+  /// grid); Home's is the Space's picked day, shared with the page's agenda.
+  void _select(DateTime day) {
     if (_own) {
       setState(() {
         _selected = day;
@@ -393,11 +387,7 @@ class _CalendarViewState extends State<CalendarView> {
       });
       return;
     }
-    if (openPanel) {
-      state.selectHomeDay(day);
-    } else {
-      state.setHomeDay(day);
-    }
+    state.setHomeDay(day);
     setState(
       () => _anchor = _scale == CalendarScale.month ? _monthOf(day) : day,
     );
@@ -410,7 +400,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// A press on an item's chip: picks its day and opens that item (an event or
   /// a task), not just the day.
   void _openItem(DateTime day, String uid, {required bool event}) {
-    _select(day, openPanel: true);
+    _select(day);
     if (event) {
       state.clickEvent(uid);
     } else {
@@ -525,9 +515,8 @@ class _CalendarViewState extends State<CalendarView> {
       };
 
   /// Shows the period [anchor] sits in and keeps the selection inside it:
-  /// today when the period holds it, else its first day, so the picked day (a
-  /// project's card, or the panel's pinned day on Home) always targets a day
-  /// that is on screen. The arrows never open the panel.
+  /// today when the period holds it, else its first day, so the picked day
+  /// (the card under the grid) always targets a day that is on screen.
   void _showPeriod(DateTime anchor, DateTime today, int first) {
     final from = _periodStart(_scale, anchor, first);
     final to = _stepped(_scale, from, 1);
@@ -690,9 +679,6 @@ class _CalendarViewState extends State<CalendarView> {
               tasks: tasks,
               now: clock,
             );
-            // A wide Home leaves the picked day to the Calendar panel beside
-            // it; every other page shows the day's own card.
-            final showDay = !(beside && !_own);
             final toolbar = _toolbar(
               context,
               wide: c.maxWidth >= Tokens.tableBreakpoint,
@@ -714,15 +700,14 @@ class _CalendarViewState extends State<CalendarView> {
                   // The grid and the agenda side by side wide (8:4), the
                   // picked day's card under both at the full page width as it
                   // was. Narrow, one column: the grid, the picked day, then
-                  // the agenda. On Home wide the picked day is the Calendar
-                  // panel's, so no card here.
+                  // the agenda.
                   Grid12(
                     key: const Key('calendar-columns'),
                     cells: beside
                         ? [
                             GridCell(span: 8, child: grid),
                             GridCell(span: 4, child: agenda),
-                            if (showDay) GridCell(span: 12, child: list),
+                            GridCell(span: 12, child: list),
                           ]
                         : [
                             GridCell(
@@ -731,10 +716,8 @@ class _CalendarViewState extends State<CalendarView> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   grid,
-                                  if (showDay) ...[
-                                    SizedBox(height: t.space.lg),
-                                    list,
-                                  ],
+                                  SizedBox(height: t.space.lg),
+                                  list,
                                   SizedBox(height: t.space.cardGap),
                                   agenda,
                                 ],
@@ -926,7 +909,7 @@ class _CalendarViewState extends State<CalendarView> {
                   variant: FButtonVariant.secondary,
                   size: FButtonSizeVariant.xs,
                   mainAxisSize: MainAxisSize.min,
-                  onPress: () => _select(today, openPanel: wide),
+                  onPress: () => _select(today),
                   child: const Text('Today'),
                 ),
               ),
@@ -1127,7 +1110,7 @@ class _CalendarViewState extends State<CalendarView> {
           key: Key('calendar-head-$id'),
           behavior: HitTestBehavior.opaque,
           semanticsLabel: dayLabel(day, _clock()),
-          onPress: () => _select(day, openPanel: wide),
+          onPress: () => _select(day),
           child: Padding(
             padding: EdgeInsets.symmetric(vertical: t.space.xs),
             child: Column(
@@ -1625,7 +1608,7 @@ class _CalendarViewState extends State<CalendarView> {
     if (moved) setState(() {});
     if (cancel || day == null || !mounted) return;
     if (!moved) {
-      _select(day, openPanel: true);
+      _select(day);
       return;
     }
     _select(day);
@@ -2233,8 +2216,8 @@ class _CalendarViewState extends State<CalendarView> {
     );
     // Wide: a small add button at the cell's top-right, on hover and always
     // for today and the picked day. It opens a new event or task on that day
-    // and takes its own press, so it neither picks the day nor opens the
-    // panel. Nothing is shown where the Space takes neither.
+    // and takes its own press, so it does not pick the day. Nothing is shown
+    // where the Space takes neither.
     final canEvent = state.eventsEditable;
     final canTask = state.tasksEditable;
     if (wide && (canEvent || canTask)) {
@@ -2295,7 +2278,7 @@ class _CalendarViewState extends State<CalendarView> {
       key: Key('calendar-day-$id'),
       behavior: HitTestBehavior.opaque,
       semanticsLabel: dayLabel(day, _clock()),
-      onPress: () => _select(day, openPanel: wide),
+      onPress: () => _select(day),
       child: SizedBox(
         height: height,
         child: DecoratedBox(

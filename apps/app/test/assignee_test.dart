@@ -450,12 +450,11 @@ void main() {
         ],
       );
       s.setQuery('findable');
-      expect(s.filteredPersonal.map((n) => n.uid), ['n1']);
+      expect(s.filtered.map((n) => n.uid), ['n1']);
       expect(s.isMine(s.tree.find('n1')!.note), isFalse);
     });
 
-    testWidgets('Tasks panel: a folded group for others; Home tiles do not '
-        'count them', (t) async {
+    testWidgets('Home tiles do not count tasks assigned to others', (t) async {
       final s = await pumpTasksApp(
         t,
         tasks: [
@@ -470,20 +469,6 @@ void main() {
       await s.activateTab(null);
       await t.pumpAndSettle();
       expect(_value(t, 'open'), '1');
-      s.openPanel(Section.tasks);
-      await t.pumpAndSettle();
-      expect(_k('tasks-group-others'), findsOneWidget);
-      expect(s.taskGroupCollapsed('others'), isTrue);
-      expect(s.taskGroupCollapsed('no-date'), isFalse);
-      expect(find.text('Assigned to others'), findsOneWidget);
-      expect(_k('task-row-o'), findsNothing);
-      s.setTaskGroupCollapsed('others', false);
-      await t.pumpAndSettle();
-      expect(_k('task-row-o'), findsOneWidget);
-      expect(_k('assignee-o'), findsOneWidget);
-      s.setTaskGroupCollapsed('others', true);
-      await t.pumpAndSettle();
-      expect(_k('task-row-o'), findsNothing);
     });
   });
 

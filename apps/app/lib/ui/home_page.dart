@@ -71,11 +71,9 @@ class HomePage extends StatelessWidget {
     }
 
     final open = state.personalOpenTasks(clock);
-    // The Open and Overdue tiles open the Tasks page, with the group they
-    // counted expanded in the panel the page's section keeps.
-    void toTasks(Set<String> groups) => state.guarded(() {
+    // The Open and Overdue tiles open the Tasks page.
+    void toTasks() => state.guarded(() {
       state.openFolder(null);
-      state.focusTaskGroups(groups);
       state.showPersonalPage(Section.tasks);
     });
 
@@ -386,12 +384,7 @@ class HomePage extends StatelessWidget {
       spread: true,
       stats: [
         if (state.supportsTasks)
-          StatTileData(
-            'open',
-            'Open tasks',
-            open.length,
-            onPress: () => toTasks({'overdue', 'today', 'upcoming', 'no-date'}),
-          ),
+          StatTileData('open', 'Open tasks', open.length, onPress: toTasks),
         StatTileData(
           'events',
           'Events this week',
@@ -405,7 +398,7 @@ class HomePage extends StatelessWidget {
             'overdue',
             'Overdue',
             state.personalOverdue(clock).length,
-            onPress: () => toTasks({'overdue'}),
+            onPress: toTasks,
           ),
       ],
     );

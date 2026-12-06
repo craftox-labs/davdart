@@ -13,10 +13,8 @@ const nothingOnThisDayText = 'Nothing on this day';
 
 /// The one picked-day card: a section label with its action row, then either
 /// the shared [EmptyState] or the day's event and task rows, both built by the
-/// one shared [AgendaRow]. The Calendar page and the Events panel's day pin
-/// share it; the caller keeps the outer box (a card on the Calendar, a plain
-/// column in the panel) and supplies the keys and action so each surface keeps
-/// its own.
+/// one shared [AgendaRow]. The Calendar page supplies the outer box (its
+/// card), the keys and the action.
 class DayCard extends StatelessWidget {
   const DayCard({
     super.key,

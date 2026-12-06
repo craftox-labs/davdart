@@ -136,10 +136,20 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           if (picked) onPick?.call();
         }
 
-        // Outside the user space: Overview, Tasks, Calendar, Notes; in it,
-        // just the Overview row, which is Home.
+        // Outside the user space: Overview, Tasks, Calendar, Notes, minus the
+        // pages the Space's collection cannot hold; in it, just the Overview
+        // row, which is Home.
+        bool holds(WorkspacePage p) => switch (p) {
+          WorkspacePage.tasks => state.supportsTasks,
+          WorkspacePage.calendar => state.supportsEvents,
+          WorkspacePage.notes || WorkspacePage.inbox => state.supportsNotes,
+          WorkspacePage.overview => true,
+        };
         final entries = state.hasWorkspacePages
-            ? _pageEntries
+            ? [
+                for (final p in _pageEntries)
+                  if (holds(p.page)) p,
+              ]
             : _pageEntries.take(1).toList();
         final rows = <NavEntry>[
           NavEntry('all', open: (_) => open(null)),

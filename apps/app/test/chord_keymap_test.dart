@@ -3,6 +3,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/chord_keymap.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -221,18 +222,18 @@ void main() {
         notes: [Note(uid: 'n1', summary: 'N')],
       );
       expect(await _chord(t, _c('ctrl+shift+q')), isTrue);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
       expect(await _chord(t, _c('ctrl+shift+n')), isTrue);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, WorkspacePage.notes);
     });
 
     testWidgets('web Alt chords work; the desktop ones do not', (t) async {
       ChordKeymap.debugIsWeb = true;
       final s = await pumpTasksApp(t);
       expect(await _chord(t, _c('ctrl+shift+q')), isFalse);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, isNull);
       expect(await _chord(t, _c('alt+q')), isTrue);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
     });
 
     testWidgets('macOS desktop uses Cmd+Shift', (t) async {
@@ -241,9 +242,9 @@ void main() {
       expect(await _chord(t, _c('ctrl+shift+q')), isFalse);
       // Cmd+Shift+Q is the system log-out: Tasks takes T on native macOS.
       expect(await _chord(t, _c('meta+shift+q')), isFalse);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, isNull);
       expect(await _chord(t, _c('meta+shift+t')), isTrue);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -253,7 +254,7 @@ void main() {
       final s = await pumpTasksApp(t);
       expect(await _chord(t, _c('alt+q')), isFalse);
       expect(await _chord(t, _c('ctrl+alt+q')), isTrue);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -299,7 +300,7 @@ void main() {
       expect(await _chord(t, _c('ctrl+shift+q')), isTrue);
       expect(await _chord(t, _c('ctrl+shift+j')), isTrue);
       expect(ctl.text, before);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
     });
 
     testWidgets('leave-edit chord goes through the guard from a field', (
@@ -333,7 +334,7 @@ void main() {
       );
       await t.pump();
       expect(await _chord(t, _c('ctrl+shift+q')), isFalse);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, isNull);
     });
 
     testWidgets('bare vim keys stay off while typing', (t) async {
@@ -397,7 +398,8 @@ void main() {
     testWidgets('a chord does nothing while a picker is open', (t) async {
       final s = await openSelect(t);
       expect(await _chord(t, _c('ctrl+shift+q')), isTrue);
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
+      expect(s.workspacePage, isNot(WorkspacePage.tasks));
       expect(_k('property-option-status-doing'), findsOneWidget);
       expect(s.isEditing('n1'), isTrue);
     });
@@ -408,7 +410,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('property-option-status-doing'), findsNothing);
       expect(await _chord(t, _c('ctrl+shift+q')), isTrue);
-      expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
     });
 
     testWidgets('the palette chord closes an open palette', (t) async {

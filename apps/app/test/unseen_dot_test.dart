@@ -4,6 +4,7 @@ import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/palette_model.dart';
 import 'package:davdart_app/state/palette_recents.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/seen_store.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
@@ -124,7 +125,15 @@ void main() {
           _note('n-me', extra: _by('tm', 'human')),
         ],
         tasks: [
-          _task('t-agent', extra: _by('claude', 'agent')),
+          // A child task of n-agent: a task row (the notes' own tasks) is
+          // where a task's dot shows on a page.
+          Task(
+            uid: 't-agent',
+            summary: 'Task t-agent',
+            parentUid: 'n-agent',
+            extraLines: _by('claude', 'agent'),
+            lastModified: DateTime.now().toUtc(),
+          ),
           _task('t-old'),
         ],
         events: [
@@ -136,22 +145,30 @@ void main() {
       expect(s.isUnseen('n-old'), isFalse);
       expect(s.isUnseen('n-me'), isFalse);
 
-      s.setSection(Section.tasks);
+      // The Notes page's tree rows carry the dots.
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
-      expect(_k('unseen-t-agent'), findsWidgets);
-      expect(_k('unseen-t-old'), findsNothing);
-      expect(_k('rail-dot'), findsWidgets);
-
-      s.setSection(Section.notes);
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
       await t.pumpAndSettle();
       expect(_k('unseen-n-agent'), findsOneWidget);
       expect(_k('unseen-n-old'), findsNothing);
       expect(_k('unseen-n-me'), findsNothing);
+      expect(_k('rail-dot'), findsWidgets);
 
-      s.setSection(Section.events);
+      // The calendar's agenda rows too.
+      s.showPersonalPage(Section.events);
       await t.pumpAndSettle();
       expect(_k('unseen-e-agent'), findsWidgets);
       expect(_k('unseen-e-old'), findsNothing);
+
+      // A task row's dot: the note's own task list, in the note's detail.
+      s.openNoteTab('n-agent');
+      await t.pumpAndSettle();
+      expect(_k('unseen-t-agent'), findsWidgets);
+      expect(_k('unseen-t-old'), findsNothing);
     });
 
     testWidgets('no dot, no rail dot, no badge change without any', (t) async {
@@ -180,7 +197,12 @@ void main() {
         notes: [_note('n1', extra: _by('claude', 'agent'))],
         tasks: [_task('t1', extra: _by('claude', 'agent'))],
       );
-      s.setSection(Section.notes);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
       await t.pumpAndSettle();
       expect(_k('unseen-n1'), findsOneWidget);
       await s.openNote('n1');
@@ -225,17 +247,22 @@ void main() {
     ) async {
       final s = await pumpTasksApp(
         t,
-        tasks: [_task('t1', extra: _by('claude', 'agent'))],
+        notes: [_note('n1', extra: _by('claude', 'agent'))],
       );
-      s.setSection(Section.tasks);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
-      await t.tap(find.text('Task t1').first, buttons: kSecondaryButton);
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
+      await t.pumpAndSettle();
+      await t.tap(_k('nav-notes-n1'), buttons: kSecondaryButton);
       await t.pumpAndSettle();
       expect(_k('menu-mark-read'), findsOneWidget);
       await t.tap(_k('menu-mark-read'));
       await t.pumpAndSettle();
-      expect(s.isUnseen('t1'), isFalse);
-      expect(_k('unseen-t1'), findsNothing);
+      expect(s.isUnseen('n1'), isFalse);
+      expect(_k('unseen-n1'), findsNothing);
     });
 
     testWidgets('seen state is per device', (t) async {

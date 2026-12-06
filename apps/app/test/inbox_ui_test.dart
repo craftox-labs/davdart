@@ -128,7 +128,6 @@ void main() {
     final s = await _app(t);
     await t.tap(_k('home-inbox-all'));
     await t.pumpAndSettle();
-    expect(s.section, Section.inbox);
     expect(s.workspacePage, WorkspacePage.inbox);
     expect(_k('ws-page-inbox'), findsOneWidget);
     // The page takes the main area; the panel folded away.

@@ -9,6 +9,7 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/key_nav_ui.dart';
 import 'package:davdart_app/ui/parts.dart';
+import 'package:davdart_app/ui/work_item_row.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -34,19 +35,35 @@ Future<void> _shift(WidgetTester t, LogicalKeyboardKey k) async {
   await t.pump(_ms);
 }
 
+/// A widget inside the Tasks page (Home shows tasks too).
+Finder _p(String k) =>
+    find.descendant(of: _k('ws-page-tasks'), matching: _k(k));
+
 final _j = LogicalKeyboardKey.keyJ;
 final _k_ = LogicalKeyboardKey.keyK;
 
-/// Task uids top to bottom as drawn in the Tasks panel.
+/// Task uids top to bottom as drawn on the Tasks page.
 List<String> _tasksShown(WidgetTester t, Iterable<String> uids) {
   final l = uids.toList();
   l.sort(
     (a, b) => t
-        .getTopLeft(_k('task-row-$a'))
+        .getTopLeft(_k('wt-row-$a'))
         .dy
-        .compareTo(t.getTopLeft(_k('task-row-$b')).dy),
+        .compareTo(t.getTopLeft(_k('wt-row-$b')).dy),
   );
   return l;
+}
+
+/// A page row's keyboard id (the Tasks and Notes pages namespace theirs).
+String _navId(String uid) => WorkItemRow.navIdOf(uid);
+
+/// Opens the Tasks page and puts the keyboard on its rows (the main list).
+Future<void> _tasksPage(WidgetTester t, AppState s) async {
+  await s.activateTab(null);
+  s.showWorkspacePage(WorkspacePage.tasks);
+  await t.pumpAndSettle();
+  s.nav.focusArea(NavArea.main);
+  await t.pump();
 }
 
 Note _folder(String uid, String name) =>
@@ -121,19 +138,19 @@ void main() {
         t,
         tasks: [mkTask('a'), mkTask('b'), mkTask('c')],
       );
-      s.setSection(Section.tasks);
+      await _tasksPage(t, s);
       s.setVimKeys(false);
       await t.pumpAndSettle();
       final order = _tasksShown(t, ['a', 'b', 'c']);
       await _press(t, _j);
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyT);
-      expect(s.nav.cursorId('tasks'), isNull);
-      expect(s.section, Section.tasks);
+      expect(s.nav.area, NavArea.main);
+      expect(s.workspacePage, WorkspacePage.tasks);
       await _press(t, LogicalKeyboardKey.arrowDown);
-      expect(s.nav.cursorId('tasks'), order[0]);
+      expect(s.nav.cursorId(KeyNav.homeList), _navId(order[0]));
       await _press(t, LogicalKeyboardKey.arrowDown);
-      expect(s.nav.cursorId('tasks'), order[1]);
+      expect(s.nav.cursorId(KeyNav.homeList), _navId(order[1]));
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, order[1]);
       // The palette chord is unaffected.
@@ -151,7 +168,7 @@ void main() {
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       expect(s.nav.area, NavArea.panel);
       expect(s.nav.ring, [NavArea.rail, NavArea.panel, NavArea.main]);
@@ -195,7 +212,7 @@ void main() {
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       expect(_k('area-mark-panel'), findsNothing);
       await _press(t, _j);
@@ -211,12 +228,11 @@ void main() {
         tasks: [mkTask('a'), mkTask('b')],
         notes: [Note(uid: 'n', summary: 'Note')],
       );
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
-      await t.tap(_k('task-row-b'));
+      await _tasksPage(t, s);
+      await t.tap(_p('wt-row-b'));
       await t.pump(const Duration(milliseconds: 500));
-      expect(s.nav.area, NavArea.panel);
-      expect(s.nav.cursorId('tasks'), 'b');
+      expect(s.nav.area, NavArea.main);
+      expect(s.nav.cursorId(KeyNav.homeList), _navId('b'));
       // A personal item opens its page in the main area: the focus follows
       // the page, the rail keeps the cursor.
       await t.tap(_k('rail-notes'));
@@ -239,40 +255,47 @@ void main() {
           Note(uid: 'z', summary: 'Zed'),
         ],
       );
-      // The tree's keys: the Notes panel lists notes by default now.
-      s.setNotesView(NotesView.tree);
+      // The Notes page's tree publishes its rows to the main list.
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
-      expect(s.section, Section.notes);
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
+      await t.pumpAndSettle();
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+      await t.pump();
+      const l = KeyNav.homeList;
       await _press(t, _k_); // from nothing: the first row
-      expect(s.nav.cursorId('notes'), 'f');
+      expect(s.nav.cursorId(l), 'f');
       await _press(t, _k_);
-      expect(s.nav.cursorId('notes'), 'f');
+      expect(s.nav.cursorId(l), 'f');
       await _press(t, _j);
-      expect(s.nav.cursorId('notes'), 'a');
+      expect(s.nav.cursorId(l), 'a');
       await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
-      expect(s.nav.cursorId('notes'), 'z');
+      expect(s.nav.cursorId(l), 'z');
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyG);
-      expect(s.nav.cursorId('notes'), 'f');
+      expect(s.nav.cursorId(l), 'f');
       await _shift(t, LogicalKeyboardKey.keyG);
-      expect(s.nav.cursorId('notes'), 'z');
+      expect(s.nav.cursorId(l), 'z');
       // h on a child goes to the parent; h on an open folder folds it.
-      s.nav.setCursor('notes', 'a');
+      s.nav.setCursor(l, 'a');
       await t.pump();
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(s.nav.cursorId('notes'), 'f');
+      expect(s.nav.cursorId(l), 'f');
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.collapsed, contains('f'));
       await t.pump();
       await _press(t, _j);
-      expect(s.nav.cursorId('notes'), 'z'); // 'a' is hidden now
-      s.nav.setCursor('notes', 'f');
+      expect(s.nav.cursorId(l), 'z'); // 'a' is hidden now
+      s.nav.setCursor(l, 'f');
       await _press(t, LogicalKeyboardKey.keyL); // expands
       expect(s.collapsed, isNot(contains('f')));
       await _press(t, LogicalKeyboardKey.keyL); // steps in
-      expect(s.nav.cursorId('notes'), 'a');
+      expect(s.nav.cursorId(l), 'a');
       await _press(t, LogicalKeyboardKey.keyL); // a leaf: focus moves right
       expect(s.nav.area, NavArea.main);
     });
@@ -284,19 +307,16 @@ void main() {
         t,
         tasks: [mkTask('a'), mkTask('b'), mkTask('c')],
       );
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
+      await _tasksPage(t, s);
+      const l = KeyNav.homeList;
       final order = _tasksShown(t, ['a', 'b', 'c']);
       await _shift(t, LogicalKeyboardKey.keyG);
-      expect(s.nav.cursorId('tasks'), order[2]);
-      s.setTaskFilter(TaskFilter.all);
-      await t.pumpAndSettle();
-      expect(s.nav.cursorId('tasks'), order[2]);
+      expect(s.nav.cursorId(l), _navId(order[2]));
       await s.deleteTask(order[2]);
       await t.pumpAndSettle();
-      expect(s.nav.cursorId('tasks'), order[1]); // clamped to the last row
+      expect(s.nav.cursorId(l), _navId(order[1])); // clamped to the last row
       await _press(t, _j);
-      expect(s.nav.cursorId('tasks'), order[1]);
+      expect(s.nav.cursorId(l), _navId(order[1]));
     });
 
     testWidgets('Tasks: counts, Enter, o, O, x, D, e', (t) async {
@@ -304,33 +324,37 @@ void main() {
         t,
         tasks: [mkTask('a'), mkTask('b'), mkTask('c')],
       );
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
+      await _tasksPage(t, s);
+      const l = KeyNav.homeList;
       final order = _tasksShown(t, ['a', 'b', 'c']);
       await _press(t, LogicalKeyboardKey.digit2);
       expect(_k('key-pending'), findsOneWidget);
       await _press(t, _j);
       expect(_k('key-pending'), findsNothing);
-      expect(s.nav.cursorId('tasks'), order[1]); // 2j from nothing: 2nd row
+      expect(s.nav.cursorId(l), _navId(order[1])); // 2j: 2nd row
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, order[1]);
       expect(s.mainItemUid, isNull);
       await _shift(t, LogicalKeyboardKey.keyO);
       expect(s.mainItemUid, order[1]);
+      // The tab replaced the page's list: back on it for the rest.
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
+      await t.pumpAndSettle();
+      s.nav.focusArea(NavArea.main, list: l);
+      await t.pump();
       await _press(t, _k_);
       await _press(t, LogicalKeyboardKey.keyO);
       expect(s.peekUid, order[0]);
-      // x completes the task under the cursor, again reopens it.
-      s.nav.focusArea(NavArea.panel, list: 'tasks');
+      // x completes the task under the cursor.
+      s.nav.focusArea(NavArea.main, list: l);
       await t.pump();
-      s.nav.setCursor('tasks', order[2]);
+      s.nav.setCursor(l, _navId(order[2]));
       await _press(t, LogicalKeyboardKey.keyX);
       expect(s.taskById(order[2])!.isClosed, isTrue);
       await t.pumpAndSettle();
-      // Completed tasks leave the Open list; the cursor clamps.
-      expect(s.nav.cursorId('tasks'), isNot(order[2]));
       // D asks before deleting the cursor task.
-      s.nav.setCursor('tasks', order[0]);
+      s.nav.setCursor(l, _navId(order[0]));
       await _shift(t, LogicalKeyboardKey.keyD);
       await t.pumpAndSettle();
       expect(find.text('Delete task?'), findsOneWidget);
@@ -339,33 +363,11 @@ void main() {
       await t.pumpAndSettle();
       expect(s.taskById(order[0]), isNull);
       // e edits the cursor task, opening it first.
-      final left = s.nav.cursorId('tasks')!;
+      final left = s.nav.cursorEntry(l)!.uid!;
       await _press(t, LogicalKeyboardKey.keyE);
       await t.pump(const Duration(milliseconds: 300));
       expect(s.taskDraftFor(left), isNotNull);
       expect(s.peekUid == left || s.mainItemUid == left, isTrue);
-    });
-
-    testWidgets('Events: j k move, Enter opens the event', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        events: [
-          mkEvent('e1', days: 2),
-          mkEvent('e2', days: 3),
-          mkEvent('e3', days: 4),
-        ],
-      );
-      s.setSection(Section.events);
-      await t.pumpAndSettle();
-      await _press(t, _j);
-      expect(s.nav.cursorId('events'), 'event-row-e1');
-      await _press(t, _j);
-      await _press(t, _j);
-      await _press(t, _j);
-      expect(s.nav.cursorId('events'), 'event-row-e3');
-      await _press(t, _k_);
-      await _press(t, LogicalKeyboardKey.enter);
-      expect(s.peekUid, 'e2');
     });
 
     testWidgets('Home cards form one list; Enter opens a row', (t) async {
@@ -453,11 +455,9 @@ void main() {
       }
 
       await go(LogicalKeyboardKey.keyT);
-      expect(s.section, Section.tasks);
       expect(s.workspacePage, WorkspacePage.tasks);
       expect(s.nav.area, NavArea.main);
       await go(LogicalKeyboardKey.keyE);
-      expect(s.section, Section.events);
       expect(s.workspacePage, WorkspacePage.calendar);
       await go(LogicalKeyboardKey.keyS);
       expect(s.section, Section.search);
@@ -467,7 +467,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
       expect(s.nav.searchNode.hasFocus, isFalse);
       await go(LogicalKeyboardKey.keyN);
-      expect(s.section, Section.notes);
+      expect(s.workspacePage, WorkspacePage.notes);
       s.openNoteTab('n');
       await t.pumpAndSettle();
       await go(LogicalKeyboardKey.keyH);
@@ -483,17 +483,17 @@ void main() {
       await t.pump(const Duration(milliseconds: 1100));
       expect(s.nav.pending, isEmpty);
       await _press(t, LogicalKeyboardKey.keyT); // alone: nothing
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.escape);
       expect(s.nav.pending, isEmpty);
       await _press(t, LogicalKeyboardKey.keyT);
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
       // A wrong second key cancels without running anything.
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyJ);
       expect(s.nav.pending, isEmpty);
-      expect(s.section, Section.notes);
+      expect(s.section, Section.projects);
     });
   });
 
@@ -509,17 +509,17 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyT);
       await _shift(t, LogicalKeyboardKey.keyD);
-      expect(s.nav.cursorId('tasks'), isNull);
+      expect(s.nav.cursorId('projects'), isNull);
       expect(s.nav.pending, isEmpty);
       expect(FocusManager.instance.primaryFocus, field);
       expect(find.text('Delete task?'), findsNothing);
       await _press(t, LogicalKeyboardKey.escape);
       expect(FocusManager.instance.primaryFocus, s.nav.node);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       s.nav.pointerIn(NavArea.panel);
       await _press(t, _j);
-      expect(s.nav.cursorId('tasks'), isNotNull);
+      expect(s.nav.cursorId('projects'), isNotNull);
     });
 
     testWidgets('the title field of an edit takes j too', (t) async {
@@ -540,53 +540,21 @@ void main() {
       );
       await _press(t, _j);
       await _press(t, LogicalKeyboardKey.keyP);
-      expect(s.nav.cursorId('notes'), isNull);
       expect(s.peekCollapsed, isFalse);
       expect(s.peekUid, 'n');
     });
   });
 
   group('focus', () {
-    testWidgets('Enter on a focused filter chip activates it, not the row', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(t, tasks: [mkTask('a'), mkTask('b')]);
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
-      await _press(t, _j);
-      final row = s.nav.cursorId('tasks');
-      expect(row, isNotNull);
-      final before = s.peekUid;
-      Focus.of(
-        t.element(
-          find
-              .descendant(
-                of: _k('tasks-filter-all'),
-                matching: find.text('All'),
-              )
-              .first,
-        ),
-      ).requestFocus();
-      await t.pump(_ms);
-      expect(s.taskFilter, isNot(TaskFilter.all));
-      await _press(t, LogicalKeyboardKey.enter);
-      expect(s.taskFilter, TaskFilter.all);
-      expect(s.peekUid, before);
-      // Back on the catcher, Enter opens the cursor row again.
-      s.nav.node.requestFocus();
-      await t.pump(_ms);
-      await _press(t, LogicalKeyboardKey.enter);
-      expect(s.peekUid, row);
-    });
-
     testWidgets('focused selectable text does not block the cursor row', (
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a'), mkTask('b')]);
-      s.setSection(Section.tasks);
-      await t.pumpAndSettle();
+      await _tasksPage(t, s);
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+      await t.pump();
       await _press(t, _j);
-      final row = s.nav.cursorId('tasks');
+      final row = s.nav.cursorEntry(KeyNav.homeList)!.uid;
       expect(row, isNotNull);
       Overlay.of(t.element(find.byType(KeyNavHandler))).insert(
         OverlayEntry(
@@ -660,12 +628,12 @@ void main() {
       s.nav.pointerIn(NavArea.panel);
       expect(FocusManager.instance.primaryFocus, s.nav.node);
       await _press(t, _j);
-      expect(s.nav.cursorId('notes'), isNotNull);
+      expect(s.nav.cursorId('projects'), isNotNull);
     });
 
     testWidgets('closing the palette leaves keys working', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await t.sendKeyEvent(LogicalKeyboardKey.keyK);
@@ -675,7 +643,7 @@ void main() {
       await _press(t, LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       await _press(t, _j);
-      expect(s.nav.cursorId('tasks'), isNotNull);
+      expect(s.nav.cursorId('projects'), isNotNull);
     });
 
     testWidgets('a click on empty space leaves keys working', (t) async {
@@ -688,11 +656,11 @@ void main() {
       await t.pump(_ms);
       await t.tapAt(const Offset(640, 880));
       await t.pumpAndSettle();
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       s.nav.pointerIn(NavArea.panel);
       await _press(t, _j);
-      expect(s.nav.cursorId('tasks'), isNotNull);
+      expect(s.nav.cursorId('projects'), isNotNull);
     });
   });
 
@@ -706,7 +674,7 @@ void main() {
       expect(s.section, Section.search);
       expect(s.nav.searchNode.hasFocus, isTrue);
       await _press(t, LogicalKeyboardKey.escape);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.keyN);
       await t.pumpAndSettle();
@@ -769,14 +737,14 @@ void main() {
 
     testWidgets('keys do nothing while the palette is open', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.setSection(Section.tasks);
+      s.setSection(Section.projects);
       await t.pumpAndSettle();
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await t.sendKeyEvent(LogicalKeyboardKey.keyK);
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await t.pump(_ms);
       await _press(t, _j);
-      expect(s.nav.cursorId('tasks'), isNull);
+      expect(s.nav.cursorId('projects'), isNull);
       await _press(t, LogicalKeyboardKey.escape);
     });
   });
@@ -1146,7 +1114,7 @@ void main() {
       await t.tap(_k('rail-events'));
       await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isTrue);
-      expect(s.section, Section.events);
+      expect(s.workspacePage, WorkspacePage.calendar);
       expect(_k('ws-page-calendar'), findsOneWidget);
       expect(_k('ws-page-tasks'), findsNothing);
     });
@@ -1316,7 +1284,6 @@ void main() {
       expect(s.nav.cursorId(KeyNav.railList), 'tasks');
       await _press(t, LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
-      expect(s.section, Section.tasks);
       // The page fills the main area and the drawer closes on it.
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(_k('side-menu'), findsNothing);

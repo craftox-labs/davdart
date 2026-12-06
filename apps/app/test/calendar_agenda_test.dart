@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/ui/agenda_card.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,36 +105,6 @@ void main() {
       expect(_agenda('agenda-event-row-beta'), findsNothing);
       // Gone from the grid too, not just from the agenda.
       expect(find.text('Beta review'), findsNothing);
-      await _end(t);
-    });
-
-    testWidgets('the panel and the page build their rows from AgendaRow', (
-      t,
-    ) async {
-      final s = await _calendar(
-        t,
-        events: [
-          mkEvent('standup', summary: 'Standup', days: 0),
-          mkEvent('lunch', summary: 'Lunch', days: 1, hour: 12),
-        ],
-        tasks: [mkTask('due-soon', summary: 'Book a room', days: 3)],
-      );
-      // The Events panel beside the calendar lists the same agenda.
-      s.setSection(Section.events);
-      await t.pumpAndSettle();
-      final panelRows = find.descendant(
-        of: _k('events-view'),
-        matching: find.byType(AgendaRow),
-      );
-      final pageRows = find.descendant(
-        of: _k('calendar-agenda'),
-        matching: find.byType(AgendaRow),
-      );
-      expect(panelRows, findsWidgets);
-      expect(pageRows, findsWidgets);
-      // One row widget for both, not a copy per surface.
-      expect(t.widgetList<AgendaRow>(panelRows).length, greaterThan(0));
-      expect(t.widgetList<AgendaRow>(pageRows).length, greaterThan(0));
       await _end(t);
     });
 

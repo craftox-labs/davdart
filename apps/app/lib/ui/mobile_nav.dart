@@ -79,7 +79,9 @@ List<AddEntry> addEntries(AppState state) {
         Section.inbox,
       ),
   ];
-  final first = visibleSection(state);
+  // The kind the current place is: the page showing in the main area, else
+  // the panel's section. Its entry comes first.
+  final first = state.personalPageSection ?? visibleSection(state);
   return [
     ...all.where((e) => e.section == first),
     ...all.where((e) => e.section != first),

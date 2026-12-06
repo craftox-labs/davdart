@@ -36,10 +36,10 @@ part 'app_state_bulk.dart';
 
 enum ViewMode { board, list }
 
-/// The section the side panel shows, chosen with the icon rail.
-/// `notes` is shown as "Notes"; the ids stay so saved selections still load.
-/// Spaces leads the rail and Projects is the scope picker: neither is a
-/// landing page, so neither opens on start.
+/// The sections the side panel can show, chosen with the icon rail. A
+/// personal section ([inbox], [notes], [tasks], [events]) names a rail item
+/// and its full page ([AppState.personalPageOf]) and never a panel; the ids
+/// stay so saved selections still load.
 enum Section {
   /// Captured items and items addressed to you; closed by hand.
   inbox,
@@ -55,9 +55,15 @@ enum Section {
   settings,
 }
 
-/// How the Notes panel lists the current scope: a plain list (the default)
-/// or the folder tree.
-enum NotesView { list, tree }
+/// The sections that fill the side panel. Every other section's surface is
+/// its page (or, for the retired [Section.overview], nothing), so it can
+/// never be the panel's section.
+const panelSections = {
+  Section.projects,
+  Section.search,
+  Section.account,
+  Section.settings,
+};
 
 /// The tabs of a project's page, in switcher order.
 enum ProjectTab { overview, board, calendar, notes }
@@ -234,9 +240,6 @@ enum LayoutSide { start, end }
 /// Where a plain click on a note opens it: the side peek or the main area.
 enum OpenMode { peek, main }
 
-/// Which tasks the Tasks view lists.
-enum TaskFilter { open, all, completed }
-
 class AppState extends ChangeNotifier {
   AppState(
     NoteSource source, {
@@ -258,7 +261,7 @@ class AppState extends ChangeNotifier {
     final saved = prefs?.read(_sectionKey);
     final savedSection = Section.values.firstWhere(
       (v) => v.name == saved,
-      orElse: () => Section.notes,
+      orElse: () => Section.projects,
     );
     section = _landing(savedSection);
     sidebarCollapsed = prefs?.read(_collapsedKey) == 'true';
@@ -272,9 +275,6 @@ class AppState extends ChangeNotifier {
     openMode = prefs?.read(_openModeKey) == OpenMode.main.name
         ? OpenMode.main
         : OpenMode.peek;
-    notesView = prefs?.read(_notesViewKey) == NotesView.tree.name
-        ? NotesView.tree
-        : NotesView.list;
     vimKeys = prefs?.read(_vimKeysKey) != 'false';
     vimEditor = prefs?.read(_vimEditorKey) != 'false';
     _readScopePrefs();
@@ -640,15 +640,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Which section the side panel shows.
-  Section section = Section.notes;
+  /// Which section the side panel shows: always one with a panel
+  /// ([panelSections]); a personal section is a page, never the panel's.
+  Section section = Section.projects;
 
   /// Whether the current Space's collection can hold what [s] lists.
   bool supportsSection(Section s) => switch (s) {
     Section.notes => supportsNotes,
     Section.tasks => supportsTasks,
     Section.events => supportsEvents,
-    Section.projects => supportsNotes,
+    // The panel is the workspace navigation: it lists the Space's pages
+    // whatever the collection holds, and its projects when there are any.
+    Section.projects => true,
     // The Inbox is stored as notes: no notes, no Inbox (and no comments).
     Section.inbox => supportsNotes,
     // The old main-area Overview section is retired: projects open in tabs.
@@ -668,33 +671,21 @@ class AppState extends ChangeNotifier {
     return ix.projects().isNotEmpty || ix.containers().isNotEmpty;
   }
 
-  /// The section to open on: the saved one. Projects is the workspace panel
-  /// and restores as itself; the retired Overview section falls back to a
-  /// list, and one the Space cannot hold is resolved once it loads.
+  /// The section to open on: the saved one when it has a panel. A saved
+  /// personal or Overview section (one whose surface is a page, or is
+  /// retired) starts on the workspace's Projects panel; one the Space cannot
+  /// hold is resolved once it loads.
   Section _landing(Section s) =>
-      s == Section.overview ? _supportedSection(Section.notes) : s;
+      panelSections.contains(s) ? s : Section.projects;
 
-  /// [s], or the first list section the Space supports (Notes when none).
-  Section _supportedSection(Section s) {
-    if (supportsSection(s)) return s;
-    for (final o in const [Section.notes, Section.tasks, Section.events]) {
-      if (supportsSection(o)) return o;
-    }
-    return Section.notes;
-  }
-
-  /// [s] as the panel can show it: the section itself, or the first list
-  /// section this Space (and scope) allows.
-  Section resolveSection(Section s) => _supportedSection(s);
-
-  /// The section the side panel shows: the Inbox's surface is its page only,
-  /// so it has no panel; the panel then shows the workspace's Projects panel.
-  /// The rail still marks the Inbox itself while its page is showing.
-  Section get panelSection =>
-      section == Section.inbox ? Section.projects : section;
+  /// [s] as the panel can show it: a personal section's surface is its page,
+  /// so the panel shows the workspace's Projects panel instead. Every panel
+  /// section is available in every Space.
+  Section resolveSection(Section s) =>
+      panelSections.contains(s) ? s : Section.projects;
 
   void setSection(Section s) {
-    s = _supportedSection(s);
+    s = resolveSection(s);
     setSidebarCollapsed(false);
     if (section == s) {
       notifyListeners();
@@ -719,6 +710,17 @@ class AppState extends ChangeNotifier {
   /// Calendar, Notes) above the projects: every workspace but the user's own,
   /// whose pages are its rail items and whose Overview is Home.
   bool get hasWorkspacePages => !isUserSpaceMounted;
+
+  /// The personal section whose page fills the main area (Inbox, Notes,
+  /// Tasks, Calendar); null on Home, a tab and a panel-only section. The
+  /// create action and the + menu follow it.
+  Section? get personalPageSection => switch (workspacePage) {
+    WorkspacePage.inbox => Section.inbox,
+    WorkspacePage.notes => Section.notes,
+    WorkspacePage.tasks => Section.tasks,
+    WorkspacePage.calendar => Section.events,
+    WorkspacePage.overview || null => null,
+  };
 
   /// The main-area page of personal section [s] ([Section.notes], Tasks,
   /// Events -> Calendar, Inbox); null for Home and for the sections that only
@@ -758,11 +760,15 @@ class AppState extends ChangeNotifier {
   /// place (clearing the scope) and puts the page there. No tab is made. The
   /// user's own Space treats Overview as Home (it has no dashboard page).
   void showWorkspacePage(WorkspacePage p) {
+    final was = workspacePage;
     showHome();
     // The user's own Space has no Overview page: that is its Home.
     session.workspacePage = p == WorkspacePage.overview && isUserSpaceMounted
         ? null
         : p;
+    // A pick belongs to the view it was made in, as a section or tab change
+    // clears it.
+    if (workspacePage != was) bulk.clear();
     notifyListeners();
   }
 
@@ -772,12 +778,12 @@ class AppState extends ChangeNotifier {
 
   /// A press on a personal section's rail entry: shows its page in the main
   /// pane and folds the docked side panel away, as [pressRailHome] does for
-  /// Home. The user space must be mounted; [openPersonalPage] mounts it
-  /// first.
+  /// Home. The page, not the panel, is the current place: the panel's own
+  /// section is left as it is. The user space must be mounted;
+  /// [openPersonalPage] mounts it first.
   void showPersonalPage(Section s) {
     final page = personalPageOf(s);
     if (page == null) return;
-    setSection(s);
     showWorkspacePage(page);
     // The phone has no docked panel: nothing to fold, and no fold to write.
     if (!narrow) setSidebarCollapsed(true);
@@ -1995,11 +2001,9 @@ class AppState extends ChangeNotifier {
     session.applyNotes(loaded);
     _dropCaches(); // pruning below reads the index
     if (scopeUid != null && tree.find(scopeUid!) == null) scopeUid = null;
-    // A project page left open without its project (a deleted project, a
-    // reload): the panel falls back to the list.
-    if (section == Section.overview) {
-      section = _supportedSection(section);
-    }
+    // A panel section this Space cannot hold (a deleted project layer, a
+    // reload) falls back to one it can.
+    section = resolveSection(section);
     if (_tabsLoaded) _pruneTabs();
     _pruneSelection();
     if (peekUid != null && findItem(peekUid!) == null) peekUid = null;
@@ -2161,7 +2165,7 @@ class AppState extends ChangeNotifier {
   Set<String> get _filing => session.filing;
 
   /// Files a captured item as a loose task (no dialog), then closes it. The
-  /// Inbox panel goes through the New task dialog instead and calls
+  /// Inbox page goes through the New task dialog instead and calls
   /// [closeInboxItem] when the task is made.
   Future<void> fileInboxAsTask(String uid) async {
     final n = _inboxNotes[uid];
@@ -2191,7 +2195,7 @@ class AppState extends ChangeNotifier {
   set scopeUid(String? v) => session.scopeUid = v;
   Note? get scope => scopeUid == null ? null : tree.find(scopeUid!)?.note;
 
-  // --- The Notes panel's scope and views ---
+  // --- The notes scope and views ---
 
   /// True for a note inside the Space's Projects container (a project, a
   /// folder or note in one) and for the container itself.
@@ -2243,27 +2247,6 @@ class AppState extends ChangeNotifier {
   Future<void>? get _personalBusy => session.personalBusy;
   set _personalBusy(Future<void>? v) => session.personalBusy = v;
 
-  /// The personal notes (folders and views left out), oldest first.
-  List<Note> get personalNotes => [
-    for (final n in notes)
-      if (!isFolder(n) &&
-          !isViewNote(n) &&
-          !isPersonalContainer(n) &&
-          !inProjectsLayer(n.uid) &&
-          isMine(n))
-        n,
-  ]..sort(NoteTree.byCreated);
-
-  /// Personal notes after the search and tag filters.
-  List<Note> get filteredPersonal => [
-    for (final n in notes)
-      if (!isFolder(n) &&
-          !isPersonalContainer(n) &&
-          !inProjectsLayer(n.uid) &&
-          matches(n))
-        n,
-  ]..sort(NoteTree.byCreated);
-
   /// The whole-Space tree's top rows: the Personal container is hidden and
   /// its children take its place (the Projects layer stays visible here).
   List<NoteNode> get spaceTreeRoots {
@@ -2276,61 +2259,6 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// The tree's top rows for Personal: the Personal container's children,
-  /// the container itself hidden, plus top-level items outside it.
-  List<NoteNode> get personalTreeRoots {
-    final container = personalContainer;
-    if (container == null) {
-      return [
-        for (final r in tree.roots)
-          if (!inProjectsLayer(r.note.uid) && !isProjectsContainer(r.note)) r,
-      ];
-    }
-    final inside = tree.find(container.uid)?.children ?? const <NoteNode>[];
-    final top = [
-      for (final r in tree.roots)
-        if (r.note.uid != container.uid &&
-            !isPersonalContainer(r.note) &&
-            !inProjectsLayer(r.note.uid))
-          r,
-    ];
-    return [...inside, ...top];
-  }
-
-  /// The folders Personal can drop into: the container's child folders, or
-  /// the loose top-level folders when there is no container.
-  List<Note> get personalSubFolders {
-    final container = personalContainer;
-    if (container == null) {
-      return [
-        for (final r in tree.roots)
-          if (isFolder(r.note) &&
-              !isProjectsContainer(r.note) &&
-              !inProjectsLayer(r.note.uid))
-            r.note,
-      ];
-    }
-    return [
-      for (final c in tree.find(container.uid)?.children ?? const <NoteNode>[])
-        if (isFolder(c.note)) c.note,
-    ];
-  }
-
-  /// The folder a personal note is grouped under (the container itself is
-  /// hidden), or null for a note directly in Personal or at the top level.
-  Note? personalGroupOf(String uid) {
-    final container = personalContainer?.uid;
-    var p = tree.find(uid)?.note.parentUid;
-    Note? group;
-    while (p != null) {
-      final n = tree.find(p)?.note;
-      if (n == null || p == container || isPersonalContainer(n)) break;
-      group = n;
-      p = n.parentUid;
-    }
-    return group;
-  }
-
   /// Open personal tasks (outside the projects layer), in task order.
   List<Task> personalOpenTasks([DateTime? now]) {
     final n = now ?? DateTime.now();
@@ -2340,49 +2268,9 @@ class AppState extends ChangeNotifier {
     ]..sort((a, b) => compareTasks(a, b, n));
   }
 
-  /// Open loose tasks assigned to someone else, after the tag filter: the
-  /// Tasks panel's collapsed "Assigned to others" group. Not on Home.
-  List<Task> personalOtherTasks([DateTime? now]) {
-    final n = now ?? DateTime.now();
-    return [
-      for (final t in tasks)
-        if (!t.isClosed &&
-            !inProjectsLayer(t.uid) &&
-            !isMine(t) &&
-            (taskTagFilter == null || t.categories.contains(taskTagFilter)))
-          t,
-    ]..sort((a, b) => compareTasks(a, b, n));
-  }
-
-  /// Personal tasks after the tag filter (status is the panel's own filter).
-  List<Task> get filteredPersonalTasks => [
-    for (final t in tasks)
-      if ((taskTagFilter == null || t.categories.contains(taskTagFilter)) &&
-          !inProjectsLayer(t.uid) &&
-          isMine(t))
-        t,
-  ];
-
-  /// Loose events after the tag filter, including those assigned to others
-  /// (shown with their '@name'; Home's counts stay mine-only).
-  List<Event> get filteredPersonalEvents => [
-    for (final e in events)
-      if ((eventTagFilter == null || e.categories.contains(eventTagFilter)) &&
-          !inProjectsLayer(e.uid))
-        e,
-  ];
-
-  List<AgendaGroup> upcomingPersonalOccurrences(DateTime from, int days) =>
-      upcomingGroups(filteredPersonalEvents, from, days);
-
-  List<EventOccurrence> pastPersonalOccurrences(
-    DateTime from, [
-    int days = 30,
-  ]) => pastAgenda(filteredPersonalEvents, from, days);
-
-  /// The notes the Notes panel lists: [scopeUid]'s subtree in a project
-  /// scope, and the Space's own (loose) notes in Personal scope. Folders are
-  /// not notes here; the tree shows those.
+  /// The notes a page lists in [scopeUid]: its subtree in a project scope,
+  /// and the Space's own (loose) notes in Personal scope. Folders are not
+  /// notes here; the tree shows those.
   List<Note> get notesInScope {
     final scope = scopeUid;
     if (scope != null) {
@@ -2395,66 +2283,6 @@ class AppState extends ChangeNotifier {
       for (final n in notes)
         if (!isFolderNote(n) && !inProjectsLayer(n.uid)) n,
     ];
-  }
-
-  /// The folder a note is grouped under in the Notes list: the folder just
-  /// below [scope], or null for a note directly in it (Personal: the top
-  /// folder, or none for a loose note). [scope] null walks the whole tree.
-  Note? notesGroupOfIn(String uid, String? scope) {
-    var p = tree.find(uid)?.note.parentUid;
-    Note? group;
-    while (p != null) {
-      final n = tree.find(p)?.note;
-      if (n == null || p == scope) break;
-      group = n;
-      p = n.parentUid;
-    }
-    return group;
-  }
-
-  Note? notesGroupOf(String uid) => notesGroupOfIn(uid, scopeUid);
-
-  /// The folders directly in [scope]: what the Tree view can show and what
-  /// the folder drops accept. Personal scope leaves out the Projects
-  /// container (it is the project layer, not a folder of notes).
-  List<Note> subFoldersIn(String? scope) {
-    if (scope != null) {
-      return [
-        for (final c in tree.find(scope)?.children ?? const <NoteNode>[])
-          if (isFolderNote(c.note)) c.note,
-      ];
-    }
-    return [
-      for (final r in tree.roots)
-        if (isFolderNote(r.note) && !inProjectsLayer(r.note.uid)) r.note,
-    ];
-  }
-
-  List<Note> get subFolders => subFoldersIn(scopeUid);
-
-  /// The tree's top rows for [scope]: the scope folder's children, or the
-  /// loose roots (the projects layer is shown in the Projects panel).
-  List<NoteNode> noteTreeRootsIn(String? scope) {
-    if (scope != null) return tree.find(scope)?.children ?? const [];
-    return [
-      for (final r in tree.roots)
-        if (!inProjectsLayer(r.note.uid)) r,
-    ];
-  }
-
-  List<NoteNode> get noteTreeRoots => noteTreeRootsIn(scopeUid);
-
-  static const _notesViewKey = 'davdart.notesview.v1';
-
-  /// How the Notes panel shows the scope: the plain list (default) or the
-  /// tree. Trees without sub-folders fall back to the list.
-  NotesView notesView = NotesView.list;
-
-  void setNotesView(NotesView v) {
-    if (notesView == v) return;
-    notesView = v;
-    prefs?.write(_notesViewKey, v.name);
-    notifyListeners();
   }
 
   /// Shows only what is inside folder [uid] (null: the whole Space). The
@@ -2478,7 +2306,7 @@ class AppState extends ChangeNotifier {
       _saveTabs();
     }
     scopeUid = uid;
-    // The panels now list another scope, so a pick of an item that is no
+    // The pages now list another scope, so a pick of an item that is no
     // longer on screen would reach a bulk blind: the scope starts clean, as
     // a section or tab change does.
     bulk.clear();
@@ -2551,28 +2379,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The day Home's calendar has picked (a plain UTC-flagged date), shared by
-  /// the grid, which circles it, and the Calendar panel, which pins that
-  /// day's items at its top. Null until a day is picked: the grid shows today
-  /// and the panel keeps its usual shape. Reset on a Space switch, like the
-  /// grid's own view state.
+  /// The day Home's calendar has picked (a plain UTC-flagged date): the grid
+  /// circles it and the day card under the grid shows its items. Null until a
+  /// day is picked, when the grid shows today. Reset on a Space switch, like
+  /// the grid's own view state.
   DateTime? get homeDay => session.homeDay;
   set homeDay(DateTime? v) => session.homeDay = v;
 
-  /// While [homeDay] is picked: the Calendar panel's agenda sections a hand
-  /// toggle has opened or shut (id -> collapsed). Layered over the saved
-  /// per-section prefs, which are never written from here; cleared by every
-  /// day pick, so the next pick puts the sections back where a pick leaves
-  /// them.
-  Map<String, bool> get calendarSectionCollapsed =>
-      session.calendarSectionCollapsed;
-  set calendarSectionCollapsed(Map<String, bool> v) =>
-      session.calendarSectionCollapsed = v;
-
   /// The Home Calendar's toolbar search and Filter: the grid's own view
-  /// state, kept here because the Calendar panel pins the picked day beside it
-  /// and must list what the grid keeps. A project's or the workspace's
-  /// Calendar keeps its filter to itself.
+  /// state. A project's or the workspace's Calendar keeps its filter to
+  /// itself.
   CalendarFilter get homeCalendarFilter => session.homeCalendarFilter;
   set homeCalendarFilter(CalendarFilter v) => session.homeCalendarFilter = v;
 
@@ -2581,27 +2397,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCalendarSectionCollapsed(String id, bool collapsed) {
-    if (calendarSectionCollapsed[id] == collapsed) return;
-    calendarSectionCollapsed = {...calendarSectionCollapsed, id: collapsed};
-    notifyListeners();
-  }
-
-  /// Picks [day] on Home's calendar and brings the Calendar panel up beside
-  /// it: a folded panel, or one on another section, opens on Calendar (which
-  /// unfolds it); a panel already there is left alone, so a press never folds
-  /// it. The main area stays where it is (Home). A pick collapses the panel's
-  /// other agenda sections (see [calendarSectionCollapsed]).
-  void selectHomeDay(DateTime day) {
-    calendarSectionCollapsed = const {};
-    setHomeDay(day);
-    if (section != Section.events || sidebarCollapsed) {
-      setSection(Section.events);
-    }
-  }
-
-  /// Moves the picked day without touching the panel: the grid's month arrows
-  /// keep the selection inside the month they show.
+  /// Picks [day] on Home's calendar: the day card under the grid shows it.
+  /// The grid's month arrows move it with [setHomeDay] too.
   void setHomeDay(DateTime day) {
     final d = wallDay(day);
     if (homeDay == d) return;
@@ -3016,8 +2813,8 @@ class AppState extends ChangeNotifier {
   set query(String v) => session.query = v;
 
   /// The Board's own toolbar search: the view's query, apart from the side
-  /// panel's [query] (the Notes and Search panels read that one), so typing on
-  /// the Board narrows its cards alone and the panel's field stays its own.
+  /// panel's [query] (the Search panel reads that one), so typing on the
+  /// Board narrows its cards alone and the panel's field stays its own.
   String get boardQuery => session.boardQuery;
   set boardQuery(String v) => session.boardQuery = v;
   String? get tag => session.tag;
@@ -3030,7 +2827,7 @@ class AppState extends ChangeNotifier {
       supportsNotes: () => supportsNotes,
       checkHeld: _checkHeld,
       // A section the collection cannot hold is never loaded or synced.
-      beforeNotes: () => section = _supportedSection(section),
+      beforeNotes: () => section = resolveSection(section),
       setNotes: _setNotes,
       loadTasks: _loadTasks,
       loadEvents: _loadEvents,
@@ -3049,16 +2846,13 @@ class AppState extends ChangeNotifier {
   /// scope from prefs.
   void _onLoaded() {
     _restoreCollapsed();
-    _tagsOpen = prefs?.read(_tagsOpenKey) == 'true';
-    _taskTagsOpen = prefs?.read(_taskTagsOpenKey) == 'true';
-    _eventTagsOpen = prefs?.read(_eventTagsOpenKey) == 'true';
     _restoreTabs();
     if (_restoreScopePending) {
       _restoreScopePending = false;
       _restoreScope();
       // The active tab owns the scope: a project page reads its project,
       // Home has none. A stale project scope is dropped, while a loose
-      // folder scope (the panels' own) stays saved.
+      // folder scope (the pages' own) stays saved.
       final activeProject = mainProjectUid;
       final savedScope = scopeUid;
       final staleProject =
@@ -3785,17 +3579,11 @@ class AppState extends ChangeNotifier {
   String? get taskError => session.taskError;
   set taskError(String? v) => session.taskError = v;
 
-  /// Tasks view filters (not saved): which tasks and a tag. The folder is
-  /// the one Home scope ([scopeUid]), shared with notes, Day and Today.
-  TaskFilter get taskFilter => session.taskFilter;
-  set taskFilter(TaskFilter v) => session.taskFilter = v;
+  /// The task tag filter (not saved): Home's Board applies it to its task
+  /// cards. The folder is the one Home scope ([scopeUid]), shared with
+  /// notes, Day and Today.
   String? get taskTagFilter => session.taskTagFilter;
   set taskTagFilter(String? v) => session.taskTagFilter = v;
-
-  void setTaskFilter(TaskFilter f) {
-    taskFilter = f;
-    notifyListeners();
-  }
 
   void setTaskTagFilter(String? tag) {
     taskTagFilter = taskTagFilter == tag ? null : tag;
@@ -3858,8 +3646,8 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Personal tasks past due: Home's Overdue tile, the group the Tasks panel
-  /// shows. Project tasks count only once assigned to you (not built yet).
+  /// Personal tasks past due: Home's Overdue tile. Project tasks count only
+  /// once assigned to you (not built yet).
   List<Task> personalOverdue([DateTime? now]) {
     final n = now ?? DateTime.now();
     return [
@@ -4954,9 +4742,6 @@ class AppState extends ChangeNotifier {
   void _setEvents(List<Event> loaded) {
     session.applyEvents(loaded);
     _dropCaches();
-    if (eventTagFilter != null && !eventTags.contains(eventTagFilter)) {
-      eventTagFilter = null;
-    }
     // An edit with unsaved text outlives its event (deleted elsewhere, e.g.
     // by a sync): it stays, and [orphanDraftNotice] says so.
     _eventDrafts.removeWhere(
@@ -5005,35 +4790,6 @@ class AppState extends ChangeNotifier {
       ({for (final e in events) ..._plainTags(e.categories)}.toList()..sort());
 
   List<String> eventTagsOf(Event e) => _plainTags(e.categories);
-
-  /// Events panel tag filter (not saved); null shows every event.
-  String? get eventTagFilter => session.eventTagFilter;
-  set eventTagFilter(String? v) => session.eventTagFilter = v;
-
-  void setEventTagFilter(String? tag) {
-    eventTagFilter = eventTagFilter == tag ? null : tag;
-    notifyListeners();
-  }
-
-  /// Events after the folder scope and tag filter, for the agenda (past
-  /// included).
-  List<Event> get filteredEvents => [
-    for (final e in events)
-      if (eventInScope(e) &&
-          (eventTagFilter == null || e.categories.contains(eventTagFilter)))
-        e,
-  ];
-
-  /// Agenda groups from the day of [from] for [days] days: Today, Tomorrow,
-  /// This week, Later (empty groups left out). Recurring events are expanded;
-  /// see [upcomingGroups].
-  List<AgendaGroup> upcomingOccurrences(DateTime from, int days) =>
-      upcomingGroups(filteredEvents, from, days);
-
-  /// Occurrences that ended before the day of [from], within the last [days]
-  /// days, latest first.
-  List<EventOccurrence> pastOccurrences(DateTime from, [int days = 30]) =>
-      pastAgenda(filteredEvents, from, days);
 
   /// Saves, reloads the events and syncs. False (with [error] set when the
   /// cause is the Space) if nothing was saved.
@@ -6513,7 +6269,6 @@ class AppState extends ChangeNotifier {
   }
 
   String get _foldersKey => 'davdart.folders.collapsed.v1.$_spaceKey';
-  String get _tagsOpenKey => 'davdart.tags.open.v1.$_spaceKey';
 
   void _saveCollapsed() {
     if (collapsed.isEmpty) {
@@ -6540,27 +6295,6 @@ class AppState extends ChangeNotifier {
       // Corrupt value: ignored, the next toggle overwrites it.
     }
   }
-
-  /// Whether the user left the Notes tags list open in this Space.
-  bool get tagsOpen => _tagsOpen;
-  bool get _tagsOpen => session.tagsOpen;
-  set _tagsOpen(bool v) => session.tagsOpen = v;
-
-  /// The tags list shows open while a tag filter is active, so the active
-  /// tag stays visible.
-  bool get tagsExpanded => tagsOpen || tag != null;
-
-  bool get _taskTagsOpen => session.taskTagsOpen;
-  set _taskTagsOpen(bool v) => session.taskTagsOpen = v;
-  bool get _eventTagsOpen => session.eventTagsOpen;
-  set _eventTagsOpen(bool v) => session.eventTagsOpen = v;
-
-  /// Tags drawer open flags of the Tasks and Events panels (per Space,
-  /// saved); each shows open while its tag filter is active.
-  bool get taskTagsExpanded => _taskTagsOpen || taskTagFilter != null;
-  bool get eventTagsExpanded => _eventTagsOpen || eventTagFilter != null;
-  String get _taskTagsOpenKey => 'davdart.tasktags.open.v1.$_spaceKey';
-  String get _eventTagsOpenKey => 'davdart.eventtags.open.v1.$_spaceKey';
 
   // ---- The selected day and the Home Board's kinds ----
 
@@ -6684,81 +6418,6 @@ class AppState extends ChangeNotifier {
       prefs?.write(_homeCardKey(slug), 'true');
     } else {
       prefs?.remove(_homeCardKey(slug));
-    }
-    notifyListeners();
-  }
-
-  /// The Tasks panel's groups, top to bottom.
-  static const taskGroups = [
-    'overdue',
-    'today',
-    'upcoming',
-    'no-date',
-    'others',
-    'completed',
-  ];
-
-  String _taskGroupKey(String g) => 'davdart.tasks.$g.collapsed.v1';
-
-  /// "Assigned to others" starts folded; the rest start open.
-  bool taskGroupCollapsed(String g) =>
-      _taskGroupMemory[g] ??
-      switch (prefs?.read(_taskGroupKey(g))) {
-        'true' => true,
-        'false' => false,
-        _ => g == 'others',
-      };
-  Map<String, bool> get _taskGroupMemory => session.taskGroupMemory;
-
-  void setTaskGroupCollapsed(String g, bool v) {
-    _taskGroupMemory[g] = v;
-    prefs?.write(_taskGroupKey(g), v ? 'true' : 'false');
-    notifyListeners();
-  }
-
-  /// Shows only the groups in [open] expanded in the Tasks panel (the rest
-  /// fold), so a Home tile lands on the tasks it counted. Completed needs
-  /// the filter to show them.
-  void focusTaskGroups(Set<String> open) {
-    for (final g in taskGroups) {
-      _taskGroupMemory[g] = !open.contains(g);
-      prefs?.write(_taskGroupKey(g), open.contains(g) ? 'false' : 'true');
-    }
-    if (open.contains('completed') && taskFilter == TaskFilter.open) {
-      setTaskFilter(TaskFilter.all);
-    } else if (!open.contains('completed') &&
-        taskFilter == TaskFilter.completed) {
-      setTaskFilter(TaskFilter.all);
-    }
-    notifyListeners();
-  }
-
-  void setTaskTagsOpen(bool v) {
-    _taskTagsOpen = v;
-    _flag(_taskTagsOpenKey, v);
-    notifyListeners();
-  }
-
-  void setEventTagsOpen(bool v) {
-    _eventTagsOpen = v;
-    _flag(_eventTagsOpenKey, v);
-    notifyListeners();
-  }
-
-  void _flag(String key, bool v) {
-    if (v) {
-      prefs?.write(key, 'true');
-    } else {
-      prefs?.remove(key);
-    }
-  }
-
-  void setTagsOpen(bool v) {
-    _tagsOpen = v;
-    if (v) {
-      prefs?.write(_tagsOpenKey, 'true');
-    } else {
-      prefs?.remove(_tagsOpenKey);
     }
     notifyListeners();
   }

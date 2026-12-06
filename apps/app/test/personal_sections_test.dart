@@ -49,55 +49,6 @@ Future<AppState> _app(WidgetTester t) => pumpTasksApp(
 );
 
 void main() {
-  testWidgets('the Personal panels show only the personal layer', (t) async {
-    final s = await _app(t);
-    // The project scope is open, yet the panels stay personal.
-    s.openProjectTab('p');
-    await t.pumpAndSettle();
-    s.setSection(Section.notes);
-    await t.pumpAndSettle();
-    expect(
-      find.descendant(of: _k('notes-body'), matching: find.text('Loose note')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: _k('notes-body'),
-        matching: find.text('Project note'),
-      ),
-      findsNothing,
-    );
-    s.setSection(Section.tasks);
-    await t.pumpAndSettle();
-    expect(
-      find.descendant(of: _k('tasks-view'), matching: find.text('Loose task')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: _k('tasks-view'),
-        matching: find.text('Project task'),
-      ),
-      findsNothing,
-    );
-    s.setSection(Section.events);
-    await t.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: _k('events-view'),
-        matching: find.text('Loose event'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: _k('events-view'),
-        matching: find.text('Project event'),
-      ),
-      findsNothing,
-    );
-  });
-
   testWidgets('Home new items go under a Personal container, created lazily', (
     t,
   ) async {
@@ -132,7 +83,6 @@ void main() {
     await t.ensureVisible(_k('home-tasks-all'));
     await t.tap(_k('home-tasks-all'));
     await t.pumpAndSettle();
-    expect(s.section, Section.tasks);
     // The shared Tasks page of the Space, not the project's: the link leaves
     // the project scope behind.
     expect(s.workspacePage, WorkspacePage.tasks);
@@ -165,8 +115,7 @@ void main() {
         _note('loose', 'Loose note'),
       ],
     );
-    expect(s.personalNotes.map((n) => n.uid), isNot(contains('pc')));
-    expect(s.filteredPersonal.map((n) => n.uid), isNot(contains('pc')));
+    expect(s.filtered.map((n) => n.uid), isNot(contains('pc')));
     // The whole-Space tree hides the container and promotes its children.
     expect(s.spaceTreeRoots.map((n) => n.note.uid), contains('inside'));
     expect(s.spaceTreeRoots.map((n) => n.note.uid), isNot(contains('pc')));

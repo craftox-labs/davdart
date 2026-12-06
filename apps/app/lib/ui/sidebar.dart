@@ -4,11 +4,9 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'key_nav_ui.dart';
-import 'events_panel.dart';
 import 'projects_panel.dart';
 import 'resize_handle.dart';
 import 'sections.dart';
-import 'tasks_panel.dart';
 import 'theme.dart';
 
 /// The side panel: shows the section chosen on the icon rail ([AppState.section]).
@@ -67,28 +65,26 @@ class Sidebar extends StatelessWidget {
 }
 
 /// The section the panel shows: the chosen one, or the first the Space (and
-/// sign-in, and scope) allow. A section whose surface is its page only has no
-/// panel ([AppState.panelSection]).
+/// sign-in, and scope) allow. The personal sections open pages and have no
+/// panel, so the panel shows the workspace's Projects navigation instead.
 Section visibleSection(AppState state) {
-  var section = state.panelSection;
-  if (section == Section.account && !state.canSignIn) section = Section.notes;
+  final section = state.section == Section.account && !state.canSignIn
+      ? Section.projects
+      : state.section;
   // A section the Space (or the scope) cannot hold falls back to one it can.
-  if (!state.supportsSection(section) && section != Section.account) {
-    section = state.resolveSection(section);
-  }
-  return section;
+  return state.resolveSection(section);
 }
 
 /// The panel of [section]; [onPick] runs after an action that should close
 /// the narrow sheet.
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
-      // The Inbox is a page with no panel: [visibleSection] sends its section
-      // to the Projects panel, so this case only holds the switch together.
-      Section.inbox => ProjectsPanel(state: state, onPick: onPick),
-      Section.notes => NotesSection(state: state, onPick: onPick),
-      Section.tasks => TasksPanel(state: state, onPick: onPick),
-      Section.events => EventsPanel(state: state, onPick: onPick),
+      // A personal section's surface is its page: [visibleSection] sends it
+      // to the Projects panel, so these cases only hold the switch together.
+      Section.inbox ||
+      Section.notes ||
+      Section.tasks ||
+      Section.events => ProjectsPanel(state: state, onPick: onPick),
       Section.projects => ProjectsPanel(state: state, onPick: onPick),
       Section.overview => ProjectsPanel(state: state, onPick: onPick),
       Section.search => SearchSection(state: state, onPick: onPick),

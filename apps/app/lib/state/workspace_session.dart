@@ -171,30 +171,19 @@ class WorkspaceSession extends ChangeNotifier {
   /// there is no storage).
   final Map<String, String> calScale = {};
   DateTime? homeDay;
-  Map<String, bool> calendarSectionCollapsed = const {};
 
-  /// The Home Calendar's own toolbar search and Filter, shared with the
-  /// Calendar panel's pinned day: the panel stands beside the grid on a wide
-  /// Home, so a pin that listed an item the grid's filter dropped would be
-  /// one click away from it.
+  /// The Home Calendar's own toolbar search and Filter: the grid's view
+  /// state.
   CalendarFilter homeCalendarFilter = const CalendarFilter();
 
-  /// Tasks and events list filters (not saved), search text and tag, and
-  /// the collapsed folders.
-  TaskFilter taskFilter = TaskFilter.open;
+  /// The task tag filter (not saved), search text and tag, and the
+  /// collapsed folders.
   String? taskTagFilter;
   String? selectedTaskUid;
-  String? eventTagFilter;
   String query = '';
   String boardQuery = '';
   String? tag;
   final Set<String> collapsed = {};
-
-  /// Tag-section collapse state and the task-group collapse memory.
-  bool tagsOpen = false;
-  bool taskTagsOpen = false;
-  bool eventTagsOpen = false;
-  final Map<String, bool> taskGroupMemory = {};
 
   // ---- The focused page (tab-level state) ---------------------------------
   //
@@ -1157,19 +1146,13 @@ class WorkspaceSession extends ChangeNotifier {
     tree = NoteTree.build(const []);
     savedViews.clear();
     selectedTaskUid = null;
-    taskFilter = TaskFilter.open;
     taskTagFilter = null;
-    eventTagFilter = null;
     query = '';
     boardQuery = '';
     tag = null;
     collapsed.clear();
-    tagsOpen = false;
-    taskTagsOpen = false;
-    eventTagsOpen = false;
     scopeUid = null;
     homeDay = null;
-    calendarSectionCollapsed = const {};
     homeCalendarFilter = const CalendarFilter();
     syncMessage = null;
     syncing = false;

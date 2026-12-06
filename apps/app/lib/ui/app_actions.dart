@@ -100,23 +100,23 @@ Future<void> _openCursor(ActionContext c, OpenMode? mode) async {
 }
 
 /// h, Left: collapse the folder under the cursor, else go to its parent,
-/// else (not in the Notes tree) focus the area to the left.
+/// else (not in a notes tree) focus the area to the left.
 void _left(ActionContext c) {
   final s = c.state;
   final nav = s.nav;
-  if (nav.area == NavArea.panel && s.section == Section.notes) {
-    final uid = nav.cursorEntry('notes')?.uid;
-    final node = uid == null ? null : s.tree.find(uid);
-    if (node != null) {
-      if (node.children.isNotEmpty && !s.collapsed.contains(uid)) {
-        s.toggle(uid!);
-        return;
-      }
-      final parent = node.parent?.note.uid;
-      if (parent != null) {
-        nav.setCursor('notes', parent, dir: -1);
-        return;
-      }
+  final list = navListId(s, nav.area);
+  final entry = list == null ? null : nav.cursorEntry(list);
+  final uid = entry?.tree == true ? entry?.uid : null;
+  final node = uid == null ? null : s.tree.find(uid);
+  if (node != null) {
+    if (node.children.isNotEmpty && !s.collapsed.contains(uid)) {
+      s.toggle(uid!);
+      return;
+    }
+    final parent = node.parent?.note.uid;
+    if (parent != null) {
+      nav.setCursor(list!, parent, dir: -1);
+      return;
     }
   }
   if (nav.area == NavArea.main &&
@@ -132,17 +132,17 @@ void _left(ActionContext c) {
 void _right(ActionContext c) {
   final s = c.state;
   final nav = s.nav;
-  if (nav.area == NavArea.panel && s.section == Section.notes) {
-    final uid = nav.cursorEntry('notes')?.uid;
-    final node = uid == null ? null : s.tree.find(uid);
-    if (node != null && node.children.isNotEmpty) {
-      if (s.collapsed.contains(uid)) {
-        s.toggle(uid!);
-      } else {
-        nav.setCursor('notes', node.children.first.note.uid, dir: 1);
-      }
-      return;
+  final list = navListId(s, nav.area);
+  final entry = list == null ? null : nav.cursorEntry(list);
+  final uid = entry?.tree == true ? entry?.uid : null;
+  final node = uid == null ? null : s.tree.find(uid);
+  if (node != null && node.children.isNotEmpty) {
+    if (s.collapsed.contains(uid)) {
+      s.toggle(uid!);
+    } else {
+      nav.setCursor(list!, node.children.first.note.uid, dir: 1);
     }
+    return;
   }
   if (nav.area == NavArea.main &&
       navListId(s, NavArea.main) == KeyNav.homeList &&
@@ -635,17 +635,17 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'item.new',
-      title: 'New note, task or event for this section',
+      title: 'New note, task or event for this page',
       group: 'Create',
       shortcuts: const ['n'],
-      enabled: (s) => switch (s.section) {
+      enabled: (s) => switch (s.personalPageSection ?? s.section) {
         Section.notes => s.editable,
         Section.tasks => s.tasksEditable,
         Section.events => s.eventsEditable,
         Section.projects => s.editable,
         _ => false,
       },
-      run: (c) => switch (c.state.section) {
+      run: (c) => switch (c.state.personalPageSection ?? c.state.section) {
         Section.notes => showNewNoteDialog(
           c.context,
           c.state,

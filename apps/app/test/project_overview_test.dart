@@ -125,7 +125,15 @@ void main() {
       // The same card as the workspace's: a label, no avatar or title line.
       expect(find.text('ABOUT'), findsOneWidget);
       expect(find.text('Add a description'), findsOneWidget);
-      expect(find.byType(AvatarTitle), findsNothing);
+      // The panel's header avatar is not the page's: the card has no title
+      // line of its own.
+      expect(
+        find.descendant(
+          of: _k('proj-page'),
+          matching: find.byType(AvatarTitle),
+        ),
+        findsNothing,
+      );
       expect(_k('placeholder-project-milestones'), findsNothing);
       expect(find.text('Milestones'), findsNothing);
       // Status is derived; Start and Due are empty note fields. Lead, Team
@@ -640,23 +648,6 @@ void main() {
         findsOneWidget,
       );
       expect(_k('overview-recent-deep'), findsOneWidget);
-      await _end(t);
-    });
-
-    testWidgets('the Calendar tag filter does not empty Upcoming', (t) async {
-      final s = await _app(t);
-      s.setEventTagFilter('not-this-one');
-      await t.pumpAndSettle();
-      // The Calendar panel filters its events; the Overview's own list does
-      // not (its events are the project's, whatever the tag).
-      expect(s.filteredEvents, isEmpty);
-      expect(
-        find.descendant(
-          of: _k('overview-upcoming'),
-          matching: find.text('Kickoff'),
-        ),
-        findsOneWidget,
-      );
       await _end(t);
     });
 
