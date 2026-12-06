@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/state/note_draft.dart';
+import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -115,6 +120,42 @@ void main() {
         t.widget<SectionButton>(_k('rail-ws-${other.id}')).active,
         isFalse,
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Home press mounts the user space', (t) async {
+      final (s, other) = await _app(t);
+      await t.tap(_k('rail-ws-${other.id}'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, other.id);
+      await t.tap(_k('rail-home'));
+      await t.pumpAndSettle();
+      // Home is the user space's place: the press mounts it first.
+      expect(s.isUserSpaceMounted, isTrue);
+      expect(_k('home-page'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_activeRail(t), 'home');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a refused Home mount stays in the workspace', (t) async {
+      final (s, other) = await _app(t);
+      await t.tap(_k('rail-ws-${other.id}'));
+      await t.pumpAndSettle();
+      await t.runAsync(() => s.addNote('Other draft'));
+      final uid = s.notes.firstWhere((n) => n.summary == 'Other draft').uid;
+      s.openNoteTab(uid);
+      s.startEdit(uid);
+      s.draftFor(uid)!.titleController.text = 'Changed';
+      s.leaveGuard = () async => DraftChoice.keep;
+      await t.pumpAndSettle();
+      await t.tap(_k('rail-home'));
+      await t.pumpAndSettle();
+      // The user kept editing: the mount is refused and nothing moves.
+      expect(s.currentSpaceId, other.id);
+      expect(s.isUserSpaceMounted, isFalse);
+      expect(s.activeTab, DocTab.note(uid));
+      expect(_k('home-page'), findsNothing);
       await t.pump(const Duration(seconds: 1));
     });
 

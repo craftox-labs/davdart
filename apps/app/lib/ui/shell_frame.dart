@@ -545,6 +545,15 @@ class IconRail extends StatelessWidget {
 
     /// Home: the main area's personal overview, not a panel.
     Future<void> home() async {
+      // Home is the user space's own place, so mount it first when another
+      // Space is open; a refused mount (the user kept editing unsaved changes)
+      // leaves the workspace exactly as it was. A fixed source without a
+      // catalog has no user space to mount and keeps its Home.
+      if (userSpaceId != null &&
+          !state.isUserSpaceMounted &&
+          !await state.mountUserSpace()) {
+        return;
+      }
       state.clearSearch();
       await state.activateTab(null);
       if (strip) {
