@@ -5,7 +5,6 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'key_nav_ui.dart';
 import 'events_panel.dart';
-import 'inbox_panel.dart';
 import 'projects_panel.dart';
 import 'resize_handle.dart';
 import 'sections.dart';
@@ -68,9 +67,10 @@ class Sidebar extends StatelessWidget {
 }
 
 /// The section the panel shows: the chosen one, or the first the Space (and
-/// sign-in, and scope) allow.
+/// sign-in, and scope) allow. A section whose surface is its page only has no
+/// panel ([AppState.panelSection]).
 Section visibleSection(AppState state) {
-  var section = state.section;
+  var section = state.panelSection;
   if (section == Section.account && !state.canSignIn) section = Section.notes;
   // A section the Space (or the scope) cannot hold falls back to one it can.
   if (!state.supportsSection(section) && section != Section.account) {
@@ -83,7 +83,9 @@ Section visibleSection(AppState state) {
 /// the narrow sheet.
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
-      Section.inbox => InboxPanel(state: state, onPick: onPick),
+      // The Inbox is a page with no panel: [visibleSection] sends its section
+      // to the Projects panel, so this case only holds the switch together.
+      Section.inbox => ProjectsPanel(state: state, onPick: onPick),
       Section.notes => NotesSection(state: state, onPick: onPick),
       Section.tasks => TasksPanel(state: state, onPick: onPick),
       Section.events => EventsPanel(state: state, onPick: onPick),

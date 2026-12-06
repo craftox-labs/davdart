@@ -27,7 +27,7 @@ import 'detail_header.dart';
 import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
-import 'inbox_panel.dart' show WorkspaceInboxPage;
+import 'inbox_page.dart' show WorkspaceInboxPage;
 import 'workspace_calendar.dart';
 import 'notes_list_page.dart';
 import 'workspace_overview.dart';
