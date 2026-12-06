@@ -2,8 +2,8 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
+import 'agenda_card.dart';
 import 'empty_state.dart';
-import 'events_panel.dart';
 import 'section_label.dart';
 import 'theme.dart';
 
@@ -12,10 +12,11 @@ import 'theme.dart';
 const nothingOnThisDayText = 'Nothing on this day';
 
 /// The one picked-day card: a section label with its action row, then either
-/// the shared [EmptyState] or the day's event and task rows. The Calendar
-/// page and the Events panel's day pin share it; the caller keeps the outer
-/// box (a card on the Calendar, a plain column in the panel) and supplies the
-/// keys and action so each surface keeps its own.
+/// the shared [EmptyState] or the day's event and task rows, both built by the
+/// one shared [AgendaRow]. The Calendar page and the Events panel's day pin
+/// share it; the caller keeps the outer box (a card on the Calendar, a plain
+/// column in the panel) and supplies the keys and action so each surface keeps
+/// its own.
 class DayCard extends StatelessWidget {
   const DayCard({
     super.key,
@@ -53,22 +54,22 @@ class DayCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionLabel(label, upper: false, action: action),
-        SizedBox(height: t.space.xs),
+        SizedBox(height: t.space.rowGap),
         if (empty)
           EmptyState(emptyText, key: emptyKey, padding: emptyPadding)
         else ...[
           for (final o in b.events)
-            EventRow(
+            AgendaRow(
               key: eventRowKey(o),
               state: state,
-              occurrence: o,
+              entry: AgendaEntry.event(o),
               onOpen: onOpen,
             ),
           for (final k in b.tasks)
-            TaskDueRow(
+            AgendaRow(
               key: taskRowKey(k),
               state: state,
-              task: k.task,
+              entry: AgendaEntry.task(k.task, k.day),
               onOpen: onOpen,
             ),
         ],

@@ -223,6 +223,10 @@ class SpaceTokens {
 
   /// Gap between items in a tight line.
   double get inlineGapTight => xs;
+
+  /// The nudge that puts a small mark (a repeat icon) on the first line of the
+  /// text beside it, rather than above it.
+  double get lineNudge => xxs;
 }
 
 /// Corner radii.
