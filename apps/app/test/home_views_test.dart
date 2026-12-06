@@ -27,6 +27,7 @@ Future<AppState> _app(
         parentUid: 'p',
         categories: const ['status-todo'],
       ),
+      Note(uid: 'plain', summary: 'Plain note', parentUid: 'p'),
       Note(
         uid: 'loose',
         summary: 'Loose note',
@@ -80,6 +81,8 @@ void main() {
     await t.tap(_k('home-tab-board'));
     await t.pumpAndSettle();
     expect(_k('home-board-tab'), findsOneWidget);
+    // The Board is the status cards: both notes of the Space that carry one,
+    // the plain note not among them.
     for (final title in ['Project note', 'Loose note']) {
       expect(
         find.descendant(of: _k('home-board-tab'), matching: find.text(title)),
@@ -87,14 +90,45 @@ void main() {
         reason: 'board: $title',
       );
     }
+    expect(
+      find.descendant(
+        of: _k('home-board-tab'),
+        matching: find.text('Plain note'),
+      ),
+      findsNothing,
+    );
     await t.tap(_k('home-tab-notes'));
     await t.pumpAndSettle();
     expect(_k('home-notes-tab'), findsOneWidget);
+    // The notes of the whole Space, whatever project they sit under; a note
+    // with a status is a board item and the list hides it by default.
+    expect(
+      find.descendant(
+        of: _k('home-notes-tab'),
+        matching: find.text('Plain note'),
+      ),
+      findsOneWidget,
+      reason: 'notes: the whole Space',
+    );
+    for (final title in ['Project note', 'Loose note']) {
+      expect(
+        find.descendant(of: _k('home-notes-tab'), matching: find.text(title)),
+        findsNothing,
+        reason: 'notes (board items hidden): $title',
+      );
+    }
+    // The Filter's Include board items shows them, in the same list.
+    await t.tap(_k('wn-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-filter-board-items'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
     for (final title in ['Project note', 'Loose note']) {
       expect(
         find.descendant(of: _k('home-notes-tab'), matching: find.text(title)),
         findsOneWidget,
-        reason: 'notes: $title',
+        reason: 'notes (board items included): $title',
       );
     }
   });
