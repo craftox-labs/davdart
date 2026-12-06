@@ -547,6 +547,25 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('a stat tile has the card header on top, then the figure, '
+        'then the caption, level with the Details header', (t) async {
+      await _app(t);
+      final label = find.descendant(
+        of: _k('proj-tile-rate'),
+        matching: find.text('COMPLETION RATE'),
+      );
+      expect(label, findsOneWidget);
+      final value = t.getTopLeft(_k('proj-tile-rate-value')).dy;
+      final caption = t.getTopLeft(_k('proj-tile-rate-caption')).dy;
+      expect(t.getTopLeft(label).dy, lessThan(value));
+      expect(value, lessThan(caption));
+      expect(
+        t.getTopLeft(label).dy,
+        closeTo(t.getTopLeft(find.text('DETAILS')).dy, 1),
+      );
+      await _end(t);
+    });
+
     testWidgets('Recent shows who changed what, opens the item, and keeps '
         'items without activity', (t) async {
       final s = await _app(t);

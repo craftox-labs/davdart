@@ -433,7 +433,7 @@ final _rules = <_Rule>[
       'lib/ui/workspace_overview.dart': 1, // Portfolio row
       // The phone switcher's page inset, the progress line, the stat tile's
       // cardInset, the "+n more" link and the upcoming group gap.
-      'lib/ui/project_overview.dart': 2,
+      'lib/ui/project_overview.dart': 1,
       'lib/ui/tasks_by_status_card.dart': 1, // the status rows' vertical gap
     },
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',

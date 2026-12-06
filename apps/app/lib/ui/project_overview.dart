@@ -20,7 +20,7 @@ import 'comments_section.dart';
 import 'note_inline.dart' show noteInlineValue;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
-import 'section_card.dart';
+import 'section_card.dart' show CardHeader, SectionCard, cardPadding;
 import 'page_layout.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -501,21 +501,18 @@ class _Tile extends StatelessWidget {
     final card = CardBox(
       key: Key('$keyPrefix-$id'),
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
-      padding: EdgeInsets.all(t.space.cardInset),
+      padding: cardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // The same header as every card (CardHeader), then the figure.
+          CardHeader(stat.label, tall: !narrowLayout(context)),
+          SizedBox(height: t.space.cardHeadGap),
           Text(
             stat.valueText ?? '${stat.value}',
             key: Key('$keyPrefix-$id-value'),
             style: large ? t.type.displayStyle : t.type.titleStyle,
-          ),
-          Text(
-            stat.label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.captionStyle.copyWith(color: t.muted),
           ),
           if (stat.caption != null)
             Text(
