@@ -483,6 +483,227 @@ class _FoldColumn extends StatelessWidget {
   );
 }
 
+/// One notes row's furniture, shared by every notes surface (the panel and
+/// the main-area lists): the context menu, the drag, the selected tone. A
+/// press on a folder is [onFolder] (default: open it as the panel's scope).
+Widget notesRowEntry(
+  BuildContext context,
+  AppState state,
+  String uid, {
+  required VoidCallback onPick,
+  void Function(String uid)? onFolder,
+  required NoteDragSource source,
+  required Widget child,
+  bool on = false,
+}) {
+  final t = tokensOf(context);
+  return NoteContextMenu(
+    state: state,
+    uid: uid,
+    onOpen: onPick,
+    child: NoteDraggable(
+      uid: uid,
+      source: source,
+      label: state.tree.find(uid)?.note.summary ?? '',
+      child: FTappable(
+        onPress: () {
+          final n = state.tree.find(uid)?.note;
+          if (n == null) return;
+          if (AppState.isFolder(n)) {
+            if (onFolder != null) {
+              onFolder(uid);
+            } else {
+              state.guarded(() => state.openFolder(uid));
+            }
+          } else {
+            state.clickNote(uid);
+          }
+          onPick();
+        },
+        child: Surface(
+          selected: on,
+          padding: EdgeInsets.symmetric(
+            horizontal: t.space.md,
+            vertical: t.space.rowInsetSm,
+          ),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// The folder tree of a notes surface: [roots] as indented rows with
+/// collapsible folders, drops and the notes' context menus. The keyboard rows
+/// are added to [rows]. [mode] keeps the fold memory per surface; [scopeOn]
+/// marks a folder; a press on a folder is [onFolder] (default: open it as
+/// the panel's scope).
+List<Widget> notesTreeRows(
+  BuildContext context,
+  AppState state, {
+  required List<NoteNode> roots,
+  required String mode,
+  required List<NavEntry> rows,
+  required VoidCallback onPick,
+  String? scopeOn,
+  void Function(String uid)? onFolder,
+}) {
+  final t = tokensOf(context);
+  final projects = state.projectIndex;
+  Widget entry(
+    String uid, {
+    required NoteDragSource source,
+    required Widget child,
+    bool on = false,
+  }) => notesRowEntry(
+    context,
+    state,
+    uid,
+    source: source,
+    child: child,
+    on: on,
+    onPick: onPick,
+    onFolder: onFolder,
+  );
+  // Folders that opened or shut since the last build: a bulk change (all
+  // of them) folds without animation.
+  final prevFolds = (_foldPrev[state] ??= {})[mode];
+  final nowFolds = {...state.collapsed};
+  final changed = prevFolds == null
+      ? 0
+      : prevFolds.difference(nowFolds).length +
+            nowFolds.difference(prevFolds).length;
+  _foldPrev[state]![mode] = nowFolds;
+  final foldAnimate = changed <= Motion.maxFolds;
+
+  /// Rows [nodes] show now (open folders count their children), stopping
+  /// once past [limit].
+  int visibleRows(List<NoteNode> nodes, int limit) {
+    var c = 0;
+    for (final n in nodes) {
+      c++;
+      if (n.children.isNotEmpty && !state.collapsed.contains(n.note.uid)) {
+        c += visibleRows(n.children, limit - c);
+      }
+      if (c > limit) return c;
+    }
+    return c;
+  }
+
+  // Rows of [nodes] and (folded in a FadeSize, small subtrees only) of
+  // their subtrees. [live] is false inside a collapsed folder: those rows
+  // are built (lazily, only while a fold runs) but are not in the keyboard
+  // list. A big subtree folds without animation and builds only when open.
+  List<Widget> walk(List<NoteNode> nodes, int depth, bool live) {
+    final out = <Widget>[];
+    for (final n in nodes) {
+      final kids = n.children.isNotEmpty;
+      final open = !state.collapsed.contains(n.note.uid);
+      final on = state.peekUid == n.note.uid || scopeOn == n.note.uid;
+      Widget row = entry(
+        n.note.uid,
+        source: NoteDragSource.tree,
+        on: on,
+        child: Padding(
+          padding: EdgeInsets.only(left: depth * t.sizes.treeIndent),
+          child: Row(
+            children: [
+              SizedBox(
+                width: t.sizes.chevronBox,
+                child: kids
+                    ? FTappable(
+                        semanticsLabel: open ? 'Collapse' : 'Expand',
+                        behavior: HitTestBehavior.opaque,
+                        onPress: () => state.toggle(n.note.uid),
+                        child: Icon(
+                          open
+                              ? FLucideIcons.chevronDown
+                              : FLucideIcons.chevronRight,
+                          size: t.icons.md,
+                          color: t.muted,
+                        ),
+                      )
+                    : null,
+              ),
+              if (AppState.isFolder(n.note)) ...[
+                Icon(
+                  projects.isProject(n.note.uid)
+                      ? FLucideIcons.folderKanban
+                      : open && kids
+                      ? FLucideIcons.folderOpen
+                      : FLucideIcons.folder,
+                  size: t.icons.tree,
+                  color: t.muted,
+                ),
+                SizedBox(width: t.space.sm),
+              ],
+              Expanded(
+                child: OverflowTip(n.note.summary, style: t.type.bodyStyle),
+              ),
+              UnseenDot(state: state, uid: n.note.uid),
+            ],
+          ),
+        ),
+      );
+      if (AppState.isFolder(n.note)) {
+        row = MoveDropTarget(
+          key: Key('drop-${n.note.uid}'),
+          state: state,
+          folderUid: n.note.uid,
+          child: row,
+        );
+      }
+      final uid = n.note.uid;
+      if (live) {
+        rows.add(
+          NavEntry(
+            uid,
+            uid: uid,
+            open: (mode) async {
+              if (AppState.isFolder(n.note)) {
+                await state.guarded(() => state.openFolder(uid));
+              } else {
+                await state.openNote(uid, mode: mode);
+              }
+            },
+          ),
+        );
+      }
+      out.add(
+        NavRow(
+          key: ValueKey('nav-notes-$uid'),
+          nav: state.nav,
+          list: 'notes',
+          id: uid,
+          child: row,
+        ),
+      );
+      if (kids) {
+        final small = visibleRows(n.children, Motion.maxRows) <= Motion.maxRows;
+        if (!small) {
+          if (open) out.addAll(walk(n.children, depth + 1, live));
+        } else {
+          out.add(
+            FadeSize(
+              key: ValueKey('fold-$uid'),
+              visible: open,
+              appear: false,
+              animate: foldAnimate,
+              child: _FoldColumn(
+                eager: open ? walk(n.children, depth + 1, live) : null,
+                lazy: () => walk(n.children, depth + 1, false),
+              ),
+            ),
+          );
+        }
+      }
+    }
+    return out;
+  }
+
+  return walk(roots, 0, true);
+}
+
 /// Notes: the Space name, then the current scope's notes as a list (the
 /// default), with folders named as group labels, or as the folder tree. A
 /// List | Tree toggle appears when the scope has sub-folders; the choice is
@@ -512,7 +733,6 @@ class NotesSection extends _Section {
     final t = tokensOf(context);
     final body = <Widget>[];
     final rows = <NavEntry>[];
-    final projects = state.projectIndex;
     final mode = workspace
         ? 'workspace'
         : scoped
@@ -533,190 +753,35 @@ class NotesSection extends _Section {
         ? state.notesGroupOf(uid)
         : state.personalGroupOf(uid);
 
-    /// One row's furniture: the context menu, the drag, the selected tone.
     Widget entry(
       String uid, {
       required NoteDragSource source,
       required Widget child,
       bool on = false,
-    }) => NoteContextMenu(
-      state: state,
-      uid: uid,
-      onOpen: onPick,
-      child: NoteDraggable(
-        uid: uid,
-        source: source,
-        label: state.tree.find(uid)?.note.summary ?? '',
-        child: FTappable(
-          onPress: () {
-            final n = state.tree.find(uid)?.note;
-            if (n == null) return;
-            if (AppState.isFolder(n)) {
-              state.guarded(() => state.openFolder(uid));
-            } else {
-              state.clickNote(uid);
-            }
-            onPick();
-          },
-          child: Surface(
-            selected: on,
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.md,
-              vertical: t.space.rowInsetSm,
-            ),
-            child: child,
-          ),
-        ),
-      ),
+    }) => notesRowEntry(
+      context,
+      state,
+      uid,
+      source: source,
+      child: child,
+      on: on,
+      onPick: onPick,
     );
 
     if (view == NotesView.tree) {
-      // Folders that opened or shut since the last build: a bulk change (all
-      // of them) folds without animation.
-      final prevFolds = (_foldPrev[state] ??= {})[mode];
-      final nowFolds = {...state.collapsed};
-      final changed = prevFolds == null
-          ? 0
-          : prevFolds.difference(nowFolds).length +
-                nowFolds.difference(prevFolds).length;
-      _foldPrev[state]![mode] = nowFolds;
-      final foldAnimate = changed <= Motion.maxFolds;
-
-      /// Rows [nodes] show now (open folders count their children), stopping
-      /// once past [limit].
-      int visibleRows(List<NoteNode> nodes, int limit) {
-        var c = 0;
-        for (final n in nodes) {
-          c++;
-          if (n.children.isNotEmpty && !state.collapsed.contains(n.note.uid)) {
-            c += visibleRows(n.children, limit - c);
-          }
-          if (c > limit) return c;
-        }
-        return c;
-      }
-
-      // Rows of [nodes] and (folded in a FadeSize, small subtrees only) of
-      // their subtrees. [live] is false inside a collapsed folder: those rows
-      // are built (lazily, only while a fold runs) but are not in the keyboard
-      // list. A big subtree folds without animation and builds only when open.
-      List<Widget> walk(List<NoteNode> nodes, int depth, bool live) {
-        final out = <Widget>[];
-        for (final n in nodes) {
-          final kids = n.children.isNotEmpty;
-          final open = !state.collapsed.contains(n.note.uid);
-          final on = state.peekUid == n.note.uid || scopeOn == n.note.uid;
-          Widget row = entry(
-            n.note.uid,
-            source: NoteDragSource.tree,
-            on: on,
-            child: Padding(
-              padding: EdgeInsets.only(left: depth * t.sizes.treeIndent),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: t.sizes.chevronBox,
-                    child: kids
-                        ? FTappable(
-                            semanticsLabel: open ? 'Collapse' : 'Expand',
-                            behavior: HitTestBehavior.opaque,
-                            onPress: () => state.toggle(n.note.uid),
-                            child: Icon(
-                              open
-                                  ? FLucideIcons.chevronDown
-                                  : FLucideIcons.chevronRight,
-                              size: t.icons.md,
-                              color: t.muted,
-                            ),
-                          )
-                        : null,
-                  ),
-                  if (AppState.isFolder(n.note)) ...[
-                    Icon(
-                      projects.isProject(n.note.uid)
-                          ? FLucideIcons.folderKanban
-                          : open && kids
-                          ? FLucideIcons.folderOpen
-                          : FLucideIcons.folder,
-                      size: t.icons.tree,
-                      color: t.muted,
-                    ),
-                    SizedBox(width: t.space.sm),
-                  ],
-                  Expanded(
-                    child: OverflowTip(n.note.summary, style: t.type.bodyStyle),
-                  ),
-                  UnseenDot(state: state, uid: n.note.uid),
-                ],
-              ),
-            ),
-          );
-          if (AppState.isFolder(n.note)) {
-            row = MoveDropTarget(
-              key: Key('drop-${n.note.uid}'),
-              state: state,
-              folderUid: n.note.uid,
-              child: row,
-            );
-          }
-          final uid = n.note.uid;
-          if (live) {
-            rows.add(
-              NavEntry(
-                uid,
-                uid: uid,
-                open: (mode) async {
-                  if (AppState.isFolder(n.note)) {
-                    await state.guarded(() => state.openFolder(uid));
-                  } else {
-                    await state.openNote(uid, mode: mode);
-                  }
-                },
-              ),
-            );
-          }
-          out.add(
-            NavRow(
-              key: ValueKey('nav-notes-$uid'),
-              nav: state.nav,
-              list: 'notes',
-              id: uid,
-              child: row,
-            ),
-          );
-          if (kids) {
-            final small =
-                visibleRows(n.children, Motion.maxRows) <= Motion.maxRows;
-            if (!small) {
-              if (open) out.addAll(walk(n.children, depth + 1, live));
-            } else {
-              out.add(
-                FadeSize(
-                  key: ValueKey('fold-$uid'),
-                  visible: open,
-                  appear: false,
-                  animate: foldAnimate,
-                  child: _FoldColumn(
-                    eager: open ? walk(n.children, depth + 1, live) : null,
-                    lazy: () => walk(n.children, depth + 1, false),
-                  ),
-                ),
-              );
-            }
-          }
-        }
-        return out;
-      }
-
       body.addAll(
-        walk(
-          workspace
+        notesTreeRows(
+          context,
+          state,
+          roots: workspace
               ? state.spaceTreeRoots
               : scoped
               ? state.noteTreeRoots
               : state.personalTreeRoots,
-          0,
-          true,
+          mode: mode,
+          rows: rows,
+          onPick: onPick,
+          scopeOn: scopeOn,
         ),
       );
     } else {
