@@ -101,6 +101,24 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('the phone strip marks the page it closed the drawer on', (
+      t,
+    ) async {
+      final (s, _) = await _app(t, size: const Size(360, 800));
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+      await t.tap(_k('rail-events'));
+      await t.pumpAndSettle();
+      expect(_k('side-menu'), findsNothing);
+      expect(s.workspacePage, WorkspacePage.calendar);
+      // Reopened, the drawer marks the page showing, not the panel behind it.
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+      expect(_activeRail(t), 'events');
+      expect(t.widget<SectionButton>(_k('rail-projects')).active, isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a page from another workspace mounts the user space', (
       t,
     ) async {
