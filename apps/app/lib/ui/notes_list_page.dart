@@ -153,6 +153,9 @@ class _NotesListPageState extends State<NotesListPage> {
               hidden: () => _folds.isCollapsed(_groupKey(g)),
             ),
       ]);
+    } else if (entries.isEmpty) {
+      // Nothing to show: do not leave the last tree's rows answering keys.
+      state.nav.publish(KeyNav.homeList, const []);
     }
 
     final canAdd = state.supportsNotes && state.editable;

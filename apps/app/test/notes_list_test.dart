@@ -395,6 +395,20 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('an empty tree publishes no rows to the keyboard list', (
+      t,
+    ) async {
+      final s = await tree(t);
+      expect(s.nav.rowsOf(KeyNav.homeList), isNotEmpty);
+      for (final uid in ['n1', 'n2', 'n3', 'loose']) {
+        await s.deleteNote(uid);
+      }
+      await t.pumpAndSettle();
+      expect(_k('wn-empty'), findsOneWidget);
+      expect(s.nav.rowsOf(KeyNav.homeList), isEmpty);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('leaving the Tree drops the folder the page was on', (
       t,
     ) async {
