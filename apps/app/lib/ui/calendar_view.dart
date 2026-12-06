@@ -721,10 +721,9 @@ class _CalendarViewState extends State<CalendarView> {
                 children: [
                   toolbar,
                   SizedBox(height: t.space.cardGap),
-                  // The grid and the agenda side by side wide (8:4), the
-                  // picked day's card under both at the full page width as it
-                  // was. Narrow, one column: the grid, the picked day, then
-                  // the agenda. The cells align to the top: a long agenda must
+                  // The grid beside a right column wide (8:4): the picked
+                  // day's card first, the agenda under it. Narrow, one column
+                  // in the same order: the grid, the picked day, the agenda. The cells align to the top: a long agenda must
                   // not stretch the grid card past its own weeks.
                   Grid12(
                     key: const Key('calendar-columns'),
@@ -732,8 +731,17 @@ class _CalendarViewState extends State<CalendarView> {
                     cells: beside
                         ? [
                             GridCell(span: 8, child: grid),
-                            GridCell(span: 4, child: agenda),
-                            GridCell(span: 12, child: list),
+                            GridCell(
+                              span: 4,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  list,
+                                  SizedBox(height: t.space.cardGap),
+                                  agenda,
+                                ],
+                              ),
+                            ),
                           ]
                         : [
                             GridCell(

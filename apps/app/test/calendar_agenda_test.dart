@@ -77,9 +77,7 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('an overdue task in Today shows the day it was due', (
-      t,
-    ) async {
+    testWidgets('an overdue task in Today shows the day it was due', (t) async {
       await _calendar(
         t,
         tasks: [mkTask('late', summary: 'Late thing', days: -2)],
@@ -123,28 +121,33 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('wide, the agenda stands beside the grid, not under it', (
-      t,
-    ) async {
-      await _calendar(
-        t,
-        size: const Size(1600, 900),
-        events: [
-          mkEvent('standup', summary: 'Standup', days: 0),
-          mkEvent('review', summary: 'Review', days: 4, hour: 15),
-        ],
-      );
-      final grid = t.getRect(_k('calendar-grid'));
-      final agenda = t.getRect(_k('calendar-agenda'));
-      // Same row, to the grid's right, sharing its top edge.
-      expect(agenda.left, greaterThan(grid.right));
-      expect(agenda.top, closeTo(grid.top, 1));
-      expect(agenda.width, lessThan(grid.width));
-      expect(agenda.height, isPositive);
-      expect(_agendaText('Review'), findsOneWidget);
-      expect(t.takeException(), isNull);
-      await _end(t);
-    });
+    testWidgets(
+      'wide, the day card and the agenda stand in a column beside the grid',
+      (t) async {
+        await _calendar(
+          t,
+          size: const Size(1600, 900),
+          events: [
+            mkEvent('standup', summary: 'Standup', days: 0),
+            mkEvent('review', summary: 'Review', days: 4, hour: 15),
+          ],
+        );
+        final grid = t.getRect(_k('calendar-grid'));
+        final agenda = t.getRect(_k('calendar-agenda'));
+        final day = t.getRect(_k('calendar-day-card'));
+        // The right column: the picked day's card first, sharing the grid's top
+        // edge, the agenda under it.
+        expect(agenda.left, greaterThan(grid.right));
+        expect(day.left, closeTo(agenda.left, 1));
+        expect(day.top, closeTo(grid.top, 1));
+        expect(agenda.top, greaterThanOrEqualTo(day.bottom));
+        expect(agenda.width, lessThan(grid.width));
+        expect(agenda.height, isPositive);
+        expect(_agendaText('Review'), findsOneWidget);
+        expect(t.takeException(), isNull);
+        await _end(t);
+      },
+    );
 
     testWidgets('narrow, the agenda goes under the grid and its day card', (
       t,

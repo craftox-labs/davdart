@@ -1555,8 +1555,13 @@ void main() {
           )
           .first,
     );
-    // The grid fits the window; under it the day card and the agenda scroll.
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    // The grid fits the window, and the day card and the agenda stand in the
+    // column beside it, so nothing is under the grid.
+    expect(
+      t.getTopLeft(_k('calendar-day-card')).dx,
+      greaterThan(t.getTopRight(_k('calendar-grid')).dx),
+    );
+    expect(scroll.position.maxScrollExtent, greaterThanOrEqualTo(0));
     // The bar on the last week's days is a whole bar inside that row, not the
     // sliver a row cut off by the window would leave.
     final bar = _k('calendar-bar-offsite@2026-11-27-2026-11-30');
@@ -1609,50 +1614,52 @@ void main() {
     expect(row.height, lessThanOrEqualTo(sizes.calendarCellChips));
   });
 
-  testWidgets('a project Calendar at 1265x800 scrolls as one piece', (t) async {
-    final s = await _state(t);
-    await _pump(t, s, size: const Size(1265, 800), scoped: true);
-    // The grid fits the height; the picked day's card sits under it and the
-    // view carries both.
-    final scroll = t.state<ScrollableState>(
-      find
-          .descendant(
-            of: _k('calendar-view'),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
-    expect(_k('calendar-day-card'), findsOneWidget);
-    await t.drag(_k('calendar-view'), const Offset(0, -400));
-    await t.pumpAndSettle();
-    expect(t.getBottomLeft(_k('calendar-day-card')).dy, lessThanOrEqualTo(800));
-  });
+  testWidgets(
+    'a project Calendar at 1265x800 keeps its day card beside the grid',
+    (t) async {
+      final s = await _state(t);
+      await _pump(t, s, size: const Size(1265, 800), scoped: true);
+      // The grid fits the height; the picked day's card is first in the column
+      // beside it, level with the grid's top, whole on screen.
+      expect(_k('calendar-day-card'), findsOneWidget);
+      expect(
+        t.getTopLeft(_k('calendar-day-card')).dy,
+        closeTo(t.getTopLeft(_k('calendar-grid')).dy, 1),
+      );
+      expect(
+        t.getBottomLeft(_k('calendar-day-card')).dy,
+        lessThanOrEqualTo(800),
+      );
+    },
+  );
 
-  testWidgets('a project Calendar puts its day under the grid, as Home does', (
-    t,
-  ) async {
-    final s = await _state(t, events: [_event('e20', 'Review', 20)]);
-    await _pump(t, s, scoped: true);
-    expect(_k('calendar-day-card'), findsOneWidget);
-    // No second column: the card is under the grid and spans its width.
-    final card = _k('calendar-day-card');
-    final last = _k('calendar-day-2026-12-6');
-    expect(t.getTopLeft(card).dy, greaterThan(t.getBottomLeft(last).dy));
-    expect(
-      t.getSize(card).width,
-      closeTo(t.getSize(_k('calendar-view')).width, 100),
-    );
-    await t.tap(_k('calendar-day-2026-11-20'));
-    await t.pumpAndSettle();
-    expect(
-      find.descendant(of: card, matching: find.text('Review')),
-      findsOneWidget,
-    );
-    expect(_k('calendar-add-event'), findsOneWidget);
-    // The project's card keeps its own selection; Home's day is untouched.
-    expect(s.homeDay, isNull);
-  });
+  testWidgets(
+    'a project Calendar puts its day card first in the column beside the grid',
+    (t) async {
+      final s = await _state(t, events: [_event('e20', 'Review', 20)]);
+      await _pump(t, s, scoped: true);
+      expect(_k('calendar-day-card'), findsOneWidget);
+      // The card is first in the column beside the grid, level with its top.
+      final card = _k('calendar-day-card');
+      expect(
+        t.getTopLeft(card).dx,
+        greaterThan(t.getTopRight(_k('calendar-grid')).dx),
+      );
+      expect(
+        t.getTopLeft(card).dy,
+        closeTo(t.getTopLeft(_k('calendar-grid')).dy, 1),
+      );
+      await t.tap(_k('calendar-day-2026-11-20'));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(of: card, matching: find.text('Review')),
+        findsOneWidget,
+      );
+      expect(_k('calendar-add-event'), findsOneWidget);
+      // The project's card keeps its own selection; Home's day is untouched.
+      expect(s.homeDay, isNull);
+    },
+  );
 
   testWidgets('a Space without events hides them and the event add', (t) async {
     final s = await _noEventsState(
