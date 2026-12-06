@@ -10,6 +10,7 @@ import '../state/task_rules.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import 'collapsible_section.dart';
+import 'chips.dart';
 import 'day_card.dart';
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
@@ -24,6 +25,7 @@ import 'task_parts.dart';
 import 'page_layout.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
+import 'workspace_avatar.dart';
 
 /// The Events side panel section: an agenda of the Space's events. Today and
 /// Tomorrow, Upcoming (the rest of the next 30 days, recurring events
@@ -435,21 +437,32 @@ class EventRow extends StatelessWidget {
                 ),
                 SizedBox(width: t.space.md),
                 Expanded(
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      OverflowTip(
-                        o.summary.isEmpty ? '(no title)' : o.summary,
-                        style: cancelled
-                            ? t.type.strikethrough.copyWith(color: t.muted)
-                            : null,
-                      ),
-                      if (o.location.isNotEmpty)
-                        OverflowTip(
-                          o.location,
-                          textKey: Key('event-location-$uid'),
-                          style: muted,
+                      _ProjectMark(state: state, uid: uid),
+                      SizedBox(width: t.space.inlineGapTight),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OverflowTip(
+                              o.summary.isEmpty ? '(no title)' : o.summary,
+                              style: cancelled
+                                  ? t.type.strikethrough.copyWith(
+                                      color: t.muted,
+                                    )
+                                  : null,
+                            ),
+                            if (o.location.isNotEmpty)
+                              OverflowTip(
+                                o.location,
+                                textKey: Key('event-location-$uid'),
+                                style: muted,
+                              ),
+                          ],
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -540,23 +553,32 @@ class TaskDueRow extends StatelessWidget {
             ),
             SizedBox(width: t.space.md),
             Expanded(
-              child: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  OverflowTip(
-                    task.summary.isEmpty ? '(no title)' : task.summary,
-                    style: t.type.bodyStyle,
-                  ),
-                  Row(
-                    children: [
-                      Icon(
-                        FLucideIcons.listChecks,
-                        size: t.icons.sm,
-                        color: t.muted,
-                      ),
-                      SizedBox(width: t.space.xxs),
-                      Text('Task', style: muted),
-                    ],
+                  _ProjectMark(state: state, uid: task.uid),
+                  SizedBox(width: t.space.inlineGapTight),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        OverflowTip(
+                          task.summary.isEmpty ? '(no title)' : task.summary,
+                          style: t.type.bodyStyle,
+                        ),
+                        Row(
+                          children: [
+                            Icon(
+                              FLucideIcons.listChecks,
+                              size: t.icons.sm,
+                              color: t.muted,
+                            ),
+                            SizedBox(width: t.space.xxs),
+                            Text('Task', style: muted),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -564,6 +586,29 @@ class TaskDueRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The agenda row's leading mark: a dot in the item's project colour before
+/// its title, with the gutter kept (but empty) when the item is outside any
+/// project, so the titles of a day's rows stay in one column whichever
+/// project they belong to.
+class _ProjectMark extends StatelessWidget {
+  const _ProjectMark({required this.state, required this.uid});
+
+  final AppState state;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final colour = projectColourOf(state, t, uid);
+    return SizedBox(
+      width: t.sizes.calendarDot,
+      child: colour == null
+          ? null
+          : StatusDot(null, color: colour.solid, size: t.sizes.calendarDot),
     );
   }
 }

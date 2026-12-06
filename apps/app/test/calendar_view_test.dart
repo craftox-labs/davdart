@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/entity_look.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/calendar_view.dart';
@@ -9,6 +10,7 @@ import 'package:davdart_app/ui/motion.dart';
 import 'package:davdart_app/ui/chips.dart';
 import 'package:davdart_app/ui/property/option_picker.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:davdart_app/ui/workspace_avatar.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +121,7 @@ Future<void> _pump(
   AppState s, {
   Size size = const Size(1280, 900),
   bool scoped = false,
+  bool whole = false,
   Locale locale = const Locale('en', 'GB'),
   DateTime Function()? clock,
 }) async {
@@ -143,6 +146,7 @@ Future<void> _pump(
                   pageBuilder: (_, _, _) => CalendarView(
                     state: s,
                     scoped: scoped,
+                    whole: whole,
                     now: _now,
                     clock: clock,
                   ),
@@ -946,6 +950,180 @@ void main() {
     expect(
       find.descendant(of: chip(0), matching: find.byType(StatusDot)),
       findsNothing,
+    );
+  });
+
+  testWidgets('each entry takes its project colour, distinct per project', (
+    t,
+  ) async {
+    final s = await _state(
+      t,
+      notes: [
+        Note(
+          uid: 'pa',
+          summary: 'Alpha',
+          parentUid: _container,
+          categories: [folderTag],
+        ),
+        Note(
+          uid: 'pb',
+          summary: 'Beta',
+          parentUid: _container,
+          categories: [folderTag],
+          extraLines: ['X-DAVDART-COLOR:teal'],
+        ),
+      ],
+      events: [
+        _event('e1', 'Alpha ev', 20, parent: 'pa'),
+        _event('e2', 'Beta ev', 20, parent: 'pb'),
+      ],
+    );
+    await _pump(t, s, whole: true);
+    // What the shared helper resolves: Beta stores teal, Alpha none, so it
+    // takes the default hash of its stable id.
+    final alpha = paletteOfLook(Tokens.light, const EntityLook('pa'));
+    final beta = paletteOfLook(
+      Tokens.light,
+      const EntityLook('pb', colour: 'teal'),
+    );
+    expect(alpha, Tokens.light.palette.defaultFor('pa'));
+    expect(beta, Tokens.light.palette.byKey('teal'));
+    expect(alpha.solid, isNot(beta.solid));
+
+    // The two chips of the 20th, found by their title rather than an order
+    // two all-day items tie on.
+    int chipOf(String title) {
+      for (var i = 0; i < 2; i++) {
+        if (t.any(
+          find.descendant(
+            of: _k('calendar-chip-2026-11-20-$i'),
+            matching: find.text(title),
+          ),
+        )) {
+          return i;
+        }
+      }
+      fail('no chip for $title');
+    }
+
+    Finder inChip(String title, Finder f) => find.descendant(
+      of: _k('calendar-chip-2026-11-20-${chipOf(title)}'),
+      matching: f,
+    );
+    Color? fill(String title) => t
+        .widget<ColoredBox>(inChip(title, find.byType(ColoredBox)).first)
+        .color;
+    Color? edge(String title) => t
+        .widget<ColoredBox>(inChip(title, find.byType(ColoredBox)).at(1))
+        .color;
+    TextStyle? style(String title) =>
+        t.widget<Text>(inChip(title, find.text(title))).style;
+
+    // One project's entry is not the other's: its own wash behind, its own
+    // solid for the edge and the text, the pairing the palette helper gives.
+    expect(fill('Alpha ev'), alpha.wash);
+    expect(edge('Alpha ev'), alpha.solid);
+    expect(style('Alpha ev')?.color, alpha.solid);
+    expect(fill('Beta ev'), beta.wash);
+    expect(edge('Beta ev'), beta.solid);
+    expect(style('Beta ev')?.color, beta.solid);
+
+    // The picked day's agenda rows carry the same colour as a dot.
+    await t.tap(_k('calendar-day-2026-11-20'));
+    await t.pumpAndSettle();
+    Color? rowDot(String uid) => t
+        .widget<StatusDot>(
+          find.descendant(
+            of: _k('calendar-event-$uid'),
+            matching: find.byType(StatusDot),
+          ),
+        )
+        .color;
+    expect(rowDot('e1'), alpha.solid);
+    expect(rowDot('e2'), beta.solid);
+  });
+
+  testWidgets('an item outside any project keeps the neutral tone', (t) async {
+    final s = await _state(t, events: [_event('e1', 'Loose ev', 20)]);
+    await _pump(t, s);
+    Finder inChip(Finder f) =>
+        find.descendant(of: _k('calendar-chip-2026-11-20-0'), matching: f);
+    expect(
+      t.widget<ColoredBox>(inChip(find.byType(ColoredBox)).first).color,
+      Tokens.light.eventTint,
+    );
+    expect(
+      t.widget<ColoredBox>(inChip(find.byType(ColoredBox)).at(1)).color,
+      Tokens.light.accent,
+    );
+    expect(
+      t.widget<Text>(inChip(find.text('Loose ev'))).style?.color,
+      Tokens.light.fg,
+    );
+    // Its agenda row keeps the gutter but takes no project dot.
+    await t.tap(_k('calendar-day-2026-11-20'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: _k('calendar-event-e1'),
+        matching: find.byType(StatusDot),
+      ),
+      findsNothing,
+    );
+    // A narrow cell's marker stays the neutral accent too.
+    await _pump(t, s, size: const Size(400, 800));
+    expect(
+      t.widget<StatusDot>(_k('calendar-dot-event-2026-11-20')).color,
+      Tokens.light.accent,
+    );
+  });
+
+  testWidgets('bars and narrow task markers take the project colour', (
+    t,
+  ) async {
+    final s = await _state(
+      t,
+      notes: [
+        Note(
+          uid: 'pa',
+          summary: 'Alpha',
+          parentUid: _container,
+          categories: [folderTag],
+          extraLines: ['X-DAVDART-COLOR:purple'],
+        ),
+      ],
+      events: [
+        Event(
+          uid: 'visit',
+          parentUid: 'pa',
+          summary: 'Artist visit',
+          dtstart: ICalDate.date(2026, 11, 20),
+          dtend: ICalDate.date(2026, 11, 23),
+        ),
+      ],
+      tasks: [_task('t1', 'Delta task', 20, parent: 'pa')],
+    );
+    await _pump(t, s, whole: true);
+    final purple = paletteOfLook(
+      Tokens.light,
+      const EntityLook('pa', colour: 'purple'),
+    );
+    // The multi-day bar: the project's wash behind, its solid on the leading
+    // edge of its first segment.
+    final bar = _k('calendar-bar-visit@2026-11-20-2026-11-16');
+    final boxes = find.descendant(of: bar, matching: find.byType(ColoredBox));
+    expect(t.widget<ColoredBox>(boxes.first).color, purple.wash);
+    expect(t.widget<ColoredBox>(boxes.at(1)).color, purple.solid);
+    // The narrow cell's task marker is the project's colour, not the todo
+    // tone; the event's marker is the same project's.
+    await _pump(t, s, whole: true, size: const Size(400, 800));
+    expect(
+      t.widget<StatusDot>(_k('calendar-dot-task-2026-11-20')).color,
+      purple.solid,
+    );
+    expect(
+      t.widget<StatusDot>(_k('calendar-dot-event-2026-11-20')).color,
+      purple.solid,
     );
   });
 

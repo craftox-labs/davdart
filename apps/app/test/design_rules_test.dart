@@ -427,6 +427,17 @@ final _rules = <_Rule>[
     bad: 'final p = tok.palette;',
   ),
   _Rule(
+    'calendar entries take their colour only from the shared project-colour helper',
+    // Every bar, chip, block, marker and agenda row on the calendar reads its
+    // tone through projectColourOf (workspace_avatar.dart), which resolves the
+    // project index and the palette pair; the view itself never reaches for
+    // the palette, an entity look or the project index to colour an entry, and
+    // an item outside any project keeps the neutral accent or todo tone.
+    RegExp(r'\.palette\b|\bEntityLook\(|\bprojectLookOf\(|\bPaletteTokens\.'),
+    only: RegExp(r'lib/ui/calendar_view\.dart$'),
+    bad: "final c = t.palette.resolve('teal', uid).solid;",
+  ),
+  _Rule(
     'the workspace Overview glyph is one constant, never the house',
     // workspaceOverviewIcon (section_registry.dart) is the dashboard glyph of
     // the panel entry, the workspace Home tab and the project Overview; no

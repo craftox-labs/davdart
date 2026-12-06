@@ -28,6 +28,7 @@ import 'task_menu.dart';
 import 'task_parts.dart';
 import 'motion.dart';
 import 'theme.dart';
+import 'workspace_avatar.dart';
 
 const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _monthNames = [
@@ -249,6 +250,23 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   DateTime _clock() => widget.clock?.call() ?? widget.now ?? DateTime.now();
+
+  /// The colour of the project [uid] belongs to, or null outside any project
+  /// (a loose item keeps the calendar's neutral tone). The one read of the
+  /// project colour: every bar, chip, block, marker and dot goes through it.
+  PaletteColour? _projectColour(Tokens t, String uid) =>
+      projectColourOf(state, t, uid);
+
+  /// The colour of a bucket's first event (or first task): what a narrow
+  /// cell's one dot per kind stands for; null for the neutral kind tone.
+  PaletteColour? _bucketColour(Tokens t, DayBucket? b, {required bool event}) {
+    final events = b?.events ?? const <EventOccurrence>[];
+    final tasks = b?.tasks ?? const <TaskOccurrence>[];
+    final uid = event
+        ? (events.isEmpty ? null : events.first.event.uid)
+        : (tasks.isEmpty ? null : tasks.first.task.uid);
+    return uid == null ? null : _projectColour(t, uid);
+  }
 
   DateTime _wallToday() => wallDay(wallNow(_clock()));
 
@@ -1427,6 +1445,8 @@ class _CalendarViewState extends State<CalendarView> {
     required String title,
     required bool text,
   }) {
+    // A timed block is an event: the project's colour, or the neutral accent.
+    final colour = _projectColour(t, b.span.uid);
     return FTappable(
       key: Key('calendar-block-${b.span.sortKey}'),
       behavior: HitTestBehavior.opaque,
@@ -1437,13 +1457,13 @@ class _CalendarViewState extends State<CalendarView> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(t.radii.small),
           child: ColoredBox(
-            color: t.eventTint,
+            color: colour?.wash ?? t.eventTint,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   width: t.sizes.calendarChipBar,
-                  child: ColoredBox(color: t.accent),
+                  child: ColoredBox(color: colour?.solid ?? t.accent),
                 ),
                 if (text)
                   Expanded(
@@ -1453,7 +1473,9 @@ class _CalendarViewState extends State<CalendarView> {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: t.type.microStyle.copyWith(color: t.fg),
+                        style: t.type.microStyle.copyWith(
+                          color: colour?.solid ?? t.fg,
+                        ),
                       ),
                     ),
                   ),
@@ -1659,7 +1681,13 @@ class _CalendarViewState extends State<CalendarView> {
                             StatusDot(
                               null,
                               key: Key('calendar-year-dot-event-$id'),
-                              color: t.accent,
+                              color:
+                                  _bucketColour(
+                                    t,
+                                    bucket,
+                                    event: true,
+                                  )?.solid ??
+                                  t.accent,
                               size: t.sizes.calendarDot,
                             ),
                           if (hasEvent && hasTask) SizedBox(width: t.space.xxs),
@@ -1667,7 +1695,13 @@ class _CalendarViewState extends State<CalendarView> {
                             StatusDot(
                               null,
                               key: Key('calendar-year-dot-task-$id'),
-                              color: t.statusTodo,
+                              color:
+                                  _bucketColour(
+                                    t,
+                                    bucket,
+                                    event: false,
+                                  )?.solid ??
+                                  t.statusTodo,
                               size: t.sizes.calendarDot,
                             ),
                         ],
@@ -1783,6 +1817,10 @@ class _CalendarViewState extends State<CalendarView> {
   }) {
     var day = weekStart.add(Duration(days: s.firstCol));
     final radius = Radius.circular(t.radii.small);
+    // A bar takes its project's colour; a loose event keeps the neutral
+    // accent wash, edge and text.
+    final colour = _projectColour(t, s.span.uid);
+    final edge = colour?.solid ?? t.accent;
     return FTappable(
       key: key,
       behavior: HitTestBehavior.opaque,
@@ -1800,14 +1838,14 @@ class _CalendarViewState extends State<CalendarView> {
             right: s.endsSpan ? radius : Radius.zero,
           ),
           child: ColoredBox(
-            color: t.eventTint,
+            color: colour?.wash ?? t.eventTint,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (s.startsSpan)
                   SizedBox(
                     width: t.sizes.calendarChipBar,
-                    child: ColoredBox(color: t.accent),
+                    child: ColoredBox(color: edge),
                   ),
                 Expanded(
                   child: Padding(
@@ -1818,7 +1856,9 @@ class _CalendarViewState extends State<CalendarView> {
                         s.span.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.type.microStyle.copyWith(color: t.fg),
+                        style: t.type.microStyle.copyWith(
+                          color: colour?.solid ?? t.fg,
+                        ),
                       ),
                     ),
                   ),
@@ -1964,7 +2004,9 @@ class _CalendarViewState extends State<CalendarView> {
                   StatusDot(
                     null,
                     key: Key('calendar-dot-event-$id'),
-                    color: t.accent,
+                    color:
+                        _bucketColour(t, bucket, event: true)?.solid ??
+                        t.accent,
                     size: t.sizes.calendarDot,
                   ),
                 if (bucket != null &&
@@ -1975,7 +2017,9 @@ class _CalendarViewState extends State<CalendarView> {
                   StatusDot(
                     null,
                     key: Key('calendar-dot-task-$id'),
-                    color: t.statusTodo,
+                    color:
+                        _bucketColour(t, bucket, event: false)?.solid ??
+                        t.statusTodo,
                     size: t.sizes.calendarDot,
                   ),
               ],
@@ -2096,7 +2140,10 @@ class _CalendarViewState extends State<CalendarView> {
     required DateTime day,
     required String uid,
   }) {
-    final tone = event ? t.accent : t.statusTodo;
+    // An entry takes its project's colour, edge and text; a loose one keeps
+    // the neutral tone of its kind (an event's accent, a task's todo tone).
+    final colour = _projectColour(t, uid);
+    final tone = colour?.solid ?? (event ? t.accent : t.statusTodo);
     final small = t.type.microStyle.copyWith;
     final item = state.findItem(uid);
     final who = item == null ? null : state.assigneeOfItem(item);
@@ -2113,7 +2160,7 @@ class _CalendarViewState extends State<CalendarView> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(t.radii.small),
             child: ColoredBox(
-              color: event ? t.eventTint : t.taskTint,
+              color: colour?.wash ?? (event ? t.eventTint : t.taskTint),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -2147,7 +2194,10 @@ class _CalendarViewState extends State<CalendarView> {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: small(color: muted ? t.muted : t.fg),
+                              style: small(
+                                color:
+                                    colour?.solid ?? (muted ? t.muted : t.fg),
+                              ),
                             ),
                           ),
                           if (other != null) ...[
