@@ -272,8 +272,8 @@ void main() {
     await s.activateTab(null);
     await t.pumpAndSettle();
     expect(s.nav.homeColumns, [
-      ['inbox', 'assigned', 'recent'],
-      ['tasks', 'calendar'],
+      ['inbox', 'assigned', 'tasks', 'recent'],
+      ['calendar'],
     ]);
     final rows = s.nav.rowsOf(KeyNav.homeList);
     expect([for (final e in rows) e.block].take(2), ['inbox', 'inbox']);
@@ -283,13 +283,14 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
     await t.pump();
     expect(s.nav.cursorId(KeyNav.homeList), 'home-inbox-i1');
-    // j past the card flows into Recent, still in the left column.
+    // j past the card flows into Tasks (Assigned is empty), still in the
+    // left column.
     await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
     await t.pump();
-    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'recent');
+    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'tasks');
     await t.sendKeyEvent(LogicalKeyboardKey.keyL);
     await t.pump();
-    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'tasks');
+    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'calendar');
   });
 
   for (final w in [320.0, 1280.0]) {

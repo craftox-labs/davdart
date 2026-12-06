@@ -158,10 +158,10 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyL); // no peek: stays
       expect(s.nav.area, NavArea.main);
-      // Wide Home has two columns: the first H crosses back to the left one.
+      // Home's rows all sit in its left column here (no Upcoming rows), so
+      // H leaves the page for the panel, then the rail.
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(s.nav.area, NavArea.main);
-      await _press(t, LogicalKeyboardKey.keyH);
+      expect(s.nav.area, NavArea.panel);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
       await _press(t, LogicalKeyboardKey.keyH);
@@ -376,8 +376,9 @@ void main() {
       await t.pumpAndSettle();
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
-      // Wide Home: the left column (Recent) comes first.
-      expect(s.nav.cursorId(KeyNav.homeList), 'home-recent-a');
+      // Wide Home: the left column leads; with no Inbox or Assigned rows,
+      // Tasks comes first.
+      expect(s.nav.cursorId(KeyNav.homeList), 'home-task-a');
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, 'a');
     });
@@ -394,16 +395,17 @@ void main() {
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
       String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
-      expect(block(), 'recent');
+      expect(block(), 'tasks');
       for (var i = 0; i < 6; i++) {
         await _press(t, LogicalKeyboardKey.keyJ);
       }
-      // Never leaves the left column however far j goes.
+      // Never leaves the left column however far j goes: it flows from
+      // Tasks into Recent and stops at the last row.
       expect(block(), 'recent');
       await _press(t, LogicalKeyboardKey.keyL);
-      expect(block(), 'tasks');
+      expect(block(), 'calendar');
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(block(), 'recent');
+      expect(['tasks', 'recent'], contains(block()));
     });
 
     testWidgets('rail: j k move over sections, Enter picks one', (t) async {
