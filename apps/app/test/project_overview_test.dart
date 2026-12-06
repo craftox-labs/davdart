@@ -272,7 +272,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_k('scope-history'));
       await t.pumpAndSettle();
-      expect(find.text('History'), findsOneWidget);
+      expect(find.text('History'), findsWidgets);
       expect(_k('history-$uid'), findsOneWidget);
       await t.tap(_k('dialog-close'));
       await t.pumpAndSettle();
@@ -524,6 +524,72 @@ void main() {
       expect(_k('proj-by-status-empty'), findsOneWidget);
       expect(_k('overview-upcoming-empty'), findsOneWidget);
       expect(_k('overview-recent-empty'), findsOneWidget);
+      await _end(t);
+    });
+
+    testWidgets('left column order: tiles, About, by status, Upcoming, '
+        'Comments', (t) async {
+      await _app(t);
+      final order = [
+        'proj-tile-rate',
+        'project-about',
+        'proj-by-status',
+        'overview-upcoming',
+        'comments-p',
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          t.getTopLeft(_k(order[i])).dy,
+          greaterThan(t.getTopLeft(_k(order[i - 1])).dy),
+          reason: order[i],
+        );
+      }
+      await _end(t);
+    });
+
+    testWidgets('Recent shows who changed what, opens the item, and keeps '
+        'items without activity', (t) async {
+      final s = await _app(t);
+      s.actorName = 'tm';
+      await t.runAsync(() => s.setTaskStatus('open-soon', 'doing'));
+      await t.pumpAndSettle();
+      final e = s.activityUnder('p').firstWhere((e) => e.uid == 'open-soon');
+      // The entry's row: actor mark, named sentence, time; no Revert.
+      final row = _k('overview-recent-act-${e.id}');
+      expect(row, findsOneWidget);
+      expect(_k('activity-mark-${e.id}'), findsOneWidget);
+      expect(
+        t.widget<Icon>(_k('activity-mark-${e.id}')).semanticLabel,
+        'human',
+      );
+      expect(_text(t, 'activity-sentence-${e.id}'), e.namedSentence);
+      expect(_text(t, 'activity-sentence-${e.id}'), contains('tm'));
+      expect(_k('activity-time-${e.id}'), findsOneWidget);
+      expect(_k('activity-revert-${e.id}'), findsNothing);
+      // An item with no entry still shows, by its modified time.
+      expect(_k('overview-recent-n1'), findsOneWidget);
+      // That task has activity, so no second plain row for it.
+      expect(_k('overview-recent-open-soon'), findsNothing);
+      // Pressing the row opens the item.
+      await t.ensureVisible(row);
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(s.peekUid, 'open-soon');
+      await _end(t);
+    });
+
+    testWidgets('the History action opens the project history dialog', (
+      t,
+    ) async {
+      await _app(t);
+      await t.ensureVisible(_k('overview-recent-history'));
+      await t.tap(_k('overview-recent-history'));
+      await t.pumpAndSettle();
+      expect(find.text('History'), findsWidgets);
+      expect(_k('history-p'), findsOneWidget);
+      await t.tap(_k('dialog-close'));
+      await t.pumpAndSettle();
+      expect(_k('history-p'), findsNothing);
       await _end(t);
     });
 

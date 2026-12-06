@@ -206,7 +206,13 @@ void main() {
     expect(_k('activity-p'), findsNothing);
     unawaited(showHistoryDialog(t.element(_k('proj-page')), s, 'p'));
     await t.pumpAndSettle();
-    expect(find.textContaining('on "Job"'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _k('history-p'),
+        matching: find.textContaining('on "Job"'),
+      ),
+      findsOneWidget,
+    );
     expect(t.takeException(), isNull);
   });
 }

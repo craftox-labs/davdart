@@ -17,6 +17,7 @@ import 'inbox_panel.dart';
 import 'page_layout.dart';
 import 'empty_state.dart';
 import 'home_board.dart' show eventKindIcon, kindIcon;
+import 'card_link.dart';
 import 'grid.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -148,7 +149,7 @@ class HomePage extends StatelessWidget {
     final inboxCard = SectionCard(
       key: const Key('home-inbox'),
       title: inboxOpen.isEmpty ? 'Inbox' : 'Inbox (${inboxOpen.length})',
-      action: _SeeAll(
+      action: CardLink(
         key: const Key('home-inbox-all'),
         label: 'See all',
         onPress: () => state.guarded(() {
@@ -232,7 +233,7 @@ class HomePage extends StatelessWidget {
     final tasksCard = SectionCard(
       key: const Key('home-personal-tasks'),
       title: 'Personal tasks',
-      action: _SeeAll(
+      action: CardLink(
         key: const Key('home-tasks-all'),
         label: 'See all',
         onPress: () => seeAll(Section.tasks),
@@ -263,7 +264,7 @@ class HomePage extends StatelessWidget {
       keyPrefix: 'home-upcoming',
       items: stats.upcoming,
       now: clock,
-      action: _SeeAll(
+      action: CardLink(
         key: const Key('home-upcoming-all'),
         label: 'See all',
         onPress: () => seeAll(Section.events),
@@ -608,33 +609,6 @@ class HomePage extends StatelessWidget {
         ],
         Expanded(child: viewBody()),
       ],
-    );
-  }
-}
-
-class _SeeAll extends StatelessWidget {
-  const _SeeAll({super.key, required this.label, required this.onPress});
-  final String label;
-  final VoidCallback onPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return FTappable(
-      behavior: HitTestBehavior.opaque,
-      onPress: onPress,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: narrowLayout(context) ? t.sizes.touchTarget : 0,
-        ),
-        child: Center(
-          widthFactor: 1,
-          child: Text(
-            label,
-            style: t.type.captionStyle.copyWith(color: t.accent),
-          ),
-        ),
-      ),
     );
   }
 }

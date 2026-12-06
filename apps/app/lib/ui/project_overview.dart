@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import 'about_card.dart';
+import 'activity_section.dart' show ActivityRow, showHistoryDialog;
+import 'card_link.dart';
 import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
@@ -177,7 +179,7 @@ class ProjectTabSwitcher extends StatelessWidget {
 
 /// The Overview tab, self-contained and on the workspace Overview's shared
 /// cards, scoped to the project (its tasks, status notes and events, sub-folders
-/// included): About, the stat tiles, Tasks by status, Upcoming and Comments in
+/// included): the stat tiles, About, Tasks by status, Upcoming and Comments in
 /// 7 columns, Details and Recent in 5. Below the grid breakpoint all stack in
 /// that order.
 class _OverviewTab extends StatelessWidget {
@@ -283,6 +285,7 @@ class _OverviewTab extends StatelessWidget {
     );
     final recent = _Recent(
       state: state,
+      project: project,
       notes: notes,
       tasks: allTasks,
       events: events,
@@ -299,8 +302,8 @@ class _OverviewTab extends StatelessWidget {
             span: 7,
             child: CardStack(
               children: [
-                about,
                 tiles,
+                about,
                 byStatus,
                 upcoming,
                 if (uid != null) CommentsCard(state: state, uid: uid),
@@ -540,46 +543,22 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// One card: a title, then a body (or its empty state).
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.id,
-    required this.title,
-    required this.empty,
-    required this.children,
-    this.emptyKey,
-  });
-  final String id, title;
-
-  /// The line shown when [children] is empty.
-  final String empty;
-  final String? emptyKey;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => SectionCard(
-    key: Key('overview-$id'),
-    title: title,
-    children: [
-      if (children.isEmpty)
-        EmptyState(empty, key: emptyKey == null ? null : Key(emptyKey!))
-      else
-        ...children,
-    ],
-  );
-}
-
-/// The most recently changed notes, tasks and events of the project, newest
-/// first; who changed them is not kept.
+/// What changed in the project, newest first: its activity feed (who did it,
+/// what, when) as compact [ActivityRow]s, each opening its item. Items with no
+/// activity entry (older data) still appear, by their last-modified time, so
+/// the card is never emptier than the plain modified list was; the two kinds
+/// are merged on time. The header's History opens the full dialog.
 class _Recent extends StatelessWidget {
   const _Recent({
     required this.state,
+    required this.project,
     required this.notes,
     required this.tasks,
     required this.events,
     required this.now,
   });
   final AppState state;
+  final String? project;
   final List<Note> notes;
   final List<Task> tasks;
   final List<Event> events;
@@ -589,44 +568,88 @@ class _Recent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <({String uid, String title, IconData icon, DateTime at})>[
-      for (final n in notes)
-        (
-          uid: n.uid,
-          title: n.summary,
-          icon: FLucideIcons.fileText,
-          at: n.lastModified ?? n.dtstamp,
-        ),
-      for (final k in tasks)
-        (
-          uid: k.uid,
-          title: k.summary,
-          icon: FLucideIcons.listChecks,
-          at: k.lastModified ?? k.dtstamp,
-        ),
-      for (final e in events)
-        (
-          uid: e.uid,
-          title: e.summary,
-          icon: FLucideIcons.calendar,
-          at: e.lastModified ?? e.dtstamp,
-        ),
-    ]..sort((a, b) => b.at.compareTo(a.at));
+    final p = project;
+    // Every entry, so an item is known to have activity however old it is.
+    final entries = p == null
+        ? const <ActivityEntry>[]
+        : state.activityUnder(p, limit: 1 << 20);
+    final logged = {
+      for (final e in entries) e.uid,
+      for (final e in entries) ...e.uids,
+    };
     final today = wallDay(wallNow(now));
-    return _Block(
-      id: 'recent',
-      title: 'Recent activity',
-      empty: 'Nothing changed yet',
-      emptyKey: 'overview-recent-empty',
-      children: [
-        for (final i in items.take(limit))
-          ItemRow(
-            key: Key('overview-recent-${i.uid}'),
-            icon: i.icon,
-            title: i.title,
-            note: dayLabel(wallDay(wallNow(i.at)), today),
-            onPress: () => state.clickNote(i.uid),
+    final rows = <({DateTime at, Widget row})>[
+      for (final e in entries)
+        (
+          at: e.time,
+          row: ActivityRow(
+            key: Key('overview-recent-act-${e.id}'),
+            state: state,
+            entry: e,
+            now: now,
+            named: true,
+            revert: false,
+            onPress: () => state.clickNote(e.uid),
           ),
+        ),
+    ];
+    void fallback(String uid, String title, IconData icon, DateTime at) {
+      if (logged.contains(uid)) return;
+      rows.add((
+        at: at,
+        row: ItemRow(
+          key: Key('overview-recent-$uid'),
+          icon: icon,
+          title: title,
+          note: dayLabel(wallDay(wallNow(at)), today),
+          onPress: () => state.clickNote(uid),
+        ),
+      ));
+    }
+
+    for (final n in notes) {
+      fallback(
+        n.uid,
+        n.summary,
+        FLucideIcons.fileText,
+        n.lastModified ?? n.dtstamp,
+      );
+    }
+    for (final k in tasks) {
+      fallback(
+        k.uid,
+        k.summary,
+        FLucideIcons.listChecks,
+        k.lastModified ?? k.dtstamp,
+      );
+    }
+    for (final e in events) {
+      fallback(
+        e.uid,
+        e.summary,
+        FLucideIcons.calendar,
+        e.lastModified ?? e.dtstamp,
+      );
+    }
+    rows.sort((a, b) => b.at.compareTo(a.at));
+    return SectionCard(
+      key: const Key('overview-recent'),
+      title: 'Recent activity',
+      action: p == null
+          ? null
+          : CardLink(
+              key: const Key('overview-recent-history'),
+              label: 'History',
+              onPress: () => showHistoryDialog(context, state, p),
+            ),
+      children: [
+        if (rows.isEmpty)
+          const EmptyState(
+            'Nothing changed yet',
+            key: Key('overview-recent-empty'),
+          )
+        else
+          for (final r in rows.take(limit)) r.row,
       ],
     );
   }

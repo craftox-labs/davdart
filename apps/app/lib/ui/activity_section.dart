@@ -141,7 +141,9 @@ Future<void> showHistoryDialog(
   actions: const [],
 );
 
-/// One activity entry.
+/// One activity entry: the actor mark, the sentence, the relative time and,
+/// by default, Revert. A compact card passes `revert: false` (no button, no
+/// explanation) and an [onPress] that makes the whole row open the item.
 class ActivityRow extends StatelessWidget {
   const ActivityRow({
     super.key,
@@ -149,11 +151,19 @@ class ActivityRow extends StatelessWidget {
     required this.entry,
     required this.now,
     this.named = false,
+    this.revert = true,
+    this.onPress,
   });
   final AppState state;
   final ActivityEntry entry;
   final DateTime now;
   final bool named;
+
+  /// Offer Revert (and say why it is off); false is the compact look.
+  final bool revert;
+
+  /// Makes the row pressable (opening its item); null leaves it plain.
+  final VoidCallback? onPress;
 
   Future<void> _revert(BuildContext context) async {
     final r = await state.revertActivity(entry);
@@ -181,7 +191,7 @@ class ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final agent = entry.actorKind == 'agent';
-    final can = entry.revertable && state.editable;
+    final can = revert && entry.revertable && state.editable;
     // Why there is no Revert button (also the row's tooltip).
     final why =
         entry.notRevertableReason ??
@@ -213,7 +223,8 @@ class ActivityRow extends StatelessWidget {
                 key: Key('activity-time-${entry.id}'),
                 style: t.type.microStyle.copyWith(color: t.muted),
               ),
-              if (!can &&
+              if (revert &&
+                  !can &&
                   (entry.action == 'change' || entry.action == 'revert') &&
                   why != null)
                 EmptyState(
@@ -238,10 +249,14 @@ class ActivityRow extends StatelessWidget {
           ),
       ],
     );
-    if (can || why == null) return row;
-    return FTooltip(
-      tipBuilder: (_, _) => Text('Revert is off: $why'),
-      child: row,
-    );
+    final tip = !revert || can || why == null
+        ? row
+        : FTooltip(
+            tipBuilder: (_, _) => Text('Revert is off: $why'),
+            child: row,
+          );
+    final go = onPress;
+    if (go == null) return tip;
+    return FTappable(behavior: HitTestBehavior.opaque, onPress: go, child: tip);
   }
 }

@@ -1,0 +1,33 @@
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import 'theme.dart';
+
+/// A text link at the end of a card header ("See all", "History"): the one
+/// header action of the dashboard cards.
+class CardLink extends StatelessWidget {
+  const CardLink({super.key, required this.label, required this.onPress});
+  final String label;
+  final VoidCallback onPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return FTappable(
+      behavior: HitTestBehavior.opaque,
+      onPress: onPress,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: narrowLayout(context) ? t.sizes.touchTarget : 0,
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: t.type.captionStyle.copyWith(color: t.accent),
+          ),
+        ),
+      ),
+    );
+  }
+}

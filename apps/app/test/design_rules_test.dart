@@ -302,6 +302,13 @@ final _rules = <_Rule>[
     bad: "SectionCard(title: 'Upcoming', children: [])",
   ),
   _Rule(
+    'a card header link is the shared CardLink, never a private copy',
+    // "See all" and "History" share one look and one touch target.
+    RegExp(r'class _(?:SeeAll|\w*CardLink|\w*HeaderLink)\b'),
+    only: RegExp(r'lib/ui/'),
+    bad: 'class _SeeAll extends StatelessWidget {}',
+  ),
+  _Rule(
     'page layouts place their cards on Grid12, not on flex',
     // A page-level layout file lists its columns as Grid12 cells (span of 12);
     // an Expanded or Flexible with a flex is a hand-made column split. Add a
