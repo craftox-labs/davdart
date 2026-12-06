@@ -58,7 +58,7 @@ class ListLead extends StatelessWidget {
   /// table head can inset its first label to the titles' x.
   static double widthOf(BuildContext context, {bool check = false}) {
     final t = tokensOf(context);
-    return check ? t.sizes.listLeadCheck : t.sizes.listLead;
+    return check ? t.listLeadCheck : t.sizes.listLead;
   }
 
   @override

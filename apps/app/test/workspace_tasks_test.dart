@@ -411,7 +411,7 @@ void main() {
     final t0 = tokensOf(t.element(_k('wt-title-a1')));
     final title = t.getTopLeft(_k('wt-title-a1'));
     final icon = t.getTopLeft(_k('wt-kind-a1'));
-    expect(title.dx - icon.dx, closeTo(t0.sizes.listLeadCheck, 1));
+    expect(title.dx - icon.dx, closeTo(t0.listLeadCheck, 1));
     Finder head(String l) =>
         find.descendant(of: _k('wt-head'), matching: find.text(l));
     expect(t.getTopLeft(head('Task')).dx, closeTo(title.dx, 0.5));

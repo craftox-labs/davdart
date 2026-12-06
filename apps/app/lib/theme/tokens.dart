@@ -416,7 +416,6 @@ class SizeTokens {
     this.listRow = 44,
     this.listCheckSlot = 20,
     this.listLead = 24,
-    this.listLeadCheck = 50,
     this.listGlyph = 18,
     this.listColMore = 32,
     this.listColPriority = 88,
@@ -605,9 +604,9 @@ class SizeTokens {
   /// the group chevron and a row's kind icon are centred in it (all drawn at
   /// [IconTokens.lg]), so they share one centreline. [listLead] is that glyph
   /// column plus one inline gap, before the check slot: the title starts one
-  /// gap after the icon. [listLeadCheck] is the same column with the check
-  /// slot and its gap ([listCheckSlot]), for a row that shows a checkbox (or a
-  /// status dot on a group header).
+  /// gap after the icon. A row that shows the check slot too leads by
+  /// [Tokens.listLeadCheck]: this column plus the slot and its gap
+  /// ([listCheckSlot]), derived rather than written out.
   ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
@@ -615,7 +614,6 @@ class SizeTokens {
   final double listRow,
       listCheckSlot,
       listLead,
-      listLeadCheck,
       listGlyph,
       listColMore,
       listColPriority,
@@ -1033,6 +1031,14 @@ class Tokens {
   /// Content outside the current period (a month grid's neighbouring days):
   /// [muted] at [dimmed] opacity.
   Color get faint => muted.withValues(alpha: dimmed);
+
+  /// The lead of a row that shows the check slot beside its glyph (a task, or
+  /// a group header with its status dot): [SizeTokens.listLead] and the slot
+  /// with the one gap before it. Derived, so widening the glyph column or the
+  /// slot moves the titles' x with them rather than leaving the rows that show
+  /// a checkbox behind.
+  double get listLeadCheck =>
+      sizes.listLead + sizes.listCheckSlot + space.inlineGap;
 
   /// The height of one wide week row when the month grid has [weeks] rows in a
   /// view of [viewport] pixels: the rows above and below the grid (the page's

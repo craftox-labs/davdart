@@ -935,6 +935,21 @@ void main() {
   });
 
   group('tokens drive the UI', () {
+    test('the check lead follows the lead, the slot and the gap', () {
+      final t = Tokens.light;
+      // One definition: a row with a checkbox leads by the glyph column, the
+      // slot and one gap, so nothing can drift from the rows without one.
+      expect(
+        t.listLeadCheck,
+        t.sizes.listLead + t.sizes.listCheckSlot + t.space.inlineGap,
+      );
+      final wider = t.copyWith(
+        sizes: const SizeTokens(listLead: 30, listCheckSlot: 24),
+      );
+      expect(wider.listLeadCheck, 30 + 24 + t.space.inlineGap);
+      expect(wider.listLeadCheck, isNot(t.listLeadCheck));
+    });
+
     testWidgets('changing tokens changes the themed widgets', (t) async {
       t.view.physicalSize = const Size(1400, 900);
       t.view.devicePixelRatio = 1;
