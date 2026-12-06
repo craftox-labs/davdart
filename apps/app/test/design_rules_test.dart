@@ -310,8 +310,28 @@ final _rules = <_Rule>[
       r'FLucideIcons\.chevrons(?:DownUp|UpDown)|\bWrap\(|\bFTappable\(|'
       r'\b_collapsed\b|\bGestureDetector\(|\bInkWell\(',
     ),
-    only: RegExp(r'lib/ui/workspace_(?:tasks|notes|calendar)\.dart$'),
+    only: RegExp(
+      r'lib/ui/(?:workspace_tasks|notes_list_page|workspace_calendar)\.dart$',
+    ),
     bad: 'final buttons = Wrap(children: [filter, group]);',
+  ),
+  _Rule(
+    'every main-area notes list is the one NotesListPage',
+    // The workspace Notes page, a project's Notes view and Home's Notes view
+    // are NotesListPage with a scope. The panel's NotesSection stays a panel
+    // (sidebar.dart); nothing else places the notes rows or the tree walk, or
+    // groups note entries, itself.
+    RegExp(
+      r'\bNotesSection\(|\bnotesTreeRows\(|\bNoteListRow\(|'
+      r'\bgroupNoteEntries\(|\bnotesRowEntry\(',
+    ),
+    exempt: {
+      'lib/ui/sections.dart',
+      'lib/ui/sidebar.dart',
+      'lib/ui/notes_list_page.dart',
+      'lib/ui/note_list_row.dart',
+    },
+    bad: 'return NotesSection(state: state, onPick: () {}, scoped: true);',
   ),
   _Rule(
     'an avatar circle with an initial is drawn only by WorkspaceAvatar',

@@ -318,7 +318,6 @@ class _NotesListPageState extends State<NotesListPage> {
   /// or closes it and makes it the place new items go; notes open as in the
   /// lists. The top level takes drops (a move to the scope's folder).
   Widget _tree(BuildContext context, List<NoteListEntry> entries) {
-    final t = tokensOf(context);
     final all = scope.workspace
         ? state.spaceTreeRoots
         : state.tree.find(scope.folderUid!)?.children ?? const <NoteNode>[];
@@ -357,7 +356,6 @@ class _NotesListPageState extends State<NotesListPage> {
       child: Column(
         key: const Key('wn-tree'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.xxs,
         children: body,
       ),
     );
