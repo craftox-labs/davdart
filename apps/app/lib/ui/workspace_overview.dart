@@ -9,12 +9,10 @@ import '../state/workspace_session.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'about_card.dart';
-import 'card_box.dart';
 import 'grid.dart';
 import 'chips.dart';
 import 'empty_state.dart';
 import 'page_layout.dart';
-import 'placeholder_card.dart';
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
@@ -304,60 +302,11 @@ class _Portfolio extends StatelessWidget {
   }
 }
 
-/// The Tasks, Calendar and Notes workspace pages: a header and a marked
-/// placeholder until they are built.
-class WorkspacePlaceholderPage extends StatelessWidget {
-  const WorkspacePlaceholderPage({
-    super.key,
-    required this.state,
-    required this.page,
-  });
-  final AppState state;
-  final WorkspacePage page;
-
-  /// 'Tasks', 'Calendar' or 'Notes'.
-  static String labelOf(WorkspacePage p) => switch (p) {
-    WorkspacePage.tasks => 'Tasks',
-    WorkspacePage.calendar => 'Calendar',
-    WorkspacePage.notes => 'Notes',
-    WorkspacePage.overview => 'Overview',
-  };
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: state,
-    builder: (context, _) {
-      final t = tokensOf(context);
-      final n = state.projectIndex.projects().length;
-      final what = switch (page) {
-        WorkspacePage.tasks => 'task',
-        WorkspacePage.calendar => 'event',
-        _ => 'note',
-      };
-      final label = labelOf(page);
-      return PageScroll(
-        key: Key('ws-page-${page.name}'),
-        fab: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.cardGap,
-          children: [
-            Text(
-              'Every $what across $n ${n == 1 ? 'project' : 'projects'}',
-              key: const Key('ws-subtitle'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-            CardBox(
-              padding: EdgeInsets.all(t.space.cardInset),
-              child: PlaceholderCard(
-                name: 'ws-${page.name}',
-                title: label,
-                willBe: 'Coming soon',
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
-}
+/// The panel and header name of workspace page [p]: 'Tasks', 'Calendar',
+/// 'Notes' or 'Overview'.
+String workspacePageLabel(WorkspacePage p) => switch (p) {
+  WorkspacePage.tasks => 'Tasks',
+  WorkspacePage.calendar => 'Calendar',
+  WorkspacePage.notes => 'Notes',
+  WorkspacePage.overview => 'Overview',
+};

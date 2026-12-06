@@ -159,6 +159,7 @@ class CalendarView extends StatefulWidget {
     super.key,
     required this.state,
     this.scoped = false,
+    this.whole = false,
     this.now,
     this.clock,
   });
@@ -167,6 +168,10 @@ class CalendarView extends StatefulWidget {
 
   /// A project page's Calendar (true) or Home's (false, loose items only).
   final bool scoped;
+
+  /// The workspace's Calendar page: every event and task of the workspace,
+  /// projects included, with its own picked day like a project's.
+  final bool whole;
 
   /// Clock override for tests.
   final DateTime? now;
@@ -192,7 +197,15 @@ class _CalendarViewState extends State<CalendarView> {
   DateTime? _anchor;
 
   /// Where the scale is remembered: a project's uid, or 'home'.
-  String get _place => widget.scoped ? (state.scopeUid ?? 'home') : 'home';
+  String get _place => widget.whole
+      ? 'workspace'
+      : widget.scoped
+      ? (state.scopeUid ?? 'home')
+      : 'home';
+
+  /// True when the view keeps its own picked day (a project's or the
+  /// workspace's) rather than Home's shared one.
+  bool get _own => widget.scoped || widget.whole;
 
   /// The shown scale, remembered per Space and place in [AppState] so it
   /// survives leaving the calendar; Month is the default.
@@ -246,6 +259,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// The events of the view's source (see [CalendarView.scoped]).
   List<Event> _events() {
     if (!state.supportsEvents) return const [];
+    if (widget.whole) return state.events;
     if (widget.scoped) return state.scopedEvents;
     return [
       for (final e in state.events)
@@ -256,6 +270,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// The tasks of the view's source (closed ones are dropped by the bucket).
   List<Task> _tasks() {
     if (!state.supportsTasks) return const [];
+    if (widget.whole) return state.tasks;
     if (widget.scoped) return state.scopedTasks;
     return [
       for (final t in state.tasks)
@@ -293,7 +308,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// grid); Home's shares it with the Calendar panel, which a wide press
   /// opens.
   void _select(DateTime day, {bool openPanel = false}) {
-    if (widget.scoped) {
+    if (_own) {
       setState(() {
         _selected = day;
         _anchor = _scale == CalendarScale.month ? _monthOf(day) : day;
@@ -327,12 +342,8 @@ class _CalendarViewState extends State<CalendarView> {
 
   /// Opens the new-task dialog with [day] as the due date, as the day card's
   /// own add-task button does.
-  Future<void> _newTask(DateTime day) => showNewTaskDialog(
-    context,
-    state,
-    due: dueOfDay(day),
-    personal: !widget.scoped,
-  );
+  Future<void> _newTask(DateTime day) =>
+      showNewTaskDialog(context, state, due: dueOfDay(day), personal: !_own);
 
   /// Opens the new-event dialog on [day] (an all-day event to [until], when a
   /// drag across the grid picked a range) and opens what it adds.
@@ -349,7 +360,7 @@ class _CalendarViewState extends State<CalendarView> {
       until: until,
       startMinute: startMinute,
       endMinute: endMinute,
-      personal: !widget.scoped,
+      personal: !_own,
     );
     if (uid != null) await state.clickEvent(uid);
   }
@@ -444,7 +455,7 @@ class _CalendarViewState extends State<CalendarView> {
     final to = _stepped(_scale, from, 1);
     final inside = !today.isBefore(from) && today.isBefore(to);
     final day = inside ? today : from;
-    if (widget.scoped) {
+    if (_own) {
       setState(() {
         _anchor = anchor;
         _selected = day;
@@ -497,11 +508,11 @@ class _CalendarViewState extends State<CalendarView> {
       builder: (context, _) {
         final clock = _clock();
         final today = wallDay(wallNow(clock));
-        if (!widget.scoped) {
+        if (!_own) {
           if (state.homeDay == null && _lastHome != null) _anchor = null;
           _lastHome = state.homeDay;
         }
-        final selected = (widget.scoped ? _selected : state.homeDay) ?? today;
+        final selected = (_own ? _selected : state.homeDay) ?? today;
         final month = _monthOf(_anchor ?? selected);
         final first = firstWeekday(context);
         final lead = (month.weekday - first + 7) % 7;
@@ -582,7 +593,7 @@ class _CalendarViewState extends State<CalendarView> {
               // project's Calendar has no panel day of its own, so its card
               // stays under the grid at every width rather than beside it as
               // a second column.
-              child: wide && !widget.scoped
+              child: wide && !_own
                   ? grid
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2244,7 +2255,7 @@ class _CalendarViewState extends State<CalendarView> {
             context,
             state,
             due: dueOfDay(day),
-            personal: !widget.scoped,
+            personal: !_own,
           ),
         ),
     ];
