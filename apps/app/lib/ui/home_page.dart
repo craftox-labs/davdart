@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
@@ -10,7 +9,6 @@ import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'key_nav_ui.dart';
-import 'overflow_tip.dart';
 import 'parts.dart';
 import 'project_overview.dart';
 import 'inbox_panel.dart';
@@ -195,37 +193,13 @@ class HomePage extends StatelessWidget {
         k.uid,
         'tasks',
         (mode) => state.openNote(k.uid, mode: mode),
-        FTappable(
+        ItemRow(
+          icon: kindIcon(true),
+          title: k.summary,
+          note: when.isEmpty ? null : when,
           onPress: () {
             state.clickTask(k.uid);
           },
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.xs,
-              vertical: t.space.sm,
-            ),
-            child: Row(
-              children: [
-                Icon(kindIcon(true), size: t.icons.md, color: t.muted),
-                SizedBox(width: t.space.inlineGap),
-                Expanded(
-                  child: OverflowTip(
-                    k.summary.isEmpty ? 'Untitled' : k.summary,
-                    style: t.type.bodyStyle,
-                  ),
-                ),
-                if (when.isNotEmpty) ...[
-                  SizedBox(width: t.space.inlineGap),
-                  Text(
-                    when,
-                    style: t.type.captionStyle.copyWith(
-                      color: overdue ? t.statusBlocked : t.muted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
         ),
       );
     }

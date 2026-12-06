@@ -268,6 +268,15 @@ final _rules = <_Rule>[
     bad: "EmptyState('Nothing on this day')",
   ),
   _Rule(
+    'Home task rows use the shared ItemRow',
+    // The hand-built personal task row (its own icon, OverflowTip title and
+    // caption note) must not return: Home's rows are ItemRow, like Recent
+    // and Assigned.
+    RegExp(r'\bOverflowTip\(|\bIcon\(\s*kindIcon'),
+    only: RegExp(r'lib/ui/home_page\.dart$'),
+    bad: 'Icon(kindIcon(true), size: t.icons.md, color: t.muted),',
+  ),
+  _Rule(
     'durations and curves are motion tokens',
     // Date arithmetic (hours, days, minutes) is not motion.
     RegExp(
@@ -603,7 +612,6 @@ final _rules = <_Rule>[
       'lib/ui/events_panel.dart': 13,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
-      'lib/ui/home_page.dart': 2,
       'lib/ui/inbox_panel.dart': 9,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 2,
