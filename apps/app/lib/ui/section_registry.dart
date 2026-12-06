@@ -153,7 +153,7 @@ projectViews = [
   ),
   (
     id: 'events',
-    label: 'Events',
+    label: 'Calendar',
     icon: FLucideIcons.calendar,
     section: Section.events,
   ),

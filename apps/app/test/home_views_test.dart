@@ -51,7 +51,7 @@ void main() {
       expect(_k('home-tab-$id'), findsOneWidget, reason: id);
     }
     final tabs = _k('home-tabs');
-    for (final label in ['Overview', 'Board', 'Events', 'Notes']) {
+    for (final label in ['Overview', 'Board', 'Calendar', 'Notes']) {
       expect(
         find.descendant(of: tabs, matching: find.text(label)),
         findsOneWidget,
