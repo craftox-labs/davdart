@@ -1822,6 +1822,33 @@ void main() {
       await closeMenu(t);
     });
 
+    testWidgets("Home's Calendar has no project filter", (t) async {
+      // Home's source holds the individual's loose items only, so every
+      // choice a project filter offers would empty the grid.
+      final s = await _state(
+        t,
+        notes: [
+          Note(
+            uid: 'pa',
+            summary: 'Alpha',
+            parentUid: _container,
+            categories: [folderTag],
+          ),
+        ],
+        events: [
+          _event('pe', 'Alpha kickoff', 20, parent: 'pa'),
+          _event('le', 'Loose lunch', 20),
+        ],
+      );
+      await _pump(t, s);
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      expect(_k('cal-filter-kind-events'), findsOneWidget);
+      expect(_k('cal-filter-project-pa'), findsNothing);
+      expect(_k('cal-filter-project-none'), findsNothing);
+      await closeMenu(t);
+    });
+
     testWidgets('a project Calendar has no project filter', (t) async {
       final s = await _state(
         t,

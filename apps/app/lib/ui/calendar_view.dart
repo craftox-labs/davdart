@@ -733,8 +733,10 @@ class _CalendarViewState extends State<CalendarView> {
               ),
             ),
         ]),
-        // A project's Calendar already shows one project: no project filter.
-        if (!widget.scoped)
+        // The Project filter is the workspace Calendar's alone: a project's
+        // already shows one project, and Home's source holds no project items
+        // (every choice but "No project" would empty the grid).
+        if (widget.whole)
           MenuSection('Project', [
             for (final (uid, name) in _projectChoices())
               MenuChoice(
@@ -752,9 +754,7 @@ class _CalendarViewState extends State<CalendarView> {
               'clear',
               'Clear filters',
               checked: false,
-              onPress: () => _applyFilter(
-                CalendarFilter(query: _filter.query),
-              ),
+              onPress: () => _applyFilter(CalendarFilter(query: _filter.query)),
             ),
           ]),
       ],
