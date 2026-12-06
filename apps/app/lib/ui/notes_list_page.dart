@@ -337,6 +337,7 @@ class _NotesListPageState extends State<NotesListPage> {
       rows: rows,
       onPick: () {},
       scopeOn: _cursor,
+      navList: KeyNav.homeList,
       onFolder: (uid) {
         setState(() => _cursor = uid);
         state.toggle(uid);

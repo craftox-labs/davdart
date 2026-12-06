@@ -1,11 +1,14 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/key_nav_ui.dart';
 import 'package:davdart_app/ui/notes_list_page.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -303,6 +306,26 @@ void main() {
         t.getTopLeft(find.text('Docs')).dx,
         greaterThan(t.getTopLeft(find.text('Alpha')).dx),
       );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the tree rows answer the main list, not the panel\'s', (
+      t,
+    ) async {
+      final s = await tree(t);
+      // The rows are published to the page's list, so they must register with
+      // it too: the panel's 'notes' list would leave the cursor invisible.
+      expect(t.widget<NavRow>(_n('a')).list, KeyNav.homeList);
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+      final order = [
+        for (final e in s.nav.rowsOf(KeyNav.homeList)) e.id,
+      ];
+      expect(order, containsAll(['a', 'n1', 'docs', 'n2']));
+      s.nav.setCursor(KeyNav.homeList, order.first);
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(s.nav.cursorId(KeyNav.homeList), order[1]);
       await t.pump(const Duration(seconds: 1));
     });
 

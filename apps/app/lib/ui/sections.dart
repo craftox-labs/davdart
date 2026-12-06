@@ -537,7 +537,8 @@ Widget notesRowEntry(
 /// collapsible folders, drops and the notes' context menus. The keyboard rows
 /// are added to [rows]. [mode] keeps the fold memory per surface; [scopeOn]
 /// marks a folder; a press on a folder is [onFolder] (default: open it as
-/// the panel's scope).
+/// the panel's scope). [navList] is the keyboard list the rows register with
+/// (the panel's 'notes' by default; a page publishes its own).
 List<Widget> notesTreeRows(
   BuildContext context,
   AppState state, {
@@ -547,6 +548,7 @@ List<Widget> notesTreeRows(
   required VoidCallback onPick,
   String? scopeOn,
   void Function(String uid)? onFolder,
+  String navList = 'notes',
 }) {
   final t = tokensOf(context);
   final projects = state.projectIndex;
@@ -673,7 +675,7 @@ List<Widget> notesTreeRows(
         NavRow(
           key: ValueKey('nav-notes-$uid'),
           nav: state.nav,
-          list: 'notes',
+          list: navList,
           id: uid,
           child: row,
         ),
