@@ -291,7 +291,7 @@ class _NotesListPageState extends State<NotesListPage> {
         else if (_by == NoteGroupBy.tree)
           _tree(context, entries)
         else if (groups.isEmpty)
-          const EmptyState('No matches', key: Key('wn-no-match'))
+          const EmptyState(noMatchesText, key: Key('wn-no-match'))
         else if (_by == NoteGroupBy.none)
           rows(groups.single)
         else
@@ -346,7 +346,7 @@ class _NotesListPageState extends State<NotesListPage> {
     );
     state.nav.publish(KeyNav.homeList, rows);
     if (roots.isEmpty) {
-      return const EmptyState('No matches', key: Key('wn-no-match'));
+      return const EmptyState(noMatchesText, key: Key('wn-no-match'));
     }
     return MoveDropTarget(
       key: const Key('wn-drop-root'),
