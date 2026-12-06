@@ -895,7 +895,7 @@ void main() {
       }
     }
   });
-  testWidgets('an event assigned to others is listed with its @name', (
+  testWidgets('the personal calendar hides an event assigned to others', (
     t,
   ) async {
     final theirs = Event(
@@ -906,11 +906,9 @@ void main() {
       extraLines: ['X-DAVDART-ASSIGNEE:claude'],
     );
     final s = await _calendar(t, events: [mkEvent('mine', days: 1), theirs]);
-    expect(_p('agenda-event-row-theirs'), findsOneWidget);
-    expect(_p('event-time-theirs'), findsOneWidget);
-    expect(_p('assignee-theirs'), findsOneWidget);
-    expect(t.widget<Text>(_p('assignee-theirs')).data, '@claude');
-    expect(_p('assignee-mine'), findsNothing);
     expect(s.isMine(theirs), isFalse);
+    expect(_p('agenda-event-row-mine'), findsOneWidget);
+    expect(_p('agenda-event-row-theirs'), findsNothing);
+    expect(_p('assignee-theirs'), findsNothing);
   });
 }

@@ -109,6 +109,10 @@ void main() {
       'rail item opens the Projects panel with one line per project',
       (t) async {
         final s = await _app(t);
+        // The panel already shows Projects by default; a press on its open
+        // item folds it, so fold first to test the press that opens it.
+        s.setSidebarCollapsed(true);
+        await t.pumpAndSettle();
         await t.tap(_k('rail-projects'));
         await t.pumpAndSettle();
         expect(s.section, Section.projects);
@@ -292,6 +296,8 @@ void main() {
 
     testWidgets('tap enters the project; All clears it', (t) async {
       final s = await _app(t);
+      s.setSidebarCollapsed(true);
+      await t.pumpAndSettle();
       await t.tap(_k('rail-projects'));
       await t.pumpAndSettle();
       await t.tap(_k('project-b'));
