@@ -113,6 +113,30 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a long agenda never stretches the month grid', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      size: const Size(1700, 900),
+      notes: _notes,
+      events: [
+        for (var d = 0; d < 10; d++)
+          for (var i = 0; i < 3; i++)
+            mkEvent('e$d-$i', summary: 'Event $d $i', days: d, hour: 9 + i),
+      ],
+    );
+    await s.activateTab(null);
+    s.showWorkspacePage(WorkspacePage.calendar);
+    await t.pumpAndSettle();
+    // Side by side, the agenda is the taller cell: the grid card keeps its
+    // own height instead of being stretched under its weeks.
+    expect(_k('calendar-agenda'), findsOneWidget);
+    final grid = t.getRect(_k('calendar-grid'));
+    final agenda = t.getRect(_k('calendar-agenda'));
+    expect(agenda.height, greaterThan(grid.height));
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('phone: one column, the agenda under the grid', (t) async {
     await _app(t, size: const Size(390, 900));
     expect(_k('calendar-day-card'), findsOneWidget);
