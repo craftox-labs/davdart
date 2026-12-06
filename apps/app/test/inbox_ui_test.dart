@@ -142,6 +142,15 @@ void main() {
     expect(_k('inbox-filter'), findsOneWidget);
   });
 
+  testWidgets('a wide row shows the age once, in its own column', (t) async {
+    final s = await _app(t);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    // Wide: the source is the row's meta and the age its due column, not both.
+    expect(t.widget<Text>(_k('inbox-meta-i1')).data, 'Captured');
+    expect(t.widget<Text>(_k('inbox-ago-i1')).data, '30m ago');
+  });
+
   testWidgets('the page capture box adds an item at the top', (t) async {
     final s = await _app(t);
     s.showPersonalPage(Section.inbox);

@@ -101,12 +101,12 @@ class InboxRow extends StatelessWidget {
       ),
     );
 
-    // Wide the source and the time are the row's second column; narrow they
-    // read as one caption under the title, with the project after them.
+    // Wide the source is the row's second column and the age its own; narrow
+    // they read as one caption under the title, with the project after them.
     final meta = Text(
       [
         source,
-        if (ago.isNotEmpty) ago,
+        if (!wide && ago.isNotEmpty) ago,
         if (!wide && project != null) project.summary,
       ].join(' · '),
       key: Key('inbox-meta-$uid'),
