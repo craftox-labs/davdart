@@ -7,13 +7,16 @@ import 'parts.dart';
 import 'theme.dart';
 
 /// Names a new folder. Its text is optional: notes about the folder, or
-/// instructions for whoever (or whatever agent) works inside it.
+/// instructions for whoever (or whatever agent) works inside it. With
+/// [scopeFallback] off, [under] is the whole answer: a null [under] makes the
+/// folder at the top level, never in the app's open scope.
 Future<void> showNewFolderDialog(
   BuildContext context,
   AppState state, {
   Note? under,
+  bool scopeFallback = true,
 }) {
-  final inside = under ?? state.scope;
+  final inside = scopeFallback ? under ?? state.scope : under;
   final title = TextEditingController();
   final text = TextEditingController();
   var underScope = inside != null;

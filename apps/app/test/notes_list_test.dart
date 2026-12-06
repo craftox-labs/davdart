@@ -188,6 +188,31 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('New note on the workspace page targets the page, not the panel',
+    (t) async {
+      final s = await _app(t);
+      // The panel has project Alpha open and its note peeked.
+      s.scopeUid = 'a';
+      await s.clickNote('n1');
+      await t.pumpAndSettle();
+      expect(s.peekUid, 'n1');
+      await t.tap(_k('ws-new-note'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: _k('new-note-title'),
+          matching: find.byType(EditableText),
+        ),
+        'Fresh',
+      );
+      await t.tap(_k('new-note-add'));
+      await t.pumpAndSettle();
+      // The workspace page's target is the Space root, not the peeked note.
+      final n = s.notes.singleWhere((n) => n.summary == 'Fresh');
+      expect(n.parentUid, isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+
   testWidgets('New note opens the shared dialog', (t) async {
     await _app(t);
     await t.tap(_k('ws-new-note'));
@@ -357,6 +382,29 @@ void main() {
       await t.enterText(_field('wn-search'), 'zzz');
       await t.pumpAndSettle();
       expect(_k('wn-no-match'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('New folder with no tree cursor goes to the page\'s root', (
+      t,
+    ) async {
+      final s = await tree(t);
+      // The panel's open folder is not the page's target.
+      s.scopeUid = 'a';
+      await t.pumpAndSettle();
+      await t.tap(_k('ws-new-folder'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: _k('new-folder-title'),
+          matching: find.byType(EditableText),
+        ),
+        'Deep',
+      );
+      await t.tap(_k('new-folder-add'));
+      await t.pumpAndSettle();
+      final deep = s.notes.singleWhere((n) => n.summary == 'Deep');
+      expect(deep.parentUid, isNull);
       await t.pump(const Duration(seconds: 1));
     });
 

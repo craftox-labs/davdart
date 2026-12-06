@@ -15,6 +15,8 @@ bool createsPersonal(AppState state) {
 }
 
 /// Asks for a title and adds the note, under the selected note if chosen.
+/// With [scopeFallback] off, [under] is the whole answer: a null [under] puts
+/// the note at the top level, never under the app's peeked note or scope.
 Future<void> showNewNoteDialog(
   BuildContext context,
   AppState state, {
@@ -22,8 +24,13 @@ Future<void> showNewNoteDialog(
   Note? under,
   String status = 'backlog',
   bool personal = false,
+  bool scopeFallback = true,
 }) {
-  final parent = personal ? under : (under ?? state.peek ?? state.scope);
+  final parent = personal
+      ? under
+      : scopeFallback
+      ? (under ?? state.peek ?? state.scope)
+      : under;
   final title = TextEditingController();
   var underParent = parent != null;
   void submit(BuildContext ctx) {

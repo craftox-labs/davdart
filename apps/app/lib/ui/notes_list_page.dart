@@ -174,8 +174,12 @@ class _NotesListPageState extends State<NotesListPage> {
                     mainAxisSize: MainAxisSize.min,
                     variant: FButtonVariant.outline,
                     prefix: const Icon(FLucideIcons.folderPlus),
-                    onPress: () =>
-                        showNewFolderDialog(context, state, under: _target()),
+                    onPress: () => showNewFolderDialog(
+                      context,
+                      state,
+                      under: _target(),
+                      scopeFallback: false,
+                    ),
                     child: const Text('New folder'),
                   ),
                 ),
@@ -190,6 +194,7 @@ class _NotesListPageState extends State<NotesListPage> {
                       context,
                       state,
                       under: _target(),
+                      scopeFallback: false,
                       personal: _target() == null && createsPersonal(state),
                     ),
                     child: const Text('New note'),
