@@ -12,6 +12,7 @@ import '../state/note_drag.dart';
 import '../state/event_rules.dart';
 import '../state/task_rules.dart';
 import 'collapsible_section.dart';
+import 'empty_state.dart';
 import 'key_nav_ui.dart';
 import 'panel_tags_drawer.dart';
 import 'parts.dart';
@@ -165,11 +166,16 @@ class _TasksPanelState extends State<TasksPanel> {
                       ),
                       children: [
                         if (state.tasks.isEmpty)
-                          _Note('No tasks yet', key: const Key('tasks-empty'))
+                          EmptyState(
+                            'No tasks yet',
+                            key: const Key('tasks-empty'),
+                            padding: EdgeInsets.all(t.space.cardPadding),
+                          )
                         else if (shown.isEmpty)
-                          _Note(
-                            'No tasks match',
+                          EmptyState(
+                            noMatchesText,
                             key: const Key('tasks-no-match'),
+                            padding: EdgeInsets.all(t.space.cardPadding),
                           ),
                         for (final g in groups)
                           HoldGroup(
@@ -282,20 +288,6 @@ class _HoldGroupState extends State<HoldGroup> {
   @override
   Widget build(BuildContext context) =>
       widget.empty && !_hold ? const SizedBox.shrink() : widget.builder(_idle);
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.text, {super.key});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return Padding(
-      padding: EdgeInsets.all(t.space.md),
-      child: Text(text, style: t.type.captionStyle.copyWith(color: t.muted)),
-    );
-  }
 }
 
 class _Filters extends StatelessWidget {

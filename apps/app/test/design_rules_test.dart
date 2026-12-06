@@ -251,6 +251,32 @@ final _rules = <_Rule>[
     bad: "Text('No notes'),",
   ),
   _Rule(
+    'the tasks panel shows empty states through EmptyState',
+    // The old hand-built _Note (a muted caption) must not return; the panel
+    // takes its empty captions from EmptyState, whatever wording they carry.
+    RegExp(r'class\s+_Note\b|Text\(\s*text\s*,\s*style:'),
+    only: RegExp(r'lib/ui/tasks_panel\.dart$'),
+    bad: 'class _Note extends StatelessWidget {}',
+  ),
+  _Rule(
+    'the picked-day card is the shared DayCard',
+    // The Calendar page and the Events panel's day pin are one card; its
+    // empty caption belongs to DayCard, so a hand-built copy that spells it
+    // again fails.
+    RegExp(r"'Nothing on this day'"),
+    exempt: {'lib/ui/day_card.dart'},
+    bad: "EmptyState('Nothing on this day')",
+  ),
+  _Rule(
+    'Home task rows use the shared ItemRow',
+    // The hand-built personal task row (its own icon, OverflowTip title and
+    // caption note) must not return: Home's rows are ItemRow, like Recent
+    // and Assigned.
+    RegExp(r'\bOverflowTip\(|\bIcon\(\s*kindIcon'),
+    only: RegExp(r'lib/ui/home_page\.dart$'),
+    bad: 'Icon(kindIcon(true), size: t.icons.md, color: t.muted),',
+  ),
+  _Rule(
     'durations and curves are motion tokens',
     // Date arithmetic (hours, days, minutes) is not motion.
     RegExp(
@@ -587,11 +613,12 @@ final _rules = <_Rule>[
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
-      'lib/ui/calendar_view.dart': 40,
+      'lib/ui/calendar_view.dart': 39,
       'lib/ui/collapsible_section.dart': 3,
       'lib/ui/command_palette.dart': 15,
       'lib/ui/comments_section.dart': 12,
       'lib/ui/count_badge.dart': 3,
+      'lib/ui/day_card.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
       'lib/ui/detail_view.dart': 10,
@@ -602,10 +629,9 @@ final _rules = <_Rule>[
       'lib/ui/event_detail.dart': 10,
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
-      'lib/ui/events_panel.dart': 14,
+      'lib/ui/events_panel.dart': 13,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
-      'lib/ui/home_page.dart': 2,
       'lib/ui/inbox_panel.dart': 9,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 2,
@@ -630,7 +656,7 @@ final _rules = <_Rule>[
       'lib/ui/task_detail.dart': 9,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
-      'lib/ui/tasks_panel.dart': 6,
+      'lib/ui/tasks_panel.dart': 5,
       'lib/ui/top_tab.dart': 2,
       'lib/ui/vim_field.dart': 2,
     },

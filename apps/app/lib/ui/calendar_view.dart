@@ -18,14 +18,12 @@ import 'calendar_lanes.dart';
 import 'calendar_timegrid.dart';
 import 'card_box.dart';
 import 'chips.dart';
-import 'empty_state.dart';
+import 'day_card.dart';
 import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
 import 'segmented.dart';
 import 'event_menu.dart';
-import 'events_panel.dart';
 import 'parts.dart';
-import 'section_label.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
 import 'motion.dart';
@@ -2259,38 +2257,19 @@ class _CalendarViewState extends State<CalendarView> {
           ),
         ),
     ];
-    final empty = bucket == null || bucket.isEmpty;
     return CardBox(
       key: const Key('calendar-day-card'),
       padding: EdgeInsets.all(t.space.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SectionLabel(
-            dayLabel(day, clock),
-            upper: false,
-            action: adds.isEmpty
-                ? null
-                : Row(mainAxisSize: MainAxisSize.min, children: adds),
-          ),
-          SizedBox(height: t.space.xs),
-          if (empty)
-            EmptyState('Nothing on this day', key: const Key('calendar-empty'))
-          else ...[
-            for (final o in bucket.events)
-              EventRow(
-                key: Key('calendar-event-${o.event.uid}'),
-                state: state,
-                occurrence: o,
-              ),
-            for (final k in bucket.tasks)
-              TaskDueRow(
-                key: Key('calendar-task-${k.task.uid}'),
-                state: state,
-                task: k.task,
-              ),
-          ],
-        ],
+      child: DayCard(
+        state: state,
+        label: dayLabel(day, clock),
+        bucket: bucket,
+        emptyKey: const Key('calendar-empty'),
+        eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),
+        taskRowKey: (k) => Key('calendar-task-${k.task.uid}'),
+        action: adds.isEmpty
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: adds),
       ),
     );
   }

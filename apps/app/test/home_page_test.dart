@@ -5,6 +5,7 @@ import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/task_rules.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,6 +150,26 @@ void main() {
     await t.pumpAndSettle();
     expect(s.section, Section.tasks);
     expect(s.scopeUid, isNull);
+  });
+
+  testWidgets('an overdue personal task due word is blocked, a normal one muted', (
+    t,
+  ) async {
+    await _app(t);
+    final tokens = tokensOf(t.element(_k('home-task-late')));
+    final overdue = t.widget<Text>(
+      find.descendant(
+        of: _k('home-task-late'),
+        matching: find.text('Overdue'),
+      ),
+    );
+    expect(overdue.style!.color, tokens.statusBlocked);
+
+    final lt = t.widgetList<Text>(
+      find.descendant(of: _k('home-task-lt'), matching: find.byType(Text)),
+    );
+    final note = lt.firstWhere((w) => w.data != 'lt');
+    expect(note.style!.color, tokens.muted);
   });
 
   testWidgets('upcoming: loose events and dated loose tasks', (t) async {
