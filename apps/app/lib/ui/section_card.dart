@@ -16,10 +16,52 @@ EdgeInsets cardPadding(BuildContext context) {
   );
 }
 
+/// The padding of a stat tile: the cards' [cardPadding], its top raised by
+/// [cardTitleSlack] so the tile's title glyphs sit on the cards' title line
+/// beside it (the tile keeps a tight row, so it pads the title instead of
+/// laying it out in a least-height [CardHeader]).
+EdgeInsets tilePadding(BuildContext context) {
+  final p = cardPadding(context);
+  return p.copyWith(top: p.top + cardTitleSlack(context));
+}
+
+/// The least height of a [CardHeader] row: the touch target on a phone, else
+/// [SizeTokens.cardHeader]. Large text grows the row beyond it.
+double cardHeaderHeight(BuildContext context) {
+  final t = tokensOf(context);
+  return narrowLayout(context) ? t.sizes.touchTarget : t.sizes.cardHeader;
+}
+
+/// The slack a [CardHeader] keeps above its label: the row centres the label
+/// in [cardHeaderHeight], so half of what the least height has left over sits
+/// above the label's line box (none once large text outgrows it).
+double cardTitleSlack(BuildContext context) {
+  final slack = cardHeaderHeight(context) - _labelLineHeight(context);
+  return slack > 0 ? slack / 2 : 0;
+}
+
+/// The line box of a card title's [SectionLabel] at the current text scale,
+/// measured with the text style it actually renders in (the ambient
+/// [DefaultTextStyle] merged with [TypeTokens.sectionLabelStyle]).
+double _labelLineHeight(BuildContext context) {
+  final style = DefaultTextStyle.of(context).style
+      .merge(tokensOf(context).type.sectionLabelStyle);
+  final painter = TextPainter(
+    text: TextSpan(text: 'X', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
 /// A card header: the [SectionLabel] title (and optional [action] at the
-/// end) in one least height, so titles of cards side by side share a baseline
-/// whatever action sits at the end; large text may grow it. [tall] false drops
-/// the least height (a header with no action, as on a stat tile).
+/// end) in one least height ([cardHeaderHeight]), so titles of cards side by
+/// side share a baseline whatever action sits at the end; large text may grow
+/// it. [tall] false drops the least height (a title laid out tightly, where
+/// the caller pads by [cardTitleSlack] itself).
 class CardHeader extends StatelessWidget {
   const CardHeader(this.title, {super.key, this.action, this.tall = true});
   final String title;
@@ -28,14 +70,9 @@ class CardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     return ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: !tall
-            ? 0
-            : narrowLayout(context)
-            ? t.sizes.touchTarget
-            : t.sizes.cardHeader,
+        minHeight: tall ? cardHeaderHeight(context) : 0,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

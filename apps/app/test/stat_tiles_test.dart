@@ -135,7 +135,7 @@ void main() {
   });
 
   testWidgets('wide: a tile is compact — the caption sits one card inset above '
-      'the bottom edge', (t) async {
+      'the bottom edge, the title on the cards\' title line', (t) async {
     await _pumpStats(
       t,
       size: const Size(1200, 600),
@@ -148,14 +148,16 @@ void main() {
     // The Wrap layout gives each tile its natural height.
     expect(gapContentToBottom(t, 'a'), closeTo(inset, 1));
     expect(gapContentToBottom(t, 'b'), closeTo(inset, 1));
-    expect(
-      t.getTopLeft(find.byKey(const Key('t-a-title'))).dy,
-      closeTo(
+    // The title starts where a card's title does: the card's top padding, then
+    // half of what the header row has left over above the label's line box.
+    final title = find.byKey(const Key('t-a-title'));
+    final lineBox = t.getSize(title).height;
+    final top =
         t.getTopLeft(find.byKey(const Key('t-a'))).dy +
-            Tokens.light.space.cardInsetTop,
-        1,
-      ),
-    );
+        Tokens.light.borders.hairline +
+        Tokens.light.space.cardInsetTop +
+        (Tokens.light.sizes.cardHeader - lineBox) / 2;
+    expect(t.getTopLeft(title).dy, closeTo(top, 0.5));
     expect(t.takeException(), isNull);
   });
 

@@ -20,7 +20,7 @@ import 'comments_section.dart';
 import 'note_inline.dart' show noteInlineValue;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
-import 'section_card.dart' show CardHeader, SectionCard, cardPadding;
+import 'section_card.dart' show CardHeader, SectionCard, tilePadding;
 import 'page_layout.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -503,7 +503,7 @@ class _Tile extends StatelessWidget {
     final card = CardBox(
       key: Key('$keyPrefix-$id'),
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
-      padding: cardPadding(context),
+      padding: tilePadding(context),
       child: _body(context),
     );
     final go = stat.onPress;

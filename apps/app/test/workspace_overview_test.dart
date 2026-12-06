@@ -186,6 +186,31 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('wide: the tiles\' titles sit on the cards\' title line', (
+      t,
+    ) async {
+      await _app(t);
+      final card = t.getTopLeft(find.text('TASKS BY STATUS')).dy;
+      const titles = {
+        'ws-tile-projects': 'PROJECTS',
+        'ws-tile-tasks': 'TASKS',
+        'ws-tile-rate': 'COMPLETION RATE',
+        'ws-tile-events': 'EVENTS THIS WEEK',
+      };
+      for (final MapEntry(key: tile, value: title) in titles.entries) {
+        expect(
+          t
+              .getTopLeft(
+                find.descendant(of: _k(tile), matching: find.text(title)),
+              )
+              .dy,
+          closeTo(card, 1),
+          reason: title,
+        );
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('phone: one gap between tiles, cards and columns', (t) async {
       await _app(t, size: const Size(390, 900), viaPanel: false);
       expect(t.takeException(), isNull);
