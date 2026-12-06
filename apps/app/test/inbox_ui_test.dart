@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,7 +122,9 @@ void main() {
     expect(_ids(s), ['i2', 'i1']);
   });
 
-  testWidgets('See all opens the Inbox page with its filters', (t) async {
+  testWidgets('See all opens the Inbox page, its capture box and toolbar', (
+    t,
+  ) async {
     final s = await _app(t);
     await t.tap(_k('home-inbox-all'));
     await t.pumpAndSettle();
@@ -130,48 +133,122 @@ void main() {
     expect(_k('ws-page-inbox'), findsOneWidget);
     // The page takes the main area; the panel folded away.
     expect(s.sidebarCollapsed, isTrue);
-    expect(_k('inbox-page-item-i1'), findsOneWidget);
-    expect(_k('inbox-page-item-i2'), findsOneWidget);
-    // The page's way in is the capture box, where the panel has its +.
-    expect(_k('inbox-page-capture'), findsOneWidget);
-    expect(_k('inbox-page-capture-add'), findsOneWidget);
-
-    await t.tap(_k('inbox-page-filter-captured'));
-    await t.pumpAndSettle();
-    expect(_k('inbox-page-item-i1'), findsOneWidget);
-    expect(_k('inbox-page-item-i2'), findsNothing);
-
-    await t.tap(_k('inbox-page-filter-forMe'));
-    await t.pumpAndSettle();
-    expect(_k('inbox-page-item-i1'), findsNothing);
-    expect(_k('inbox-page-item-i2'), findsOneWidget);
-
-    await t.tap(_k('inbox-page-filter-all'));
-    await t.pumpAndSettle();
-    expect(_k('inbox-page-item-i1'), findsOneWidget);
-  });
-
-  testWidgets('the Inbox panel keeps the count and filters', (t) async {
-    final s = await _app(t);
-    s.setSection(Section.inbox);
-    await t.pumpAndSettle();
-    expect(
-      t
-          .widget<Text>(
-            find.descendant(of: _k('inbox-count'), matching: find.byType(Text)),
-          )
-          .data,
-      '2',
-    );
+    expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsOneWidget);
+    // The page's way in is the capture box, above the shared toolbar.
+    expect(_k('inbox-page-capture'), findsOneWidget);
+    expect(_k('inbox-page-capture-add'), findsOneWidget);
+    expect(_k('inbox-search'), findsOneWidget);
+    expect(_k('inbox-filter'), findsOneWidget);
+  });
+
+  testWidgets('the page capture box adds an item at the top', (t) async {
+    final s = await _app(t);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('inbox-page-capture'),
+        matching: find.byType(EditableText),
+      ),
+      'From the page',
+    );
+    await t.tap(_k('inbox-page-capture-add'));
+    await t.pumpAndSettle();
+    final added = s.inboxOpen.first;
+    expect(added.title, 'From the page');
+    expect(added.reason, InboxReason.captured);
+    expect(_k('inbox-item-${added.uid}'), findsOneWidget);
+    expect(
+      t.getTopLeft(_k('inbox-item-${added.uid}')).dy,
+      lessThan(t.getTopLeft(_k('inbox-item-i2')).dy),
+    );
+    // The box starts over, ready for the next one.
+    expect(
+      t
+          .widget<EditableText>(
+            find.descendant(
+              of: _k('inbox-page-capture'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text,
+      isEmpty,
+    );
+  });
+
+  testWidgets('the Filter menu narrows the rows', (t) async {
+    final s = await _app(t);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsOneWidget);
+    expect(_k('inbox-item-i2'), findsOneWidget);
+    expect(_k('inbox-filter-badge'), findsNothing);
+
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
     await t.tap(_k('inbox-filter-captured'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsNothing);
+    expect(_k('inbox-filter-badge'), findsOneWidget);
+
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-forMe'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsNothing);
+    expect(_k('inbox-item-i2'), findsOneWidget);
+
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-all'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsOneWidget);
+    expect(_k('inbox-item-i2'), findsOneWidget);
+    expect(_k('inbox-filter-badge'), findsNothing);
   });
 
-  testWidgets('rail badge shows the open count', (t) async {
+  testWidgets('the search narrows the rows, and an empty state says why', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    final box = find.descendant(
+      of: _k('inbox-search'),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(box, 'printer');
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsOneWidget);
+    expect(_k('inbox-item-i2'), findsNothing);
+    await t.enterText(box, 'no such thing');
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsNothing);
+    expect(_k('inbox-item-i2'), findsNothing);
+    expect(_k('inbox-page-no-match'), findsOneWidget);
+    expect(find.text('No matches'), findsOneWidget);
+  });
+
+  testWidgets('an empty Inbox says so', (t) async {
+    final s = await _app(
+      t,
+      notes: [
+        Note(uid: 'doc', summary: 'Spec', lastModified: DateTime.now().toUtc()),
+      ],
+    );
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-empty'), findsOneWidget);
+    expect(find.text('Nothing in your Inbox'), findsOneWidget);
+  });
+
+  testWidgets('rail badge shows the open count, and nothing at zero', (
+    t,
+  ) async {
     await _app(t);
     expect(_k('rail-badge'), findsOneWidget);
     expect(
@@ -182,41 +259,45 @@ void main() {
           .data,
       '2',
     );
+    final s = await _app(
+      t,
+      notes: [
+        Note(uid: 'doc', summary: 'Spec', lastModified: DateTime.now().toUtc()),
+        _item('i3', 'Done and closed', minutesAgo: 90, closed: true),
+      ],
+    );
+    expect(s.inboxCount, 0);
+    expect(_k('rail-badge'), findsNothing);
   });
 
-  testWidgets('panel: only captured items offer filing; Open and Close', (
+  testWidgets('a row menu: open a target, file a capture, close an item', (
     t,
   ) async {
     final s = await _app(t);
-    s.setSection(Section.inbox);
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    expect(_k('inbox-task-i1'), findsOneWidget);
-    expect(_k('inbox-note-i1'), findsOneWidget);
-    expect(_k('inbox-archive-i1'), findsOneWidget);
-    expect(_k('inbox-task-i2'), findsNothing);
-    expect(_k('inbox-open-i2'), findsOneWidget);
-    expect(_k('inbox-open-i1'), findsNothing); // no target
-    await t.tap(_k('inbox-open-i2'));
+    // A captured item files; a mentioned one only opens.
+    await t.tap(_k('wt-more-i1'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-menu-task'), findsOneWidget);
+    expect(_k('inbox-menu-note'), findsOneWidget);
+    expect(_k('inbox-menu-archive'), findsOneWidget);
+    expect(_k('inbox-menu-open'), findsNothing); // no target
+    await t.tap(_k('inbox-menu-close'));
+    await t.pumpAndSettle();
+    expect(_ids(s), ['i2']);
+    expect(_k('inbox-item-i1'), findsNothing);
+
+    await t.tap(_k('wt-more-i2'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-menu-open'), findsOneWidget);
+    expect(_k('inbox-menu-task'), findsNothing);
+    expect(_k('inbox-menu-note'), findsNothing);
+    await t.tap(_k('inbox-menu-open'));
     await t.pumpAndSettle();
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
-    await t.tap(_k('inbox-close-i2'));
-    await t.pumpAndSettle();
-    expect(_ids(s), ['i1']);
-  });
-
-  testWidgets('a captured item can be edited before filing', (t) async {
-    final s = await _app(t);
-    await t.tap(_k('home-inbox-item-i1'));
-    await t.pumpAndSettle();
-    await t.enterText(_k('capture-edit-title'), 'Call the printer today');
-    await t.enterText(_k('capture-edit-body'), 'Ask about the quote');
-    await t.tap(_k('capture-edit-save'));
-    await t.pumpAndSettle();
-    final item = s.inboxOpen.firstWhere((i) => i.uid == 'i1');
-    expect(item.title, 'Call the printer today');
-    expect(item.body, 'Ask about the quote');
-    // An assigned item is not editable here.
-    expect(await s.editInboxItem('i2', 'x', ''), isFalse);
+    // The removed button's tooltip leaves with a 300 ms timer (forui).
+    await t.pump(const Duration(milliseconds: 400));
   });
 
   testWidgets('Archive and File as note close a captured item', (t) async {
@@ -224,12 +305,16 @@ void main() {
       t,
       notes: [..._notes, _item('i4', 'Idea for a note', minutesAgo: 1)],
     );
-    s.setSection(Section.inbox);
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    await t.tap(_k('inbox-archive-i1'));
+    await t.tap(_k('wt-more-i1'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-menu-archive'));
     await t.pumpAndSettle();
     expect(_ids(s), ['i4', 'i2']);
-    await t.tap(_k('inbox-note-i4'));
+    await t.tap(_k('wt-more-i4'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-menu-note'));
     await t.pumpAndSettle();
     expect(_ids(s), ['i2']);
     expect(s.notes.any((n) => n.summary == 'Idea for a note'), isTrue);
@@ -241,9 +326,11 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.setSection(Section.inbox);
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    await t.tap(_k('inbox-task-i1'));
+    await t.tap(_k('wt-more-i1'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-menu-task'));
     await t.pumpAndSettle();
     final titleField = find.descendant(
       of: _k('new-task-title'),
@@ -259,22 +346,25 @@ void main() {
     expect(_ids(s), ['i2']);
   });
 
-  testWidgets('panel keyboard: j moves over rows, Enter opens the target', (
+  testWidgets('page keyboard: j moves over rows, Enter opens the target', (
     t,
   ) async {
     final s = await _app(t);
-    s.setSection(Section.inbox);
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    expect([for (final e in s.nav.rowsOf('inbox')) e.id], ['i2', 'i1']);
-    s.nav.focusArea(NavArea.panel, list: 'inbox');
+    expect(
+      [for (final e in s.nav.rowsOf(KeyNav.homeList)) e.id],
+      ['inbox-i2', 'inbox-i1'],
+    );
+    s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
     await t.pump();
-    expect(s.nav.cursorId('inbox'), 'i2');
+    expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
     await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
     await t.pump();
-    expect(s.nav.cursorId('inbox'), 'i1');
+    expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i1');
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
     await t.pump();
-    expect(s.nav.cursorId('inbox'), 'i2');
+    expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
@@ -312,7 +402,9 @@ void main() {
   });
 
   for (final w in [320.0, 1280.0]) {
-    testWidgets('no overflow at ${w.toInt()} px (Home and panel)', (t) async {
+    testWidgets('no overflow at ${w.toInt()} px (Home and the Inbox page)', (
+      t,
+    ) async {
       final s = await _app(
         t,
         size: Size(w, 800),
@@ -327,11 +419,47 @@ void main() {
         ],
       );
       expect(t.takeException(), isNull);
-      s.setSection(Section.inbox);
+      s.showPersonalPage(Section.inbox);
       await t.pumpAndSettle();
+      expect(_k('ws-page-inbox'), findsOneWidget);
+      expect(_k('inbox-item-long'), findsOneWidget);
       expect(t.takeException(), isNull);
       s.showHome();
       await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  // The page's own geometry: the header, the capture box and the shared
+  // toolbar one after the other, the content sharing one left edge.
+  for (final w in [1280.0, 360.0]) {
+    testWidgets('header and toolbar at ${w.toInt()} px', (t) async {
+      final s = await _app(t, size: Size(w, 900));
+      s.showPersonalPage(Section.inbox);
+      await t.pumpAndSettle();
+      final header = t.getRect(_k('top-bar'));
+      final capture = t.getRect(_k('inbox-page-capture'));
+      final search = t.getRect(_k('inbox-search'));
+      final filter = t.getRect(_k('inbox-filter'));
+      final row = t.getRect(_k('inbox-item-i1'));
+      // Under its header, then the capture box, the toolbar and the rows.
+      expect(capture.top, greaterThan(header.bottom));
+      expect(search.top, greaterThan(capture.bottom));
+      expect(filter.top, greaterThanOrEqualTo(search.top));
+      expect(row.top, greaterThan(search.bottom));
+      // One left edge for the page's content.
+      expect(capture.left, closeTo(search.left, 1));
+      expect(row.left, closeTo(search.left, 1));
+      if (w >= Tokens.tableBreakpoint) {
+        // Wide: the page names itself in the header row, and the search and
+        // the menus share the toolbar's row.
+        expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+        expect(filter.top, closeTo(search.top, 1));
+      } else {
+        // Narrow: the toolbar stacks, the buttons under the search.
+        expect(filter.top, greaterThanOrEqualTo(search.bottom));
+        expect(filter.left, closeTo(search.left, 1));
+      }
       expect(t.takeException(), isNull);
     });
   }
@@ -430,21 +558,33 @@ void projectTests() {
       expect(await s.setInboxProject('n1', 'doc'), isFalse);
     });
 
-    testWidgets('the Project row in the panel picks and clears', (t) async {
+    testWidgets('the row menu files an item under a project and clears it', (
+      t,
+    ) async {
       final s = await _app(t, notes: _projNotes);
-      s.openPanel(Section.inbox);
+      s.showPersonalPage(Section.inbox);
       await t.pumpAndSettle();
-      expect(_k('property-project'), findsWidgets);
-      await t.tap(_k('property-project').first);
+      String? projectOf(String uid) =>
+          s.inboxOpen.firstWhere((i) => i.uid == uid).projectUid;
+      expect(projectOf('a1'), 'p');
+      // The row shows its project (wide: its own column).
+      expect(_k('inbox-item-a1'), findsOneWidget);
+      await t.tap(_k('wt-more-a1'));
       await t.pumpAndSettle();
-      await t.tap(_k('property-option-project-q'));
+      await t.tap(_k('inbox-menu-project'));
       await t.pumpAndSettle();
-      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, 'q');
-      await t.tap(_k('property-project').first);
+      await t.tap(_k('inbox-menu-project-q'));
       await t.pumpAndSettle();
-      await t.tap(_k('property-option-project-clear'));
+      expect(projectOf('a1'), 'q');
+      await t.tap(_k('wt-more-a1'));
       await t.pumpAndSettle();
-      expect(s.inboxOpen.firstWhere((i) => i.uid == 'a1').projectUid, isNull);
+      await t.tap(_k('inbox-menu-project'));
+      await t.pumpAndSettle();
+      await t.tap(_k('inbox-menu-project-none'));
+      await t.pumpAndSettle();
+      expect(projectOf('a1'), isNull);
+      // The removed submenu rows leave with forui's 300 ms timer.
+      await t.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('Undo of a project delete files its items again', (t) async {

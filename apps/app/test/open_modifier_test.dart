@@ -99,7 +99,7 @@ Future<(AppState, Finder)> _inboxRow(WidgetTester t) async {
       ),
     ],
   );
-  s.setSection(Section.inbox);
+  s.showPersonalPage(Section.inbox);
   await t.pumpAndSettle();
   return (s, _k('inbox-item-i9'));
 }

@@ -360,15 +360,17 @@ final _rules = <_Rule>[
   ),
   _Rule(
     'workspace list pages take fold, toolbar and row shell from the shared parts',
-    // Tasks and Notes are one pattern: GroupFolds, FoldAllButton, ListToolbar
-    // (list_page_parts.dart) and ListRowShell (work_item_row.dart). A page
-    // file builds none of them by hand; Calendar is the shared CalendarView.
+    // Tasks, Notes, the Inbox and Calendar are one pattern: GroupFolds,
+    // FoldAllButton, ListToolbar (list_page_parts.dart) and ListRowShell
+    // (work_item_row.dart). A page file builds none of them by hand;
+    // Calendar is the shared CalendarView.
     RegExp(
       r'FLucideIcons\.chevrons(?:DownUp|UpDown)|\bWrap\(|\bFTappable\(|'
       r'\b_collapsed\b|\bGestureDetector\(|\bInkWell\(',
     ),
     only: RegExp(
-      r'lib/ui/(?:workspace_tasks|notes_list_page|workspace_calendar)\.dart$',
+      r'lib/ui/(?:workspace_tasks|notes_list_page|workspace_calendar|'
+      r'inbox_page)\.dart$',
     ),
     bad: 'final buttons = Wrap(children: [filter, group]);',
   ),
@@ -414,7 +416,7 @@ final _rules = <_Rule>[
     allow: {
       // Menu rows and state icons, not edit buttons.
       'lib/ui/comments_section.dart': 1, // edit-comment button (own tooltip)
-      'lib/ui/inbox_panel.dart': 1, // the "captured" reason icon
+      'lib/ui/inbox_card.dart': 1, // the "captured" reason icon
       'lib/ui/mobile_item.dart': 1, // the preview/edit toggle
       'lib/ui/note_menu.dart': 1,
       'lib/ui/scope_bar.dart': 1,
@@ -655,7 +657,7 @@ final _rules = <_Rule>[
       'lib/ui/events_panel.dart': 4,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
-      'lib/ui/inbox_panel.dart': 9,
+      'lib/ui/inbox_card.dart': 6,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 2,
       'lib/ui/markdown_lite.dart': 4,
