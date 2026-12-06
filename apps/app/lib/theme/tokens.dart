@@ -1059,21 +1059,24 @@ class Tokens {
   double get railLogoBand =>
       sizes.frameInset + sizes.tabStrip / 2 + sizes.railItem / 2;
 
-  /// The y of the rail's first personal item (Home): below the header row and
-  /// the content panel's corner ([RadiusTokens.panel]), so the tab of an
-  /// active item ([RadiusTokens.tab]) flares into the panel's edge inside the
-  /// panel, whether the side panel is docked (rounded corner) or folded
-  /// (square). One [BorderTokens.hairline] for the panel's border.
-  double get railGroupTop => headerRowHeight + radii.panel + borders.hairline;
+  /// The y of the rail's first personal item (Home): its centre is on the
+  /// centreline of the page's title row, which opens the content panel
+  /// ([SizeTokens.paneHeader] under the panel's [BorderTokens.hairline]), so
+  /// the icon sits level with the title and the active tab's flare ends on the
+  /// rule under the title row.
+  double get railGroupTop =>
+      headerRowHeight +
+      borders.hairline +
+      (sizes.paneHeader - sizes.railItem) / 2;
 
-  /// The space the rail adds above its personal group, after the logo band and
-  /// the rail's own [SpaceTokens.xs] gaps (one above and one below it), so the
-  /// group starts at [railGroupTop]. Never negative: a rail that needs no lead
-  /// gets none.
-  double get railGroupLead {
-    final lead = railGroupTop - railLogoBand - space.xs * 2;
-    return lead > 0 ? lead : 0;
-  }
+  /// The height of the rail's logo region: down to one rail gap
+  /// ([SpaceTokens.xs], the rail column's spacing) above [railGroupTop].
+  double get railLogoRegion => railGroupTop - space.xs;
+
+  /// The logo's top inside [railLogoRegion]: its centre on the header tab
+  /// row's centreline; never negative, whatever the item size.
+  double get railLogoTop =>
+      (railLogoBand - sizes.railItem).clamp(0, double.infinity);
 
   /// The height of one wide week row when the month grid has [weeks] rows in a
   /// view of [viewport] pixels: the rows above and below the grid (the page

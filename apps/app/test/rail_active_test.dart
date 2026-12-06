@@ -39,10 +39,7 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
       .map((b) => b.def.id)
       .toList();
   expect(active, [id], reason: 'one item is the current place');
-  final tab = find.descendant(
-    of: _k('rail-$id'),
-    matching: _k('rail-tab'),
-  );
+  final tab = find.descendant(of: _k('rail-$id'), matching: _k('rail-tab'));
   expect(tab, findsOneWidget, reason: '$id is drawn as the joined tab');
   // No other item paints a tab beside it.
   expect(_k('rail-tab'), findsOneWidget, reason: id);
@@ -69,7 +66,11 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
   final outer = side == LayoutSide.end ? box.left : box.right;
   expect(painter.margin, closeTo((edge - outer).abs(), 1), reason: id);
   // Its concave corner lands on the panel, not over the header row above it.
-  expect(body.top - painter.radius, greaterThanOrEqualTo(panel.top), reason: id);
+  expect(
+    body.top - painter.radius,
+    greaterThanOrEqualTo(panel.top),
+    reason: id,
+  );
 }
 
 void main() {
@@ -79,8 +80,8 @@ void main() {
     ) async {
       final (state, other) = await _app(t, side);
 
-      // The personal group starts one panel corner below the header row, so
-      // its tab can flare into the panel's edge.
+      // The personal group starts so that its first item is level with the
+      // page's title row.
       expect(t.getRect(_k('rail-home')).top, Tokens.light.railGroupTop);
 
       // Home: reached by the rail's own press, the side panel folded; at
@@ -89,6 +90,11 @@ void main() {
       await t.pumpAndSettle();
       expect(state.sidebarCollapsed, isTrue);
       _expectJoinedTab(t, 'home', side);
+      // The Home icon is level with the Home title row.
+      expect(
+        t.getCenter(_k('rail-home')).dy,
+        closeTo(t.getCenter(_k('page-header')).dy, 1),
+      );
 
       // A personal page: its own page in the main area, panel folded.
       await t.tap(_k('rail-notes'));

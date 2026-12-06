@@ -873,17 +873,19 @@ class IconRail extends StatelessWidget {
                 child: Column(
                   spacing: t.space.xs,
                   children: [
-                    // The logo's centre is on the header tab row's centreline.
+                    // The logo's centre is on the header tab row's centreline;
+                    // the band ends one gap above the personal group, whose
+                    // first item sits level with the page's title.
                     SizedBox(
-                      height: t.railLogoBand,
-                      child: const Align(
-                        alignment: Alignment.bottomCenter,
-                        child: LogoSlot(),
+                      height: t.railLogoRegion,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: EdgeInsets.only(top: t.railLogoTop),
+                          child: const LogoSlot(),
+                        ),
                       ),
                     ),
-                    // The personal group starts below the content panel's
-                    // corner, so its tab flares into the panel's edge.
-                    SizedBox(height: t.railGroupLead),
                     ...entries(top),
                     if (canAdd) plus(),
                     const Spacer(),
