@@ -159,6 +159,29 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('a calendar page clears the previous page\'s keyboard rows', (
+      t,
+    ) async {
+      final (s, _) = await _app(t);
+      // Home leaves stacked rows and wide columns behind for the keyboard.
+      expect(s.nav.homeStacked, isTrue);
+      expect(s.nav.rowsOf(KeyNav.homeList), isNotEmpty);
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(s.nav.homeStacked, isFalse);
+      expect(s.nav.rowsOf(KeyNav.homeList), isNotEmpty);
+      await t.tap(_k('rail-events'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      // The calendar publishes no rows, so the previous page's are not left
+      // for j/k/Enter to move over.
+      expect(s.nav.rowsOf(KeyNav.homeList), isEmpty);
+      expect(s.nav.cursorEntry(KeyNav.homeList), isNull);
+      expect(s.nav.homeColumns, isEmpty);
+      expect(s.nav.homeStacked, isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a workspace avatar is active only in its own workspace', (
       t,
     ) async {

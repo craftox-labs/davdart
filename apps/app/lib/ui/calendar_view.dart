@@ -13,6 +13,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/calendar_list_rules.dart';
+import '../state/key_nav.dart';
 import '../state/event_rules.dart';
 import '../theme/tokens.dart';
 import 'agenda_card.dart';
@@ -570,6 +571,12 @@ class _CalendarViewState extends State<CalendarView> {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    // The calendar's surfaces are its own (a grid, a day card, the agenda),
+    // so the keyboard's page list is empty here: the rows another page left
+    // must not move over what is not on screen.
+    state.nav.homeStacked = false;
+    state.nav.homeColumns = const [];
+    state.nav.publish(KeyNav.homeList, const []);
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
