@@ -145,7 +145,7 @@ void main() {
     expect(scroll.width, closeTo(pane.width, 1.5));
   });
 
-  testWidgets('collapsed rail: divider through header, square corner', (
+  testWidgets('collapsed rail: no line above the first tab, square corner', (
     t,
   ) async {
     final s = await _pump(t, 1280, LayoutSide.start);
@@ -153,11 +153,9 @@ void main() {
     await t.pumpAndSettle();
     final tk = tokensOf(t.element(_k('shell-panel')));
     final panel = t.getRect(_k('shell-panel'));
-    final divider = t.getRect(_k('rail-divider'));
-    expect(divider.left, panel.left);
-    expect(divider.top, 0);
-    expect(divider.bottom, greaterThanOrEqualTo(panel.top));
-    // Flush at the divider's inner edge, as beside an open side panel.
+    // Nothing runs up beside the first tab: the tab is the panel's top edge.
+    expect(_k('rail-divider'), findsNothing);
+    // Flush at the panel's inner edge, as beside an open side panel.
     expect(t.getRect(_k('tab-home')).left, panel.left + tk.borders.hairline);
     final box =
         t.widget<Container>(_k('shell-panel')).decoration! as BoxDecoration;
@@ -165,7 +163,7 @@ void main() {
     expect(r.topLeft, Radius.zero);
     expect(r.topRight, isNot(Radius.zero));
     expect(r.bottomLeft, isNot(Radius.zero));
-    // Open again: the rounded corner and the divider-less header return.
+    // Open again: the rounded corner returns.
     s.setSidebarCollapsed(false);
     await t.pumpAndSettle();
     expect(_k('rail-divider'), findsNothing);

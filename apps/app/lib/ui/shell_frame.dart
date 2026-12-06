@@ -121,20 +121,6 @@ class ShellFrame extends StatelessWidget {
                 ),
               ),
             ),
-          // The divider between the rail and the panel runs on up through
-          // the header row, so the first tab sits flush at it.
-          if (header != null && square)
-            Positioned(
-              left: mirror ? null : t.sizes.rail,
-              right: mirror ? t.sizes.rail : null,
-              top: 0,
-              height: top + t.borders.hairline,
-              width: t.borders.hairline,
-              child: ColoredBox(
-                key: const Key('rail-divider'),
-                color: t.panelBorder,
-              ),
-            ),
           // The rail sits above the panel so the active tab can paint over
           // the panel's border on the rail side.
           Positioned(
