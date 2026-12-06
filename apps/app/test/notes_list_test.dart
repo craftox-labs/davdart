@@ -312,6 +312,39 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a list of only board items says why it is empty', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        Note(
+          uid: 'w1',
+          summary: 'Card note',
+          categories: const ['status-todo'],
+        ),
+      ],
+      size: const Size(1700, 900),
+    );
+    await s.activateTab(null);
+    s.showWorkspacePage(WorkspacePage.notes);
+    await t.pumpAndSettle();
+    // Nothing narrows: the one note here is a board item, which the list
+    // hides by default. That is not a search with no result.
+    expect(_k('wn-board-items-hidden'), findsOneWidget);
+    expect(_k('wn-no-match'), findsNothing);
+    // The Tree says the same.
+    await t.tap(_k('wn-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-group-by-tree'));
+    await t.pumpAndSettle();
+    expect(_k('wn-board-items-hidden'), findsOneWidget);
+    // A search that keeps nothing is a search with no result.
+    await t.enterText(_field('wn-search'), 'zzz');
+    await t.pumpAndSettle();
+    expect(_k('wn-no-match'), findsOneWidget);
+    expect(_k('wn-board-items-hidden'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a group collapses, fold-all folds every group', (t) async {
     await _app(t);
     await t.tap(_k('wn-group-project-a-toggle'));

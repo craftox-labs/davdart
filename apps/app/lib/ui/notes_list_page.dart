@@ -271,7 +271,7 @@ class _NotesListPageState extends State<NotesListPage> {
         else if (_by == NoteGroupBy.tree)
           _tree(context, entries)
         else if (groups.isEmpty)
-          const EmptyState(noMatchesText, key: Key('wn-no-match'))
+          _emptyRows()
         else
           for (final g in groups)
             CollapsibleSection(
@@ -292,6 +292,18 @@ class _NotesListPageState extends State<NotesListPage> {
       ],
     );
   }
+
+  /// Nothing lists while the scope does have notes: a search or a menu Filter
+  /// that keeps none is [noMatchesText]; with neither on, the reason is the
+  /// list's own default, the notes with a status (the Board's cards) hidden.
+  Widget _emptyRows() =>
+      _filter.query.trim().isNotEmpty || _filter.projects.isNotEmpty
+      ? const EmptyState(noMatchesText, key: Key('wn-no-match'))
+      : const EmptyState(
+          'No notes. Board items (notes with a status) are hidden: '
+          'Include board items in the Filter shows them.',
+          key: Key('wn-board-items-hidden'),
+        );
 
   /// The folder Tree: the panel's tree rows over this scope's folders and
   /// notes, cut down to what the search and Filter keep. A folder press opens
@@ -336,9 +348,7 @@ class _NotesListPageState extends State<NotesListPage> {
       },
     );
     state.nav.publish(KeyNav.homeList, rows);
-    if (roots.isEmpty) {
-      return const EmptyState(noMatchesText, key: Key('wn-no-match'));
-    }
+    if (roots.isEmpty) return _emptyRows();
     final tree = Column(
       key: const Key('wn-tree'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
