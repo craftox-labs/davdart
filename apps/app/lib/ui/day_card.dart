@@ -7,6 +7,10 @@ import 'events_panel.dart';
 import 'section_label.dart';
 import 'theme.dart';
 
+/// The picked-day card's own empty caption, when no search or Filter narrows
+/// it: a filtered day that keeps nothing says [noMatchesText] instead.
+const nothingOnThisDayText = 'Nothing on this day';
+
 /// The one picked-day card: a section label with its action row, then either
 /// the shared [EmptyState] or the day's event and task rows. The Calendar
 /// page and the Events panel's day pin share it; the caller keeps the outer
@@ -21,7 +25,7 @@ class DayCard extends StatelessWidget {
     required this.emptyKey,
     required this.eventRowKey,
     required this.taskRowKey,
-    this.emptyText = 'Nothing on this day',
+    this.emptyText = nothingOnThisDayText,
     this.action,
     this.onOpen,
     this.emptyPadding,

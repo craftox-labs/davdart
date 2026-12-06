@@ -1626,6 +1626,268 @@ void main() {
     expect(_k('calendar-add-event'), findsNothing);
   });
 
+  group('search and Filter', () {
+    Finder searchField() => find.descendant(
+      of: _k('cal-search'),
+      matching: find.byType(EditableText),
+    );
+
+    Future<void> search(WidgetTester t, String q) async {
+      await t.enterText(searchField(), q);
+      await t.pumpAndSettle();
+    }
+
+    /// A multi-choice menu stays open after a pick: its own button closes it.
+    Future<void> closeMenu(WidgetTester t) async {
+      if (_k('cal-filter-kind-events').evaluate().isEmpty) return;
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+    }
+
+    Future<void> filter(WidgetTester t, String choice) async {
+      await closeMenu(t);
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      await t.tap(_k(choice));
+      await t.pumpAndSettle();
+      await closeMenu(t);
+    }
+
+    testWidgets('the toolbar sits above the grid, as on the list pages', (
+      t,
+    ) async {
+      final s = await _state(t, events: [_event('e1', 'Alpha', 20)]);
+      await _pump(t, s);
+      expect(_k('cal-search'), findsOneWidget);
+      expect(_k('cal-filter'), findsOneWidget);
+      expect(
+        t.getRect(_k('cal-search')).bottom,
+        lessThan(t.getRect(_k('calendar-month')).top),
+      );
+      expect(t.getSize(_k('cal-search')).height, isPositive);
+    });
+
+    testWidgets('the search narrows the month grid to the matches', (t) async {
+      final s = await _state(
+        t,
+        events: [
+          _event('e1', 'Alpha kickoff', 20),
+          _event('e2', 'Beta review', 20),
+        ],
+        tasks: [_task('t1', 'Alpha chore', 20)],
+      );
+      await _pump(t, s);
+      expect(_k('calendar-chip-2026-11-20-2'), findsOneWidget);
+      await search(t, 'alpha');
+      // The event and the task stay, the other event goes.
+      expect(_k('calendar-chip-2026-11-20-1'), findsOneWidget);
+      expect(_k('calendar-chip-2026-11-20-2'), findsNothing);
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Alpha kickoff'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-1'),
+          matching: find.text('Alpha chore'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the search reads an event\'s location and description', (
+      t,
+    ) async {
+      final s = await _state(
+        t,
+        events: [
+          Event(
+            uid: 'e1',
+            summary: 'Kickoff',
+            location: 'Room 4',
+            dtstart: ICalDate.date(2026, 11, 20),
+            dtend: ICalDate.date(2026, 11, 21),
+          ),
+          Event(
+            uid: 'e2',
+            summary: 'Retro',
+            description: 'Agenda: the quarter',
+            dtstart: ICalDate.date(2026, 11, 20),
+            dtend: ICalDate.date(2026, 11, 21),
+          ),
+        ],
+      );
+      await _pump(t, s);
+      await search(t, 'room 4');
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Kickoff'),
+        ),
+        findsOneWidget,
+      );
+      expect(_k('calendar-chip-2026-11-20-1'), findsNothing);
+      await search(t, 'quarter');
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Retro'),
+        ),
+        findsOneWidget,
+      );
+      expect(_k('calendar-chip-2026-11-20-1'), findsNothing);
+    });
+
+    testWidgets('the search narrows the Week strip too', (t) async {
+      final s = await _state(
+        t,
+        events: [_event('e1', 'Alpha ev', 18), _event('e2', 'Beta ev', 18)],
+      );
+      await _pump(t, s);
+      await t.tap(_k('calendar-scale-week'));
+      await t.pumpAndSettle();
+      expect(_k('calendar-strip-chip-2026-11-18-1'), findsOneWidget);
+      await search(t, 'beta');
+      expect(_k('calendar-strip-chip-2026-11-18-1'), findsNothing);
+      expect(
+        find.descendant(
+          of: _k('calendar-strip-chip-2026-11-18-0'),
+          matching: find.text('Beta ev'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the kind filter keeps the events or the dated tasks', (
+      t,
+    ) async {
+      final s = await _state(
+        t,
+        events: [_event('e1', 'Alpha ev', 20)],
+        tasks: [_task('t1', 'Alpha task', 20)],
+      );
+      await _pump(t, s);
+      expect(_k('cal-filter-badge'), findsNothing);
+      await filter(t, 'cal-filter-kind-tasks');
+      expect(_k('cal-filter-badge'), findsOneWidget);
+      // Only the task's chip is left, and it is now the first one.
+      expect(_k('calendar-chip-2026-11-20-1'), findsNothing);
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Alpha task'),
+        ),
+        findsOneWidget,
+      );
+      // The search and the filter clear together from Reset.
+      await filter(t, 'cal-filter-clear');
+      expect(_k('cal-filter-badge'), findsNothing);
+      expect(_k('calendar-chip-2026-11-20-1'), findsOneWidget);
+    });
+
+    testWidgets('the project filter narrows a workspace calendar only', (
+      t,
+    ) async {
+      final s = await _state(
+        t,
+        notes: [
+          Note(
+            uid: 'pa',
+            summary: 'Alpha',
+            parentUid: _container,
+            categories: [folderTag],
+          ),
+        ],
+        events: [
+          _event('pe', 'Alpha kickoff', 20, parent: 'pa'),
+          _event('le', 'Loose lunch', 20),
+        ],
+      );
+      await _pump(t, s, whole: true);
+      await filter(t, 'cal-filter-project-pa');
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Alpha kickoff'),
+        ),
+        findsOneWidget,
+      );
+      expect(_k('calendar-chip-2026-11-20-1'), findsNothing);
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      expect(_k('cal-filter-project-none'), findsOneWidget);
+      await closeMenu(t);
+    });
+
+    testWidgets('a project Calendar has no project filter', (t) async {
+      final s = await _state(
+        t,
+        notes: [
+          Note(
+            uid: 'pa',
+            summary: 'Alpha',
+            parentUid: _container,
+            categories: [folderTag],
+          ),
+        ],
+        events: [_event('pe', 'Alpha kickoff', 20, parent: 'pa')],
+      );
+      await _pump(t, s, scoped: true);
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      expect(_k('cal-filter-kind-events'), findsOneWidget);
+      expect(_k('cal-filter-project-pa'), findsNothing);
+      expect(_k('cal-filter-project-none'), findsNothing);
+      await closeMenu(t);
+    });
+
+    testWidgets('a narrowed day that keeps nothing says No matches', (t) async {
+      final s = await _state(t, events: [_event('e1', 'Alpha ev', 18)]);
+      // Narrow: the picked day's card sits under the grid.
+      await _pump(t, s, size: const Size(400, 800));
+      expect(_k('calendar-event-e1'), findsOneWidget);
+      await search(t, 'zzz');
+      expect(_k('calendar-event-e1'), findsNothing);
+      expect(_k('calendar-empty'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _k('calendar-day-card'),
+          matching: find.text('No matches'),
+        ),
+        findsOneWidget,
+      );
+      // The grid itself just shows nothing: the day keeps its cell.
+      expect(_k('calendar-day-2026-11-18'), findsOneWidget);
+    });
+
+    testWidgets('360 wide: the toolbar stacks and nothing overflows', (
+      t,
+    ) async {
+      final s = await _state(
+        t,
+        events: [_event('e1', 'Alpha ev', 18)],
+        tasks: [_task('t1', 'Beta task', 18)],
+      );
+      await _pump(t, s, size: const Size(360, 800));
+      expect(t.takeException(), isNull);
+      expect(_k('cal-search'), findsOneWidget);
+      expect(_k('cal-filter'), findsOneWidget);
+      // Stacked: the buttons sit in their own row under the search.
+      expect(
+        t.getRect(_k('cal-filter')).top,
+        greaterThanOrEqualTo(t.getRect(_k('cal-search')).bottom),
+      );
+      for (final k in ['cal-search', 'cal-filter']) {
+        final r = t.getRect(_k(k));
+        expect(r.left, greaterThanOrEqualTo(0), reason: k);
+        expect(r.right, lessThanOrEqualTo(360), reason: k);
+      }
+    });
+  });
+
   group('through the app shell', _shellGroups);
 }
 

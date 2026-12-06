@@ -375,6 +375,7 @@ class SizeTokens {
     this.tabMax = 180,
     this.tabClose = 16,
     this.touchTarget = 44,
+    this.toolbarRow = 44,
     this.countBox = 36,
     this.spaceChipMax = 140,
     this.edgeSwipe = 32,
@@ -517,6 +518,11 @@ class SizeTokens {
 
   /// Least hit target of an interactive control on the narrow (touch) layout.
   final double touchTarget;
+
+  /// One row of a view's shared toolbar (the ListToolbar's search field and
+  /// its menu buttons), so a view that sizes itself around a toolbar can
+  /// leave it exactly this much room.
+  final double toolbarRow;
 
   /// Width of the Vim NORMAL-mode block cursor where there is no character to
   /// highlight (an empty line, the end of a line), so it stays a block instead
@@ -1044,10 +1050,13 @@ class Tokens {
     required int weeks,
     double bottomInset = 0,
   }) {
+    // The view's toolbar sits above the grid, in the page's padding.
     final chrome =
         space.md +
         bottomInset +
         space.xl +
+        sizes.toolbarRow +
+        space.cardGap +
         space.sm * 2 +
         borders.hairline * 2 +
         sizes.paneHeader +
@@ -1075,6 +1084,8 @@ class Tokens {
         space.md +
         bottomInset +
         space.xl +
+        sizes.toolbarRow +
+        space.cardGap +
         space.sm * 2 +
         sizes.paneHeader +
         sizes.segmentHeight +

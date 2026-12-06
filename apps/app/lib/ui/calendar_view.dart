@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/calendar_list_rules.dart';
 import '../state/event_rules.dart';
 import '../theme/tokens.dart';
 import 'calendar_lanes.dart';
@@ -19,6 +20,9 @@ import 'calendar_timegrid.dart';
 import 'card_box.dart';
 import 'chips.dart';
 import 'day_card.dart';
+import 'empty_state.dart';
+import 'list_page_parts.dart' show ListToolbar, flipped;
+import 'menu_button.dart';
 import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
 import 'segmented.dart';
@@ -224,6 +228,12 @@ class _CalendarViewState extends State<CalendarView> {
   /// The time grid's own scroll, so the timed area never fights the page's.
   final _timeScroll = ScrollController();
 
+  /// The view's own toolbar search (the Calendar's, not the side panel's) and
+  /// its Filter; a project switch or a tab change starts them over, as it
+  /// starts the picked day over.
+  final _search = TextEditingController();
+  var _filter = const CalendarFilter();
+
   /// Redraws the now line each minute while a time scale is shown.
   Timer? _tick;
 
@@ -246,6 +256,7 @@ class _CalendarViewState extends State<CalendarView> {
   void dispose() {
     _tick?.cancel();
     _timeScroll.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -272,8 +283,28 @@ class _CalendarViewState extends State<CalendarView> {
 
   static DateTime _monthOf(DateTime d) => DateTime.utc(d.year, d.month);
 
-  /// The events of the view's source (see [CalendarView.scoped]).
+  /// The filter in effect: a project's Calendar drops the project half, since
+  /// it already shows one project.
+  CalendarFilter get _viewFilter =>
+      widget.scoped ? _filter.copyWith(projects: const {}) : _filter;
+
+  /// The project an item is filed under, for the Project filter (the same
+  /// index the entry colours read).
+  String? _projectUidOf(String uid) => state.projectIndex.projectOf(uid)?.uid;
+
+  /// The events of the view's source (see [CalendarView.scoped]), cut down to
+  /// the toolbar's search and Filter: every surface below (the month, week,
+  /// day and year grids, the bars, the picked day) reads these, so one filter
+  /// reaches all of them.
   List<Event> _events() {
+    final f = _viewFilter;
+    return [
+      for (final e in _sourceEvents())
+        if (f.matchesEvent(e, projectUid: _projectUidOf(e.uid))) e,
+    ];
+  }
+
+  List<Event> _sourceEvents() {
     if (!state.supportsEvents) return const [];
     if (widget.whole) return state.events;
     if (widget.scoped) return state.scopedEvents;
@@ -283,8 +314,17 @@ class _CalendarViewState extends State<CalendarView> {
     ];
   }
 
-  /// The tasks of the view's source (closed ones are dropped by the bucket).
+  /// The tasks of the view's source (closed ones are dropped by the bucket),
+  /// under the same search and Filter as the events.
   List<Task> _tasks() {
+    final f = _viewFilter;
+    return [
+      for (final t in _sourceTasks())
+        if (f.matchesTask(t, projectUid: _projectUidOf(t.uid))) t,
+    ];
+  }
+
+  List<Task> _sourceTasks() {
     if (!state.supportsTasks) return const [];
     if (widget.whole) return state.tasks;
     if (widget.scoped) return state.scopedTasks;
@@ -595,6 +635,10 @@ class _CalendarViewState extends State<CalendarView> {
               day: selected,
               bucket: bucket,
             );
+            final toolbar = _toolbar(
+              context,
+              wide: c.maxWidth >= Tokens.tableBreakpoint,
+            );
             return SingleChildScrollView(
               key: const Key('calendar-view'),
               padding: EdgeInsets.fromLTRB(
@@ -603,15 +647,24 @@ class _CalendarViewState extends State<CalendarView> {
                 t.space.xl,
                 fabInset(context) + t.space.xl,
               ),
-              // Home and a project's Calendar share the shape: the grid at
-              // the width it has, the picked day under it. On Home wide the
-              // day is the Calendar panel's (the grid stands alone); a
-              // project's Calendar has no panel day of its own, so its card
-              // stays under the grid at every width rather than beside it as
-              // a second column.
-              child: wide && !_own
-                  ? grid
-                  : Column(
+              // The shared toolbar slot sits above the grid, as on the list
+              // pages and the Board; the scale switcher and the period
+              // arrows stay in the grid's own header.
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  toolbar,
+                  SizedBox(height: t.space.cardGap),
+                  // Home and a project's Calendar share the shape: the grid at
+                  // the width it has, the picked day under it. On Home wide the
+                  // day is the Calendar panel's (the grid stands alone); a
+                  // project's Calendar has no panel day of its own, so its card
+                  // stays under the grid at every width rather than beside it as
+                  // a second column.
+                  if (wide && !_own)
+                    grid
+                  else
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         grid,
@@ -619,12 +672,84 @@ class _CalendarViewState extends State<CalendarView> {
                         list,
                       ],
                     ),
+                ],
+              ),
             );
           },
         );
       },
     );
   }
+
+  /// The Calendar's toolbar: the shared [ListToolbar] slot with this view's
+  /// own search (the target of `/`, see [ViewSearch]) and a Filter over what
+  /// the calendar can narrow by: the kind of item and, outside a project
+  /// scope, the project it is filed under.
+  Widget _toolbar(BuildContext context, {required bool wide}) {
+    final search = field(
+      key: const Key('cal-search'),
+      controller: _search,
+      hint: 'Search the calendar',
+      prefixIcon: FLucideIcons.search,
+      onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+    );
+    final filter = ToolbarMenuButton(
+      keyName: 'cal-filter',
+      icon: FLucideIcons.listFilter,
+      label: 'Filter',
+      badge: _filter.active,
+      sections: [
+        MenuSection('Kind', [
+          for (final k in CalendarKind.values)
+            MenuChoice(
+              'kind-${k.name}',
+              k.label,
+              checked: _filter.kinds.contains(k),
+              onPress: () => setState(
+                () => _filter = _filter.copyWith(
+                  kinds: flipped(_filter.kinds, k),
+                ),
+              ),
+            ),
+        ]),
+        // A project's Calendar already shows one project: no project filter.
+        if (!widget.scoped)
+          MenuSection('Project', [
+            for (final (uid, name) in _projectChoices())
+              MenuChoice(
+                'project-${uid.isEmpty ? 'none' : uid}',
+                name,
+                checked: _filter.projects.contains(uid),
+                onPress: () => setState(
+                  () => _filter = _filter.copyWith(
+                    projects: flipped(_filter.projects, uid),
+                  ),
+                ),
+              ),
+          ]),
+        if (_filter.active > 0)
+          MenuSection('Reset', [
+            MenuChoice(
+              'clear',
+              'Clear filters',
+              checked: false,
+              onPress: () => setState(
+                () => _filter = CalendarFilter(query: _filter.query),
+              ),
+            ),
+          ]),
+      ],
+    );
+    return ListToolbar(search: search, buttons: [filter], wide: wide);
+  }
+
+  /// The Project filter's choices: every project of the workspace, then the
+  /// items filed under none.
+  List<(String, String)> _projectChoices() => [
+    for (final p in state.projectIndex.projects())
+      (p.uid, p.summary.isEmpty ? 'Untitled' : p.summary),
+    (CalendarFilter.noProject, 'No project'),
+  ];
 
   /// The month grid: a header row (month title, arrows, Today), the weekday
   /// labels, then the days in a hairline-ruled grid with a faint weekend
@@ -2315,6 +2440,8 @@ class _CalendarViewState extends State<CalendarView> {
         label: dayLabel(day, clock),
         bucket: bucket,
         emptyKey: const Key('calendar-empty'),
+        // A day a search or Filter emptied says so in the shared caption.
+        emptyText: _viewFilter.narrowing ? noMatchesText : nothingOnThisDayText,
         eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),
         taskRowKey: (k) => Key('calendar-task-${k.task.uid}'),
         action: adds.isEmpty

@@ -79,6 +79,10 @@ void main() {
   testWidgets('an item opens without making a page tab', (t) async {
     final s = await _app(t);
     final tabs = s.tabs.length;
+    // The toolbar sits above the grid: the picked day's card is below the
+    // fold in a 900-high window.
+    await t.ensureVisible(_k('calendar-event-pe'));
+    await t.pumpAndSettle();
     await t.tap(_k('calendar-event-pe'));
     await t.pumpAndSettle();
     expect(s.peekUid == 'pe' || s.mainEventUid == 'pe', isTrue);
