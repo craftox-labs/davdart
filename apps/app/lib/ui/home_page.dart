@@ -197,6 +197,7 @@ class HomePage extends StatelessWidget {
           icon: kindIcon(true),
           title: k.summary,
           note: when.isEmpty ? null : when,
+          noteError: overdue,
           onPress: () {
             state.clickTask(k.uid);
           },

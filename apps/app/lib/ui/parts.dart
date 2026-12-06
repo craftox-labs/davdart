@@ -112,12 +112,17 @@ class ItemRow extends StatelessWidget {
     required this.title,
     required this.onPress,
     this.note,
+    this.noteError = false,
   });
   final IconData icon;
   final String title;
 
   /// A short right-hand label (a day, "Overdue"); nothing when empty.
   final String? note;
+
+  /// Colours the trailing caption with [Tokens.statusBlocked] (an overdue due
+  /// word) instead of the muted tone.
+  final bool noteError;
   final VoidCallback onPress;
 
   @override
@@ -153,7 +158,9 @@ class ItemRow extends StatelessWidget {
                     note,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: t.type.captionStyle.copyWith(color: t.muted),
+                    style: t.type.captionStyle.copyWith(
+                      color: noteError ? t.statusBlocked : t.muted,
+                    ),
                   ),
                 ),
               ],
