@@ -3,7 +3,6 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/entity_look.dart';
-import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/calendar_view.dart';
 import 'package:davdart_app/ui/motion.dart';
@@ -1989,23 +1988,6 @@ Finder _barOf(String uid) => find.byWidgetPredicate(
       (w.key as ValueKey<String>).value.startsWith('calendar-bar-$uid@'),
 );
 
-/// The day cell under [at]: the day a press there lands on.
-DateTime? _dayUnder(WidgetTester t, Offset at) {
-  for (final e in _dayCells) {
-    final box = e.renderObject! as RenderBox;
-    final rect = box.localToGlobal(Offset.zero) & box.size;
-    if (!rect.contains(at)) continue;
-    // The cell's id is the day as `y-m-d`, unpadded.
-    final id = (e.widget.key! as ValueKey<String>).value
-        .substring('calendar-day-'.length)
-        .split('-')
-        .map(int.parse)
-        .toList();
-    return wallDay(DateTime(id[0], id[1], id[2]));
-  }
-  return null;
-}
-
 /// Every day cell on screen, whole days and leading or trailing ones alike.
 Iterable<Element> get _dayCells => find
     .byWidgetPredicate(
@@ -2033,25 +2015,6 @@ List<Event> _threeDays() => [
 void _shellGroups() {
   const desktop = Size(1265, 800);
 
-  testWidgets('a wide pointer tap on a bar opens it and picks its day: Home', (
-    t,
-  ) async {
-    final s = await pumpTasksApp(t, events: _threeDays(), size: desktop);
-    s.setHomeView(HomeView.calendar);
-    await t.pumpAndSettle();
-    final bar = _barOf('visit');
-    expect(bar, findsWidgets);
-    final at = _barPoint(t, bar.first);
-    final day = _dayUnder(t, at);
-    expect(day, isNotNull, reason: 'the bar lies over a day cell');
-    await t.tapAt(at);
-    await t.pumpAndSettle();
-    // The bar's own press, not the cell's: the event is open and the day
-    // under the pointer is the one picked.
-    expect(s.peekUid, 'visit');
-    expect(s.homeDay, wallDay(day!));
-  });
-
   testWidgets('a wide pointer tap on a bar opens it: a project Calendar', (
     t,
   ) async {
@@ -2066,8 +2029,8 @@ void _shellGroups() {
   });
 
   testWidgets('a drag that starts on a bar is still a range drag', (t) async {
-    final s = await pumpTasksApp(t, events: _threeDays(), size: desktop);
-    s.setHomeView(HomeView.calendar);
+    final s = await pumpHomeApp(t, events: _threeDays(), size: desktop);
+    s.setProjectTab(testProjectUid, ProjectTab.calendar);
     await t.pumpAndSettle();
     final bar = _barOf('visit');
     final cell = t.getSize(find.byKey(_dayCells.first.widget.key!)).width;

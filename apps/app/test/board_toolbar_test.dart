@@ -220,21 +220,6 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('Home Board has the same toolbar', (t) async {
-    _desktop();
-    final s = await pumpTasksApp(t, notes: [_note('a', 'todo')]);
-    await s.activateTab(null);
-    s.showHome();
-    s.setHomeView(HomeView.board);
-    await t.pumpAndSettle();
-    expect(_k('board-search'), findsOneWidget);
-    expect(_k('board-filter'), findsOneWidget);
-    await t.enterText(_field('board-search'), 'zzz');
-    await t.pumpAndSettle();
-    expect(_k('board-no-match'), findsOneWidget);
-    await t.pump(const Duration(seconds: 1));
-  });
-
   testWidgets('phone: the toolbar stacks over the accordion', (t) async {
     _desktop();
     await pumpHomeApp(

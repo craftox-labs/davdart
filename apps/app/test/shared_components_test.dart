@@ -208,13 +208,13 @@ void main() {
       expect(t.widget<TopTabPill>(find.byType(TopTabPill)).label, 'Item one');
     });
 
-    testWidgets('desktop Home: one PageHeaderRow naming the Space', (t) async {
-      final s = await pumpTasksApp(t);
+    testWidgets('desktop Home: one PageHeaderRow naming the page', (t) async {
+      await pumpTasksApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
       expect(
         t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
-        s.currentSpaceName ?? 'This workspace',
+        'Home',
       );
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
     });

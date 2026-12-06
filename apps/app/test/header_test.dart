@@ -95,15 +95,19 @@ void main() {
       final row = t.getRect(_k('top-bar'));
       final title = t.getRect(_k('page-title'));
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
-      // Home's heading is its Space; the tab strip still says Home.
-      expect(t.widget<Text>(_k('page-title')).data, 'This workspace');
+      // Home's heading names the page, as a workspace page's does; the tab
+      // strip still says the Space's name.
+      expect(t.widget<Text>(_k('page-title')).data, 'Home');
       expect(t.widget<Text>(_k('page-title')).style?.color, Tokens.light.fg);
       expect(title.width, greaterThan(0));
       expect(row.height, _z.paneHeader);
-      // The view switcher leads the row, the title follows it.
-      final pill = t.getRect(_k('home-tabs'));
-      expect(pill.left, closeTo(row.left + Tokens.light.space.md, 1));
-      expect(title.left, greaterThan(pill.right));
+      // No view switcher: Home shows its Overview and nothing else. The title
+      // is padded like a workspace page's, in line with the content below.
+      expect(_k('home-tabs'), findsNothing);
+      expect(
+        title.left,
+        closeTo(row.left + Tokens.light.space.pagePaddingH, 1),
+      );
       expect(title.center.dy, closeTo(row.center.dy, 1));
       expect(sync.right, lessThan(row.right));
       expect(sync.left, greaterThan(row.right - _z.touchTarget));
