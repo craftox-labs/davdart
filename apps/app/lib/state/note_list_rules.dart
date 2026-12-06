@@ -52,8 +52,9 @@ class NoteListFilter {
     return q.isEmpty || text.toLowerCase().contains(q);
   }
 
+  /// The search reads the note's title and its body, as the panel's does.
   bool matches(NoteListEntry e) {
-    if (!textMatches(e.title)) return false;
+    if (!textMatches(e.title) && !textMatches(e.note.description)) return false;
     return projects.isEmpty || projects.contains(e.projectUid ?? noProject);
   }
 }

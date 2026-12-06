@@ -87,6 +87,20 @@ void main() {
     expect(const NoteListFilter(projects: {''}).matches(entries[2]), isTrue);
   });
 
+  test('the search reads the note body too, not just its title', () {
+    final e = NoteListEntry(
+      note: Note(
+        uid: 'x',
+        summary: 'Title',
+        description: 'notes about the meeting',
+      ),
+      projectUid: null,
+    );
+    expect(const NoteListFilter(query: 'meeting').matches(e), isTrue);
+    expect(const NoteListFilter(query: 'TITLE').matches(e), isTrue);
+    expect(const NoteListFilter(query: 'nothing').matches(e), isFalse);
+  });
+
   test('a folder is kept when its own title matches', () {
     final docs = NoteNode(
       Note(uid: 'docs', summary: 'Docs', categories: const ['kind-folder']),

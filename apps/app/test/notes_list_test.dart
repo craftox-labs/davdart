@@ -40,7 +40,12 @@ final _notes = [
   _f('docs', 'Docs', parent: 'a'),
   Note(uid: 'n1', summary: 'Spec note', parentUid: 'a', lastModified: _stamp),
   Note(uid: 'n2', summary: 'Meeting', parentUid: 'docs', created: _stamp),
-  Note(uid: 'n3', summary: 'Beta plan', parentUid: 'b'),
+  Note(
+    uid: 'n3',
+    summary: 'Beta plan',
+    description: 'Covers the abacus work',
+    parentUid: 'b',
+  ),
   Note(uid: 'loose', summary: 'Loose idea'),
 ];
 
@@ -104,6 +109,11 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('wn-row-n2'), findsOneWidget);
     expect(_k('wn-row-n1'), findsNothing);
+    // The body is searched too: the title alone does not hold 'abacus'.
+    await t.enterText(_field('wn-search'), 'abacus');
+    await t.pumpAndSettle();
+    expect(_k('wn-row-n3'), findsOneWidget);
+    expect(_k('wn-row-n2'), findsNothing);
     await t.enterText(_field('wn-search'), 'zzz');
     await t.pumpAndSettle();
     expect(_k('wn-no-match'), findsOneWidget);
