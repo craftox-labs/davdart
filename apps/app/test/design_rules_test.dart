@@ -624,7 +624,7 @@ final _rules = <_Rule>[
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
-      'lib/ui/calendar_view.dart': 39,
+      'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 3,
       'lib/ui/command_palette.dart': 15,
       'lib/ui/comments_section.dart': 12,

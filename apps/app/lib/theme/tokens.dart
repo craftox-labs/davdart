@@ -1041,8 +1041,9 @@ class Tokens {
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
 
   /// The height of one wide week row when the month grid has [weeks] rows in a
-  /// view of [viewport] pixels: the rows above and below the grid (the page's
-  /// own [SpaceTokens.md] and [SpaceTokens.xl], plus [bottomInset] on a phone)
+  /// view of [viewport] pixels: the rows above and below the grid (the page
+  /// scroll's own [SpaceTokens.pagePaddingTop] and [SpaceTokens.pagePaddingBottom],
+  /// the roles the Calendar view pads by, plus [bottomInset] on a phone)
   /// and the grid card's chrome (its [SpaceTokens.sm] padding and
   /// [BorderTokens.hairline] border, the pane header row, the gaps and weekday
   /// label row under it, and the hairline above the rows) come off first, and
@@ -1064,9 +1065,9 @@ class Tokens {
         sizes.toolbarRow * (toolbarStacked ? 2 : 1) +
         (toolbarStacked ? space.inlineGap : 0);
     final chrome =
-        space.md +
+        space.pagePaddingTop +
         bottomInset +
-        space.xl +
+        space.pagePaddingBottom +
         toolbar +
         space.cardGap +
         space.sm * 2 +
@@ -1093,9 +1094,9 @@ class Tokens {
     final least = sizes.calendarHourRow * 6;
     if (!viewport.isFinite) return sizes.calendarHourRow * 10;
     final chrome =
-        space.md +
+        space.pagePaddingTop +
         bottomInset +
-        space.xl +
+        space.pagePaddingBottom +
         sizes.toolbarRow +
         space.cardGap +
         space.sm * 2 +

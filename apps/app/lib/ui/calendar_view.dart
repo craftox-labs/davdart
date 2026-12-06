@@ -23,6 +23,7 @@ import 'day_card.dart';
 import 'empty_state.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
+import 'page_layout.dart';
 import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
 import 'segmented.dart';
@@ -663,12 +664,10 @@ class _CalendarViewState extends State<CalendarView> {
             );
             return SingleChildScrollView(
               key: const Key('calendar-view'),
-              padding: EdgeInsets.fromLTRB(
-                t.space.xl,
-                t.space.md,
-                t.space.xl,
-                fabInset(context) + t.space.xl,
-              ),
+              // The page roles, like every other page scroll: the view starts
+              // its toolbar at the same gap under the page header as the list
+              // pages and the Board, so switching pages does not move it.
+              padding: pagePadding(context, fab: true),
               // The shared toolbar slot sits above the grid, as on the list
               // pages and the Board; the scale switcher and the period
               // arrows stay in the grid's own header.
