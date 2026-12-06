@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/note_draft.dart';
@@ -179,6 +177,53 @@ void main() {
       expect(s.nav.cursorEntry(KeyNav.homeList), isNull);
       expect(s.nav.homeColumns, isEmpty);
       expect(s.nav.homeStacked, isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a docked panel is lit, not the page behind it', (t) async {
+      final (s, _) = await _app(t);
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_activeRail(t), 'tasks');
+      // Docking the panel makes its item the one current place; the page is
+      // still behind it but no longer the tab.
+      await t.tap(_k('rail-search'));
+      await t.pumpAndSettle();
+      expect(s.sidebarCollapsed, isFalse);
+      expect(_activeRail(t), 'search');
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
+      // Fold it again and the page's own item is marked.
+      s.setSidebarCollapsed(true);
+      await t.pumpAndSettle();
+      expect(_activeRail(t), 'tasks');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('pressing the open panel item folds the panel again', (
+      t,
+    ) async {
+      final (s, _) = await _app(t);
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      await t.tap(_k('rail-settings'));
+      await t.pumpAndSettle();
+      expect(s.section, Section.settings);
+      expect(s.sidebarCollapsed, isFalse);
+      expect(_activeRail(t), 'settings');
+      // As on main: the open section's own icon folds it, leaving the page.
+      await t.tap(_k('rail-settings'));
+      await t.pumpAndSettle();
+      expect(s.sidebarCollapsed, isTrue);
+      expect(s.section, Section.settings);
+      expect(_activeRail(t), 'tasks');
+      // Search and the other panel-only sections toggle the same way.
+      await t.tap(_k('rail-search'));
+      await t.pumpAndSettle();
+      expect(s.sidebarCollapsed, isFalse);
+      await t.tap(_k('rail-search'));
+      await t.pumpAndSettle();
+      expect(s.sidebarCollapsed, isTrue);
       await t.pump(const Duration(seconds: 1));
     });
 

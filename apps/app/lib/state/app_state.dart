@@ -776,6 +776,20 @@ class AppState extends ChangeNotifier {
   /// or a workspace page).
   bool get atHome => activeTab == null;
 
+  /// A press on a panel-only section's rail entry: shows the section, or
+  /// folds the docked panel when that section is already the open one (a
+  /// second press on the open item is how the rail folds its own panel, as it
+  /// did on main). A folded panel keeps the section, so unfolding it later
+  /// returns to where it was.
+  void pressRail(Section s) {
+    s = resolveSection(s);
+    if (s == section && !sidebarCollapsed) {
+      setSidebarCollapsed(true);
+      return;
+    }
+    setSection(s);
+  }
+
   /// A press on a personal section's rail entry: shows its page in the main
   /// pane and folds the docked side panel away, as [pressRailHome] does for
   /// Home. The page, not the panel, is the current place: the panel's own

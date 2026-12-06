@@ -71,12 +71,14 @@ void main() {
       expect(_k('ws-page-tasks'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
       // Unfolding shows the workspace's Projects panel beside the page; the
-      // page's rail item stays the one current place.
+      // docked panel's item is the one current place then, and the page's
+      // item goes dark behind it.
       s.setSidebarCollapsed(false);
       await t.pumpAndSettle();
       expect(_k('projects-view'), findsOneWidget);
       expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isTrue);
+      expect(t.widget<SectionButton>(_k('rail-projects')).active, isTrue);
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
       await _end(t);
     });
 

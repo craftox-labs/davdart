@@ -536,6 +536,18 @@ class IconRail extends StatelessWidget {
     // keeps the one Projects entry in its own order.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     final bottom = railBottomEntries(state);
+    // Whether the docked panel has an entry of its own on this rail (its
+    // section, or the avatar whose Projects panel it shows): that item, not
+    // the page behind the panel, is the one current place then.
+    final docked = visibleSection(state);
+    final panelEntryShown =
+        !strip &&
+        !state.sidebarCollapsed &&
+        [...top, ...bottom].any(
+          (d) => d.workspaceId != null
+              ? d.workspaceId == state.currentSpaceId
+              : !isUserSection(d) && d.section == docked,
+        );
     final userSpaceId = state.catalog?.userSpaceId;
 
     /// A user-space item acts in the user's own Space, so mount it first. A fixed
@@ -623,7 +635,12 @@ class IconRail extends StatelessWidget {
         openWorkspace(d);
         return;
       }
-      state.setSection(d.section!);
+      // The phone has no docked panel to fold: a press only sets the section.
+      if (strip) {
+        state.setSection(d.section!);
+      } else {
+        state.pressRail(d.section!);
+      }
       if (d.section == Section.search) state.nav.focusSearch();
     }
 
@@ -672,8 +689,11 @@ class IconRail extends StatelessWidget {
       // current place, not the panel's section. Another workspace's pages are
       // its avatar's, never the personal group's.
       final page = state.workspacePage;
-      final personalLit =
-          !state.inWorkspace && state.atHome && page == state.personalPageOf(s);
+      // The main area shows a personal page, or Home when none is showing:
+      // that page is the current place. Another workspace's pages are its
+      // avatar's, never the personal group's.
+      final atPersonalPlace = !state.inWorkspace && state.atHome;
+      final personalLit = atPersonalPlace && page == state.personalPageOf(s);
       // The wide rail marks an avatar only for its own mounted Space and
       // only with the panel open. The phone strip has one fixed Projects
       // entry: it stays lit for the section it shows, folded or not.
@@ -681,14 +701,21 @@ class IconRail extends StatelessWidget {
           isAvatar &&
           sectionLit &&
           (strip || (mountedAvatar && !state.sidebarCollapsed));
-      // The phone strip is the drawer's rail: it marks the section its panel
-      // shows (a press there closes the drawer on the page). Home has no
-      // panel, so the strip never marks it.
+      // A personal entry keeps the mark while no docked panel claims it: with
+      // the panel folded, or with a panel whose own item is not on the rail
+      // (Home beside the user space's Projects panel), the page is the place.
+      // The phone's strip sits in the drawer, which shows a page and never
+      // docks beside it, so the page keeps the mark there.
+      final marked =
+          personalLit && (strip || state.sidebarCollapsed || !panelEntryShown);
+      // One item is lit: a personal page takes the mark from the drawer's
+      // panel on the phone; the wide rail gives it to the docked panel.
       final activeLit = isPersonal
-          ? strip
-                ? s != null && meLit && active == s
-                : meLit && personalLit
-          : !onlyHome && meLit && (isAvatar ? avatarLit : sectionLit);
+          ? meLit && marked
+          : !onlyHome &&
+                !(strip && atPersonalPlace && page != null) &&
+                meLit &&
+                (isAvatar ? avatarLit : sectionLit);
       final b = NavRow(
         nav: state.nav,
         list: KeyNav.railList,
