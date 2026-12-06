@@ -416,6 +416,10 @@ class _NotesListPageState extends State<NotesListPage> {
       icon: FLucideIcons.layers,
       label: 'Group: ${_by.label}',
       closeOnPick: true,
+      stableLabels: [
+        for (final b in NoteGroupBy.values)
+          if (scope.workspace || b != NoteGroupBy.project) 'Group: ${b.label}',
+      ],
       sections: [
         MenuSection('Group by', [
           for (final b in NoteGroupBy.values)

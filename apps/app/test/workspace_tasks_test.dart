@@ -370,4 +370,21 @@ void main() {
     expect(left(chevron), closeTo(left(_k('wt-kind-n1')), 1));
     await t.pump(const Duration(seconds: 1));
   });
+  testWidgets('the Group selector never shifts its neighbours', (t) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final filterLeft = left(_k('wt-filter'));
+    final groupLeft = left(_k('wt-group'));
+    final groupWidth = t.getSize(_k('wt-group')).width;
+    for (final by in ['project', 'due', 'none', 'status']) {
+      await t.tap(_k('wt-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wt-group-by-$by'));
+      await t.pumpAndSettle();
+      expect(t.getSize(_k('wt-group')).width, groupWidth);
+      expect(left(_k('wt-filter')), closeTo(filterLeft, 0.5));
+      expect(left(_k('wt-group')), closeTo(groupLeft, 0.5));
+    }
+    await t.pump(const Duration(seconds: 1));
+  });
 }

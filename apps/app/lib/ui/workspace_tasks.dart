@@ -334,6 +334,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       icon: FLucideIcons.layers,
       label: 'Group: ${_by.label}',
       closeOnPick: true,
+      stableLabels: [for (final b in TaskGroupBy.values) 'Group: ${b.label}'],
       sections: [
         MenuSection('Group by', [
           for (final b in TaskGroupBy.values)
