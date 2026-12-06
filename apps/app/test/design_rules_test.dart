@@ -259,6 +259,15 @@ final _rules = <_Rule>[
     bad: 'class _Note extends StatelessWidget {}',
   ),
   _Rule(
+    'the picked-day card is the shared DayCard',
+    // The Calendar page and the Events panel's day pin are one card; its
+    // empty caption belongs to DayCard, so a hand-built copy that spells it
+    // again fails.
+    RegExp(r"'Nothing on this day'"),
+    exempt: {'lib/ui/day_card.dart'},
+    bad: "EmptyState('Nothing on this day')",
+  ),
+  _Rule(
     'durations and curves are motion tokens',
     // Date arithmetic (hours, days, minutes) is not motion.
     RegExp(
@@ -575,11 +584,12 @@ final _rules = <_Rule>[
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
-      'lib/ui/calendar_view.dart': 40,
+      'lib/ui/calendar_view.dart': 39,
       'lib/ui/collapsible_section.dart': 3,
       'lib/ui/command_palette.dart': 15,
       'lib/ui/comments_section.dart': 12,
       'lib/ui/count_badge.dart': 3,
+      'lib/ui/day_card.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
       'lib/ui/detail_view.dart': 10,
@@ -590,7 +600,7 @@ final _rules = <_Rule>[
       'lib/ui/event_detail.dart': 10,
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
-      'lib/ui/events_panel.dart': 14,
+      'lib/ui/events_panel.dart': 13,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
       'lib/ui/home_page.dart': 2,

@@ -10,6 +10,7 @@ import '../state/task_rules.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import 'collapsible_section.dart';
+import 'day_card.dart';
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
 import 'event_menu.dart';
@@ -17,7 +18,6 @@ import 'panel_tags_drawer.dart';
 import 'parts.dart';
 import 'side_panel.dart';
 import 'empty_state.dart';
-import 'section_label.dart';
 import 'surface.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
@@ -185,44 +185,22 @@ class EventsPanel extends StatelessWidget {
             ? null
             : Padding(
                 padding: EdgeInsets.only(top: t.space.cardGap),
-                child: Column(
+                child: DayCard(
                   key: const Key('calendar-day-pin'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SectionLabel(
-                      dayLabel(homeDay, clock),
-                      upper: false,
-                      action: pinnedAdds.isEmpty
-                          ? null
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: pinnedAdds,
-                            ),
-                    ),
-                    SizedBox(height: t.space.xs),
-                    if (pinned == null || pinned.isEmpty)
-                      EmptyState(
-                        'Nothing on this day',
-                        key: const Key('calendar-day-pin-empty'),
-                        padding: EdgeInsets.all(t.space.md),
-                      )
-                    else ...[
-                      for (final o in pinned.events)
-                        EventRow(
-                          key: Key('calendar-pin-${eventRowId(o)}'),
-                          state: state,
-                          occurrence: o,
-                          onOpen: onPick,
+                  state: state,
+                  label: dayLabel(homeDay, clock),
+                  bucket: pinned,
+                  emptyKey: const Key('calendar-day-pin-empty'),
+                  emptyPadding: EdgeInsets.all(t.space.md),
+                  eventRowKey: (o) => Key('calendar-pin-${eventRowId(o)}'),
+                  taskRowKey: (k) => Key('calendar-pin-task-${k.task.uid}'),
+                  action: pinnedAdds.isEmpty
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: pinnedAdds,
                         ),
-                      for (final k in pinned.tasks)
-                        TaskDueRow(
-                          key: Key('calendar-pin-task-${k.task.uid}'),
-                          state: state,
-                          task: k.task,
-                          onOpen: onPick,
-                        ),
-                    ],
-                  ],
+                  onOpen: onPick,
                 ),
               );
         state.nav.publish('events', [
