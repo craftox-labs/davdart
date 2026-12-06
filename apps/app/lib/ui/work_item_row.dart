@@ -8,6 +8,7 @@ import 'chips.dart' show StatusWordPill, priorityColorOf, statusColor;
 import 'home_board.dart' show kindIcon;
 import 'empty_cell.dart';
 import 'key_nav_ui.dart';
+import 'list_page_parts.dart' show ListLead;
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'option_keys.dart' show KeyPopoverMenu;
@@ -70,28 +71,14 @@ class WorkItemRow extends StatelessWidget {
     // Kind icon and checkbox in one fixed column, so the title column lines
     // up under the table header.
     final lead = [
-      SizedBox(
-        width: t.sizes.listLead,
-        child: Row(
-          children: [
-            SizedBox(
-              width: t.sizes.listGlyph,
-              child: Icon(
-                kindIcon(entry.isTask),
-                key: Key('wt-kind-$uid'),
-                size: t.icons.lg,
-                color: t.muted,
-              ),
-            ),
-            SizedBox(width: t.space.inlineGap),
-            SizedBox(
-              width: t.sizes.listCheckSlot,
-              child: task == null
-                  ? null
-                  : TaskCheckbox(state: state, task: task),
-            ),
-          ],
+      ListLead(
+        glyph: Icon(
+          kindIcon(entry.isTask),
+          key: Key('wt-kind-$uid'),
+          size: t.icons.lg,
+          color: t.muted,
         ),
+        slot: task == null ? null : TaskCheckbox(state: state, task: task),
       ),
     ];
     final cells = _Cells(

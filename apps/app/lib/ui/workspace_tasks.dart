@@ -246,6 +246,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               headerPadding: EdgeInsets.symmetric(
                 horizontal: t.space.inlineGapTight,
               ),
+              listLead: true,
               leading: leading(g),
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),

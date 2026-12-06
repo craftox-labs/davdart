@@ -305,6 +305,7 @@ class _NotesListPageState extends State<NotesListPage> {
               headerPadding: EdgeInsets.symmetric(
                 horizontal: t.space.inlineGapTight,
               ),
+              listLead: true,
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
               child: rows(g),

@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../data/key_value_storage.dart';
 import 'count_badge.dart';
+import 'list_page_parts.dart' show ListLead;
 import 'section_label.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -24,6 +25,7 @@ class CollapsibleSection extends StatefulWidget {
     this.prefKey,
     this.fill = false,
     this.headerPadding = EdgeInsets.zero,
+    this.listLead = false,
     this.upper = true,
     this.initiallyCollapsed = false,
     this.leading,
@@ -39,6 +41,13 @@ class CollapsibleSection extends StatefulWidget {
   final String? prefKey;
   final bool fill;
   final EdgeInsetsGeometry headerPadding;
+
+  /// Draws the heading as a list group header: the chevron in the glyph slot
+  /// and [leading] in the check slot of the shared [ListLead] column, so the
+  /// label starts at the x of the row titles under it and the chevron lines
+  /// up with their kind icons. False keeps the inline chevron-and-label
+  /// layout of a plain section.
+  final bool listLead;
 
   /// Upper-case the label.
   final bool upper;
@@ -127,17 +136,30 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            _isCollapsed
-                                ? FLucideIcons.chevronRight
-                                : FLucideIcons.chevronDown,
-                            size: t.icons.lg,
-                            color: t.muted,
-                          ),
-                          SizedBox(width: t.space.sm),
-                          if (widget.leading != null) ...[
-                            widget.leading!,
+                          if (widget.listLead)
+                            ListLead(
+                              glyph: Icon(
+                                _isCollapsed
+                                    ? FLucideIcons.chevronRight
+                                    : FLucideIcons.chevronDown,
+                                size: t.icons.lg,
+                                color: t.muted,
+                              ),
+                              slot: widget.leading,
+                            )
+                          else ...[
+                            Icon(
+                              _isCollapsed
+                                  ? FLucideIcons.chevronRight
+                                  : FLucideIcons.chevronDown,
+                              size: t.icons.lg,
+                              color: t.muted,
+                            ),
                             SizedBox(width: t.space.sm),
+                            if (widget.leading != null) ...[
+                              widget.leading!,
+                              SizedBox(width: t.space.sm),
+                            ],
                           ],
                           Flexible(
                             child: SectionLabel(

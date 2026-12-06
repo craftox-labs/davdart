@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 
 import 'tasks_helper.dart';
 
@@ -432,5 +433,40 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pump(const Duration(seconds: 1));
     });
+  });
+
+  testWidgets('group label and chevron line up with the row title and icon', (
+    t,
+  ) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wn-group-project-a-toggle'),
+      matching: find.text('Alpha'),
+    );
+    final chevron = find.descendant(
+      of: _k('wn-group-project-a'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wn-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wn-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: group label and chevron line up with the row title and '
+      'icon', (t) async {
+    await _app(t, size: const Size(390, 900));
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wn-group-project-a-toggle'),
+      matching: find.text('Alpha'),
+    );
+    final chevron = find.descendant(
+      of: _k('wn-group-project-a'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wn-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wn-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
   });
 }
