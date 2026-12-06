@@ -24,6 +24,7 @@ class NoteListRow extends StatelessWidget {
     required this.wide,
     required this.now,
     this.project,
+    this.showProject = true,
     this.navList,
   });
   final AppState state;
@@ -33,6 +34,10 @@ class NoteListRow extends StatelessWidget {
 
   /// The project cell; none for a note in no project.
   final WorkItemProject? project;
+
+  /// Whether the row has a Project column at all: false on a Space with no
+  /// projects (the user's own), where it would be empty.
+  final bool showProject;
   final String? navList;
 
   /// The keyboard row id of a note on a list.
@@ -58,7 +63,7 @@ class NoteListRow extends StatelessWidget {
         color: t.muted,
       ),
     );
-    final p = project;
+    final p = showProject ? project : null;
     final projectChip = p == null
         ? null
         : KeyedSubtree(
@@ -92,7 +97,7 @@ class NoteListRow extends StatelessWidget {
             spacing: t.sizes.tableColGap,
             children: [
               Expanded(child: Row(children: [lead, title])),
-              col(t.sizes.listColProject, projectChip),
+              if (showProject) col(t.sizes.listColProject, projectChip),
               col(t.sizes.listColDue, updatedChip),
               more,
             ],

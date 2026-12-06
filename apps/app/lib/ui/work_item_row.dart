@@ -39,6 +39,7 @@ class WorkItemRow extends StatelessWidget {
     required this.wide,
     required this.now,
     this.project,
+    this.showProject = true,
     this.navList,
   });
   final AppState state;
@@ -48,6 +49,10 @@ class WorkItemRow extends StatelessWidget {
 
   /// The project cell; none for an item in no project.
   final WorkItemProject? project;
+
+  /// Whether the row has a Project column at all: false on a page over a
+  /// Space with no projects (the user's own), where the column is empty.
+  final bool showProject;
   final String? navList;
 
   /// The keyboard row id of [entry] on a list.
@@ -103,7 +108,7 @@ class WorkItemRow extends StatelessWidget {
               cells.statusCol(context),
               cells.priorityCol(context),
               cells.dueCol(context),
-              cells.projectCol(context),
+              if (showProject) cells.projectCol(context),
               more,
             ],
           )
@@ -125,7 +130,7 @@ class WorkItemRow extends StatelessWidget {
                         cells.statusCol(context, fixed: false),
                         ?cells.priorityChip(context),
                         ?cells.dueChip(context),
-                        ?cells.projectChip(context),
+                        if (showProject) ?cells.projectChip(context),
                       ],
                     ),
                   ],

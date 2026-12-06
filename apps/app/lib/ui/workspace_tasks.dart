@@ -130,6 +130,9 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   }) {
     final t = tokensOf(context);
     final nameOf = {for (final p in projects) p.uid: p.name};
+    // The user space holds no projects: its page has no Project column, chip
+    // or filter (one that lists only 'No project' says nothing).
+    final showProject = projects.isNotEmpty;
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
       if (uid == null) return null;
@@ -148,6 +151,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             wide: wide,
             now: now,
             project: projectOf(e),
+            showProject: showProject,
             navList: KeyNav.homeList,
           ),
         ],
@@ -195,7 +199,8 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 TableHeadCell('Status', width: t.sizes.tableColStatus),
                 TableHeadCell('Priority', width: t.sizes.listColPriority),
                 TableHeadCell('Due', width: t.sizes.listColDue),
-                TableHeadCell('Project', width: t.sizes.listColProject),
+                if (showProject)
+                  TableHeadCell('Project', width: t.sizes.listColProject),
                 TableHeadCell('', width: t.sizes.listColMore),
               ],
             ),
@@ -266,22 +271,23 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               ),
             ),
         ]),
-        MenuSection('Project', [
-          for (final (uid, name) in [
-            for (final p in projects) (p.uid, p.name),
-            (TaskListFilter.noProject, 'No project'),
-          ])
-            MenuChoice(
-              'project-${uid.isEmpty ? 'none' : uid}',
-              name,
-              checked: _filter.projects.contains(uid),
-              onPress: () => setState(
-                () => _filter = _filter.copyWith(
-                  projects: flipped(_filter.projects, uid),
+        if (projects.isNotEmpty)
+          MenuSection('Project', [
+            for (final (uid, name) in [
+              for (final p in projects) (p.uid, p.name),
+              (TaskListFilter.noProject, 'No project'),
+            ])
+              MenuChoice(
+                'project-${uid.isEmpty ? 'none' : uid}',
+                name,
+                checked: _filter.projects.contains(uid),
+                onPress: () => setState(
+                  () => _filter = _filter.copyWith(
+                    projects: flipped(_filter.projects, uid),
+                  ),
                 ),
               ),
-            ),
-        ]),
+          ]),
         MenuSection('Due', [
           for (final b in DueBucket.values)
             MenuChoice(

@@ -61,7 +61,10 @@ class NotesListPage extends StatefulWidget {
 class _NotesListPageState extends State<NotesListPage> {
   final _search = TextEditingController();
   var _filter = const NoteListFilter();
-  late var _by = widget.scope.workspace
+  // The workspace page groups by project; the user's own Space has none, so
+  // it starts on folders instead (and offers no Project choice).
+  late var _by =
+      widget.scope.workspace && widget.state.projectIndex.projects().isNotEmpty
       ? NoteGroupBy.project
       : NoteGroupBy.folder;
 
@@ -181,6 +184,8 @@ class _NotesListPageState extends State<NotesListPage> {
   }) {
     final t = tokensOf(context);
     final nameOf = {for (final p in projects) p.uid: p.name};
+    // No projects (the user's own Space): no Project column or chip.
+    final showProject = projects.isNotEmpty;
     WorkItemProject? projectOf(NoteListEntry e) {
       final uid = e.projectUid;
       if (uid == null) return null;
@@ -199,6 +204,7 @@ class _NotesListPageState extends State<NotesListPage> {
             wide: wide,
             now: now,
             project: projectOf(e),
+            showProject: showProject,
             navList: KeyNav.homeList,
           ),
         ],
@@ -260,7 +266,8 @@ class _NotesListPageState extends State<NotesListPage> {
                       ? null
                       : FoldAllHeadSlot(child: foldAll),
                 ),
-                TableHeadCell('Project', width: t.sizes.listColProject),
+                if (showProject)
+                  TableHeadCell('Project', width: t.sizes.listColProject),
                 TableHeadCell('Updated', width: t.sizes.listColDue),
                 TableHeadCell('', width: t.sizes.listColMore),
               ],
@@ -404,7 +411,7 @@ class _NotesListPageState extends State<NotesListPage> {
             ),
           ),
         ]),
-        if (scope.workspace)
+        if (scope.workspace && projects.isNotEmpty)
           MenuSection('Project', [
             for (final (uid, name) in [
               for (final p in projects) (p.uid, p.name),
@@ -441,12 +448,15 @@ class _NotesListPageState extends State<NotesListPage> {
       closeOnPick: true,
       stableLabels: [
         for (final b in NoteGroupBy.values)
-          if (scope.workspace || b != NoteGroupBy.project) 'Group: ${b.label}',
+          if ((scope.workspace && projects.isNotEmpty) ||
+              b != NoteGroupBy.project)
+            'Group: ${b.label}',
       ],
       sections: [
         MenuSection('Group by', [
           for (final b in NoteGroupBy.values)
-            if (scope.workspace || b != NoteGroupBy.project)
+            if ((scope.workspace && projects.isNotEmpty) ||
+                b != NoteGroupBy.project)
               MenuChoice(
                 'by-${b.name}',
                 b.label,
