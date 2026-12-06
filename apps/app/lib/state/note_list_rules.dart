@@ -1,5 +1,7 @@
 import 'package:davdart/davdart.dart';
 
+import 'text_search.dart';
+
 /// How the workspace Notes page groups its rows.
 enum NoteGroupBy {
   project('Project'),
@@ -62,12 +64,8 @@ class NoteListFilter {
     includeBoardItems: includeBoardItems ?? this.includeBoardItems,
   );
 
-  /// Whether [text] holds the search query (case-insensitive; an empty query
-  /// matches everything).
-  bool textMatches(String text) {
-    final q = query.trim().toLowerCase();
-    return q.isEmpty || text.toLowerCase().contains(q);
-  }
+  /// Whether [text] holds the search query (the shared matcher).
+  bool textMatches(String text) => matchesSearch(query, title: text);
 
   /// The search reads the note's title and its body, as the panel's does.
   bool matches(NoteListEntry e) {

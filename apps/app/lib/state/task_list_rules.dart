@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 
 import 'event_rules.dart';
 import 'task_rules.dart';
+import 'text_search.dart';
 import 'workspace_stats.dart';
 
 /// How the workspace Tasks page groups its rows.
@@ -99,8 +100,7 @@ class TaskListFilter {
   );
 
   bool matches(TaskListEntry e) {
-    final q = query.trim().toLowerCase();
-    if (q.isNotEmpty && !e.title.toLowerCase().contains(q)) return false;
+    if (!matchesSearch(query, title: e.title)) return false;
     if (statuses.isNotEmpty && !statuses.contains(e.status)) return false;
     if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
       return false;

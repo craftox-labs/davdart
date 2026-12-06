@@ -17,6 +17,7 @@ import 'key_nav.dart';
 import 'nav_history.dart';
 import 'palette_recents.dart';
 import 'seen_store.dart';
+import 'text_search.dart';
 import 'note_draft.dart';
 import 'sync_scheduler.dart';
 import 'tab_state.dart';
@@ -1426,8 +1427,11 @@ class AppState extends ChangeNotifier {
         if (sp.id == cur && scoped != null && !scoped.contains(n.uid)) {
           continue;
         }
-        if (n.summary.toLowerCase().contains(needle) ||
-            n.description.toLowerCase().contains(needle)) {
+        if (matchesSearch(
+          needle,
+          title: n.summary,
+          description: n.description,
+        )) {
           hits.add(SpaceHit(sp, n));
         }
       }
@@ -1435,8 +1439,11 @@ class AppState extends ChangeNotifier {
         if (sp.id == cur && scopeUid != null && !taskIsUnder(t, scopeUid)) {
           continue;
         }
-        if (t.summary.toLowerCase().contains(needle) ||
-            t.description.toLowerCase().contains(needle)) {
+        if (matchesSearch(
+          needle,
+          title: t.summary,
+          description: t.description,
+        )) {
           hits.add(SpaceHit.forTask(sp, t));
         }
       }
@@ -1444,9 +1451,12 @@ class AppState extends ChangeNotifier {
         if (sp.id == cur && scopeUid != null && !eventIsUnder(e, scopeUid)) {
           continue;
         }
-        if (e.summary.toLowerCase().contains(needle) ||
-            e.description.toLowerCase().contains(needle) ||
-            e.location.toLowerCase().contains(needle)) {
+        if (matchesSearch(
+          needle,
+          title: e.summary,
+          description: e.description,
+          location: e.location,
+        )) {
           hits.add(SpaceHit.forEvent(sp, e));
         }
       }
@@ -6718,10 +6728,7 @@ class AppState extends ChangeNotifier {
 
   bool matches(Note n) {
     if (tag != null && !n.categories.contains(tag)) return false;
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return n.summary.toLowerCase().contains(q) ||
-        n.description.toLowerCase().contains(q);
+    return matchesSearch(query, title: n.summary, description: n.description);
   }
 
   /// Notes after search and tag filters, under [scope] (null: the whole
@@ -6750,7 +6757,6 @@ class AppState extends ChangeNotifier {
 
   List<BoardItem> homeItemsIn({bool wholeSpace = false}) {
     final kind = homeKind;
-    final q = query.trim().toLowerCase();
     return [
       if (kind != HomeKind.tasks)
         for (final n in wholeSpace ? filteredIn(null) : filtered)
@@ -6759,9 +6765,11 @@ class AppState extends ChangeNotifier {
         for (final t
             in wholeSpace ? filteredTasksIn(wholeSpace: true) : filteredTasks)
           if ((tag == null || t.categories.contains(tag)) &&
-              (q.isEmpty ||
-                  t.summary.toLowerCase().contains(q) ||
-                  t.description.toLowerCase().contains(q)))
+              matchesSearch(
+                query,
+                title: t.summary,
+                description: t.description,
+              ))
             BoardItem.task(t),
     ];
   }
