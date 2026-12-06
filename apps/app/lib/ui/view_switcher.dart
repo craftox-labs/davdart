@@ -3,9 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'section_registry.dart' show projectViews;
 import 'segmented.dart';
 
-/// The four page views shared by Home and project pages. [viewOf] maps a
-/// registry id to the page's own view enum; [value] and [onChanged]
-/// parameterise the control, so the two pages use the same segments.
+/// The four page views of a project's page. [viewOf] maps a registry id to
+/// the page's own view enum; [value] and [onChanged] parameterise the
+/// control, so every page that shows the views uses the same segments.
 class PageViewSwitcher<T> extends StatelessWidget {
   const PageViewSwitcher({
     super.key,
@@ -21,8 +21,8 @@ class PageViewSwitcher<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final T Function(String id) viewOf;
 
-  /// `home` or `proj`: the pill and its four segments keep their existing
-  /// keys (`home-tabs`, `proj-tab-events`, ...).
+  /// `proj`: the pill and its four segments keep their existing keys
+  /// (`proj-tabs`, `proj-tab-events`, ...).
   final String keyPrefix;
   final bool fullWidth;
   final bool iconsOnly;

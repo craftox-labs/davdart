@@ -1056,32 +1056,22 @@ class TopBar extends StatelessWidget {
       final projectUid = state.mainProjectUid;
       return PageHeaderRow(
         key: const Key('top-bar'),
-        // Desktop: Home's heading is the Space's name, not the word Home.
-        // A project's tab already names it, so its header has no title.
+        // Home, a workspace page or a saved view names the page; a project's
+        // tab already names it, so its header has no title.
         title: state.activeTab == null
             ? (state.workspacePage == null
-                  ? (state.currentSpaceName ?? 'This workspace')
+                  ? 'Home'
                   : workspacePageLabel(state.workspacePage!))
             : projectUid != null
             ? null
             : state.mainPageTitle,
-        alignToPage:
-            (state.activeTab == null && state.workspacePage != null) ||
-            projectUid != null,
-        // Home's and a project's view switcher leads the row.
-        switcherFirst:
-            projectUid != null ||
-            (state.activeTab == null && state.workspacePage == null),
+        alignToPage: state.activeTab == null || projectUid != null,
+        // A project's view switcher leads the row.
+        switcherFirst: projectUid != null,
         textKey: const Key('page-title'),
-        // The page's own view switcher, right-aligned beside the actions:
-        // Home's Overview | Calendar, or the open project's tabs.
-        switcher: state.activeTab == null
-            // A workspace page has no view switcher.
-            ? (state.workspacePage != null
-                  ? null
-                  : (compact) =>
-                        HomeViewSwitcher(state: state, iconsOnly: compact))
-            : projectUid != null
+        // The open project's tabs are the only page-level switcher: Home and
+        // workspace pages show their page and nothing else.
+        switcher: state.activeTab != null && projectUid != null
             ? (compact) => ProjectTabSwitcher(
                 state: state,
                 projectUid: projectUid,

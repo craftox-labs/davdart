@@ -62,10 +62,6 @@ enum NotesView { list, tree }
 /// The tabs of a project's page, in switcher order.
 enum ProjectTab { overview, board, calendar, notes }
 
-/// The views of Home, in switcher order (the same four views as [ProjectTab],
-/// with Calendar under the switcher's Events label).
-enum HomeView { overview, board, calendar, notes }
-
 /// How much time the calendar shows at once.
 enum CalendarScale { day, week, month, year }
 
@@ -2490,24 +2486,6 @@ class AppState extends ChangeNotifier {
   void setProjectTab(String uid, ProjectTab tab) {
     if (projectTab(uid) == tab) return;
     prefs?.write('davdart.proj.tab.v1.$_spaceKey.$uid', tab.name);
-    notifyListeners();
-  }
-
-  /// The view Home opens on, remembered per Space (Overview by default), the
-  /// way a project's page remembers its tab.
-  HomeView get homeView {
-    final saved = prefs?.read('davdart.home.view.v1.$_spaceKey');
-    return switch (saved) {
-      'board' => HomeView.board,
-      'calendar' => HomeView.calendar,
-      'notes' => HomeView.notes,
-      _ => HomeView.overview,
-    };
-  }
-
-  void setHomeView(HomeView view) {
-    if (homeView == view) return;
-    prefs?.write('davdart.home.view.v1.$_spaceKey', view.name);
     notifyListeners();
   }
 

@@ -7,7 +7,6 @@ import '../state/key_nav.dart';
 import '../state/task_rules.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
-import 'calendar_view.dart';
 import 'key_nav_ui.dart';
 import 'parts.dart';
 import 'project_overview.dart';
@@ -21,40 +20,6 @@ import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
 import 'section_card.dart';
 import 'theme.dart';
-import 'view_switcher.dart';
-
-/// Home's view id to its enum: Events is the Calendar view, as on a project
-/// page. The labels and icons come from the shared [PageViewSwitcher].
-HomeView homeViewOf(String viewId) => switch (viewId) {
-  'board' => HomeView.board,
-  'events' => HomeView.calendar,
-  'notes' => HomeView.notes,
-  _ => HomeView.overview,
-};
-
-/// Home's four-view switcher: a pill in the page header row on the wide
-/// layout (beside the page actions) and under the title on the phone.
-class HomeViewSwitcher extends StatelessWidget {
-  const HomeViewSwitcher({
-    super.key,
-    required this.state,
-    this.fullWidth = false,
-    this.iconsOnly = false,
-  });
-  final AppState state;
-  final bool fullWidth;
-  final bool iconsOnly;
-
-  @override
-  Widget build(BuildContext context) => PageViewSwitcher<HomeView>(
-    value: state.homeView,
-    onChanged: state.setHomeView,
-    viewOf: homeViewOf,
-    keyPrefix: 'home',
-    fullWidth: fullWidth,
-    iconsOnly: iconsOnly,
-  );
-}
 
 /// Home: the individual's page, scoped to the open Space and ignoring the
 /// project scope. It summarises what concerns the user (four personal tiles,
@@ -107,7 +72,7 @@ class HomePage extends StatelessWidget {
 
     final open = state.personalOpenTasks(clock);
     // The Open and Overdue tiles open Tasks with the group they counted
-    // expanded; Events opens the calendar.
+    // expanded.
     void toTasks(Set<String> groups) => state.guarded(() {
       state.openFolder(null);
       state.focusTaskGroups(groups);
@@ -450,7 +415,7 @@ class HomePage extends StatelessWidget {
     /// Publishes the keyboard rows in the order the cards show: wide puts
     /// Inbox, Assigned, Tasks and Recent in the left column and Upcoming in
     /// the right; stacked, one column runs Inbox, Assigned, Tasks, Upcoming,
-    /// Recent (Upcoming above Recent, as the old calendar was).
+    /// Recent (Upcoming above Recent).
     void publishNav({required bool wide}) {
       const columns = [
         ['inbox', 'assigned', 'tasks', 'recent'],
@@ -465,125 +430,59 @@ class HomePage extends StatelessWidget {
       ]);
     }
 
-    // Only the visible view publishes rows: the calendar grid has no keyboard
-    // cursor of its own yet; the Board publishes its cards itself; Notes
-    // clears the overview grid.
-    if (state.homeView == HomeView.calendar ||
-        state.homeView == HomeView.notes) {
-      state.nav.homeColumns = const [];
-      state.nav.publish(KeyNav.homeList, const []);
-      if (state.homeView == HomeView.notes) state.nav.homeStacked = false;
-    }
-
-    Widget viewBody() {
-      switch (state.homeView) {
-        case HomeView.calendar:
-          // Keyed by Space: a Space switch starts on today again, as a
-          // project's tab does per project.
-          return CalendarView(
-            key: ValueKey('home-calendar-${state.currentSpaceId ?? 'default'}'),
-            state: state,
-            now: now,
-          );
-        case HomeView.board:
-          return KeyedSubtree(
-            key: ValueKey('home-board-${state.currentSpaceId ?? 'default'}'),
-            child: BoardViewBody(
-              key: const Key('home-board-tab'),
-              state: state,
-              wholeSpace: true,
-            ),
-          );
-        case HomeView.notes:
-          return KeyedSubtree(
-            key: ValueKey('home-notes-${state.currentSpaceId ?? 'default'}'),
-            child: NotesViewBody(
-              key: const Key('home-notes-tab'),
-              state: state,
-              workspace: true,
-            ),
-          );
-        case HomeView.overview:
-          return PageScroll(
-            key: const Key('home-page'),
-            fab: true,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final wide = box.maxWidth >= Tokens.gridBreakpoint;
-                publishNav(wide: wide);
-                final inbox = state.supportsNotes ? inboxCard : null;
-                // Same split as the workspace Overview: the tiles and the
-                // personal lists in 7 columns, the charts in 5; narrow, one
-                // column in that order. Home has no About card.
-                return Grid12(
-                  key: const Key('home-columns'),
-                  cells: wide
-                      ? [
-                          GridCell(
-                            span: 7,
-                            child: CardStack(
-                              children: [
-                                tiles,
-                                ?inbox,
-                                assignedCard,
-                                tasksCard,
-                                recentCard,
-                              ],
-                            ),
-                          ),
-                          GridCell(
-                            span: 5,
-                            minWidth: t.sizes.sideColumnMin,
-                            child: CardStack(
-                              children: [statusCard, upcomingCard],
-                            ),
-                          ),
-                        ]
-                      : [
-                          // Phone order: Upcoming above Recent.
-                          GridCell(
-                            span: 12,
-                            child: CardStack(
-                              children: [
-                                tiles,
-                                ?inbox,
-                                assignedCard,
-                                tasksCard,
-                                upcomingCard,
-                                recentCard,
-                                statusCard,
-                              ],
-                            ),
-                          ),
+    return PageScroll(
+      key: const Key('home-page'),
+      fab: true,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= Tokens.gridBreakpoint;
+          publishNav(wide: wide);
+          final inbox = state.supportsNotes ? inboxCard : null;
+          // Same split as the workspace Overview: the tiles and the
+          // personal lists in 7 columns, the charts in 5; narrow, one
+          // column in that order. Home has no About card.
+          return Grid12(
+            key: const Key('home-columns'),
+            cells: wide
+                ? [
+                    GridCell(
+                      span: 7,
+                      child: CardStack(
+                        children: [
+                          tiles,
+                          ?inbox,
+                          assignedCard,
+                          tasksCard,
+                          recentCard,
                         ],
-                );
-              },
-            ),
+                      ),
+                    ),
+                    GridCell(
+                      span: 5,
+                      minWidth: t.sizes.sideColumnMin,
+                      child: CardStack(children: [statusCard, upcomingCard]),
+                    ),
+                  ]
+                : [
+                    // Phone order: Upcoming above Recent.
+                    GridCell(
+                      span: 12,
+                      child: CardStack(
+                        children: [
+                          tiles,
+                          ?inbox,
+                          assignedCard,
+                          tasksCard,
+                          upcomingCard,
+                          recentCard,
+                          statusCard,
+                        ],
+                      ),
+                    ),
+                  ],
           );
-      }
-    }
-
-    // Wide: the view switcher sits in the page header row (beside the page
-    // actions), so this page starts straight with its content; the phone
-    // keeps the pill under the title.
-    final narrow = narrowLayout(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (narrow) ...[
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              t.space.pagePaddingH,
-              t.space.pagePaddingTop,
-              t.space.pagePaddingH,
-              0,
-            ),
-            child: HomeViewSwitcher(state: state, fullWidth: true),
-          ),
-          SizedBox(height: t.space.rowGap),
-        ],
-        Expanded(child: viewBody()),
-      ],
+        },
+      ),
     );
   }
 }
