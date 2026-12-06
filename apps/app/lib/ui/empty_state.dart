@@ -3,6 +3,10 @@ import 'package:flutter/widgets.dart';
 import '../theme/tokens.dart';
 import 'theme.dart';
 
+/// The one "no results" caption shared by every filtered list (the personal
+/// Tasks panel and the workspace Tasks page, and later the notes lists).
+const noMatchesText = 'No matches';
+
 /// The one empty (and error) message of a list, board or card: [text] in the
 /// muted body colour, centred when it stands in for a whole pane ([centered])
 /// and inline-sized when it sits in a card row. [error] colours it with

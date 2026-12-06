@@ -232,7 +232,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
         if (total == 0)
           const EmptyState('No tasks yet', key: Key('wt-empty'))
         else if (groups.isEmpty)
-          const EmptyState('No matches', key: Key('wt-no-match'))
+          const EmptyState(noMatchesText, key: Key('wt-no-match'))
         else if (_by == TaskGroupBy.none)
           rows(groups.single)
         else

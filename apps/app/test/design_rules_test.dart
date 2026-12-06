@@ -251,6 +251,14 @@ final _rules = <_Rule>[
     bad: "Text('No notes'),",
   ),
   _Rule(
+    'the tasks panel shows empty states through EmptyState',
+    // The old hand-built _Note (a muted caption) must not return; the panel
+    // takes its empty captions from EmptyState, whatever wording they carry.
+    RegExp(r'class\s+_Note\b|Text\(\s*text\s*,\s*style:'),
+    only: RegExp(r'lib/ui/tasks_panel\.dart$'),
+    bad: 'class _Note extends StatelessWidget {}',
+  ),
+  _Rule(
     'durations and curves are motion tokens',
     // Date arithmetic (hours, days, minutes) is not motion.
     RegExp(
@@ -610,7 +618,7 @@ final _rules = <_Rule>[
       'lib/ui/task_detail.dart': 9,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
-      'lib/ui/tasks_panel.dart': 6,
+      'lib/ui/tasks_panel.dart': 5,
       'lib/ui/top_tab.dart': 2,
       'lib/ui/vim_field.dart': 2,
     },
