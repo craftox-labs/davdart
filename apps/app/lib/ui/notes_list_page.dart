@@ -302,18 +302,24 @@ class _NotesListPageState extends State<NotesListPage> {
         ? state.spaceTreeRoots
         : state.tree.find(scope.folderUid!)?.children ?? const <NoteNode>[];
     final byUid = {for (final e in entries) e.uid: e};
-    // A note with a status is a board item: out of the tree too unless the
-    // Filter asks for them.
-    final cut =
-        _filter.query.trim().isNotEmpty ||
-        _filter.active > 0 ||
-        !_filter.includeBoardItems;
+    // A search or a menu Filter cuts the tree down to what it keeps. Hiding
+    // board items is the list's default view, not a narrowing: it must not
+    // prune, or a folder with nothing in it (a new one, say) or one holding
+    // only board items would vanish and could not take a note.
+    final cut = _filter.query.trim().isNotEmpty || _filter.active > 0;
     final searching = _filter.query.trim().isNotEmpty;
     bool keep(Note n) => AppState.isFolder(n)
         // A folder shows for its own title, not only for what is under it.
         ? searching && _filter.textMatches(n.summary)
         : byUid[n.uid] != null && _filter.matches(byUid[n.uid]!);
-    final roots = cut ? pruneNoteTree(all, keep, AppState.isFolder) : all;
+    final roots = pruneNoteTree(
+      all,
+      keep,
+      AppState.isFolder,
+      // The board-item cut alone must not prune it: an empty folder is still
+      // a place to put a note.
+      keepEmptyFolders: !cut,
+    );
     final rows = <NavEntry>[];
     final body = notesTreeRows(
       context,

@@ -255,6 +255,63 @@ void main() {
     });
   });
 
+  testWidgets('the Tree keeps a folder with nothing to show in it', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        _f('c', 'Projects', container: true),
+        _f('a', 'Alpha', parent: 'c'),
+        _f('empty', 'Empty', parent: 'a'),
+        _f('cards', 'Cards', parent: 'a'),
+        Note(uid: 'n1', summary: 'Spec note', parentUid: 'a'),
+        Note(
+          uid: 'w1',
+          summary: 'Card note',
+          parentUid: 'cards',
+          categories: const ['status-todo'],
+        ),
+      ],
+      size: const Size(1700, 900),
+    );
+    await s.activateTab(null);
+    s.showWorkspacePage(WorkspacePage.notes);
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-group-by-tree'));
+    await t.pumpAndSettle();
+    // Hiding board items is the default view, not a narrowing: a folder with
+    // no note to list yet, and one whose only note is a board item, both stay
+    // so they can take a new note.
+    expect(_n('empty'), findsOneWidget);
+    expect(_n('cards'), findsOneWidget);
+    expect(_n('w1'), findsNothing);
+    await t.tap(_n('empty'));
+    await t.pumpAndSettle();
+    await t.tap(_k('ws-new-note'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('new-note-title'),
+        matching: find.byType(EditableText),
+      ),
+      'In Empty',
+    );
+    await t.tap(_k('new-note-add'));
+    await t.pumpAndSettle();
+    expect(
+      s.notes.singleWhere((n) => n.summary == 'In Empty').parentUid,
+      'empty',
+    );
+    // A search is a narrowing, so the tree cuts down to what it keeps.
+    await t.enterText(_field('wn-search'), 'Spec');
+    await t.pumpAndSettle();
+    expect(_n('n1'), findsOneWidget);
+    expect(_n('empty'), findsNothing, reason: 'nothing in it matches');
+    expect(_n('cards'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a group collapses, fold-all folds every group', (t) async {
     await _app(t);
     await t.tap(_k('wn-group-project-a-toggle'));

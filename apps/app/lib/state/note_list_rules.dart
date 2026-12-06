@@ -157,17 +157,21 @@ List<NoteGroup> groupNoteEntries(
 /// [roots] cut down to the notes [keep] accepts and the folders that lead to
 /// them, or whose own note [keep] accepts (copies; the tree itself is
 /// untouched). Folders with nothing kept below them and no match of their
-/// own are dropped.
+/// own are dropped, unless [keepEmptyFolders] is set: the view's default
+/// (notes with a status hidden) is not a narrowing, so a folder with nothing
+/// to list still shows and can take a new note.
 List<NoteNode> pruneNoteTree(
   List<NoteNode> roots,
   bool Function(Note) keep,
-  bool Function(Note) isFolder,
-) {
+  bool Function(Note) isFolder, {
+  bool keepEmptyFolders = false,
+}) {
   NoteNode? cut(NoteNode n) {
     final kids = [for (final c in n.children) ?cut(c)];
-    if (isFolder(n.note) ? kids.isEmpty && !keep(n.note) : !keep(n.note)) {
-      return null;
-    }
+    final drop = isFolder(n.note)
+        ? kids.isEmpty && !keep(n.note) && !keepEmptyFolders
+        : !keep(n.note);
+    if (drop) return null;
     final copy = NoteNode(n.note);
     for (final k in kids) {
       k.parent = copy;
