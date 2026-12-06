@@ -50,8 +50,7 @@ class NoteListFilter {
   final bool includeBoardItems;
 
   /// How many menu filters are on (the search is not one).
-  int get active =>
-      (projects.isEmpty ? 0 : 1) + (includeBoardItems ? 1 : 0);
+  int get active => (projects.isEmpty ? 0 : 1) + (includeBoardItems ? 1 : 0);
 
   NoteListFilter copyWith({
     String? query,

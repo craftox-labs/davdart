@@ -15,10 +15,12 @@ import 'chips.dart' show priorityColorOf;
 import 'task_detail.dart' show priorityBucket;
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
+import 'list_page_parts.dart' show ListToolbar;
+import 'menu_button.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
-import 'parts.dart' show IconAction;
+import 'parts.dart' show IconAction, field;
 import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
 import 'task_menu.dart';
@@ -109,43 +111,145 @@ class HomeBoard extends StatelessWidget {
       return EmptyState(state.error!, centered: true, error: true);
     }
     final cols = state.homeColumns(wholeSpace: wholeSpace);
-    // No columns is never a blank board: it is either a Space still loading
-    // (say a project page restored with its Board tab while the server is
-    // reached) or work items with nothing in a status yet.
-    if (cols.isEmpty) {
-      return EmptyState(
-        state.loading
-            ? 'Loading…'
-            : (wholeSpace
-                      ? state.notes.isNotEmpty
-                      : state.filtered.isNotEmpty) ||
-                  state.tasks.isNotEmpty
-            ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
-            : 'No notes',
-        key: const Key('board-empty'),
-        centered: true,
-      );
-    }
-    return BoardLayout<BoardItem>(
-      cols: cols,
-      openMap: state.nav.boardOpen,
-      modified: (i) => i.lastModified,
-      embedded: embedded,
-      dot: (n) => n == otherColumn ? null : n,
-      onShowAll: () => publishBoardNav(state, wholeSpace: wholeSpace),
-      onAccordion: (a) => state.nav.boardAccordion = a,
-      wrap: (name, child) => _drop(name, context, child),
-      headerAction: (name) => _addButton(context, name),
-      idOf: (i) => i.uid,
-      itemBuilder: (name, i, compact) => _CardDrop(
-        // Done is ordered by time and Other is not a status, so only the
-        // other columns take a position (phone sections included).
-        enabled: name != 'done' && name != otherColumn,
-        accepts: (d) => _canDropOn(d, i, name),
-        onDrop: (d, after) => _dropAt(name, i.uid, d, after),
-        child: _Card(state: state, item: i, column: name, compact: compact),
-      ),
+    final t = tokensOf(context);
+    // Narrow: the toolbar stacks (search above Filter), as on the list pages.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final toolbar = _toolbar(
+          context,
+          wide: box.maxWidth >= Tokens.tableBreakpoint,
+        );
+        // No columns is never a blank board: it is either a Space still
+        // loading (say a project page restored with its Board tab while the
+        // server is reached), work items with nothing in a status yet, or a
+        // search and Filter that keep nothing (the Tasks kind keeps its core
+        // columns, so ask the items, not the columns).
+        final filtering =
+            state.query.trim().isNotEmpty ||
+            state.tag != null ||
+            state.homeKind != HomeKind.all;
+        final noMatches =
+            filtering && state.homeItemsIn(wholeSpace: wholeSpace).isEmpty;
+        if (noMatches || cols.isEmpty) {
+          final hasItems =
+              (wholeSpace
+                  ? state.notes.isNotEmpty
+                  : state.filtered.isNotEmpty) ||
+              state.tasks.isNotEmpty;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  t.space.pagePaddingH,
+                  t.space.pagePaddingTop,
+                  t.space.pagePaddingH,
+                  0,
+                ),
+                child: toolbar,
+              ),
+              Expanded(
+                child: noMatches
+                    ? const EmptyState(
+                        noMatchesText,
+                        key: Key('board-no-match'),
+                        centered: true,
+                      )
+                    : EmptyState(
+                        state.loading
+                            ? 'Loading…'
+                            : hasItems
+                            ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
+                            : 'No notes',
+                        key: const Key('board-empty'),
+                        centered: true,
+                      ),
+              ),
+            ],
+          );
+        }
+        return BoardLayout<BoardItem>(
+          cols: cols,
+          header: toolbar,
+          openMap: state.nav.boardOpen,
+          modified: (i) => i.lastModified,
+          embedded: embedded,
+          dot: (n) => n == otherColumn ? null : n,
+          onShowAll: () => publishBoardNav(state, wholeSpace: wholeSpace),
+          onAccordion: (a) => state.nav.boardAccordion = a,
+          wrap: (name, child) => _drop(name, context, child),
+          headerAction: (name) => _addButton(context, name),
+          idOf: (i) => i.uid,
+          itemBuilder: (name, i, compact) => _CardDrop(
+            // Done is ordered by time and Other is not a status, so only the
+            // other columns take a position (phone sections included).
+            enabled: name != 'done' && name != otherColumn,
+            accepts: (d) => _canDropOn(d, i, name),
+            onDrop: (d, after) => _dropAt(name, i.uid, d, after),
+            child: _Card(state: state, item: i, column: name, compact: compact),
+          ),
+        );
+      },
     );
+  }
+
+  /// How many Filter choices narrow the board (Kind and Tags; the search is
+  /// not one).
+  int get _filterCount =>
+      (state.homeKind == HomeKind.all ? 0 : 1) + (state.tag == null ? 0 : 1);
+
+  /// The board's toolbar: the shared ListToolbar with the scope's search (the
+  /// one matcher, AppState.matches) and a Filter over what the board already
+  /// filters by: the kind of item and its tags.
+  Widget _toolbar(BuildContext context, {required bool wide}) {
+    final tags = {...state.tags, ...state.taskTags}.toList()..sort();
+    final search = field(
+      key: const Key('board-search'),
+      controller: state.searchController,
+      hint: 'Search the board',
+      prefixIcon: FLucideIcons.search,
+      onChange: state.setQuery,
+    );
+    final filter = ToolbarMenuButton(
+      keyName: 'board-filter',
+      icon: FLucideIcons.listFilter,
+      label: 'Filter',
+      badge: _filterCount,
+      sections: [
+        MenuSection('Kind', [
+          for (final k in HomeKind.values)
+            MenuChoice(
+              'kind-${k.name}',
+              k.label,
+              checked: state.homeKind == k,
+              onPress: () => state.setHomeKind(k),
+            ),
+        ]),
+        if (tags.isNotEmpty)
+          MenuSection('Tag', [
+            for (final tag in tags)
+              MenuChoice(
+                'tag-$tag',
+                tag,
+                checked: state.tag == tag,
+                onPress: () => state.setTag(tag),
+              ),
+          ]),
+        if (_filterCount > 0)
+          MenuSection('Reset', [
+            MenuChoice(
+              'clear',
+              'Clear filters',
+              checked: false,
+              onPress: () {
+                state.setHomeKind(HomeKind.all);
+                if (state.tag != null) state.setTag(state.tag);
+              },
+            ),
+          ]),
+      ],
+    );
+    return ListToolbar(search: search, buttons: [filter], wide: wide);
   }
 
   /// Whether [d] can be dropped on the card [target] of [column]: same rules

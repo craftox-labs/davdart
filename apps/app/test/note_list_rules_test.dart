@@ -102,16 +102,15 @@ void main() {
   });
 
   group('board items', () {
-    NoteListEntry status(String uid, {String word = 'todo'}) =>
-        NoteListEntry(
-          note: Note(
-            uid: uid,
-            summary: uid,
-            parentUid: 'fz',
-            description: 'status: $word\n\nbody',
-          ),
-          projectUid: null,
-        );
+    NoteListEntry status(String uid, {String word = 'todo'}) => NoteListEntry(
+      note: Note(
+        uid: uid,
+        summary: uid,
+        parentUid: 'fz',
+        description: 'status: $word\n\nbody',
+      ),
+      projectUid: null,
+    );
 
     test('a note with a status is a board item; a plain note is not', () {
       expect(isBoardItem(status('w').note), isTrue);
@@ -128,10 +127,22 @@ void main() {
     test('they are out of the rows by default; the filter adds them', () {
       final rows = [status('w'), _e('n')];
       const off = NoteListFilter();
-      expect([for (final e in rows) if (off.matches(e)) e.uid], ['n']);
+      expect(
+        [
+          for (final e in rows)
+            if (off.matches(e)) e.uid,
+        ],
+        ['n'],
+      );
       expect(off.active, 0);
       const on = NoteListFilter(includeBoardItems: true);
-      expect([for (final e in rows) if (on.matches(e)) e.uid], ['w', 'n']);
+      expect(
+        [
+          for (final e in rows)
+            if (on.matches(e)) e.uid,
+        ],
+        ['w', 'n'],
+      );
       // The toggle counts as a menu filter, so the toolbar badge shows it.
       expect(on.active, 1);
       // Search and project filters still narrow it.
@@ -140,7 +151,13 @@ void main() {
         query: 'w',
         projects: {NoteListFilter.noProject},
       );
-      expect([for (final e in rows) if (narrow.matches(e)) e.uid], ['w']);
+      expect(
+        [
+          for (final e in rows)
+            if (narrow.matches(e)) e.uid,
+        ],
+        ['w'],
+      );
       expect(narrow.active, 2);
     });
 

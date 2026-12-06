@@ -29,7 +29,8 @@ String boardDefaultOpen<T>(List<(String, List<T>)> cols) =>
 /// menu. [openMap] remembers which phone sections the user opened or closed.
 /// [onAccordion] is told whether the phone layout is showing (the keyboard
 /// grid needs to know). [embedded] sizes the phone layout to its content so a
-/// parent scroll view carries it.
+/// parent scroll view carries it. [header] sits above the columns (the
+/// board's search and Filter toolbar), in the same page padding.
 /// How many cards the done column or section shows before "Show all".
 const boardDoneCap = 10;
 
@@ -67,6 +68,7 @@ class BoardLayout<T> extends StatefulWidget {
     this.onShowAll,
     this.embedded = false,
     this.headerAction,
+    this.header,
   });
 
   final List<(String, List<T>)> cols;
@@ -89,6 +91,10 @@ class BoardLayout<T> extends StatefulWidget {
   /// A button at the right end of a column's header (add an item in that
   /// status), or null for none; also the phone section's trailing widget.
   final Widget? Function(String column)? headerAction;
+
+  /// Shown above the columns, inside the page's padding: the board's own
+  /// toolbar (search, Filter). Scrolls with the phone sections.
+  final Widget? header;
 
   /// Called after "Show all" or "Show fewer" changed what the done column
   /// lists (the keyboard grid republishes its rows).
@@ -233,6 +239,10 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
         physics: embedded ? const NeverScrollableScrollPhysics() : null,
         padding: pagePadding(context, fab: !embedded),
         children: [
+          if (widget.header case final header?) ...[
+            header,
+            SizedBox(height: t.space.cardGap),
+          ],
           for (final (name, items) in cols)
             _wrap(
               name,
@@ -269,28 +279,62 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
             // Equal columns share the full width; gutters sit between them.
             return Padding(
               padding: page,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < cols.length; i++) ...[
-                    if (i > 0) SizedBox(width: t.space.cardGap),
-                    Expanded(child: column(cols[i].$1, cols[i].$2)),
+                  if (widget.header case final header?) ...[
+                    header,
+                    SizedBox(height: t.space.cardGap),
                   ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < cols.length; i++) ...[
+                          if (i > 0) SizedBox(width: t.space.cardGap),
+                          Expanded(child: column(cols[i].$1, cols[i].$2)),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
             );
           }
           // Too narrow for the minimum: fixed-width columns that scroll.
-          return ListView(
-            scrollDirection: Axis.horizontal,
-            padding: page,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < cols.length; i++) ...[
-                if (i > 0) SizedBox(width: t.space.cardGap),
-                SizedBox(
-                  width: t.sizes.boardColumn,
-                  child: column(cols[i].$1, cols[i].$2),
+              if (widget.header case final header?)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    page.left,
+                    page.top,
+                    page.right,
+                    0,
+                  ),
+                  child: header,
                 ),
-              ],
+              Expanded(
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  // The header above carries the page's top and side insets.
+                  padding: EdgeInsets.fromLTRB(
+                    page.left,
+                    t.space.cardGap,
+                    page.right,
+                    page.bottom,
+                  ),
+                  children: [
+                    for (var i = 0; i < cols.length; i++) ...[
+                      if (i > 0) SizedBox(width: t.space.cardGap),
+                      SizedBox(
+                        width: t.sizes.boardColumn,
+                        child: column(cols[i].$1, cols[i].$2),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           );
         },

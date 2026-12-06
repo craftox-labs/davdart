@@ -212,8 +212,8 @@ Event mkEvent(
   lastModified: DateTime.now().toUtc(),
 );
 
-/// Narrows the project Board tab to tasks (the kind setting has no menu any
-/// more; the board is the same unified board).
+/// Narrows the project Board tab to tasks (the Filter's Kind choice, set here
+/// directly; the board is the same unified board).
 Future<void> showTasksBoard(WidgetTester t) async {
   await t.tap(find.byKey(const Key('proj-tab-board')));
   await t.pumpAndSettle();
