@@ -9,7 +9,7 @@ import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'command_palette.dart';
 import 'event_menu.dart';
-import 'inbox_panel.dart';
+import 'inbox_card.dart';
 import 'key_nav_ui.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';

@@ -580,9 +580,10 @@ class KeyNav extends ChangeNotifier {
 /// The list the cursor of [a] moves in right now, or null (no list there).
 String? navListId(AppState s, NavArea a) => switch (a) {
   NavArea.rail => KeyNav.railList,
-  NavArea.panel => switch (s.section) {
+  NavArea.panel => switch (s.panelSection) {
     Section.account => 'spaces',
-    Section.inbox => 'inbox',
+    // No panel: [AppState.panelSection] sends the Inbox to Projects.
+    Section.inbox => null,
     Section.notes => 'notes',
     Section.tasks => 'tasks',
     Section.events => 'events',

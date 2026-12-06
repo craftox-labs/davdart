@@ -687,6 +687,12 @@ class AppState extends ChangeNotifier {
   /// section this Space (and scope) allows.
   Section resolveSection(Section s) => _supportedSection(s);
 
+  /// The section the side panel shows: the Inbox's surface is its page only,
+  /// so it has no panel; the panel then shows the workspace's Projects panel.
+  /// The rail still marks the Inbox itself while its page is showing.
+  Section get panelSection =>
+      section == Section.inbox ? Section.projects : section;
+
   void setSection(Section s) {
     s = _supportedSection(s);
     setSidebarCollapsed(false);

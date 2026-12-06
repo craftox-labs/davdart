@@ -280,6 +280,7 @@ class ListRowShell extends StatelessWidget {
     this.navList,
     this.navKey,
     this.navId,
+    this.onPress,
   });
   final Key rowKey;
   final AppState state;
@@ -289,15 +290,22 @@ class ListRowShell extends StatelessWidget {
   final String? navList, navId;
   final Key? navKey;
 
+  /// Runs on a click instead of the default (select, then
+  /// [AppState.clickNote]): a row whose item is not in the tree (an inbox
+  /// item) opens its own way.
+  final VoidCallback? onPress;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final row = FTappable(
       key: rowKey,
-      onPress: () {
-        if (state.selectClick(uid)) return;
-        state.clickNote(uid);
-      },
+      onPress:
+          onPress ??
+          () {
+            if (state.selectClick(uid)) return;
+            state.clickNote(uid);
+          },
       child: Surface(
         selected: selected || state.isSelected(uid),
         square: true,
@@ -331,20 +339,33 @@ class RowMoreMenu extends StatelessWidget {
     super.key,
     required this.state,
     required this.uid,
-    required this.isTask,
+    this.isTask = false,
+    this.menu,
   });
   final AppState state;
   final String uid;
   final bool isTask;
 
+  /// Builds the menu of a row that is neither a task nor a note (an inbox
+  /// item): [menuContext] themes the popup, the row's own context is captured
+  /// by the caller for its dialogs.
+  final List<FItemGroupMixin> Function(
+    BuildContext menuContext,
+    FPopoverController c,
+  )?
+  menu;
+
   @override
   Widget build(BuildContext context) {
     // The menu object only builds the rows; it is never placed.
     const none = SizedBox.shrink();
+    final own = menu;
     return KeyPopoverMenu(
       menuAnchor: Alignment.topRight,
       childAnchor: Alignment.bottomRight,
-      menuBuilder: (ctx, controller, _) => isTask
+      menuBuilder: (ctx, controller, _) => own != null
+          ? own(ctx, controller)
+          : isTask
           ? TaskContextMenu(
               state: state,
               uid: uid,

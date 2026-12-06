@@ -1,0 +1,442 @@
+import 'package:davdart/davdart.dart';
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import '../state/app_state.dart';
+import '../state/key_nav.dart';
+import '../theme/tokens.dart';
+import 'empty_cell.dart';
+import 'empty_state.dart';
+import 'hairline.dart';
+import 'inbox_card.dart';
+import 'list_page_parts.dart';
+import 'menu_button.dart';
+import 'motion.dart';
+import 'note_menu.dart';
+import 'overflow_tip.dart';
+import 'page_layout.dart';
+import 'parts.dart';
+import 'property/option_picker.dart';
+import 'property/property_defs.dart';
+import 'property/property_menu.dart';
+import 'theme.dart';
+import 'workspace_avatar.dart';
+import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
+
+/// The Inbox page's filter: every open item, only the ones captured here, or
+/// only those other people or agents addressed to you.
+enum InboxFilter { all, captured, forMe }
+
+/// Whether [item] shows under [filter].
+bool inboxMatches(InboxItem item, InboxFilter filter) => switch (filter) {
+  InboxFilter.all => true,
+  InboxFilter.captured => item.reason == InboxReason.captured,
+  InboxFilter.forMe => item.reason != InboxReason.captured,
+};
+
+/// One open inbox item as a row of the Inbox page: the shared list row
+/// ([ListRowShell]) with the reason glyph in the lead column, the title and
+/// its source line, the project and how long ago it came, and the item's ⋯
+/// menu ([inboxMenuGroups]). A click opens the item's target, or edits a
+/// captured item (which has none); Ctrl or Cmd opens the target the other way
+/// ([AppState.modifierOpenMode]).
+class InboxRow extends StatelessWidget {
+  const InboxRow({
+    super.key,
+    required this.state,
+    required this.item,
+    required this.now,
+    required this.wide,
+    this.showProject = true,
+    this.navList,
+  });
+  final AppState state;
+  final InboxItem item;
+  final DateTime now;
+  final bool wide;
+
+  /// Whether the row has a Project column at all: false on a Space with no
+  /// projects, where it would be empty.
+  final bool showProject;
+  final String? navList;
+
+  /// The keyboard row id of an inbox item on a list.
+  static String navIdOf(String uid) => 'inbox-$uid';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final uid = item.uid;
+    final hasTarget = inboxHasTarget(state, item);
+    final captured = item.reason == InboxReason.captured;
+    final canEdit = captured && state.inboxEditable;
+
+    final lead = ListLead(
+      glyph: Icon(
+        inboxReasonIcon(item.reason),
+        key: Key('inbox-kind-$uid'),
+        size: t.icons.lg,
+        color: t.muted,
+      ),
+    );
+    final title = OverflowTip(
+      item.title.isEmpty ? 'Untitled' : item.title,
+      textKey: Key('inbox-title-$uid'),
+    );
+    final ago = relativeAgo(item.created, now);
+    final source = inboxSourceLabel(item);
+    final project = showProject ? state.inboxProjectOf(item) : null;
+    final more = SizedBox(
+      width: t.sizes.listColMore,
+      child: RowMoreMenu(
+        state: state,
+        uid: uid,
+        menu: (menuContext, c) => inboxMenuGroups(
+          context,
+          menuContext: menuContext,
+          c: c,
+          state: state,
+          item: item,
+        ),
+      ),
+    );
+
+    // Wide the source and the time are the row's second column; narrow they
+    // read as one caption under the title, with the project after them.
+    final meta = Text(
+      [
+        source,
+        if (ago.isNotEmpty) ago,
+        if (!wide && project != null) project.summary,
+      ].join(' · '),
+      key: Key('inbox-meta-$uid'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: t.type.captionStyle.copyWith(color: t.muted),
+    );
+    Widget col(double width, Widget? child) => SizedBox(
+      width: width,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: child ?? const EmptyCell(),
+      ),
+    );
+
+    final body = wide
+        ? Row(
+            spacing: t.sizes.tableColGap,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    lead,
+                    Expanded(child: title),
+                    SizedBox(width: t.space.inlineGap),
+                    Flexible(child: meta),
+                  ],
+                ),
+              ),
+              if (showProject)
+                col(
+                  t.sizes.listColProject,
+                  project == null
+                      ? null
+                      : AvatarTitle(
+                          project.summary,
+                          look: state.projectLookOf(project.uid),
+                          text: project.summary,
+                        ),
+                ),
+              col(
+                t.sizes.listColDue,
+                ago.isEmpty
+                    ? null
+                    : Text(
+                        ago,
+                        key: Key('inbox-ago-$uid'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.type.captionStyle.copyWith(color: t.muted),
+                      ),
+              ),
+              more,
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              lead,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: t.space.rowGap,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: title),
+                        more,
+                      ],
+                    ),
+                    meta,
+                  ],
+                ),
+              ),
+            ],
+          );
+
+    return ListRowShell(
+      rowKey: Key('inbox-item-$uid'),
+      state: state,
+      uid: uid,
+      selected: false,
+      navList: navList,
+      navKey: ValueKey('nav-inbox-$uid'),
+      navId: navIdOf(uid),
+      onPress: hasTarget
+          ? () => state.openInboxTarget(item, mode: state.modifierOpenMode)
+          : canEdit
+          ? () => showEditCaptureDialog(context, state, item)
+          : null,
+      child: body,
+    );
+  }
+}
+
+/// The actions of inbox [item] as the shared menu rows: Open its target,
+/// file a capture as a task or a note (or archive it), put it under a project,
+/// and close it. [context] is the row's own (its dialogs outlive the popup),
+/// [menuContext] only themes the rows.
+List<FItemGroupMixin> inboxMenuGroups(
+  BuildContext context, {
+  required BuildContext menuContext,
+  required FPopoverController c,
+  required AppState state,
+  required InboxItem item,
+}) {
+  if (!state.inboxEditable) return const [];
+  final uid = item.uid;
+  final hasTarget = inboxHasTarget(state, item);
+  final captured = item.reason == InboxReason.captured;
+  final projects = state.projectsByRecent;
+  final project = state.inboxProjectOf(item);
+  final groups = <List<NoteMenuItem>>[
+    [
+      if (hasTarget)
+        NoteMenuItem(
+          'Open',
+          FLucideIcons.externalLink,
+          () => state.openInboxTarget(item, mode: state.modifierOpenMode),
+          key: const Key('inbox-menu-open'),
+        ),
+    ],
+    [
+      if (captured && state.tasksEditable)
+        NoteMenuItem(
+          'File as task…',
+          FLucideIcons.listPlus,
+          () => fileInboxAsTaskDialog(context, state, item),
+          key: const Key('inbox-menu-task'),
+        ),
+      if (captured)
+        NoteMenuItem(
+          'File as note',
+          FLucideIcons.filePlus,
+          () => state.fileInboxAsNote(uid),
+          key: const Key('inbox-menu-note'),
+        ),
+      if (captured)
+        NoteMenuItem(
+          'Archive',
+          FLucideIcons.archive,
+          () => state.archiveInboxItem(uid),
+          key: const Key('inbox-menu-archive'),
+        ),
+    ],
+    [
+      if (projects.isNotEmpty)
+        optionMenuItem<String>(
+          Props.project,
+          key: const Key('inbox-menu-project'),
+          optionPrefix: 'inbox-menu-project',
+          options: [
+            for (final p in projects)
+              PickerOption<String>(
+                p.uid,
+                p.summary.isEmpty ? 'Untitled' : p.summary,
+                icon: FLucideIcons.folderKanban,
+              ),
+          ],
+          value: project?.uid,
+          noneLabel: Props.noProject,
+          onPick: (v) => state.setInboxProject(uid, v),
+        ),
+    ],
+    [
+      NoteMenuItem(
+        'Close',
+        FLucideIcons.check,
+        () => state.closeInboxItem(uid),
+        key: const Key('inbox-menu-close'),
+      ),
+    ],
+  ];
+  return [
+    for (final g in groups)
+      if (g.isNotEmpty) FItemGroup(children: menuRows(menuContext, c, g)),
+  ];
+}
+
+/// The Inbox page: the user space's Inbox in the main area (the rail's Inbox),
+/// built like the workspace list pages: the capture box, the shared toolbar
+/// (search and a Filter menu: All, Captured, For me), the open items as rows
+/// grouped by nothing, and the empty states. A workspace switch starts its
+/// filter and search over.
+class WorkspaceInboxPage extends StatefulWidget {
+  const WorkspaceInboxPage({super.key, required this.state, this.now});
+  final AppState state;
+
+  /// Clock override for tests.
+  final DateTime? now;
+
+  @override
+  State<WorkspaceInboxPage> createState() => _WorkspaceInboxPageState();
+}
+
+class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
+  final _search = TextEditingController();
+  var _filter = InboxFilter.all;
+
+  AppState get state => widget.state;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) => _build(context),
+  );
+
+  /// Whether [item] matches the search: its title or its text.
+  bool _searched(InboxItem item) {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return item.title.toLowerCase().contains(q) ||
+        item.body.toLowerCase().contains(q);
+  }
+
+  Widget _build(BuildContext context) {
+    final t = tokensOf(context);
+    final clock = widget.now ?? DateTime.now();
+    final all = state.inboxOpen;
+    final shown = [
+      for (final i in all)
+        if (inboxMatches(i, _filter) && _searched(i)) i,
+    ];
+    // The keyboard rows, in the order they show.
+    state.nav.homeStacked = false;
+    state.nav.homeColumns = const [];
+    state.nav.publish(KeyNav.homeList, [
+      for (final i in shown)
+        NavEntry(
+          InboxRow.navIdOf(i.uid),
+          uid: i.uid,
+          open: (mode) => state.openInboxTarget(i, mode: mode),
+        ),
+    ]);
+    final projects = state.projectsByRecent.isNotEmpty;
+
+    return PageScroll(
+      key: const Key('ws-page-inbox'),
+      fab: true,
+      child: LayoutBuilder(
+        builder: (context, c) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.space.cardGap,
+          children: [
+            if (state.inboxEditable)
+              InboxCapture(state: state, prefix: 'inbox-page'),
+            _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
+            if (all.isEmpty)
+              const EmptyState(
+                'Nothing in your Inbox',
+                key: Key('inbox-page-empty'),
+              )
+            else if (shown.isEmpty)
+              const EmptyState(noMatchesText, key: Key('inbox-page-no-match'))
+            else
+              InsertScope(
+                enabled: !state.loading,
+                ids: [for (final i in shown) i.uid],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: motionRowList([
+                    for (final (ix, i) in shown.indexed)
+                      MotionRow(
+                        i.uid,
+                        ValueKey('ins-inbox-${i.uid}'),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (ix > 0) const HairlineRule(),
+                            InboxRow(
+                              key: ValueKey('inbox-row-${i.uid}'),
+                              state: state,
+                              item: i,
+                              now: clock,
+                              wide: c.maxWidth >= Tokens.tableBreakpoint,
+                              showProject: projects,
+                              navList: KeyNav.homeList,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _toolbar(BuildContext context, bool wide) {
+    final search = ViewSearch(
+      key: const Key('inbox-search'),
+      nav: state.nav,
+      field: (focus) => field(
+        controller: _search,
+        focusNode: focus,
+        hint: 'Search inbox',
+        prefixIcon: FLucideIcons.search,
+        onChange: (_) => setState(() {}),
+      ),
+    );
+    final filter = ToolbarMenuButton(
+      keyName: 'inbox-filter',
+      icon: FLucideIcons.listFilter,
+      label: 'Filter',
+      badge: _filter == InboxFilter.all ? 0 : 1,
+      closeOnPick: true,
+      sections: [
+        MenuSection('Show', [
+          for (final (label, v) in const [
+            ('All', InboxFilter.all),
+            ('Captured', InboxFilter.captured),
+            ('For me', InboxFilter.forMe),
+          ])
+            MenuChoice(
+              v.name,
+              label,
+              checked: _filter == v,
+              onPress: () => setState(() => _filter = v),
+            ),
+        ]),
+      ],
+    );
+    return ListToolbar(search: search, buttons: [filter], wide: wide);
+  }
+}

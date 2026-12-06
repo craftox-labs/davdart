@@ -24,8 +24,8 @@ Note _inbox(String uid, String title, {int minutesAgo = 5}) => buildInboxNote(
   now: DateTime.now().toUtc().subtract(Duration(minutes: minutesAgo)),
 );
 
-/// Enough rows that the Inbox list scrolls at any test width, plus a project
-/// for the Overview page.
+/// Enough rows that the Inbox page scrolls at any test width, plus a
+/// project for the Overview page.
 List<Note> _seed() => [
   Note(uid: 'doc', summary: 'Spec', lastModified: DateTime.now().toUtc()),
   for (var i = 0; i < 20; i++) _inbox('i$i', 'Row number $i', minutesAgo: i),
@@ -96,31 +96,40 @@ void main() {
     expect(p.bottom, _t.space.pagePaddingBottom + _t.sizes.fabClearance);
   });
 
-  testWidgets('panel list ends one page padding above the pane on desktop', (
-    t,
-  ) async {
+  testWidgets('the Inbox page scroll uses the page roles', (t) async {
     final s = await _app(t, const Size(1280, 900));
-    s.setSection(Section.inbox);
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    await t.drag(_k('inbox-view'), const Offset(0, -3000));
+    expect(
+      _scrollPadding(t, 'ws-page-inbox'),
+      EdgeInsets.fromLTRB(
+        _t.space.pagePaddingH,
+        _t.space.pagePaddingTop,
+        _t.space.pagePaddingH,
+        // No fab room on wide (the + is the phone's).
+        _t.space.pagePaddingBottom,
+      ),
+    );
+    // The list ends one page padding above the pane.
+    await t.drag(_k('ws-page-inbox'), const Offset(0, -3000));
     await t.pumpAndSettle();
     final last = t.getRect(_inboxRows().last);
-    final view = t.getRect(_k('inbox-view'));
-    expect(last.bottom, closeTo(view.bottom - _t.space.pagePaddingBottom, 1));
+    final view = t.getRect(_k('ws-page-inbox'));
+    expect(view.bottom - last.bottom, closeTo(_t.space.pagePaddingBottom, 1));
   });
 
-  testWidgets('panel last row clears the mobile bar on a phone', (t) async {
+  testWidgets('the Inbox page last row clears the mobile bar on a phone', (
+    t,
+  ) async {
     final s = await _app(t, const Size(390, 800));
-    await t.tap(_k('menu'));
+    s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    s.setSection(Section.inbox);
-    await t.pumpAndSettle();
-    await t.drag(_k('inbox-view'), const Offset(0, -3000));
+    await t.drag(_k('ws-page-inbox'), const Offset(0, -3000));
     await t.pumpAndSettle();
     final last = t.getRect(_inboxRows().last);
     final bar = t.getRect(_k('mobile-bar'));
     expect(last.bottom, lessThanOrEqualTo(bar.top));
-    // The side menu hides the fab, so it cannot cover the row either.
-    expect(_k('bar-add'), findsNothing);
+    // The fab sits over the page's clearance, not over the last row.
+    expect(_k('bar-add'), findsOneWidget);
   });
 }

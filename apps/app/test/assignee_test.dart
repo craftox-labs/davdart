@@ -1,6 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/ui/inbox_panel.dart';
+import 'package:davdart_app/ui/inbox_card.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

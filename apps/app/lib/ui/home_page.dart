@@ -10,7 +10,7 @@ import '../theme/tokens.dart';
 import 'key_nav_ui.dart';
 import 'parts.dart';
 import 'project_overview.dart';
-import 'inbox_panel.dart';
+import 'inbox_card.dart';
 import 'page_layout.dart';
 import 'empty_state.dart';
 import 'home_board.dart' show eventKindIcon, kindIcon;

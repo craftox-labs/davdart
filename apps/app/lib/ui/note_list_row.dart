@@ -4,7 +4,7 @@ import '../state/app_state.dart';
 import '../state/note_list_rules.dart';
 import 'empty_cell.dart';
 import 'home_board.dart' show kindIcon;
-import 'inbox_panel.dart' show relativeAgo;
+import 'inbox_card.dart' show relativeAgo;
 import 'list_page_parts.dart' show ListLead;
 import 'note_menu.dart';
 import 'overflow_tip.dart';

@@ -140,6 +140,28 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('the Inbox has no panel: unfolding shows the space panel', (
+      t,
+    ) async {
+      final (s, _) = await _app(t);
+      await t.tap(_k('rail-inbox'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-inbox'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      // The Inbox is a page only: its section has no panel, so the panel is
+      // the workspace's (the rail still marks the Inbox).
+      s.setSidebarCollapsed(false);
+      await t.pumpAndSettle();
+      expect(s.panelSection, Section.projects);
+      expect(_k('ws-page-inbox'), findsOneWidget);
+      expect(
+        find.descendant(of: _k('side-header'), matching: find.text('Planning')),
+        findsOneWidget,
+      );
+      expect(_activeRail(t), 'inbox');
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('the palette Go to Tasks opens the page', (t) async {
       final (s, other) = await _app(t);
       // From the other workspace: the action mounts the user space first.
