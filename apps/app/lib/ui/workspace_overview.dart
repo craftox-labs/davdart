@@ -16,6 +16,7 @@ import 'page_layout.dart';
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
+import 'section_registry.dart' show workspaceOverviewIcon;
 import 'table_head.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -303,10 +304,20 @@ class _Portfolio extends StatelessWidget {
 }
 
 /// The panel and header name of workspace page [p]: 'Tasks', 'Calendar',
-/// 'Notes' or 'Overview'.
+/// 'Notes', 'Inbox' or 'Overview'.
 String workspacePageLabel(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => 'Tasks',
   WorkspacePage.calendar => 'Calendar',
   WorkspacePage.notes => 'Notes',
+  WorkspacePage.inbox => 'Inbox',
   WorkspacePage.overview => 'Overview',
+};
+
+/// The glyph of workspace page [p], the one the rail entries use too.
+IconData workspacePageIcon(WorkspacePage p) => switch (p) {
+  WorkspacePage.tasks => FLucideIcons.listChecks,
+  WorkspacePage.calendar => FLucideIcons.calendar,
+  WorkspacePage.notes => FLucideIcons.fileText,
+  WorkspacePage.inbox => FLucideIcons.inbox,
+  WorkspacePage.overview => workspaceOverviewIcon,
 };

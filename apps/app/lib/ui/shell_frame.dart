@@ -522,19 +522,20 @@ class IconRail extends StatelessWidget {
     super.key,
     required this.state,
     this.strip = false,
-    this.onHome,
+    this.onPage,
   });
   final AppState state;
 
   /// Phone: the strip in the side menu. No logo; [SizeTokens.touchTarget] tap
   /// targets; the active section is always on a tab (the phone never folds
-  /// the panel); a press only sets the section, as [AppState.pressRail] would
-  /// fold the desktop panel and write its shared pref.
+  /// the panel); a press shows the section's page in the main area and closes
+  /// the menu.
   final bool strip;
 
-  /// Runs after a press on Home on the strip: the main area is hidden behind
-  /// the side menu there, so the menu closes on it.
-  final VoidCallback? onHome;
+  /// Runs after a press on a personal entry of the strip (Home or a page):
+  /// the main area is hidden behind the side menu there, so the menu closes
+  /// on it.
+  final VoidCallback? onPage;
 
   @override
   Widget build(BuildContext context) {
@@ -567,8 +568,21 @@ class IconRail extends StatelessWidget {
       } else {
         state.pressRailHome();
       }
-      state.nav.focusArea(NavArea.main, list: navListId(state, NavArea.main));
-      onHome?.call();
+      focusMain(state);
+      onPage?.call();
+    }
+
+    /// A personal entry with a page (Inbox, Notes, Tasks, Calendar): the user
+    /// space's page in the main area, the docked panel folded away.
+    Future<void> openPage(SectionDef d) async {
+      final section = d.section;
+      if (section == null) {
+        await home();
+        return;
+      }
+      if (!await state.openPersonalPage(section)) return;
+      focusMain(state);
+      onPage?.call();
     }
 
     /// A wide-rail entry for another Space: switch first, then show that
@@ -589,13 +603,12 @@ class IconRail extends StatelessWidget {
     NavEntry entry(SectionDef d) => NavEntry(
       d.id,
       open: (_) async {
-        if (needsUserSpace(d) && !await state.mountUserSpace()) return;
         if (d.workspaceId != null) {
           await openWorkspace(d);
           return;
         }
-        if (d.section == null) {
-          await home();
+        if (isUserSection(d)) {
+          await openPage(d);
           return;
         }
         state.setSection(d.section!);
@@ -616,26 +629,18 @@ class IconRail extends StatelessWidget {
         openWorkspace(d);
         return;
       }
-      if (d.section == null) {
-        home();
-        return;
-      }
-      if (strip) {
-        state.setSection(d.section!);
-      } else {
-        state.pressRail(d.section!);
-      }
+      state.setSection(d.section!);
       if (d.section == Section.search) state.nav.focusSearch();
     }
 
     void open(SectionDef d) {
-      if (!needsUserSpace(d)) {
-        performOpen(d);
+      // A personal entry shows its page in the user space, mounting it first
+      // when another Space is open (and closing the phone's side menu).
+      if (isUserSection(d)) {
+        unawaited(openPage(d));
         return;
       }
-      unawaited(() async {
-        if (await state.mountUserSpace()) performOpen(d);
-      }());
+      performOpen(d);
     }
 
     Widget button(SectionDef d, {bool tabJoined = true}) {
@@ -648,6 +653,9 @@ class IconRail extends StatelessWidget {
                 : d.label
           : null;
       final isUserSpaceItem = needsUserSpace(d);
+      // A personal entry (Home, Inbox, Notes, Tasks, Calendar) opens a page in
+      // the main area; the others are panel sections.
+      final isPersonal = isUserSection(d);
       final isAvatar = d.workspaceAvatar && !isUserSpaceItem;
       // A user-space entry only borrows counts while the user space is the mounted
       // Space. The
@@ -665,6 +673,13 @@ class IconRail extends StatelessWidget {
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
       final meLit = !isUserSpaceItem || state.isUserSpaceMounted;
+      // A personal entry is lit while its page fills the main area (Home
+      // while no page is showing), whatever the panel does: the page is the
+      // current place, not the panel's section. Another workspace's pages are
+      // its avatar's, never the personal group's.
+      final page = state.workspacePage;
+      final personalLit =
+          !state.inWorkspace && state.atHome && page == state.personalPageOf(s);
       // The wide rail marks an avatar only for its own mounted Space and
       // only with the panel open. The phone strip has one fixed Projects
       // entry: it stays lit for the section it shows, folded or not.
@@ -672,6 +687,14 @@ class IconRail extends StatelessWidget {
           isAvatar &&
           sectionLit &&
           (strip || (mountedAvatar && !state.sidebarCollapsed));
+      // The phone strip is the drawer's rail: it marks the section its panel
+      // shows (a press there closes the drawer on the page). Home has no
+      // panel, so the strip never marks it.
+      final activeLit = isPersonal
+          ? strip
+                ? s != null && meLit && active == s
+                : meLit && personalLit
+          : !onlyHome && meLit && (isAvatar ? avatarLit : sectionLit);
       final b = NavRow(
         nav: state.nav,
         list: KeyNav.railList,
@@ -685,13 +708,9 @@ class IconRail extends StatelessWidget {
           avatarLook: workspace == null
               ? null
               : state.workspaceLook(workspaceId ?? state.currentSpaceId ?? ''),
-          // Home has no panel: it is marked while the main area shows it,
-          // never as a tab joined to the panel.
-          active: s == null
-              // Home is lit only when it is the one current place (the panel
-              // folded); with a section's panel showing, that section is.
-              ? meLit && !strip && state.atHome && state.sidebarCollapsed
-              : !onlyHome && meLit && (isAvatar ? avatarLit : sectionLit),
+          // A personal entry is marked while its page shows; the panel-only
+          // sections while their panel shows.
+          active: activeLit,
           tab: s != null && tabJoined && (strip || !state.sidebarCollapsed),
           tabMargin: (t.sizes.rail - item) / 2,
           size: item,

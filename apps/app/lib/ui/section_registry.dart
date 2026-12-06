@@ -8,12 +8,13 @@ import '../state/app_state.dart';
 /// place. The palette's `go.*` entries are listed by hand in `app_actions`.
 ///
 /// Keys stay tied to the [Section] names (`rail-notes`, `drop-…`), so a
-/// renamed label ('Events' for [Section.events]) keeps its keys.
+/// renamed label ('Calendar' for [Section.events]) keeps its keys.
 
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
 enum SectionGroup {
-  /// The user-space section: Home, Inbox, Notes, Tasks and Events, at the top.
+  /// The user-space section: Home, Inbox, Notes, Tasks and Calendar, at the
+  /// top.
   personal,
 
   /// One avatar per other workspace, below the user-space section.
@@ -23,8 +24,8 @@ enum SectionGroup {
   global,
 }
 
-/// One rail entry: a side panel section, or an action (Home, whose content is
-/// the main area, so it has no panel of its own).
+/// One rail entry: a personal page (Home, Inbox, Notes, Tasks, Calendar), or a
+/// panel section (Search, Account, Settings, Projects).
 class SectionDef {
   const SectionDef({
     required this.id,
@@ -45,7 +46,9 @@ class SectionDef {
   final IconData icon;
   final SectionGroup group;
 
-  /// The panel section it shows; null for Home.
+  /// The panel section it shows; null for Home. A personal entry's [section]
+  /// names its page ([AppState.personalPageOf]) and its panel, for as long as
+  /// the panels remain.
   final Section? section;
 
   /// Whether the rail entry names a workspace rather than a fixed section:
@@ -95,10 +98,11 @@ const List<SectionDef> sectionDefs = [
     group: SectionGroup.personal,
     section: Section.tasks,
   ),
-  // The Events section lists the agenda; the calendar grids live on Home and in projects.
+  // The Calendar section opens the shared Calendar page; the grids of users
+  // who never press it still live on Home and in projects.
   SectionDef(
     id: 'events',
-    label: 'Events',
+    label: 'Calendar',
     icon: FLucideIcons.calendar,
     group: SectionGroup.personal,
     section: Section.events,

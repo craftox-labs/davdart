@@ -355,7 +355,7 @@ class SideMenuPage extends StatelessWidget {
           children: [
             // The desktop rail, without its logo: Spaces, the sections and
             // Settings, one tap each.
-            IconRail(state: state, strip: true, onHome: onClose),
+            IconRail(state: state, strip: true, onPage: onClose),
             Expanded(
               child: AreaMark(
                 nav: state.nav,

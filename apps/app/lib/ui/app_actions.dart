@@ -85,6 +85,13 @@ void focusPanel(AppState s) {
   WidgetsBinding.instance.addPostFrameCallback((_) => f());
 }
 
+/// Gives the main area the keyboard focus, on its page's list.
+void focusMain(AppState s) {
+  void f() => s.nav.focusArea(NavArea.main, list: navListId(s, NavArea.main));
+  f();
+  WidgetsBinding.instance.addPostFrameCallback((_) => f());
+}
+
 Future<void> _openCursor(ActionContext c, OpenMode? mode) async {
   final s = c.state;
   final list = navListId(s, s.nav.area);
@@ -174,9 +181,15 @@ List<AppAction> buildActions(AppState state) {
     keywords: ['open', 'show', ...kw],
     shortcuts: ['g $key'],
     enabled: enabled ?? yes,
-    run: (c) {
-      // On the phone this opens the side menu too (nothing else would show);
-      // Search goes on to focus its field.
+    run: (c) async {
+      // A personal section opens its page in the user space; the panel-only
+      // ones (Projects, Search) keep the side panel. On the phone the panel
+      // opens the side menu too (nothing else would show); Search goes on to
+      // focus its field.
+      if (c.state.personalPageOf(sec) != null) {
+        if (await c.state.openPersonalPage(sec)) focusMain(c.state);
+        return;
+      }
       c.state.openPanel(sec);
       focusPanel(c.state);
       if (sec == Section.search) c.state.nav.focusSearch();
@@ -244,7 +257,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     go('go.notes', 'Go to Notes', Section.notes, const ['files', 'tree'], 'n'),
     go('go.tasks', 'Go to Tasks', Section.tasks, const ['todo', 'list'], 't'),
-    go('go.events', 'Go to Events', Section.events, const [
+    go('go.events', 'Go to Calendar', Section.events, const [
       'agenda',
       'calendar',
       'events',

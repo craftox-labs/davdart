@@ -644,19 +644,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// A press on a rail icon: the open section folds the side panel away,
-  /// any other section (or any icon while folded) opens that section.
-  /// The rail's Home entry is not a section: see [pressRailHome].
-  void pressRail(Section s) {
-    if (s == section && !sidebarCollapsed) {
-      setSidebarCollapsed(true);
-      notifyListeners();
-    } else {
-      // Only opening a section leaves Home; folding the panel does not.
-      setSection(s);
-    }
-  }
-
   /// Which section the side panel shows.
   Section section = Section.notes;
 
@@ -718,27 +705,44 @@ class AppState extends ChangeNotifier {
   }
 
   /// Shows the Home tab in the main area (the Home rail action and the
-  /// palette entry). Home is personal, so it clears the project scope.
+  /// palette entry). Home is personal, so it clears the project scope and the
+  /// personal page that was showing.
   void showHome() {
     // Home is the personal view: any workspace page is left.
     session.workspacePage = null;
     _show(null);
   }
 
-  /// Whether the panel lists workspace pages (Tasks, Calendar, Notes) and the
-  /// Overview page: every workspace but the user's own, whose Home is its
-  /// overview.
+  /// Whether the Projects panel lists the workspace pages (Overview, Tasks,
+  /// Calendar, Notes) above the projects: every workspace but the user's own,
+  /// whose pages are its rail items and whose Overview is Home.
   bool get hasWorkspacePages => !isUserSpaceMounted;
+
+  /// The main-area page of personal section [s] ([Section.notes], Tasks,
+  /// Events -> Calendar, Inbox); null for Home and for the sections that only
+  /// have a side panel (Search, Account, Settings, Projects).
+  WorkspacePage? personalPageOf(Section? s) => switch (s) {
+    Section.inbox => WorkspacePage.inbox,
+    Section.notes => WorkspacePage.notes,
+    Section.tasks => WorkspacePage.tasks,
+    Section.events => WorkspacePage.calendar,
+    _ => null,
+  };
 
   /// The workspace page in the main pane (null: Home or a tab). Pages are not
   /// tabs, so a tab being active hides it; the session remembers the page, so
-  /// the Home tab brings it back after any tab.
+  /// the Home tab brings it back after any tab. The user's own Space has no
+  /// Overview page: its pages are Home and the pages of its rail items.
   WorkspacePage? get workspacePage {
     if (activeTab != null) return null;
     // A workspace other than the user's own: its Home tab shows the page its
     // session last had, the workspace Overview until one is chosen.
-    return session.workspacePage ??
-        (inWorkspace ? WorkspacePage.overview : null);
+    if (inWorkspace) return session.workspacePage ?? WorkspacePage.overview;
+    final page = session.workspacePage;
+    // The user's own Space's Overview is Home, never the dashboard. A fixed
+    // source with no catalog is one plain workspace and keeps its Overview.
+    if (page == WorkspacePage.overview && isUserSpaceMounted) return null;
+    return page;
   }
 
   /// True when the open workspace is not the user's own (its first tab and
@@ -749,21 +753,50 @@ class AppState extends ChangeNotifier {
   }
 
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
-  /// place (clearing the scope) and puts the page there. No tab is made.
+  /// place (clearing the scope) and puts the page there. No tab is made. The
+  /// user's own Space treats Overview as Home (it has no dashboard page).
   void showWorkspacePage(WorkspacePage p) {
     showHome();
-    session.workspacePage = p;
+    // The user's own Space has no Overview page: that is its Home.
+    session.workspacePage = p == WorkspacePage.overview && isUserSpaceMounted
+        ? null
+        : p;
     notifyListeners();
   }
 
-  /// True when the main area shows Home: no document tab is focused.
+  /// True when no document tab is focused: the main pane shows a page (Home
+  /// or a workspace page).
   bool get atHome => activeTab == null;
+
+  /// A press on a personal section's rail entry: shows its page in the main
+  /// pane and folds the docked side panel away, as [pressRailHome] does for
+  /// Home. The user space must be mounted; [openPersonalPage] mounts it
+  /// first.
+  void showPersonalPage(Section s) {
+    final page = personalPageOf(s);
+    if (page == null) return;
+    setSection(s);
+    showWorkspacePage(page);
+    // The phone has no docked panel: nothing to fold, and no fold to write.
+    if (!narrow) setSidebarCollapsed(true);
+  }
+
+  /// [showPersonalPage] after opening the user space when another is mounted.
+  /// False when it stayed put (the user kept editing unsaved changes).
+  Future<bool> openPersonalPage(Section s) async {
+    final c = catalog;
+    if (c != null && c.userSpaceId != null && !isUserSpaceMounted) {
+      if (!await switchSpace(c.userSpaceId!)) return false;
+    }
+    showPersonalPage(s);
+    return true;
+  }
 
   /// A press on the rail's Home entry: shows Home and folds the docked side
   /// panel away (the same persisted pref as folding a section), so Home takes
-  /// the whole width. Only this press folds; reaching Home any other way (the
-  /// tab strip, the palette, a 'Go to' action, a keyboard shortcut) leaves the
-  /// panel exactly as it is.
+  /// the whole width. Only a rail press folds; reaching Home any other way
+  /// (the tab strip, the palette, a 'Go to' action, a keyboard shortcut)
+  /// leaves the panel exactly as it is.
   void pressRailHome() {
     showHome();
     setSidebarCollapsed(true);
@@ -5785,8 +5818,6 @@ class AppState extends ChangeNotifier {
     if (narrow) openMenu?.call();
   }
 
-  void openTasksPanel() => openPanel(Section.tasks);
-  void openEventsPanel() => openPanel(Section.events);
   void openSearchPanel() => openPanel(Section.search);
 
   /// Opens (or focuses) the main tab of note [uid]. A peek of the same note

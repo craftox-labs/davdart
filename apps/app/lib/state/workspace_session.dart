@@ -1178,6 +1178,6 @@ class WorkspaceSession extends ChangeNotifier {
   }
 }
 
-/// The pages of a workspace listed in its side panel above the projects. They
-/// fill the main pane and are never tabs.
-enum WorkspacePage { overview, tasks, calendar, notes }
+/// The pages a workspace shows in its main pane, and the user's own Space
+/// too (its Overview is Home). Pages fill the main pane and are never tabs.
+enum WorkspacePage { overview, tasks, calendar, notes, inbox }

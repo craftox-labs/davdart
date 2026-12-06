@@ -106,13 +106,12 @@ class HomePage extends StatelessWidget {
     }
 
     final open = state.personalOpenTasks(clock);
-    // The Open and Overdue tiles open Tasks with the group they counted
-    // expanded; Events opens the calendar.
+    // The Open and Overdue tiles open the Tasks page, with the group they
+    // counted expanded in the panel the page's section keeps.
     void toTasks(Set<String> groups) => state.guarded(() {
       state.openFolder(null);
       state.focusTaskGroups(groups);
-      state.openPanel(Section.tasks);
-      if (!state.narrow) state.setSidebarCollapsed(false);
+      state.showPersonalPage(Section.tasks);
     });
 
     // --- Personal lists: loose items only, through the "is this mine" seam ---
@@ -135,11 +134,12 @@ class HomePage extends StatelessWidget {
         if (loose(e.uid) && state.isMine(e)) e,
     ];
 
-    // Home is personal: "See all" drops any leftover project scope first, so
-    // the list matches the heading.
+    // Home is personal: "See all" drops any leftover project scope first and
+    // opens the section's page in the main area, so the list matches the
+    // heading.
     void seeAll(Section section) => state.guarded(() {
       state.openFolder(null);
-      state.openPanel(section);
+      state.showPersonalPage(section);
     });
 
     // --- Inbox: a capture box and the open items, newest first ---
@@ -152,7 +152,7 @@ class HomePage extends StatelessWidget {
         label: 'See all',
         onPress: () => state.guarded(() {
           state.openFolder(null);
-          state.openPanel(Section.inbox);
+          state.showPersonalPage(Section.inbox);
         }),
       ),
       children: [

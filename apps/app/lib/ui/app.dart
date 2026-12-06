@@ -27,6 +27,7 @@ import 'detail_header.dart';
 import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
+import 'inbox_panel.dart' show WorkspaceInboxPage;
 import 'workspace_calendar.dart';
 import 'notes_list_page.dart';
 import 'workspace_overview.dart';
@@ -484,6 +485,10 @@ class _ShellState extends State<Shell>
                         state: state,
                       ),
                     ),
+                    WorkspacePage.inbox => WorkspaceInboxPage(
+                      key: ValueKey('ws-inbox-${state.currentSpaceId}'),
+                      state: state,
+                    ),
                   },
                 )
               else
@@ -629,9 +634,10 @@ class _ShellState extends State<Shell>
               onGrid: () => setState(() => _gridOpen = true),
               onHome: () {
                 // Home means start fresh: a leftover search goes, the
-                // deliberate folder scope stays.
+                // deliberate folder scope stays, and a personal page gives
+                // way to Home.
                 state.clearSearch();
-                _show(null);
+                state.showHome();
               },
             )
           : null,
@@ -997,9 +1003,14 @@ class TopBar extends StatelessWidget {
       );
     }
     final tab = state.activeTab;
+    final page = state.workspacePage;
     return TopTabPill(
-      icon: tab == null ? homeTabIconOf(state) : tabStripIcon(state, tab),
-      label: state.mainPageTitle,
+      icon: tab == null
+          ? (page == null ? homeTabIconOf(state) : workspacePageIcon(page))
+          : tabStripIcon(state, tab),
+      label: tab == null && page != null
+          ? workspacePageLabel(page)
+          : state.mainPageTitle,
       // Which workspace the page belongs to, once there is more than one.
       subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,
       onPress: () => state.openPanel(state.resolveSection(Section.projects)),
