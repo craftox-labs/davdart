@@ -101,4 +101,49 @@ void main() {
     expect(picked, 1);
     expect(find.byKey(const Key('tm-a')), findsNothing);
   });
+
+  testWidgets('the button keeps the width of its widest stable label', (
+    t,
+  ) async {
+    const labels = [
+      'Group: Tree',
+      'Group: Folder',
+      'Group: Project',
+      'Group: None',
+    ];
+    Future<double> width(String label) async {
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (c, child) => FTheme(
+            data: buildTheme(Brightness.light, touch: false),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: ToolbarMenuButton(
+                keyName: 'tm',
+                icon: FLucideIcons.layers,
+                label: label,
+                closeOnPick: true,
+                stableLabels: labels,
+                sections: [
+                  MenuSection('Group by', [
+                    for (final l in labels)
+                      MenuChoice(l, l, checked: false, onPress: () {}),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      return t.getSize(find.byKey(const Key('tm'))).width;
+    }
+
+    final widths = [for (final l in labels) await width(l)];
+    for (final w in widths.skip(1)) {
+      expect(w, widths.first);
+    }
+  });
 }

@@ -4,8 +4,7 @@ import 'package:davdart/davdart.dart';
 enum NoteGroupBy {
   project('Project'),
   folder('Folder'),
-  tree('Tree'),
-  none('None');
+  tree('Tree');
 
   const NoteGroupBy(this.label);
   final String label;
@@ -86,7 +85,8 @@ int compareNoteEntries(NoteListEntry a, NoteListEntry b) {
 /// [entries] filtered by [filter] and split into groups by [by]; empty groups
 /// are left out. [projects] fixes the order of the project groups,
 /// [folderName] names a folder group (folders sort by name, notes in none
-/// last under [noFolderLabel]).
+/// last under [noFolderLabel]). [NoteGroupBy.tree] is not grouped here: its
+/// rows come from the folder tree, so the filtered rows are one group.
 List<NoteGroup> groupNoteEntries(
   Iterable<NoteListEntry> entries, {
   required NoteGroupBy by,
@@ -97,7 +97,7 @@ List<NoteGroup> groupNoteEntries(
   String noProjectLabel = 'No project',
 }) {
   final rows = entries.where(filter.matches).toList()..sort(compareNoteEntries);
-  if (by == NoteGroupBy.none || by == NoteGroupBy.tree) {
+  if (by == NoteGroupBy.tree) {
     return rows.isEmpty ? const [] : [NoteGroup('all', 'All', rows)];
   }
   final project = by == NoteGroupBy.project;

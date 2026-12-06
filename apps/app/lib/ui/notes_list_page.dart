@@ -251,8 +251,7 @@ class _NotesListPageState extends State<NotesListPage> {
     );
 
     final anyOpen = groups.any((g) => !_folds.isCollapsed(_groupKey(g)));
-    final Widget? foldAll =
-        _by == NoteGroupBy.none || _by == NoteGroupBy.tree || groups.isEmpty
+    final Widget? foldAll = _by == NoteGroupBy.tree || groups.isEmpty
         ? null
         : KeyedSubtree(
             key: const Key('wn-fold-all'),
@@ -292,8 +291,6 @@ class _NotesListPageState extends State<NotesListPage> {
           _tree(context, entries)
         else if (groups.isEmpty)
           const EmptyState(noMatchesText, key: Key('wn-no-match'))
-        else if (_by == NoteGroupBy.none)
-          rows(groups.single)
         else
           for (final g in groups)
             CollapsibleSection(
@@ -305,6 +302,7 @@ class _NotesListPageState extends State<NotesListPage> {
               headerPadding: EdgeInsets.symmetric(
                 horizontal: t.space.inlineGapTight,
               ),
+              listLead: true,
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
               child: rows(g),
@@ -415,6 +413,10 @@ class _NotesListPageState extends State<NotesListPage> {
       icon: FLucideIcons.layers,
       label: 'Group: ${_by.label}',
       closeOnPick: true,
+      stableLabels: [
+        for (final b in NoteGroupBy.values)
+          if (scope.workspace || b != NoteGroupBy.project) 'Group: ${b.label}',
+      ],
       sections: [
         MenuSection('Group by', [
           for (final b in NoteGroupBy.values)

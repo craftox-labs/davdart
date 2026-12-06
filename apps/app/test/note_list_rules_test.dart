@@ -30,9 +30,11 @@ void main() {
   const projects = [(uid: 'p1', name: 'One'), (uid: 'p2', name: 'Two')];
 
   test('latest change first, undated last', () {
+    // Tree is not grouped here: its rows come from the folder tree, so every
+    // filtered row is one group in page order.
     final g = groupNoteEntries(
       entries,
-      by: NoteGroupBy.none,
+      by: NoteGroupBy.tree,
       filter: const NoteListFilter(),
       projects: projects,
       folderName: _name,

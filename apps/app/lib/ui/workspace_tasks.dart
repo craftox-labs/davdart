@@ -246,6 +246,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               headerPadding: EdgeInsets.symmetric(
                 horizontal: t.space.inlineGapTight,
               ),
+              listLead: true,
               leading: leading(g),
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
@@ -333,6 +334,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       icon: FLucideIcons.layers,
       label: 'Group: ${_by.label}',
       closeOnPick: true,
+      stableLabels: [for (final b in TaskGroupBy.values) 'Group: ${b.label}'],
       sections: [
         MenuSection('Group by', [
           for (final b in TaskGroupBy.values)

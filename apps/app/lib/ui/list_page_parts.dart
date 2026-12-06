@@ -34,6 +34,37 @@ class GroupFolds {
   }
 }
 
+/// The fixed leading column of a list page's rows and group headers: the
+/// glyph slot (a row's kind icon, a group's chevron, the fold-all button's
+/// place over the table head) beside the check slot, after which the title
+/// column starts. One width for the header and the rows, so a group label
+/// lines up with the titles under it.
+class ListLead extends StatelessWidget {
+  const ListLead({super.key, this.glyph, this.slot});
+
+  /// The glyph slot: centred in [SizeTokens.listGlyph], the width of the row
+  /// icons, the group chevrons and the fold-all button.
+  final Widget? glyph;
+
+  /// The check slot beside it (a task's checkbox).
+  final Widget? slot;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return SizedBox(
+      width: t.sizes.listLead,
+      child: Row(
+        children: [
+          SizedBox(width: t.sizes.listGlyph, child: glyph),
+          SizedBox(width: t.space.inlineGap),
+          SizedBox(width: t.sizes.listCheckSlot, child: slot),
+        ],
+      ),
+    );
+  }
+}
+
 /// The collapse/expand-all button of a list page: one open group collapses
 /// all, none open expands all.
 class FoldAllButton extends StatelessWidget {

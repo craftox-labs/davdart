@@ -5,6 +5,7 @@ import '../state/note_list_rules.dart';
 import 'empty_cell.dart';
 import 'home_board.dart' show kindIcon;
 import 'inbox_panel.dart' show relativeAgo;
+import 'list_page_parts.dart' show ListLead;
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
@@ -49,20 +50,12 @@ class NoteListRow extends StatelessWidget {
         textKey: Key('wn-title-$uid'),
       ),
     );
-    final lead = SizedBox(
-      width: t.sizes.listLead,
-      child: Row(
-        children: [
-          SizedBox(
-            width: t.sizes.listGlyph,
-            child: Icon(
-              kindIcon(false),
-              key: Key('wn-kind-$uid'),
-              size: t.icons.lg,
-              color: t.muted,
-            ),
-          ),
-        ],
+    final lead = ListLead(
+      glyph: Icon(
+        kindIcon(false),
+        key: Key('wn-kind-$uid'),
+        size: t.icons.lg,
+        color: t.muted,
       ),
     );
     final p = project;

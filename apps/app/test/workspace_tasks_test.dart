@@ -335,4 +335,56 @@ void main() {
     expect(find.byType(ToolbarMenuButton), findsNWidgets(2));
     await t.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('group label and chevron line up with the row title and icon', (
+    t,
+  ) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wt-group-status-doing'),
+      matching: find.text('In Progress'),
+    );
+    final chevron = find.descendant(
+      of: _k('wt-group-status-doing'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wt-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wt-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: group label and chevron line up with the row title and '
+      'icon', (t) async {
+    await _app(t, size: const Size(390, 900));
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wt-group-status-doing'),
+      matching: find.text('In Progress'),
+    );
+    final chevron = find.descendant(
+      of: _k('wt-group-status-doing'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wt-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wt-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+  testWidgets('the Group selector never shifts its neighbours', (t) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final filterLeft = left(_k('wt-filter'));
+    final groupLeft = left(_k('wt-group'));
+    final groupWidth = t.getSize(_k('wt-group')).width;
+    for (final by in ['project', 'due', 'none', 'status']) {
+      await t.tap(_k('wt-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wt-group-by-$by'));
+      await t.pumpAndSettle();
+      expect(t.getSize(_k('wt-group')).width, groupWidth);
+      expect(left(_k('wt-filter')), closeTo(filterLeft, 0.5));
+      expect(left(_k('wt-group')), closeTo(groupLeft, 0.5));
+    }
+    await t.pump(const Duration(seconds: 1));
+  });
 }

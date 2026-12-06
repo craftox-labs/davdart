@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 
 import 'tasks_helper.dart';
 
@@ -136,15 +137,15 @@ void main() {
     expect(_k('wn-group-folder-'), findsOneWidget);
     expect(find.text('No folder'), findsOneWidget);
 
-    // Ungrouped: one flat list, no fold toggle.
+    // No flat, ungrouped option: the menu offers Folder, Project and Tree.
     await t.tap(_k('wn-group'));
     await t.pumpAndSettle();
-    await t.tap(_k('wn-group-by-none'));
+    expect(_k('wn-group-by-none'), findsNothing);
+    expect(_k('wn-group-by-folder'), findsOneWidget);
+    expect(_k('wn-group-by-project'), findsOneWidget);
+    expect(_k('wn-group-by-tree'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
     await t.pumpAndSettle();
-    expect(_k('wn-fold-all'), findsNothing);
-    for (final u in ['n1', 'n2', 'n3', 'loose']) {
-      expect(_k('wn-row-$u'), findsOneWidget, reason: u);
-    }
     await t.pump(const Duration(seconds: 1));
   });
 
@@ -432,5 +433,40 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pump(const Duration(seconds: 1));
     });
+  });
+
+  testWidgets('group label and chevron line up with the row title and icon', (
+    t,
+  ) async {
+    await _app(t);
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wn-group-project-a-toggle'),
+      matching: find.text('Alpha'),
+    );
+    final chevron = find.descendant(
+      of: _k('wn-group-project-a'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wn-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wn-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('phone: group label and chevron line up with the row title and '
+      'icon', (t) async {
+    await _app(t, size: const Size(390, 900));
+    double left(Finder f) => t.getTopLeft(f).dx;
+    final label = find.descendant(
+      of: _k('wn-group-project-a-toggle'),
+      matching: find.text('Alpha'),
+    );
+    final chevron = find.descendant(
+      of: _k('wn-group-project-a'),
+      matching: find.byIcon(FLucideIcons.chevronDown),
+    );
+    expect(left(label), closeTo(left(_k('wn-title-n1')), 1));
+    expect(left(chevron), closeTo(left(_k('wn-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
   });
 }

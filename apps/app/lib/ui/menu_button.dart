@@ -45,6 +45,7 @@ class ToolbarMenuButton extends StatelessWidget {
     required this.sections,
     this.badge = 0,
     this.closeOnPick = false,
+    this.stableLabels = const [],
   });
   final String keyName;
   final IconData icon;
@@ -52,6 +53,11 @@ class ToolbarMenuButton extends StatelessWidget {
   final List<MenuSection> sections;
   final int badge;
   final bool closeOnPick;
+
+  /// Every label this button can show; when more than one, the button is
+  /// sized to the widest so switching the selection never moves its
+  /// neighbours (a Filter whose label never changes stays plain).
+  final List<String> stableLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +103,7 @@ class ToolbarMenuButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: t.space.inlineGap,
             children: [
-              Text(label),
+              _StableLabel(label: label, labels: stableLabels),
               if (badge > 0)
                 CountBadge(
                   badge,
@@ -108,6 +114,48 @@ class ToolbarMenuButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The button label sized by the widest of [labels], so switching the
+/// selection never moves the button or its neighbours. The technique is the
+/// Segmented control's (see `segmented.dart`): invisible copies hold the width
+/// of the widest option, and they are a RichText, not a Text, so a text finder
+/// meets the shown label alone.
+class _StableLabel extends StatelessWidget {
+  const _StableLabel({required this.label, required this.labels});
+  final String label;
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis);
+    if (labels.length <= 1) return shown;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        shown,
+        for (final l in labels)
+          Visibility(
+            visible: false,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: ExcludeSemantics(
+              child: Builder(
+                builder: (context) => RichText(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    text: l,
+                    style: DefaultTextStyle.of(context).style,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
