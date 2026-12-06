@@ -115,7 +115,10 @@ class FoldAllHeadSlot extends StatelessWidget {
 
 /// A list page's toolbar: the search with the menu [buttons] beside it when
 /// [wide], stacked (search, then the buttons) when not. [action] sits at the
-/// right end of the controls' row, the last thing in the toolbar.
+/// right end of the controls' row, the last thing in the toolbar. Stacked, it
+/// takes that end of the search's row: in the buttons' wrapping row it would
+/// take the width they need, and the widest of them (a Group button sized to
+/// its widest label) no longer fits.
 class ListToolbar extends StatelessWidget {
   const ListToolbar({
     super.key,
@@ -150,16 +153,11 @@ class ListToolbar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.inlineGap,
             children: [
-              search,
               Row(
                 spacing: t.space.inlineGap,
-                children: [
-                  Expanded(
-                    child: Align(alignment: Alignment.centerLeft, child: row),
-                  ),
-                  ?action,
-                ],
+                children: [Expanded(child: search), ?action],
               ),
+              Align(alignment: Alignment.centerLeft, child: row),
             ],
           );
   }
