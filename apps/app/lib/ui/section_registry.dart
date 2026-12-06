@@ -47,8 +47,8 @@ class SectionDef {
   final SectionGroup group;
 
   /// The panel section it shows; null for Home. A personal entry's [section]
-  /// names its page ([AppState.personalPageOf]) and its panel, for as long as
-  /// the panels remain.
+  /// names its page ([AppState.personalPageOf]); the panel itself is the
+  /// workspace's navigation, never a personal section's.
   final Section? section;
 
   /// Whether the rail entry names a workspace rather than a fixed section:

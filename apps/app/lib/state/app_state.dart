@@ -1419,9 +1419,6 @@ class AppState extends ChangeNotifier {
     'davdart.palette.items.v1',
     'davdart.activetab.v1',
     'davdart.folders.collapsed.v1',
-    'davdart.tags.open.v1',
-    'davdart.tasktags.open.v1',
-    'davdart.eventtags.open.v1',
     'davdart.home.focus.v1', // dropped feature, may linger
     'davdart.home.cal.open.v1',
     'davdart.home.kind.v1',
@@ -3715,8 +3712,8 @@ class AppState extends ChangeNotifier {
         t,
   ];
 
-  /// Tasks after the Tasks view's tag filter and the open scope (status
-  /// filter not applied; see [taskFilter]).
+  /// Tasks after the Tasks view's tag filter and the open scope (the status
+  /// filter is the caller's: see [TaskListFilter]).
   List<Task> get filteredTasks => filteredTasksIn(scope: scopeUid);
 
   /// The task a search hit asked for.

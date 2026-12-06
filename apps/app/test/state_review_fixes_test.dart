@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
@@ -170,6 +171,27 @@ void main() {
     expect(s.scopeUid, isNull);
   });
 
+  test('L5: no source names a pref of the removed tag drawers', () {
+    // The Tasks, Notes and Events panels went with the personal pages, and
+    // their tag drawers with them: a key for one would be a pref nothing
+    // reads, or a feature sneaking back.
+    const dead = [
+      'davdart.tags.open.v1',
+      'davdart.tasktags.open.v1',
+      'davdart.eventtags.open.v1',
+      'davdart.notesview.v1',
+    ];
+    final hits = <String>[];
+    for (final e in Directory('lib').listSync(recursive: true)) {
+      if (e is! File || !e.path.endsWith('.dart')) continue;
+      final src = e.readAsStringSync();
+      for (final k in dead) {
+        if (src.contains(k)) hits.add('${e.path}: $k');
+      }
+    }
+    expect(hits, isEmpty);
+  });
+
   test('M6: deleteSpace removes every per-Space pref, only its own', () async {
     final m = MemoryStorage();
     final c = catalogWithPlanning(m);
@@ -181,8 +203,8 @@ void main() {
     expect(c2, 2);
     final mine = [
       'davdart.activetab.v1.$id',
-      'davdart.tasktags.open.v1.$id',
-      'davdart.eventtags.open.v1.$id',
+      'davdart.tabs.v1.$id',
+      'davdart.seen.v1.$id',
       'davdart.home.cal.open.v1.$id',
       'davdart.home.focus.v1.$id',
       'davdart.home.card.collapsed.v1.tasks.$id',
