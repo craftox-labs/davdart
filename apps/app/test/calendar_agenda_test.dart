@@ -77,6 +77,21 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('an overdue task in Today shows the day it was due', (
+      t,
+    ) async {
+      await _calendar(
+        t,
+        tasks: [mkTask('late', summary: 'Late thing', days: -2)],
+      );
+      // Still open, so it rides in Today, with the day it was due: "Due" in
+      // red alone would not say when.
+      expect(_k('agenda-today'), findsOneWidget);
+      expect(_agenda('agenda-task-late'), findsOneWidget);
+      expect(_agenda('task-day-late'), findsOneWidget);
+      await _end(t);
+    });
+
     testWidgets('the calendar search narrows the agenda with the grid', (
       t,
     ) async {

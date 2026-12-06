@@ -165,6 +165,9 @@ class AgendaCard extends StatelessWidget {
       now: now,
       days: days,
     );
+    // An open task due before today rides in Today (it is still owed), so it
+    // needs its day: "Due" alone would not say when.
+    final today = wallDay(wallNow(now));
     return SectionCard(
       key: const Key('calendar-agenda'),
       title: 'Agenda',
@@ -182,7 +185,7 @@ class AgendaCard extends StatelessWidget {
                 key: agendaRowKey(e),
                 state: state,
                 entry: e,
-                showDay: s.id == 'upcoming',
+                showDay: s.id == 'upcoming' || e.day.isBefore(today),
               ),
           ],
       ],
