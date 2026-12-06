@@ -414,7 +414,8 @@ class SizeTokens {
     this.tableColProgress = 140,
     this.listRow = 44,
     this.listCheckSlot = 20,
-    this.listLead = 56,
+    this.listLead = 24,
+    this.listLeadCheck = 50,
     this.listGlyph = 18,
     this.listColMore = 32,
     this.listColPriority = 88,
@@ -596,7 +597,11 @@ class SizeTokens {
 
   /// [listGlyph] is the width of the list's first column: the fold-all button,
   /// the group chevron and a row's kind icon are centred in it (all drawn at
-  /// [IconTokens.lg]), so they share one centreline.
+  /// [IconTokens.lg]), so they share one centreline. [listLead] is that glyph
+  /// column plus one inline gap, before the check slot: the title starts one
+  /// gap after the icon. [listLeadCheck] is the same column with the check
+  /// slot and its gap ([listCheckSlot]), for a row that shows a checkbox (or a
+  /// status dot on a group header).
   ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
@@ -604,6 +609,7 @@ class SizeTokens {
   final double listRow,
       listCheckSlot,
       listLead,
+      listLeadCheck,
       listGlyph,
       listColMore,
       listColPriority,

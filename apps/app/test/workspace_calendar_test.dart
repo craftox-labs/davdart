@@ -59,7 +59,9 @@ void main() {
   ) async {
     await _app(t);
     expect(_k('ws-page-calendar'), findsOneWidget);
-    expect(find.text('Events and dated tasks across 2 projects'), findsOne);
+    // No page byline: the calendar fills the page.
+    expect(find.text('Events and dated tasks across 2 projects'), findsNothing);
+    expect(_k('ws-subtitle'), findsNothing);
     expect(_k('placeholder-ws-calendar'), findsNothing);
     expect(_k('calendar-view'), findsOneWidget);
     expect(_k('calendar-scale'), findsOneWidget);

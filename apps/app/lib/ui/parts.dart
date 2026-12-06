@@ -17,6 +17,7 @@ class IconAction extends StatelessWidget {
     required this.tooltip,
     required this.onPress,
     this.compact = false,
+    this.outlined = false,
     this.spinning = false,
     this.iconSize,
   });
@@ -29,6 +30,10 @@ class IconAction extends StatelessWidget {
 
   /// Extra-small button, for dense bars such as the top bar.
   final bool compact;
+
+  /// Drawn as the toolbar's outlined button, at the toolbar controls' height
+  /// (the shape [ToolbarMenuButton] uses), rather than a quiet ghost square.
+  final bool outlined;
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPress;
@@ -40,8 +45,12 @@ class IconAction extends StatelessWidget {
       context,
       square: true,
       FButton.icon(
-        variant: FButtonVariant.ghost,
-        size: compact ? FButtonSizeVariant.xs : FButtonSizeVariant.sm,
+        variant: outlined ? FButtonVariant.outline : FButtonVariant.ghost,
+        size: compact
+            ? FButtonSizeVariant.xs
+            : outlined
+            ? FButtonSizeVariant.md
+            : FButtonSizeVariant.sm,
         semanticsLabel: tooltip,
         onPress: onPress,
         child: spinning ? SpinIcon(icon) : Icon(icon, size: iconSize),

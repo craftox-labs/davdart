@@ -13,8 +13,7 @@ import 'hairline.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
-import 'page_subtitle.dart';
-import 'parts.dart' show field;
+import 'parts.dart' show field, IconAction;
 import 'property/property_defs.dart' show statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
 import 'table_head.dart';
@@ -59,7 +58,6 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   String _groupKey(TaskGroup g) => '${_by.name}-${g.id}';
 
   Widget _build(BuildContext context) {
-    final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
     final ix = state.projectIndex;
     final projects = [
@@ -79,7 +77,6 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       projects: projects,
       statusLabel: _statusLabel,
     );
-    final n = projects.length;
 
     // The keyboard rows, in the order they show; a collapsed group's are out.
     state.nav.homeStacked = false;
@@ -101,44 +98,18 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     return PageScroll(
       key: const Key('ws-page-tasks'),
       fab: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.cardGap,
-        children: [
-          Row(
-            spacing: t.space.inlineGap,
-            children: [
-              Expanded(
-                child: PageSubtitle(
-                  'Every task across $n ${n == 1 ? 'project' : 'projects'}',
-                ),
-              ),
-              if (canAdd)
-                touchBox(
-                  context,
-                  FButton(
-                    key: const Key('ws-new-task'),
-                    mainAxisSize: MainAxisSize.min,
-                    prefix: const Icon(FLucideIcons.plus),
-                    onPress: () => showNewTaskDialog(context, state),
-                    child: const Text('New task'),
-                  ),
-                ),
-            ],
-          ),
-          // No card: the list sits on the page. The cells stack when the
-          // page's content is narrower than [Tokens.tableBreakpoint].
-          LayoutBuilder(
-            builder: (context, c) => _list(
-              context,
-              projects: projects,
-              groups: groups,
-              total: entries.length,
-              wide: c.maxWidth >= Tokens.tableBreakpoint,
-              now: clock,
-            ),
-          ),
-        ],
+      // No card: the list sits on the page. The cells stack when the page's
+      // content is narrower than [Tokens.tableBreakpoint].
+      child: LayoutBuilder(
+        builder: (context, c) => _list(
+          context,
+          projects: projects,
+          groups: groups,
+          total: entries.length,
+          wide: c.maxWidth >= Tokens.tableBreakpoint,
+          now: clock,
+          canAdd: canAdd,
+        ),
       ),
     );
   }
@@ -155,6 +126,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     required int total,
     required bool wide,
     required DateTime now,
+    required bool canAdd,
   }) {
     final t = tokensOf(context);
     final nameOf = {for (final p in projects) p.uid: p.name};
@@ -203,7 +175,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.cardGap,
       children: [
-        _toolbar(context, projects, wide, wide ? null : foldAll),
+        _toolbar(context, projects, wide, wide ? null : foldAll, canAdd),
         // The cells stack when narrow: the header goes with the columns.
         if (wide && groups.isNotEmpty)
           Padding(
@@ -213,7 +185,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               cells: [
                 TableHeadCell(
                   'Task',
-                  inset: t.sizes.listLead,
+                  inset: ListLead.widthOf(context, check: true),
                   // Centred in the glyph column (the button is wider than
                   // it), over the group chevrons and the kind icons.
                   leading: foldAll == null
@@ -246,6 +218,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 horizontal: t.space.inlineGapTight,
               ),
               listLead: true,
+              reserveLeadCheck: true,
               leading: leading(g),
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
@@ -260,6 +233,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     List<({String uid, String name})> projects,
     bool wide,
     Widget? foldAll,
+    bool canAdd,
   ) {
     final search = field(
       key: const Key('wt-search'),
@@ -346,9 +320,19 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
         ]),
       ],
     );
+    final add = !canAdd
+        ? null
+        : IconAction(
+            key: const Key('ws-new-task'),
+            outlined: true,
+            tooltip: 'New task',
+            icon: FLucideIcons.plus,
+            onPress: () => showNewTaskDialog(context, state),
+          );
     return ListToolbar(
       search: search,
       buttons: [filter, group, ?foldAll],
+      action: add,
       wide: wide,
     );
   }

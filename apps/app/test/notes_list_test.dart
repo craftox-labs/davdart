@@ -3,6 +3,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/key_nav_ui.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/ui/notes_list_page.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/menu_button.dart';
@@ -70,7 +71,9 @@ void main() {
   ) async {
     await _app(t);
     expect(_k('ws-page-notes'), findsOneWidget);
-    expect(find.text('Every note across 2 projects'), findsOneWidget);
+    // No page byline: the list starts with its toolbar.
+    expect(find.text('Every note across 2 projects'), findsNothing);
+    expect(_k('ws-subtitle'), findsNothing);
     expect(_k('placeholder-ws-notes'), findsNothing);
     for (final u in ['n1', 'n2', 'n3', 'loose']) {
       expect(_k('wn-row-$u'), findsOneWidget, reason: u);
@@ -198,7 +201,8 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('New note on the workspace page targets the page, not the panel',
+  testWidgets(
+    'New note on the workspace page targets the page, not the panel',
     (t) async {
       final s = await _app(t);
       // The panel has project Alpha open and its note peeked.
@@ -221,7 +225,8 @@ void main() {
       final n = s.notes.singleWhere((n) => n.summary == 'Fresh');
       expect(n.parentUid, isNull);
       await t.pump(const Duration(seconds: 1));
-    });
+    },
+  );
 
   testWidgets('New note opens the shared dialog', (t) async {
     await _app(t);
@@ -284,7 +289,7 @@ void main() {
       for (final u in ['n3', 'loose']) {
         expect(_k('wn-row-$u'), findsNothing, reason: u);
       }
-      expect(find.text('Every note in Alpha'), findsOneWidget);
+      expect(find.text('Every note in Alpha'), findsNothing);
       // Folder is the default group; Project is not offered.
       expect(find.text('Group: Folder'), findsOneWidget);
       await t.tap(_k('wn-group'));
@@ -352,9 +357,7 @@ void main() {
       // it too: the panel's 'notes' list would leave the cursor invisible.
       expect(t.widget<NavRow>(_n('a')).list, KeyNav.homeList);
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
-      final order = [
-        for (final e in s.nav.rowsOf(KeyNav.homeList)) e.id,
-      ];
+      final order = [for (final e in s.nav.rowsOf(KeyNav.homeList)) e.id];
       expect(order, containsAll(['a', 'n1', 'docs', 'n2']));
       s.nav.setCursor(KeyNav.homeList, order.first);
       await t.pump();
@@ -409,9 +412,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('leaving the Tree drops the folder the page was on', (
-      t,
-    ) async {
+    testWidgets('leaving the Tree drops the folder the page was on', (t) async {
       final s = await tree(t);
       // A project open in the panel: the page's fallback would be Alpha.
       s.scopeUid = 'a';
@@ -548,27 +549,28 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('a drop off every folder in the workspace tree keeps the note', (
-      t,
-    ) async {
-      final s = await tree(t);
-      final from = t.getCenter(find.text('Beta plan'));
-      // Empty space on a note's row: no folder takes it.
-      final to = t.getCenter(_n('n1')) + const Offset(400, 0);
-      final g = await t.startGesture(from, kind: PointerDeviceKind.mouse);
-      await t.pump();
-      await g.moveTo(from + const Offset(0, 12));
-      await t.pump();
-      await g.moveTo(to);
-      await t.pump();
-      await g.moveTo(to + const Offset(1, 1));
-      await t.pump();
-      await g.up();
-      await t.pumpAndSettle();
-      // The workspace root has no drop target: the note stays in Beta.
-      expect(s.tree.find('n3')?.parent?.note.uid, 'b');
-      await t.pump(const Duration(seconds: 1));
-    });
+    testWidgets(
+      'a drop off every folder in the workspace tree keeps the note',
+      (t) async {
+        final s = await tree(t);
+        final from = t.getCenter(find.text('Beta plan'));
+        // Empty space on a note's row: no folder takes it.
+        final to = t.getCenter(_n('n1')) + const Offset(400, 0);
+        final g = await t.startGesture(from, kind: PointerDeviceKind.mouse);
+        await t.pump();
+        await g.moveTo(from + const Offset(0, 12));
+        await t.pump();
+        await g.moveTo(to);
+        await t.pump();
+        await g.moveTo(to + const Offset(1, 1));
+        await t.pump();
+        await g.up();
+        await t.pumpAndSettle();
+        // The workspace root has no drop target: the note stays in Beta.
+        expect(s.tree.find('n3')?.parent?.note.uid, 'b');
+        await t.pump(const Duration(seconds: 1));
+      },
+    );
 
     testWidgets('the row menu moves a note with Move to…', (t) async {
       await tree(t);
@@ -626,6 +628,99 @@ void main() {
     );
     expect(left(label), closeTo(left(_k('wn-title-n1')), 1));
     expect(left(chevron), closeTo(left(_k('wn-kind-n1')), 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the icon column is one gap wide, titles and the head agree', (
+    t,
+  ) async {
+    await _app(t);
+    final lead = tokensOf(t.element(_k('wn-title-n1'))).sizes.listLead;
+    final title = t.getTopLeft(_k('wn-title-n1'));
+    final icon = t.getTopLeft(_k('wn-kind-n1'));
+    expect(title.dx - icon.dx, closeTo(lead, 1));
+    final head = find.descendant(
+      of: _k('wn-head'),
+      matching: find.text('Note'),
+    );
+    expect(t.getTopLeft(head).dx, closeTo(title.dx, 1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the toolbar has one compact plus, no New note button row', (
+    t,
+  ) async {
+    await _app(t);
+    expect(find.text('New note'), findsNothing);
+    final add = _k('ws-new-note');
+    expect(add, findsOneWidget);
+    final search = _k('wn-search');
+    expect(t.getSize(add).height, t.getSize(search).height);
+    expect(
+      t.getCenter(add).dy,
+      closeTo(t.getCenter(search).dy, 0.5),
+      reason: 'the plus sits on the search/Filter/Group row',
+    );
+    expect(t.getTopLeft(add).dx, greaterThan(t.getTopRight(_k('wn-group')).dx));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a project group plus creates a note in that project', (t) async {
+    final s = await _app(t);
+    expect(_k('wn-group-add-a'), findsOneWidget);
+    await t.tap(_k('wn-group-add-a'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('new-note-title'),
+        matching: find.byType(EditableText),
+      ),
+      'In Alpha',
+    );
+    await t.tap(_k('new-note-add'));
+    await t.pumpAndSettle();
+    expect(s.notes.singleWhere((n) => n.summary == 'In Alpha').parentUid, 'a');
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a folder group plus creates a note inside that folder', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await t.tap(_k('wn-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-group-by-folder'));
+    await t.pumpAndSettle();
+    expect(_k('wn-group-add-docs'), findsOneWidget);
+    await t.tap(_k('wn-group-add-docs'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('new-note-title'),
+        matching: find.byType(EditableText),
+      ),
+      'In Docs',
+    );
+    await t.tap(_k('new-note-add'));
+    await t.pumpAndSettle();
+    expect(
+      s.notes.singleWhere((n) => n.summary == 'In Docs').parentUid,
+      'docs',
+    );
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('tree mode has the New folder button but no group pluses', (
+    t,
+  ) async {
+    await _app(t);
+    await t.tap(_k('wn-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-group-by-tree'));
+    await t.pumpAndSettle();
+    expect(_k('ws-new-folder'), findsOneWidget);
+    expect(_k('wn-group-add-a'), findsNothing);
+    expect(_k('ws-new-note'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
   });
 }

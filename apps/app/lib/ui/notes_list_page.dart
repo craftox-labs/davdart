@@ -19,8 +19,7 @@ import 'drag_drop.dart' show MoveDropTarget;
 import 'sections.dart' show notesTreeRows;
 import 'note_list_row.dart';
 import 'page_layout.dart';
-import 'page_subtitle.dart';
-import 'parts.dart' show field;
+import 'parts.dart' show field, IconAction;
 import 'table_head.dart';
 import 'theme.dart';
 import 'work_item_row.dart' show WorkItemProject;
@@ -86,11 +85,6 @@ class _NotesListPageState extends State<NotesListPage> {
     builder: (context, _) => _build(context),
   );
 
-  String _scopeName() {
-    final n = state.tree.find(scope.folderUid ?? '')?.note.summary ?? '';
-    return n.isEmpty ? 'this folder' : n;
-  }
-
   /// The Tree's folder, while it still exists as a folder (a stale uid from a
   /// deleted or moved node is dropped).
   String? get _cursorUid {
@@ -111,7 +105,6 @@ class _NotesListPageState extends State<NotesListPage> {
   String _groupKey(NoteGroup g) => '${_by.name}-${g.id}';
 
   Widget _build(BuildContext context) {
-    final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
     final ix = state.projectIndex;
     final projects = [
@@ -135,8 +128,6 @@ class _NotesListPageState extends State<NotesListPage> {
         return n.isEmpty ? 'Untitled' : n;
       },
     );
-    final n = projects.length;
-
     // The keyboard rows, in the order they show; a collapsed group's are out.
     // The Tree publishes its own (see [_tree]).
     state.nav.homeStacked = false;
@@ -163,70 +154,17 @@ class _NotesListPageState extends State<NotesListPage> {
     return PageScroll(
       key: const Key('notes-list'),
       fab: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.cardGap,
-        children: [
-          Row(
-            spacing: t.space.inlineGap,
-            children: [
-              Expanded(
-                child: PageSubtitle(
-                  scope.workspace
-                      ? 'Every note across $n ${n == 1 ? 'project' : 'projects'}'
-                      : 'Every note in ${_scopeName()}',
-                ),
-              ),
-              if (canAdd && _by == NoteGroupBy.tree)
-                touchBox(
-                  context,
-                  FButton(
-                    key: const Key('ws-new-folder'),
-                    mainAxisSize: MainAxisSize.min,
-                    variant: FButtonVariant.outline,
-                    prefix: const Icon(FLucideIcons.folderPlus),
-                    onPress: () => showNewFolderDialog(
-                      context,
-                      state,
-                      under: _target(),
-                      scopeFallback: false,
-                    ),
-                    child: const Text('New folder'),
-                  ),
-                ),
-              if (canAdd)
-                touchBox(
-                  context,
-                  FButton(
-                    key: const Key('ws-new-note'),
-                    mainAxisSize: MainAxisSize.min,
-                    prefix: const Icon(FLucideIcons.plus),
-                    onPress: () => showNewNoteDialog(
-                      context,
-                      state,
-                      under: _target(),
-                      scopeFallback: false,
-                      personal: _target() == null && createsPersonal(state),
-                    ),
-                    child: const Text('New note'),
-                  ),
-                ),
-            ],
-          ),
-          // No card: the list sits on the page. The cells stack when the
-          // page's content is narrower than [Tokens.tableBreakpoint].
-          LayoutBuilder(
-            builder: (context, c) => _list(
-              context,
-              projects: projects,
-              groups: groups,
-              entries: entries,
-              total: entries.length,
-              wide: c.maxWidth >= Tokens.tableBreakpoint,
-              now: clock,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) => _list(
+          context,
+          projects: projects,
+          groups: groups,
+          entries: entries,
+          total: entries.length,
+          wide: c.maxWidth >= Tokens.tableBreakpoint,
+          now: clock,
+          canAdd: canAdd,
+        ),
       ),
     );
   }
@@ -239,6 +177,7 @@ class _NotesListPageState extends State<NotesListPage> {
     required int total,
     required bool wide,
     required DateTime now,
+    required bool canAdd,
   }) {
     final t = tokensOf(context);
     final nameOf = {for (final p in projects) p.uid: p.name};
@@ -276,11 +215,37 @@ class _NotesListPageState extends State<NotesListPage> {
               onPress: () => setState(() => _folds.setAll(collapse: anyOpen)),
             ),
           );
+
+    /// The plus at a group header: a note in that folder, or in the project
+    /// root (an empty id is the "No folder"/"No project" group: the scope's
+    /// own folder, or the top level).
+    Widget? groupAdd(NoteGroup g) {
+      if (!canAdd || _by == NoteGroupBy.tree) return null;
+      final parent = g.id.isEmpty
+          ? _target()
+          : switch (state.tree.find(g.id)?.note) {
+              final n? when AppState.isFolder(n) => n,
+              _ => null,
+            };
+      return IconAction(
+        key: Key('wn-group-add-${g.id}'),
+        compact: true,
+        tooltip: 'New note in ${g.label}',
+        icon: FLucideIcons.plus,
+        onPress: () => showNewNoteDialog(
+          context,
+          state,
+          under: parent,
+          scopeFallback: false,
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.cardGap,
       children: [
-        _toolbar(context, projects, wide, wide ? null : foldAll),
+        _toolbar(context, projects, wide, wide ? null : foldAll, canAdd),
         // The cells stack when narrow: the header goes with the columns.
         if (wide && groups.isNotEmpty && _by != NoteGroupBy.tree)
           Padding(
@@ -290,7 +255,7 @@ class _NotesListPageState extends State<NotesListPage> {
               cells: [
                 TableHeadCell(
                   'Note',
-                  inset: t.sizes.listLead,
+                  inset: ListLead.widthOf(context),
                   leading: foldAll == null
                       ? null
                       : FoldAllHeadSlot(child: foldAll),
@@ -321,6 +286,7 @@ class _NotesListPageState extends State<NotesListPage> {
               listLead: true,
               collapsed: _folds.isCollapsed(_groupKey(g)),
               onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
+              trailing: groupAdd(g),
               child: rows(g),
             ),
       ],
@@ -342,9 +308,7 @@ class _NotesListPageState extends State<NotesListPage> {
         // A folder shows for its own title, not only for what is under it.
         ? searching && _filter.textMatches(n.summary)
         : byUid[n.uid] != null && _filter.matches(byUid[n.uid]!);
-    final roots = cut
-        ? pruneNoteTree(all, keep, AppState.isFolder)
-        : all;
+    final roots = cut ? pruneNoteTree(all, keep, AppState.isFolder) : all;
     final rows = <NavEntry>[];
     final body = notesTreeRows(
       context,
@@ -388,6 +352,7 @@ class _NotesListPageState extends State<NotesListPage> {
     List<({String uid, String name})> projects,
     bool wide,
     Widget? foldAll,
+    bool canAdd,
   ) {
     final search = field(
       key: const Key('wn-search'),
@@ -458,9 +423,47 @@ class _NotesListPageState extends State<NotesListPage> {
         ]),
       ],
     );
+    final add = !canAdd
+        ? null
+        : IconAction(
+            key: const Key('ws-new-note'),
+            outlined: true,
+            tooltip: 'New note',
+            icon: FLucideIcons.plus,
+            onPress: () => showNewNoteDialog(
+              context,
+              state,
+              under: _target(),
+              scopeFallback: false,
+              personal: _target() == null && createsPersonal(state),
+            ),
+          );
     return ListToolbar(
       search: search,
-      buttons: [filter, group, ?foldAll],
+      buttons: [
+        filter,
+        group,
+        ?foldAll,
+        // Tree mode adds folders as well; the plus adds notes in both modes.
+        if (canAdd && _by == NoteGroupBy.tree)
+          touchBox(
+            context,
+            FButton(
+              key: const Key('ws-new-folder'),
+              mainAxisSize: MainAxisSize.min,
+              variant: FButtonVariant.outline,
+              prefix: const Icon(FLucideIcons.folderPlus),
+              onPress: () => showNewFolderDialog(
+                context,
+                state,
+                under: _target(),
+                scopeFallback: false,
+              ),
+              child: const Text('New folder'),
+            ),
+          ),
+      ],
+      action: add,
       wide: wide,
     );
   }

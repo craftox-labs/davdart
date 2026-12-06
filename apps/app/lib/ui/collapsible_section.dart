@@ -26,6 +26,7 @@ class CollapsibleSection extends StatefulWidget {
     this.fill = false,
     this.headerPadding = EdgeInsets.zero,
     this.listLead = false,
+    this.reserveLeadCheck = false,
     this.upper = true,
     this.initiallyCollapsed = false,
     this.leading,
@@ -48,6 +49,10 @@ class CollapsibleSection extends StatefulWidget {
   /// up with their kind icons. False keeps the inline chevron-and-label
   /// layout of a plain section.
   final bool listLead;
+
+  /// Reserves the check slot of the [ListLead] column when [leading] is null
+  /// and the rows under it show one (a list mixing tasks and notes).
+  final bool reserveLeadCheck;
 
   /// Upper-case the label.
   final bool upper;
@@ -146,6 +151,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                                 color: t.muted,
                               ),
                               slot: widget.leading,
+                              reserveCheck: widget.reserveLeadCheck,
                             )
                           else ...[
                             Icon(

@@ -332,7 +332,7 @@ void main() {
         expect(find.text('Coming soon'), findsNothing);
         expect(s.tabs.length, tabs);
       }
-      expect(find.text('Every note across 3 projects'), findsOneWidget);
+      expect(find.text('Every note across 3 projects'), findsNothing);
       await t.tap(_k('projects-all'));
       await t.pumpAndSettle();
       expect(_k('ws-overview'), findsOneWidget);

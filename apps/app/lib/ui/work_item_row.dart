@@ -79,6 +79,9 @@ class WorkItemRow extends StatelessWidget {
           color: t.muted,
         ),
         slot: task == null ? null : TaskCheckbox(state: state, task: task),
+        // A note row here has no checkbox, but keeps its room so every title
+        // in the list starts at one x.
+        reserveCheck: true,
       ),
     ];
     final cells = _Cells(

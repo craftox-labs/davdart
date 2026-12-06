@@ -40,7 +40,7 @@ class GroupFolds {
 /// column starts. One width for the header and the rows, so a group label
 /// lines up with the titles under it.
 class ListLead extends StatelessWidget {
-  const ListLead({super.key, this.glyph, this.slot});
+  const ListLead({super.key, this.glyph, this.slot, this.reserveCheck = false});
 
   /// The glyph slot: centred in [SizeTokens.listGlyph], the width of the row
   /// icons, the group chevrons and the fold-all button.
@@ -49,16 +49,28 @@ class ListLead extends StatelessWidget {
   /// The check slot beside it (a task's checkbox).
   final Widget? slot;
 
+  /// Keeps the check slot's room when this row has no checkbox, so a list that
+  /// mixes tasks and notes still starts every title at one x.
+  final bool reserveCheck;
+
+  /// The lead's width for a row with ([check]) or without a check slot, so a
+  /// table head can inset its first label to the titles' x.
+  static double widthOf(BuildContext context, {bool check = false}) {
+    final t = tokensOf(context);
+    return check ? t.sizes.listLeadCheck : t.sizes.listLead;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final check = slot != null || reserveCheck;
     return SizedBox(
-      width: t.sizes.listLead,
+      width: widthOf(context, check: check),
       child: Row(
         children: [
           SizedBox(width: t.sizes.listGlyph, child: glyph),
           SizedBox(width: t.space.inlineGap),
-          SizedBox(width: t.sizes.listCheckSlot, child: slot),
+          if (check) SizedBox(width: t.sizes.listCheckSlot, child: slot),
         ],
       ),
     );
@@ -101,17 +113,20 @@ class FoldAllHeadSlot extends StatelessWidget {
 }
 
 /// A list page's toolbar: the search with the menu [buttons] beside it when
-/// [wide], stacked (search, then the buttons) when not.
+/// [wide], stacked (search, then the buttons) when not. [action] sits at the
+/// right end of the controls' row, the last thing in the toolbar.
 class ListToolbar extends StatelessWidget {
   const ListToolbar({
     super.key,
     required this.search,
     required this.buttons,
     required this.wide,
+    this.action,
   });
   final Widget search;
   final List<Widget> buttons;
   final bool wide;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +142,7 @@ class ListToolbar extends StatelessWidget {
             children: [
               Expanded(child: search),
               row,
+              ?action,
             ],
           )
         : Column(
@@ -134,7 +150,15 @@ class ListToolbar extends StatelessWidget {
             spacing: t.space.inlineGap,
             children: [
               search,
-              Align(alignment: Alignment.centerLeft, child: row),
+              Row(
+                spacing: t.space.inlineGap,
+                children: [
+                  Expanded(
+                    child: Align(alignment: Alignment.centerLeft, child: row),
+                  ),
+                  ?action,
+                ],
+              ),
             ],
           );
   }

@@ -3,6 +3,7 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -62,7 +63,9 @@ void main() {
   ) async {
     await _app(t);
     expect(_k('ws-page-tasks'), findsOneWidget);
-    expect(find.text('Every task across 2 projects'), findsOneWidget);
+    // No page byline: the list starts with its toolbar.
+    expect(find.text('Every task across 2 projects'), findsNothing);
+    expect(_k('ws-subtitle'), findsNothing);
     expect(_k('placeholder-ws-tasks'), findsNothing);
     for (final u in ['a1', 'a2', 'b1', 'loose', 'n1']) {
       expect(_k('wt-row-$u'), findsOneWidget, reason: u);
@@ -161,6 +164,7 @@ void main() {
 
   testWidgets('New task opens the shared dialog', (t) async {
     await _app(t);
+    expect(find.text('New task'), findsNothing);
     await t.tap(_k('ws-new-task'));
     await t.pumpAndSettle();
     expect(find.text('New task'), findsWidgets);
@@ -385,6 +389,39 @@ void main() {
       expect(left(_k('wt-filter')), closeTo(filterLeft, 0.5));
       expect(left(_k('wt-group')), closeTo(groupLeft, 0.5));
     }
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the toolbar plus is last on the row, at the controls height', (
+    t,
+  ) async {
+    await _app(t);
+    final add = _k('ws-new-task');
+    final search = _k('wt-search');
+    expect(t.getSize(add).height, t.getSize(search).height);
+    expect(t.getCenter(add).dy, closeTo(t.getCenter(search).dy, 0.5));
+    expect(t.getTopLeft(add).dx, greaterThan(t.getTopRight(_k('wt-group')).dx));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the icon column is one gap wide, titles and the head agree', (
+    t,
+  ) async {
+    await _app(t);
+    final t0 = tokensOf(t.element(_k('wt-title-a1')));
+    final title = t.getTopLeft(_k('wt-title-a1'));
+    final icon = t.getTopLeft(_k('wt-kind-a1'));
+    expect(title.dx - icon.dx, closeTo(t0.sizes.listLeadCheck, 1));
+    Finder head(String l) =>
+        find.descendant(of: _k('wt-head'), matching: find.text(l));
+    expect(t.getTopLeft(head('Task')).dx, closeTo(title.dx, 0.5));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('task status groups get no add button', (t) async {
+    await _app(t);
+    expect(_k('wt-group-add-todo'), findsNothing);
+    expect(find.byTooltip('New task in Todo'), findsNothing);
     await t.pump(const Duration(seconds: 1));
   });
 }
