@@ -321,15 +321,15 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Calendar and Notes are placeholders, not tabs', (t) async {
+    testWidgets('Calendar and Notes are pages, not tabs', (t) async {
       final s = await _app(t);
       final tabs = s.tabs.length;
       for (final p in ['calendar', 'notes']) {
         await t.tap(_k('ws-nav-$p'));
         await t.pumpAndSettle();
         expect(_k('ws-page-$p'), findsOneWidget);
-        expect(_k('placeholder-ws-$p'), findsOneWidget);
-        expect(find.text('Coming soon'), findsOneWidget);
+        expect(_k('placeholder-ws-$p'), findsNothing);
+        expect(find.text('Coming soon'), findsNothing);
         expect(s.tabs.length, tabs);
       }
       expect(find.text('Every note across 3 projects'), findsOneWidget);

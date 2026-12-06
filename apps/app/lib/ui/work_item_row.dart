@@ -102,7 +102,7 @@ class WorkItemRow extends StatelessWidget {
     );
     final more = SizedBox(
       width: t.sizes.listColMore,
-      child: _More(state: state, entry: entry),
+      child: RowMoreMenu(state: state, uid: uid, isTask: entry.isTask),
     );
 
     final body = wide
@@ -144,36 +144,16 @@ class WorkItemRow extends StatelessWidget {
             ],
           );
 
-    Widget row = FTappable(
-      key: Key('wt-row-$uid'),
-      onPress: () {
-        if (state.selectClick(uid)) return;
-        state.clickNote(uid);
-      },
-      child: Surface(
-        selected: selected || state.isSelected(uid),
-        square: true,
-        constraints: BoxConstraints(
-          minHeight: narrowLayout(context)
-              ? t.sizes.touchTarget
-              : t.sizes.listRow,
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.inlineGapTight,
-          vertical: t.space.rowGap,
-        ),
-        child: Align(alignment: Alignment.centerLeft, child: body),
-      ),
+    final row = ListRowShell(
+      rowKey: Key('wt-row-$uid'),
+      state: state,
+      uid: uid,
+      selected: selected,
+      navList: navList,
+      navKey: ValueKey('nav-wt-$uid'),
+      navId: navIdOf(uid),
+      child: body,
     );
-    if (navList != null) {
-      row = NavRow(
-        key: ValueKey('nav-wt-$uid'),
-        nav: state.nav,
-        list: navList!,
-        id: navIdOf(uid),
-        child: row,
-      );
-    }
     return task != null
         ? TaskContextMenu(state: state, uid: uid, child: row)
         : NoteContextMenu(state: state, uid: uid, child: row);
@@ -291,21 +271,85 @@ class _Cells {
   }
 }
 
-/// The ⋯ button of a row: the item's own menu (task or note).
-class _More extends StatelessWidget {
-  const _More({required this.state, required this.entry});
+/// The shell every workspace list row shares: the tappable, selectable
+/// surface at the list's row height and padding, a click that selects or
+/// opens [uid], and the keyboard row of [navList] (none when null).
+class ListRowShell extends StatelessWidget {
+  const ListRowShell({
+    super.key,
+    required this.rowKey,
+    required this.state,
+    required this.uid,
+    required this.selected,
+    required this.child,
+    this.navList,
+    this.navKey,
+    this.navId,
+  });
+  final Key rowKey;
   final AppState state;
-  final TaskListEntry entry;
+  final String uid;
+  final bool selected;
+  final Widget child;
+  final String? navList, navId;
+  final Key? navKey;
 
   @override
   Widget build(BuildContext context) {
-    final uid = entry.uid;
+    final t = tokensOf(context);
+    final row = FTappable(
+      key: rowKey,
+      onPress: () {
+        if (state.selectClick(uid)) return;
+        state.clickNote(uid);
+      },
+      child: Surface(
+        selected: selected || state.isSelected(uid),
+        square: true,
+        constraints: BoxConstraints(
+          minHeight: narrowLayout(context)
+              ? t.sizes.touchTarget
+              : t.sizes.listRow,
+        ),
+        padding: EdgeInsets.symmetric(
+          horizontal: t.space.inlineGapTight,
+          vertical: t.space.rowGap,
+        ),
+        child: Align(alignment: Alignment.centerLeft, child: child),
+      ),
+    );
+    return navList == null
+        ? row
+        : NavRow(
+            key: navKey,
+            nav: state.nav,
+            list: navList!,
+            id: navId!,
+            child: row,
+          );
+  }
+}
+
+/// The ⋯ button of a list row: the item's own menu (task or note).
+class RowMoreMenu extends StatelessWidget {
+  const RowMoreMenu({
+    super.key,
+    required this.state,
+    required this.uid,
+    required this.isTask,
+  });
+  final AppState state;
+  final String uid;
+  final bool isTask;
+
+  @override
+  Widget build(BuildContext context) {
     // The menu object only builds the rows; it is never placed.
     const none = SizedBox.shrink();
     return KeyPopoverMenu(
       menuAnchor: Alignment.topRight,
       childAnchor: Alignment.bottomRight,
-      menuBuilder: (ctx, controller, _) => entry.isTask
+      menuBuilder: (ctx, controller, _) => isTask
           ? TaskContextMenu(
               state: state,
               uid: uid,

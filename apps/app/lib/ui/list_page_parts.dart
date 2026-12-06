@@ -1,0 +1,117 @@
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
+
+import 'parts.dart' show IconAction;
+import 'theme.dart';
+
+/// The collapsed groups of a workspace list page (Tasks, Notes): those the
+/// user set, over a default every other group follows ([_all], flipped by the
+/// collapse/expand-all toggle), so a group that appears later joins the "all"
+/// state.
+class GroupFolds {
+  final _collapsed = <String>{};
+  final _expanded = <String>{};
+  var _all = false;
+
+  bool isCollapsed(String key) =>
+      _collapsed.contains(key) || (_all && !_expanded.contains(key));
+
+  void set(String key, bool collapsed) {
+    if (collapsed) {
+      _collapsed.add(key);
+      _expanded.remove(key);
+    } else {
+      _collapsed.remove(key);
+      _expanded.add(key);
+    }
+  }
+
+  /// Collapses every group ([collapse] true) or expands them all.
+  void setAll({required bool collapse}) {
+    _collapsed.clear();
+    _expanded.clear();
+    _all = collapse;
+  }
+}
+
+/// The collapse/expand-all button of a list page: one open group collapses
+/// all, none open expands all.
+class FoldAllButton extends StatelessWidget {
+  const FoldAllButton({
+    super.key,
+    required this.anyOpen,
+    required this.onPress,
+  });
+  final bool anyOpen;
+  final VoidCallback onPress;
+
+  @override
+  Widget build(BuildContext context) => IconAction(
+    compact: true,
+    iconSize: tokensOf(context).icons.lg,
+    tooltip: anyOpen ? 'Collapse all' : 'Expand all',
+    icon: anyOpen ? FLucideIcons.chevronsDownUp : FLucideIcons.chevronsUpDown,
+    onPress: onPress,
+  );
+}
+
+/// The fold-all button centred in the glyph column (the button is wider than
+/// it), for the table head's leading slot: over the group chevrons and the
+/// kind icons.
+class FoldAllHeadSlot extends StatelessWidget {
+  const FoldAllHeadSlot({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: tokensOf(context).sizes.listGlyph,
+    child: OverflowBox(maxWidth: double.infinity, child: child),
+  );
+}
+
+/// A list page's toolbar: the search with the menu [buttons] beside it when
+/// [wide], stacked (search, then the buttons) when not.
+class ListToolbar extends StatelessWidget {
+  const ListToolbar({
+    super.key,
+    required this.search,
+    required this.buttons,
+    required this.wide,
+  });
+  final Widget search;
+  final List<Widget> buttons;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final row = Wrap(
+      spacing: t.space.inlineGap,
+      runSpacing: t.space.inlineGap,
+      children: buttons,
+    );
+    return wide
+        ? Row(
+            spacing: t.space.inlineGap,
+            children: [
+              Expanded(child: search),
+              row,
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: t.space.inlineGap,
+            children: [
+              search,
+              Align(alignment: Alignment.centerLeft, child: row),
+            ],
+          );
+  }
+}
+
+/// [s] with [v] toggled.
+Set<T> flipped<T>(Set<T> s, T v) => {
+  for (final x in s)
+    if (x != v) x,
+  if (!s.contains(v)) v,
+};

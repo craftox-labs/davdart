@@ -1,0 +1,131 @@
+import 'package:davdart/davdart.dart';
+
+/// How the workspace Notes page groups its rows.
+enum NoteGroupBy {
+  project('Project'),
+  folder('Folder'),
+  none('None');
+
+  const NoteGroupBy(this.label);
+  final String label;
+}
+
+/// One row of the Notes page: a [note] with the project it sits under (null
+/// when it is in none).
+class NoteListEntry {
+  const NoteListEntry({required this.note, required this.projectUid});
+  final Note note;
+  final String? projectUid;
+
+  String get uid => note.uid;
+  String get title => note.summary;
+
+  /// The folder the note sits directly in; empty at the top level.
+  String get folderUid => note.parentUid ?? '';
+
+  /// When the note last changed (or was created), for the Updated column.
+  DateTime? get updated => note.lastModified ?? note.created;
+}
+
+/// The Notes page's filter. An empty set filters nothing; [projects] holds a
+/// project uid, or [noProject] for the notes in none.
+class NoteListFilter {
+  const NoteListFilter({this.query = '', this.projects = const {}});
+  static const noProject = '';
+
+  final String query;
+  final Set<String> projects;
+
+  /// How many menu filters are on (the search is not one).
+  int get active => projects.isEmpty ? 0 : 1;
+
+  NoteListFilter copyWith({String? query, Set<String>? projects}) =>
+      NoteListFilter(
+        query: query ?? this.query,
+        projects: projects ?? this.projects,
+      );
+
+  bool matches(NoteListEntry e) {
+    final q = query.trim().toLowerCase();
+    if (q.isNotEmpty && !e.title.toLowerCase().contains(q)) return false;
+    return projects.isEmpty || projects.contains(e.projectUid ?? noProject);
+  }
+}
+
+/// A group of rows under a heading; [id] keys it (a project or folder uid).
+class NoteGroup {
+  const NoteGroup(this.id, this.label, this.entries);
+  final String id, label;
+  final List<NoteListEntry> entries;
+}
+
+/// Every note of the workspace (folders are not notes here), each with its
+/// project.
+List<NoteListEntry> noteListEntries({
+  required Iterable<Note> notes,
+  required bool Function(Note) isFolder,
+  required String? Function(String uid) projectOf,
+}) => [
+  for (final n in notes)
+    if (!isFolder(n)) NoteListEntry(note: n, projectUid: projectOf(n.uid)),
+];
+
+/// Rows in page order: latest change first, then by title.
+int compareNoteEntries(NoteListEntry a, NoteListEntry b) {
+  final x = a.updated, y = b.updated;
+  if (x != y) {
+    if (x == null) return 1;
+    if (y == null) return -1;
+    final c = y.compareTo(x);
+    if (c != 0) return c;
+  }
+  return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+}
+
+/// [entries] filtered by [filter] and split into groups by [by]; empty groups
+/// are left out. [projects] fixes the order of the project groups,
+/// [folderName] names a folder group (folders sort by name, notes in none
+/// last under [noFolderLabel]).
+List<NoteGroup> groupNoteEntries(
+  Iterable<NoteListEntry> entries, {
+  required NoteGroupBy by,
+  required NoteListFilter filter,
+  required List<({String uid, String name})> projects,
+  required String Function(String folderUid) folderName,
+  String noFolderLabel = 'No folder',
+  String noProjectLabel = 'No project',
+}) {
+  final rows = entries.where(filter.matches).toList()..sort(compareNoteEntries);
+  if (by == NoteGroupBy.none) {
+    return rows.isEmpty ? const [] : [NoteGroup('all', 'All', rows)];
+  }
+  final project = by == NoteGroupBy.project;
+  String idOf(NoteListEntry e) =>
+      project ? e.projectUid ?? NoteListFilter.noProject : e.folderUid;
+  final keyed = project
+      ? [
+          for (final p in projects) (p.uid, p.name),
+          (NoteListFilter.noProject, noProjectLabel),
+        ]
+      : () {
+          final ids = {for (final e in rows) idOf(e)}.toList();
+          ids.sort((a, b) {
+            if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+            return folderName(a)
+                .toLowerCase()
+                .compareTo(folderName(b).toLowerCase());
+          });
+          return [
+            for (final id in ids)
+              (id, id.isEmpty ? noFolderLabel : folderName(id)),
+          ];
+        }();
+  return [
+    for (final (id, label) in keyed)
+      if (rows.any((e) => idOf(e) == id))
+        NoteGroup(id, label, [
+          for (final e in rows)
+            if (idOf(e) == id) e,
+        ]),
+  ];
+}
