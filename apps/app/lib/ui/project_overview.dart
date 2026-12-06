@@ -513,76 +513,56 @@ class _Tile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       semanticsLabel: stat.label,
       onPress: go,
-      // Expanding: the card takes the row's height (the figure block
-      // centres in it). Only where the height is bounded (the phone's
-      // equal-height row), not in a Grid12 cell, which measures without a
-      // height.
+      // Expanding: the card takes the row's height (its content stays at the
+      // top). Only where the height is bounded (the phone's equal-height
+      // row), not in a Grid12 cell, which measures without a height.
       child: expand ? SizedBox.expand(child: card) : card,
     );
   }
 
-  /// The tile's content: the title at the top, then the figure and its caption
-  /// as one block, centred in the space between the title and the tile's
-  /// bottom edge.
+  /// The tile's content, compact and top-aligned: the title, then the figure,
+  /// then the caption (only where the tile has one), each one
+  /// [SpaceTokens.rowGap] below the line above it.
   ///
   /// A grid row stretches its cells with a *least* height (see `Grid12`), not
-  /// a bounded one, and a Column spreads free space only under a bounded
-  /// height. So [IntrinsicHeight] hands the column a tight height — its own
-  /// natural height, or the least height the row gives the tile, whichever is
-  /// taller. The block then sits in the [Expanded] rest: its own height on the
-  /// natural height, and any extra the row gives split equally above and below
-  /// it (the title stays at the top) rather than collecting above it.
+  /// a tight one, so a [Column] that sizes to its content sits at the top of
+  /// the cell and any extra height the row gives lands at the tile's bottom,
+  /// never between the title and the figure.
   ///
-  /// The space above the block is one [SpaceTokens.cardInset], and the card's
-  /// own bottom inset is the same token, so both gaps are the one card inset
-  /// however tall the tile is (the extra a stretched tile adds lands on both
-  /// sides alike).
-  ///
-  /// The caption line is always laid out — an empty [Text] still keeps its
-  /// line height — so a tile without a caption reserves it: its figure sits on
-  /// the same line as its neighbours' figures, and the block it centres is the
-  /// same block they have.
+  /// The one gap for both steps keeps a row's figures on the same line without
+  /// reserving a caption line: the title-to-figure gap is the same in every
+  /// tile.
   Widget _body(BuildContext context) {
     final t = tokensOf(context);
     final id = stat.id;
     final caption = stat.caption;
-    return IntrinsicHeight(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // The same header as every card (CardHeader), then the block.
-          CardHeader(
-            stat.label,
-            key: Key('$keyPrefix-$id-title'),
-            tall: !narrowLayout(context),
-          ),
-          SizedBox(height: t.space.cardInset),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    stat.valueText ?? '${stat.value}',
-                    key: Key('$keyPrefix-$id-value'),
-                    style: large ? t.type.displayStyle : t.type.titleStyle,
-                  ),
-                  SizedBox(height: t.space.rowGap),
-                  Text(
-                    caption ?? '',
-                    key: Key('$keyPrefix-$id-caption'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.type.captionStyle.copyWith(color: t.muted),
-                  ),
-                ],
-              ),
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The same header as every card (CardHeader), then the figure.
+        CardHeader(
+          stat.label,
+          key: Key('$keyPrefix-$id-title'),
+          tall: !narrowLayout(context),
+        ),
+        SizedBox(height: t.space.rowGap),
+        Text(
+          stat.valueText ?? '${stat.value}',
+          key: Key('$keyPrefix-$id-value'),
+          style: large ? t.type.displayStyle : t.type.titleStyle,
+        ),
+        if (caption != null) ...[
+          SizedBox(height: t.space.rowGap),
+          Text(
+            caption,
+            key: Key('$keyPrefix-$id-caption'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: t.muted),
           ),
         ],
-      ),
+      ],
     );
   }
 }

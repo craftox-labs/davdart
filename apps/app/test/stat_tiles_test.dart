@@ -50,6 +50,31 @@ Future<void> _pumpStats(
   );
 }
 
+// The tile's two steps: the title to the figure, and the figure to the caption.
+double gapTitleToFigure(WidgetTester t, String id) =>
+    t.getTopLeft(find.byKey(Key('t-$id-value'))).dy -
+    t.getBottomLeft(find.byKey(Key('t-$id-title'))).dy;
+double gapFigureToCaption(WidgetTester t, String id) =>
+    t.getTopLeft(find.byKey(Key('t-$id-caption'))).dy -
+    t.getBottomLeft(find.byKey(Key('t-$id-value'))).dy;
+
+// From the content's bottom (the caption, or the figure when the tile has
+// none) to the card's inner bottom edge.
+double gapContentToBottom(WidgetTester t, String id) =>
+    t.getBottomLeft(find.byKey(Key('t-$id'))).dy -
+    Tokens.light.borders.hairline -
+    t
+        .getBottomLeft(
+          find.byKey(
+            Key(
+              find.byKey(Key('t-$id-caption')).evaluate().isEmpty
+                  ? 't-$id-value'
+                  : 't-$id-caption',
+            ),
+          ),
+        )
+        .dy;
+
 void main() {
   testWidgets('phone: up to three tiles share one row', (t) async {
     await _pump(t, 3);
@@ -65,46 +90,27 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  // The block: the figure and its caption line. A tile with no caption still
-  // lays the line out empty, so every tile's block ends at the same place and
-  // the equal-gap rule below holds for both.
-  double gapAbove(WidgetTester t, String id) =>
-      t.getTopLeft(find.byKey(Key('t-$id-value'))).dy -
-      t.getBottomLeft(find.byKey(Key('t-$id-title'))).dy;
-  double gapBelow(WidgetTester t, String id) =>
-      t.getBottomLeft(find.byKey(Key('t-$id'))).dy -
-      Tokens.light.borders.hairline -
-      t.getBottomLeft(find.byKey(Key('t-$id-caption'))).dy;
-
-  testWidgets('wide: equal space above and below the figure block, with a '
-      'caption and without', (t) async {
+  testWidgets('wide: one gap for both steps — title to figure, figure to '
+      'caption', (t) async {
     await _pumpStats(
       t,
       size: const Size(900, 400),
       spread: true,
       stats: const [
         StatTileData('a', 'Alpha', 1, caption: 'one done'),
-        StatTileData('b', 'Beta', 2),
+        StatTileData('b', 'Beta', 2, caption: 'two done'),
       ],
     );
-    // One token for both sides: the space above the block is one card inset
-    // and the card's own bottom inset is the same token.
-    final inset = Tokens.light.space.cardInset;
-    expect(gapAbove(t, 'a'), closeTo(inset, 1));
-    expect(gapBelow(t, 'a'), closeTo(inset, 1));
-    expect(gapAbove(t, 'b'), closeTo(inset, 1));
-    expect(gapBelow(t, 'b'), closeTo(inset, 1));
-    expect(gapAbove(t, 'a'), closeTo(gapBelow(t, 'a'), 1));
-    expect(gapAbove(t, 'b'), closeTo(gapBelow(t, 'b'), 1));
-    // The title stays on the top edge, the block under it.
-    expect(
-      t.getTopLeft(find.byKey(const Key('t-a-title'))).dy,
-      closeTo(
-        t.getTopLeft(find.byKey(const Key('t-a'))).dy +
-            Tokens.light.space.cardInsetTop,
-        1,
-      ),
-    );
+    final gap = Tokens.light.space.rowGap;
+    for (final id in ['a', 'b']) {
+      expect(gapTitleToFigure(t, id), closeTo(gap, 1), reason: 'tile $id');
+      expect(gapFigureToCaption(t, id), closeTo(gap, 1), reason: 'tile $id');
+      expect(
+        gapTitleToFigure(t, id),
+        closeTo(gapFigureToCaption(t, id), 1),
+        reason: 'tile $id',
+      );
+    }
     expect(t.takeException(), isNull);
   });
 
@@ -118,42 +124,42 @@ void main() {
         StatTileData('b', 'Beta', 2),
       ],
     );
-    // The captionless tile reserves the caption's line, so its figure sits on
-    // the same line as its neighbour's.
+    // No reserved caption line: the same title-to-figure gap puts both figures
+    // on one line.
     expect(
       t.getTopLeft(find.byKey(const Key('t-b-value'))).dy,
       t.getTopLeft(find.byKey(const Key('t-a-value'))).dy,
     );
+    expect(find.byKey(const Key('t-b-caption')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('wide: a tile is compact — the caption sits one card inset above '
+      'the bottom edge', (t) async {
+    await _pumpStats(
+      t,
+      size: const Size(1200, 600),
+      stats: const [
+        StatTileData('a', 'Alpha', 1, caption: 'one done'),
+        StatTileData('b', 'Beta', 2),
+      ],
+    );
+    final inset = Tokens.light.space.cardInset;
+    // The Wrap layout gives each tile its natural height.
+    expect(gapContentToBottom(t, 'a'), closeTo(inset, 1));
+    expect(gapContentToBottom(t, 'b'), closeTo(inset, 1));
     expect(
-      t.getBottomLeft(find.byKey(const Key('t-b-caption'))).dy,
-      t.getBottomLeft(find.byKey(const Key('t-a-caption'))).dy,
+      t.getTopLeft(find.byKey(const Key('t-a-title'))).dy,
+      closeTo(
+        t.getTopLeft(find.byKey(const Key('t-a'))).dy +
+            Tokens.light.space.cardInsetTop,
+        1,
+      ),
     );
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('the block is centred vertically only: figure and caption keep '
-      'the title\'s left edge', (t) async {
-    for (final size in const [Size(900, 400), Size(360, 600)]) {
-      await _pumpStats(
-        t,
-        size: size,
-        spread: true,
-        stats: const [
-          StatTileData('a', 'Alpha', 1, caption: 'one done'),
-          StatTileData('b', 'Beta', 2),
-        ],
-      );
-      for (final id in ['a', 'b']) {
-        final left = t.getTopLeft(find.byKey(Key('t-$id-title'))).dx;
-        expect(t.getTopLeft(find.byKey(Key('t-$id-value'))).dx, left);
-        expect(t.getTopLeft(find.byKey(Key('t-$id-caption'))).dx, left);
-      }
-    }
-    expect(t.takeException(), isNull);
-  });
-
-  testWidgets('wide: a tile stretched by a taller neighbour splits the extra '
-      'space above and below the block', (t) async {
+  testWidgets('wide: a stretched tile keeps the block at the top', (t) async {
     await _pumpStats(
       t,
       size: const Size(1200, 900),
@@ -170,31 +176,50 @@ void main() {
         StatTileData('d', 'Delta', 4, caption: 'four done'),
       ],
     );
-    final inset = Tokens.light.space.cardInset;
+    final gap = Tokens.light.space.rowGap;
     // The two-line caption makes the row taller than this tile's own content.
     expect(
-      t.getSize(find.byKey(const Key('t-b'))).height,
+      t.getSize(find.byKey(const Key('t-d'))).height,
       t.getSize(find.byKey(const Key('t-a'))).height,
     );
-    // The extra is shared, not heaped above the figure.
-    expect(gapAbove(t, 'b'), greaterThan(inset));
-    expect(gapAbove(t, 'b'), closeTo(gapBelow(t, 'b'), 1));
-    expect(gapAbove(t, 'c'), closeTo(gapBelow(t, 'c'), 1));
-    // The title stays at the top.
+    // The extra the row gives is at the bottom, not between title and figure.
+    for (final id in ['b', 'c', 'd']) {
+      expect(gapTitleToFigure(t, id), closeTo(gap, 1), reason: 'tile $id');
+      expect(
+        t.getTopLeft(find.byKey(Key('t-$id-value'))).dy,
+        t.getTopLeft(find.byKey(const Key('t-a-value'))).dy,
+        reason: 'tile $id',
+      );
+    }
     expect(
-      t.getTopLeft(find.byKey(const Key('t-b-title'))).dy,
-      closeTo(
-        t.getTopLeft(find.byKey(const Key('t-b'))).dy +
-            Tokens.light.space.cardInsetTop,
-        1,
-      ),
+      gapContentToBottom(t, 'c'),
+      greaterThan(gap + Tokens.light.space.cardInset),
     );
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('phone: equal space above and below the figure block', (
-    t,
-  ) async {
+  testWidgets('figure and caption keep the title left edge', (t) async {
+    for (final size in const [Size(900, 400), Size(360, 600)]) {
+      await _pumpStats(
+        t,
+        size: size,
+        spread: true,
+        stats: const [
+          StatTileData('a', 'Alpha', 1, caption: 'one done'),
+          StatTileData('b', 'Beta', 2, caption: 'two done'),
+        ],
+      );
+      for (final id in ['a', 'b']) {
+        final left = t.getTopLeft(find.byKey(Key('t-$id-title'))).dx;
+        expect(t.getTopLeft(find.byKey(Key('t-$id-value'))).dx, left);
+        expect(t.getTopLeft(find.byKey(Key('t-$id-caption'))).dx, left);
+      }
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('phone: equal heights, one gap for both steps, figures on one '
+      'line', (t) async {
     await _pumpStats(
       t,
       size: const Size(360, 800),
@@ -204,16 +229,38 @@ void main() {
         StatTileData('b', 'Beta', 2),
       ],
     );
+    final gap = Tokens.light.space.rowGap;
     expect(
       t.getSize(find.byKey(const Key('t-b'))).height,
       t.getSize(find.byKey(const Key('t-a'))).height,
     );
-    for (final id in ['a', 'b']) {
-      expect(gapAbove(t, id), closeTo(gapBelow(t, id), 1), reason: 'tile $id');
-    }
+    expect(gapTitleToFigure(t, 'a'), closeTo(gap, 1));
+    expect(gapFigureToCaption(t, 'a'), closeTo(gap, 1));
+    expect(gapTitleToFigure(t, 'b'), closeTo(gap, 1));
     expect(
       t.getTopLeft(find.byKey(const Key('t-b-value'))).dy,
       t.getTopLeft(find.byKey(const Key('t-a-value'))).dy,
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('phone: no overflow at 320 px', (t) async {
+    await _pumpStats(
+      t,
+      size: const Size(320, 600),
+      touch: true,
+      stats: const [
+        StatTileData(
+          'a',
+          'Alpha',
+          1234,
+          caption:
+              'a caption that has to '
+              'wrap onto a second line',
+        ),
+        StatTileData('b', 'Beta', 2),
+        StatTileData('c', 'Gamma', 3, caption: 'three done'),
+      ],
     );
     expect(t.takeException(), isNull);
   });
