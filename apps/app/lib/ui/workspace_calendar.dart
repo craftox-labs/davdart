@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../state/app_state.dart';
 import 'calendar_view.dart';
 import 'page_layout.dart';
-import 'theme.dart';
+import 'page_subtitle.dart';
 
 /// The workspace Calendar page: the shared [CalendarView] (month grid and
 /// the picked day's agenda, Day/Week/Month/Year) over every event and dated
@@ -21,7 +21,6 @@ class WorkspaceCalendarPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
     builder: (context, _) {
-      final t = tokensOf(context);
       final n = state.projectIndex.projects().length;
       return Column(
         key: const Key('ws-page-calendar'),
@@ -29,11 +28,9 @@ class WorkspaceCalendarPage extends StatelessWidget {
         children: [
           Padding(
             padding: pagePadding(context).copyWith(bottom: 0),
-            child: Text(
+            child: PageSubtitle(
               'Events and dated tasks across $n '
               '${n == 1 ? 'project' : 'projects'}',
-              key: const Key('ws-subtitle'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
             ),
           ),
           Expanded(

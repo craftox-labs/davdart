@@ -19,6 +19,7 @@ import 'drag_drop.dart' show MoveDropTarget;
 import 'sections.dart' show notesTreeRows;
 import 'note_list_row.dart';
 import 'page_layout.dart';
+import 'page_subtitle.dart';
 import 'parts.dart' show field;
 import 'table_head.dart';
 import 'theme.dart';
@@ -170,12 +171,10 @@ class _NotesListPageState extends State<NotesListPage> {
             spacing: t.space.inlineGap,
             children: [
               Expanded(
-                child: Text(
+                child: PageSubtitle(
                   scope.workspace
                       ? 'Every note across $n ${n == 1 ? 'project' : 'projects'}'
                       : 'Every note in ${_scopeName()}',
-                  key: const Key('ws-subtitle'),
-                  style: t.type.captionStyle.copyWith(color: t.muted),
                 ),
               ),
               if (canAdd && _by == NoteGroupBy.tree)

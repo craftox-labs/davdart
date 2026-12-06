@@ -807,6 +807,15 @@ void main() {
       );
     });
 
+    test('a workspace page subtitle is the one PageSubtitle', () {
+      final found = <String>[];
+      for (final f in _uiFiles()) {
+        if (f.path == 'lib/ui/page_subtitle.dart') continue;
+        if (_literal(f).contains("Key('ws-subtitle')")) found.add(f.path);
+      }
+      expect(found, isEmpty, reason: 'use PageSubtitle: $found');
+    });
+
     test('the private-widget rule catches each shared-piece name', () {
       for (final n in ['_TaskCard', '_NoteRow', '_Pill', '_XTile', '_YBadge']) {
         expect(_privateIn('x', 'class $n extends StatelessWidget {}'), {

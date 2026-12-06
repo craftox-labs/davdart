@@ -13,6 +13,7 @@ import 'hairline.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
+import 'page_subtitle.dart';
 import 'parts.dart' show field;
 import 'property/property_defs.dart' show statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
@@ -108,10 +109,8 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             spacing: t.space.inlineGap,
             children: [
               Expanded(
-                child: Text(
+                child: PageSubtitle(
                   'Every task across $n ${n == 1 ? 'project' : 'projects'}',
-                  key: const Key('ws-subtitle'),
-                  style: t.type.captionStyle.copyWith(color: t.muted),
                 ),
               ),
               if (canAdd)
