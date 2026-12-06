@@ -251,8 +251,7 @@ class _NotesListPageState extends State<NotesListPage> {
     );
 
     final anyOpen = groups.any((g) => !_folds.isCollapsed(_groupKey(g)));
-    final Widget? foldAll =
-        _by == NoteGroupBy.none || _by == NoteGroupBy.tree || groups.isEmpty
+    final Widget? foldAll = _by == NoteGroupBy.tree || groups.isEmpty
         ? null
         : KeyedSubtree(
             key: const Key('wn-fold-all'),
@@ -292,8 +291,6 @@ class _NotesListPageState extends State<NotesListPage> {
           _tree(context, entries)
         else if (groups.isEmpty)
           const EmptyState('No matches', key: Key('wn-no-match'))
-        else if (_by == NoteGroupBy.none)
-          rows(groups.single)
         else
           for (final g in groups)
             CollapsibleSection(

@@ -137,15 +137,15 @@ void main() {
     expect(_k('wn-group-folder-'), findsOneWidget);
     expect(find.text('No folder'), findsOneWidget);
 
-    // Ungrouped: one flat list, no fold toggle.
+    // No flat, ungrouped option: the menu offers Folder, Project and Tree.
     await t.tap(_k('wn-group'));
     await t.pumpAndSettle();
-    await t.tap(_k('wn-group-by-none'));
+    expect(_k('wn-group-by-none'), findsNothing);
+    expect(_k('wn-group-by-folder'), findsOneWidget);
+    expect(_k('wn-group-by-project'), findsOneWidget);
+    expect(_k('wn-group-by-tree'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
     await t.pumpAndSettle();
-    expect(_k('wn-fold-all'), findsNothing);
-    for (final u in ['n1', 'n2', 'n3', 'loose']) {
-      expect(_k('wn-row-$u'), findsOneWidget, reason: u);
-    }
     await t.pump(const Duration(seconds: 1));
   });
 
