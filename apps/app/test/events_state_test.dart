@@ -6,7 +6,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/state/tab_state.dart';
-import 'package:davdart_app/ui/events_panel.dart';
+import 'package:davdart_app/ui/agenda_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

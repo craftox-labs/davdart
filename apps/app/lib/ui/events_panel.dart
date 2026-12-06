@@ -1,5 +1,3 @@
-import 'dot_badge.dart';
-
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -8,24 +6,19 @@ import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/task_rules.dart';
 import '../state/key_nav.dart';
-import '../state/note_drag.dart';
+import 'agenda_card.dart';
 import 'collapsible_section.dart';
-import 'chips.dart';
 import 'day_card.dart';
-import 'drag_drop.dart';
 import 'key_nav_ui.dart';
 import 'event_menu.dart';
 import 'panel_tags_drawer.dart';
 import 'parts.dart';
 import 'side_panel.dart';
 import 'empty_state.dart';
-import 'surface.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
 import 'page_layout.dart';
 import 'theme.dart';
-import 'overflow_tip.dart';
-import 'workspace_avatar.dart';
 
 /// The Events side panel section: an agenda of the Space's events. Today and
 /// Tomorrow, Upcoming (the rest of the next 30 days, recurring events
@@ -325,10 +318,10 @@ class EventsPanel extends StatelessWidget {
                                 nav: state.nav,
                                 list: 'events',
                                 id: eventRowId(o),
-                                child: EventRow(
+                                child: AgendaRow(
                                   key: eventRowKey(o),
                                   state: state,
-                                  occurrence: o,
+                                  entry: AgendaEntry.event(o),
                                   showDay: s.$1 == 'upcoming' || s.$1 == 'past',
                                   onOpen: onPick,
                                 ),
@@ -339,10 +332,10 @@ class EventsPanel extends StatelessWidget {
                                 nav: state.nav,
                                 list: 'events',
                                 id: 'task-row-${k.uid}',
-                                child: TaskDueRow(
+                                child: AgendaRow(
                                   key: Key('task-row-${k.uid}'),
                                   state: state,
-                                  task: k,
+                                  entry: AgendaEntry.task(k, taskDueDay(k)!),
                                   showDay: s.$1 == 'upcoming' || s.$1 == 'past',
                                   onOpen: onPick,
                                 ),
@@ -356,268 +349,6 @@ class EventsPanel extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// The key of an agenda row: `event-row-<uid>`, with `@<yyyymmddThhmm>` of
-/// the start added for a repeating event (each of its occurrences has a row;
-/// an override moved onto another instance's day still differs by time). An
-/// occurrence replaced by an override and the one it was moved onto cannot
-/// share a start, but an exact tie gets the original instance id added.
-Key eventRowKey(EventOccurrence o) => Key(eventRowId(o));
-
-/// The string inside [eventRowKey].
-String eventRowId(EventOccurrence o) {
-  if (!o.event.isRecurring) return 'event-row-${o.event.uid}';
-  final s = o.start;
-  String t(int n) => n.toString().padLeft(2, '0');
-  final at = '${s.year}${t(s.month)}${t(s.day)}T${t(s.hour)}${t(s.minute)}';
-  final id = o.isOverride ? '#${o.recurrenceId?.value ?? ''}' : '';
-  return 'event-row-${o.event.uid}@$at$id';
-}
-
-/// One occurrence as a row: time (or "All day", with the day above it in the
-/// Upcoming and Past lists), title and location, a repeat marker. A cancelled
-/// event is struck through. Click opens it per the "open in" setting, right
-/// click opens the event menu, and it drags onto a Space.
-class EventRow extends StatelessWidget {
-  const EventRow({
-    super.key,
-    required this.state,
-    required this.occurrence,
-    this.showDay = false,
-    this.onOpen,
-  });
-  final AppState state;
-  final EventOccurrence occurrence;
-  final bool showDay;
-  final VoidCallback? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final o = occurrence;
-    final uid = o.event.uid;
-    final selected = state.peekUid == uid || state.mainEventUid == uid;
-    final muted = t.type.captionStyle.copyWith(color: t.muted);
-    final cancelled = o.isCancelled;
-    return EventContextMenu(
-      state: state,
-      uid: uid,
-      onOpen: onOpen,
-      child: NoteDraggable(
-        uid: uid,
-        source: NoteDragSource.list,
-        label: o.summary,
-        child: FTappable(
-          onPress: () {
-            state.clickEvent(uid);
-            onOpen?.call();
-          },
-          child: Surface(
-            selected: selected,
-            square: true,
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.xs,
-              vertical: t.space.sm,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: t.sizes.eventTime,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (showDay)
-                        OverflowTip(
-                          dayLabel(o.start).split(' ').take(2).join(' '),
-                          textKey: Key('event-day-$uid'),
-                          style: muted,
-                        ),
-                      OverflowTip(
-                        o.allDay ? 'All day' : timeLabel(o.start),
-                        textKey: Key('event-time-$uid'),
-                        style: muted,
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: t.space.md),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _ProjectMark(state: state, uid: uid),
-                      SizedBox(width: t.space.inlineGapTight),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            OverflowTip(
-                              o.summary.isEmpty ? '(no title)' : o.summary,
-                              style: cancelled
-                                  ? t.type.strikethrough.copyWith(
-                                      color: t.muted,
-                                    )
-                                  : null,
-                            ),
-                            if (o.location.isNotEmpty)
-                              OverflowTip(
-                                o.location,
-                                textKey: Key('event-location-$uid'),
-                                style: muted,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                UnseenDot(state: state, uid: uid),
-                AssigneeLabel(state: state, uid: uid),
-                if (o.event.isRecurring) ...[
-                  SizedBox(width: t.space.sm),
-                  Padding(
-                    padding: EdgeInsets.only(top: t.space.xxs),
-                    child: Icon(
-                      FLucideIcons.repeat,
-                      key: Key('event-repeat-$uid'),
-                      size: t.icons.sm,
-                      color: t.muted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A task with a due date, in the Calendar agenda: the same shape as an event
-/// row, marked as a task. Tapping opens the task.
-class TaskDueRow extends StatelessWidget {
-  const TaskDueRow({
-    super.key,
-    required this.state,
-    required this.task,
-    this.showDay = false,
-    this.onOpen,
-  });
-  final AppState state;
-  final Task task;
-  final bool showDay;
-  final VoidCallback? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final muted = t.type.captionStyle.copyWith(color: t.muted);
-    final day = taskDueDay(task);
-    final selected =
-        state.peekUid == task.uid || state.selectedTaskUid == task.uid;
-    final overdue = isTaskOverdue(task, DateTime.now());
-    return FTappable(
-      onPress: () {
-        state.clickTask(task.uid);
-        onOpen?.call();
-      },
-      child: Surface(
-        selected: selected,
-        square: true,
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.xs,
-          vertical: t.space.sm,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: t.sizes.eventTime,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (showDay && day != null)
-                    OverflowTip(
-                      dayLabel(day).split(' ').take(2).join(' '),
-                      textKey: Key('task-day-${task.uid}'),
-                      style: muted,
-                    ),
-                  // The due time when the task has one, else the word.
-                  OverflowTip(
-                    task.due != null && !task.due!.allDay
-                        ? timeLabel(task.due!.localDay ?? day ?? DateTime.now())
-                        : 'Due',
-                    textKey: Key('task-time-${task.uid}'),
-                    style: overdue
-                        ? muted.copyWith(color: t.statusBlocked)
-                        : muted,
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: t.space.md),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ProjectMark(state: state, uid: task.uid),
-                  SizedBox(width: t.space.inlineGapTight),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        OverflowTip(
-                          task.summary.isEmpty ? '(no title)' : task.summary,
-                          style: t.type.bodyStyle,
-                        ),
-                        Row(
-                          children: [
-                            Icon(
-                              FLucideIcons.listChecks,
-                              size: t.icons.sm,
-                              color: t.muted,
-                            ),
-                            SizedBox(width: t.space.xxs),
-                            Text('Task', style: muted),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The agenda row's leading mark: a dot in the item's project colour before
-/// its title, with the gutter kept (but empty) when the item is outside any
-/// project, so the titles of a day's rows stay in one column whichever
-/// project they belong to.
-class _ProjectMark extends StatelessWidget {
-  const _ProjectMark({required this.state, required this.uid});
-
-  final AppState state;
-  final String uid;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final colour = projectColourOf(state, t, uid);
-    return SizedBox(
-      width: t.sizes.calendarDot,
-      child: colour == null
-          ? null
-          : StatusDot(null, color: colour.solid, size: t.sizes.calendarDot),
     );
   }
 }

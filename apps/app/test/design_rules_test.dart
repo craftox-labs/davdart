@@ -259,6 +259,19 @@ final _rules = <_Rule>[
     bad: 'class _Note extends StatelessWidget {}',
   ),
   _Rule(
+    'agenda rows are the one shared AgendaRow',
+    // The Events panel, the calendar page's agenda and the picked-day card all
+    // build their rows from one row with a kind variant (AgendaRow,
+    // agenda_card.dart); the separate EventRow and TaskDueRow, or a private
+    // copy of their shape, may not return.
+    RegExp(
+      r'class\s+_?(?:EventRow|TaskDueRow|Agenda\w*Row)\w*\s+extends|'
+      r'\b(?:EventRow|TaskDueRow)\(',
+    ),
+    exempt: {'lib/ui/agenda_card.dart'},
+    bad: 'class TaskDueRow extends StatelessWidget {}',
+  ),
+  _Rule(
     'the picked-day card is the shared DayCard',
     // The Calendar page and the Events panel's day pin are one card; its
     // empty caption belongs to DayCard, so a hand-built copy that spells it
@@ -341,7 +354,7 @@ final _rules = <_Rule>[
     // page file to the `only` list when it moves onto the grid.
     RegExp(r'\b(?:Expanded|Flexible)\(\s*flex:'),
     only: RegExp(
-      r'lib/ui/(?:workspace_overview|project_overview|home_page)\.dart$',
+      r'lib/ui/(?:workspace_overview|project_overview|home_page|calendar_view)\.dart$',
     ),
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
@@ -629,7 +642,6 @@ final _rules = <_Rule>[
       'lib/ui/command_palette.dart': 15,
       'lib/ui/comments_section.dart': 12,
       'lib/ui/count_badge.dart': 3,
-      'lib/ui/day_card.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
       'lib/ui/detail_view.dart': 10,
@@ -640,7 +652,7 @@ final _rules = <_Rule>[
       'lib/ui/event_detail.dart': 10,
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
-      'lib/ui/events_panel.dart': 13,
+      'lib/ui/events_panel.dart': 4,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
       'lib/ui/inbox_panel.dart': 9,
