@@ -397,7 +397,7 @@ final _rules = <_Rule>[
     // table rows' vertical gap.
     RegExp(r'EdgeInsets\.|\broomy\b'),
     only: RegExp(
-      r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card)\.dart$',
+      r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card|tasks_by_status_card|upcoming_card)\.dart$',
     ),
     allow: {
       'lib/ui/workspace_overview.dart':
@@ -405,6 +405,7 @@ final _rules = <_Rule>[
       // The phone switcher's page inset, the progress line, the stat tile's
       // cardInset, the "+n more" link and the upcoming group gap.
       'lib/ui/project_overview.dart': 5,
+      'lib/ui/tasks_by_status_card.dart': 1, // the status rows' vertical gap
     },
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
   ),
