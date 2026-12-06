@@ -2,7 +2,6 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -149,8 +148,8 @@ void main() {
     final home = _k('rail-home');
     final railTab = _k('rail-tab');
 
-    /// The fill of a rail item marked without joining the panel: the shared
-    /// Surface painted in [Tokens.activeItem], like a collapsed section.
+    /// The fill of a rail item's idle Surface: null while the item is not
+    /// active (the highlight is the joined tab, not a plain fill).
     Color? fillOf(WidgetTester t, Finder item) {
       final box = t.widget<DecoratedBox>(
         find
@@ -180,10 +179,12 @@ void main() {
       expect(s.sidebarCollapsed, isTrue);
       expect(_k('side-header'), findsNothing);
       expect(prefs.read('davdart.sidebar.collapsed.v1'), 'true');
-      // Marked as the current place, never as a tab joined to the panel.
+      // Marked as the current place, with the same joined tab as every other
+      // rail item.
       expect(t.widget<SectionButton>(home).active, isTrue);
-      expect(find.descendant(of: home, matching: railTab), findsNothing);
-      expect(fillOf(t, home), Tokens.light.activeItem);
+      expect(find.descendant(of: home, matching: railTab), findsOneWidget);
+      // No other item paints one beside it.
+      expect(railTab, findsOneWidget);
       // Already Home with the panel folded: a second press changes nothing.
       await t.tap(home);
       await t.pumpAndSettle();

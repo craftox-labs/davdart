@@ -15,7 +15,6 @@ import 'catalog_helper.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
-import 'package:davdart_app/ui/surface.dart';
 import 'package:davdart_app/ui/list_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -1269,7 +1268,14 @@ void main() {
         findsOneWidget,
       );
       final painter =
-          t.widget<CustomPaint>(find.byKey(const Key('rail-tab'))).painter!
+          t
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: find.byKey(const Key('rail-settings')),
+                      matching: find.byKey(const Key('rail-tab')),
+                    ),
+                  )
+                  .painter!
               as RailTabPainter;
       expect(painter.fill, Tokens.light.activeItem);
       expect(
@@ -1279,12 +1285,19 @@ void main() {
         ),
         findsNothing,
       );
-      // A personal item shows its page, folding the panel; the page is the
-      // active item, so no tab is painted.
+      // A personal item shows its page and folds the panel; the page is the
+      // active item, marked with the same joined tab as every other one.
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
       expect(state.workspacePage, WorkspacePage.notes);
-      expect(find.byKey(const Key('rail-tab')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('rail-notes')),
+          matching: find.byKey(const Key('rail-tab')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('rail-tab')), findsOneWidget);
       // The shared Notes page lists the plain notes (board items are the
       // Tasks page's, as everywhere else).
       expect(find.text('Loose note'), findsWidgets);
@@ -1316,31 +1329,27 @@ void main() {
       expect(find.byKey(const Key('ws-page-tasks')), findsOneWidget);
     });
 
-    testWidgets('collapsed: the active icon is a plain highlight', (t) async {
+    testWidgets('collapsed: the active icon keeps the joined tab', (t) async {
       final state = await multi(t, const Size(1400, 900));
       // Away from Home, so the folded section is the one current place.
       state.openNoteTab('c');
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('rail-tab')), findsNothing);
-      // The rail item is the shared Surface: its fill is the highlight.
-      final box =
-          t
-                  .widget<DecoratedBox>(
-                    find
-                        .descendant(
-                          of: find.descendant(
-                            of: find.byKey(const Key('rail-notes')),
-                            matching: find.byType(Surface),
-                          ),
-                          matching: find.byType(DecoratedBox),
-                        )
-                        .first,
-                  )
-                  .decoration
-              as BoxDecoration;
-      expect(box.color, Tokens.light.activeItem);
+      // Folded or docked, the highlight is the same tab, painted in the
+      // active item token over the panel's border.
+      final tab = find.byKey(const Key('rail-tab'));
+      expect(tab, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('rail-notes')),
+          matching: tab,
+        ),
+        findsOneWidget,
+      );
+      final painter =
+          t.widget<CustomPaint>(tab).painter! as RailTabPainter;
+      expect(painter.fill, Tokens.light.activeItem);
       expect(state.section, Section.notes);
     });
 
@@ -1407,7 +1416,12 @@ void main() {
       // A panel-only section carries the tab: personal items mark their page.
       state.setSection(Section.settings);
       await t.pumpAndSettle();
-      final tab = find.byKey(const Key('rail-tab'));
+      // At Home the docked panel's section marks itself too, so the tab is
+      // scoped to the item.
+      final tab = find.descendant(
+        of: find.byKey(const Key('rail-settings')),
+        matching: find.byKey(const Key('rail-tab')),
+      );
       final p = t.widget<CustomPaint>(tab).painter! as RailTabPainter;
       final box = t.getRect(tab);
       final panel = t.getRect(find.byKey(const Key('shell-panel')));
