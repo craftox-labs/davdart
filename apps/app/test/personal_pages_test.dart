@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/note_draft.dart';
@@ -363,6 +364,52 @@ void main() {
       // Nothing project-shaped on the calendar either.
       expect(find.text('Project'), findsNothing);
       expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('the personal calendar is mine only', () {
+    testWidgets('another person\'s items stay off my Calendar, not a workspace\'s', (
+      t,
+    ) async {
+      final (s, other) = await _app(t);
+      final now = DateTime.now();
+      final due = ICalDate.date(now.year, now.month, now.day);
+      final mine = (await t.runAsync(() => s.addTask('Mine', due: due)))!;
+      final theirs = (await t.runAsync(() => s.addTask('Theirs', due: due)))!;
+      await t.runAsync(() => s.setAssignee(theirs, 'claude'));
+      final myEvent = (await t.runAsync(
+        () => s.addEvent('My event', start: now),
+      ))!;
+      final theirEvent = (await t.runAsync(
+        () => s.addEvent('Their event', start: now),
+      ))!;
+      await t.runAsync(() => s.setAssignee(theirEvent, 'claude'));
+      Finder inAgenda(String x) =>
+          find.descendant(of: _k('calendar-agenda'), matching: find.text(x));
+      s.showPersonalPage(Section.events);
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      // The user space's Calendar is the user's: another person's task and
+      // event are not on it.
+      expect(_k('agenda-task-$mine'), findsOneWidget);
+      expect(_k('agenda-event-row-$myEvent'), findsOneWidget);
+      expect(inAgenda('Mine'), findsOneWidget);
+      expect(inAgenda('My event'), findsOneWidget);
+      expect(inAgenda('Theirs'), findsNothing);
+      expect(inAgenda('Their event'), findsNothing);
+      expect(_k('calendar-task-$theirs'), findsNothing);
+      expect(_k('calendar-event-$theirEvent'), findsNothing);
+      // A workspace's Calendar is the whole workspace, mine or not.
+      await t.runAsync(() => s.switchSpace(other.id));
+      final otherTheirs = (await t.runAsync(
+        () => s.addTask('Their chore', due: due),
+      ))!;
+      await t.runAsync(() => s.setAssignee(otherTheirs, 'claude'));
+      s.showWorkspacePage(WorkspacePage.calendar);
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      expect(inAgenda('Their chore'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
     });
   });

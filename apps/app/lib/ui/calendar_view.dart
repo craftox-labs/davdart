@@ -324,7 +324,16 @@ class _CalendarViewState extends State<CalendarView> {
 
   List<Event> _sourceEvents() {
     if (!state.supportsEvents) return const [];
-    if (widget.whole) return state.events;
+    if (widget.whole) {
+      // A workspace's Calendar is the whole workspace, projects included; the
+      // user's own Space keeps the personal Calendar's rule (see Home's old
+      // one): another person's event is not on it.
+      if (state.inWorkspace) return state.events;
+      return [
+        for (final e in state.events)
+          if (state.isMine(e)) e,
+      ];
+    }
     if (widget.scoped) return state.scopedEvents;
     return [
       for (final e in state.events)
@@ -344,7 +353,15 @@ class _CalendarViewState extends State<CalendarView> {
 
   List<Task> _sourceTasks() {
     if (!state.supportsTasks) return const [];
-    if (widget.whole) return state.tasks;
+    if (widget.whole) {
+      // As the events: a workspace's Calendar keeps every task, the user
+      // space's own only the ones that are the user's.
+      if (state.inWorkspace) return state.tasks;
+      return [
+        for (final t in state.tasks)
+          if (state.isMine(t)) t,
+      ];
+    }
     if (widget.scoped) return state.scopedTasks;
     return [
       for (final t in state.tasks)
