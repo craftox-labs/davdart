@@ -3,6 +3,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
+import 'package:davdart_app/ui/list_page_parts.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/collapsible_section.dart';
 import 'package:davdart_app/ui/theme.dart';
@@ -109,7 +110,11 @@ void main() {
     final cap = t.getRect(find.byKey(const Key('content-cap')).first);
     final first = _r(t, 'board-drop-backlog');
     expect(first.left, closeTo(cap.left + _t.space.pagePaddingH, 1));
-    expect(first.top, closeTo(cap.top + _t.space.pagePaddingTop, 1));
+    // The board's own toolbar (search + Filter) leads the page; the columns
+    // start one card gap below it.
+    final bar = t.getRect(find.byType(ListToolbar).first);
+    expect(bar.top, closeTo(cap.top + _t.space.pagePaddingTop, 1));
+    expect(first.top, closeTo(bar.bottom + _t.space.cardGap, 1));
     expect(_r(t, 'board-drop-backlog').width, _t.sizes.boardColumn);
     expect(
       _r(t, 'board-drop-done').right,
