@@ -15,7 +15,7 @@ Finder _agenda(String k) =>
 Finder _agendaText(String x) =>
     find.descendant(of: _k('calendar-agenda'), matching: find.text(x));
 
-/// Home's Calendar view in the app shell, at [size].
+/// The personal Calendar page in the app shell, at [size].
 Future<AppState> _calendar(
   WidgetTester t, {
   Size size = const Size(1200, 900),
@@ -23,7 +23,7 @@ Future<AppState> _calendar(
   List<Task> tasks = const [],
 }) async {
   final s = await pumpTasksApp(t, events: events, tasks: tasks, size: size);
-  s.setHomeView(HomeView.calendar);
+  s.showPersonalPage(Section.events);
   await t.pumpAndSettle();
   return s;
 }
