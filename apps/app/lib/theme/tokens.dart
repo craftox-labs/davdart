@@ -1049,13 +1049,19 @@ class Tokens {
     required double viewport,
     required int weeks,
     double bottomInset = 0,
+    bool toolbarStacked = false,
   }) {
-    // The view's toolbar sits above the grid, in the page's padding.
+    // The view's toolbar sits above the grid, in the page's padding: one row
+    // of search and buttons while it is wide, two (the search, then the
+    // buttons) under [tableBreakpoint].
+    final toolbar =
+        sizes.toolbarRow * (toolbarStacked ? 2 : 1) +
+        (toolbarStacked ? space.inlineGap : 0);
     final chrome =
         space.md +
         bottomInset +
         space.xl +
-        sizes.toolbarRow +
+        toolbar +
         space.cardGap +
         space.sm * 2 +
         borders.hairline * 2 +

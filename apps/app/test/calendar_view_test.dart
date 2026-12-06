@@ -1558,6 +1558,43 @@ void main() {
     expect(t.getBottomLeft(bar).dy, lessThanOrEqualTo(row.bottom));
   });
 
+  testWidgets('a six-week month fits 700x1000, where the toolbar stacks', (
+    t,
+  ) async {
+    // Between the stack and table breakpoints the grid is wide while the
+    // toolbar takes two rows: the height budget must leave both.
+    final s = await _state(
+      t,
+      events: [
+        Event(
+          uid: 'offsite',
+          summary: 'Offsite',
+          dtstart: ICalDate.date(2026, 11, 27),
+          dtend: ICalDate.date(2026, 12, 2),
+        ),
+      ],
+    );
+    await _pump(t, s, size: const Size(700, 1000));
+    expect(_k('calendar-day-2026-12-6'), findsOneWidget);
+    final scroll = t.state<ScrollableState>(
+      find
+          .descendant(
+            of: _k('calendar-view'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(scroll.position.maxScrollExtent, lessThan(1));
+    expect(
+      t.getBottomLeft(_k('calendar-day-2026-12-6')).dy,
+      lessThanOrEqualTo(1000),
+    );
+    final row = t.getRect(_k('calendar-day-2026-11-30'));
+    final sizes = Tokens.light.sizes;
+    expect(row.height, greaterThanOrEqualTo(sizes.calendarRowMin));
+    expect(row.height, lessThanOrEqualTo(sizes.calendarCellChips));
+  });
+
   testWidgets('a project Calendar at 1265x800 scrolls as one piece', (t) async {
     final s = await _state(t);
     await _pump(t, s, size: const Size(1265, 800), scoped: true);

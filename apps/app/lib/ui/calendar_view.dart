@@ -631,6 +631,9 @@ class _CalendarViewState extends State<CalendarView> {
                     viewport: c.maxHeight,
                     weeks: weeks,
                     bottomInset: fabInset(context),
+                    // The toolbar stacks under the table breakpoint, so the
+                    // grid's budget leaves its second row.
+                    toolbarStacked: c.maxWidth < Tokens.tableBreakpoint,
                   )
                 : t.sizes.touchTarget;
             final grid = _grid(
