@@ -803,12 +803,38 @@ class AppState extends ChangeNotifier {
     if (!narrow) setSidebarCollapsed(true);
   }
 
+  /// The page open in flight (see [openPersonalPage]): a second press waits
+  /// for it instead of starting a switch of its own.
+  Future<bool>? _pageOpen;
+
   /// [showPersonalPage] after opening the user space when another is mounted.
   /// False when it stayed put (the user kept editing unsaved changes).
+  ///
+  /// One open runs at a time: a press that lands while a switch is in flight
+  /// waits for it and then opens its own page. Two unqueued presses would race
+  /// two switches (two loads and, with drafts, two settle dialogs), the second
+  /// arriving after the first's selection, so it saw the Space it was asking
+  /// for and dropped the press.
   Future<bool> openPersonalPage(Section s) async {
+    final pending = _pageOpen;
+    if (pending != null) await pending;
+    final opening = _openPersonalPageNow(s);
+    _pageOpen = opening;
+    try {
+      return await opening;
+    } finally {
+      if (identical(_pageOpen, opening)) _pageOpen = null;
+    }
+  }
+
+  Future<bool> _openPersonalPageNow(Section s) async {
     final c = catalog;
-    if (c != null && c.userSpaceId != null && !isUserSpaceMounted) {
-      if (!await switchSpace(c.userSpaceId!)) return false;
+    final id = c?.userSpaceId;
+    if (id != null && !isUserSpaceMounted) {
+      // False means "the user kept editing unsaved changes" or "the Space
+      // changed to the one asked for in the meantime"; only the first stays
+      // put, so re-check the mount before giving the press up.
+      if (!await switchSpace(id) && !isUserSpaceMounted) return false;
     }
     showPersonalPage(s);
     return true;

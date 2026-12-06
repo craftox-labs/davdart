@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/note_draft.dart';
@@ -279,6 +281,40 @@ void main() {
       expect(s.sidebarCollapsed, isTrue);
       await t.pump(const Duration(seconds: 1));
     });
+  });
+
+  test('a second page press waits for the open in flight', () async {
+    final storage = MemoryStorage();
+    final c = catalogWithPlanning(storage);
+    c.add('Other');
+    final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+    await s.load();
+    final other = s.spaces.firstWhere((x) => x.id != c.userSpaceId).id;
+    await s.switchSpace(other);
+    await s.addNote('Other draft');
+    final uid = s.notes.firstWhere((n) => n.summary == 'Other draft').uid;
+    s.openNoteTab(uid);
+    s.startEdit(uid);
+    s.draftFor(uid)!.titleController.text = 'Changed';
+    var asked = 0;
+    final gate = Completer<DraftChoice>();
+    s.leaveGuard = () {
+      asked++;
+      return gate.future;
+    };
+    // Two presses land while the switch is still asking about the draft.
+    final first = s.openPersonalPage(Section.tasks);
+    final second = s.openPersonalPage(Section.events);
+    await Future<void>.delayed(Duration.zero);
+    // One open runs at a time: the second waits for the first rather than
+    // entering a switch of its own (and asking a second time).
+    expect(asked, 1);
+    gate.complete(DraftChoice.discard);
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+    expect(s.isUserSpaceMounted, isTrue);
+    // The last press wins.
+    expect(s.workspacePage, WorkspacePage.calendar);
   });
 
   group('the user space has no projects', () {
