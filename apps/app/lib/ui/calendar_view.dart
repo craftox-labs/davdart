@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../state/calendar_list_rules.dart';
 import '../state/event_rules.dart';
 import '../theme/tokens.dart';
+import 'agenda_card.dart';
 import 'calendar_lanes.dart';
 import 'calendar_timegrid.dart';
 import 'card_box.dart';
@@ -28,6 +29,7 @@ import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
 import 'segmented.dart';
 import 'event_menu.dart';
+import 'grid.dart';
 import 'parts.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
@@ -612,16 +614,36 @@ class _CalendarViewState extends State<CalendarView> {
         }
         final shown = _periodStart(_scale, _anchor ?? selected, first);
         final shownTo = _stepped(_scale, shown, 1);
+        // The source under the view's own search and Filter, read once: the
+        // month, week, day and year grids, the picked day and the agenda all
+        // narrow together.
+        final events = _events();
+        final tasks = _tasks();
         final buckets = bucketByDay(
-          events: _events(),
-          tasks: _tasks(),
+          events: events,
+          tasks: tasks,
           from: year || timed ? shown : start,
           to: year || timed ? shownTo : end,
         );
         final bucket = buckets[selected];
         return LayoutBuilder(
           builder: (context, c) {
-            final wide = c.maxWidth >= Tokens.stackBreakpoint;
+            // The grid splits 8:4 with the agenda, but only while its own
+            // cell keeps the width a day cell needs for chips and bars
+            // ([Tokens.stackBreakpoint] of the grid): under that the page is
+            // one column and the agenda goes under the grid, so the month
+            // never loses its entries to a narrow cell. The width is the
+            // page's inside its padding, which is where the grid is laid out.
+            final pagePad = pagePadding(context, fab: true);
+            final contentWidth = c.maxWidth - pagePad.horizontal;
+            final splitWidth = Grid12.columnsWidth(
+              contentWidth,
+              t.space.cardGap,
+              8,
+            );
+            final beside = splitWidth >= Tokens.stackBreakpoint;
+            final gridWidth = beside ? splitWidth : contentWidth;
+            final wide = gridWidth >= Tokens.stackBreakpoint;
             // Wide rows share the height the view leaves under its header, so
             // a six-week month fits an 800-high window instead of running
             // past its bottom edge; under the least row height the grid keeps
@@ -648,6 +670,10 @@ class _CalendarViewState extends State<CalendarView> {
               selected: selected,
               buckets: buckets,
               wide: wide,
+              // The switcher keeps the header row only while its labels fit
+              // beside the title and the arrows; under that width its icons
+              // stand in, at the same place.
+              switcherIcons: gridWidth < Tokens.tableBreakpoint,
               rowHeight: rowHeight,
               viewport: c.maxHeight,
             );
@@ -658,6 +684,15 @@ class _CalendarViewState extends State<CalendarView> {
               day: selected,
               bucket: bucket,
             );
+            final agenda = AgendaCard(
+              state: state,
+              events: events,
+              tasks: tasks,
+              now: clock,
+            );
+            // A wide Home leaves the picked day to the Calendar panel beside
+            // it; every other page shows the day's own card.
+            final showDay = !(beside && !_own);
             final toolbar = _toolbar(
               context,
               wide: c.maxWidth >= Tokens.tableBreakpoint,
@@ -667,7 +702,7 @@ class _CalendarViewState extends State<CalendarView> {
               // The page roles, like every other page scroll: the view starts
               // its toolbar at the same gap under the page header as the list
               // pages and the Board, so switching pages does not move it.
-              padding: pagePadding(context, fab: true),
+              padding: pagePad,
               // The shared toolbar slot sits above the grid, as on the list
               // pages and the Board; the scale switcher and the period
               // arrows stay in the grid's own header.
@@ -676,23 +711,37 @@ class _CalendarViewState extends State<CalendarView> {
                 children: [
                   toolbar,
                   SizedBox(height: t.space.cardGap),
-                  // Home and a project's Calendar share the shape: the grid at
-                  // the width it has, the picked day under it. On Home wide the
-                  // day is the Calendar panel's (the grid stands alone); a
-                  // project's Calendar has no panel day of its own, so its card
-                  // stays under the grid at every width rather than beside it as
-                  // a second column.
-                  if (wide && !_own)
-                    grid
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        grid,
-                        SizedBox(height: t.space.lg),
-                        list,
-                      ],
-                    ),
+                  // The grid and the agenda side by side wide (8:4), the
+                  // picked day's card under both at the full page width as it
+                  // was. Narrow, one column: the grid, the picked day, then
+                  // the agenda. On Home wide the picked day is the Calendar
+                  // panel's, so no card here.
+                  Grid12(
+                    key: const Key('calendar-columns'),
+                    cells: beside
+                        ? [
+                            GridCell(span: 8, child: grid),
+                            GridCell(span: 4, child: agenda),
+                            if (showDay) GridCell(span: 12, child: list),
+                          ]
+                        : [
+                            GridCell(
+                              span: 12,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  grid,
+                                  if (showDay) ...[
+                                    SizedBox(height: t.space.lg),
+                                    list,
+                                  ],
+                                  SizedBox(height: t.space.cardGap),
+                                  agenda,
+                                ],
+                              ),
+                            ),
+                          ],
+                  ),
                 ],
               ),
             );
@@ -788,6 +837,7 @@ class _CalendarViewState extends State<CalendarView> {
     required DateTime selected,
     required Map<DateTime, DayBucket> buckets,
     required bool wide,
+    required bool switcherIcons,
     required double rowHeight,
     required double viewport,
   }) {
@@ -799,7 +849,7 @@ class _CalendarViewState extends State<CalendarView> {
     final switcher = Segmented<CalendarScale>(
       key: const Key('calendar-scale'),
       fullWidth: !wide,
-      iconsOnly: !wide,
+      iconsOnly: !wide || switcherIcons,
       value: _scale,
       onChanged: (v) => _setScale(v, selected),
       segments: const [
@@ -830,6 +880,7 @@ class _CalendarViewState extends State<CalendarView> {
       ],
     );
     return CardBox(
+      key: const Key('calendar-grid'),
       // No top padding: the header row is centred in its own height, so the
       // switcher has the same room above as below it (down to the rule).
       padding: EdgeInsets.fromLTRB(t.space.sm, 0, t.space.sm, t.space.sm),

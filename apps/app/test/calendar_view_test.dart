@@ -1238,10 +1238,14 @@ void main() {
       t.getTopLeft(bar).dx,
       closeTo(t.getTopLeft(_k('calendar-day-2026-11-20')).dx + 2, 1),
     );
-    // Its days carry no chip for it; the bar's title is the only one.
+    // Its days carry no chip for it: the bar's own title is the one on the
+    // grid (the agenda beside the grid lists the event again, as its own row).
     expect(_k('calendar-chip-2026-11-20-0'), findsNothing);
     expect(_k('calendar-chip-2026-11-21-0'), findsNothing);
-    expect(find.text('Artist visit'), findsOneWidget);
+    expect(
+      find.descendant(of: bar, matching: find.text('Artist visit')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a press on a bar opens the event and picks the day pressed', (
@@ -1584,10 +1588,16 @@ void main() {
           )
           .first,
     );
-    expect(scroll.position.maxScrollExtent, lessThan(1));
+    // The grid still fits the window on its own; the page scrolls for the
+    // agenda that stands under it (and the picked day's card).
     expect(
       t.getBottomLeft(_k('calendar-day-2026-12-6')).dy,
       lessThanOrEqualTo(1000),
+    );
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    expect(
+      t.getTopLeft(_k('calendar-agenda')).dy,
+      greaterThanOrEqualTo(t.getBottomLeft(_k('calendar-day-card')).dy),
     );
     final row = t.getRect(_k('calendar-day-2026-11-30'));
     final sizes = Tokens.light.sizes;
