@@ -186,6 +186,7 @@ class WorkspaceSession extends ChangeNotifier {
   String? selectedTaskUid;
   String? eventTagFilter;
   String query = '';
+  String boardQuery = '';
   String? tag;
   final Set<String> collapsed = {};
 
@@ -1160,6 +1161,7 @@ class WorkspaceSession extends ChangeNotifier {
     taskTagFilter = null;
     eventTagFilter = null;
     query = '';
+    boardQuery = '';
     tag = null;
     collapsed.clear();
     tagsOpen = false;

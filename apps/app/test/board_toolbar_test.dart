@@ -142,7 +142,7 @@ void main() {
     expect(field.focusNode.hasFocus, isTrue);
     t.testTextInput.enterText('zzza');
     await t.pumpAndSettle();
-    expect(s.query, 'zzza');
+    expect(s.boardQuery, 'zzza');
     expect(field.controller.text, 'zzza');
     await t.pump(const Duration(seconds: 1));
   });
@@ -192,17 +192,29 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the board search and the side search are one query', (t) async {
+  testWidgets('the board search is the view\'s own, apart from the panel\'s', (
+    t,
+  ) async {
     _desktop();
-    final s = await pumpHomeApp(t, notes: [_note('a', 'todo')]);
-    // The Search panel's field and the board's share the session's query.
+    final s = await pumpHomeApp(
+      t,
+      notes: [_note('a', 'todo'), _note('b', 'doing')],
+    );
     s.setSection(Section.search);
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
+    // Typing on the Board narrows its cards and leaves the side panel's own
+    // search alone, so its hits stay what its field says.
     await t.enterText(_field('board-search'), 'Note a');
     await t.pumpAndSettle();
-    expect(s.query, 'Note a');
-    expect(s.searchController.text, 'Note a');
+    expect(s.boardQuery, 'Note a');
+    expect(s.query, isEmpty);
+    expect(s.searchController.text, isEmpty);
+    expect(_card('a'), findsOneWidget);
+    expect(_card('b'), findsNothing);
+    // And the panel's query does not reach the Board.
+    s.setQuery('zzz');
+    await t.pumpAndSettle();
     expect(_card('a'), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.pump(const Duration(seconds: 1));

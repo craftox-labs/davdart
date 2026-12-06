@@ -980,6 +980,7 @@ class AppState extends ChangeNotifier {
     );
     session.peekUid = null;
     searchController.text = '';
+    boardSearchController.text = '';
     _resetTabs();
     _restoreScopePending = true;
     await load();
@@ -1514,6 +1515,9 @@ class AppState extends ChangeNotifier {
   /// Backs the sidebar search box so applying a saved view shows its text.
   final searchController = TextEditingController();
 
+  /// Backs the Board's own search box (see [boardQuery]).
+  final boardSearchController = TextEditingController();
+
   @override
   void dispose() {
     // A pending autosave is dropped, not flushed: a save finishing after
@@ -1525,6 +1529,7 @@ class AppState extends ChangeNotifier {
     syncScheduler.dispose();
     nav.dispose();
     searchController.dispose();
+    boardSearchController.dispose();
     session.removeListener(notifyListeners);
     session.dispose();
     super.dispose();
@@ -2992,6 +2997,12 @@ class AppState extends ChangeNotifier {
   set view(ViewMode v) => pageSession.view = v;
   String get query => session.query;
   set query(String v) => session.query = v;
+
+  /// The Board's own toolbar search: the view's query, apart from the side
+  /// panel's [query] (the Notes and Search panels read that one), so typing on
+  /// the Board narrows its cards alone and the panel's field stays its own.
+  String get boardQuery => session.boardQuery;
+  set boardQuery(String v) => session.boardQuery = v;
   String? get tag => session.tag;
   set tag(String? v) => session.tag = v;
   Set<String> get collapsed => session.collapsed;
@@ -6445,6 +6456,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setBoardQuery(String q) {
+    boardQuery = q;
+    notifyListeners();
+  }
+
   /// Clears the search text (and its field), leaving tag and folder alone.
   void clearSearch() {
     searchController.clear();
@@ -6739,25 +6755,32 @@ class AppState extends ChangeNotifier {
         if (!c.startsWith('status-') && !c.startsWith('kind-')) c,
   }.toList()..sort());
 
-  bool matches(Note n) {
+  /// Whether [n] passes the tag filter and the search [q].
+  bool _matchesQuery(Note n, String q) {
     if (tag != null && !n.categories.contains(tag)) return false;
-    return matchesSearch(query, title: n.summary, description: n.description);
+    return matchesSearch(q, title: n.summary, description: n.description);
   }
 
-  /// Notes after search and tag filters, under [scope] (null: the whole
-  /// Space, including the projects layer).
-  List<Note> filteredIn(String? scope) {
+  bool matches(Note n) => _matchesQuery(n, query);
+
+  /// The notes under [scope] (null: the whole Space, including the projects
+  /// layer), before any search or Filter.
+  List<Note> notesIn(String? scope) {
     final inScope = scope == null
         ? null
         : {for (final n in tree.descendants(scope)) n.uid};
     return [
       for (final n in notes)
-        if (!isFolder(n) &&
-            (inScope == null || inScope.contains(n.uid)) &&
-            matches(n))
-          n,
+        if (!isFolder(n) && (inScope == null || inScope.contains(n.uid))) n,
     ]..sort(NoteTree.byCreated);
   }
+
+  /// Notes after search and tag filters, under [scope] (null: the whole
+  /// Space, including the projects layer).
+  List<Note> filteredIn(String? scope) => [
+    for (final n in notesIn(scope))
+      if (matches(n)) n,
+  ];
 
   /// Notes after search and tag filters, in the open scope.
   List<Note> get filtered => filteredIn(scopeUid);
@@ -6770,19 +6793,17 @@ class AppState extends ChangeNotifier {
 
   List<BoardItem> homeItemsIn({bool wholeSpace = false}) {
     final kind = homeKind;
+    final q = boardQuery;
     return [
       if (kind != HomeKind.tasks)
-        for (final n in wholeSpace ? filteredIn(null) : filtered)
-          if (PlanItem.fromNote(n).status != null) BoardItem.note(n),
+        for (final n in notesIn(wholeSpace ? null : scopeUid))
+          if (_matchesQuery(n, q) && PlanItem.fromNote(n).status != null)
+            BoardItem.note(n),
       if (kind != HomeKind.notes && supportsTasks)
         for (final t
             in wholeSpace ? filteredTasksIn(wholeSpace: true) : filteredTasks)
           if ((tag == null || t.categories.contains(tag)) &&
-              matchesSearch(
-                query,
-                title: t.summary,
-                description: t.description,
-              ))
+              matchesSearch(q, title: t.summary, description: t.description))
             BoardItem.task(t),
     ];
   }

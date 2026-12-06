@@ -124,7 +124,7 @@ class HomeBoard extends StatelessWidget {
         // search and Filter that keep nothing (the Tasks kind keeps its core
         // columns, so ask the items, not the columns).
         final filtering =
-            state.query.trim().isNotEmpty ||
+            state.boardQuery.trim().isNotEmpty ||
             state.tag != null ||
             state.homeKind != HomeKind.all;
         final noMatches =
@@ -193,11 +193,11 @@ class HomeBoard extends StatelessWidget {
       key: const Key('board-search'),
       nav: state.nav,
       field: (focus) => field(
-        controller: state.searchController,
+        controller: state.boardSearchController,
         focusNode: focus,
         hint: 'Search the board',
         prefixIcon: FLucideIcons.search,
-        onChange: state.setQuery,
+        onChange: state.setBoardQuery,
       ),
     );
     final filter = ToolbarMenuButton(
