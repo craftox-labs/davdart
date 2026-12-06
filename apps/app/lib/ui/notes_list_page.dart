@@ -3,6 +3,9 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
+
+import 'package:davdart/davdart.dart' show Note, NoteNode;
+
 import '../state/note_list_rules.dart';
 import '../theme/tokens.dart';
 import 'collapsible_section.dart';
@@ -10,7 +13,10 @@ import 'empty_state.dart';
 import 'hairline.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
+import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
+import 'drag_drop.dart' show MoveDropTarget;
+import 'sections.dart' show notesTreeRows;
 import 'note_list_row.dart';
 import 'page_layout.dart';
 import 'parts.dart' show field;
@@ -18,28 +24,54 @@ import 'table_head.dart';
 import 'theme.dart';
 import 'work_item_row.dart' show WorkItemProject;
 
-/// The workspace Notes page: every note across all projects (and the loose
-/// ones) as one list, grouped by project by default, with search and Filter
-/// and Group menus. Built like [WorkspaceTasksPage]; filter, group and the
-/// collapsed groups live in the page (a workspace switch starts them over).
-class WorkspaceNotesPage extends StatefulWidget {
-  const WorkspaceNotesPage({super.key, required this.state, this.now});
+/// Where a [NotesListPage] reads its notes from: the whole workspace, or the
+/// subtree of [folderUid] (a project or a folder in one).
+class NotesScope {
+  const NotesScope.workspace() : folderUid = null;
+  const NotesScope.folder(this.folderUid);
+  final String? folderUid;
+  bool get workspace => folderUid == null;
+}
+
+/// The one main-area notes list: the workspace Notes page, a project's Notes
+/// view and Home's Notes view are all this component, differing only in
+/// [scope]. Notes are rows (project, updated, the row menu) grouped by
+/// Project (workspace only), Folder or None, or shown as the folder Tree
+/// (the panel's tree rows: indented, collapsible folders, drag to move, the
+/// folder menu with New note/folder inside); search and Filter narrow every
+/// mode. Built like [WorkspaceTasksPage]; filter, group and the collapsed
+/// groups live in the page (a workspace switch starts them over).
+class NotesListPage extends StatefulWidget {
+  const NotesListPage({
+    super.key,
+    required this.state,
+    this.scope = const NotesScope.workspace(),
+    this.now,
+  });
   final AppState state;
+  final NotesScope scope;
 
   /// Clock override for tests.
   final DateTime? now;
 
   @override
-  State<WorkspaceNotesPage> createState() => _WorkspaceNotesPageState();
+  State<NotesListPage> createState() => _NotesListPageState();
 }
 
-class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
+class _NotesListPageState extends State<NotesListPage> {
   final _search = TextEditingController();
   var _filter = const NoteListFilter();
-  var _by = NoteGroupBy.project;
+  late var _by = widget.scope.workspace
+      ? NoteGroupBy.project
+      : NoteGroupBy.folder;
+
+  /// The folder the Tree is on (the last one pressed): a new note or folder
+  /// from the toolbar goes inside it.
+  String? _cursor;
   final _folds = GroupFolds();
 
   AppState get state => widget.state;
+  NotesScope get scope => widget.scope;
 
   @override
   void dispose() {
@@ -53,6 +85,19 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
     builder: (context, _) => _build(context),
   );
 
+  String _scopeName() {
+    final n = state.tree.find(scope.folderUid ?? '')?.note.summary ?? '';
+    return n.isEmpty ? 'this folder' : n;
+  }
+
+  /// Where a new note or folder goes: the Tree's current folder, else the
+  /// scope's folder, else the app's own default (null).
+  Note? _target() {
+    final uid = _cursor ?? scope.folderUid;
+    final n = uid == null ? null : state.tree.find(uid)?.note;
+    return n != null && AppState.isFolder(n) ? n : null;
+  }
+
   String _groupKey(NoteGroup g) => '${_by.name}-${g.id}';
 
   Widget _build(BuildContext context) {
@@ -64,7 +109,9 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
         (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
     ];
     final entries = noteListEntries(
-      notes: state.notes,
+      notes: scope.workspace
+          ? state.notes
+          : state.tree.descendants(scope.folderUid!),
       isFolder: AppState.isFolder,
       projectOf: (uid) => ix.projectOf(uid)?.uid,
     );
@@ -81,24 +128,27 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
     final n = projects.length;
 
     // The keyboard rows, in the order they show; a collapsed group's are out.
+    // The Tree publishes its own (see [_tree]).
     state.nav.homeStacked = false;
     state.nav.homeColumns = const [];
-    state.nav.publish(KeyNav.homeList, [
-      for (final g in groups)
-        for (final e in g.entries)
-          NavEntry(
-            NoteListRow.navIdOf(e.uid),
-            uid: e.uid,
-            open: (mode) async {
-              await state.openNote(e.uid, mode: mode);
-            },
-            hidden: () => _folds.isCollapsed(_groupKey(g)),
-          ),
-    ]);
+    if (_by != NoteGroupBy.tree) {
+      state.nav.publish(KeyNav.homeList, [
+        for (final g in groups)
+          for (final e in g.entries)
+            NavEntry(
+              NoteListRow.navIdOf(e.uid),
+              uid: e.uid,
+              open: (mode) async {
+                await state.openNote(e.uid, mode: mode);
+              },
+              hidden: () => _folds.isCollapsed(_groupKey(g)),
+            ),
+      ]);
+    }
 
     final canAdd = state.supportsNotes && state.editable;
     return PageScroll(
-      key: const Key('ws-page-notes'),
+      key: const Key('notes-list'),
       fab: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,11 +159,26 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
             children: [
               Expanded(
                 child: Text(
-                  'Every note across $n ${n == 1 ? 'project' : 'projects'}',
+                  scope.workspace
+                      ? 'Every note across $n ${n == 1 ? 'project' : 'projects'}'
+                      : 'Every note in ${_scopeName()}',
                   key: const Key('ws-subtitle'),
                   style: t.type.captionStyle.copyWith(color: t.muted),
                 ),
               ),
+              if (canAdd && _by == NoteGroupBy.tree)
+                touchBox(
+                  context,
+                  FButton(
+                    key: const Key('ws-new-folder'),
+                    mainAxisSize: MainAxisSize.min,
+                    variant: FButtonVariant.outline,
+                    prefix: const Icon(FLucideIcons.folderPlus),
+                    onPress: () =>
+                        showNewFolderDialog(context, state, under: _target()),
+                    child: const Text('New folder'),
+                  ),
+                ),
               if (canAdd)
                 touchBox(
                   context,
@@ -124,7 +189,8 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
                     onPress: () => showNewNoteDialog(
                       context,
                       state,
-                      personal: createsPersonal(state),
+                      under: _target(),
+                      personal: _target() == null && createsPersonal(state),
                     ),
                     child: const Text('New note'),
                   ),
@@ -138,6 +204,7 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
               context,
               projects: projects,
               groups: groups,
+              entries: entries,
               total: entries.length,
               wide: c.maxWidth >= Tokens.tableBreakpoint,
               now: clock,
@@ -152,6 +219,7 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
     BuildContext context, {
     required List<({String uid, String name})> projects,
     required List<NoteGroup> groups,
+    required List<NoteListEntry> entries,
     required int total,
     required bool wide,
     required DateTime now,
@@ -183,7 +251,8 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
     );
 
     final anyOpen = groups.any((g) => !_folds.isCollapsed(_groupKey(g)));
-    final Widget? foldAll = _by == NoteGroupBy.none || groups.isEmpty
+    final Widget? foldAll =
+        _by == NoteGroupBy.none || _by == NoteGroupBy.tree || groups.isEmpty
         ? null
         : KeyedSubtree(
             key: const Key('wn-fold-all'),
@@ -198,7 +267,7 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
       children: [
         _toolbar(context, projects, wide, wide ? null : foldAll),
         // The cells stack when narrow: the header goes with the columns.
-        if (wide && groups.isNotEmpty)
+        if (wide && groups.isNotEmpty && _by != NoteGroupBy.tree)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: t.space.inlineGapTight),
             child: TableHeadRow(
@@ -219,6 +288,8 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
           ),
         if (total == 0)
           const EmptyState('No notes yet', key: Key('wn-empty'))
+        else if (_by == NoteGroupBy.tree)
+          _tree(context, entries)
         else if (groups.isEmpty)
           const EmptyState('No matches', key: Key('wn-no-match'))
         else if (_by == NoteGroupBy.none)
@@ -242,6 +313,56 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
     );
   }
 
+  /// The folder Tree: the panel's tree rows over this scope's folders and
+  /// notes, cut down to what the search and Filter keep. A folder press opens
+  /// or closes it and makes it the place new items go; notes open as in the
+  /// lists. The top level takes drops (a move to the scope's folder).
+  Widget _tree(BuildContext context, List<NoteListEntry> entries) {
+    final t = tokensOf(context);
+    final all = scope.workspace
+        ? state.spaceTreeRoots
+        : state.tree.find(scope.folderUid!)?.children ?? const <NoteNode>[];
+    final byUid = {for (final e in entries) e.uid: e};
+    final cut = _filter.query.trim().isNotEmpty || _filter.active > 0;
+    final roots = cut
+        ? pruneNoteTree(
+            all,
+            (n) => byUid[n.uid] != null && _filter.matches(byUid[n.uid]!),
+            AppState.isFolder,
+          )
+        : all;
+    final rows = <NavEntry>[];
+    final body = notesTreeRows(
+      context,
+      state,
+      roots: roots,
+      mode: 'page-${scope.folderUid ?? 'workspace'}',
+      rows: rows,
+      onPick: () {},
+      scopeOn: _cursor,
+      onFolder: (uid) {
+        setState(() => _cursor = uid);
+        state.toggle(uid);
+      },
+    );
+    state.nav.publish(KeyNav.homeList, rows);
+    if (roots.isEmpty) {
+      return const EmptyState('No matches', key: Key('wn-no-match'));
+    }
+    return MoveDropTarget(
+      key: const Key('wn-drop-root'),
+      state: state,
+      folderUid: scope.folderUid,
+      rounded: false,
+      child: Column(
+        key: const Key('wn-tree'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: t.space.xxs,
+        children: body,
+      ),
+    );
+  }
+
   Widget _toolbar(
     BuildContext context,
     List<({String uid, String name})> projects,
@@ -261,22 +382,23 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
       label: 'Filter',
       badge: _filter.active,
       sections: [
-        MenuSection('Project', [
-          for (final (uid, name) in [
-            for (final p in projects) (p.uid, p.name),
-            (NoteListFilter.noProject, 'No project'),
-          ])
-            MenuChoice(
-              'project-${uid.isEmpty ? 'none' : uid}',
-              name,
-              checked: _filter.projects.contains(uid),
-              onPress: () => setState(
-                () => _filter = _filter.copyWith(
-                  projects: flipped(_filter.projects, uid),
+        if (scope.workspace)
+          MenuSection('Project', [
+            for (final (uid, name) in [
+              for (final p in projects) (p.uid, p.name),
+              (NoteListFilter.noProject, 'No project'),
+            ])
+              MenuChoice(
+                'project-${uid.isEmpty ? 'none' : uid}',
+                name,
+                checked: _filter.projects.contains(uid),
+                onPress: () => setState(
+                  () => _filter = _filter.copyWith(
+                    projects: flipped(_filter.projects, uid),
+                  ),
                 ),
               ),
-            ),
-        ]),
+          ]),
         if (_filter.active > 0)
           MenuSection('Reset', [
             MenuChoice(
@@ -298,12 +420,13 @@ class _WorkspaceNotesPageState extends State<WorkspaceNotesPage> {
       sections: [
         MenuSection('Group by', [
           for (final b in NoteGroupBy.values)
-            MenuChoice(
-              'by-${b.name}',
-              b.label,
-              checked: _by == b,
-              onPress: () => setState(() => _by = b),
-            ),
+            if (scope.workspace || b != NoteGroupBy.project)
+              MenuChoice(
+                'by-${b.name}',
+                b.label,
+                checked: _by == b,
+                onPress: () => setState(() => _by = b),
+              ),
         ]),
       ],
     );

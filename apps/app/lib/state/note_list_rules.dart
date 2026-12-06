@@ -4,6 +4,7 @@ import 'package:davdart/davdart.dart';
 enum NoteGroupBy {
   project('Project'),
   folder('Folder'),
+  tree('Tree'),
   none('None');
 
   const NoteGroupBy(this.label);
@@ -96,7 +97,7 @@ List<NoteGroup> groupNoteEntries(
   String noProjectLabel = 'No project',
 }) {
   final rows = entries.where(filter.matches).toList()..sort(compareNoteEntries);
-  if (by == NoteGroupBy.none) {
+  if (by == NoteGroupBy.none || by == NoteGroupBy.tree) {
     return rows.isEmpty ? const [] : [NoteGroup('all', 'All', rows)];
   }
   final project = by == NoteGroupBy.project;
@@ -128,4 +129,26 @@ List<NoteGroup> groupNoteEntries(
             if (idOf(e) == id) e,
         ]),
   ];
+}
+
+/// [roots] cut down to the notes [keep] accepts and the folders that lead to
+/// them (copies; the tree itself is untouched). Folders with nothing kept
+/// below them are dropped.
+List<NoteNode> pruneNoteTree(
+  List<NoteNode> roots,
+  bool Function(Note) keep,
+  bool Function(Note) isFolder,
+) {
+  NoteNode? cut(NoteNode n) {
+    final kids = [for (final c in n.children) ?cut(c)];
+    if (isFolder(n.note) ? kids.isEmpty : !keep(n.note)) return null;
+    final copy = NoteNode(n.note);
+    for (final k in kids) {
+      k.parent = copy;
+      copy.children.add(k);
+    }
+    return copy;
+  }
+
+  return [for (final r in roots) ?cut(r)];
 }

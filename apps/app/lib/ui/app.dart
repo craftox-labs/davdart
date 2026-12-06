@@ -28,7 +28,7 @@ import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
 import 'workspace_calendar.dart';
-import 'workspace_notes.dart';
+import 'notes_list_page.dart';
 import 'workspace_overview.dart';
 import 'workspace_tasks.dart';
 import '../state/workspace_session.dart' show WorkspacePage;
@@ -477,9 +477,12 @@ class _ShellState extends State<Shell>
                       key: ValueKey('ws-calendar-${state.currentSpaceId}'),
                       state: state,
                     ),
-                    WorkspacePage.notes => WorkspaceNotesPage(
-                      key: ValueKey('ws-notes-${state.currentSpaceId}'),
-                      state: state,
+                    WorkspacePage.notes => KeyedSubtree(
+                      key: const Key('ws-page-notes'),
+                      child: NotesListPage(
+                        key: ValueKey('ws-notes-${state.currentSpaceId}'),
+                        state: state,
+                      ),
                     ),
                   },
                 )

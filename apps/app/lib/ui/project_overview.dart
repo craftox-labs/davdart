@@ -13,7 +13,7 @@ import 'events_panel.dart';
 import 'grid.dart';
 import 'home_board.dart';
 import 'placeholder_card.dart';
-import 'sections.dart' show NotesSection;
+import 'notes_list_page.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'comments_section.dart';
@@ -413,18 +413,20 @@ class BoardViewBody extends StatelessWidget {
 }
 
 /// The Notes body of a project page or Home's workspace view: the shared
-/// notes list/tree, scoped to the project or to the whole Space.
+/// [NotesListPage], scoped to the open project (or folder) or to the whole
+/// Space.
 class NotesViewBody extends StatelessWidget {
   const NotesViewBody({super.key, required this.state, this.workspace = false});
   final AppState state;
   final bool workspace;
 
   @override
-  Widget build(BuildContext context) => NotesSection(
+  Widget build(BuildContext context) => NotesListPage(
+    key: ValueKey('notes-list-${workspace ? '' : state.scopeUid}'),
     state: state,
-    onPick: () {},
-    scoped: !workspace,
-    workspace: workspace,
+    scope: workspace || state.scopeUid == null
+        ? const NotesScope.workspace()
+        : NotesScope.folder(state.scopeUid!),
   );
 }
 
