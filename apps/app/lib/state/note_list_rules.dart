@@ -45,9 +45,15 @@ class NoteListFilter {
         projects: projects ?? this.projects,
       );
 
-  bool matches(NoteListEntry e) {
+  /// Whether [text] holds the search query (case-insensitive; an empty query
+  /// matches everything).
+  bool textMatches(String text) {
     final q = query.trim().toLowerCase();
-    if (q.isNotEmpty && !e.title.toLowerCase().contains(q)) return false;
+    return q.isEmpty || text.toLowerCase().contains(q);
+  }
+
+  bool matches(NoteListEntry e) {
+    if (!textMatches(e.title)) return false;
     return projects.isEmpty || projects.contains(e.projectUid ?? noProject);
   }
 }
@@ -132,8 +138,9 @@ List<NoteGroup> groupNoteEntries(
 }
 
 /// [roots] cut down to the notes [keep] accepts and the folders that lead to
-/// them (copies; the tree itself is untouched). Folders with nothing kept
-/// below them are dropped.
+/// them, or whose own note [keep] accepts (copies; the tree itself is
+/// untouched). Folders with nothing kept below them and no match of their
+/// own are dropped.
 List<NoteNode> pruneNoteTree(
   List<NoteNode> roots,
   bool Function(Note) keep,
@@ -141,7 +148,9 @@ List<NoteNode> pruneNoteTree(
 ) {
   NoteNode? cut(NoteNode n) {
     final kids = [for (final c in n.children) ?cut(c)];
-    if (isFolder(n.note) ? kids.isEmpty : !keep(n.note)) return null;
+    if (isFolder(n.note) ? kids.isEmpty && !keep(n.note) : !keep(n.note)) {
+      return null;
+    }
     final copy = NoteNode(n.note);
     for (final k in kids) {
       k.parent = copy;

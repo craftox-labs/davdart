@@ -385,6 +385,18 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('search finds a folder by its own title', (t) async {
+      await tree(t);
+      await t.enterText(_field('wn-search'), 'Docs');
+      await t.pumpAndSettle();
+      expect(_n('docs'), findsOneWidget);
+      // Its notes do not match the folder's name, so they are cut.
+      expect(_n('n2'), findsNothing);
+      expect(_n('a'), findsOneWidget);
+      expect(_n('b'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('New folder with no tree cursor goes to the page\'s root', (
       t,
     ) async {

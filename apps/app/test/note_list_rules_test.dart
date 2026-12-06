@@ -86,4 +86,20 @@ void main() {
     );
     expect(const NoteListFilter(projects: {''}).matches(entries[2]), isTrue);
   });
+
+  test('a folder is kept when its own title matches', () {
+    final docs = NoteNode(
+      Note(uid: 'docs', summary: 'Docs', categories: const ['kind-folder']),
+    );
+    final spec = NoteNode(Note(uid: 'spec', summary: 'Spec'));
+    spec.parent = docs;
+    docs.children.add(spec);
+    final out = pruneNoteTree(
+      [docs],
+      (n) => n.summary == 'Docs',
+      (n) => n.summary == 'Docs',
+    );
+    expect(out.map((n) => n.note.uid), ['docs']);
+    expect(out.single.children, isEmpty);
+  });
 }

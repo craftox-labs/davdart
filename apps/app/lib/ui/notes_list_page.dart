@@ -326,12 +326,13 @@ class _NotesListPageState extends State<NotesListPage> {
         : state.tree.find(scope.folderUid!)?.children ?? const <NoteNode>[];
     final byUid = {for (final e in entries) e.uid: e};
     final cut = _filter.query.trim().isNotEmpty || _filter.active > 0;
+    final searching = _filter.query.trim().isNotEmpty;
+    bool keep(Note n) => AppState.isFolder(n)
+        // A folder shows for its own title, not only for what is under it.
+        ? searching && _filter.textMatches(n.summary)
+        : byUid[n.uid] != null && _filter.matches(byUid[n.uid]!);
     final roots = cut
-        ? pruneNoteTree(
-            all,
-            (n) => byUid[n.uid] != null && _filter.matches(byUid[n.uid]!),
-            AppState.isFolder,
-          )
+        ? pruneNoteTree(all, keep, AppState.isFolder)
         : all;
     final rows = <NavEntry>[];
     final body = notesTreeRows(
