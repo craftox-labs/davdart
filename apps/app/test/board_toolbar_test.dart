@@ -126,6 +126,27 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a search that keeps nothing leaves the field focused', (
+    t,
+  ) async {
+    _desktop();
+    final s = await pumpHomeApp(t, notes: [_note('a', 'todo')]);
+    await t.tap(_field('board-search'));
+    await t.pump();
+    t.testTextInput.enterText('zzz');
+    await t.pumpAndSettle();
+    expect(_k('board-no-match'), findsOneWidget);
+    // The empty board must not rebuild the field somewhere else: the same
+    // field keeps the caret, so the rest of the typing still reaches it.
+    final field = t.widget<EditableText>(_field('board-search'));
+    expect(field.focusNode.hasFocus, isTrue);
+    t.testTextInput.enterText('zzza');
+    await t.pumpAndSettle();
+    expect(s.query, 'zzza');
+    expect(field.controller.text, 'zzza');
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('Filter narrows by kind and tag, with a badge', (t) async {
     _desktop();
     // A tag on part of the work, so the Tag section has a choice.

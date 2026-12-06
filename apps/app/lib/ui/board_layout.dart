@@ -69,6 +69,7 @@ class BoardLayout<T> extends StatefulWidget {
     this.embedded = false,
     this.headerAction,
     this.header,
+    this.empty,
   });
 
   final List<(String, List<T>)> cols;
@@ -95,6 +96,12 @@ class BoardLayout<T> extends StatefulWidget {
   /// Shown above the columns, inside the page's padding: the board's own
   /// toolbar (search, Filter). Scrolls with the phone sections.
   final Widget? header;
+
+  /// Stands in for the columns when there are none (a search or Filter that
+  /// keeps nothing, a Space still loading): it sits under [header] in the
+  /// same shape a board with columns has, so the toolbar's field keeps its
+  /// focus while a query is typed.
+  final Widget? empty;
 
   /// Called after "Show all" or "Show fewer" changed what the done column
   /// lists (the keyboard grid republishes its rows).
@@ -171,13 +178,17 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
       widget.openMap.remove(boardDoneAllKey);
     }
     final full = widget.cols;
-    // No columns: nothing to lay out (callers show their empty state). Without
-    // this the equal-columns maths below would divide by zero.
-    if (full.isEmpty) return const SizedBox.shrink();
-    final cols = [
-      for (final (n, items) in full)
-        (n, boardCapped(n, items, widget.modified, showAll: _all)),
-    ];
+    // No columns: the caller's [empty] stands in for them, under the same
+    // header and in the same shape, so a search that keeps nothing never
+    // rebuilds the toolbar (and loses the field's focus).
+    final isEmpty = full.isEmpty;
+    final empty = widget.empty ?? const SizedBox.shrink();
+    final cols = isEmpty
+        ? <(String, List<T>)>[]
+        : [
+            for (final (n, items) in full)
+              (n, boardCapped(n, items, widget.modified, showAll: _all)),
+          ];
     final totals = {for (final (n, items) in full) n: items.length};
     final page = EdgeInsets.fromLTRB(
       t.space.pagePaddingH,
@@ -231,7 +242,7 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
     );
     onAccordion?.call(false);
     if (MediaQuery.sizeOf(context).width < Tokens.stackBreakpoint) {
-      final open = boardDefaultOpen(cols);
+      final open = isEmpty ? '' : boardDefaultOpen(cols);
       onAccordion?.call(true);
       return ListView(
         key: const Key('board-accordion'),
@@ -243,34 +254,54 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
             header,
             SizedBox(height: t.space.cardGap),
           ],
-          for (final (name, items) in cols)
-            _wrap(
-              name,
-              CollapsibleSection(
-                key: ValueKey('board-acc-$name'),
-                id: 'board-acc-$name',
-                title: name,
-                count: totals[name],
-                initiallyCollapsed: !(openMap[name] ?? name == open),
-                onChanged: (collapsed) => openMap[name] = !collapsed,
-                leading: StatusDot(dotOf(name)),
-                trailing: widget.headerAction?.call(name),
-                headerPadding: EdgeInsets.only(bottom: t.space.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ...rowsOf(name, items, true),
-                    _more(name, totals[name] ?? 0),
-                  ],
+          if (isEmpty)
+            empty
+          else
+            for (final (name, items) in cols)
+              _wrap(
+                name,
+                CollapsibleSection(
+                  key: ValueKey('board-acc-$name'),
+                  id: 'board-acc-$name',
+                  title: name,
+                  count: totals[name],
+                  initiallyCollapsed: !(openMap[name] ?? name == open),
+                  onChanged: (collapsed) => openMap[name] = !collapsed,
+                  leading: StatusDot(dotOf(name)),
+                  trailing: widget.headerAction?.call(name),
+                  headerPadding: EdgeInsets.only(bottom: t.space.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...rowsOf(name, items, true),
+                      _more(name, totals[name] ?? 0),
+                    ],
+                  ),
                 ),
               ),
-            ),
         ],
       );
     }
     return ContentCap(
       child: LayoutBuilder(
         builder: (context, c) {
+          if (isEmpty) {
+            // The columns' own shape (header, then the body): the header keeps
+            // its place, the caller's empty state takes the room under it.
+            return Padding(
+              padding: page,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.header case final header?) ...[
+                    header,
+                    SizedBox(height: t.space.cardGap),
+                  ],
+                  Expanded(child: empty),
+                ],
+              ),
+            );
+          }
           final avail = c.maxWidth - page.horizontal;
           final colGap = t.space.cardGap;
           final each = (avail - (cols.length - 1) * colGap) / cols.length;

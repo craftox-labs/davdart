@@ -111,7 +111,6 @@ class HomeBoard extends StatelessWidget {
       return EmptyState(state.error!, centered: true, error: true);
     }
     final cols = state.homeColumns(wholeSpace: wholeSpace);
-    final t = tokensOf(context);
     // Narrow: the toolbar stacks (search above Filter), as on the list pages.
     return LayoutBuilder(
       builder: (context, box) {
@@ -130,47 +129,34 @@ class HomeBoard extends StatelessWidget {
             state.homeKind != HomeKind.all;
         final noMatches =
             filtering && state.homeItemsIn(wholeSpace: wholeSpace).isEmpty;
-        if (noMatches || cols.isEmpty) {
-          final hasItems =
-              (wholeSpace
-                  ? state.notes.isNotEmpty
-                  : state.filtered.isNotEmpty) ||
-              state.tasks.isNotEmpty;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  t.space.pagePaddingH,
-                  t.space.pagePaddingTop,
-                  t.space.pagePaddingH,
-                  0,
-                ),
-                child: toolbar,
-              ),
-              Expanded(
-                child: noMatches
-                    ? const EmptyState(
-                        noMatchesText,
-                        key: Key('board-no-match'),
-                        centered: true,
-                      )
-                    : EmptyState(
-                        state.loading
-                            ? 'Loading…'
-                            : hasItems
-                            ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
-                            : 'No notes',
-                        key: const Key('board-empty'),
-                        centered: true,
-                      ),
-              ),
-            ],
-          );
-        }
+        final hasItems =
+            (wholeSpace ? state.notes.isNotEmpty : state.filtered.isNotEmpty) ||
+            state.tasks.isNotEmpty;
+        // The board keeps its one shape: an empty board (or one the search and
+        // Filter keep nothing from) hands the layout its state in [empty]
+        // rather than a second tree, so the toolbar keeps the search field's
+        // focus while a query is typed.
+        final empty = !noMatches && cols.isNotEmpty
+            ? null
+            : noMatches
+            ? const EmptyState(
+                noMatchesText,
+                key: Key('board-no-match'),
+                centered: true,
+              )
+            : EmptyState(
+                state.loading
+                    ? 'Loading…'
+                    : hasItems
+                    ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
+                    : 'No notes',
+                key: const Key('board-empty'),
+                centered: true,
+              );
         return BoardLayout<BoardItem>(
-          cols: cols,
+          cols: empty == null ? cols : const [],
           header: toolbar,
+          empty: empty,
           openMap: state.nav.boardOpen,
           modified: (i) => i.lastModified,
           embedded: embedded,
