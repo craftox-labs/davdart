@@ -844,6 +844,49 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('/ focuses the Calendar search, workspace page and Home', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        events: [mkEvent('e', summary: 'Alpha ev', days: 0)],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.calendar);
+      await t.pumpAndSettle();
+      final section = s.section;
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
+      expect(s.nav.searchNode.hasFocus, isFalse);
+      expect(s.section, section);
+      expect(fieldOf('cal-search'), findsOneWidget);
+      await t.enterText(fieldOf('cal-search'), 'zzz');
+      await t.pumpAndSettle();
+      // The picked day keeps nothing and says so.
+      expect(_k('calendar-empty'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _k('calendar-day-card'),
+          matching: find.text('No matches'),
+        ),
+        findsOneWidget,
+      );
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('/ focuses the Calendar search on Home too', (t) async {
+      final s = await pumpTasksApp(t, events: [mkEvent('e', summary: 'Alpha')]);
+      s.setHomeView(HomeView.calendar);
+      await t.pumpAndSettle();
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
+      expect(s.nav.searchNode.hasFocus, isFalse);
+      expect(fieldOf('cal-search'), findsOneWidget);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('a view without a search still opens the side search', (
       t,
     ) async {

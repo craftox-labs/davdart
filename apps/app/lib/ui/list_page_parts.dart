@@ -173,10 +173,11 @@ Set<T> flipped<T>(Set<T> s, T v) => {
 };
 
 /// A main-area view's toolbar search (the Notes page, the Tasks page, the
-/// Board): it owns the field's focus node and hands it to [field], and while
-/// it is mounted the `/` binding focuses this field rather than opening the
-/// side panel's search (see [KeyNav.requestViewSearch]). One per visible view;
-/// a view that has no search (Home's overview, the Calendar) registers none.
+/// Board, the Calendar): it owns the field's focus node and hands it to
+/// [field], and while it is mounted the `/` binding focuses this field rather
+/// than opening the side panel's search (see [KeyNav.requestViewSearch]). One
+/// per visible view; a view that has no search (Home's overview) registers
+/// none.
 class ViewSearch extends StatefulWidget {
   const ViewSearch({super.key, required this.nav, required this.field});
   final KeyNav nav;

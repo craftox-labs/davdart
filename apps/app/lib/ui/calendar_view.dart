@@ -21,7 +21,7 @@ import 'card_box.dart';
 import 'chips.dart';
 import 'day_card.dart';
 import 'empty_state.dart';
-import 'list_page_parts.dart' show ListToolbar, flipped;
+import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'property/option_picker.dart';
 import 'property/property_trigger.dart';
@@ -686,12 +686,16 @@ class _CalendarViewState extends State<CalendarView> {
   /// the calendar can narrow by: the kind of item and, outside a project
   /// scope, the project it is filed under.
   Widget _toolbar(BuildContext context, {required bool wide}) {
-    final search = field(
+    final search = ViewSearch(
       key: const Key('cal-search'),
-      controller: _search,
-      hint: 'Search the calendar',
-      prefixIcon: FLucideIcons.search,
-      onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      nav: state.nav,
+      field: (focus) => field(
+        controller: _search,
+        focusNode: focus,
+        hint: 'Search the calendar',
+        prefixIcon: FLucideIcons.search,
+        onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      ),
     );
     final filter = ToolbarMenuButton(
       keyName: 'cal-filter',

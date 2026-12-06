@@ -662,7 +662,7 @@ List<AppAction> buildActions(AppState state) {
       enabled: yes,
       run: (c) {
         // The main-area view's own search box (the Notes page, the Tasks page,
-        // the Board). A view without one (Home's overview, the Calendar, an
+        // the Board, the Calendar). A view without one (Home's overview, an
         // item page) opens the side panel's search, as `/` always has; global
         // find itself is unchanged.
         if (c.state.nav.requestViewSearch()) return;

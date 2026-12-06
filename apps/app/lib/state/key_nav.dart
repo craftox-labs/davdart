@@ -115,7 +115,7 @@ class KeyNav extends ChangeNotifier {
   FocusNode? viewSearchNode;
 
   /// `/`: asks the main-area view's own search box for the focus. False when
-  /// the current view has none (Home's overview, the Calendar, an item page).
+  /// the current view has none (Home's overview, an item page).
   bool requestViewSearch() {
     final n = viewSearchNode;
     if (n == null) return false;
