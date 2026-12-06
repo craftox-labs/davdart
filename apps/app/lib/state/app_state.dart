@@ -12,6 +12,7 @@ import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
 import 'entity_look.dart';
 import 'board_item.dart';
+import 'calendar_list_rules.dart';
 import 'chord_keymap.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
@@ -2545,6 +2546,18 @@ class AppState extends ChangeNotifier {
       session.calendarSectionCollapsed;
   set calendarSectionCollapsed(Map<String, bool> v) =>
       session.calendarSectionCollapsed = v;
+
+  /// The Home Calendar's toolbar search and Filter: the grid's own view
+  /// state, kept here because the Calendar panel pins the picked day beside it
+  /// and must list what the grid keeps. A project's or the workspace's
+  /// Calendar keeps its filter to itself.
+  CalendarFilter get homeCalendarFilter => session.homeCalendarFilter;
+  set homeCalendarFilter(CalendarFilter v) => session.homeCalendarFilter = v;
+
+  void setHomeCalendarFilter(CalendarFilter f) {
+    homeCalendarFilter = f;
+    notifyListeners();
+  }
 
   void setCalendarSectionCollapsed(String id, bool collapsed) {
     if (calendarSectionCollapsed[id] == collapsed) return;

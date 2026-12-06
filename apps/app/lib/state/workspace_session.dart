@@ -8,6 +8,7 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import 'app_state.dart';
+import 'calendar_list_rules.dart';
 import 'event_draft.dart';
 import 'note_draft.dart';
 import 'tab_state.dart';
@@ -171,6 +172,12 @@ class WorkspaceSession extends ChangeNotifier {
   final Map<String, String> calScale = {};
   DateTime? homeDay;
   Map<String, bool> calendarSectionCollapsed = const {};
+
+  /// The Home Calendar's own toolbar search and Filter, shared with the
+  /// Calendar panel's pinned day: the panel stands beside the grid on a wide
+  /// Home, so a pin that listed an item the grid's filter dropped would be
+  /// one click away from it.
+  CalendarFilter homeCalendarFilter = const CalendarFilter();
 
   /// Tasks and events list filters (not saved), search text and tag, and
   /// the collapsed folders.
@@ -1161,6 +1168,7 @@ class WorkspaceSession extends ChangeNotifier {
     scopeUid = null;
     homeDay = null;
     calendarSectionCollapsed = const {};
+    homeCalendarFilter = const CalendarFilter();
     syncMessage = null;
     syncing = false;
     syncAgain = false;

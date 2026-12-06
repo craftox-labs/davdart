@@ -253,6 +253,18 @@ class _CalendarViewState extends State<CalendarView> {
   Offset? _touchAt;
 
   @override
+  void initState() {
+    super.initState();
+    // Home's filter is the Calendar panel's too, so it outlives a trip to
+    // another Home view (as the picked day does): the grid comes back as the
+    // panel's pinned day already reads it.
+    if (!_own) {
+      _filter = state.homeCalendarFilter;
+      _search.text = _filter.query;
+    }
+  }
+
+  @override
   void dispose() {
     _tick?.cancel();
     _timeScroll.dispose();
@@ -282,6 +294,13 @@ class _CalendarViewState extends State<CalendarView> {
   DateTime _wallToday() => wallDay(wallNow(_clock()));
 
   static DateTime _monthOf(DateTime d) => DateTime.utc(d.year, d.month);
+
+  /// Sets the toolbar's search and Filter. On Home it is the Calendar
+  /// panel's too: the day the panel pins lists exactly what the grid keeps.
+  void _applyFilter(CalendarFilter f) {
+    setState(() => _filter = f);
+    if (!_own) state.setHomeCalendarFilter(f);
+  }
 
   /// The filter in effect: a project's Calendar drops the project half, since
   /// it already shows one project.
@@ -694,7 +713,7 @@ class _CalendarViewState extends State<CalendarView> {
         focusNode: focus,
         hint: 'Search the calendar',
         prefixIcon: FLucideIcons.search,
-        onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+        onChange: (v) => _applyFilter(_filter.copyWith(query: v)),
       ),
     );
     final filter = ToolbarMenuButton(
@@ -709,10 +728,8 @@ class _CalendarViewState extends State<CalendarView> {
               'kind-${k.name}',
               k.label,
               checked: _filter.kinds.contains(k),
-              onPress: () => setState(
-                () => _filter = _filter.copyWith(
-                  kinds: flipped(_filter.kinds, k),
-                ),
+              onPress: () => _applyFilter(
+                _filter.copyWith(kinds: flipped(_filter.kinds, k)),
               ),
             ),
         ]),
@@ -724,10 +741,8 @@ class _CalendarViewState extends State<CalendarView> {
                 'project-${uid.isEmpty ? 'none' : uid}',
                 name,
                 checked: _filter.projects.contains(uid),
-                onPress: () => setState(
-                  () => _filter = _filter.copyWith(
-                    projects: flipped(_filter.projects, uid),
-                  ),
+                onPress: () => _applyFilter(
+                  _filter.copyWith(projects: flipped(_filter.projects, uid)),
                 ),
               ),
           ]),
@@ -737,8 +752,8 @@ class _CalendarViewState extends State<CalendarView> {
               'clear',
               'Clear filters',
               checked: false,
-              onPress: () => setState(
-                () => _filter = CalendarFilter(query: _filter.query),
+              onPress: () => _applyFilter(
+                CalendarFilter(query: _filter.query),
               ),
             ),
           ]),

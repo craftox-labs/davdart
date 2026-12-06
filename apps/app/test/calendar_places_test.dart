@@ -342,6 +342,55 @@ void main() {
     expect(_k('calendar-day-pin-empty'), findsNothing);
   });
 
+  testWidgets("the pinned day follows the Calendar's own filter", (t) async {
+    final day = _otherDay();
+    final off = day.difference(wallDay(wallNow(DateTime.now()))).inDays;
+    final s = await pumpTasksApp(
+      t,
+      events: [mkEvent('be', summary: 'Bee talk', days: off)],
+    );
+    s.setHomeView(HomeView.calendar);
+    s.setSection(Section.events);
+    await t.pumpAndSettle();
+    await _pressDay(t, day);
+    await t.pumpAndSettle();
+    final pin = _k('calendar-day-pin');
+    expect(pin, findsOneWidget);
+    expect(
+      find.descendant(of: pin, matching: find.text('Bee talk')),
+      findsOneWidget,
+    );
+    // The grid's own search keeps nothing: the pinned day lists what the grid
+    // keeps, so the event is gone from the pin too rather than one click away.
+    await t.enterText(
+      find.descendant(
+        of: _k('cal-search'),
+        matching: find.byType(EditableText),
+      ),
+      'zzz',
+    );
+    await t.pumpAndSettle();
+    expect(_k('calendar-day-pin-empty'), findsOneWidget);
+    expect(
+      find.descendant(of: pin, matching: find.text('Bee talk')),
+      findsNothing,
+    );
+    // Clearing the search brings the pin's row back.
+    await t.enterText(
+      find.descendant(
+        of: _k('cal-search'),
+        matching: find.byType(EditableText),
+      ),
+      '',
+    );
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(of: pin, matching: find.text('Bee talk')),
+      findsOneWidget,
+    );
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a picked day shuts the agenda, transiently', (t) async {
     final storage = MemoryStorage();
     final s = await pumpTasksApp(

@@ -134,6 +134,10 @@ class EventsPanel extends StatelessWidget {
             collapsedFor(id) ??
             state.prefs?.read('davdart.events.$id.collapsed.v1') == 'true';
 
+        // The Home Calendar's own search and Filter narrow the pinned day
+        // too: the grid and this pin stand side by side, so the pin must not
+        // list an item the grid's filter dropped.
+        final calFilter = state.homeCalendarFilter;
         final pinned = homeDay == null || dayIsToday
             ? null
             : bucketByDay(
@@ -141,11 +145,16 @@ class EventsPanel extends StatelessWidget {
                 // too, labelled) and own loose tasks (see AppState.isMine).
                 events: [
                   for (final e in state.events)
-                    if (!state.inProjectsLayer(e.uid)) e,
+                    if (!state.inProjectsLayer(e.uid) &&
+                        calFilter.matchesEvent(e))
+                      e,
                 ],
                 tasks: [
                   for (final k in state.tasks)
-                    if (!state.inProjectsLayer(k.uid) && state.isMine(k)) k,
+                    if (!state.inProjectsLayer(k.uid) &&
+                        state.isMine(k) &&
+                        calFilter.matchesTask(k))
+                      k,
                 ],
                 from: homeDay,
                 to: homeDay.add(const Duration(days: 1)),
