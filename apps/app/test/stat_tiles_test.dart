@@ -131,6 +131,27 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('the block is centred vertically only: figure and caption keep '
+      'the title\'s left edge', (t) async {
+    for (final size in const [Size(900, 400), Size(360, 600)]) {
+      await _pumpStats(
+        t,
+        size: size,
+        spread: true,
+        stats: const [
+          StatTileData('a', 'Alpha', 1, caption: 'one done'),
+          StatTileData('b', 'Beta', 2),
+        ],
+      );
+      for (final id in ['a', 'b']) {
+        final left = t.getTopLeft(find.byKey(Key('t-$id-title'))).dx;
+        expect(t.getTopLeft(find.byKey(Key('t-$id-value'))).dx, left);
+        expect(t.getTopLeft(find.byKey(Key('t-$id-caption'))).dx, left);
+      }
+    }
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('wide: a tile stretched by a taller neighbour splits the extra '
       'space above and below the block', (t) async {
     await _pumpStats(

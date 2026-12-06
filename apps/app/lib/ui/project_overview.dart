@@ -559,7 +559,7 @@ class _Tile extends StatelessWidget {
           SizedBox(height: t.space.cardInset),
           Expanded(
             child: Align(
-              alignment: Alignment.center,
+              alignment: Alignment.centerLeft,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
