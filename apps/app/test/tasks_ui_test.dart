@@ -44,29 +44,39 @@ Future<AppState> _tab(
   Size size = const Size(1280, 900),
 }) async {
   final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks(), size: size);
-  s.openTasksPanel();
+  s.openPanel(Section.tasks);
   await t.pumpAndSettle();
   return s;
 }
 
 void main() {
   group('Tasks view', () {
-    testWidgets('the rail Tasks item lists the tasks in the side panel', (
-      t,
-    ) async {
+    testWidgets('the rail Tasks item shows the tasks page', (t) async {
       final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks());
-      expect(_k('tasks-view'), findsNothing);
+      expect(_k('ws-page-tasks'), findsNothing);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
       expect(s.section, Section.tasks);
       expect(s.tabs, isEmpty);
+      // The shared page fills the main area; the panel is folded away.
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(_k('wt-row-late'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_k('tasks-view'), findsNothing);
+      expect(_k('home-page'), findsNothing);
+    });
+
+    testWidgets('the Tasks panel keeps its list and header', (t) async {
+      final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks());
+      // The panel stays reachable by its section until the sweep.
+      s.setSection(Section.tasks);
+      await t.pumpAndSettle();
       expect(_k('tasks-view'), findsOneWidget);
       expect(
         find.descendant(of: _k('side-header'), matching: find.text('Tasks')),
         findsOneWidget,
       );
       expect(_k('new-task'), findsOneWidget);
-      // Main area stays Home; the panel lists the tasks.
       expect(_k('home-page'), findsOneWidget);
     });
 
@@ -127,7 +137,7 @@ void main() {
         tasks: _tasks(),
         prefs: prefs,
       );
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       await t.tap(_p('tasks-overdue-toggle'));
       await t.pumpAndSettle();
@@ -178,7 +188,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_p('tasks-no-match'), findsOneWidget);
       final e = await pumpTasksApp(t);
-      e.openTasksPanel();
+      e.openPanel(Section.tasks);
       await t.pumpAndSettle();
       expect(_p('tasks-empty'), findsOneWidget);
       expect(_k('task-quick-add'), findsNothing);
@@ -199,7 +209,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'nodate');
       expect(_k('tab-t:nodate'), findsOneWidget);
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       s.setOpenMode(OpenMode.peek);
       await t.pumpAndSettle();
       final late = find.descendant(
@@ -235,7 +245,7 @@ void main() {
       await t.tap(_p('menu-open-main'));
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'soon');
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       // Complete.
       await t.tap(_panelText('Today one'), buttons: kSecondaryButton);
@@ -314,7 +324,7 @@ void main() {
         t,
         tasks: [mkTask('r', rrule: 'FREQ=DAILY', days: 0)],
       ).then((s) async {
-        s.openTasksPanel();
+        s.openPanel(Section.tasks);
         await t.pumpAndSettle();
         expect(t.widget<FCheckbox>(_p('task-check-r')).enabled, isFalse);
         await t.tap(_panelText('r'), buttons: kSecondaryButton);
@@ -333,7 +343,7 @@ void main() {
         prefs: prefs,
         into: space,
       );
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       s.openTaskTab('soon');
       await t.pumpAndSettle();
       await pumpTasksApp(
@@ -364,7 +374,7 @@ void main() {
       testWidgets('no overflow at $w', (t) async {
         final s = await _tab(t, size: Size(w, 900));
         if (_k('menu').evaluate().isNotEmpty) {
-          // Narrow: the panel is in the side menu, which openTasksPanel
+          // Narrow: the panel is in the side menu, which openPanel
           // (the Home "All tasks" link) opened.
           expect(_k('side-menu'), findsOneWidget);
         }
@@ -717,7 +727,7 @@ void main() {
           size: Size(w, 900),
         );
         expect(t.takeException(), isNull);
-        s.openTasksPanel();
+        s.openPanel(Section.tasks);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
         await t.tap(
@@ -837,7 +847,7 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       await t.runAsync(() => s.addTask('Mover'));
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       final uid = s.tasks.single.uid;
       final from = t.getCenter(_k('task-row-$uid'));
@@ -871,7 +881,7 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       await t.runAsync(() => s.addTask('Mover'));
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       await t.tap(_panelText('Mover'), buttons: kSecondaryButton);
       await t.pumpAndSettle();
@@ -898,7 +908,7 @@ void main() {
           );
           switch (variant) {
             case 'tasks-tab':
-              s.openTasksPanel();
+              s.openPanel(Section.tasks);
             case 'task-peek':
               s.select('soon');
             case 'task-tab':

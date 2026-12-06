@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,13 +121,40 @@ void main() {
     expect(_ids(s), ['i2', 'i1']);
   });
 
-  testWidgets('See all opens the Inbox panel with a count and filters', (
-    t,
-  ) async {
+  testWidgets('See all opens the Inbox page with its filters', (t) async {
     final s = await _app(t);
     await t.tap(_k('home-inbox-all'));
     await t.pumpAndSettle();
     expect(s.section, Section.inbox);
+    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(_k('ws-page-inbox'), findsOneWidget);
+    // The page takes the main area; the panel folded away.
+    expect(s.sidebarCollapsed, isTrue);
+    expect(_k('inbox-page-item-i1'), findsOneWidget);
+    expect(_k('inbox-page-item-i2'), findsOneWidget);
+    // The page's way in is the capture box, where the panel has its +.
+    expect(_k('inbox-page-capture'), findsOneWidget);
+    expect(_k('inbox-page-capture-add'), findsOneWidget);
+
+    await t.tap(_k('inbox-page-filter-captured'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-item-i1'), findsOneWidget);
+    expect(_k('inbox-page-item-i2'), findsNothing);
+
+    await t.tap(_k('inbox-page-filter-forMe'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-item-i1'), findsNothing);
+    expect(_k('inbox-page-item-i2'), findsOneWidget);
+
+    await t.tap(_k('inbox-page-filter-all'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-item-i1'), findsOneWidget);
+  });
+
+  testWidgets('the Inbox panel keeps the count and filters', (t) async {
+    final s = await _app(t);
+    s.setSection(Section.inbox);
+    await t.pumpAndSettle();
     expect(
       t
           .widget<Text>(
@@ -137,20 +165,10 @@ void main() {
     );
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsOneWidget);
-
     await t.tap(_k('inbox-filter-captured'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsNothing);
-
-    await t.tap(_k('inbox-filter-forMe'));
-    await t.pumpAndSettle();
-    expect(_k('inbox-item-i1'), findsNothing);
-    expect(_k('inbox-item-i2'), findsOneWidget);
-
-    await t.tap(_k('inbox-filter-all'));
-    await t.pumpAndSettle();
-    expect(_k('inbox-item-i1'), findsOneWidget);
   });
 
   testWidgets('rail badge shows the open count', (t) async {

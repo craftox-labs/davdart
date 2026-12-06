@@ -217,9 +217,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(s.nav.area, NavArea.panel);
       expect(s.nav.cursorId('tasks'), 'b');
+      // A personal item opens its page in the main area: the focus follows
+      // the page, the rail keeps the cursor.
       await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
-      expect(s.nav.area, NavArea.rail);
+      expect(s.nav.area, NavArea.main);
       expect(s.nav.cursorId(KeyNav.railList), 'notes');
       await t.tapAt(t.getCenter(find.byType(FScaffold)));
       await t.pump(const Duration(milliseconds: 500));
@@ -452,9 +454,11 @@ void main() {
 
       await go(LogicalKeyboardKey.keyT);
       expect(s.section, Section.tasks);
-      expect(s.nav.area, NavArea.panel);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      expect(s.nav.area, NavArea.main);
       await go(LogicalKeyboardKey.keyE);
       expect(s.section, Section.events);
+      expect(s.workspacePage, WorkspacePage.calendar);
       await go(LogicalKeyboardKey.keyS);
       expect(s.section, Section.search);
       // Search opens on its field; Esc hands the keys back.
@@ -1132,19 +1136,18 @@ void main() {
       expect(a().title, 'Show left panel');
     });
 
-    testWidgets('clicking the active rail item folds it, an inactive one '
-        'switches and opens', (t) async {
+    testWidgets('a rail press shows its page; another replaces it', (t) async {
       final s = await pumpTasksApp(t);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isTrue);
+      expect(_k('ws-page-tasks'), findsOneWidget);
       await t.tap(_k('rail-events'));
       await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
+      expect(s.sidebarCollapsed, isTrue);
       expect(s.section, Section.events);
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      expect(_k('ws-page-tasks'), findsNothing);
     });
 
     testWidgets('focus moves from the panel to main when it folds', (t) async {
@@ -1313,7 +1316,9 @@ void main() {
       await _press(t, LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
       expect(s.section, Section.tasks);
-      expect(_k('side-menu'), findsOneWidget);
+      // The page fills the main area and the drawer closes on it.
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(_k('side-menu'), findsNothing);
       await _press(t, LogicalKeyboardKey.escape);
     });
   });

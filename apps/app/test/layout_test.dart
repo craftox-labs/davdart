@@ -194,6 +194,9 @@ void main() {
       t,
     ) async {
       final state = await _pump(t, select: false);
+      // A page-less section whose panel is open carries the tab: the personal
+      // items now mark their page in the main area instead.
+      state.setSection(Section.search);
       state.setLayoutSide(LayoutSide.end);
       await t.pumpAndSettle();
       final tab = find.byKey(const Key('rail-tab'));

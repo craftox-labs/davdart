@@ -6,6 +6,7 @@ import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/palette_model.dart';
 import 'package:davdart_app/state/palette_recents.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/surface.dart';
@@ -195,6 +196,8 @@ void main() {
       final c = ActionContext(s, t.element(find.byType(Shell)));
       await _a(s, 'go.tasks').run(c);
       expect(s.section, Section.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      expect(s.sidebarCollapsed, isTrue);
       await _a(s, 'setting.open-mode').run(c);
       expect(s.openMode, OpenMode.main);
       expect(_a(s, 'setting.open-mode').title, contains('Peek instead'));
@@ -231,7 +234,7 @@ void main() {
         await _end(t);
       });
 
-      testWidgets('"Go to Notes" opens the menu at $size', (t) async {
+      testWidgets('"Go to Notes" opens the page at $size', (t) async {
         final s = await pumpTasksApp(t, size: size);
         await t.longPress(_k('bar-search'));
         await t.pumpAndSettle();
@@ -240,10 +243,11 @@ void main() {
         await t.tap(_k('palette-row-go.notes'));
         await t.pumpAndSettle();
         expect(_k('palette'), findsNothing);
-        // The section alone would show nothing: the side menu opens.
+        // The page fills the main area; the phone's side menu stays shut.
         expect(s.section, Section.notes);
-        expect(_k('side-menu'), findsOneWidget);
-        expect(_k('rail-notes'), findsOneWidget);
+        expect(s.workspacePage, WorkspacePage.notes);
+        expect(_k('notes-list'), findsOneWidget);
+        expect(_k('side-menu'), findsNothing);
         await _end(t);
       });
 

@@ -35,45 +35,69 @@ void main() {
       expect(_k('new-task'), findsNothing);
     });
 
-    testWidgets('each section supplies its own header and actions', (t) async {
-      await pumpTasksApp(t, tasks: [mkTask('a')]);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(_header('Tasks'), findsOneWidget);
-      expect(_k('new-task'), findsOneWidget);
-      expect(_k('new-note'), findsNothing);
-      await t.tap(_k('rail-events'));
-      await t.pumpAndSettle();
-      expect(_header('Events'), findsOneWidget);
-      expect(_k('new-event'), findsOneWidget);
-      expect(_k('new-task'), findsNothing);
-      expect(_k('new-note'), findsNothing);
+    testWidgets('each personal item shows its page in the main area', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('a')], events: []);
+      for (final (key, page, section) in [
+        ('rail-tasks', 'ws-page-tasks', Section.tasks),
+        ('rail-notes', 'notes-list', Section.notes),
+        ('rail-events', 'ws-page-calendar', Section.events),
+        ('rail-inbox', 'ws-page-inbox', Section.inbox),
+      ]) {
+        await t.tap(_k(key));
+        await t.pumpAndSettle();
+        expect(_k(page), findsOneWidget, reason: key);
+        expect(
+          s.workspacePage?.name,
+          {
+            Section.tasks: 'tasks',
+            Section.notes: 'notes',
+            Section.events: 'calendar',
+            Section.inbox: 'inbox',
+          }[section],
+        );
+        expect(s.sidebarCollapsed, isTrue, reason: '$key folds the panel');
+        expect(s.section, section, reason: '$key keeps its section');
+        // The page owns the row: the panel's frame is gone.
+        expect(_k('side-header'), findsNothing);
+        expect(t.widget<SectionButton>(_k(key)).active, isTrue);
+        expect(_header('Tasks'), findsNothing);
+      }
       await _end(t);
     });
 
-    testWidgets('Events shows an empty state without events', (t) async {
+    testWidgets('the rail keys keep their names as the label changes', (
+      t,
+    ) async {
       await pumpTasksApp(t);
-      await t.tap(_k('rail-events'));
-      await t.pumpAndSettle();
-      expect(_k('events-panel'), findsOneWidget);
-      expect(find.text('No events yet'), findsOneWidget);
+      // The label (its tooltip) is Calendar; the key stays rail-events.
+      expect(t.widget<SectionButton>(_k('rail-events')).def.label, 'Calendar');
+      expect(sectionDefs.any((d) => d.id == 'events'), isTrue);
       await _end(t);
     });
 
-    testWidgets('the selection survives collapse, expand and Space reset', (
+    testWidgets('a page press folds the panel and the section is kept', (
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
-      await t.tap(_k('rail-tasks')); // folds the panel
-      await t.pumpAndSettle();
+      expect(_k('ws-page-tasks'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
       expect(s.section, Section.tasks);
+      // A second press leaves the page where it is (no panel to fold).
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      // Unfolding shows the section's panel beside the page; the page's rail
+      // item stays the one current place.
+      s.setSidebarCollapsed(false);
+      await t.pumpAndSettle();
       expect(_k('tasks-view'), findsOneWidget);
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isTrue);
       s.setTaskFilter(TaskFilter.all);
       expect(s.section, Section.tasks);
       await _end(t);
@@ -94,8 +118,8 @@ void main() {
     });
 
     for (final w in [320.0, 600.0, 1280.0]) {
-      testWidgets('Tasks and Events panels do not overflow at $w', (t) async {
-        final s = await pumpTasksApp(
+      testWidgets('Tasks and Calendar pages do not overflow at $w', (t) async {
+        await pumpTasksApp(
           t,
           tasks: [
             mkTask('a', days: -1, tags: ['a-long-tag-name']),
@@ -107,15 +131,14 @@ void main() {
             await t.tap(_k('menu'));
             await t.pumpAndSettle();
             await t.tap(_k('rail-$sec'));
+            await t.pumpAndSettle();
+            // The drawer closes on the page.
+            expect(_k('side-menu'), findsNothing, reason: '$sec at $w');
           } else {
             await t.tap(_k('rail-$sec'));
+            await t.pumpAndSettle();
           }
-          await t.pumpAndSettle();
           expect(t.takeException(), isNull, reason: '$sec at $w');
-          if (w >= 880) continue;
-          await t.tap(_k('menu'));
-          await t.pumpAndSettle();
-          s.setSection(Section.notes);
         }
         await _end(t);
       });
@@ -221,27 +244,7 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('unfolding lights the reopened section again', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        tasks: [mkTask('a')],
-        size: const Size(1400, 900),
-      );
-      await t.tap(home);
-      await t.pumpAndSettle();
-      expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
-      await t.tap(_k('rail-notes'));
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
-      expect(t.widget<SectionButton>(_k('rail-notes')).active, isTrue);
-      expect(
-        find.descendant(of: _k('rail-notes'), matching: railTab),
-        findsOneWidget,
-      );
-      await _end(t);
-    });
-
-    testWidgets('another rail press reopens its section over Home', (t) async {
+    testWidgets('another rail press shows its page over Home', (t) async {
       final s = await pumpTasksApp(
         t,
         tasks: [mkTask('a')],
@@ -252,26 +255,21 @@ void main() {
       expect(s.sidebarCollapsed, isTrue);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
+      // The page takes the main area, folded as Home leaves it.
+      expect(s.sidebarCollapsed, isTrue);
       expect(s.section, Section.tasks);
-      expect(_header('Tasks'), findsOneWidget);
-      // The panel is peek-only: the main area stays Home.
-      expect(s.atHome, isTrue);
-      // Home is not lit while another section's panel shows.
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(_k('home-page'), findsNothing);
+      // Exactly one item is the current place: the page's own.
       expect(t.widget<SectionButton>(home).active, isFalse);
       expect(find.descendant(of: home, matching: railTab), findsNothing);
-      expect(
-        find.descendant(of: _k('rail-tasks'), matching: railTab),
-        findsOneWidget,
-      );
-      // Home folds the panel; the same section's press reopens it.
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isTrue);
+      // Home takes the place back.
       await t.tap(home);
       await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isTrue);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isFalse);
-      expect(s.section, Section.tasks);
+      expect(_k('home-page'), findsOneWidget);
+      expect(t.widget<SectionButton>(home).active, isTrue);
       await _end(t);
     });
 

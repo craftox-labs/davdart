@@ -167,7 +167,7 @@ void main() {
         await s.addTask('Beta', tags: ['work']);
         await s.addTask('Gamma');
       });
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       String uidOf(String n) => s.tasks.firstWhere((k) => k.summary == n).uid;
       expect(_k('tasks-tags-drawer'), findsOneWidget);
@@ -218,7 +218,7 @@ void main() {
 
     testWidgets('Tasks: no tags, no drawer', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       expect(_k('tasks-tags-drawer'), findsNothing);
     });
@@ -274,9 +274,10 @@ void main() {
         ],
       );
       expect(s.section, Section.notes);
-      await t.tap(_k('menu'));
+      // The rail's Calendar shows the page; the drawer holds the panel.
+      s.setSection(Section.events);
       await t.pumpAndSettle();
-      await t.tap(_k('rail-events'));
+      await t.tap(_k('menu'));
       await t.pumpAndSettle();
       await t.tap(find.text('Tags (2)'));
       await t.pumpAndSettle();

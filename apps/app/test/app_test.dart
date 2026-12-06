@@ -13,6 +13,7 @@ import 'package:davdart_app/data/space_catalog.dart';
 import 'catalog_helper.dart';
 
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:davdart_app/ui/list_view.dart';
@@ -1255,10 +1256,14 @@ void main() {
     ) async {
       final state = await multi(t, const Size(1400, 900));
       expect(state.section, Section.notes);
-      // The active item is a tab painted in the activeItem token.
+      // A panel-only section is the active item: a tab in the activeItem
+      // token, joined to the panel.
+      await t.tap(find.byKey(const Key('rail-settings')));
+      await t.pumpAndSettle();
+      expect(find.text('APPEARANCE'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byKey(const Key('rail-notes')),
+          of: find.byKey(const Key('rail-settings')),
           matching: find.byKey(const Key('rail-tab')),
         ),
         findsOneWidget,
@@ -1274,21 +1279,25 @@ void main() {
         ),
         findsNothing,
       );
-      await t.tap(find.byKey(const Key('rail-settings')));
-      await t.pumpAndSettle();
-      expect(find.text('APPEARANCE'), findsOneWidget);
+      // A personal item shows its page, folding the panel; the page is the
+      // active item, so no tab is painted.
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
-      expect(find.text('Core slice'), findsWidgets);
+      expect(state.workspacePage, WorkspacePage.notes);
+      expect(find.byKey(const Key('rail-tab')), findsNothing);
+      // The shared Notes page lists the plain notes (board items are the
+      // Tasks page's, as everywhere else).
+      expect(find.text('Loose note'), findsWidgets);
     });
 
-    testWidgets('the open section collapses the panel and reopens', (t) async {
+    testWidgets('a rail press folds the panel on its page', (t) async {
       final state = await multi(t, const Size(1400, 900));
       final prefs = state.prefs!;
       expect(find.byType(Sidebar), findsOneWidget);
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
       expect(state.sidebarCollapsed, isTrue);
+      expect(state.workspacePage, WorkspacePage.notes);
       expect(find.byType(Sidebar), findsNothing);
       expect(AppState(FakeSource(sample), prefs: prefs).sidebarCollapsed, true);
       // The content takes the freed width.
@@ -1297,24 +1306,14 @@ void main() {
         t.getSize(find.byKey(const Key('shell-panel'))).width -
             2 * Tokens.light.borders.hairline,
       );
-      // Another icon while collapsed reopens that section.
+      // Another item shows its own page, still folded.
       await t.tap(find.byKey(const Key('rail-tasks')));
       await t.pumpAndSettle();
-      expect(state.sidebarCollapsed, isFalse);
+      expect(state.sidebarCollapsed, isTrue);
       expect(state.section, Section.tasks);
-      expect(find.byType(Sidebar), findsOneWidget);
-      // The same icon again collapses; pressing it once more reopens it.
-      await t.tap(find.byKey(const Key('rail-tasks')));
-      await t.pumpAndSettle();
+      expect(state.workspacePage, WorkspacePage.tasks);
       expect(find.byType(Sidebar), findsNothing);
-      await t.tap(find.byKey(const Key('rail-tasks')));
-      await t.pumpAndSettle();
-      expect(state.section, Section.tasks);
-      expect(find.byType(Sidebar), findsOneWidget);
-      expect(
-        AppState(FakeSource(sample), prefs: prefs).sidebarCollapsed,
-        false,
-      );
+      expect(find.byKey(const Key('ws-page-tasks')), findsOneWidget);
     });
 
     testWidgets('collapsed: the active icon is a plain highlight', (t) async {
@@ -1404,7 +1403,10 @@ void main() {
     });
 
     testWidgets('the active tab sits flush against the panel', (t) async {
-      await multi(t, const Size(1400, 900));
+      final state = await multi(t, const Size(1400, 900));
+      // A panel-only section carries the tab: personal items mark their page.
+      state.setSection(Section.settings);
+      await t.pumpAndSettle();
       final tab = find.byKey(const Key('rail-tab'));
       final p = t.widget<CustomPaint>(tab).painter! as RailTabPainter;
       final box = t.getRect(tab);
@@ -1561,10 +1563,7 @@ void main() {
 
     test('a saved Projects panel restores; retired sections fall back', () {
       final p = MemoryStorage()..write('davdart.section.v1', 'projects');
-      expect(
-        AppState(FakeSource(sample), prefs: p).section,
-        Section.projects,
-      );
+      expect(AppState(FakeSource(sample), prefs: p).section, Section.projects);
       // Spaces and the old Overview are not landing pages.
       for (final saved in ['spaces', 'overview']) {
         final storage = MemoryStorage();
@@ -1658,7 +1657,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-notes')));
       await t.pumpAndSettle();
-      expect(find.text('Core slice'), findsWidgets);
+      // A personal item closes the menu on its page.
+      expect(find.byKey(const Key('side-menu')), findsNothing);
+      expect(find.byKey(const Key('notes-list')), findsOneWidget);
+      expect(find.text('Loose note'), findsWidgets);
       sem.dispose();
     });
   });

@@ -164,11 +164,15 @@ void main() {
           await _section(t, 'tasks');
           expect(s.section, Section.tasks);
           expect(_k('menu-fold'), findsNothing);
-          expect(_k('tasks-view'), findsOneWidget);
+          // A personal item closes the drawer on its page.
+          expect(_k('side-menu'), findsNothing);
+          expect(_k('ws-page-tasks'), findsOneWidget);
           await _section(t, 'events');
-          expect(_k('events-panel'), findsOneWidget);
+          expect(_k('ws-page-calendar'), findsOneWidget);
+          expect(_k('side-menu'), findsNothing);
           // Account and Settings are on the strip, below the sections (the
           // strip scrolls on a short screen, so bring Settings into view).
+          await _openMenu(t);
           await t.ensureVisible(_k('rail-settings'));
           await t.pumpAndSettle();
           await t.tap(_k('rail-settings'));
@@ -518,8 +522,10 @@ void main() {
           tasks: [mkTask('k1', summary: 'Pay rent')],
           size: size,
         );
+        // The side menu's Tasks panel (a rail press would close the menu on
+        // the page), then the row swipes like the desktop's.
+        s.setSection(Section.tasks);
         await _openMenu(t);
-        await _section(t, 'tasks');
         final row = t.getRect(_k('task-row-k1'));
         await t.dragFrom(
           Offset(row.left + 4, row.center.dy),
@@ -554,8 +560,6 @@ void main() {
         // With the Tasks filter, task comes first.
         await _openMenu(t);
         await _section(t, 'tasks');
-        await t.tap(_k('menu'));
-        await t.pumpAndSettle();
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
         expect(
@@ -774,8 +778,9 @@ void main() {
     expect(_k('peek-promote'), findsOneWidget);
     await t.tap(_k('rail-tasks'));
     await t.pumpAndSettle();
+    expect(_k('ws-page-tasks'), findsOneWidget);
     expect(find.byType(Dismissible), findsNothing);
-    await t.longPress(_k('task-row-k1'));
+    await t.longPress(_k('wt-row-k1'));
     await t.pumpAndSettle();
     expect(_k('menu-sheet'), findsNothing);
     _noError(t);

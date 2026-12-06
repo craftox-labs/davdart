@@ -33,7 +33,7 @@ Future<(AppState, Finder)> _taskRow(WidgetTester t) async {
     t,
     tasks: [mkTask('soon', summary: 'Soon one', days: 3)],
   );
-  s.openTasksPanel();
+  s.openPanel(Section.tasks);
   await t.pumpAndSettle();
   return (s, _p('task-row-soon'));
 }

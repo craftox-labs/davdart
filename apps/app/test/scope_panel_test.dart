@@ -157,7 +157,8 @@ void main() {
         await t.tap(_k('projects-all'));
         await t.pumpAndSettle();
         expect(s.scopeUid, isNull);
-        expect(_text(t, 'top-title'), 'Home');
+        // A fixed source has its own Overview page: the phone bar names it.
+        expect(_text(t, 'top-title'), 'Overview');
         _noError(t);
       });
 

@@ -1,0 +1,207 @@
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
+import 'package:davdart_app/state/app_action.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/app_actions.dart';
+import 'package:davdart_app/ui/shell_frame.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'catalog_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+/// The app on a catalog: the user's own Space (Planning) is open, with one
+/// other workspace beside it and one loose task of the user's own.
+Future<(AppState, SpaceInfo)> _app(
+  WidgetTester t, {
+  Size size = const Size(1400, 900),
+}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final storage = MemoryStorage();
+  final c = catalogWithPlanning(storage);
+  final other = c.add('Other');
+  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  await s.load();
+  await t.runAsync(() => s.addTask('Loose task'));
+  await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  return (s, other);
+}
+
+/// The one rail item lit right now.
+String? _activeRail(WidgetTester t) {
+  final active = t
+      .widgetList<SectionButton>(find.byType(SectionButton))
+      .where((b) => b.active)
+      .toList();
+  expect(active, hasLength(1), reason: 'exactly one item is the current place');
+  return active.single.def.id;
+}
+
+void main() {
+  group('personal pages in the user space', () {
+    testWidgets('each personal rail item shows its page, folded', (t) async {
+      final (s, _) = await _app(t);
+      expect(s.isUserSpaceMounted, isTrue);
+      for (final (id, page, section, name) in [
+        ('rail-tasks', 'ws-page-tasks', Section.tasks, WorkspacePage.tasks),
+        ('rail-notes', 'notes-list', Section.notes, WorkspacePage.notes),
+        (
+          'rail-events',
+          'ws-page-calendar',
+          Section.events,
+          WorkspacePage.calendar,
+        ),
+        ('rail-inbox', 'ws-page-inbox', Section.inbox, WorkspacePage.inbox),
+      ]) {
+        await t.tap(_k(id));
+        await t.pumpAndSettle();
+        expect(_k(page), findsOneWidget, reason: id);
+        expect(s.workspacePage, name, reason: id);
+        expect(s.section, section, reason: id);
+        expect(s.sidebarCollapsed, isTrue, reason: id);
+        expect(_k('home-page'), findsNothing, reason: id);
+        expect(_activeRail(t), id.substring('rail-'.length), reason: id);
+      }
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Home takes the place back from a page', (t) async {
+      final (s, _) = await _app(t);
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      await t.tap(_k('rail-home'));
+      await t.pumpAndSettle();
+      expect(_k('home-page'), findsOneWidget);
+      expect(s.workspacePage, isNull);
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_activeRail(t), 'home');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the phone strip opens the page and closes the drawer', (
+      t,
+    ) async {
+      final (s, _) = await _app(t, size: const Size(360, 800));
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
+      await t.tap(_k('rail-events'));
+      await t.pumpAndSettle();
+      expect(_k('side-menu'), findsNothing);
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      expect(s.workspacePage, WorkspacePage.calendar);
+      // No docked panel on the phone: no fold is written.
+      expect(s.sidebarCollapsed, isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a page from another workspace mounts the user space', (
+      t,
+    ) async {
+      final (s, other) = await _app(t);
+      await t.tap(_k('rail-ws-${other.id}'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, other.id);
+      expect(_activeRail(t), 'ws-${other.id}');
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(s.isUserSpaceMounted, isTrue);
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_activeRail(t), 'tasks');
+      // The other workspace's avatar goes dark with its workspace.
+      expect(
+        t.widget<SectionButton>(_k('rail-ws-${other.id}')).active,
+        isFalse,
+      );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a workspace avatar is active only in its own workspace', (
+      t,
+    ) async {
+      final (s, other) = await _app(t);
+      final avatar = _k('rail-ws-${other.id}');
+      expect(avatar, findsOneWidget);
+      expect(t.widget<SectionButton>(avatar).active, isFalse);
+      await t.tap(avatar);
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, other.id);
+      expect(t.widget<SectionButton>(avatar).active, isTrue);
+      expect(t.widget<SectionButton>(_k('rail-home')).active, isFalse);
+      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the palette Go to Tasks opens the page', (t) async {
+      final (s, other) = await _app(t);
+      // From the other workspace: the action mounts the user space first.
+      await t.tap(_k('rail-ws-${other.id}'));
+      await t.pumpAndSettle();
+      final c = ActionContext(s, t.element(find.byType(Shell)));
+      await buildActions(s).firstWhere((a) => a.id == 'go.tasks').run(c);
+      await t.pumpAndSettle();
+      expect(s.isUserSpaceMounted, isTrue);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(s.sidebarCollapsed, isTrue);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('the user space has no projects', () {
+    testWidgets('Tasks: no Project column or filter', (t) async {
+      final (_, _) = await _app(t);
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(_k('wt-head'), findsOneWidget);
+      // The column header is gone (the cell would be empty on every row).
+      expect(find.text('Project'), findsNothing);
+      // So is the filter section that would list only "No project".
+      await t.tap(_k('wt-filter'));
+      await t.pumpAndSettle();
+      expect(find.text('Project'), findsNothing);
+      expect(find.text('No project'), findsNothing);
+      expect(find.text('Status'), findsWidgets);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Calendar renders for the user space', (t) async {
+      final (_, _) = await _app(t);
+      await t.tap(_k('rail-events'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      // Nothing project-shaped on the calendar either.
+      expect(find.text('Project'), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('the Inbox page', () {
+    testWidgets('shows the open items and captures', (t) async {
+      final (s, _) = await _app(t);
+      await t.tap(_k('rail-inbox'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-inbox'), findsOneWidget);
+      expect(_k('inbox-page-capture'), findsOneWidget);
+      expect(_k('inbox-page-item-'), findsNothing);
+      await t.enterText(_k('inbox-page-capture'), 'Call the printer');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(s.inboxOpen.single.title, 'Call the printer');
+      expect(find.text('Call the printer'), findsWidgets);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+}

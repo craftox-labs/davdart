@@ -4,6 +4,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart'
     show eventAllDaySwitched, eventWhenOf;
 import 'package:davdart_app/state/note_draft.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -125,13 +126,28 @@ void main() {
     });
   });
 
-  group('Events panel', () {
-    testWidgets('the rail Events item lists the agenda', (t) async {
+  group('Calendar page and Events panel', () {
+    testWidgets('the rail Calendar item shows the calendar page', (t) async {
       final s = await pumpTasksApp(t, events: _events());
       expect(_k('events-view'), findsNothing);
       await t.tap(_k('rail-events'));
       await t.pumpAndSettle();
       expect(s.section, Section.events);
+      expect(s.workspacePage, WorkspacePage.calendar);
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      // The page takes the main area: the panel is folded away.
+      expect(s.sidebarCollapsed, isTrue);
+      expect(_k('events-panel'), findsNothing);
+      expect(_k('side-header'), findsNothing);
+      await _end(t);
+    });
+
+    testWidgets('the Events panel still lists the agenda', (t) async {
+      final s = await pumpTasksApp(t, events: _events());
+      // The panel stays reachable by its section (the panels live on until
+      // the sweep); the rail now shows the page instead.
+      s.setSection(Section.events);
+      await t.pumpAndSettle();
       expect(_k('events-panel'), findsOneWidget);
       expect(_k('events-view'), findsOneWidget);
       expect(
@@ -145,8 +161,8 @@ void main() {
     testWidgets('empty state stays without events; New event is enabled', (
       t,
     ) async {
-      await pumpTasksApp(t);
-      await t.tap(_k('rail-events'));
+      final s = await pumpTasksApp(t);
+      s.setSection(Section.events);
       await t.pumpAndSettle();
       expect(_k('events-empty'), findsOneWidget);
       expect(find.text('No events yet'), findsOneWidget);
@@ -850,14 +866,14 @@ void main() {
           size: Size(w, 900),
         );
         final narrow = _k('menu').evaluate().isNotEmpty;
+        // The panel route (the rail's Calendar opens the page, not the
+        // panel): on the phone the panel lives in the side menu.
+        s.setSection(Section.events);
+        await t.pumpAndSettle();
         if (narrow) {
           await t.tap(_k('menu'));
           await t.pumpAndSettle();
-          await t.tap(_k('rail-events'));
-        } else {
-          await t.tap(_k('rail-events'));
         }
-        await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'panel at $w');
         await t.tap(_k('new-event'));
         await t.pumpAndSettle();

@@ -169,11 +169,11 @@ void main() {
     final (bot, _) = await open(['VEVENT', 'VTODO'], 'Bot');
     bot.setSection(Section.notes);
     expect(bot.section, Section.tasks);
-    bot.openEventsPanel();
+    bot.openPanel(Section.events);
     expect(bot.section, Section.events);
     // An org-style collection has no Notes; a project one keeps Tasks.
     final (proj, _) = await open(['VJOURNAL', 'VEVENT'], 'Bot');
-    proj.openTasksPanel();
+    proj.openPanel(Section.tasks);
     expect(proj.section, Section.tasks);
   });
 

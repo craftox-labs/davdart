@@ -152,25 +152,26 @@ void main() {
     expect(s.scopeUid, isNull);
   });
 
-  testWidgets('an overdue personal task due word is blocked, a normal one muted', (
-    t,
-  ) async {
-    await _app(t);
-    final tokens = tokensOf(t.element(_k('home-task-late')));
-    final overdue = t.widget<Text>(
-      find.descendant(
-        of: _k('home-task-late'),
-        matching: find.text('Overdue'),
-      ),
-    );
-    expect(overdue.style!.color, tokens.statusBlocked);
+  testWidgets(
+    'an overdue personal task due word is blocked, a normal one muted',
+    (t) async {
+      await _app(t);
+      final tokens = tokensOf(t.element(_k('home-task-late')));
+      final overdue = t.widget<Text>(
+        find.descendant(
+          of: _k('home-task-late'),
+          matching: find.text('Overdue'),
+        ),
+      );
+      expect(overdue.style!.color, tokens.statusBlocked);
 
-    final lt = t.widgetList<Text>(
-      find.descendant(of: _k('home-task-lt'), matching: find.byType(Text)),
-    );
-    final note = lt.firstWhere((w) => w.data != 'lt');
-    expect(note.style!.color, tokens.muted);
-  });
+      final lt = t.widgetList<Text>(
+        find.descendant(of: _k('home-task-lt'), matching: find.byType(Text)),
+      );
+      final note = lt.firstWhere((w) => w.data != 'lt');
+      expect(note.style!.color, tokens.muted);
+    },
+  );
 
   testWidgets('upcoming: loose events and dated loose tasks', (t) async {
     final s = await _app(t);
@@ -327,18 +328,21 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  for (final (key, section) in [
-    ('home-tasks-all', Section.tasks),
-    ('home-tile-events-go', Section.events),
-    ('home-inbox-all', Section.inbox),
+  for (final (key, section, page) in [
+    ('home-tasks-all', Section.tasks, 'ws-page-tasks'),
+    ('home-tile-events-go', Section.events, 'ws-page-calendar'),
+    ('home-inbox-all', Section.inbox, 'ws-page-inbox'),
   ]) {
-    testWidgets('phone: $key opens the side panel', (t) async {
+    testWidgets('phone: $key opens the page', (t) async {
       final s = await _app(t, size: const Size(360, 800));
       await t.ensureVisible(_k(key));
       await t.tap(_k(key));
       await t.pumpAndSettle();
       expect(s.section, section);
-      expect(_k('side-menu'), findsOneWidget);
+      // The page takes the main area; the phone's side menu stays shut.
+      expect(_k(page), findsOneWidget);
+      expect(_k('home-page'), findsNothing);
+      expect(_k('side-menu'), findsNothing);
     });
   }
 
@@ -347,12 +351,19 @@ void main() {
     await t.tap(_k('home-tile-overdue-go'));
     await t.pumpAndSettle();
     expect(s.section, Section.tasks);
+    expect(_k('ws-page-tasks'), findsOneWidget);
+    expect(s.sidebarCollapsed, isTrue);
     expect(s.taskGroupCollapsed('overdue'), isFalse);
     for (final g in ['today', 'upcoming', 'no-date', 'completed']) {
       expect(s.taskGroupCollapsed(g), isTrue, reason: g);
     }
+    // Back Home for the other tile: the page had replaced it.
+    await t.tap(_k('rail-home'));
+    await t.pumpAndSettle();
+    expect(_k('home-page'), findsOneWidget);
     await t.tap(_k('home-tile-open-go'));
     await t.pumpAndSettle();
+    expect(_k('ws-page-tasks'), findsOneWidget);
     expect(s.taskGroupCollapsed('completed'), isTrue);
     expect(s.taskGroupCollapsed('no-date'), isFalse);
   });

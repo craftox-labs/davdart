@@ -470,7 +470,7 @@ void main() {
       await s.activateTab(null);
       await t.pumpAndSettle();
       expect(_value(t, 'open'), '1');
-      s.openTasksPanel();
+      s.openPanel(Section.tasks);
       await t.pumpAndSettle();
       expect(_k('tasks-group-others'), findsOneWidget);
       expect(s.taskGroupCollapsed('others'), isTrue);
