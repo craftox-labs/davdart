@@ -19,6 +19,7 @@ class UpcomingCard extends StatelessWidget {
     required this.keyPrefix,
     required this.onOpen,
     this.wrap,
+    this.action,
   });
   final List<UpcomingItem> items;
   final DateTime now;
@@ -28,12 +29,16 @@ class UpcomingCard extends StatelessWidget {
   /// Wraps a row (given the item and the row built for it); null leaves it.
   final Widget Function(UpcomingItem item, Widget row)? wrap;
 
+  /// Optional header action, e.g. a 'See all' link.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final today = wallDay(wallNow(now));
     return SectionCard(
       key: Key(keyPrefix),
       title: 'Upcoming',
+      action: action,
       children: [
         if (items.isEmpty)
           EmptyState('Nothing coming up', key: Key('$keyPrefix-empty'))
@@ -44,7 +49,11 @@ class UpcomingCard extends StatelessWidget {
                 key: wrap == null ? Key('$keyPrefix-${i.id}') : null,
                 icon: i.isEvent ? eventKindIcon : kindIcon(true),
                 title: i.title,
-                note: [dayLabel(i.day, today), ?i.project].join(' · '),
+                note: [
+                  dayLabel(i.day, today),
+                  if (i.timed) timeLabel(i.at),
+                  ?i.project,
+                ].join(' · '),
                 onPress: () => onOpen(i),
               );
               return wrap == null ? row : wrap!(i, row);

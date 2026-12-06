@@ -136,6 +136,7 @@ class UpcomingItem {
     required this.isEvent,
     required this.day,
     required this.at,
+    this.timed = false,
     this.project,
   });
   final String uid, title;
@@ -150,6 +151,10 @@ class UpcomingItem {
 
   /// The wall day (UTC-flagged midnight).
   final DateTime day;
+
+  /// True for an event with a start time (not all-day); [at] is then its
+  /// wall-clock start.
+  final bool timed;
 
   /// The project's name; null for an item outside any project.
   final String? project;
@@ -263,6 +268,7 @@ class WorkspaceStats {
             isEvent: true,
             day: wallDay(o.start),
             at: o.start,
+            timed: !e.allDay,
             project: projectNameOf(e.uid),
           ),
         );
@@ -271,6 +277,9 @@ class WorkspaceStats {
     upcoming.sort((a, b) {
       final c = a.day.compareTo(b.day);
       if (c != 0) return c;
+      // By start time within a day: tasks and all-day events (midnight) lead.
+      final t = a.at.compareTo(b.at);
+      if (t != 0) return t;
       if (a.isEvent != b.isEvent) return a.isEvent ? -1 : 1;
       return a.title.compareTo(b.title);
     });
