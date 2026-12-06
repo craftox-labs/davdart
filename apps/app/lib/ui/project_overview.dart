@@ -7,12 +7,10 @@ import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/project_status.dart';
-import '../state/task_rules.dart';
+import '../state/workspace_stats.dart';
 import 'calendar_view.dart';
-import 'events_panel.dart';
 import 'grid.dart';
 import 'home_board.dart';
-import 'placeholder_card.dart';
 import 'sections.dart' show NotesSection;
 import 'empty_state.dart';
 import 'card_box.dart';
@@ -21,16 +19,15 @@ import 'note_inline.dart' show noteInlineValue;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
 import 'section_card.dart';
-import 'status_bar.dart';
-import 'count_badge.dart';
 import 'page_layout.dart';
+import 'tasks_by_status_card.dart';
+import 'upcoming_card.dart';
 import 'theme.dart';
 import 'view_switcher.dart';
 
 /// A project's page in the main area: a switcher across its views (Overview,
-/// Board, Notes, Calendar) and, on Overview, a summary built from what
-/// already exists (progress, coming up, recent). Everything new is a marked
-/// placeholder: About, the details and milestones.
+/// Board, Notes, Calendar) and, on Overview, a self-contained summary of the
+/// project built on the shared dashboard cards.
 ///
 /// The page needs a real project in scope; [AppState.section] is
 /// [Section.overview] for every tab, so the switcher never changes the side
@@ -67,9 +64,6 @@ class ProjectOverviewPage extends StatelessWidget {
     final tab = projectUid == null
         ? ProjectTab.overview
         : state.projectTab(projectUid);
-    final counts = projectUid == null
-        ? null
-        : state.projectTaskCounts(projectUid, clock);
     // Inside a folder of the project (the Notes tree drilled into one) the
     // page keeps the way back up: the item pages' own crumb, to the folder's
     // parent (the project itself one level down).
@@ -89,7 +83,7 @@ class ProjectOverviewPage extends StatelessWidget {
       // drafts and the comment thread's Show all never carry over.
       ProjectTab.overview => KeyedSubtree(
         key: ValueKey('proj-overview-$projectUid'),
-        child: _OverviewTab(state: state, clock: clock, counts: counts),
+        child: _OverviewTab(state: state, clock: clock),
       ),
       // The tab bodies keep local state (scroll, filters): the outer key
       // changes with the project so nothing leaks from one project to the
@@ -181,34 +175,51 @@ class ProjectTabSwitcher extends StatelessWidget {
   }
 }
 
-/// The Overview tab: About, Progress, Coming up, Details, Milestones, Recent.
-/// Wide: two columns (the summary and what is coming up left, the details
-/// right); narrow: one column in that order.
+/// The Overview tab, self-contained and on the workspace Overview's shared
+/// cards, scoped to the project (its tasks, status notes and events, sub-folders
+/// included): About, the stat tiles, Tasks by status, Upcoming and Comments in
+/// 7 columns, Details and Recent in 5. Below the grid breakpoint all stack in
+/// that order.
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({
-    required this.state,
-    required this.clock,
-    required this.counts,
-  });
+  const _OverviewTab({required this.state, required this.clock});
   final AppState state;
   final DateTime clock;
-  final ({
-    int total,
-    int done,
-    int open,
-    int overdue,
-    Map<String, int> byStatus,
-  })?
-  counts;
+
+  /// The project's own numbers: [WorkspaceStats] over just its items, with no
+  /// project rows (so Upcoming does not repeat the project's name per row).
+  WorkspaceStats _stats(String? project) {
+    final ix = state.projectIndex;
+    final p = project;
+    return WorkspaceStats.compute(
+      projects: const [],
+      tasks: [
+        for (final k in state.tasks)
+          if (p != null && state.taskIsUnder(k, p)) k,
+      ],
+      notes: [
+        for (final n in state.notes)
+          if (p != null && ix.projectOf(n.uid)?.uid == p) n,
+      ],
+      events: [
+        for (final e in state.events)
+          if (p != null && state.eventIsUnder(e, p)) e,
+      ],
+      projectOf: (_) => null,
+      now: clock,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final open = state.openTasks(clock);
+    final uid = state.scopeUid;
+    final project = uid == null
+        ? null
+        : state.projectIndex.projectOf(uid)?.uid ?? uid;
+    final s = _stats(project);
     final notes = state.notesInScope;
     final allTasks = state.scopedTasks;
     final events = state.scopedEvents;
-    final uid = state.scopeUid;
     final about = uid == null
         ? const SizedBox.shrink()
         : AboutCard(
@@ -221,13 +232,37 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
-    final progress = _Progress(counts: counts);
-    final tasks = _Tasks(state: state, tasks: open, now: clock);
-    final upcoming = _Upcoming(
-      state: state,
-      tasks: open,
-      events: events,
+    final tiles = StatTiles(
+      keyPrefix: 'proj-tile',
+      spread: true,
+      stats: [
+        StatTileData(
+          'rate',
+          'Completion rate',
+          s.completionRate,
+          valueText: '${s.completionRate}%',
+          caption: '${s.taskDone} of ${s.taskTotal} tasks done',
+        ),
+        StatTileData(
+          'tasks',
+          'Tasks',
+          s.taskTotal,
+          caption: '${s.taskOpen} open',
+        ),
+        StatTileData(
+          'overdue',
+          'Overdue',
+          project == null ? 0 : state.overdueIn(project, clock).length,
+        ),
+      ],
+    );
+    final byStatus = TasksByStatusCard(stats: s, keyPrefix: 'proj');
+    final upcoming = UpcomingCard(
+      keyPrefix: 'overview-upcoming',
+      items: s.upcoming,
       now: clock,
+      onOpen: (i) =>
+          i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
     );
     final details = DetailsCard(
       state: state,
@@ -239,23 +274,12 @@ class _OverviewTab extends StatelessWidget {
           'status',
           'Status',
           Props.status.icon,
-          ProjectStatus.of(
-            total: counts?.total ?? 0,
-            finished: counts?.done ?? 0,
-          ).label,
+          ProjectStatus.of(total: s.taskTotal, finished: s.taskDone).label,
           textKey: const Key('proj-detail-status'),
         ),
-        DetailSpec.text('lead', 'Lead', FLucideIcons.circleUser, 'lead'),
-        DetailSpec.text('team', 'Team', FLucideIcons.command, 'team'),
         DetailSpec.date('start', 'Start', Props.start.icon, 'start'),
         DetailSpec.date('due', 'Due', Props.due.icon, 'due'),
-        DetailSpec.text('members', 'Members', FLucideIcons.fileText, 'members'),
       ],
-    );
-    const milestones = PlaceholderCard(
-      name: 'project-milestones',
-      title: 'Milestones',
-      willBe: 'Milestones are not built yet.',
     );
     final recent = _Recent(
       state: state,
@@ -269,119 +293,27 @@ class _OverviewTab extends StatelessWidget {
     return PageScroll(
       key: const Key('overview-page'),
       fab: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.cardGap,
-        children: [
-          Grid12(
-            cells: [
-              GridCell(
-                span: 7,
-                child: CardStack(
-                  children: [
-                    about,
-                    progress,
-                    tasks,
-                    upcoming,
-                    if (uid != null) CommentsCard(state: state, uid: uid),
-                  ],
-                ),
-              ),
-              GridCell(
-                span: 5,
-                minWidth: t.sizes.sideColumnMin,
-                child: CardStack(children: [details, milestones, recent]),
-              ),
-            ],
+      child: Grid12(
+        cells: [
+          GridCell(
+            span: 7,
+            child: CardStack(
+              children: [
+                about,
+                tiles,
+                byStatus,
+                upcoming,
+                if (uid != null) CommentsCard(state: state, uid: uid),
+              ],
+            ),
+          ),
+          GridCell(
+            span: 5,
+            minWidth: t.sizes.sideColumnMin,
+            child: CardStack(children: [details, recent]),
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Progress is real and derived: percent, done over total tasks, overdue, and
-/// a bar by the fixed status set. The due-date line is the one placeholder.
-class _Progress extends StatelessWidget {
-  const _Progress({required this.counts});
-  final ({
-    int total,
-    int done,
-    int open,
-    int overdue,
-    Map<String, int> byStatus,
-  })?
-  counts;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final c = counts;
-    final total = c?.total ?? 0;
-    final done = c?.done ?? 0;
-    final overdue = c?.overdue ?? 0;
-    final percent = total == 0 ? 0 : (done * 100 / total).round();
-    final by = c?.byStatus ?? const <String, int>{};
-    final segments = taskStatusSegments(t, by);
-    final muted = t.type.captionStyle.copyWith(color: t.muted);
-    return SectionCard(
-      key: const Key('proj-progress'),
-      title: 'Progress',
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              '$percent%',
-              key: const Key('proj-percent'),
-              style: t.type.titleStyle,
-            ),
-            SizedBox(width: t.space.inlineGap),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: t.space.xxs),
-                child: Text(
-                  '$done of $total tasks done',
-                  key: const Key('proj-done-line'),
-                  style: muted,
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (overdue > 0)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CountBadge(
-              overdue,
-              key: const Key('proj-overdue-badge'),
-              tone: BadgeTone.danger,
-              text: '$overdue overdue',
-            ),
-          ),
-        SizedBox(height: t.space.rowGap),
-        SegmentedBar(segments: segments, keyPrefix: 'proj-bar'),
-        SizedBox(height: t.space.rowGap),
-        Wrap(
-          spacing: t.space.inlineGap,
-          runSpacing: t.space.inlineGapTight,
-          children: [
-            for (final s in segments)
-              if (s.count > 0)
-                Text(
-                  '${s.label} ${s.count}',
-                  key: Key('proj-count-${s.id}'),
-                  style: muted,
-                ),
-          ],
-        ),
-        SizedBox(height: t.space.rowGap),
-        Text(
-          'Days until due needs a project due date.',
-          key: const Key('proj-placeholder-due'),
-          style: muted,
-        ),
-      ],
     );
   }
 }
@@ -635,140 +567,6 @@ class _Block extends StatelessWidget {
         ...children,
     ],
   );
-}
-
-/// The project's open tasks, soonest due first (the order [AppState.openTasks]
-/// keeps); the first few here, the rest through the Tasks section.
-class _Tasks extends StatelessWidget {
-  const _Tasks({required this.state, required this.tasks, required this.now});
-  final AppState state;
-  final List<Task> tasks;
-  final DateTime now;
-
-  static const limit = 8;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final today = wallDay(wallNow(now));
-    String when(Task k) {
-      final day = taskDueDay(k);
-      if (day == null) return '';
-      final d = day.difference(today).inDays;
-      if (isTaskOverdue(k, now)) return 'Overdue';
-      return d == 0
-          ? 'Today'
-          : d == 1
-          ? 'Tomorrow'
-          : dayLabel(day);
-    }
-
-    return _Block(
-      id: 'tasks',
-      title: 'Tasks',
-      empty: 'No open tasks',
-      emptyKey: 'overview-tasks-empty',
-      children: [
-        for (final k in tasks.take(limit))
-          ItemRow(
-            key: Key('overview-task-${k.uid}'),
-            icon: FLucideIcons.listChecks,
-            title: k.summary,
-            note: when(k),
-            onPress: () => state.clickTask(k.uid),
-          ),
-        if (tasks.length > limit)
-          Padding(
-            padding: EdgeInsets.only(top: t.space.rowGap),
-            child: FTappable(
-              key: const Key('overview-tasks-more'),
-              onPress: () {
-                final p = state.mainProjectUid;
-                if (p != null) state.setProjectTab(p, ProjectTab.board);
-              },
-              builder: (_, _, _) => Text(
-                '+${tasks.length - limit} more on the Board',
-                style: t.type.captionStyle.copyWith(color: t.muted),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Today, Tomorrow and This week: the agenda's own rows for the project's
-/// events and for its tasks with a due date, grouped with [upcomingGroups].
-/// The Calendar's tag filters do not narrow the Overview.
-class _Upcoming extends StatelessWidget {
-  const _Upcoming({
-    required this.state,
-    required this.tasks,
-    required this.events,
-    required this.now,
-  });
-  final AppState state;
-
-  /// The project's open tasks and events; the Calendar's tag filter is not
-  /// the Overview's business.
-  final List<Task> tasks;
-  final List<Event> events;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final groups = upcomingGroups(events, now, 7);
-    final today0 = wallDay(wallNow(now));
-    final tasks = <String, List<Task>>{'today': [], 'tomorrow': [], 'week': []};
-    for (final k in this.tasks) {
-      final day = taskDueDay(k);
-      if (day == null) continue;
-      final d = day.difference(today0).inDays;
-      if (d < 0) continue;
-      final id = d == 0
-          ? 'today'
-          : d == 1
-          ? 'tomorrow'
-          : d < 7
-          ? 'week'
-          : null;
-      if (id != null) tasks[id]!.add(k);
-    }
-    final children = <Widget>[];
-    for (final g in groups) {
-      final rows = <Widget>[];
-      for (final o in g.items) {
-        rows.add(EventRow(state: state, occurrence: o, showDay: true));
-      }
-      for (final k in tasks[g.id] ?? const <Task>[]) {
-        rows.add(TaskDueRow(state: state, task: k, showDay: true));
-      }
-      if (rows.isEmpty) continue;
-      children.add(
-        Padding(
-          padding: EdgeInsets.only(top: children.isEmpty ? 0 : t.space.rowGap),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                g.label,
-                style: t.type.captionStyle.copyWith(color: t.muted),
-              ),
-              ...rows,
-            ],
-          ),
-        ),
-      );
-    }
-    return _Block(
-      id: 'upcoming',
-      title: 'Upcoming',
-      empty: 'Nothing coming up',
-      emptyKey: 'overview-upcoming-empty',
-      children: children,
-    );
-  }
 }
 
 /// The most recently changed notes, tasks and events of the project, newest

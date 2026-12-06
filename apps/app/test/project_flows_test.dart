@@ -129,20 +129,6 @@ void _mediumTests() {
     expect(s.scopeUid, 'f');
     expect(_k('scope-more'), findsNothing);
   });
-  testWidgets('"more" on the Overview opens the project Board', (t) async {
-    final s = await pumpTasksApp(
-      t,
-      notes: _notes,
-      tasks: [for (var i = 0; i < 10; i++) mkTask('t$i', parent: 'a')],
-    );
-    s.openProjectTab('a');
-    await t.pumpAndSettle();
-    await t.ensureVisible(_k('overview-tasks-more'));
-    await t.tap(_k('overview-tasks-more'));
-    await t.pumpAndSettle();
-    expect(s.mainProjectTab, ProjectTab.board);
-  });
-
   testWidgets('a project cannot be moved into Personal', (t) async {
     final s = await pumpTasksApp(t, notes: _notes);
     final ctx = t.element(

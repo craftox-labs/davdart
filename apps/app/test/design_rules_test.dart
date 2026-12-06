@@ -291,6 +291,17 @@ final _rules = <_Rule>[
     bad: "NoteMenuItem('Set status', FLucideIcons.circleDot, () {}),",
   ),
   _Rule(
+    'Overview pages show tasks by status and upcoming only through the shared cards',
+    // Workspace Overview, project Overview and Home share TasksByStatusCard
+    // and UpcomingCard (scoped by what they are given); a page never builds
+    // its own segmented status bar or a card titled the same.
+    RegExp(r"\bSegmentedBar\(|title:\s*'(?:Upcoming|Tasks by status)'"),
+    only: RegExp(
+      r'lib/ui/(?:workspace_overview|project_overview|home_page)\.dart$',
+    ),
+    bad: "SectionCard(title: 'Upcoming', children: [])",
+  ),
+  _Rule(
     'page layouts place their cards on Grid12, not on flex',
     // A page-level layout file lists its columns as Grid12 cells (span of 12);
     // an Expanded or Flexible with a flex is a hand-made column split. Add a
@@ -404,7 +415,7 @@ final _rules = <_Rule>[
           2, // Portfolio row (1), placeholder page card (cardInset)
       // The phone switcher's page inset, the progress line, the stat tile's
       // cardInset, the "+n more" link and the upcoming group gap.
-      'lib/ui/project_overview.dart': 5,
+      'lib/ui/project_overview.dart': 2,
       'lib/ui/tasks_by_status_card.dart': 1, // the status rows' vertical gap
     },
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
@@ -569,7 +580,6 @@ final _rules = <_Rule>[
       'lib/ui/panel_tags_drawer.dart': 9,
       'lib/ui/parts.dart': 19,
       'lib/ui/placeholder_card.dart': 3,
-      'lib/ui/project_overview.dart': 1,
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 13,

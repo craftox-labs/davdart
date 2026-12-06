@@ -89,22 +89,22 @@ void main() {
       expect(_k('overview-page'), findsOneWidget);
       // Four project tasks (three open, one done); the Space's own task is
       // not the project's.
-      expect(_text(t, 'proj-percent'), '25%');
-      expect(_text(t, 'proj-done-line'), '1 of 4 tasks done');
-      expect(
-        find.descendant(
-          of: _k('proj-overdue-badge'),
-          matching: find.text('1 overdue'),
-        ),
-        findsOneWidget,
-      );
-      expect(_text(t, 'proj-count-todo'), 'To Do 3');
-      expect(_text(t, 'proj-count-done'), 'Done 1');
+      expect(_text(t, 'proj-tile-rate-value'), '25%');
+      expect(_text(t, 'proj-tile-rate-caption'), '1 of 4 tasks done');
+      expect(_text(t, 'proj-tile-tasks-value'), '4');
+      expect(_text(t, 'proj-tile-tasks-caption'), '3 open');
+      expect(_text(t, 'proj-tile-overdue-value'), '1');
+      // Tasks by status: the shared card, counts and shares per status.
+      expect(_text(t, 'proj-count-todo'), '3');
+      expect(_text(t, 'proj-share-todo'), '75%');
+      expect(_text(t, 'proj-count-done'), '1');
+      expect(_text(t, 'proj-share-done'), '25%');
+      expect(_k('proj-progress'), findsNothing);
       expect(_k('overview-tiles'), findsNothing);
       await _end(t);
     });
 
-    testWidgets('the page carries real details and one placeholder', (t) async {
+    testWidgets('the page carries real details and no placeholder', (t) async {
       await _app(t);
       // The tab names the project, so the header row carries no title; the
       // old chips are gone.
@@ -118,7 +118,7 @@ void main() {
       ]) {
         expect(_k(chip), findsNothing);
       }
-      // About is a real field now; milestones is still marked.
+      // About is a real field now; Milestones is gone.
       expect(_k('placeholder-project-about'), findsNothing);
       expect(_k('project-about'), findsOneWidget);
       expect(_k('project-about-edit'), findsOneWidget);
@@ -126,12 +126,17 @@ void main() {
       expect(find.text('ABOUT'), findsOneWidget);
       expect(find.text('Add a description'), findsOneWidget);
       expect(find.byType(AvatarTitle), findsNothing);
-      expect(_k('placeholder-project-milestones'), findsOneWidget);
-      expect(_k('proj-placeholder-due'), findsOneWidget);
-      // Status is derived; the other details are empty note fields.
+      expect(_k('placeholder-project-milestones'), findsNothing);
+      expect(find.text('Milestones'), findsNothing);
+      // Status is derived; Start and Due are empty note fields. Lead, Team
+      // and Members are off the page until multi-user.
       expect(_text(t, 'proj-detail-status'), 'In progress');
-      expect(_text(t, 'proj-detail-lead'), '—');
-      expect(_text(t, 'proj-detail-members'), '—');
+      expect(_k('property-proj-detail-start'), findsOneWidget);
+      expect(_k('property-proj-detail-due'), findsOneWidget);
+      for (final row in ['lead', 'team', 'members']) {
+        expect(_k('proj-detail-$row'), findsNothing, reason: row);
+        expect(_k('edit-proj-detail-$row'), findsNothing, reason: row);
+      }
       await _end(t);
     });
 
@@ -159,7 +164,7 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('About and the details save as the project note', (t) async {
+    testWidgets('About saves as the project note', (t) async {
       final s = await _app(t);
       // About is the note's own text, edited in place.
       await t.ensureVisible(_k('project-about-edit'));
@@ -174,29 +179,12 @@ void main() {
         PlanItem.fromNote(s.tree.find(uid)!.note).text,
         'A short project.',
       );
-      // A detail row writes a header field of the same note.
-      await t.ensureVisible(_k('edit-proj-detail-lead'));
-      await t.pumpAndSettle();
-      await t.tap(_k('edit-proj-detail-lead'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('edit-proj-detail-lead'), 'tm');
-      await t.pump(const Duration(milliseconds: 900));
-      await t.pumpAndSettle();
-      final note = s.tree.find(uid)!.note;
-      expect(PlanItem.fromNote(note).fields['lead'], 'tm');
-      // The body text is untouched by the field write.
-      expect(PlanItem.fromNote(note).text, 'A short project.');
-      // Closed again, the row shows the saved value.
-      FocusManager.instance.primaryFocus?.unfocus();
-      await t.pumpAndSettle();
-      expect(_text(t, 'proj-detail-lead'), 'tm');
-      // Clearing the field removes the header line.
-      await t.tap(_k('edit-proj-detail-lead'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('edit-proj-detail-lead'), '');
-      await t.pump(const Duration(milliseconds: 900));
-      await t.pumpAndSettle();
-      expect(PlanItem.fromNote(s.tree.find(uid)!.note).fields['lead'], isNull);
+      // The body text is untouched; the details write header fields only
+      // (see the Start and Due test).
+      expect(
+        PlanItem.fromNote(s.tree.find(uid)!.note).text,
+        'A short project.',
+      );
       await _end(t);
     });
 
@@ -479,21 +467,15 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the Tasks and Recent blocks list the project items', (
-      t,
-    ) async {
+    testWidgets('Upcoming and Recent list the project items', (t) async {
       await _app(t);
       // Open tasks, soonest first: the overdue one leads.
-      expect(_k('overview-task-overdue'), findsOneWidget);
-      expect(
-        t.getTopLeft(_k('overview-task-overdue')).dy,
-        lessThan(t.getTopLeft(_k('overview-task-open-late')).dy),
-      );
-      expect(_k('overview-task-outside'), findsNothing);
+      expect(find.text('Other project task'), findsNothing);
       // Recent holds the project's note, tasks and event.
       expect(_k('overview-recent-n1'), findsOneWidget);
       expect(_k('overview-recent-out'), findsNothing);
-      // Upcoming shows the dated tasks and the event.
+      // Upcoming shows the dated tasks and the event, without the project's
+      // name on every row.
       expect(
         find.descendant(
           of: _k('overview-upcoming'),
@@ -511,9 +493,14 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('tapping a task opens it', (t) async {
+    testWidgets('tapping an Upcoming task opens it', (t) async {
       final s = await _app(t);
-      await t.tap(_k('overview-task-open-soon'));
+      await t.tap(
+        find.descendant(
+          of: _k('overview-upcoming'),
+          matching: find.text('Soon'),
+        ),
+      );
       await t.pumpAndSettle();
       expect(s.peekUid, 'open-soon');
       await _end(t);
@@ -530,11 +517,11 @@ void main() {
       await s.activateTab(null);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(_text(t, 'proj-percent'), '0%');
-      expect(_text(t, 'proj-done-line'), '0 of 0 tasks done');
-      expect(_k('proj-overdue-badge'), findsNothing);
+      expect(_text(t, 'proj-tile-rate-value'), '0%');
+      expect(_text(t, 'proj-tile-rate-caption'), '0 of 0 tasks done');
+      expect(_text(t, 'proj-tile-overdue-value'), '0');
       expect(_text(t, 'proj-detail-status'), 'No tasks yet');
-      expect(_k('overview-tasks-empty'), findsOneWidget);
+      expect(_k('proj-by-status-empty'), findsOneWidget);
       expect(_k('overview-upcoming-empty'), findsOneWidget);
       expect(_k('overview-recent-empty'), findsOneWidget);
       await _end(t);
@@ -559,8 +546,14 @@ void main() {
       await s.activateTab(null);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(_text(t, 'proj-done-line'), '0 of 1 tasks done');
-      expect(_k('overview-task-deep-task'), findsOneWidget);
+      expect(_text(t, 'proj-tile-rate-caption'), '0 of 1 tasks done');
+      expect(
+        find.descendant(
+          of: _k('overview-upcoming'),
+          matching: find.text('Deep task'),
+        ),
+        findsOneWidget,
+      );
       expect(_k('overview-recent-deep'), findsOneWidget);
       await _end(t);
     });
@@ -602,7 +595,7 @@ void main() {
     testWidgets('320dp wide: no overflow', (t) async {
       await _app(t, size: const Size(320, 568));
       expect(_k('overview-page'), findsOneWidget);
-      expect(_k('proj-progress'), findsOneWidget);
+      expect(_k('proj-by-status'), findsOneWidget);
       // The switcher's four icon segments fit the phone with no overflow.
       for (final tab in ['board', 'notes', 'events', 'overview']) {
         await t.tap(_k('proj-tab-$tab'));
@@ -625,21 +618,30 @@ void main() {
       t,
     ) async {
       await _app(t, size: const Size(1280, 900));
-      // Wide: Recent sits beside Tasks, not under it.
+      // Wide: Recent sits beside Tasks by status, not under it; Upcoming
+      // stacks under it in the same column.
       expect(
         t.getTopLeft(_k('overview-recent')).dx,
-        greaterThan(t.getTopLeft(_k('overview-tasks')).dx),
+        greaterThan(t.getTopLeft(_k('proj-by-status')).dx),
       );
       expect(
         t.getTopLeft(_k('overview-upcoming')).dy,
-        greaterThan(t.getTopLeft(_k('overview-tasks')).dy),
+        greaterThan(t.getTopLeft(_k('proj-by-status')).dy),
+      );
+      expect(
+        t.getTopLeft(_k('overview-upcoming')).dx,
+        t.getTopLeft(_k('proj-by-status')).dx,
       );
       await _end(t);
       await _app(t, size: const Size(390, 800));
       // Narrow: one column, in order.
       expect(
+        t.getTopLeft(_k('proj-by-status')).dy,
+        greaterThan(t.getTopLeft(_k('proj-tile-rate')).dy),
+      );
+      expect(
         t.getTopLeft(_k('overview-upcoming')).dy,
-        greaterThan(t.getTopLeft(_k('overview-tasks')).dy),
+        greaterThan(t.getTopLeft(_k('proj-by-status')).dy),
       );
       expect(
         t.getTopLeft(_k('overview-recent')).dy,

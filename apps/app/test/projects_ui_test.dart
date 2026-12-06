@@ -354,7 +354,7 @@ void main() {
       expect(s.scopeUid, 'a');
       expect(s.mainProjectUid, 'a');
       expect(_k('overview-page'), findsOneWidget);
-      expect(_k('proj-progress'), findsOneWidget);
+      expect(_k('proj-by-status'), findsOneWidget);
       // The switcher changes the page, not the section (the panel stays).
       await t.tap(_k('proj-tab-notes'));
       await t.pumpAndSettle();
