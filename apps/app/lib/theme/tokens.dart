@@ -1069,9 +1069,16 @@ class Tokens {
       borders.hairline +
       (sizes.paneHeader - sizes.railItem) / 2;
 
-  /// The height of the rail's logo region: down to one rail gap
-  /// ([SpaceTokens.xs], the rail column's spacing) above [railGroupTop].
-  double get railLogoRegion => railGroupTop - space.xs;
+  /// The gap between the wide rail's items. With the first item level with the
+  /// page's title row, this puts the second item's tab flare ([RadiusTokens.tab]
+  /// above its body) on the rule under that row: half of what the title row has
+  /// over an item, plus the flare.
+  double get railItemGap => (sizes.paneHeader - sizes.railItem) / 2 + radii.tab;
+
+  /// The height of the rail's logo region: down to one [railItemGap] above
+  /// [railGroupTop].
+  double get railLogoRegion =>
+      (railGroupTop - railItemGap).clamp(0, double.infinity);
 
   /// The logo's top inside [railLogoRegion]: its centre on the header tab
   /// row's centreline; never negative, whatever the item size.

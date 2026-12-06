@@ -219,7 +219,7 @@ class RailTabPainter extends CustomPainter {
       ..color = border
       ..style = PaintingStyle.stroke
       ..strokeWidth = borderWidth;
-    if (vertical) {
+    {
       // The tab's outline in the panel's border colour: top and both sides
       // (inset by half the width so the stroke stays inside the box), left
       // open at the base where the tab joins the panel.
@@ -857,15 +857,18 @@ class IconRail extends StatelessWidget {
               constraints: BoxConstraints(minHeight: box.maxHeight),
               child: IntrinsicHeight(
                 child: Column(
-                  spacing: t.space.xs,
+                  spacing: t.railItemGap,
                   children: [
                     // The logo's centre is on the header tab row's centreline;
                     // the band ends one gap above the personal group, whose
                     // first item sits level with the page's title.
                     SizedBox(
                       height: t.railLogoRegion,
-                      child: Align(
+                      // The logo may reach into the gap below the region.
+                      child: OverflowBox(
                         alignment: Alignment.topCenter,
+                        minHeight: 0,
+                        maxHeight: double.infinity,
                         child: Padding(
                           padding: EdgeInsets.only(top: t.railLogoTop),
                           child: const LogoSlot(),

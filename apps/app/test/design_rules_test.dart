@@ -670,7 +670,7 @@ final _rules = <_Rule>[
       'lib/ui/scope_bar.dart': 13,
       'lib/ui/sections.dart': 17,
       'lib/ui/segmented.dart': 2,
-      'lib/ui/shell_frame.dart': 7,
+      'lib/ui/shell_frame.dart': 6,
       'lib/ui/side_panel.dart': 2,
       'lib/ui/sidebar.dart': 1,
       'lib/ui/tab_strip.dart': 8,

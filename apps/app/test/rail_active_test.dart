@@ -96,6 +96,21 @@ void main() {
         closeTo(t.getCenter(_k('page-header')).dy, 1),
       );
 
+      // The second item's tab flares up onto the rule under the page's title
+      // row, so no gap is left between the curve and the rule.
+      await t.tap(_k('rail-inbox'));
+      await t.pumpAndSettle();
+      final z = Tokens.light;
+      expect(
+        t.getRect(_k('rail-tab')).top - z.radii.tab,
+        closeTo(
+          t.getRect(_k('shell-panel')).top +
+              z.borders.hairline +
+              z.sizes.paneHeader,
+          1,
+        ),
+      );
+
       // A personal page: its own page in the main area, panel folded.
       await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
