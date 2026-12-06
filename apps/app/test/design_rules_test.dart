@@ -189,7 +189,7 @@ final _rules = <_Rule>[
       r'[\d)]\s*\*\s*t\.space',
     ),
     allow: {
-      'lib/ui/shell_frame.dart': 4, // panel corner geometry
+      'lib/ui/shell_frame.dart': 1, // the panel's inner corner radius
       'lib/ui/app.dart': 1, // strip edge inset from the panel corner
       'lib/ui/panel_tags_drawer.dart': 2, // chip width from the drawer width
       'lib/ui/tab_strip.dart': 2, // tab widths from their parts

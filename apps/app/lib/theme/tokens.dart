@@ -947,8 +947,8 @@ class Tokens {
   final Color divider;
 
   /// Fill of the active rail item: the tab that opens into the panel (same
-  /// value as [panel] by default), or a plain rounded highlight while the side
-  /// panel is collapsed.
+  /// value as [panel] by default), the same on every rail item and in every
+  /// state.
   final Color activeItem;
 
   /// Icon colour on [activeItem].
@@ -1047,6 +1047,33 @@ class Tokens {
   /// a checkbox behind.
   double get listLeadCheck =>
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
+
+  /// The header row's height: the frame inset and the tab strip. The content
+  /// panel starts right below it, and the rail's personal group is placed
+  /// against it ([railGroupTop]).
+  double get headerRowHeight => sizes.frameInset + sizes.tabStrip;
+
+  /// The rail's logo band: the [SizeTokens.railItem] square the logo sits in,
+  /// bottom-aligned here, has its centre on the header row's tab centreline
+  /// ([SizeTokens.frameInset] plus half a [SizeTokens.tabStrip]).
+  double get railLogoBand =>
+      sizes.frameInset + sizes.tabStrip / 2 + sizes.railItem / 2;
+
+  /// The y of the rail's first personal item (Home): below the header row and
+  /// the content panel's corner ([RadiusTokens.panel]), so the tab of an
+  /// active item ([RadiusTokens.tab]) flares into the panel's edge inside the
+  /// panel, whether the side panel is docked (rounded corner) or folded
+  /// (square). One [BorderTokens.hairline] for the panel's border.
+  double get railGroupTop => headerRowHeight + radii.panel + borders.hairline;
+
+  /// The space the rail adds above its personal group, after the logo band and
+  /// the rail's own [SpaceTokens.xs] gaps (one above and one below it), so the
+  /// group starts at [railGroupTop]. Never negative: a rail that needs no lead
+  /// gets none.
+  double get railGroupLead {
+    final lead = railGroupTop - railLogoBand - space.xs * 2;
+    return lead > 0 ? lead : 0;
+  }
 
   /// The height of one wide week row when the month grid has [weeks] rows in a
   /// view of [viewport] pixels: the rows above and below the grid (the page

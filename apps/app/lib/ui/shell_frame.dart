@@ -34,7 +34,7 @@ import 'workspace_avatar.dart';
 /// the right edge and the panel to its left.
 ///
 /// [header] builds the header row for a panel of the given outer width; it
-/// has [headerHeight] below the margin and is drawn above the panel.
+/// has [Tokens.headerRowHeight] below the top and is drawn above the panel.
 class ShellFrame extends StatelessWidget {
   const ShellFrame({
     super.key,
@@ -48,15 +48,11 @@ class ShellFrame extends StatelessWidget {
   final Widget child;
   final Widget Function(BuildContext context, double panelWidth)? header;
 
-  /// Header row height: the top margin plus the tab height. The panel starts
-  /// right below it.
-  static double headerHeight(Tokens t) => t.sizes.frameInset + t.sizes.tabStrip;
-
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final mirror = state.layoutSide == LayoutSide.end;
-    final top = header == null ? t.sizes.frameInset : headerHeight(t);
+    final top = header == null ? t.sizes.frameInset : t.headerRowHeight;
     if (!showRail) {
       return ColoredBox(color: t.frame, child: child);
     }
@@ -293,10 +289,12 @@ class RailTabPainter extends CustomPainter {
 }
 
 /// One rail or selector button: an icon in a rounded square that takes the
-/// active tone while [active]. With [tab] (the active item of the docked
-/// rail, side panel open) the highlight is a [RailTabPainter] tab joined to the
-/// panel by [tabMargin]; without it a plain rounded highlight. [tipRight]
-/// opens the tooltip to the right of the icon, centred on it.
+/// active tone while [active]. Active, the highlight is always a
+/// [RailTabPainter] tab: it sweeps out across [tabMargin] and joins whatever
+/// the item opens, the side panel while one is docked or else the content
+/// panel's edge (both at the rail's outer edge), so every section marks itself
+/// the same way. [tipRight] opens the tooltip to the right of the icon,
+/// centred on it.
 class RailButton extends StatelessWidget {
   const RailButton({
     super.key,
@@ -304,7 +302,6 @@ class RailButton extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onPress,
-    this.tab = false,
     this.tabMargin = 0,
     this.size,
     this.tipRight = false,
@@ -331,7 +328,9 @@ class RailButton extends StatelessWidget {
   final String label;
   final bool active;
   final VoidCallback onPress;
-  final bool tab;
+
+  /// The gap between the item's edge and the panel's edge, which the tab
+  /// sweeps across.
   final double tabMargin;
 
   /// The button's side; [SizeTokens.railItem] by default.
@@ -346,7 +345,6 @@ class RailButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final side = size ?? t.sizes.railItem;
-    final asTab = active && tab;
     return FTooltip(
       tipAnchor: tipRight
           ? (mirror ? Alignment.centerRight : Alignment.centerLeft)
@@ -393,7 +391,7 @@ class RailButton extends StatelessWidget {
                     ),
                   ],
                 );
-          if (asTab) {
+          if (active) {
             return flag(
               SizedBox(
                 width: side,
@@ -417,25 +415,10 @@ class RailButton extends StatelessWidget {
             SizedBox(
               width: side,
               height: side,
-              child: DecoratedBox(
-                // An active item outlines in the panel's border tone, like the
-                // tab and the body beside it.
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(t.radii.control),
-                  border: active
-                      ? Border.all(
-                          color: t.panelBorder,
-                          width: t.borders.hairline,
-                        )
-                      : null,
-                ),
-                child: Surface(
-                  color: active ? t.activeItem : null,
-                  hovered: hovered,
-                  radius: t.radii.control,
-                  child: Center(child: glyph),
-                ),
+              child: Surface(
+                hovered: hovered,
+                radius: t.radii.control,
+                child: Center(child: glyph),
               ),
             ),
           );
@@ -446,13 +429,14 @@ class RailButton extends StatelessWidget {
 }
 
 /// A rail or selector button for an entry of the [sectionDefs] registry.
+/// [active] marks it as the current place; its highlight is always the
+/// shared [RailButton] tab, joined across [tabMargin].
 class SectionButton extends StatelessWidget {
   const SectionButton({
     super.key,
     required this.def,
     required this.active,
     required this.onPress,
-    this.tab = false,
     this.tabMargin = 0,
     this.size,
     this.tipRight = false,
@@ -478,7 +462,9 @@ class SectionButton extends StatelessWidget {
   final EntityLook? avatarLook;
   final bool active;
   final VoidCallback onPress;
-  final bool tab;
+
+  /// The gap between the item's edge and the panel's edge, which the highlight
+  /// tab sweeps across.
   final double tabMargin;
 
   /// The tap target's side; [SizeTokens.railItem] by default.
@@ -495,7 +481,6 @@ class SectionButton extends StatelessWidget {
       avatarLook: avatarLook,
       active: active,
       onPress: onPress,
-      tab: tab,
       tabMargin: tabMargin,
       size: size,
       tipRight: tipRight,
@@ -643,7 +628,7 @@ class IconRail extends StatelessWidget {
       performOpen(d);
     }
 
-    Widget button(SectionDef d, {bool tabJoined = true}) {
+    Widget button(SectionDef d) {
       final s = d.section;
       final workspaceId = d.workspaceId;
       // The fixed source with no catalog has one entry named for its Space.
@@ -711,7 +696,8 @@ class IconRail extends StatelessWidget {
           // A personal entry is marked while its page shows; the panel-only
           // sections while their panel shows.
           active: activeLit,
-          tab: s != null && tabJoined && (strip || !state.sidebarCollapsed),
+          // The current place's highlight tab sweeps across the rail and joins
+          // the panel edge, whatever the item opens, docked or folded.
           tabMargin: (t.sizes.rail - item) / 2,
           size: item,
           tipRight: !strip,
@@ -840,8 +826,6 @@ class IconRail extends StatelessWidget {
         ),
       );
     }
-    final tabMid = math.max(0.0, t.sizes.frameInset + t.sizes.tabStrip / 2);
-    final logoBand = tabMid + t.sizes.railItem / 2;
     return SizedBox(
       key: const Key('icon-rail'),
       width: t.sizes.rail,
@@ -859,12 +843,15 @@ class IconRail extends StatelessWidget {
                   children: [
                     // The logo's centre is on the header tab row's centreline.
                     SizedBox(
-                      height: logoBand,
+                      height: t.railLogoBand,
                       child: const Align(
                         alignment: Alignment.bottomCenter,
                         child: LogoSlot(),
                       ),
                     ),
+                    // The personal group starts below the content panel's
+                    // corner, so its tab flares into the panel's edge.
+                    SizedBox(height: t.railGroupLead),
                     ...entries(top),
                     if (canAdd) plus(),
                     const Spacer(),
