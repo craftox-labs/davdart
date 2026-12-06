@@ -654,13 +654,18 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'search.focus',
-      title: 'Search',
+      title: 'Search this view',
       group: 'Go to',
       keywords: const ['find', 'filter', 'query'],
       shortcuts: const ['/'],
       listed: false,
       enabled: yes,
       run: (c) {
+        // The main-area view's own search box (the Notes page, the Tasks page,
+        // the Board). A view without one (Home's overview, the Calendar, an
+        // item page) opens the side panel's search, as `/` always has; global
+        // find itself is unchanged.
+        if (c.state.nav.requestViewSearch()) return;
         c.state.openSearchPanel();
         focusPanel(c.state);
         c.state.nav.focusSearch();

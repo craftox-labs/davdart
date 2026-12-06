@@ -235,12 +235,16 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     Widget? foldAll,
     bool canAdd,
   ) {
-    final search = field(
+    final search = ViewSearch(
       key: const Key('wt-search'),
-      controller: _search,
-      hint: 'Search tasks',
-      prefixIcon: FLucideIcons.search,
-      onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      nav: state.nav,
+      field: (focus) => field(
+        controller: _search,
+        focusNode: focus,
+        hint: 'Search tasks',
+        prefixIcon: FLucideIcons.search,
+        onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      ),
     );
     final filter = ToolbarMenuButton(
       keyName: 'wt-filter',

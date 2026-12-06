@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../state/key_nav.dart';
 import 'parts.dart' show IconAction;
 import 'theme.dart';
 
@@ -170,3 +171,48 @@ Set<T> flipped<T>(Set<T> s, T v) => {
     if (x != v) x,
   if (!s.contains(v)) v,
 };
+
+/// A main-area view's toolbar search (the Notes page, the Tasks page, the
+/// Board): it owns the field's focus node and hands it to [field], and while
+/// it is mounted the `/` binding focuses this field rather than opening the
+/// side panel's search (see [KeyNav.requestViewSearch]). One per visible view;
+/// a view that has no search (Home's overview, the Calendar) registers none.
+class ViewSearch extends StatefulWidget {
+  const ViewSearch({super.key, required this.nav, required this.field});
+  final KeyNav nav;
+
+  /// Builds the field around the node it must use.
+  final Widget Function(FocusNode focus) field;
+
+  @override
+  State<ViewSearch> createState() => _ViewSearchState();
+}
+
+class _ViewSearchState extends State<ViewSearch> {
+  final _focus = FocusNode(debugLabel: 'view-search');
+
+  @override
+  void initState() {
+    super.initState();
+    widget.nav.viewSearchNode = _focus;
+  }
+
+  @override
+  void didUpdateWidget(ViewSearch old) {
+    super.didUpdateWidget(old);
+    if (old.nav != widget.nav) {
+      if (old.nav.viewSearchNode == _focus) old.nav.viewSearchNode = null;
+      widget.nav.viewSearchNode = _focus;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.nav.viewSearchNode == _focus) widget.nav.viewSearchNode = null;
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.field(_focus);
+}

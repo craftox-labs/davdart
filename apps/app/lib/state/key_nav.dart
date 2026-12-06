@@ -108,6 +108,34 @@ class KeyNav extends ChangeNotifier {
     WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus(0));
   }
 
+  /// The search box of the main-area view on screen (the shared toolbar's
+  /// search on the Notes page, the Tasks page and the Board), registered by
+  /// the view itself while it is mounted. `/` focuses it; a view without one
+  /// falls back to the side panel's search.
+  FocusNode? viewSearchNode;
+
+  /// `/`: asks the main-area view's own search box for the focus. False when
+  /// the current view has none (Home's overview, the Calendar, an item page).
+  bool requestViewSearch() {
+    final n = viewSearchNode;
+    if (n == null) return false;
+    // The field may be one frame behind a view switch: retry once.
+    void tryFocus(int attempt) {
+      if (n.hasFocus) return;
+      if (n.context != null) {
+        n.requestFocus();
+        return;
+      }
+      if (attempt >= 1) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => tryFocus(attempt + 1),
+      );
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => tryFocus(0));
+    return true;
+  }
+
   /// The shell's key catcher; Esc in a text field returns here.
   final FocusNode node = FocusNode(debugLabel: 'key-nav', skipTraversal: true);
 

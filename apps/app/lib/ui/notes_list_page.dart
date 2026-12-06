@@ -359,12 +359,16 @@ class _NotesListPageState extends State<NotesListPage> {
     Widget? foldAll,
     bool canAdd,
   ) {
-    final search = field(
+    final search = ViewSearch(
       key: const Key('wn-search'),
-      controller: _search,
-      hint: 'Search notes',
-      prefixIcon: FLucideIcons.search,
-      onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      nav: state.nav,
+      field: (focus) => field(
+        controller: _search,
+        focusNode: focus,
+        hint: 'Search notes',
+        prefixIcon: FLucideIcons.search,
+        onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
+      ),
     );
     final filter = ToolbarMenuButton(
       keyName: 'wn-filter',

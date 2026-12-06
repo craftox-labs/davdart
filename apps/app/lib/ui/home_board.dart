@@ -15,7 +15,7 @@ import 'chips.dart' show priorityColorOf;
 import 'task_detail.dart' show priorityBucket;
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
-import 'list_page_parts.dart' show ListToolbar;
+import 'list_page_parts.dart' show ListToolbar, ViewSearch;
 import 'menu_button.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
@@ -203,12 +203,16 @@ class HomeBoard extends StatelessWidget {
   /// filters by: the kind of item and its tags.
   Widget _toolbar(BuildContext context, {required bool wide}) {
     final tags = {...state.tags, ...state.taskTags}.toList()..sort();
-    final search = field(
+    final search = ViewSearch(
       key: const Key('board-search'),
-      controller: state.searchController,
-      hint: 'Search the board',
-      prefixIcon: FLucideIcons.search,
-      onChange: state.setQuery,
+      nav: state.nav,
+      field: (focus) => field(
+        controller: state.searchController,
+        focusNode: focus,
+        hint: 'Search the board',
+        prefixIcon: FLucideIcons.search,
+        onChange: state.setQuery,
+      ),
     );
     final filter = ToolbarMenuButton(
       keyName: 'board-filter',

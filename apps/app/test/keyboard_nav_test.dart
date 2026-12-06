@@ -5,6 +5,7 @@ import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_bindings.dart';
 import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:davdart_app/ui/key_nav_ui.dart';
 import 'package:davdart_app/ui/parts.dart';
@@ -773,6 +774,122 @@ void main() {
       await _press(t, _j);
       expect(s.nav.cursorId('tasks'), isNull);
       await _press(t, LogicalKeyboardKey.escape);
+    });
+  });
+
+  group('view search', () {
+    Finder fieldOf(String key) =>
+        find.descendant(of: _k(key), matching: find.byType(EditableText));
+
+    testWidgets('/ focuses the Notes page search, not the side panel', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [Note(uid: 'n', summary: 'N')],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      final section = s.section;
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
+      expect(s.nav.searchNode.hasFocus, isFalse);
+      expect(s.section, section);
+      // It is the view's own field: typing goes there.
+      expect(fieldOf('wn-search'), findsOneWidget);
+      await t.enterText(fieldOf('wn-search'), 'N');
+      await t.pumpAndSettle();
+      expect(_k('wn-row-n'), findsOneWidget);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('/ focuses the Tasks page search', (t) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.tasks);
+      await t.pumpAndSettle();
+      final section = s.section;
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
+      expect(s.section, section);
+      expect(fieldOf('wt-search'), findsOneWidget);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('/ focuses the Board search', (t) async {
+      final s = await pumpHomeApp(
+        t,
+        notes: [
+          Note(
+            uid: 'a',
+            summary: 'Note a',
+            description: 'status: todo\n\nbody',
+            categories: const ['status-todo'],
+          ),
+        ],
+      );
+      final section = s.section;
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
+      expect(s.section, section);
+      expect(s.nav.searchNode.hasFocus, isFalse);
+      expect(fieldOf('board-search'), findsOneWidget);
+      await t.enterText(fieldOf('board-search'), 'zzz');
+      await t.pumpAndSettle();
+      expect(_k('board-no-match'), findsOneWidget);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a view without a search still opens the side search', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
+      // Home's overview has no toolbar search.
+      expect(s.nav.viewSearchNode, isNull);
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(s.section, Section.search);
+      expect(s.nav.searchNode.hasFocus, isTrue);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('/ does nothing while a text field has the focus', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [Note(uid: 'n', summary: 'N')],
+      );
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.notes);
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-search'));
+      await t.pump(_ms);
+      final focus = FocusManager.instance.primaryFocus;
+      final section = s.section;
+      await _press(t, LogicalKeyboardKey.slash);
+      expect(FocusManager.instance.primaryFocus, focus);
+      expect(s.section, section);
+      expect(s.nav.searchNode.hasFocus, isFalse);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the help overlay lists / as Search this view', (t) async {
+      final s = await pumpTasksApp(t);
+      final goTo = helpRows(buildActions(s)).firstWhere((r) => r.$1 == 'Go to');
+      expect(
+        goTo.$2.any((r) => r.$1 == '/' && r.$2 == 'Search this view'),
+        isTrue,
+      );
+      await _shift(t, LogicalKeyboardKey.slash);
+      await t.pumpAndSettle();
+      expect(find.text('Search this view'), findsWidgets);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 1));
     });
   });
 
