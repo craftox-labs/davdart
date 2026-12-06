@@ -302,6 +302,18 @@ final _rules = <_Rule>[
     bad: 'Row(children: [Expanded(flex: 2, child: a), Expanded(child: b)])',
   ),
   _Rule(
+    'workspace list pages take fold, toolbar and row shell from the shared parts',
+    // Tasks and Notes are one pattern: GroupFolds, FoldAllButton, ListToolbar
+    // (list_page_parts.dart) and ListRowShell (work_item_row.dart). A page
+    // file builds none of them by hand; Calendar is the shared CalendarView.
+    RegExp(
+      r'FLucideIcons\.chevrons(?:DownUp|UpDown)|\bWrap\(|\bFTappable\(|'
+      r'\b_collapsed\b|\bGestureDetector\(|\bInkWell\(',
+    ),
+    only: RegExp(r'lib/ui/workspace_(?:tasks|notes|calendar)\.dart$'),
+    bad: 'final buttons = Wrap(children: [filter, group]);',
+  ),
+  _Rule(
     'an avatar circle with an initial is drawn only by WorkspaceAvatar',
     // `substring(0, 1)` counts only in a ui file that also talks of an
     // initial, an avatar or a circle decoration.
@@ -400,8 +412,7 @@ final _rules = <_Rule>[
       r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card|tasks_by_status_card|upcoming_card)\.dart$',
     ),
     allow: {
-      'lib/ui/workspace_overview.dart':
-          2, // Portfolio row (1), placeholder page card (cardInset)
+      'lib/ui/workspace_overview.dart': 1, // Portfolio row
       // The phone switcher's page inset, the progress line, the stat tile's
       // cardInset, the "+n more" link and the upcoming group gap.
       'lib/ui/project_overview.dart': 5,
