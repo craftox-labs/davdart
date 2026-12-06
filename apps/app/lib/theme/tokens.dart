@@ -214,6 +214,10 @@ class SpaceTokens {
   /// Gap between rows or lines inside a card.
   double get rowGap => sm;
 
+  /// Gap between the title, figure and caption of a stat tile (tm: compact,
+  /// tighter than [rowGap]).
+  double get tileGap => xs;
+
   /// Gap between items in a line (icon and text, chips in a wrap).
   double get inlineGap => sm;
 

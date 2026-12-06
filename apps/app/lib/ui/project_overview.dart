@@ -544,16 +544,16 @@ class _Tile extends StatelessWidget {
         CardHeader(
           stat.label,
           key: Key('$keyPrefix-$id-title'),
-          tall: !narrowLayout(context),
+          tall: false,
         ),
-        SizedBox(height: t.space.rowGap),
+        SizedBox(height: t.space.tileGap),
         Text(
           stat.valueText ?? '${stat.value}',
           key: Key('$keyPrefix-$id-value'),
           style: large ? t.type.displayStyle : t.type.titleStyle,
         ),
         if (caption != null) ...[
-          SizedBox(height: t.space.rowGap),
+          SizedBox(height: t.space.tileGap),
           Text(
             caption,
             key: Key('$keyPrefix-$id-caption'),

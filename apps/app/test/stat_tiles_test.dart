@@ -101,7 +101,7 @@ void main() {
         StatTileData('b', 'Beta', 2, caption: 'two done'),
       ],
     );
-    final gap = Tokens.light.space.rowGap;
+    final gap = Tokens.light.space.tileGap;
     for (final id in ['a', 'b']) {
       expect(gapTitleToFigure(t, id), closeTo(gap, 1), reason: 'tile $id');
       expect(gapFigureToCaption(t, id), closeTo(gap, 1), reason: 'tile $id');
@@ -176,7 +176,7 @@ void main() {
         StatTileData('d', 'Delta', 4, caption: 'four done'),
       ],
     );
-    final gap = Tokens.light.space.rowGap;
+    final gap = Tokens.light.space.tileGap;
     // The two-line caption makes the row taller than this tile's own content.
     expect(
       t.getSize(find.byKey(const Key('t-d'))).height,
@@ -229,7 +229,7 @@ void main() {
         StatTileData('b', 'Beta', 2),
       ],
     );
-    final gap = Tokens.light.space.rowGap;
+    final gap = Tokens.light.space.tileGap;
     expect(
       t.getSize(find.byKey(const Key('t-b'))).height,
       t.getSize(find.byKey(const Key('t-a'))).height,

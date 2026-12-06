@@ -548,7 +548,7 @@ void main() {
     });
 
     testWidgets('a stat tile has the card header on top, then the figure, '
-        'then the caption, level with the Details header', (t) async {
+        'then the caption', (t) async {
       await _app(t);
       final label = find.descendant(
         of: _k('proj-tile-rate'),
@@ -559,10 +559,6 @@ void main() {
       final caption = t.getTopLeft(_k('proj-tile-rate-caption')).dy;
       expect(t.getTopLeft(label).dy, lessThan(value));
       expect(value, lessThan(caption));
-      expect(
-        t.getTopLeft(label).dy,
-        closeTo(t.getTopLeft(find.text('DETAILS')).dy, 1),
-      );
       await _end(t);
     });
 
