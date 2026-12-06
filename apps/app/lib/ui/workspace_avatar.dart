@@ -1,9 +1,27 @@
 import 'package:flutter/widgets.dart';
 
+import '../state/app_state.dart';
 import '../state/entity_look.dart';
+import '../theme/tokens.dart';
 import 'entity_icons.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
+
+/// The palette colour of [look]: its stored key, else the default of its
+/// stable id. The one place an entity look becomes a colour, so the avatar's
+/// fill and anything else that colours by entity (a calendar entry by its
+/// project) cannot disagree.
+PaletteColour paletteOfLook(Tokens t, EntityLook look) =>
+    t.palette.resolve(look.colour, look.id);
+
+/// The palette colour of the project [uid] is filed under, or null when the
+/// item is outside any project (the neutral tone stays its own).
+PaletteColour? projectColourOf(AppState state, Tokens t, String uid) {
+  final project = state.projectIndex.projectOf(uid);
+  return project == null
+      ? null
+      : paletteOfLook(t, state.projectLookOf(project.uid));
+}
 
 /// The one avatar for a workspace or project: a round chip of
 /// [IconTokens.avatar] (one size everywhere, no size parameter) in the
@@ -23,7 +41,7 @@ class WorkspaceAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final colour = t.palette.resolve(look.colour, look.id);
+    final colour = paletteOfLook(t, look);
     final icon = entityIcon(look.icon);
     final text = name.trim();
     final initial = text.isEmpty ? '?' : text.characters.first.toUpperCase();

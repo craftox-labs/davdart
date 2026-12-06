@@ -772,7 +772,16 @@ class PaletteColour {
 
   /// The stored name (`indigo`, `teal`, ...).
   final String key;
+
+  /// The colour itself (an avatar's fill, a calendar entry's edge or dot) and
+  /// [on], the text colour that reads on a [solid] fill.
   final Color solid, on;
+
+  /// The soft wash of [solid] behind a calendar entry: the same kind of tint
+  /// [Tokens.eventTint] is of the accent. [solid] reads on it in both
+  /// brightnesses, so an entry takes [wash] behind and [solid] for its edge,
+  /// dot and text, one pairing from this palette instead of a hand-picked one.
+  Color get wash => solid.withValues(alpha: .12);
 }
 
 /// The one palette of workspace and project colours: 22 named colours (the first eight are the defaults) with
