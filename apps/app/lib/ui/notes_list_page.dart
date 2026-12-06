@@ -90,10 +90,19 @@ class _NotesListPageState extends State<NotesListPage> {
     return n.isEmpty ? 'this folder' : n;
   }
 
+  /// The Tree's folder, while it still exists as a folder (a stale uid from a
+  /// deleted or moved node is dropped).
+  String? get _cursorUid {
+    final uid = _cursor;
+    if (uid == null) return null;
+    final n = state.tree.find(uid)?.note;
+    return n != null && AppState.isFolder(n) ? uid : null;
+  }
+
   /// Where a new note or folder goes: the Tree's current folder, else the
   /// scope's folder, else the app's own default (null).
   Note? _target() {
-    final uid = _cursor ?? scope.folderUid;
+    final uid = _cursorUid ?? scope.folderUid;
     final n = uid == null ? null : state.tree.find(uid)?.note;
     return n != null && AppState.isFolder(n) ? n : null;
   }
@@ -342,7 +351,7 @@ class _NotesListPageState extends State<NotesListPage> {
       mode: 'page-${scope.folderUid ?? 'workspace'}',
       rows: rows,
       onPick: () {},
-      scopeOn: _cursor,
+      scopeOn: _cursorUid,
       navList: KeyNav.homeList,
       onFolder: (uid) {
         setState(() => _cursor = uid);
@@ -432,7 +441,11 @@ class _NotesListPageState extends State<NotesListPage> {
                 'by-${b.name}',
                 b.label,
                 checked: _by == b,
-                onPress: () => setState(() => _by = b),
+                onPress: () => setState(() {
+                  // The Tree's folder does not outlive the grouping.
+                  if (b != _by) _cursor = null;
+                  _by = b;
+                }),
               ),
         ]),
       ],

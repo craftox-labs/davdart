@@ -395,6 +395,36 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('leaving the Tree drops the folder the page was on', (
+      t,
+    ) async {
+      final s = await tree(t);
+      // A project open in the panel: the page's fallback would be Alpha.
+      s.scopeUid = 'a';
+      await t.pumpAndSettle();
+      await t.tap(find.text('Docs'));
+      await t.pumpAndSettle();
+      // Back to the Folder grouping: the cursor does not survive it.
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-folder'));
+      await t.pumpAndSettle();
+      await t.tap(_k('ws-new-note'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: _k('new-note-title'),
+          matching: find.byType(EditableText),
+        ),
+        'Fresh',
+      );
+      await t.tap(_k('new-note-add'));
+      await t.pumpAndSettle();
+      final n = s.notes.singleWhere((n) => n.summary == 'Fresh');
+      expect(n.parentUid, isNull);
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('search finds a folder by its own title', (t) async {
       await tree(t);
       await t.enterText(_field('wn-search'), 'Docs');
