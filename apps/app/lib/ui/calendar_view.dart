@@ -793,8 +793,10 @@ class _CalendarViewState extends State<CalendarView> {
         ]),
         // The Project filter is the workspace Calendar's alone: a project's
         // already shows one project, and Home's source holds no project items
-        // (every choice but "No project" would empty the grid).
-        if (widget.whole)
+        // (every choice but "No project" would empty the grid). With no
+        // projects in the Space it holds only "No project", which would empty
+        // the grid, so it is left out (as the Tasks and Notes pages do).
+        if (widget.whole && state.projectIndex.projects().isNotEmpty)
           MenuSection('Project', [
             for (final (uid, name) in _projectChoices())
               MenuChoice(

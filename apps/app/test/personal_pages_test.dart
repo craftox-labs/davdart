@@ -363,6 +363,14 @@ void main() {
       expect(_k('ws-page-calendar'), findsOneWidget);
       // Nothing project-shaped on the calendar either.
       expect(find.text('Project'), findsNothing);
+      // Its Filter has no Project section holding only "No project".
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      expect(_k('cal-filter-kind-events'), findsOneWidget);
+      // No Project section, whose only choice here would be "No project".
+      expect(_k('cal-filter-project-none'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       await t.pump(const Duration(seconds: 1));
     });
