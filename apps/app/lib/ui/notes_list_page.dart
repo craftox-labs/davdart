@@ -302,7 +302,12 @@ class _NotesListPageState extends State<NotesListPage> {
         ? state.spaceTreeRoots
         : state.tree.find(scope.folderUid!)?.children ?? const <NoteNode>[];
     final byUid = {for (final e in entries) e.uid: e};
-    final cut = _filter.query.trim().isNotEmpty || _filter.active > 0;
+    // A note with a status is a board item: out of the tree too unless the
+    // Filter asks for them.
+    final cut =
+        _filter.query.trim().isNotEmpty ||
+        _filter.active > 0 ||
+        !_filter.includeBoardItems;
     final searching = _filter.query.trim().isNotEmpty;
     bool keep(Note n) => AppState.isFolder(n)
         // A folder shows for its own title, not only for what is under it.
@@ -367,6 +372,18 @@ class _NotesListPageState extends State<NotesListPage> {
       label: 'Filter',
       badge: _filter.active,
       sections: [
+        MenuSection('Show', [
+          MenuChoice(
+            'board-items',
+            'Include board items',
+            checked: _filter.includeBoardItems,
+            onPress: () => setState(
+              () => _filter = _filter.copyWith(
+                includeBoardItems: !_filter.includeBoardItems,
+              ),
+            ),
+          ),
+        ]),
         if (scope.workspace)
           MenuSection('Project', [
             for (final (uid, name) in [

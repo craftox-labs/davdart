@@ -101,6 +101,69 @@ void main() {
     expect(const NoteListFilter(query: 'nothing').matches(e), isFalse);
   });
 
+  group('board items', () {
+    NoteListEntry status(String uid, {String word = 'todo'}) =>
+        NoteListEntry(
+          note: Note(
+            uid: uid,
+            summary: uid,
+            parentUid: 'fz',
+            description: 'status: $word\n\nbody',
+          ),
+          projectUid: null,
+        );
+
+    test('a note with a status is a board item; a plain note is not', () {
+      expect(isBoardItem(status('w').note), isTrue);
+      expect(isBoardItem(_e('plain').note), isFalse);
+      // A status line among body text is body text, not a header.
+      expect(
+        isBoardItem(
+          Note(uid: 'x', summary: 'x', description: 'text\nstatus: todo'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('they are out of the rows by default; the filter adds them', () {
+      final rows = [status('w'), _e('n')];
+      const off = NoteListFilter();
+      expect([for (final e in rows) if (off.matches(e)) e.uid], ['n']);
+      expect(off.active, 0);
+      const on = NoteListFilter(includeBoardItems: true);
+      expect([for (final e in rows) if (on.matches(e)) e.uid], ['w', 'n']);
+      // The toggle counts as a menu filter, so the toolbar badge shows it.
+      expect(on.active, 1);
+      // Search and project filters still narrow it.
+      const narrow = NoteListFilter(
+        includeBoardItems: true,
+        query: 'w',
+        projects: {NoteListFilter.noProject},
+      );
+      expect([for (final e in rows) if (narrow.matches(e)) e.uid], ['w']);
+      expect(narrow.active, 2);
+    });
+
+    test('grouped rows leave them out unless they are included', () {
+      final rows = [status('w'), _e('n')];
+      List<String> grouped(NoteListFilter f) => [
+        for (final g in groupNoteEntries(
+          rows,
+          by: NoteGroupBy.folder,
+          filter: f,
+          projects: const [],
+          folderName: _name,
+        ))
+          for (final e in g.entries) e.uid,
+      ];
+      expect(grouped(const NoteListFilter()), ['n']);
+      expect(grouped(const NoteListFilter(includeBoardItems: true)), [
+        'w',
+        'n',
+      ]);
+    });
+  });
+
   test('a folder is kept when its own title matches', () {
     final docs = NoteNode(
       Note(uid: 'docs', summary: 'Docs', categories: const ['kind-folder']),

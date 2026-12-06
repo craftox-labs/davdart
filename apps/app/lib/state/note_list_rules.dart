@@ -27,23 +27,41 @@ class NoteListEntry {
   DateTime? get updated => note.lastModified ?? note.created;
 }
 
+/// Whether [n] is a board item: a note whose header carries a status, so it
+/// shows as a card on the Board and a row on the Tasks page. The one
+/// definition, as the Board itself reads it (see AppState.homeItemsIn).
+bool isBoardItem(Note n) => PlanItem.fromNote(n).status != null;
+
 /// The Notes page's filter. An empty set filters nothing; [projects] holds a
 /// project uid, or [noProject] for the notes in none.
 class NoteListFilter {
-  const NoteListFilter({this.query = '', this.projects = const {}});
+  const NoteListFilter({
+    this.query = '',
+    this.projects = const {},
+    this.includeBoardItems = false,
+  });
   static const noProject = '';
 
   final String query;
   final Set<String> projects;
 
-  /// How many menu filters are on (the search is not one).
-  int get active => projects.isEmpty ? 0 : 1;
+  /// Whether the notes that carry a status (the Board's cards) list too. Off
+  /// by default: they already show on the Board and the Tasks page.
+  final bool includeBoardItems;
 
-  NoteListFilter copyWith({String? query, Set<String>? projects}) =>
-      NoteListFilter(
-        query: query ?? this.query,
-        projects: projects ?? this.projects,
-      );
+  /// How many menu filters are on (the search is not one).
+  int get active =>
+      (projects.isEmpty ? 0 : 1) + (includeBoardItems ? 1 : 0);
+
+  NoteListFilter copyWith({
+    String? query,
+    Set<String>? projects,
+    bool? includeBoardItems,
+  }) => NoteListFilter(
+    query: query ?? this.query,
+    projects: projects ?? this.projects,
+    includeBoardItems: includeBoardItems ?? this.includeBoardItems,
+  );
 
   /// Whether [text] holds the search query (case-insensitive; an empty query
   /// matches everything).
@@ -54,6 +72,7 @@ class NoteListFilter {
 
   /// The search reads the note's title and its body, as the panel's does.
   bool matches(NoteListEntry e) {
+    if (!includeBoardItems && isBoardItem(e.note)) return false;
     if (!textMatches(e.title) && !textMatches(e.note.description)) return false;
     return projects.isEmpty || projects.contains(e.projectUid ?? noProject);
   }

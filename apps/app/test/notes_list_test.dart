@@ -165,6 +165,96 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  group('board items', () {
+    // A note whose header carries a status is a board item (a Board card and
+    // a Tasks page row), so the Notes lists leave it out unless asked.
+    final notes = [
+      _f('c', 'Projects', container: true),
+      _f('a', 'Alpha', parent: 'c'),
+      Note(uid: 'n1', summary: 'Spec note', parentUid: 'a'),
+      Note(
+        uid: 'w1',
+        summary: 'Card note',
+        parentUid: 'a',
+        description: 'status: todo\n\nDoes the work',
+        categories: const ['status-todo'],
+      ),
+    ];
+
+    Future<void> toggle(WidgetTester t) async {
+      await t.tap(_k('wn-filter'));
+      await t.pumpAndSettle();
+      expect(_k('wn-filter-board-items'), findsOneWidget);
+      await t.tap(_k('wn-filter-board-items'));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('the workspace page hides them until the Filter adds them', (
+      t,
+    ) async {
+      await _app(t, notes: notes);
+      expect(_k('wn-row-n1'), findsOneWidget);
+      expect(_k('wn-row-w1'), findsNothing);
+      expect(_k('wn-filter-badge'), findsNothing);
+      await toggle(t);
+      expect(_k('wn-row-w1'), findsOneWidget);
+      expect(_k('wn-filter-badge'), findsOneWidget);
+      // Clearing the filters brings the default back.
+      await t.tap(_k('wn-filter'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-filter-clear'));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      expect(_k('wn-row-w1'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a project Notes view hides them too', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: notes,
+        size: const Size(1700, 900),
+      );
+      await s.activateTab(null);
+      s.openProjectTab('a');
+      await t.pumpAndSettle();
+      await t.tap(_k('proj-tab-notes'));
+      await t.pumpAndSettle();
+      expect(_k('wn-row-n1'), findsOneWidget);
+      expect(_k('wn-row-w1'), findsNothing);
+      await toggle(t);
+      expect(_k('wn-row-w1'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('Home Notes view, and the Tree hides them by default', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: notes,
+        size: const Size(1700, 900),
+      );
+      await s.activateTab(null);
+      s.showHome();
+      s.setHomeView(HomeView.notes);
+      await t.pumpAndSettle();
+      expect(_k('wn-row-w1'), findsNothing);
+      await t.tap(_k('wn-group'));
+      await t.pumpAndSettle();
+      await t.tap(_k('wn-group-by-tree'));
+      await t.pumpAndSettle();
+      expect(_n('w1'), findsNothing);
+      expect(_n('n1'), findsOneWidget);
+      await toggle(t);
+      expect(_n('w1'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
   testWidgets('a group collapses, fold-all folds every group', (t) async {
     await _app(t);
     await t.tap(_k('wn-group-project-a-toggle'));
