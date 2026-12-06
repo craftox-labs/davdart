@@ -87,8 +87,14 @@ void main() {
 
   testWidgets('the Projects rail only changes the panel on Home', (t) async {
     final s = await _app(t);
+    // From a folded panel, the press docks the Projects panel and stays Home;
+    // a press on the open section's own item folds it again (see
+    // personal_pages_test).
+    s.setSidebarCollapsed(true);
+    await t.pumpAndSettle();
     await t.tap(_k('rail-projects'));
     await t.pumpAndSettle();
+    expect(s.sidebarCollapsed, isFalse);
     expect(s.section, Section.projects);
     expect(s.activeTab, isNull);
     expect(_k('home-page'), findsOneWidget);
