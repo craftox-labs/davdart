@@ -365,17 +365,23 @@ class _NotesListPageState extends State<NotesListPage> {
     if (roots.isEmpty) {
       return const EmptyState(noMatchesText, key: Key('wn-no-match'));
     }
-    return MoveDropTarget(
-      key: const Key('wn-drop-root'),
-      state: state,
-      folderUid: scope.folderUid,
-      rounded: false,
-      child: Column(
-        key: const Key('wn-tree'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: body,
-      ),
+    final tree = Column(
+      key: const Key('wn-tree'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: body,
     );
+    // Only a folder scope has a root to drop on: on the workspace page a drop
+    // off every row would pull a project's note out to the Space root. There
+    // the row menu's "Move to…" stays the way to move it.
+    return scope.folderUid == null
+        ? tree
+        : MoveDropTarget(
+            key: const Key('wn-drop-root'),
+            state: state,
+            folderUid: scope.folderUid,
+            rounded: false,
+            child: tree,
+          );
   }
 
   Widget _toolbar(

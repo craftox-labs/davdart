@@ -548,6 +548,28 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('a drop off every folder in the workspace tree keeps the note', (
+      t,
+    ) async {
+      final s = await tree(t);
+      final from = t.getCenter(find.text('Beta plan'));
+      // Empty space on a note's row: no folder takes it.
+      final to = t.getCenter(_n('n1')) + const Offset(400, 0);
+      final g = await t.startGesture(from, kind: PointerDeviceKind.mouse);
+      await t.pump();
+      await g.moveTo(from + const Offset(0, 12));
+      await t.pump();
+      await g.moveTo(to);
+      await t.pump();
+      await g.moveTo(to + const Offset(1, 1));
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+      // The workspace root has no drop target: the note stays in Beta.
+      expect(s.tree.find('n3')?.parent?.note.uid, 'b');
+      await t.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('the row menu moves a note with Move to…', (t) async {
       await tree(t);
       await t.tap(
