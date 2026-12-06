@@ -436,13 +436,11 @@ int _home(AppState s, DateTime now) {
 /// its sections' lists, its counts and its inbox.
 int _projectPage(AppState s, String uid, DateTime now) {
   final stats = s.projectIndex.statsOf(uid);
-  final counts = s.projectTaskCounts(uid, now);
   return s.openTasks(now).length +
       s.notesInScope.length +
       s.scopedTasks.length +
       s.scopedEvents.length +
-      stats.total +
-      counts.total;
+      stats.total;
 }
 
 void main() {
