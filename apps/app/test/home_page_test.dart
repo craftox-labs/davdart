@@ -5,6 +5,7 @@ import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/task_rules.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -689,4 +690,81 @@ void main() {
     );
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('Upcoming lists a day by start time and shows the time', (
+    t,
+  ) async {
+    await _app(
+      t,
+      notes: const [],
+      tasks: const [],
+      events: [
+        mkEvent('late', summary: 'Archive', days: 1, hour: 17),
+        mkEvent('early', summary: 'Standup', days: 1, hour: 9),
+      ],
+    );
+    final early = t.getTopLeft(_upcoming('early')).dy;
+    final late = t.getTopLeft(_upcoming('late')).dy;
+    expect(early, lessThan(late));
+    expect(
+      find.descendant(
+        of: _upcoming('early'),
+        matching: find.textContaining('09:00'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: _upcoming('late'),
+        matching: find.textContaining('17:00'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Upcoming has a See all that opens Events', (t) async {
+    final s = await _app(t);
+    await t.tap(_k('home-upcoming-all'));
+    await t.pumpAndSettle();
+    expect(s.section, Section.events);
+  });
+
+  testWidgets('wide: l crosses from Tasks to Upcoming and h returns', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+    await t.pump();
+    String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
+    s.nav.setCursor(KeyNav.homeList, 'home-task-lt');
+    await t.pump();
+    expect(block(), 'tasks');
+    await t.sendKeyEvent(LogicalKeyboardKey.keyL);
+    await t.pump();
+    expect(block(), 'calendar');
+    await t.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await t.pump();
+    expect(['tasks', 'recent', 'assigned', 'inbox'], contains(block()));
+  });
+
+  testWidgets('700 px is one column, Upcoming above Recent', (t) async {
+    final s = await _app(t, size: const Size(700, 900));
+    expect(s.nav.homeColumns, isEmpty);
+    final left = t.getTopLeft(_k('home-recent')).dx;
+    expect(t.getTopLeft(_k('home-by-status')).dx, left);
+    expect(t.getTopLeft(_k('home-upcoming')).dx, left);
+    expect(
+      t.getTopLeft(_k('home-upcoming')).dy,
+      lessThan(t.getTopLeft(_k('home-recent')).dy),
+    );
+    final blocks = [for (final e in s.nav.rowsOf(KeyNav.homeList)) e.block];
+    expect(blocks.lastIndexOf('calendar'), lessThan(blocks.indexOf('recent')));
+    expect(t.takeException(), isNull);
+  });
 }
+
+Finder _upcoming(String uid) => find.byWidgetPredicate(
+  (w) =>
+      w.key is ValueKey<String> &&
+      (w.key! as ValueKey<String>).value.startsWith('home-upcoming-e-$uid-'),
+);

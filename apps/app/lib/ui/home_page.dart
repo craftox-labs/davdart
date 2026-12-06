@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
 import '../state/task_rules.dart';
+import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'calendar_view.dart';
 import 'key_nav_ui.dart';
@@ -19,7 +20,6 @@ import 'home_board.dart' show eventKindIcon, kindIcon;
 import 'grid.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
-import '../state/workspace_stats.dart';
 import 'section_card.dart';
 import 'theme.dart';
 import 'view_switcher.dart';
@@ -58,9 +58,10 @@ class HomeViewSwitcher extends StatelessWidget {
 }
 
 /// Home: the individual's page, scoped to the open Space and ignoring the
-/// project scope. It summarises what concerns the user (the Space's numbers,
-/// its projects, their own loose tasks, calendar and recent items); project
-/// content stays in the project's own views.
+/// project scope. It summarises what concerns the user (four personal tiles,
+/// the Inbox, what is assigned to them, their own loose tasks, Tasks by
+/// status, Upcoming and recent items); project content stays in the project's
+/// own views.
 ///
 /// Everything here is derived from what already exists. The personal lists
 /// pass through [AppState.isMine], the single future multi-user seam, and
@@ -106,7 +107,8 @@ class HomePage extends StatelessWidget {
     }
 
     final open = state.personalOpenTasks(clock);
-    // Each tile opens Tasks with the group it counted expanded.
+    // The Open and Overdue tiles open Tasks with the group they counted
+    // expanded; Events opens the calendar.
     void toTasks(Set<String> groups) => state.guarded(() {
       state.openFolder(null);
       state.focusTaskGroups(groups);
@@ -252,7 +254,7 @@ class HomePage extends StatelessWidget {
         for (final k in state.tasks)
           if (loose(k.uid) && state.isMine(k)) k,
       ],
-      notes: const [],
+      notes: looseNotes,
       events: looseEvents,
       projectOf: (_) => null,
       now: clock,
@@ -261,6 +263,11 @@ class HomePage extends StatelessWidget {
       keyPrefix: 'home-upcoming',
       items: stats.upcoming,
       now: clock,
+      action: _SeeAll(
+        key: const Key('home-upcoming-all'),
+        label: 'See all',
+        onPress: () => seeAll(Section.events),
+      ),
       onOpen: (i) =>
           i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
       // The card builds its rows later than this page publishes the keyboard
@@ -450,6 +457,7 @@ class HomePage extends StatelessWidget {
           stats.eventsThisWeek,
           onPress: () => seeAll(Section.events),
         ),
+        // A plain figure on purpose: the Assigned card sits right below.
         StatTileData('assigned', 'Assigned to me', assignedTotal),
         if (state.supportsTasks)
           StatTileData(
@@ -465,15 +473,17 @@ class HomePage extends StatelessWidget {
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
     /// Inbox, Assigned, Tasks and Recent in the left column and Upcoming in
-    /// the right; stacked, the same order runs down one column.
+    /// the right; stacked, one column runs Inbox, Assigned, Tasks, Upcoming,
+    /// Recent (Upcoming above Recent, as the old calendar was).
     void publishNav({required bool wide}) {
       const columns = [
         ['inbox', 'assigned', 'tasks', 'recent'],
         ['calendar'],
       ];
+      const stacked = ['inbox', 'assigned', 'tasks', 'calendar', 'recent'];
       state.nav.homeColumns = wide ? columns : const [];
       state.nav.publish(KeyNav.homeList, [
-        for (final b in [for (final c in columns) ...c])
+        for (final b in wide ? [for (final c in columns) ...c] : stacked)
           for (final r in navRows)
             if (r.block == b) r,
       ]);
@@ -523,32 +533,53 @@ class HomePage extends StatelessWidget {
             fab: true,
             child: LayoutBuilder(
               builder: (context, box) {
-                publishNav(wide: box.maxWidth >= Tokens.gridBreakpoint);
+                final wide = box.maxWidth >= Tokens.gridBreakpoint;
+                publishNav(wide: wide);
                 final inbox = state.supportsNotes ? inboxCard : null;
                 // Same split as the workspace Overview: the tiles and the
                 // personal lists in 7 columns, the charts in 5; narrow, one
                 // column in that order. Home has no About card.
                 return Grid12(
                   key: const Key('home-columns'),
-                  cells: [
-                    GridCell(
-                      span: 7,
-                      child: CardStack(
-                        children: [
-                          tiles,
-                          ?inbox,
-                          assignedCard,
-                          tasksCard,
-                          recentCard,
+                  cells: wide
+                      ? [
+                          GridCell(
+                            span: 7,
+                            child: CardStack(
+                              children: [
+                                tiles,
+                                ?inbox,
+                                assignedCard,
+                                tasksCard,
+                                recentCard,
+                              ],
+                            ),
+                          ),
+                          GridCell(
+                            span: 5,
+                            minWidth: t.sizes.sideColumnMin,
+                            child: CardStack(
+                              children: [statusCard, upcomingCard],
+                            ),
+                          ),
+                        ]
+                      : [
+                          // Phone order: Upcoming above Recent.
+                          GridCell(
+                            span: 12,
+                            child: CardStack(
+                              children: [
+                                tiles,
+                                ?inbox,
+                                assignedCard,
+                                tasksCard,
+                                upcomingCard,
+                                recentCard,
+                                statusCard,
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                    GridCell(
-                      span: 5,
-                      minWidth: t.sizes.sideColumnMin,
-                      child: CardStack(children: [statusCard, upcomingCard]),
-                    ),
-                  ],
                 );
               },
             ),
