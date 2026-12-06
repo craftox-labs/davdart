@@ -406,23 +406,40 @@ Future<void> showEditCaptureDialog(
   );
 }
 
-/// The Inbox side panel: open items newest first with a count and a filter
-/// (All | Captured | For me). A row opens its target; Close takes it out of
-/// the list; a captured item can also be filed as a task or note, or
-/// archived. [onPick] runs after an open, to close the narrow sheet.
-class InboxPanel extends StatefulWidget {
-  const InboxPanel({super.key, required this.state, this.onPick, this.now});
+/// The Inbox's filter and its open items: the All | Captured | For me
+/// segmented picker and the list. The side panel ([InboxPanel]) and the Inbox
+/// page ([WorkspaceInboxPage]) are both this body; [capture] adds the capture
+/// box above the filter, [prefix] namespaces the row keys and [navList] names
+/// the keyboard list. A row opens its target; Close takes it out of the list;
+/// a captured item can also be filed as a task or note, or archived.
+/// [onOpen] runs after an open, to close the narrow sheet.
+class InboxBody extends StatefulWidget {
+  const InboxBody({
+    super.key,
+    required this.state,
+    this.now,
+    this.onOpen,
+    this.capture = false,
+    this.prefix = 'inbox',
+    this.navList = 'inbox',
+  });
   final AppState state;
-  final VoidCallback? onPick;
 
   /// Clock override for tests.
   final DateTime? now;
+  final VoidCallback? onOpen;
+
+  /// Show the capture box above the filter (the page's way in; the panel has
+  /// its + in the frame's actions).
+  final bool capture;
+  final String prefix;
+  final String navList;
 
   @override
-  State<InboxPanel> createState() => _InboxPanelState();
+  State<InboxBody> createState() => _InboxBodyState();
 }
 
-class _InboxPanelState extends State<InboxPanel> {
+class _InboxBodyState extends State<InboxBody> {
   var _filter = InboxFilter.all;
   AppState get state => widget.state;
 
@@ -439,13 +456,13 @@ class _InboxPanelState extends State<InboxPanel> {
           for (final i in all)
             if (inboxMatches(i, _filter)) i,
         ];
-        state.nav.publish('inbox', [
+        state.nav.publish(widget.navList, [
           for (final i in shown)
             NavEntry(
               i.uid,
               open: (mode) async {
                 if (await state.openInboxTarget(i, mode: mode)) {
-                  widget.onPick?.call();
+                  widget.onOpen?.call();
                 }
               },
             ),
@@ -460,9 +477,111 @@ class _InboxPanelState extends State<InboxPanel> {
               ('Captured', InboxFilter.captured),
               ('For me', InboxFilter.forMe),
             ])
-              Segment(v, l, 'inbox-filter-${v.name}'),
+              Segment(v, l, '${widget.prefix}-filter-${v.name}'),
           ],
         );
+        return Column(
+          key: Key('${widget.prefix}-view'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                t.space.pagePaddingH,
+                t.space.pagePaddingTop,
+                t.space.pagePaddingH,
+                t.space.rowGap,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: t.space.rowGap,
+                children: [
+                  if (widget.capture && state.inboxEditable)
+                    InboxCapture(state: state, prefix: widget.prefix),
+                  narrow
+                      ? seg
+                      : Align(alignment: Alignment.centerLeft, child: seg),
+                ],
+              ),
+            ),
+            Expanded(
+              child: InsertScope(
+                enabled: !state.loading,
+                ids: [for (final i in shown) i.uid],
+                child: ListView(
+                  scrollCacheExtent: navCacheExtent,
+                  padding: EdgeInsets.fromLTRB(
+                    t.space.pagePaddingH,
+                    0,
+                    t.space.pagePaddingH,
+                    t.space.pagePaddingBottom,
+                  ),
+                  children: [
+                    if (all.isEmpty)
+                      EmptyState(
+                        'Nothing in your Inbox',
+                        key: Key('${widget.prefix}-empty'),
+                      )
+                    else if (shown.isEmpty)
+                      EmptyState(
+                        'Nothing here',
+                        key: Key('${widget.prefix}-no-match'),
+                      ),
+                    ...motionRowList([
+                      for (final i in shown)
+                        MotionRow(
+                          i.uid,
+                          ValueKey('ins-${widget.prefix}-${i.uid}'),
+                          NavRow(
+                            key: ValueKey('nav-${widget.prefix}-${i.uid}'),
+                            nav: state.nav,
+                            list: widget.navList,
+                            id: i.uid,
+                            child: InboxEntry(
+                              state: state,
+                              item: i,
+                              now: clock,
+                              prefix: widget.prefix,
+                              actions: true,
+                              onOpen: widget.onOpen,
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The Inbox side panel: the shared [InboxBody] under its frame, with the
+/// count beside the title and a capture dialog behind the +.
+class InboxPanel extends StatefulWidget {
+  const InboxPanel({super.key, required this.state, this.onPick, this.now});
+  final AppState state;
+  final VoidCallback? onPick;
+
+  /// Clock override for tests.
+  final DateTime? now;
+
+  @override
+  State<InboxPanel> createState() => _InboxPanelState();
+}
+
+class _InboxPanelState extends State<InboxPanel> {
+  AppState get state => widget.state;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final all = state.inboxOpen;
         return SidePanelFrame(
           title: Row(
             children: [
@@ -488,72 +607,29 @@ class _InboxPanelState extends State<InboxPanel> {
                   },
                 )
               : null,
-          body: Column(
-            key: const Key('inbox-view'),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  t.space.pagePaddingH,
-                  t.space.pagePaddingTop,
-                  t.space.pagePaddingH,
-                  t.space.rowGap,
-                ),
-                child: narrow
-                    ? seg
-                    : Align(alignment: Alignment.centerLeft, child: seg),
-              ),
-              Expanded(
-                child: InsertScope(
-                  enabled: !state.loading,
-                  ids: [for (final i in shown) i.uid],
-                  child: ListView(
-                    scrollCacheExtent: navCacheExtent,
-                    padding: EdgeInsets.fromLTRB(
-                      t.space.pagePaddingH,
-                      0,
-                      t.space.pagePaddingH,
-                      t.space.pagePaddingBottom,
-                    ),
-                    children: [
-                      if (all.isEmpty)
-                        const EmptyState(
-                          'Nothing in your Inbox',
-                          key: Key('inbox-empty'),
-                        )
-                      else if (shown.isEmpty)
-                        const EmptyState(
-                          'Nothing here',
-                          key: Key('inbox-no-match'),
-                        ),
-                      ...motionRowList([
-                        for (final i in shown)
-                          MotionRow(
-                            i.uid,
-                            ValueKey('ins-inbox-${i.uid}'),
-                            NavRow(
-                              key: ValueKey('nav-inbox-${i.uid}'),
-                              nav: state.nav,
-                              list: 'inbox',
-                              id: i.uid,
-                              child: InboxEntry(
-                                state: state,
-                                item: i,
-                                now: clock,
-                                actions: true,
-                                onOpen: widget.onPick,
-                              ),
-                            ),
-                          ),
-                      ]),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+          body: InboxBody(state: state, now: widget.now, onOpen: widget.onPick),
         );
       },
     );
   }
+}
+
+/// The Inbox page: the user space's Inbox in the main area (the rail's Inbox),
+/// the shared [InboxBody] with the capture box. The Inbox round polishes it.
+class WorkspaceInboxPage extends StatelessWidget {
+  const WorkspaceInboxPage({super.key, required this.state, this.now});
+  final AppState state;
+
+  /// Clock override for tests.
+  final DateTime? now;
+
+  @override
+  Widget build(BuildContext context) => InboxBody(
+    key: const Key('ws-page-inbox'),
+    state: state,
+    now: now,
+    capture: true,
+    prefix: 'inbox-page',
+    navList: KeyNav.homeList,
+  );
 }
