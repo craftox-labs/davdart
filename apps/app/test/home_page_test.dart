@@ -96,8 +96,8 @@ void main() {
   testWidgets('header, tiles and the Home page itself', (t) async {
     final s = await _app(t);
     expect(_k('home-page'), findsOneWidget);
-    // The page header row names the Space; the Home tab says Home.
-    expect(t.widget<Text>(_k('page-title')).data, 'This workspace');
+    // The shared page header row names the page, as a workspace page does.
+    expect(t.widget<Text>(_k('page-title')).data, 'Home');
     // Creation lives in the panel, the palette and the phone + button.
     expect(_k('home-new-task'), findsNothing);
     expect(_k('home-new-note'), findsNothing);
@@ -298,13 +298,31 @@ void main() {
     expect(s.scopeUid, isNull, reason: 'Home is personal');
   });
 
-  testWidgets('Home has no Day | Board switch and no Columns toggle', (
-    t,
-  ) async {
+  testWidgets('Home has no view switcher and no Columns toggle', (t) async {
     await _app(t);
+    expect(_k('home-tabs'), findsNothing);
+    expect(_k('home-tab-overview'), findsNothing);
+    expect(_k('home-tab-board'), findsNothing);
+    expect(_k('home-tab-events'), findsNothing);
+    expect(_k('home-tab-notes'), findsNothing);
     expect(_k('home-strip'), findsNothing);
     expect(_k('home-focus-day'), findsNothing);
     expect(_k('home-cols'), findsNothing);
+    // The Overview is the page: no other Home view renders.
+    expect(_k('home-page'), findsOneWidget);
+    expect(_k('calendar-view'), findsNothing);
+    expect(_k('home-board-tab'), findsNothing);
+    expect(_k('home-notes-tab'), findsNothing);
+  });
+
+  testWidgets('Overview-only Home: wide and 360 wide, no overflow', (t) async {
+    for (final size in [const Size(1280, 900), const Size(360, 800)]) {
+      await _app(t, size: size);
+      expect(_k('home-tabs'), findsNothing, reason: '$size');
+      expect(_k('home-tiles'), findsOneWidget, reason: '$size');
+      expect(_k('home-page'), findsOneWidget, reason: '$size');
+      expect(t.takeException(), isNull, reason: '$size');
+    }
   });
 
   testWidgets('phone: one column, nothing overflows', (t) async {

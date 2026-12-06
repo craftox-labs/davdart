@@ -875,9 +875,10 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('/ focuses the Calendar search on Home too', (t) async {
+    testWidgets('/ focuses the Calendar page search', (t) async {
       final s = await pumpTasksApp(t, events: [mkEvent('e', summary: 'Alpha')]);
-      s.setHomeView(HomeView.calendar);
+      s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);

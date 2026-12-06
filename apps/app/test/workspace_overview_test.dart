@@ -3,7 +3,6 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/state/workspace_session.dart';
-import 'package:davdart_app/ui/home_page.dart' show HomeViewSwitcher;
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/gestures.dart';
@@ -80,9 +79,8 @@ void main() {
       final s = await _app(t);
       expect(s.workspacePage, WorkspacePage.overview);
       expect(_k('ws-overview'), findsOneWidget);
-      // The shared page header names the workspace once; no view switcher.
+      // The shared page header names the workspace once.
       expect(_k('ws-title'), findsNothing);
-      expect(find.byType(HomeViewSwitcher), findsNothing);
       expect(_k('ws-subtitle'), findsNothing);
       expect(_k('ws-new-project'), findsNothing);
       expect(_text(t, 'page-title'), 'Overview');

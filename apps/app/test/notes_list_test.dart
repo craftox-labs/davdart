@@ -230,29 +230,6 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Home Notes view, and the Tree hides them by default', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(
-        t,
-        notes: notes,
-        size: const Size(1700, 900),
-      );
-      await s.activateTab(null);
-      s.showHome();
-      s.setHomeView(HomeView.notes);
-      await t.pumpAndSettle();
-      expect(_k('wn-row-w1'), findsNothing);
-      await t.tap(_k('wn-group'));
-      await t.pumpAndSettle();
-      await t.tap(_k('wn-group-by-tree'));
-      await t.pumpAndSettle();
-      expect(_n('w1'), findsNothing);
-      expect(_n('n1'), findsOneWidget);
-      await toggle(t);
-      expect(_n('w1'), findsOneWidget);
-      await t.pump(const Duration(seconds: 1));
-    });
   });
 
   testWidgets('the Tree keeps a folder with nothing to show in it', (t) async {
@@ -476,23 +453,6 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('wn-group-by-project'), findsNothing);
       expect(_k('wn-group-by-tree'), findsOneWidget);
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('Home Notes view and the workspace page are the same '
-        'component, with the same controls', (t) async {
-      final s = await pumpTasksApp(t, notes: _notes);
-      await s.activateTab(null);
-      s.showHome();
-      s.setHomeView(HomeView.notes);
-      await t.pumpAndSettle();
-      expect(find.byType(NotesListPage), findsOneWidget);
-      expect(find.byType(ToolbarMenuButton), findsNWidgets(2));
-      expect(_k('wn-row-n3'), findsOneWidget);
-      expect(_k('wn-row-loose'), findsOneWidget);
-      for (final k in ['wn-search', 'wn-filter', 'wn-group', 'ws-new-note']) {
-        expect(_k(k), findsOneWidget, reason: k);
-      }
       await t.pump(const Duration(seconds: 1));
     });
   });
