@@ -684,14 +684,10 @@ class IconRail extends StatelessWidget {
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
       final meLit = !isUserSpaceItem || state.isUserSpaceMounted;
-      // A personal entry is lit while its page fills the main area (Home
-      // while no page is showing), whatever the panel does: the page is the
-      // current place, not the panel's section. Another workspace's pages are
-      // its avatar's, never the personal group's.
-      final page = state.workspacePage;
       // The main area shows a personal page, or Home when none is showing:
-      // that page is the current place. Another workspace's pages are its
-      // avatar's, never the personal group's.
+      // that page is the current place, not the panel's section. Another
+      // workspace's pages are its avatar's, never the personal group's.
+      final page = state.workspacePage;
       final atPersonalPlace = !state.inWorkspace && state.atHome;
       final personalLit = atPersonalPlace && page == state.personalPageOf(s);
       // The wide rail marks an avatar only for its own mounted Space and
