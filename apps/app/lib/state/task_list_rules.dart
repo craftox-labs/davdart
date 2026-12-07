@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 
 import 'event_rules.dart';
+import 'tag_rules.dart';
 import 'task_rules.dart';
 import 'text_search.dart';
 import 'workspace_stats.dart';
@@ -63,15 +64,21 @@ class TaskListEntry {
   String get title => item.title;
   Task? get task => item.task;
   bool get isTask => item.task != null;
+
+  /// The user-facing tags of the item, whether it is a task or a status note.
+  List<String> get tags =>
+      plainTags(task?.categories ?? note?.categories ?? const []);
 }
 
 /// The Tasks page's filter. An empty set filters nothing; [projects] holds a
-/// project uid, or [noProject] for the items in none.
+/// project uid, or [noProject] for the items in none; [tags] holds tag names
+/// and keeps an item carrying any of them.
 class TaskListFilter {
   const TaskListFilter({
     this.query = '',
     this.statuses = const {},
     this.projects = const {},
+    this.tags = const {},
     this.due = const {},
   });
   static const noProject = '';
@@ -79,23 +86,27 @@ class TaskListFilter {
   final String query;
   final Set<String> statuses;
   final Set<String> projects;
+  final Set<String> tags;
   final Set<DueBucket> due;
 
-  /// How many of the three menu filters are on (the search is not one).
+  /// How many of the four menu filters are on (the search is not one).
   int get active =>
       (statuses.isEmpty ? 0 : 1) +
       (projects.isEmpty ? 0 : 1) +
+      (tags.isEmpty ? 0 : 1) +
       (due.isEmpty ? 0 : 1);
 
   TaskListFilter copyWith({
     String? query,
     Set<String>? statuses,
     Set<String>? projects,
+    Set<String>? tags,
     Set<DueBucket>? due,
   }) => TaskListFilter(
     query: query ?? this.query,
     statuses: statuses ?? this.statuses,
     projects: projects ?? this.projects,
+    tags: tags ?? this.tags,
     due: due ?? this.due,
   );
 
@@ -105,6 +116,7 @@ class TaskListFilter {
     if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
       return false;
     }
+    if (!keepsTags(tags, e.tags)) return false;
     return due.isEmpty || due.contains(e.bucket);
   }
 }

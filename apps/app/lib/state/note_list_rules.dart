@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 
+import 'tag_rules.dart';
 import 'text_search.dart';
 
 /// How the workspace Notes page groups its rows.
@@ -22,6 +23,9 @@ class NoteListEntry {
   String get uid => note.uid;
   String get title => note.summary;
 
+  /// The note's user-facing tags (no `status-`/`kind-` markers).
+  List<String> get tags => plainTags(note.categories);
+
   /// The folder the note sits directly in; empty at the top level.
   String get folderUid => note.parentUid ?? '';
 
@@ -35,32 +39,40 @@ class NoteListEntry {
 bool isBoardItem(Note n) => PlanItem.fromNote(n).status != null;
 
 /// The Notes page's filter. An empty set filters nothing; [projects] holds a
-/// project uid, or [noProject] for the notes in none.
+/// project uid, or [noProject] for the notes in none; [tags] holds tag names
+/// and keeps a note carrying any of them.
 class NoteListFilter {
   const NoteListFilter({
     this.query = '',
     this.projects = const {},
+    this.tags = const {},
     this.includeBoardItems = false,
   });
   static const noProject = '';
 
   final String query;
   final Set<String> projects;
+  final Set<String> tags;
 
   /// Whether the notes that carry a status (the Board's cards) list too. Off
   /// by default: they already show on the Board and the Tasks page.
   final bool includeBoardItems;
 
   /// How many menu filters are on (the search is not one).
-  int get active => (projects.isEmpty ? 0 : 1) + (includeBoardItems ? 1 : 0);
+  int get active =>
+      (projects.isEmpty ? 0 : 1) +
+      (tags.isEmpty ? 0 : 1) +
+      (includeBoardItems ? 1 : 0);
 
   NoteListFilter copyWith({
     String? query,
     Set<String>? projects,
+    Set<String>? tags,
     bool? includeBoardItems,
   }) => NoteListFilter(
     query: query ?? this.query,
     projects: projects ?? this.projects,
+    tags: tags ?? this.tags,
     includeBoardItems: includeBoardItems ?? this.includeBoardItems,
   );
 
@@ -71,7 +83,10 @@ class NoteListFilter {
   bool matches(NoteListEntry e) {
     if (!includeBoardItems && isBoardItem(e.note)) return false;
     if (!textMatches(e.title) && !textMatches(e.note.description)) return false;
-    return projects.isEmpty || projects.contains(e.projectUid ?? noProject);
+    if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
+      return false;
+    }
+    return keepsTags(tags, e.tags);
   }
 }
 

@@ -22,6 +22,7 @@ import 'text_search.dart';
 import 'note_draft.dart';
 import 'sync_scheduler.dart';
 import 'tab_state.dart';
+import 'tag_rules.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
 import 'task_draft.dart';
@@ -3207,7 +3208,7 @@ class AppState extends ChangeNotifier {
           ...t.categories.where(
             (c) => c.startsWith('status-') || c.startsWith('kind-'),
           ),
-          ..._plainTags(tags ?? const []),
+          ...plainTags(tags ?? const []),
         ];
       }
       if (setStatus && taskState != null) {
@@ -4105,19 +4106,19 @@ class AppState extends ChangeNotifier {
   }.toList()..sort());
 
   /// The user-facing tags of [t] (no `status-`/`kind-` markers).
-  List<String> taskTagsOf(Task t) => _plainTags(t.categories);
+  List<String> taskTagsOf(Task t) => plainTags(t.categories);
 
   /// The user-facing tags of [n] (no `status-`/`kind-` markers).
-  List<String> noteTagsOf(Note n) => _plainTags(n.categories);
+  List<String> noteTagsOf(Note n) => plainTags(n.categories);
 
   /// Sets a note's labels, with Undo (the board card's labels picker).
   Future<bool> updateNoteTags(String uid, List<String> tags) async {
     final n = tree.find(uid)?.note;
     if (n == null || !editable) return false;
-    final before = _plainTags(n.categories);
+    final before = plainTags(n.categories);
     await updateNote(uid, tags: tags);
     if (error != null) return false;
-    if (!listEquals(before, _plainTags(tags))) {
+    if (!listEquals(before, plainTags(tags))) {
       _postUndo(
         'Labels of "${n.summary}" changed',
         () => _restoreNoteTags(uid, before),
@@ -4233,7 +4234,7 @@ class AppState extends ChangeNotifier {
       due: due,
       priority: priority,
       parentUid: parent,
-      categories: _plainTags(tags),
+      categories: plainTags(tags),
       created: now,
       lastModified: now,
     );
@@ -4256,14 +4257,6 @@ class AppState extends ChangeNotifier {
     }
     return null;
   }
-
-  static List<String> _plainTags(Iterable<String> tags) => [
-    for (final c in tags)
-      if (c.trim().isNotEmpty &&
-          !c.startsWith('status-') &&
-          !c.startsWith('kind-'))
-        c.trim(),
-  ];
 
   /// Changes a task. Only what is passed changes; [setParent], [setDue],
   /// [setStart] and [setPriority] say that a null value means "clear". A
@@ -4305,7 +4298,7 @@ class AppState extends ChangeNotifier {
         ...t.categories.where(
           (c) => c.startsWith('status-') || c.startsWith('kind-'),
         ),
-        ..._plainTags(tags),
+        ...plainTags(tags),
       ];
     }
     return _taskEdit((src) => src.saveTask(copy));
@@ -4461,10 +4454,10 @@ class AppState extends ChangeNotifier {
   Future<bool> setTaskTags(String uid, List<String> tags) async {
     final t = _taskById(uid);
     if (t == null) return false;
-    final before = _plainTags(t.categories);
+    final before = plainTags(t.categories);
     final title = t.summary;
     final ok = await updateTask(uid, tags: tags);
-    if (ok && !listEquals(before, _plainTags(tags))) {
+    if (ok && !listEquals(before, plainTags(tags))) {
       _postUndo(
         'Labels of "$title" changed',
         () => _restoreItem(uid, setTags: true, tags: before),
@@ -4824,9 +4817,9 @@ class AppState extends ChangeNotifier {
 
   /// Tags used on events (without the `status-`/`kind-` markers), sorted.
   List<String> get eventTags =>
-      ({for (final e in events) ..._plainTags(e.categories)}.toList()..sort());
+      ({for (final e in events) ...plainTags(e.categories)}.toList()..sort());
 
-  List<String> eventTagsOf(Event e) => _plainTags(e.categories);
+  List<String> eventTagsOf(Event e) => plainTags(e.categories);
 
   /// Saves, reloads the events and syncs. False (with [error] set when the
   /// cause is the Space) if nothing was saved.
@@ -4875,7 +4868,7 @@ class AppState extends ChangeNotifier {
       summary: t,
       description: description ?? '',
       location: location.trim(),
-      categories: _plainTags(tags),
+      categories: plainTags(tags),
       parentUid: personal && parentUid == null
           ? await ensurePersonalContainer()
           : _parentOrScope(parentUid),
@@ -4984,7 +4977,7 @@ class AppState extends ChangeNotifier {
         ...e.categories.where(
           (c) => c.startsWith('status-') || c.startsWith('kind-'),
         ),
-        ..._plainTags(tags),
+        ...plainTags(tags),
       ];
     }
     return _eventEdit((src) => src.saveEvent(copy));
@@ -5178,9 +5171,9 @@ class AppState extends ChangeNotifier {
     final e = _eventById(uid);
     if (e == null) return false;
     final before = e;
-    final beforeTags = _plainTags(e.categories);
+    final beforeTags = plainTags(e.categories);
     final ok = await updateEvent(uid, tags: tags);
-    if (ok && !listEquals(beforeTags, _plainTags(tags))) {
+    if (ok && !listEquals(beforeTags, plainTags(tags))) {
       _postUndo(
         'Labels of "${before.summary}" changed',
         () => _restoreEvent(before, tags: true),
@@ -5280,7 +5273,7 @@ class AppState extends ChangeNotifier {
         ...now.categories.where(
           (c) => c.startsWith('status-') || c.startsWith('kind-'),
         ),
-        ..._plainTags(_plainTags(before.categories)),
+        ...plainTags(plainTags(before.categories)),
       ];
     }
     await _eventEdit((src) => src.saveEvent(copy));

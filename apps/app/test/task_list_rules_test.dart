@@ -111,6 +111,45 @@ void main() {
     expect(const TaskListFilter(statuses: {'todo'}).active, 1);
   });
 
+  test('a tag filter keeps items carrying any selected tag', () {
+    final tagged = [
+      mkTask('x1', tags: ['urgent', 'home']),
+      mkTask('x2', tags: ['home']),
+      mkTask('x3', tags: ['status-todo', 'work']),
+      mkTask('x4'),
+    ];
+    final noted = [
+      Note(
+        uid: 'y1',
+        summary: 'note y1',
+        description: 'status: todo\n\nx',
+        categories: ['urgent'],
+      ),
+    ];
+    final e = _entries(tagged, noted);
+    List<String> ids(TaskListFilter f) => [
+      for (final g in _group(e, by: TaskGroupBy.none, filter: f))
+        for (final x in g.entries) x.uid,
+    ];
+    expect(ids(const TaskListFilter()).toSet(), {'x1', 'x2', 'x3', 'x4', 'y1'});
+    expect(ids(const TaskListFilter(tags: {'urgent'})).toSet(), {'x1', 'y1'});
+    expect(ids(const TaskListFilter(tags: {'urgent', 'work'})).toSet(), {
+      'x1',
+      'x3',
+      'y1',
+    });
+    expect(ids(const TaskListFilter(tags: {'home'})).toSet(), {'x1', 'x2'});
+    expect(ids(const TaskListFilter(tags: {'missing'})), isEmpty);
+    // The app's own markers are not tags: they are neither offered nor matched.
+    expect(ids(const TaskListFilter(tags: {'status-todo'})), isEmpty);
+    expect({for (final x in e) ...x.tags}, {'urgent', 'home', 'work'});
+    expect(const TaskListFilter(tags: {'home'}).active, 1);
+    expect(
+      const TaskListFilter(tags: {'home'}).copyWith(tags: const {}).tags,
+      isEmpty,
+    );
+  });
+
   test('groups by project, due and none; rows sort by due then title', () {
     final e = _entries(tasks, notes);
     final byProject = _group(e, by: TaskGroupBy.project);

@@ -87,6 +87,45 @@ void main() {
     expect(const NoteListFilter(projects: {''}).matches(entries[2]), isTrue);
   });
 
+  test('a tag filter keeps notes carrying any selected tag', () {
+    final tagged = [
+      NoteListEntry(
+        note: Note(uid: 'x', summary: 'X', categories: ['home']),
+        projectUid: 'p1',
+      ),
+      NoteListEntry(
+        note: Note(uid: 'y', summary: 'Y', categories: ['work']),
+        projectUid: 'p2',
+      ),
+      NoteListEntry(
+        note: Note(uid: 'z', summary: 'Z'),
+        projectUid: 'p1',
+      ),
+    ];
+    List<String> ids(NoteListFilter f) => [
+      for (final e in tagged)
+        if (f.matches(e)) e.uid,
+    ];
+    expect(ids(const NoteListFilter()), ['x', 'y', 'z']);
+    expect(ids(const NoteListFilter(tags: {'home'})), ['x']);
+    expect(ids(const NoteListFilter(tags: {'home', 'work'})), ['x', 'y']);
+    expect(ids(const NoteListFilter(tags: {'missing'})), isEmpty);
+    // The app's own markers are not tags.
+    expect(
+      NoteListEntry(
+        note: Note(uid: 'q', summary: 'Q', categories: ['status-todo', 'x']),
+        projectUid: null,
+      ).tags,
+      ['x'],
+    );
+    expect({for (final e in tagged) ...e.tags}, {'home', 'work'});
+    expect(const NoteListFilter(tags: {'home'}).active, 1);
+    expect(
+      const NoteListFilter(tags: {'home'}).copyWith(tags: const {}).tags,
+      isEmpty,
+    );
+  });
+
   test('the search reads the note body too, not just its title', () {
     final e = NoteListEntry(
       note: Note(

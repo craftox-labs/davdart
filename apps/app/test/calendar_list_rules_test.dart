@@ -69,6 +69,31 @@ void main() {
     expect(loose.matchesTask(_task(), projectUid: 'alpha'), isFalse);
   });
 
+  test('the tag filter keeps the items carrying any selected tag', () {
+    final event = _event();
+    event.categories = ['home', 'status-confirmed'];
+    final task = _task();
+    task.categories = ['work'];
+    const home = CalendarFilter(tags: {'home'});
+    expect(home.matchesEvent(event), isTrue);
+    expect(home.matchesTask(task), isFalse);
+    expect(home.active, 1);
+    const any = CalendarFilter(tags: {'home', 'work'});
+    expect(any.matchesEvent(event), isTrue);
+    expect(any.matchesTask(task), isTrue);
+    expect(
+      const CalendarFilter(tags: {'missing'}).matchesEvent(event),
+      isFalse,
+    );
+    // The app's own markers are not tags.
+    expect(
+      const CalendarFilter(tags: {'status-confirmed'}).matchesEvent(event),
+      isFalse,
+    );
+    expect(const CalendarFilter().matchesEvent(event), isTrue);
+    expect(const CalendarFilter().matchesTask(task), isTrue);
+  });
+
   test('copyWith keeps what it is not given', () {
     const f = CalendarFilter(
       query: 'a',
