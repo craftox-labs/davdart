@@ -132,9 +132,19 @@ void main() {
   ) async {
     final s = await _app(t);
     expect(_k('home-personal-tasks'), findsOneWidget);
-    expect(_uids(s, 'tasks'), {'late', 'lt'}); // overdue first, no project task
-    expect(_k('home-task-late'), findsOneWidget);
+    // Upcoming is the first tab: the late task is on Overdue, no project task.
+    expect(_uids(s, 'tasks'), {'lt'});
     expect(_k('home-task-pt'), findsNothing);
+    await t.tap(_k('home-tasks-tab-overdue'));
+    await t.pumpAndSettle();
+    expect(_uids(s, 'tasks'), {'late'});
+    expect(_k('home-task-late'), findsOneWidget);
+    await t.tap(_k('home-tasks-tab-completed'));
+    await t.pumpAndSettle();
+    expect(_uids(s, 'tasks'), {'done'});
+    expect(find.text('Upcoming 1'), findsOneWidget);
+    expect(find.text('Overdue 1'), findsOneWidget);
+    expect(find.text('Completed 1'), findsOneWidget);
     // See all lists the whole workspace: the list matches the heading.
     s.openFolder('a');
     s.showHome();
@@ -150,6 +160,8 @@ void main() {
     'an overdue personal task due word is blocked, a normal one muted',
     (t) async {
       await _app(t);
+      await t.tap(_k('home-tasks-tab-overdue'));
+      await t.pumpAndSettle();
       final tokens = tokensOf(t.element(_k('home-task-late')));
       final overdue = t.widget<Text>(
         find.descendant(
@@ -159,6 +171,8 @@ void main() {
       );
       expect(overdue.style!.color, tokens.statusBlocked);
 
+      await t.tap(_k('home-tasks-tab-upcoming'));
+      await t.pumpAndSettle();
       final lt = t.widgetList<Text>(
         find.descendant(of: _k('home-task-lt'), matching: find.byType(Text)),
       );

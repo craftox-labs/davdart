@@ -18,6 +18,7 @@ import 'card_link.dart';
 import 'grid.dart';
 import 'upcoming_card.dart';
 import 'section_card.dart';
+import 'segmented.dart';
 import 'theme.dart';
 
 /// Home: the individual's page, scoped to the open Space and ignoring the
@@ -30,7 +31,10 @@ import 'theme.dart';
 /// pass through [AppState.isMine], the single future multi-user seam, and
 /// leave out anything inside the Projects container (see
 /// [AppState.inProjectsLayer]).
-class HomePage extends StatelessWidget {
+/// The tabs of Home's My tasks card.
+enum MyTasksTab { upcoming, overdue, completed }
+
+class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.state, this.now});
   final AppState state;
 
@@ -39,6 +43,16 @@ class HomePage extends StatelessWidget {
 
   /// How many rows a preview shows before 'See all'.
   static const preview = 5;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  MyTasksTab _tab = MyTasksTab.upcoming;
+  AppState get state => widget.state;
+  DateTime? get now => widget.now;
+  static const preview = HomePage.preview;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -83,6 +97,24 @@ class HomePage extends StatelessWidget {
       for (final k in open)
         if (loose(k.uid) && state.isMine(k)) k,
     ];
+    // My tasks tabs: open and not late, late, and completed (newest first).
+    final overdueTasks = [
+      for (final k in looseTasks)
+        if (isTaskOverdue(k, clock)) k,
+    ];
+    final upcomingTasks = [
+      for (final k in looseTasks)
+        if (!isTaskOverdue(k, clock)) k,
+    ];
+    final completedTasks =
+        [
+          for (final k in state.tasks)
+            if (k.isCompleted && loose(k.uid) && state.isMine(k)) k,
+        ]..sort(
+          (a, b) => (b.lastModified ?? b.dtstamp).compareTo(
+            a.lastModified ?? a.dtstamp,
+          ),
+        );
     final looseNotes = [
       for (final n in state.notes)
         if (!AppState.isFolder(n) &&
@@ -144,8 +176,10 @@ class HomePage extends StatelessWidget {
 
     Widget taskRow(Task k) {
       final day = taskDueDay(k);
-      final overdue = isTaskOverdue(k, clock);
-      final when = day == null
+      final overdue = !k.isClosed && isTaskOverdue(k, clock);
+      final when = k.isClosed
+          ? dayLabel(wallDay(wallNow(k.lastModified ?? k.dtstamp)))
+          : day == null
           ? ''
           : overdue
           ? 'Overdue'
@@ -167,19 +201,55 @@ class HomePage extends StatelessWidget {
       );
     }
 
+    final tabTasks = switch (_tab) {
+      MyTasksTab.upcoming => upcomingTasks,
+      MyTasksTab.overdue => overdueTasks,
+      MyTasksTab.completed => completedTasks,
+    };
+    final tabs = Segmented<MyTasksTab>(
+      key: const Key('home-tasks-tabs'),
+      fullWidth: narrowLayout(context),
+      value: _tab,
+      onChanged: (v) => setState(() => _tab = v),
+      segments: [
+        Segment(
+          MyTasksTab.upcoming,
+          'Upcoming ${upcomingTasks.length}',
+          'home-tasks-tab-upcoming',
+        ),
+        Segment(
+          MyTasksTab.overdue,
+          'Overdue ${overdueTasks.length}',
+          'home-tasks-tab-overdue',
+        ),
+        Segment(
+          MyTasksTab.completed,
+          'Completed ${completedTasks.length}',
+          'home-tasks-tab-completed',
+        ),
+      ],
+    );
     final tasksCard = SectionCard(
       key: const Key('home-personal-tasks'),
-      title: 'Personal tasks',
+      title: 'My tasks',
       action: CardLink(
         key: const Key('home-tasks-all'),
         label: 'See all',
         onPress: () => seeAll(Section.tasks),
       ),
       children: [
-        if (looseTasks.isEmpty)
-          EmptyState('Nothing loose to do', key: const Key('home-tasks-empty'))
+        Padding(
+          padding: EdgeInsets.only(bottom: t.space.rowGap),
+          child: Align(alignment: Alignment.centerLeft, child: tabs),
+        ),
+        if (tabTasks.isEmpty)
+          EmptyState(switch (_tab) {
+            MyTasksTab.upcoming => 'Nothing coming up',
+            MyTasksTab.overdue => 'Nothing overdue',
+            MyTasksTab.completed => 'Nothing completed yet',
+          }, key: const Key('home-tasks-empty'))
         else
-          ...looseTasks.take(preview).map(taskRow),
+          ...tabTasks.take(preview).map(taskRow),
       ],
     );
 
@@ -439,12 +509,7 @@ class HomePage extends StatelessWidget {
                     GridCell(
                       span: 7,
                       child: CardStack(
-                        children: [
-                          tiles,
-                          ?inbox,
-                          assignedCard,
-                          tasksCard,
-                        ],
+                        children: [tiles, ?inbox, assignedCard, tasksCard],
                       ),
                     ),
                     GridCell(
