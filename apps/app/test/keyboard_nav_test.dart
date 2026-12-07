@@ -176,8 +176,11 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyL); // no peek: stays
       expect(s.nav.area, NavArea.main);
-      // Home's rows all sit in its left column here (no Upcoming rows), so
-      // H leaves the page for the panel, then the rail.
+      // Home's only rows (Recent) sit in its right column here, so the first
+      // H crosses to the left column and the next leaves the page for the
+      // panel, then the rail.
+      await _press(t, LogicalKeyboardKey.keyH);
+      expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.panel);
       await _press(t, LogicalKeyboardKey.keyH);
@@ -404,13 +407,18 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await _press(t, LogicalKeyboardKey.keyJ);
       }
-      // Never leaves the left column however far j goes: it flows from
-      // Tasks into Recent and stops at the last row.
-      expect(block(), 'recent');
+      // Never leaves the left column however far j goes: it stops at the
+      // last row of Tasks.
+      expect(block(), 'tasks');
       await _press(t, LogicalKeyboardKey.keyL);
       expect(block(), 'calendar');
+      // The right column runs Upcoming into Recent.
+      for (var i = 0; i < 6; i++) {
+        await _press(t, LogicalKeyboardKey.keyJ);
+      }
+      expect(block(), 'recent');
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(['tasks', 'recent'], contains(block()));
+      expect(['inbox', 'assigned', 'tasks'], contains(block()));
     });
 
     testWidgets('rail: j k move over sections, Enter picks one', (t) async {

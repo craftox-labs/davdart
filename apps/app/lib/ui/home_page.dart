@@ -404,13 +404,13 @@ class HomePage extends StatelessWidget {
     state.nav.homeStacked = true;
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
-    /// Inbox, Assigned, Tasks and Recent in the left column and Upcoming in
-    /// the right; stacked, one column runs Inbox, Assigned, Tasks, Upcoming,
+    /// Inbox, Assigned and Tasks in the left column and Upcoming, then Recent,
+    /// in the right; stacked, one column runs Inbox, Assigned, Tasks, Upcoming,
     /// Recent (Upcoming above Recent).
     void publishNav({required bool wide}) {
       const columns = [
-        ['inbox', 'assigned', 'tasks', 'recent'],
-        ['calendar'],
+        ['inbox', 'assigned', 'tasks'],
+        ['calendar', 'recent'],
       ];
       const stacked = ['inbox', 'assigned', 'tasks', 'calendar', 'recent'];
       state.nav.homeColumns = wide ? columns : const [];
@@ -444,14 +444,13 @@ class HomePage extends StatelessWidget {
                           ?inbox,
                           assignedCard,
                           tasksCard,
-                          recentCard,
                         ],
                       ),
                     ),
                     GridCell(
                       span: 5,
                       minWidth: t.sizes.sideColumnMin,
-                      child: CardStack(children: [upcomingCard]),
+                      child: CardStack(children: [upcomingCard, recentCard]),
                     ),
                   ]
                 : [

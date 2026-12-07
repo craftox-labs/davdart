@@ -710,19 +710,20 @@ void main() {
     });
   });
 
-  testWidgets('wide: lists left (7), Upcoming right (5)', (t) async {
+  testWidgets('wide: lists left (7), Upcoming and Recent right (5)', (t) async {
     await _app(t);
     expect(_k('home-columns'), findsOneWidget);
-    final left = t.getTopLeft(_k('home-recent')).dx;
+    final left = t.getTopLeft(_k('home-tiles')).dx;
     final right = t.getTopLeft(_k('home-upcoming')).dx;
     expect(right, greaterThan(left));
+    expect(t.getTopLeft(_k('home-recent')).dx, right);
+    expect(
+      t.getTopLeft(_k('home-recent')).dy,
+      greaterThan(t.getTopLeft(_k('home-upcoming')).dy),
+    );
     expect(t.getTopLeft(_k('home-personal-tasks')).dx, left);
     expect(t.getTopLeft(_k('home-assigned')).dx, left);
     expect(t.getTopLeft(_k('home-tiles')).dx, left);
-    expect(
-      t.getSize(_k('home-recent')).width,
-      greaterThan(t.getSize(_k('home-upcoming')).width),
-    );
     expect(t.takeException(), isNull);
   });
 
