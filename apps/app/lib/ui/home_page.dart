@@ -206,9 +206,9 @@ class _HomePageState extends State<HomePage> {
       MyTasksTab.overdue => overdueTasks,
       MyTasksTab.completed => completedTasks,
     };
-    final tabs = Segmented<MyTasksTab>(
+    Widget tabsFor({required bool fullWidth}) => Segmented<MyTasksTab>(
       key: const Key('home-tasks-tabs'),
-      fullWidth: narrowLayout(context),
+      fullWidth: fullWidth,
       value: _tab,
       onChanged: (v) => setState(() => _tab = v),
       segments: [
@@ -229,29 +229,44 @@ class _HomePageState extends State<HomePage> {
         ),
       ],
     );
-    final tasksCard = SectionCard(
-      key: const Key('home-personal-tasks'),
-      title: 'My tasks',
-      action: CardLink(
-        key: const Key('home-tasks-all'),
-        label: 'See all',
-        onPress: () => seeAll(Section.tasks),
-      ),
-      children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: t.space.rowGap),
-          child: Align(alignment: Alignment.centerLeft, child: tabs),
-        ),
-        if (tabTasks.isEmpty)
-          EmptyState(switch (_tab) {
-            MyTasksTab.upcoming => 'Nothing coming up',
-            MyTasksTab.overdue => 'Nothing overdue',
-            MyTasksTab.completed => 'Nothing completed yet',
-          }, key: const Key('home-tasks-empty'))
-        else
-          ...tabTasks.take(preview).map(taskRow),
-      ],
+    final seeAllTasks = CardLink(
+      key: const Key('home-tasks-all'),
+      label: 'See all',
+      onPress: () => seeAll(Section.tasks),
     );
+    // Wide cards: the tabs sit in the header beside See all, which saves a
+    // row; narrower ones give them their own full-width row. [cardWidth] is
+    // the width the card gets in the grid.
+    Widget tasksCardFor(double cardWidth) {
+      final inHeader = cardWidth >= t.sizes.headerTabsMin;
+      final tabs = tabsFor(fullWidth: !inHeader);
+      return SectionCard(
+        key: const Key('home-personal-tasks'),
+        title: 'My tasks',
+        action: inHeader
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: t.space.cardGap,
+                children: [tabs, seeAllTasks],
+              )
+            : seeAllTasks,
+        children: [
+          if (!inHeader)
+            Padding(
+              padding: EdgeInsets.only(bottom: t.space.rowGap),
+              child: tabs,
+            ),
+          if (tabTasks.isEmpty)
+            EmptyState(switch (_tab) {
+              MyTasksTab.upcoming => 'Nothing coming up',
+              MyTasksTab.overdue => 'Nothing overdue',
+              MyTasksTab.completed => 'Nothing completed yet',
+            }, key: const Key('home-tasks-empty'))
+          else
+            ...tabTasks.take(preview).map(taskRow),
+        ],
+      );
+    }
 
     // --- Personal stats: the workspace Overview's numbers, over loose own
     // tasks and events only (no project layer), so the cards below share the
@@ -497,8 +512,13 @@ class _HomePageState extends State<HomePage> {
       child: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= Tokens.gridBreakpoint;
-          publishNav(wide: wide);
           final inbox = state.supportsNotes ? inboxCard : null;
+          final gap = t.space.cardGap;
+          final tasksCard = tasksCardFor(
+            wide ? Grid12.columnsWidth(box.maxWidth, gap, 7) : box.maxWidth,
+          );
+          // The rows register as the cards build, so publish after them.
+          publishNav(wide: wide);
           // Same split as the workspace Overview: the tiles and the
           // personal lists in 7 columns, the charts in 5; narrow, one
           // column in that order. Home has no About card.

@@ -157,6 +157,22 @@ void main() {
   });
 
   testWidgets(
+    'My tasks: the tabs sit in the header wide, in a row below narrow',
+    (t) async {
+      await _app(t, size: const Size(1900, 1000));
+      final link = t.getCenter(_k('home-tasks-all')).dy;
+      expect((t.getCenter(_k('home-tasks-tabs')).dy - link).abs(), lessThan(4));
+      await t.pumpWidget(const SizedBox());
+      await _app(t, size: const Size(600, 900));
+      expect(
+        t.getCenter(_k('home-tasks-tabs')).dy,
+        greaterThan(t.getCenter(_k('home-tasks-all')).dy + 10),
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'an overdue personal task due word is blocked, a normal one muted',
     (t) async {
       await _app(t);
