@@ -388,8 +388,8 @@ void main() {
     await s.activateTab(null);
     await t.pumpAndSettle();
     expect(s.nav.homeColumns, [
-      ['inbox', 'assigned', 'tasks', 'recent'],
-      ['calendar'],
+      ['inbox', 'assigned', 'tasks'],
+      ['calendar', 'recent'],
     ]);
     final rows = s.nav.rowsOf(KeyNav.homeList);
     expect([for (final e in rows) e.block].take(2), ['inbox', 'inbox']);
