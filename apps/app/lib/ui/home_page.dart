@@ -16,7 +16,6 @@ import 'empty_state.dart';
 import 'home_board.dart' show eventKindIcon, kindIcon;
 import 'card_link.dart';
 import 'grid.dart';
-import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
 import 'section_card.dart';
 import 'theme.dart';
@@ -229,7 +228,6 @@ class HomePage extends StatelessWidget {
         ),
       );
     }
-    final statusCard = TasksByStatusCard(stats: stats, keyPrefix: 'home');
 
     // --- Recently modified: loose notes and tasks ---
     final recent = <({DateTime at, String uid, String title, IconData icon})>[
@@ -453,7 +451,7 @@ class HomePage extends StatelessWidget {
                     GridCell(
                       span: 5,
                       minWidth: t.sizes.sideColumnMin,
-                      child: CardStack(children: [statusCard, upcomingCard]),
+                      child: CardStack(children: [upcomingCard]),
                     ),
                   ]
                 : [
@@ -468,7 +466,6 @@ class HomePage extends StatelessWidget {
                           tasksCard,
                           upcomingCard,
                           recentCard,
-                          statusCard,
                         ],
                       ),
                     ),
