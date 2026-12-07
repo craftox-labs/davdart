@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/key_nav.dart';
+import 'menu_button.dart';
 import 'parts.dart' show IconAction;
 import 'theme.dart';
 
@@ -155,7 +156,10 @@ class ListToolbar extends StatelessWidget {
             children: [
               Row(
                 spacing: t.space.cardGap,
-                children: [Expanded(child: search), ?action],
+                children: [
+                  Expanded(child: search),
+                  ?action,
+                ],
               ),
               Align(alignment: Alignment.centerLeft, child: row),
             ],
@@ -169,6 +173,26 @@ Set<T> flipped<T>(Set<T> s, T v) => {
     if (x != v) x,
   if (!s.contains(v)) v,
 };
+
+/// A list page's Filter menu Tags section: one choice per [tags] (
+/// [tagChoices]' order), each checked when [selected] holds it, handing the
+/// flipped set to [onChanged]. Null when the scope has no tags, so a page
+/// leaves the section out: a section with no choices has nothing to say.
+MenuSection? tagsSection({
+  required List<String> tags,
+  required Set<String> selected,
+  required ValueChanged<Set<String>> onChanged,
+}) => tags.isEmpty
+    ? null
+    : MenuSection('Tags', [
+        for (final tag in tags)
+          MenuChoice(
+            'tag-$tag',
+            tag,
+            checked: selected.contains(tag),
+            onPress: () => onChanged(flipped(selected, tag)),
+          ),
+      ]);
 
 /// A main-area view's toolbar search (the Notes page, the Tasks page, the
 /// Board, the Calendar): it owns the field's focus node and hands it to

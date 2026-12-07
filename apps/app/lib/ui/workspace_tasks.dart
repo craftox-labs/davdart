@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
+import '../state/tag_rules.dart';
 import '../state/task_list_rules.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
@@ -77,6 +78,8 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       projects: projects,
       statusLabel: _statusLabel,
     );
+    // The tags the page's own items carry: the only ones a filter can keep.
+    final tags = tagChoices([for (final e in entries) e.tags]);
 
     // The keyboard rows, in the order they show; a collapsed group's are out.
     state.nav.homeStacked = false;
@@ -104,6 +107,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
         builder: (context, c) => _list(
           context,
           projects: projects,
+          tags: tags,
           groups: groups,
           total: entries.length,
           wide: c.maxWidth >= Tokens.tableBreakpoint,
@@ -122,6 +126,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   Widget _list(
     BuildContext context, {
     required List<({String uid, String name})> projects,
+    required List<String> tags,
     required List<TaskGroup> groups,
     required int total,
     required bool wide,
@@ -179,7 +184,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.cardGap,
       children: [
-        _toolbar(context, projects, wide, wide ? null : foldAll, canAdd),
+        _toolbar(context, projects, tags, wide, wide ? null : foldAll, canAdd),
         // The cells stack when narrow: the header goes with the columns.
         if (wide && groups.isNotEmpty)
           Padding(
@@ -236,6 +241,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   Widget _toolbar(
     BuildContext context,
     List<({String uid, String name})> projects,
+    List<String> tags,
     bool wide,
     Widget? foldAll,
     bool canAdd,
@@ -288,6 +294,11 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 ),
               ),
           ]),
+        ?tagsSection(
+          tags: tags,
+          selected: _filter.tags,
+          onChanged: (s) => setState(() => _filter = _filter.copyWith(tags: s)),
+        ),
         MenuSection('Due', [
           for (final b in DueBucket.values)
             MenuChoice(

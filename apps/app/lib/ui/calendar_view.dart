@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../state/calendar_list_rules.dart';
 import '../state/key_nav.dart';
 import '../state/event_rules.dart';
+import '../state/tag_rules.dart';
 import '../theme/tokens.dart';
 import 'agenda_card.dart';
 import 'calendar_lanes.dart';
@@ -784,6 +785,13 @@ class _CalendarViewState extends State<CalendarView> {
         onChange: (v) => _applyFilter(_filter.copyWith(query: v)),
       ),
     );
+    // The tags the view's own items carry (an event's or a task's): the only
+    // ones its filter can keep. Read before the filter, so the choices stay
+    // put while one is picked.
+    final tags = tagChoices([
+      for (final e in _sourceEvents()) plainTags(e.categories),
+      for (final t in _sourceTasks()) plainTags(t.categories),
+    ]);
     final filter = ToolbarMenuButton(
       keyName: 'cal-filter',
       icon: FLucideIcons.listFilter,
@@ -818,6 +826,11 @@ class _CalendarViewState extends State<CalendarView> {
                 ),
               ),
           ]),
+        ?tagsSection(
+          tags: tags,
+          selected: _filter.tags,
+          onChanged: (s) => _applyFilter(_filter.copyWith(tags: s)),
+        ),
         if (_filter.active > 0)
           MenuSection('Reset', [
             MenuChoice(

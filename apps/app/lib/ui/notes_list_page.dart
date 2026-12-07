@@ -7,6 +7,7 @@ import '../state/key_nav.dart';
 import 'package:davdart/davdart.dart' show Note, NoteNode;
 
 import '../state/note_list_rules.dart';
+import '../state/tag_rules.dart';
 import '../theme/tokens.dart';
 import 'collapsible_section.dart';
 import 'empty_state.dart';
@@ -183,6 +184,8 @@ class _NotesListPageState extends State<NotesListPage> {
     required bool canAdd,
   }) {
     final t = tokensOf(context);
+    // The tags the scope's own notes carry: the only ones a filter can keep.
+    final tags = tagChoices([for (final e in entries) e.tags]);
     final nameOf = {for (final p in projects) p.uid: p.name};
     // No projects (the user's own Space): no Project column or chip.
     final showProject = projects.isNotEmpty;
@@ -251,7 +254,7 @@ class _NotesListPageState extends State<NotesListPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.cardGap,
       children: [
-        _toolbar(context, projects, wide, wide ? null : foldAll, canAdd),
+        _toolbar(context, projects, tags, wide, wide ? null : foldAll, canAdd),
         // The cells stack when narrow: the header goes with the columns.
         if (wide && groups.isNotEmpty && _by != NoteGroupBy.tree)
           Padding(
@@ -304,7 +307,9 @@ class _NotesListPageState extends State<NotesListPage> {
   /// that keeps none is [noMatchesText]; with neither on, the reason is the
   /// list's own default, the notes with a status (the Board's cards) hidden.
   Widget _emptyRows() =>
-      _filter.query.trim().isNotEmpty || _filter.projects.isNotEmpty
+      _filter.query.trim().isNotEmpty ||
+          _filter.projects.isNotEmpty ||
+          _filter.tags.isNotEmpty
       ? const EmptyState(noMatchesText, key: Key('wn-no-match'))
       : const EmptyState(
           'No notes. Board items (notes with a status) are hidden: '
@@ -378,6 +383,7 @@ class _NotesListPageState extends State<NotesListPage> {
   Widget _toolbar(
     BuildContext context,
     List<({String uid, String name})> projects,
+    List<String> tags,
     bool wide,
     Widget? foldAll,
     bool canAdd,
@@ -428,6 +434,11 @@ class _NotesListPageState extends State<NotesListPage> {
                 ),
               ),
           ]),
+        ?tagsSection(
+          tags: tags,
+          selected: _filter.tags,
+          onChanged: (s) => setState(() => _filter = _filter.copyWith(tags: s)),
+        ),
         if (_filter.active > 0)
           MenuSection('Reset', [
             MenuChoice(
