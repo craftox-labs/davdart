@@ -106,6 +106,56 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('the Filter Tags section narrows the list and clears', (t) async {
+    await _app(
+      t,
+      notes: [
+        _f('c', 'Projects', container: true),
+        _f('a', 'Alpha', parent: 'c'),
+        Note(
+          uid: 'n1',
+          summary: 'Spec note',
+          parentUid: 'a',
+          categories: ['design'],
+        ),
+        Note(
+          uid: 'loose',
+          summary: 'Loose idea',
+          categories: ['design', 'later'],
+        ),
+      ],
+    );
+    expect(_k('wn-filter-badge'), findsNothing);
+    await t.tap(_k('wn-filter'));
+    await t.pumpAndSettle();
+    expect(_k('wn-filter-title-Tags'), findsOneWidget);
+    // Only the tags the scope's notes carry are offered, sorted.
+    expect(_k('wn-filter-tag-design'), findsOneWidget);
+    expect(_k('wn-filter-tag-later'), findsOneWidget);
+    expect(_k('wn-filter-tag-missing'), findsNothing);
+    await t.tap(_k('wn-filter-tag-later'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wn-row-loose'), findsOneWidget);
+    expect(_k('wn-row-n1'), findsNothing);
+    expect(
+      find.descendant(of: _k('wn-filter-badge'), matching: find.text('1')),
+      findsOneWidget,
+    );
+    // Clear filters resets the tags too.
+    await t.tap(_k('wn-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wn-filter-clear'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wn-row-n1'), findsOneWidget);
+    expect(_k('wn-row-loose'), findsOneWidget);
+    expect(_k('wn-filter-badge'), findsNothing);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('search, filter and group narrow the list', (t) async {
     await _app(t);
     await t.enterText(_field('wn-search'), 'meeting');

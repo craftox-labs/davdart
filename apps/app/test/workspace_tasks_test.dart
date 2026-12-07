@@ -36,17 +36,20 @@ final _notes = [
 Future<dynamic> _app(
   WidgetTester t, {
   Size size = const Size(1700, 900),
+  List<Task>? tasks,
 }) async {
   final s = await pumpTasksApp(
     t,
     notes: _notes,
     size: size,
-    tasks: [
-      mkTask('a1', summary: 'Late one', parent: 'a', days: -1, priority: 1),
-      mkTask('a2', summary: 'Soon', parent: 'a', days: 2),
-      mkTask('b1', summary: 'Finished', parent: 'b', status: 'COMPLETED'),
-      mkTask('loose', summary: 'Loose end', days: 4),
-    ],
+    tasks:
+        tasks ??
+        [
+          mkTask('a1', summary: 'Late one', parent: 'a', days: -1, priority: 1),
+          mkTask('a2', summary: 'Soon', parent: 'a', days: 2),
+          mkTask('b1', summary: 'Finished', parent: 'b', status: 'COMPLETED'),
+          mkTask('loose', summary: 'Loose end', days: 4),
+        ],
   );
   await s.activateTab(null);
   s.showWorkspacePage(WorkspacePage.tasks);
@@ -102,6 +105,48 @@ void main() {
     expect(_k('wt-project-a1'), findsOneWidget);
     expect(_k('wt-project-loose'), findsNothing);
     expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the Filter Tags section narrows the list and clears', (t) async {
+    await _app(
+      t,
+      tasks: [
+        mkTask('a1', summary: 'Late one', parent: 'a', days: -1),
+        mkTask('a2', summary: 'Soon', parent: 'a', days: 2, tags: ['home']),
+        mkTask('b1', summary: 'Finished', parent: 'b', status: 'COMPLETED'),
+        mkTask('loose', summary: 'Loose end', days: 4, tags: ['urgent']),
+      ],
+    );
+    expect(_k('wt-filter-badge'), findsNothing);
+    await t.tap(_k('wt-filter'));
+    await t.pumpAndSettle();
+    expect(_k('wt-filter-title-Tags'), findsOneWidget);
+    // Only the tags the page's items carry are offered.
+    expect(_k('wt-filter-tag-home'), findsOneWidget);
+    expect(_k('wt-filter-tag-urgent'), findsOneWidget);
+    expect(_k('wt-filter-tag-missing'), findsNothing);
+    await t.tap(_k('wt-filter-tag-urgent'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-loose'), findsOneWidget);
+    expect(_k('wt-row-a1'), findsNothing);
+    expect(_k('wt-row-a2'), findsNothing);
+    expect(
+      find.descendant(of: _k('wt-filter-badge'), matching: find.text('1')),
+      findsOneWidget,
+    );
+    await t.tap(_k('wt-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-filter-clear'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wt-row-a1'), findsOneWidget);
+    expect(_k('wt-row-a2'), findsOneWidget);
+    expect(_k('wt-row-loose'), findsOneWidget);
+    expect(_k('wt-filter-badge'), findsNothing);
     await t.pump(const Duration(seconds: 1));
   });
 

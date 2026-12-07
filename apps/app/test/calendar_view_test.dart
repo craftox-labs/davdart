@@ -1846,6 +1846,47 @@ void main() {
       expect(_k('calendar-chip-2026-11-20-1'), findsOneWidget);
     });
 
+    testWidgets('the tag filter keeps the items carrying the chosen tag', (
+      t,
+    ) async {
+      final design = _event('e1', 'Design review', 20)..categories = ['design'];
+      final work = _event('e2', 'Work sync', 20)..categories = ['work'];
+      final task = _task('t1', 'Design task', 20)..categories = ['design'];
+      final s = await _state(t, events: [design, work], tasks: [task]);
+      await _pump(t, s);
+      expect(_k('cal-filter-badge'), findsNothing);
+      await t.tap(_k('cal-filter'));
+      await t.pumpAndSettle();
+      // Only the tags the calendar's items carry are offered.
+      expect(_k('cal-filter-title-Tags'), findsOneWidget);
+      expect(_k('cal-filter-tag-design'), findsOneWidget);
+      expect(_k('cal-filter-tag-work'), findsOneWidget);
+      expect(_k('cal-filter-tag-missing'), findsNothing);
+      await t.tap(_k('cal-filter-tag-design'));
+      await t.pumpAndSettle();
+      await closeMenu(t);
+      expect(_k('cal-filter-badge'), findsOneWidget);
+      // The work event's chip is gone; the two design items remain.
+      expect(_k('calendar-chip-2026-11-20-2'), findsNothing);
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-0'),
+          matching: find.text('Design review'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('calendar-chip-2026-11-20-1'),
+          matching: find.text('Design task'),
+        ),
+        findsOneWidget,
+      );
+      await filter(t, 'cal-filter-clear');
+      expect(_k('cal-filter-badge'), findsNothing);
+      expect(_k('calendar-chip-2026-11-20-2'), findsOneWidget);
+    });
+
     testWidgets('the project filter narrows a workspace calendar only', (
       t,
     ) async {
