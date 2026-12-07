@@ -136,13 +136,13 @@ class ListToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final row = Wrap(
-      spacing: t.space.inlineGap,
-      runSpacing: t.space.inlineGap,
+      spacing: t.space.cardGap,
+      runSpacing: t.space.cardGap,
       children: buttons,
     );
     return wide
         ? Row(
-            spacing: t.space.inlineGap,
+            spacing: t.space.cardGap,
             children: [
               Expanded(child: search),
               row,
@@ -151,10 +151,10 @@ class ListToolbar extends StatelessWidget {
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.inlineGap,
+            spacing: t.space.cardGap,
             children: [
               Row(
-                spacing: t.space.inlineGap,
+                spacing: t.space.cardGap,
                 children: [Expanded(child: search), ?action],
               ),
               Align(alignment: Alignment.centerLeft, child: row),

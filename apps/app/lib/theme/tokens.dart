@@ -1108,7 +1108,7 @@ class Tokens {
     // buttons) under [tableBreakpoint].
     final toolbar =
         sizes.toolbarRow * (toolbarStacked ? 2 : 1) +
-        (toolbarStacked ? space.inlineGap : 0);
+        (toolbarStacked ? space.cardGap : 0);
     final chrome =
         space.pagePaddingTop +
         bottomInset +
