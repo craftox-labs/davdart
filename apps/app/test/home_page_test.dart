@@ -123,15 +123,8 @@ void main() {
     await _app(t);
     expect(_k('home-projects'), findsNothing);
     expect(_k('home-about'), findsNothing);
-    expect(_k('home-by-status'), findsOneWidget);
+    expect(_k('home-by-status'), findsNothing);
     expect(_k('home-upcoming'), findsOneWidget);
-  });
-
-  testWidgets('tasks by status counts personal tasks only', (t) async {
-    await _app(t);
-    // lt, late open (To Do); done is complete; pt is a project task.
-    expect(t.widget<Text>(_k('home-count-done')).data, '1');
-    expect(t.widget<Text>(_k('home-count-todo')).data, '2');
   });
 
   testWidgets('personal tasks: loose items only, five rows, See all', (
@@ -280,7 +273,6 @@ void main() {
     final s = await _app(t, notes: [], tasks: [], events: []);
     expect(_k('home-tasks-empty'), findsOneWidget);
     expect(_k('home-upcoming-empty'), findsOneWidget);
-    expect(_k('home-by-status-empty'), findsOneWidget);
     expect(_k('home-recent-empty'), findsOneWidget);
     expect(_value(t, 'open'), '0');
     expect(s.nav.rowsOf(KeyNav.homeList), isEmpty);
@@ -718,19 +710,18 @@ void main() {
     });
   });
 
-  testWidgets('wide: lists left (7), status and Upcoming right (5)', (t) async {
+  testWidgets('wide: lists left (7), Upcoming right (5)', (t) async {
     await _app(t);
     expect(_k('home-columns'), findsOneWidget);
     final left = t.getTopLeft(_k('home-recent')).dx;
-    final right = t.getTopLeft(_k('home-by-status')).dx;
+    final right = t.getTopLeft(_k('home-upcoming')).dx;
     expect(right, greaterThan(left));
-    expect(t.getTopLeft(_k('home-upcoming')).dx, right);
     expect(t.getTopLeft(_k('home-personal-tasks')).dx, left);
     expect(t.getTopLeft(_k('home-assigned')).dx, left);
     expect(t.getTopLeft(_k('home-tiles')).dx, left);
     expect(
       t.getSize(_k('home-recent')).width,
-      greaterThan(t.getSize(_k('home-by-status')).width),
+      greaterThan(t.getSize(_k('home-upcoming')).width),
     );
     expect(t.takeException(), isNull);
   });
@@ -795,7 +786,6 @@ void main() {
     final s = await _app(t, size: const Size(700, 900));
     expect(s.nav.homeColumns, isEmpty);
     final left = t.getTopLeft(_k('home-recent')).dx;
-    expect(t.getTopLeft(_k('home-by-status')).dx, left);
     expect(t.getTopLeft(_k('home-upcoming')).dx, left);
     expect(
       t.getTopLeft(_k('home-upcoming')).dy,
