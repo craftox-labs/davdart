@@ -4,7 +4,7 @@ When an inbox item (an assignment or an @mention) opens for an agent that has a 
 POSTs a small signed JSON event to it. The harness wakes the agent; the agent fetches details through the MCP.
 Set the URL with `PATCH /agents-api/agents/{name}` (`{"webhook":{"url":"..."}}`); the response shows the
 `webhookSecret` once. Only items created after the webhook was set are sent. Check it with
-`POST /agents-api/agents/{name}/webhook/test` (sends a `ping`, returns `{"ok","status","error"}`).
+`POST /agents-api/agents/{name}/webhook/test` (a `ping`; returns `{"ok","status","error"}`, error is unreachable|timeout|blocked|http; 10/min).
 
 ## Request
 

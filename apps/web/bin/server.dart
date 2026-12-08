@@ -77,13 +77,7 @@ Future<void> main(List<String> args) async {
           int.tryParse(env['DAVDART_WEBHOOK_INTERVAL'] ?? '') ?? 15;
       final home = env['HOME'] ?? '.';
       WebhookDispatcher(
-        agents: () {
-          try {
-            return readAgentEntries(agentsFile);
-          } on FormatException {
-            return const [];
-          }
-        },
+        agents: () => readAgentEntries(agentsFile, requireFile: true),
         source: inboxSourceFor(svc),
         stateFile: env['DAVDART_WEBHOOK_STATE'] ??
             '$home/.local/state/davdart/webhooks.json',
@@ -103,7 +97,7 @@ Future<void> main(List<String> args) async {
             send: hookSender,
             agent: a,
             event: 'ping',
-            delivery: 'ping-${DateTime.now().microsecondsSinceEpoch}',
+            delivery: webhookUuid(),
             payload: const {},
             now: DateTime.now(),
           ),

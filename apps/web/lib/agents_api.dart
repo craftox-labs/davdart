@@ -11,6 +11,7 @@ const defaultMcpPublicUrl = 'https://tm-serve.tailf6fba0.ts.net:8766/mcp';
 const _maxBody = 64 * 1024;
 const _maxFailures = 60;
 const _window = Duration(minutes: 1);
+const _maxPings = 10;
 
 /// Agent management for the app, under `/agents-api/` (JSON).
 ///
@@ -34,6 +35,17 @@ Handler agentsApi({
   final c = client ?? http.Client();
   final now = clock ?? DateTime.now;
   final failures = <String, List<DateTime>>{};
+  final pings = <String, List<DateTime>>{};
+
+  String userOf(Request req) {
+    try {
+      final a = req.headers['authorization']!.substring(6).trim();
+      final d = utf8.decode(base64.decode(a));
+      return d.split(':').first;
+    } catch (_) {
+      return '';
+    }
+  }
 
   Response json(int status, Object? body) => Response(
         status,
@@ -197,8 +209,20 @@ Handler agentsApi({
         if (e.webhook == null) return err(400, 'agent has no webhook');
         final ping = pingWebhook;
         if (ping == null) return err(501, 'webhook delivery is not enabled');
+        final hits = pings[userOf(req)] ??= [];
+        final cut = now().subtract(_window);
+        hits.removeWhere((t) => t.isBefore(cut));
+        if (hits.length >= _maxPings) {
+          return err(429, 'too many webhook tests, try later');
+        }
+        hits.add(now());
         final r = await ping(e);
-        return json(200, {'ok': r.ok, 'status': r.status, 'error': r.error});
+        const classes = {'unreachable', 'timeout', 'blocked', 'http'};
+        return json(200, {
+          'ok': r.ok,
+          'status': r.status,
+          'error': r.ok ? null : (classes.contains(r.error) ? r.error : 'unreachable'),
+        });
       }
       if (segs.length == 4) {
         if (segs[3] != 'rotate') return err(404, 'not found');
@@ -206,7 +230,7 @@ Handler agentsApi({
         final token = rotateAgentToken(agentsFile, name);
         return token == null
             ? err(404, 'no such agent')
-            : json(200, {'token': token});
+            : json(200, {'token': token, 'mcpUrl': mcpUrl});
       }
       if (m == 'DELETE') {
         return revokeAgent(agentsFile, name)

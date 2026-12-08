@@ -73,10 +73,16 @@ void checkWebhookAddress(InternetAddress a) {
       throw const WebhookRefused('link-local address');
     }
     if (b[0] == 0xff) throw const WebhookRefused('multicast address');
+    // NAT64 64:ff9b::/96 would reach any IPv4 address, metadata included.
+    if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b &&
+        b.sublist(4, 12).every((x) => x == 0)) {
+      throw const WebhookRefused('nat64 address');
+    }
     return;
   }
-  if (b[0] == 0 && b.every((x) => x == 0)) {
-    throw const WebhookRefused('unspecified address');
+  if (b[0] == 0) throw const WebhookRefused('unspecified address');
+  if (b[0] == 100 && b[1] == 100 && b[2] == 100 && b[3] == 200) {
+    throw const WebhookRefused('metadata address');
   }
   if (b[0] == 169 && b[1] == 254) {
     throw const WebhookRefused('link-local address');
@@ -96,12 +102,13 @@ WebhookSender httpWebhookSender({
 }) {
   final resolve = resolver ?? InternetAddress.lookup;
   return (url, headers, body) async {
-    final host = url.host.toLowerCase();
+    final host = _host(url.host);
+    final allow = {for (final h in allowHosts) _host(h)};
     if (url.scheme != 'http' && url.scheme != 'https' || host.isEmpty) {
-      return const WebhookResult(null, 'url must be http or https');
+      return const WebhookResult(null, 'blocked');
     }
-    if (allowHosts.isNotEmpty && !allowHosts.contains(host)) {
-      return const WebhookResult(null, 'host not in allow list');
+    if (allow.isNotEmpty && !allow.contains(host)) {
+      return const WebhookResult(null, 'blocked');
     }
     final client = HttpClient()
       ..connectionTimeout = timeout
@@ -124,29 +131,37 @@ WebhookSender httpWebhookSender({
         req.add(utf8.encode(body));
         final res = await req.close();
         return WebhookResult(res.statusCode,
-            res.statusCode >= 200 && res.statusCode < 300 ? null : 'http ${res.statusCode}');
+            res.statusCode >= 200 && res.statusCode < 300 ? null : 'http');
       }()
           .timeout(timeout);
-    } on WebhookRefused catch (e) {
-      return WebhookResult(null, 'refused: ${e.message}');
+    } on WebhookRefused {
+      return const WebhookResult(null, 'blocked');
     } on TimeoutException {
       return const WebhookResult(null, 'timeout');
     } on HandshakeException {
-      return const WebhookResult(null, 'tls failed');
+      return const WebhookResult(null, 'unreachable');
     } on SocketException {
-      return const WebhookResult(null, 'connection failed');
+      return const WebhookResult(null, 'unreachable');
     } on HttpException {
-      return const WebhookResult(null, 'http error');
+      return const WebhookResult(null, 'unreachable');
     } catch (e) {
       // connectionFactory errors may arrive wrapped.
-      if (e.toString().contains('WebhookRefused') || e is WebhookRefused) {
-        return WebhookResult(null, 'refused: ${e.toString()}');
+      if (e.toString().contains('WebhookRefused')) {
+        return const WebhookResult(null, 'blocked');
       }
-      return const WebhookResult(null, 'delivery failed');
+      return const WebhookResult(null, 'unreachable');
     } finally {
       client.close(force: true);
     }
   };
+}
+
+String _host(String h) {
+  var x = h.toLowerCase();
+  while (x.endsWith('.')) {
+    x = x.substring(0, x.length - 1);
+  }
+  return x;
 }
 
 /// Hex HMAC-SHA256 of `<timestamp>.<body>` with [secret], prefixed `sha256=`.
@@ -173,8 +188,8 @@ Future<WebhookResult> deliverWebhook({
 }) async {
   final url = agent.webhook == null ? null : Uri.tryParse(agent.webhook!);
   final secret = agent.webhookSecret;
-  if (url == null) return const WebhookResult(null, 'no webhook set');
-  if (secret == null) return const WebhookResult(null, 'no webhook secret');
+  if (url == null) return const WebhookResult(null, 'unreachable');
+  if (secret == null) return const WebhookResult(null, 'unreachable');
   final body = jsonEncode({
     'event': event,
     'delivery': delivery,
@@ -192,9 +207,12 @@ Future<WebhookResult> deliverWebhook({
 }
 
 const maxWebhookAttempts = 8;
-const _maxItemsPerAgent = 500;
+const maxDeliveriesPerTick = 20;
+const _defaultMaxItems = 2000;
+const _skew = Duration(seconds: 60);
 const _firstBackoff = Duration(seconds: 30);
 const _maxBackoff = Duration(hours: 1);
+const _maxPayloadBytes = 4096;
 
 /// Delay before retry after failed attempt number [attempt] (1-based).
 Duration webhookBackoff(int attempt) {
@@ -202,9 +220,30 @@ Duration webhookBackoff(int attempt) {
   return Duration(seconds: min(s, _maxBackoff.inSeconds));
 }
 
+/// A random version-4 uuid.
+String webhookUuid([Random? r]) => _uuid(r ?? Random.secure());
+
+final _control = RegExp(r'[\u0000-\u001f\u007f-\u009f  ]');
+
+String _clean(String s, int max) {
+  final t = s.replaceAll(_control, ' ').trim();
+  final r = t.runes.toList();
+  return r.length <= max ? t : String.fromCharCodes(r.take(max));
+}
+
 /// Wakes agents: polls the open inbox items of every agent with a webhook and
 /// POSTs each new one once (retrying with backoff). State (baseline, delivered
 /// uids, attempts) lives in [stateFile] so restarts do not redeliver.
+///
+/// Each agent has its own round: at most [maxDeliveriesPerTick] sends, and the
+/// round stops at the first failure, so one slow receiver neither stalls the
+/// others nor piles up. A round still running when the next tick fires is
+/// left alone. State is saved before the first attempt of an item (so its
+/// delivery id survives a crash) and after every attempt. An item keeps its
+/// delivery id across retries and when it changes after a final failure.
+/// Entries of closed items are dropped; above [maxItems] entries, delivered
+/// and failed ones go first, pending ones are never evicted (an evicted
+/// delivered item that is still open would be sent again).
 class WebhookDispatcher {
   WebhookDispatcher({
     required this.agents,
@@ -212,6 +251,7 @@ class WebhookDispatcher {
     required this.stateFile,
     required this.send,
     this.interval = const Duration(seconds: 15),
+    this.maxItems = _defaultMaxItems,
     DateTime Function()? clock,
     void Function(String)? log,
     Random? random,
@@ -219,17 +259,20 @@ class WebhookDispatcher {
         _log = log ?? ((s) => stderr.writeln(s)),
         _rnd = random ?? Random.secure();
 
+  /// The registry entries. Throwing means the read failed: the round is
+  /// skipped and nothing is pruned.
   final List<AgentEntry> Function() agents;
   final InboxSource source;
   final String stateFile;
   final WebhookSender send;
   final Duration interval;
+  final int maxItems;
   final DateTime Function() _now;
   final void Function(String) _log;
   final Random _rnd;
 
   Timer? _timer;
-  bool _busy = false;
+  final _busy = <String>{};
   Map<String, Object?>? _state;
 
   void start() {
@@ -244,16 +287,6 @@ class WebhookDispatcher {
     _timer = null;
     _log('webhooks: dispatcher stopped');
   }
-
-  /// A ping to [agent]'s webhook, for the test endpoint.
-  Future<WebhookResult> ping(AgentEntry agent) => deliverWebhook(
-        send: send,
-        agent: agent,
-        event: 'ping',
-        delivery: _uuid(_rnd),
-        payload: const {},
-        now: _now(),
-      );
 
   Map<String, Object?> _load() {
     if (_state != null) return _state!;
@@ -273,40 +306,56 @@ class WebhookDispatcher {
     tmp.renameSync(stateFile);
   }
 
-  /// One polling round; at most one runs at a time.
+  /// One polling round over all agents (each on its own, see the class doc).
   Future<void> tick() async {
-    if (_busy) return;
-    _busy = true;
+    final List<AgentEntry> hooked;
     try {
-      final hooked = [
+      hooked = [
         for (final a in agents())
           if (a.webhook != null && a.webhookSecret != null) a,
       ];
+    } catch (_) {
+      _log('webhooks: agents file unreadable, round skipped');
+      return;
+    }
+    try {
       final st = _load();
-      final before = jsonEncode(st);
+      final before = st.length;
       st.removeWhere((k, _) => !hooked.any((a) => a.name == k));
-      await Future.wait([for (final a in hooked) _round(a, st)]);
-      if (jsonEncode(st) != before) _save();
+      if (st.length != before) _save();
+      await Future.wait([
+        for (final a in hooked)
+          if (_busy.add(a.name))
+            _round(a, st)
+                .catchError((Object e) {
+                  _log('webhooks: ${a.name}: round failed (${e.runtimeType})');
+                })
+                .whenComplete(() => _busy.remove(a.name)),
+      ]);
     } catch (e) {
       _log('webhooks: round failed (${e.runtimeType})');
-    } finally {
-      _busy = false;
     }
   }
 
   Future<void> _round(AgentEntry a, Map<String, Object?> st) async {
-    final hook = sha256.convert(utf8.encode(a.webhook!)).toString();
+    final hook =
+        sha256.convert(utf8.encode('${a.webhook}|${a.webhookSince}')).toString();
     var s = st[a.name] as Map<String, Object?>?;
+    var bootstrap = false;
     if (s == null || s['hook'] != hook) {
-      // New or changed webhook: only items created from now on count.
+      // New or changed webhook: only items created after it was set count.
+      // Without a recorded time (older registry entry) the baseline is now,
+      // and items without a creation time seen this round are skipped.
+      final since = DateTime.tryParse(a.webhookSince ?? '') ?? _now();
+      bootstrap = a.webhookSince == null;
       s = st[a.name] = {
         'hook': hook,
-        'since': _now().toUtc().toIso8601String(),
+        'since': since.toUtc().toIso8601String(),
         'items': <String, Object?>{},
       };
-      return;
+      _save();
     }
-    final since = DateTime.parse(s['since'] as String);
+    final since = DateTime.parse(s['since'] as String).subtract(_skew);
     final items = s['items'] as Map<String, Object?>;
     final List<WebhookItem> open;
     try {
@@ -316,14 +365,36 @@ class WebhookDispatcher {
       return;
     }
     final openUids = {for (final i in open) i.uid};
+    final nowIso = _now().toUtc().toIso8601String();
+    var dirty = items.keys.any((k) => !openUids.contains(k));
     items.removeWhere((uid, _) => !openUids.contains(uid));
+    var sent = 0;
     for (final i in open) {
-      final c = i.created;
-      if (c == null || !c.isAfter(since)) continue;
-      final e = items[i.uid] as Map<String, Object?>?;
+      if (sent >= maxDeliveriesPerTick) break;
+      var e = items[i.uid] as Map<String, Object?>?;
       final mod = i.modified?.toUtc().toIso8601String();
-      if (e != null) {
-        if (e['state'] == 'delivered') continue;
+      if (e == null) {
+        final c = i.created;
+        if (c != null) {
+          if (!c.isAfter(since)) continue;
+        } else if (bootstrap) {
+          // Unknown age and no recorded baseline: do not wake for old items.
+          items[i.uid] = {'state': 'skipped', 'seen': nowIso};
+          dirty = true;
+          continue;
+        }
+        e = items[i.uid] = {
+          'state': 'pending',
+          'attempts': 0,
+          'next': 0,
+          'delivery': _uuid(_rnd),
+          'mod': mod,
+          'seen': nowIso,
+        };
+        _save(); // delivery id persisted before the first send
+        dirty = false;
+      } else {
+        if (e['state'] == 'delivered' || e['state'] == 'skipped') continue;
         if (e['state'] == 'failed') {
           if (e['mod'] == mod) continue;
           e
@@ -331,61 +402,85 @@ class WebhookDispatcher {
             ..['attempts'] = 0
             ..['next'] = 0
             ..['mod'] = mod;
+          _save();
+          dirty = false;
         }
       }
-      final entry = items[i.uid] = e ??
-          {
-            'state': 'pending',
-            'attempts': 0,
-            'next': 0,
-            'delivery': _uuid(_rnd),
-            'mod': mod,
-          };
       final now = _now();
-      if ((entry['next'] as int) > now.millisecondsSinceEpoch) continue;
-      final r = await deliverWebhook(
-        send: send,
-        agent: a,
-        event: 'inbox',
-        delivery: entry['delivery'] as String,
-        payload: {
-          'item': {
-            'uid': i.uid,
-            'title': i.title,
-            'kind': i.kind,
-            'target': i.targetUid == null
-                ? null
-                : {'uid': i.targetUid, 'title': i.targetTitle ?? ''},
-            'collection': i.collection,
-            'from': i.from,
-            'created': i.created?.toUtc().toIso8601String(),
-          },
-        },
-        now: now,
-      );
-      final n = (entry['attempts'] as int) + 1;
-      entry['attempts'] = n;
+      if ((e['next'] as int) > now.millisecondsSinceEpoch) continue;
+      final r = await _deliver(a, i, e['delivery'] as String, now);
+      sent++;
+      final n = (e['attempts'] as int) + 1;
+      e['attempts'] = n;
       if (r.ok) {
-        entry
+        e
           ..['state'] = 'delivered'
           ..['next'] = 0;
       } else if (n >= maxWebhookAttempts) {
-        entry['state'] = 'failed';
+        e['state'] = 'failed';
         _log('webhooks: ${a.name}: giving up after $n attempts '
             '(${r.status ?? r.error})');
       } else {
-        entry['next'] =
-            now.add(webhookBackoff(n)).millisecondsSinceEpoch;
+        e['next'] = now.add(webhookBackoff(n)).millisecondsSinceEpoch;
         _log('webhooks: ${a.name}: delivery failed, attempt $n '
             '(${r.status ?? r.error})');
       }
+      _evict(items);
+      _save();
+      dirty = false;
+      if (!r.ok) break; // one failure ends this agent's round
     }
-    if (items.length > _maxItemsPerAgent) {
-      final keys = items.keys.toList();
-      for (final k in keys.take(items.length - _maxItemsPerAgent)) {
-        items.remove(k);
+    if (dirty) {
+      _evict(items);
+      _save();
+    }
+  }
+
+  void _evict(Map<String, Object?> items) {
+    if (items.length <= maxItems) return;
+    for (final states in const [
+      ['delivered'],
+      ['failed'],
+      ['skipped'],
+    ]) {
+      for (final k in items.keys.toList()) {
+        if (items.length <= maxItems) return;
+        if (states.contains((items[k] as Map)['state'])) items.remove(k);
       }
     }
+  }
+
+  Future<WebhookResult> _deliver(
+      AgentEntry a, WebhookItem i, String delivery, DateTime now) {
+    Map<String, Object?> payload(int max) => {
+          'item': {
+            'uid': _clean(i.uid, 200),
+            'title': _clean(i.title, max),
+            'kind': i.kind,
+            'target': i.targetUid == null
+                ? null
+                : {
+                    'uid': _clean(i.targetUid!, 200),
+                    'title': _clean(i.targetTitle ?? '', max),
+                  },
+            'collection': _clean(i.collection, max),
+            'from': _clean(i.from, 64),
+            'created': i.created?.toUtc().toIso8601String(),
+          },
+        };
+    var p = payload(200);
+    for (final max in const [100, 50, 20, 0]) {
+      if (utf8.encode(jsonEncode(p)).length <= _maxPayloadBytes - 300) break;
+      p = payload(max);
+    }
+    return deliverWebhook(
+      send: send,
+      agent: a,
+      event: 'inbox',
+      delivery: delivery,
+      payload: p,
+      now: now,
+    );
   }
 }
 

@@ -82,6 +82,7 @@ class AgentEntry {
     this.created,
     this.webhook,
     this.webhookSecret,
+    this.webhookSince,
   });
   final String name;
   final AgentRole role;
@@ -94,6 +95,10 @@ class AgentEntry {
   final String? webhook;
   final String? webhookSecret;
 
+  /// ISO-8601 UTC time the webhook was set or changed: only inbox items
+  /// created after it are delivered.
+  final String? webhookSince;
+
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
@@ -104,7 +109,8 @@ class AgentEntry {
       token: token,
       created: created,
       webhook: webhook,
-      webhookSecret: webhookSecret);
+      webhookSecret: webhookSecret,
+      webhookSince: webhookSince);
 
   /// A copy with a new token hash (any plain token is dropped).
   AgentEntry withHash(String hash) => AgentEntry(
@@ -113,17 +119,20 @@ class AgentEntry {
       sha256: hash,
       created: created,
       webhook: webhook,
-      webhookSecret: webhookSecret);
+      webhookSecret: webhookSecret,
+      webhookSince: webhookSince);
 
   /// A copy with the webhook set (both given) or cleared (both null).
-  AgentEntry withWebhook(String? url, String? secret) => AgentEntry(
+  AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
+      AgentEntry(
       name: name,
       role: role,
       sha256: sha256,
       token: token,
       created: created,
       webhook: url,
-      webhookSecret: secret);
+      webhookSecret: secret,
+      webhookSince: url == null ? null : since);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -133,6 +142,7 @@ class AgentEntry {
         if (created != null) 'created': created,
         if (webhook != null) 'webhook': webhook,
         if (webhookSecret != null) 'webhookSecret': webhookSecret,
+        if (webhookSince != null) 'webhookSince': webhookSince,
       };
 
   /// Never shows the token or hash.
@@ -202,6 +212,10 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (webhookSecret != null && webhookSecret is! String) {
       throw FormatException('$where ($name): webhookSecret must be a string');
     }
+    final webhookSince = e['webhookSince'];
+    if (webhookSince != null && webhookSince is! String) {
+      throw FormatException('$where ($name): webhookSince must be a string');
+    }
     if (!names.add(name)) throw FormatException('duplicate name "$name"');
     final entry = AgentEntry(
       name: name,
@@ -211,6 +225,7 @@ List<AgentEntry> parseAgentEntries(String text) {
       created: created as String?,
       webhook: webhook as String?,
       webhookSecret: webhookSecret as String?,
+      webhookSince: webhookSince as String?,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
@@ -380,6 +395,7 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 created: e.created,
                 webhook: e.webhook,
                 webhookSecret: e.webhookSecret,
+                webhookSince: e.webhookSince,
               ),
     ];
     tmp.writeAsStringSync(
@@ -534,7 +550,7 @@ AgentUpdate? updateAgent(
     String? secret;
     if (setWebhook) {
       secret = url == null ? null : _randomSecret();
-      e = e.withWebhook(url, secret);
+      e = e.withWebhook(url, secret, DateTime.now().toUtc().toIso8601String());
     }
     entries[i] = e;
     writeAgentEntries(path, entries);

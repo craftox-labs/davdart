@@ -290,7 +290,9 @@ void main() {
     final r = await call('POST', 'agents/a/rotate');
     expect(r.statusCode, 200);
     expect(r.headers['cache-control'], 'no-store');
-    final t2 = (await j(r))['token'] as String;
+    final rj = await j(r);
+    expect(rj['mcpUrl'], 'https://mcp.test/mcp');
+    final t2 = rj['token'] as String;
     expect(t2, isNot(t1));
     expect(reg.lookup(t1), isNull);
     expect(reg.lookup(t2)?.name, 'a');
