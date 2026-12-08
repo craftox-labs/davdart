@@ -654,9 +654,8 @@ class IconRail extends StatelessWidget {
       // the main area; the others are panel sections.
       final isPersonal = isUserSection(d);
       final isAvatar = d.workspaceAvatar && !isUserSpaceItem;
-      // A user-space entry only borrows counts while the user space is the mounted
-      // Space. The
-      // other Space's Inbox and unseen items never mark the user-space rail group.
+      // A user-space entry only borrows the unseen dot while the user space is
+      // the mounted Space (the Inbox count covers every Space).
       final ownCounts = !isUserSpaceItem || state.isUserSpaceMounted;
       // An avatar is lit only for the Space it opens, and only while its
       // Projects panel is showing. The fixed source without a catalog keeps
@@ -720,7 +719,9 @@ class IconRail extends StatelessWidget {
           size: item,
           tipRight: !strip,
           mirror: mirror,
-          badge: ownCounts && s == Section.inbox ? state.inboxCount : 0,
+          // The Inbox covers every Space, so its count is not the mounted
+          // Space's alone.
+          badge: s == Section.inbox ? state.inboxCount : 0,
           dot: isAvatar
               // A workspace avatar carries a dot while that workspace has
               // tabs open (its own strip is not empty).

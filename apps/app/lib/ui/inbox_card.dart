@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
+import 'comments_section.dart' show MentionSuggestions;
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'task_menu.dart';
@@ -43,24 +44,30 @@ String inboxSourceLabel(InboxItem i) => switch (i.reason) {
 };
 
 /// Opens the New task dialog with [item]'s title and closes the item once
-/// the task is made.
-void fileInboxAsTaskDialog(
+/// the task is made. An item of another Space switches to that Space first,
+/// so the task is made where the item was captured.
+Future<void> fileInboxAsTaskDialog(
   BuildContext context,
   AppState state,
   InboxItem item,
-) => showNewTaskDialog(
-  context,
-  state,
-  personal: true,
-  initialTitle: item.title,
-  onCreated: (_) => state.closeInboxItem(item.uid),
-);
-
-/// True when [item] points at an item of the current Space.
-bool inboxHasTarget(AppState state, InboxItem item) {
-  final target = item.targetUid;
-  return target != null && state.findItem(target) != null;
+) async {
+  if (!await state.enterInboxSpace(item) || !context.mounted) return;
+  showNewTaskDialog(
+    context,
+    state,
+    personal: true,
+    initialTitle: item.title,
+    onCreated: (_) => state.closeInboxItem(item.uid),
+  );
 }
+
+/// The caption of an item: its source, how long ago it came, and the Space it
+/// is in (only when there are several), joined with dots.
+String inboxCaption(AppState state, InboxItem item, String ago) => [
+  inboxSourceLabel(item),
+  if (ago.isNotEmpty) ago,
+  ?state.inboxSpaceName(item),
+].join(' · ');
 
 /// One open inbox item as a card row (Home's Inbox card): reason icon, title,
 /// source mark and relative time, and a Close action. [prefix] namespaces the
@@ -86,7 +93,7 @@ class InboxEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final uid = item.uid;
-    final hasTarget = inboxHasTarget(state, item);
+    final hasTarget = state.inboxHasTarget(item);
     Future<void> open() async {
       // Ctrl or Cmd held opens the target the opposite way, like every other
       // list row (see [AppState.modifierOpenMode]).
@@ -97,7 +104,7 @@ class InboxEntry extends StatelessWidget {
 
     final captured = item.reason == InboxReason.captured;
     // A captured item has no target: a press edits it instead.
-    final canEdit = captured && state.inboxEditable;
+    final canEdit = captured && state.inboxItemEditable(item);
     final ago = relativeAgo(item.created, now);
     final project = state.inboxProjectOf(item);
     final head = Row(
@@ -116,9 +123,7 @@ class InboxEntry extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      ago.isEmpty
-                          ? inboxSourceLabel(item)
-                          : '${inboxSourceLabel(item)} · $ago',
+                      inboxCaption(state, item, ago),
                       key: Key('$prefix-meta-$uid'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -142,7 +147,7 @@ class InboxEntry extends StatelessWidget {
             ],
           ),
         ),
-        if (state.inboxEditable)
+        if (state.inboxItemEditable(item))
           IconAction(
             key: Key('$prefix-close-$uid'),
             compact: !narrowLayout(context),
@@ -172,7 +177,96 @@ class InboxEntry extends StatelessWidget {
   }
 }
 
-/// The capture box: one line and Add; Enter adds. Cleared once added.
+/// The capture field: one line, with the recipients a leading `@` can
+/// complete to listed under it (people and agents,
+/// [AppState.captureRecipients]). Shared by the capture box and the phone's
+/// capture dialog.
+class CaptureField extends StatefulWidget {
+  const CaptureField({
+    super.key,
+    required this.state,
+    required this.controller,
+    required this.fieldKey,
+    required this.onSubmit,
+    this.autofocus = false,
+    this.prefix = 'capture',
+  });
+  final AppState state;
+  final TextEditingController controller;
+  final Key fieldKey;
+  final void Function() onSubmit;
+  final bool autofocus;
+
+  /// Namespaces the suggestion keys.
+  final String prefix;
+
+  @override
+  State<CaptureField> createState() => _CaptureFieldState();
+}
+
+class _CaptureFieldState extends State<CaptureField> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  /// The names the leading `@partial` completes to (none once a space follows
+  /// it, or when the text does not start with `@`).
+  List<String> get _suggestions {
+    final m = RegExp(
+      r'^@([A-Za-z0-9._-]*)$',
+    ).firstMatch(widget.controller.text);
+    if (m == null) return const [];
+    final prefix = m.group(1)!.toLowerCase();
+    return [
+      for (final n in widget.state.captureRecipients)
+        if (n.startsWith(prefix) && n != prefix) n,
+    ].take(5).toList();
+  }
+
+  void _pick(String name) {
+    widget.controller.value = TextEditingValue(
+      text: '@$name ',
+      selection: TextSelection.collapsed(offset: name.length + 2),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final names = _suggestions;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field(
+          key: widget.fieldKey,
+          controller: widget.controller,
+          autofocus: widget.autofocus,
+          hint: 'Capture a thought, or @name to ask',
+          onSubmit: (_) => widget.onSubmit(),
+        ),
+        if (names.isNotEmpty)
+          MentionSuggestions(
+            names: names,
+            onPick: _pick,
+            keyPrefix: '${widget.prefix}-mention',
+          ),
+      ],
+    );
+  }
+}
+
+/// The capture box: one line and Add; Enter adds. Cleared once added. A
+/// leading `@name ` sends the rest to that recipient instead
+/// ([AppState.captureInbox]).
 class InboxCapture extends StatefulWidget {
   const InboxCapture({super.key, required this.state, this.prefix = 'inbox'});
   final AppState state;
@@ -202,15 +296,16 @@ class _InboxCaptureState extends State<InboxCapture> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       spacing: t.space.sm,
       children: [
         Expanded(
-          child: field(
-            key: Key('${widget.prefix}-capture'),
+          child: CaptureField(
+            state: widget.state,
             controller: _text,
-            hint: 'Capture a thought',
-            onSubmit: (_) => _add(),
+            fieldKey: Key('${widget.prefix}-capture'),
+            prefix: widget.prefix,
+            onSubmit: _add,
           ),
         ),
         ActionButton(
@@ -237,12 +332,12 @@ Future<void> showCaptureDialog(BuildContext context, AppState state) {
     context,
     title: 'Capture',
     width: tokensOf(context).sizes.dialog,
-    content: field(
-      key: const Key('capture-title'),
+    content: CaptureField(
+      state: state,
       controller: text,
+      fieldKey: const Key('capture-title'),
       autofocus: true,
-      hint: 'Capture a thought',
-      onSubmit: (_) => submit(context),
+      onSubmit: () => submit(context),
     ),
     actions: [
       ActionButton('Add', key: const Key('capture-add'), onPress: submit),

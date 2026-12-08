@@ -37,6 +37,46 @@ String relativeTime(DateTime? at, DateTime now) {
   return (start: m.start, prefix: m.group(1)!.toLowerCase());
 }
 
+/// The `@name` completions under a text field, one tappable row each.
+/// [keyPrefix] namespaces the keys (`mention-suggestions`, `mention-<name>`).
+class MentionSuggestions extends StatelessWidget {
+  const MentionSuggestions({
+    super.key,
+    required this.names,
+    required this.onPick,
+    this.keyPrefix = 'mention',
+  });
+  final List<String> names;
+  final void Function(String name) onPick;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Padding(
+      key: Key('$keyPrefix-suggestions'),
+      padding: EdgeInsets.only(top: t.space.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final n in names)
+            FTappable(
+              key: Key('$keyPrefix-$n'),
+              onPress: () => onPick(n),
+              child: Surface(
+                padding: EdgeInsets.symmetric(
+                  horizontal: t.space.md,
+                  vertical: t.space.sm,
+                ),
+                child: Text('@$n', style: t.type.bodyStyle),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The Comments section of a note or task page: the thread oldest first and a
 /// composer at the bottom. Own comments can be edited and deleted.
 class CommentsSection extends StatelessWidget {
@@ -541,28 +581,7 @@ class _CommentComposerState extends State<CommentComposer> {
             ],
           ),
         ),
-        if (names.isNotEmpty)
-          Padding(
-            key: const Key('mention-suggestions'),
-            padding: EdgeInsets.only(top: t.space.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final n in names)
-                  FTappable(
-                    key: Key('mention-$n'),
-                    onPress: () => _pick(n),
-                    child: Surface(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: t.space.md,
-                        vertical: t.space.sm,
-                      ),
-                      child: Text('@$n', style: t.type.bodyStyle),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        if (names.isNotEmpty) MentionSuggestions(names: names, onPick: _pick),
         SizedBox(height: t.space.sm),
         Wrap(
           alignment: WrapAlignment.end,

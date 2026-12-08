@@ -31,6 +31,19 @@ import 'theme.dart';
 /// pass through [AppState.isMine], the single future multi-user seam, and
 /// leave out anything inside the Projects container (see
 /// [AppState.inProjectsLayer]).
+/// One row of Home's Assigned card: [space] is the id of the Space the item
+/// lives in ('' without a catalog), [label] the Space name to show beside it
+/// (empty with one Space).
+typedef _AssignedRow = ({
+  String id,
+  String uid,
+  IconData icon,
+  String title,
+  String note,
+  String space,
+  String label,
+});
+
 /// The tabs of Home's My tasks card.
 enum MyTasksTab { upcoming, overdue, completed }
 
@@ -366,48 +379,55 @@ class _HomePageState extends State<HomePage> {
       return day == assignedToday ? 'Today' : dayLabel(day);
     }
 
-    final taskRows =
-        <({String id, String uid, IconData icon, String title, String note})>[
-          for (final k in state.assignedToMeTasks)
-            (
-              id: 'home-assigned-task-${k.uid}',
-              uid: k.uid,
-              icon: kindIcon(true),
-              title: k.summary,
-              note: switch (taskDueDay(k)) {
-                null => '',
-                _ when isTaskOverdue(k, clock) => 'Overdue',
-                final day => when(day),
-              },
-            ),
-        ];
-    final eventRows =
-        <({String id, String uid, IconData icon, String title, String note})>[
-          for (final o in state.assignedToMeEvents(clock))
-            (
-              id: 'home-assigned-event-${o.event.uid}',
-              uid: o.event.uid,
-              icon: eventKindIcon,
-              title: o.summary,
-              note: when(wallDay(o.start)),
-            ),
-        ];
-    final noteRows =
-        <({String id, String uid, IconData icon, String title, String note})>[
-          for (final n in state.assignedToMeNotes)
-            (
-              id: 'home-assigned-note-${n.uid}',
-              uid: n.uid,
-              icon: kindIcon(false),
-              title: n.summary,
-              note: when(wallDay(wallNow(n.lastModified ?? n.dtstamp))),
-            ),
-        ];
+    // Home is personal: the items assigned to me in every Space, each with
+    // the name of its Space.
+    String spaceLabel(String id) =>
+        state.hasManySpaces ? state.spaceName(id) ?? '' : '';
+    final taskRows = <_AssignedRow>[
+      for (final (:spaceId, item: k) in state.assignedToMeTasksAll)
+        (
+          id: 'home-assigned-task-${k.uid}',
+          uid: k.uid,
+          icon: kindIcon(true),
+          title: k.summary,
+          note: switch (taskDueDay(k)) {
+            null => '',
+            _ when isTaskOverdue(k, clock) => 'Overdue',
+            final day => when(day),
+          },
+          space: spaceId,
+          label: spaceLabel(spaceId),
+        ),
+    ];
+    final eventRows = <_AssignedRow>[
+      for (final (:spaceId, item: o) in state.assignedToMeEventsAll(clock))
+        (
+          id: 'home-assigned-event-${o.event.uid}',
+          uid: o.event.uid,
+          icon: eventKindIcon,
+          title: o.summary,
+          note: when(wallDay(o.start)),
+          space: spaceId,
+          label: spaceLabel(spaceId),
+        ),
+    ];
+    final noteRows = <_AssignedRow>[
+      for (final (:spaceId, item: n) in state.assignedToMeNotesAll)
+        (
+          id: 'home-assigned-note-${n.uid}',
+          uid: n.uid,
+          icon: kindIcon(false),
+          title: n.summary,
+          note: when(wallDay(wallNow(n.lastModified ?? n.dtstamp))),
+          space: spaceId,
+          label: spaceLabel(spaceId),
+        ),
+    ];
 
     // Up to two of each kind first (round-robin), then fill the remaining
     // rows from what is left, so one kind cannot starve the others.
     final assigned =
-        <({String id, String uid, IconData icon, String title, String note})>[];
+        <_AssignedRow>[];
     final byKind = [taskRows, eventRows, noteRows];
     final taken = [0, 0, 0];
     while (assigned.length < preview) {
@@ -448,13 +468,22 @@ class _HomePageState extends State<HomePage> {
               a.id,
               a.uid,
               'assigned',
-              (mode) => state.openNote(a.uid, mode: mode),
+              (mode) => a.space == state.currentSpaceId || a.space.isEmpty
+                  ? state.openNote(a.uid, mode: mode)
+                  : state.openItemIn(a.space, a.uid, mode: mode),
               ItemRow(
                 icon: a.icon,
                 title: a.title,
-                note: a.note,
+                note: [
+                  if (a.note.isNotEmpty) a.note,
+                  if (a.label.isNotEmpty) a.label,
+                ].join(' · '),
                 onPress: () {
-                  state.clickNote(a.uid);
+                  if (a.space == state.currentSpaceId || a.space.isEmpty) {
+                    state.clickNote(a.uid);
+                  } else {
+                    state.openItemIn(a.space, a.uid);
+                  }
                 },
               ),
             ),

@@ -67,9 +67,9 @@ class InboxRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final uid = item.uid;
-    final hasTarget = inboxHasTarget(state, item);
+    final hasTarget = state.inboxHasTarget(item);
     final captured = item.reason == InboxReason.captured;
-    final canEdit = captured && state.inboxEditable;
+    final canEdit = captured && state.inboxItemEditable(item);
 
     final lead = ListLead(
       glyph: Icon(
@@ -107,6 +107,7 @@ class InboxRow extends StatelessWidget {
       [
         source,
         if (!wide && ago.isNotEmpty) ago,
+        ?state.inboxSpaceName(item),
         if (!wide && project != null) project.summary,
       ].join(' · '),
       key: Key('inbox-meta-$uid'),
@@ -213,11 +214,15 @@ List<FItemGroupMixin> inboxMenuGroups(
   required AppState state,
   required InboxItem item,
 }) {
-  if (!state.inboxEditable) return const [];
+  if (!state.inboxItemEditable(item)) return const [];
   final uid = item.uid;
-  final hasTarget = inboxHasTarget(state, item);
+  final hasTarget = state.inboxHasTarget(item);
   final captured = item.reason == InboxReason.captured;
-  final projects = state.projectsByRecent;
+  // Another Space's projects are not the open one's: the picker is only
+  // offered for an item of the open Space.
+  final projects = state.inboxInOpenSpace(item)
+      ? state.projectsByRecent
+      : const <Note>[];
   final project = state.inboxProjectOf(item);
   final groups = <List<NoteMenuItem>>[
     [
@@ -230,7 +235,7 @@ List<FItemGroupMixin> inboxMenuGroups(
         ),
     ],
     [
-      if (captured && state.tasksEditable)
+      if (captured && (state.tasksEditable || !state.inboxInOpenSpace(item)))
         NoteMenuItem(
           'File as task…',
           FLucideIcons.listPlus,
@@ -347,7 +352,9 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
           open: (mode) => state.openInboxTarget(i, mode: mode),
         ),
     ]);
-    final projects = state.projectsByRecent.isNotEmpty;
+    final projects =
+        state.projectsByRecent.isNotEmpty ||
+        shown.any((i) => state.inboxProjectOf(i) != null);
 
     return PageScroll(
       key: const Key('ws-page-inbox'),
