@@ -415,6 +415,33 @@ void main() {
       expect(await svc.listInbox(recipient: 'crx'), isEmpty);
     });
 
+    test('deleteInbox removes one item, open or closed', () async {
+      final a = (await svc.addInboxItem('keep', from: 'tm')).item;
+      final b = (await svc.addInboxItem('drop', from: 'tm')).item;
+      final c = (await svc.addInboxItem('drop closed', from: 'tm')).item;
+      await svc.closeInbox(c.uid);
+      final dry = await svc.deleteInbox(b.uid, dryRun: true);
+      expect(dry.dryRun, isTrue);
+      expect(
+        (await svc.listInbox(recipient: 'tm')).map((i) => i.uid),
+        contains(b.uid),
+      );
+      final r = await svc.deleteInbox(b.uid);
+      expect(r.action, 'delete');
+      expect(r.item.uid, b.uid);
+      await svc.deleteInbox(c.uid);
+      expect(
+        (await svc.listInbox(recipient: 'tm', includeClosed: true)).map(
+          (i) => i.uid,
+        ),
+        [a.uid],
+      );
+      await expectLater(
+        svc.deleteInbox(b.uid),
+        throwsA(isA<ItemServiceException>()),
+      );
+    });
+
     test('reason follows the recipient', () async {
       final own = (await svc.addInboxItem('buy milk', from: 'tm')).item;
       expect(own.reason, InboxReason.captured);

@@ -303,4 +303,14 @@ void main() {
       expect(d2.listSync(), hasLength(1));
     });
   });
+
+  test('inbox delete removes one item and respects --read-only', () async {
+    final r = await jcli(['inbox', 'add', 'gone soon']);
+    final uid = r['item']['uid'];
+    expect(await cli(['inbox', 'delete', uid, '--read-only']), 3);
+    final d = await jcli(['inbox', 'delete', uid]);
+    expect(d['action'], 'delete');
+    expect((await jcli(['inbox', 'list', '--all']))['count'], 0);
+    expect(await cli(['inbox', 'delete', uid]), isNot(0));
+  });
 }

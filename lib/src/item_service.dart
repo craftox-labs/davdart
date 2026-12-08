@@ -2466,6 +2466,14 @@ class ItemService {
   Future<InboxChange> reopenInbox(String id, {bool dryRun = false}) =>
       _setInbox(id, false, dryRun);
 
+  /// Deletes one inbox item, open or closed, for good (a person's own act:
+  /// the MCP server does not offer it). Throws when there is no such item.
+  Future<InboxChange> deleteInbox(String id, {bool dryRun = false}) async {
+    final base = await _findThread(id, isInboxNote, 'inbox item');
+    if (!dryRun) await client.deleteNote(base);
+    return InboxChange('delete', dryRun, InboxItem.fromNote(base));
+  }
+
   Future<InboxChange> _setInbox(String id, bool closed, bool dryRun) async {
     final base = await _findThread(id, isInboxNote, 'inbox item');
     final was = InboxItem.fromNote(base);

@@ -37,7 +37,7 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   inbox add TITLE [--body TEXT|--stdin] [--to NAME] [--target ID] [--project NAME|UID] [--external]
   inbox list [--for NAME|all] [--all]   (--all includes closed; default for: the actor)
   inbox assign UID PROJECT | unassign UID   (PROJECT: name or uid of a project folder)
-  inbox close UID | open UID | purge    (closed items are purged after 30 days)
+  inbox close UID | open UID | delete UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
   history [ID] [--limit N] [--actor NAME]   (activity log: who changed what, one sentence each, newest first; with ID
                                               only that item; entries are the trails the items carry: shared by every client)
@@ -152,7 +152,15 @@ const _itemWrites = {
 };
 
 const _commentWrites = {'add', 'edit', 'delete'};
-const _inboxWrites = {'add', 'close', 'open', 'purge', 'assign', 'unassign'};
+const _inboxWrites = {
+  'add',
+  'close',
+  'open',
+  'purge',
+  'delete',
+  'assign',
+  'unassign',
+};
 
 /// The journal client for [collection] and its paired calendar client, when
 /// the server advertises one. One PROPFIND per collection, cached by the
@@ -686,6 +694,9 @@ class _Ctx {
         }
       case 'close':
         show(await svc.closeInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
+      case 'delete':
+        show(
+            await svc.deleteInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
       case 'open':
         show(
             await svc.reopenInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
