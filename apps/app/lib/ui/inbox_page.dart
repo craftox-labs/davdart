@@ -335,6 +335,10 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   final _senders = <String>{};
   var _showClosed = false;
 
+  /// What the menu offers, set by the build.
+  var _spaceIds = <String>[];
+  var _senderNames = <String>[];
+
   /// The item shown in the split view's right pane.
   String? _selected;
 
@@ -432,22 +436,44 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     final clock = widget.now ?? DateTime.now();
     final all = state.inboxOpen;
     final pool = [...all, if (_showClosed) ...state.inboxClosed];
+    // What the Filter menu offers: the Spaces that hold items and who they
+    // are from, among the items listed (closed ones only with Show closed).
+    // A choice that is no longer offered is dropped, so no filter is left
+    // that the menu cannot untick.
+    _spaceIds = {
+      for (final i in pool) ?state.inboxSpaceId(i.uid),
+    }.toList()..sort();
+    _senderNames = {
+      for (final i in pool)
+        if (i.from.isNotEmpty) i.from,
+    }.toList()..sort();
+    _spaces.retainAll(_spaceIds);
+    _senders.retainAll(_senderNames);
+    bool matches(InboxItem i) =>
+        inboxMatches(i, _tab) &&
+        (_spaces.isEmpty || _spaces.contains(state.inboxSpaceId(i.uid))) &&
+        (_senders.isEmpty || _senders.contains(i.from)) &&
+        _searched(i);
     final shown = [
       for (final i in pool)
-        if (inboxMatches(i, _tab) &&
-            (_spaces.isEmpty || _spaces.contains(state.inboxSpaceId(i.uid))) &&
-            (_senders.isEmpty || _senders.contains(i.from)) &&
-            _searched(i))
-          i,
+        if (matches(i)) i,
     ];
-    // The selected item was purged (a sync): the one now at its place, else
-    // the last, else the empty state.
+    // The pane shows an item the list shows. A purged one (a sync) gives way
+    // to the one now at its place; one that a tab, the search or a filter
+    // took out of the list gives way to the first listed. An item just
+    // closed stays (with Reopen) while it would be listed under Show closed.
     final sel0 = _selected;
-    if (sel0 != null && state.inboxItemById(sel0) == null) {
-      final at = _shownIds.indexOf(sel0);
-      _selected = shown.isEmpty
-          ? null
-          : shown[(at < 0 ? 0 : at).clamp(0, shown.length - 1)].uid;
+    if (sel0 != null) {
+      final item = state.inboxItemById(sel0);
+      final kept =
+          item != null &&
+          (shown.any((i) => i.uid == sel0) || (item.closed && matches(item)));
+      if (!kept) {
+        final at = item == null ? _shownIds.indexOf(sel0) : 0;
+        _selected = shown.isEmpty
+            ? null
+            : shown[(at < 0 ? 0 : at).clamp(0, shown.length - 1)].uid;
+      }
     }
     _shownIds = [for (final i in shown) i.uid];
     final projects =
@@ -455,14 +481,30 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         shown.any((i) => state.inboxProjectOf(i) != null);
 
     Widget list(bool wide, bool split) {
-      if (all.isEmpty) {
+      if (pool.isEmpty) {
         return const EmptyState(
           'Nothing in your Inbox',
           key: Key('inbox-page-empty'),
         );
       }
       if (shown.isEmpty) {
-        return const EmptyState(noMatchesText, key: Key('inbox-page-no-match'));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const EmptyState(noMatchesText, key: Key('inbox-page-no-match')),
+            ActionButton(
+              'Clear filters',
+              key: const Key('inbox-clear-filters'),
+              onPress: (_) => setState(() {
+                _tab = InboxTab.all;
+                _spaces.clear();
+                _senders.clear();
+                _showClosed = false;
+                _search.clear();
+              }),
+            ),
+          ],
+        );
       }
       return InsertScope(
         enabled: !state.loading,
@@ -660,16 +702,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         onChange: (_) => setState(() {}),
       ),
     );
-    // What the Filter menu offers: the Spaces that hold items, and who the
-    // items are from, closed ones included.
-    final every = [...state.inboxOpen, ...state.inboxClosed];
-    final spaceIds = {
-      for (final i in every) ?state.inboxSpaceId(i.uid),
-    }.toList()..sort();
-    final senders = {
-      for (final i in every)
-        if (i.from.isNotEmpty) i.from,
-    }.toList()..sort();
+    final spaceIds = _spaceIds;
+    final senders = _senderNames;
     void toggle(Set<String> set, String v) => setState(() {
       if (!set.remove(v)) set.add(v);
     });
@@ -679,7 +713,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
       label: 'Filter',
       badge: _spaces.length + _senders.length + (_showClosed ? 1 : 0),
       sections: [
-        if (spaceIds.length > 1)
+        if (spaceIds.length > 1 || _spaces.isNotEmpty)
           MenuSection('Space', [
             for (final id in spaceIds)
               MenuChoice(
