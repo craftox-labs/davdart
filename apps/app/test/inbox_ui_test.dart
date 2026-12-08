@@ -64,19 +64,17 @@ List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 void main() {
   projectTests();
-  testWidgets('Home card lists open items newest first with their marks', (
+  testWidgets('Home card shows only the capture box and the open count', (
     t,
   ) async {
     final s = await _app(t);
     expect(_ids(s), ['i2', 'i1']);
-    expect(_k('home-inbox-item-i1'), findsOneWidget);
-    expect(_k('home-inbox-item-i3'), findsNothing); // closed
-    expect(
-      t.getTopLeft(_k('home-inbox-item-i2')).dy,
-      lessThan(t.getTopLeft(_k('home-inbox-item-i1')).dy),
-    );
-    expect(t.widget<Text>(_k('home-inbox-meta-i2')).data, '@claude · 10m ago');
-    expect(t.widget<Text>(_k('home-inbox-meta-i1')).data, 'Captured · 30m ago');
+    expect(_k('home-inbox-capture'), findsOneWidget);
+    // No list of items on Home.
+    expect(_k('home-inbox-item-i1'), findsNothing);
+    expect(_k('home-inbox-item-i2'), findsNothing);
+    expect(find.text('Call the printer'), findsNothing);
+    expect(find.text('2 open'), findsOneWidget);
   });
 
   testWidgets('the capture box adds an item on Add and on Enter', (t) async {
@@ -93,7 +91,8 @@ void main() {
     expect(s.inboxOpen.first.title, 'Buy stamps');
     expect(s.inboxOpen.first.reason, InboxReason.captured);
     expect(s.inboxOpen.first.recipient, 'tm');
-    expect(find.text('Buy stamps'), findsOneWidget);
+    expect(find.text('4 open'), findsNothing);
+    expect(find.text('3 open'), findsOneWidget);
 
     final box = find.descendant(
       of: _k('home-inbox-capture'),
@@ -111,18 +110,19 @@ void main() {
     expect(s.inboxCount, 4);
   });
 
-  testWidgets('Close removes the item from the open list', (t) async {
+  testWidgets('Closing an item updates the Home count', (t) async {
     final s = await _app(t);
-    await t.tap(_k('home-inbox-close-i1'));
+    await s.closeInboxItem('i1');
     await t.pumpAndSettle();
     expect(_ids(s), ['i2']);
-    expect(_k('home-inbox-item-i1'), findsNothing);
+    expect(find.text('1 open'), findsOneWidget);
     await s.reopenInboxItem('i1');
     await t.pumpAndSettle();
     expect(_ids(s), ['i2', 'i1']);
+    expect(find.text('2 open'), findsOneWidget);
   });
 
-  testWidgets('See all opens the Inbox page, its capture box and toolbar', (
+  testWidgets('The count link opens the Inbox page, its capture box and toolbar', (
     t,
   ) async {
     final s = await _app(t);
@@ -143,7 +143,8 @@ void main() {
   });
 
   testWidgets('a wide row shows the age once, in its own column', (t) async {
-    final s = await _app(t);
+    // Below the split: the table layout with its own age column.
+    final s = await _app(t, size: const Size(900, 900));
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
     // Wide: the source is the row's meta and the age its due column, not both.
@@ -354,7 +355,7 @@ void main() {
     expect(_ids(s), ['i2']);
   });
 
-  testWidgets('page keyboard: j moves over rows, Enter opens the target', (
+  testWidgets('page keyboard: j and k move the selection in the split', (
     t,
   ) async {
     final s = await _app(t);
@@ -368,9 +369,28 @@ void main() {
     await t.pump();
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
     await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
-    await t.pump();
+    await t.pumpAndSettle();
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i1');
+    expect(
+      t.widget<Text>(_k('inbox-detail-title')).data,
+      'Call the printer',
+    );
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.pumpAndSettle();
+    expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Review the draft');
+    // Enter selects too; it does not leave the Inbox.
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(s.workspacePage, WorkspacePage.inbox);
+  });
+
+  testWidgets('narrow page keyboard: Enter opens the target', (t) async {
+    final s = await _app(t, size: const Size(900, 900));
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail'), findsNothing);
+    s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
     await t.pump();
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -378,7 +398,9 @@ void main() {
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
   });
 
-  testWidgets('Home keyboard: Inbox rows lead the left column', (t) async {
+  testWidgets('Home keyboard: Inbox has no rows; Assigned and Tasks lead', (
+    t,
+  ) async {
     final s = await pumpTasksApp(
       t,
       size: const Size(1700, 900),
@@ -392,21 +414,10 @@ void main() {
       ['calendar', 'recent'],
     ]);
     final rows = s.nav.rowsOf(KeyNav.homeList);
-    expect([for (final e in rows) e.block].take(2), ['inbox', 'inbox']);
+    expect(rows.where((e) => e.block == 'inbox'), isEmpty);
     s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
     await t.pump();
-    expect(s.nav.cursorId(KeyNav.homeList), 'home-inbox-i2');
-    await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
-    await t.pump();
-    expect(s.nav.cursorId(KeyNav.homeList), 'home-inbox-i1');
-    // j past the card flows into Tasks (Assigned is empty), still in the
-    // left column.
-    await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
-    await t.pump();
     expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'tasks');
-    await t.sendKeyEvent(LogicalKeyboardKey.keyL);
-    await t.pump();
-    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'calendar');
   });
 
   for (final w in [320.0, 1280.0]) {
@@ -473,7 +484,7 @@ void main() {
   }
 
   testWidgets('phone + menu has a Capture entry', (t) async {
-    await _app(t, size: const Size(390, 800));
+    final s = await _app(t, size: const Size(390, 800));
     await t.tap(_k('bar-add'));
     await t.pumpAndSettle();
     expect(_k('add-capture'), findsOneWidget);
@@ -488,7 +499,7 @@ void main() {
     );
     await t.tap(_k('capture-add'));
     await t.pumpAndSettle();
-    expect(find.text('From the phone'), findsWidgets);
+    expect(s.inboxOpen.first.title, 'From the phone');
   });
 }
 
@@ -516,13 +527,15 @@ final _projNotes = [
 
 void projectTests() {
   group('inbox project', () {
-    testWidgets('Home shows the project name; the card keeps every item', (
+    testWidgets('the Inbox page shows the project name; it keeps every item', (
       t,
     ) async {
       final s = await _app(t, notes: _projNotes);
       expect(_ids(s), ['a1', 'b1', 'n1']);
-      expect(t.widget<Text>(_k('home-inbox-project-a1')).data, '· Alpha');
-      expect(_k('home-inbox-project-n1'), findsNothing);
+      s.showPersonalPage(Section.inbox);
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('inbox-meta-a1')).data, contains('Alpha'));
+      expect(t.widget<Text>(_k('inbox-meta-n1')).data, isNot(contains('Alpha')));
     });
 
     testWidgets('a project Overview has no Inbox block (the user space is '

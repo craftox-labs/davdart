@@ -380,8 +380,8 @@ void main() {
       return s;
     }
 
-    testWidgets('Home shows other Spaces\' items with the Space name and '
-        'the rail badge counts them', (t) async {
+    testWidgets('the Inbox page shows other Spaces\' items with the Space name '
+        'and the rail badge counts them', (t) async {
       final r = await t.runAsync(
         () => _two(
           seed: (src) async {
@@ -393,20 +393,21 @@ void main() {
         ),
       );
       final s = await pump(t, r!.s);
-      expect(_k('home-inbox-item-x1'), findsOneWidget);
-      expect(
-        t.widget<Text>(_k('home-inbox-meta-x1')).data,
-        '@cod · 10m ago · Craftox',
-      );
+      // Home counts them; the page lists them.
+      expect(find.text('1 open'), findsOneWidget);
+      expect(_k('home-inbox-item-x1'), findsNothing);
+      expect(_k('home-assigned-task-xt'), findsOneWidget);
+      await t.tap(_k('home-inbox-all'));
+      await t.pumpAndSettle();
+      expect(_k('inbox-item-x1'), findsOneWidget);
+      expect(t.widget<Text>(_k('inbox-meta-x1')).data, '@cod · 10m ago · Craftox');
       expect(s.inboxCount, 1);
       expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 1);
-      expect(_k('home-assigned-task-xt'), findsOneWidget);
-      expect(find.text('Craftox'), findsWidgets);
-      // Closing from Home does not leave the Space in view.
-      await t.tap(_k('home-inbox-close-x1'));
+      // Closing from the page does not leave the Space in view.
+      await s.closeInboxItem('x1');
       await t.pumpAndSettle();
       expect(s.currentSpaceId, SpaceCatalog.planningId);
-      expect(_k('home-inbox-item-x1'), findsNothing);
+      expect(_k('inbox-item-x1'), findsNothing);
     });
 
     testWidgets('the capture box suggests recipients after a leading @', (

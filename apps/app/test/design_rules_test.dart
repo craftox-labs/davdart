@@ -655,7 +655,7 @@ final _rules = <_Rule>[
       'lib/ui/event_when.dart': 3,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
-      'lib/ui/inbox_card.dart': 6,
+      'lib/ui/inbox_card.dart': 2,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 2,
       'lib/ui/markdown_lite.dart': 4,

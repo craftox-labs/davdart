@@ -66,10 +66,10 @@ class InboxDetail extends StatelessWidget {
       padding: cardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.md,
+        spacing: t.space.rowGap,
         children: [
           Row(
-            spacing: t.space.sm,
+            spacing: t.space.inlineGap,
             children: [
               Icon(
                 inboxReasonIcon(item.reason),
@@ -100,8 +100,8 @@ class InboxDetail extends StatelessWidget {
             ),
           if (editable)
             Wrap(
-              spacing: t.space.sm,
-              runSpacing: t.space.sm,
+              spacing: t.space.inlineGap,
+              runSpacing: t.space.rowGap,
               children: [
                 if (item.closed)
                   ActionButton(
@@ -196,14 +196,14 @@ class InboxDetail extends StatelessWidget {
           ),
         if (target.body.trim().isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(top: t.space.sm),
+            padding: EdgeInsets.only(top: t.space.rowGap),
             child: KeyedSubtree(
               key: const Key('inbox-target-body'),
               child: MarkdownLite(target.body),
             ),
           ),
         Padding(
-          padding: EdgeInsets.only(top: t.space.lg),
+          padding: EdgeInsets.only(top: t.space.cardGap),
           child: Text(
             'Comments',
             style: t.type.captionStyle.copyWith(color: t.muted),
