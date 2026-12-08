@@ -328,6 +328,9 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   /// The keyboard cursor row last followed (see [_followCursor]).
   String? _lastCursor;
 
+  /// The uids listed at the last build, to find a purged item's place.
+  var _shownIds = <String>[];
+
   /// Whether the page is laid out as a split now (set by the build).
   var _split = false;
 
@@ -414,6 +417,16 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
       for (final i in all)
         if (inboxMatches(i, _filter) && _searched(i)) i,
     ];
+    // The selected item was purged (a sync): the one now at its place, else
+    // the last, else the empty state.
+    final sel0 = _selected;
+    if (sel0 != null && state.inboxItemById(sel0) == null) {
+      final at = _shownIds.indexOf(sel0);
+      _selected = shown.isEmpty
+          ? null
+          : shown[(at < 0 ? 0 : at).clamp(0, shown.length - 1)].uid;
+    }
+    _shownIds = [for (final i in shown) i.uid];
     final projects =
         state.projectsByRecent.isNotEmpty ||
         shown.any((i) => state.inboxProjectOf(i) != null);

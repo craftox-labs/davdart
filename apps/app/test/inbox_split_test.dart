@@ -1,9 +1,12 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
+import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -208,6 +211,48 @@ void main() {
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
   });
 
+  testWidgets('selection moves on when a sync purges the selected item', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _select(t, 'e');
+    final src = s.source as EditableNoteSource;
+    await t.runAsync(() async {
+      await src.delete('e');
+      await s.load();
+    });
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-gone'), findsNothing);
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    await t.runAsync(() async {
+      for (final u in ['r', 'n', 'k']) {
+        await src.delete(u);
+      }
+      await s.load();
+    });
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-gone'), findsNothing);
+    expect(_k('inbox-detail-empty'), findsOneWidget);
+  });
+
+  testWidgets('keyboard j and k step through the items in the split', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+    await t.pump();
+    for (final key in [
+      LogicalKeyboardKey.keyJ,
+      LogicalKeyboardKey.keyJ,
+      LogicalKeyboardKey.keyK,
+    ]) {
+      await t.sendKeyEvent(key);
+      await t.pumpAndSettle();
+    }
+    // r, e, n, k: down twice, up once is the second.
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the event');
+  });
+
   group('a target in another Space', () {
     Future<({AppState s, SpaceCatalog c, String other})> two(
       WidgetTester t,
@@ -319,6 +364,56 @@ void main() {
       await t.tap(_k('inbox-detail-open'));
       await t.pumpAndSettle();
       expect(s.currentSpaceId, r.other);
+    });
+
+    testWidgets('a stale snapshot does not clobber fields changed since', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      // A source holds its own copy of the stores: take a fresh one per use.
+      SpaceNoteSource src() => r.c.sourceFor(r.other);
+      // Changed in the Space after the snapshot was taken.
+      await t.runAsync(() async {
+        final k = (await src().loadTasks()).single;
+        await src().saveTask(k.copyWith(description: 'edited elsewhere'));
+        final n = (await src().load()).firstWhere((n) => n.uid == 'xk');
+        await src().save(n.copyWith(description: 'new request text'));
+      });
+      expect(s.snapshotOf(r.other)!.tasks.single.description, isEmpty);
+      final ok = await t.runAsync(
+        () => s.setTaskStatusIn(r.other, 'xtk', 'doing'),
+      );
+      expect(ok, isTrue, reason: '${s.error}');
+      await t.runAsync(() => s.closeInboxItem('xk'));
+      final task = (await t.runAsync(() => src().loadTasks()))!.single;
+      expect(task.boardStatus, 'doing');
+      expect(task.description, 'edited elsewhere');
+      final item = (await t.runAsync(() => src().load()))!
+          .firstWhere((n) => n.uid == 'xk');
+      expect(item.description, 'new request text');
+      expect(InboxItem.fromNote(item).closed, isTrue);
+      // A task that is gone from its Space is an error, not a write.
+      await t.runAsync(() => src().deleteTask('xtk'));
+      expect(
+        await t.runAsync(() => s.setTaskStatusIn(r.other, 'xtk', 'done')),
+        isFalse,
+      );
+      expect(s.error, isNotNull);
+    });
+
+    testWidgets('a Space that takes no notes hides the actions', (t) async {
+      final r = await two(t);
+      final at = r.c.spaces.indexWhere((x) => x.id == r.other);
+      r.c.spaces[at] = SpaceInfo(r.other, 'Craftox', notes: false);
+      expect(r.s.spaceWritable(r.other), isFalse);
+      await _select(t, 'xk');
+      expect(_k('inbox-target-title'), findsOneWidget);
+      expect(_k('comment-composer-xtk'), findsNothing);
+      expect(_k('inbox-target-status'), findsOneWidget);
+      expect(_k('inbox-target-status-doing'), findsNothing);
+      expect(_k('inbox-detail-close'), findsNothing);
+      expect(_k('inbox-detail-close-next'), findsNothing);
     });
   });
 }

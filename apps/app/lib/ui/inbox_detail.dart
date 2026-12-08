@@ -222,7 +222,7 @@ class InboxDetail extends StatelessWidget {
   /// The task's status as the shared menu button: the choice moves the task
   /// in its own Space.
   Widget _statusControl(InboxTarget target, String status) {
-    if (!state.spaceWritable(target.spaceId)) {
+    if (!state.spaceWritable(target.spaceId, tasks: true)) {
       return Text(statusWordOf(status), key: const Key('inbox-target-status'));
     }
     return ToolbarMenuButton(

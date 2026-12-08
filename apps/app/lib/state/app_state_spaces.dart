@@ -401,22 +401,51 @@ extension CrossSpace on AppState {
     return n == null ? null : InboxItem.fromNote(n);
   }
 
-  /// Whether comments and status can be written to Space [spaceId] (null: the
-  /// open one).
-  bool spaceWritable(String? spaceId) => spaceId == null
-      ? editable
-      : catalog?.spaces.any((s) => s.id == spaceId) == true;
+  /// Whether Space [spaceId] (null: the open one) takes writes: it is known,
+  /// its collection takes notes (and tasks, with [tasks]). Every Space's
+  /// source is writable; what a Space cannot take is its components.
+  bool spaceWritable(String? spaceId, {bool tasks = false}) {
+    if (spaceId == null) return tasks ? tasksEditable : editable;
+    final c = catalog;
+    final info = c?.spaces.where((s) => s.id == spaceId).firstOrNull;
+    if (c == null || info == null || !info.notes) return false;
+    return !tasks || info.tasks;
+  }
 
   /// Moves task [uid] of Space [spaceId] (null: the open one) to board status
-  /// [word]; `done` follows the repeating-task rule of [setTaskStatus].
+  /// [word]; `done` follows the repeating-task rule of [setTaskStatus]. In
+  /// another Space the task is read again from its own source right before
+  /// the write, so only the status changes, not fields edited since the
+  /// snapshot was taken.
   Future<bool> setTaskStatusIn(String? spaceId, String uid, String word) async {
     if (spaceId == null) return setTaskStatus(uid, word);
-    final t = _others[spaceId]?.tasks.where((k) => k.uid == uid).firstOrNull;
-    if (t == null) return false;
-    if (word == 'done' && taskCompletionBlocker(t) != null) return false;
-    final copy = t.copyWith()..setBoardStatus(word, DateTime.now());
+    if (!spaceWritable(spaceId, tasks: true)) return false;
     error = null;
-    return _writeInOther(spaceId, (src) => src.saveTask(copy));
+    return _writeInOther(spaceId, (src) async {
+      final t = (await src.loadTasks()).where((k) => k.uid == uid).firstOrNull;
+      if (t == null) throw StateError('the task is gone');
+      if (word == 'done' && taskCompletionBlocker(t) != null) return;
+      await src.saveTask(t.copyWith()..setBoardStatus(word, DateTime.now()));
+    });
+  }
+
+  /// Applies [change] to inbox note [snap] and saves it: in the open Space to
+  /// the copy held, in another Space to the note read again from its own
+  /// source, so fields changed since the snapshot survive.
+  Future<bool> _changeInboxNote(
+    String? spaceId,
+    Note snap,
+    Note Function(Note base) change,
+  ) {
+    if (spaceId == null) return _saveInboxNote(null, change(snap));
+    error = null;
+    return _writeInOther(spaceId, (src) async {
+      final base = (await src.load())
+          .where((n) => n.uid == snap.uid)
+          .firstOrNull;
+      if (base == null) throw StateError('the item is gone');
+      await src.save(change(base));
+    });
   }
 
   /// Adds a comment on [targetUid] in Space [spaceId] (which is not the open
@@ -429,7 +458,7 @@ extension CrossSpace on AppState {
   ) async {
     final text = body.trim();
     final snap = _others[spaceId];
-    if (text.isEmpty || snap == null) return false;
+    if (text.isEmpty || snap == null || !spaceWritable(spaceId)) return false;
     final who = cleanName(actorName) ?? 'tm';
     final now = DateTime.now().toUtc();
     final to = [for (final m in mentionsIn(text)) m];

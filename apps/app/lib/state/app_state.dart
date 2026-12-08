@@ -2162,7 +2162,7 @@ class AppState extends ChangeNotifier {
   /// through that Space's own source.
   bool inboxItemEditable(InboxItem item) {
     final home = _inboxHome(item.uid);
-    return home != null && (home.spaceId != null || inboxEditable);
+    return home != null && spaceWritable(home.spaceId);
   }
 
   /// Whether [item] is in the open Space (not another one).
@@ -2324,9 +2324,10 @@ class AppState extends ChangeNotifier {
     if (InboxItem.fromNote(home.note).reason != InboxReason.captured) {
       return false;
     }
-    return _saveInboxNote(
+    return _changeInboxNote(
       home.spaceId,
-      home.note.copyWith(
+      home.note,
+      (n) => n.copyWith(
         summary: t,
         description: body.trim(),
         lastModified: DateTime.now().toUtc(),
@@ -2338,10 +2339,11 @@ class AppState extends ChangeNotifier {
   /// another Space is written there without opening it.
   Future<void> _setInboxClosed(String uid, bool closed) async {
     final home = _inboxHome(uid);
-    if (home == null || (home.spaceId == null && !inboxEditable)) return;
-    await _saveInboxNote(
+    if (home == null || !spaceWritable(home.spaceId)) return;
+    await _changeInboxNote(
       home.spaceId,
-      home.note.copyWith(
+      home.note,
+      (n) => n.copyWith(
         status: closed ? 'FINAL' : 'DRAFT',
         lastModified: DateTime.now().toUtc(),
       ),
