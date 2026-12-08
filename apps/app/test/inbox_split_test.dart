@@ -3,6 +3,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/inbox_view.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -539,6 +540,88 @@ void main() {
     await t.pumpAndSettle();
     expect([for (final i in s.inboxOpen) i.uid], ['n', 'k']);
     await t.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('leaving the Inbox and coming back finds it as it was', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _tapTab(t, 'mentions');
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-status-all'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5)); // close the menu
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('inbox-search'),
+        matching: find.byType(EditableText),
+      ),
+      'Look at the',
+    );
+    await t.pumpAndSettle();
+    await _select(t, 'n');
+    s.showPersonalPage(Section.tasks);
+    await t.pumpAndSettle();
+    expect(_k('ws-page-inbox'), findsNothing);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(s.inboxView.tab, InboxTab.mentions);
+    expect(s.inboxView.status, InboxStatus.all);
+    expect(
+      t.widget<EditableText>(
+        find.descendant(
+          of: _k('inbox-search'),
+          matching: find.byType(EditableText),
+        ),
+      ).controller.text,
+      'Look at the',
+    );
+    // Only the mentions listed, the same item in the pane, the filter badge.
+    expect(_k('inbox-item-r'), findsNothing);
+    expect(_k('inbox-item-k'), findsOneWidget);
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    expect(_k('inbox-filter-badge'), findsOneWidget);
+  });
+
+  testWidgets('a selection purged while away gives way on return', (t) async {
+    final s = await _app(t);
+    await _select(t, 'n');
+    s.showPersonalPage(Section.tasks);
+    await t.pumpAndSettle();
+    await s.deleteInboxItem('n');
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-gone'), findsNothing);
+    // The first listed item takes its place.
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, '@crx do the thing');
+  });
+
+  testWidgets('a remembered kind with nothing open falls back to All', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _tapTab(t, 'requests');
+    s.showPersonalPage(Section.tasks);
+    await t.pumpAndSettle();
+    await s.closeInboxItem('r');
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-tab-requests'), findsNothing);
+    expect(_k('inbox-item-e'), findsOneWidget);
+    expect(s.inboxView.tab, InboxTab.all);
+  });
+
+  testWidgets('disconnect and sign-out clear how the Inbox was left', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _tapTab(t, 'mentions');
+    await _select(t, 'n');
+    expect(s.inboxView.isDefault, isFalse);
+    await t.runAsync(s.disconnect);
+    expect(s.inboxView.isDefault, isTrue);
   });
 
   testWidgets('Close and next advances within the selected tab', (t) async {

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/inbox_view.dart';
 import '../state/key_nav.dart';
 import '../theme/tokens.dart';
 import 'card_box.dart';
@@ -26,26 +27,6 @@ import 'segmented.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
-
-/// Which items the page lists: the open ones (default), only the done
-/// (closed) ones, or both with the open first. Closed items are kept
-/// [inboxKeepDays] days (30) and then purged, so Done is a recent history.
-enum InboxStatus { open, done, all }
-
-/// The Inbox page's tabs: every open item, or the ones of one kind.
-enum InboxTab { all, mentions, assignments, requests, captured }
-
-/// The tab [item] belongs to (a reminder is an assignment to yourself).
-InboxTab inboxTabOf(InboxItem item) => switch (item.reason) {
-  InboxReason.mention => InboxTab.mentions,
-  InboxReason.assigned => InboxTab.assignments,
-  InboxReason.notify => InboxTab.requests,
-  InboxReason.captured => InboxTab.captured,
-};
-
-/// Whether [item] shows under [tab].
-bool inboxMatches(InboxItem item, InboxTab tab) =>
-    tab == InboxTab.all || inboxTabOf(item) == tab;
 
 /// One open inbox item as a row of the Inbox page: the shared list row
 /// ([ListRowShell]) with the reason glyph in the lead column, the title and
@@ -315,9 +296,9 @@ List<FItemGroupMixin> inboxMenuGroups(
 
 /// The Inbox page: the user space's Inbox in the main area (the rail's Inbox),
 /// built like the workspace list pages: the capture box, the shared toolbar
-/// (search and a Filter menu: All, Captured, For me), the open items as rows
-/// grouped by nothing, and the empty states. A workspace switch starts its
-/// filter and search over.
+/// (search and a Filter menu: Space, Sender, Status), the tabs, the items as
+/// rows, and the empty states. How it was left (tab, filters, search,
+/// selection, scroll) is kept by the app ([InboxView]).
 class WorkspaceInboxPage extends StatefulWidget {
   const WorkspaceInboxPage({super.key, required this.state, this.now});
   final AppState state;
@@ -330,21 +311,28 @@ class WorkspaceInboxPage extends StatefulWidget {
 }
 
 class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
-  final _search = TextEditingController();
-  var _tab = InboxTab.all;
+  /// How the page was left, held by the app (see [InboxView]).
+  InboxView get _view => state.inboxView;
+  late final _search = TextEditingController(text: _view.search);
+  late final _scroll = ScrollController(initialScrollOffset: _view.scroll);
+
+  InboxTab get _tab => _view.tab;
+  set _tab(InboxTab v) => _view.tab = v;
 
   /// The Filter menu's choices: Spaces and senders to keep (empty keeps all),
-  /// and whether closed items are listed after the open ones.
-  final _spaces = <String>{};
-  final _senders = <String>{};
-  var _status = InboxStatus.open;
+  /// and which status is listed.
+  Set<String> get _spaces => _view.spaces;
+  Set<String> get _senders => _view.senders;
+  InboxStatus get _status => _view.status;
+  set _status(InboxStatus v) => _view.status = v;
 
   /// What the menu offers, set by the build.
   var _spaceIds = <String>[];
   var _senderNames = <String>[];
 
   /// The item shown in the split view's right pane.
-  String? _selected;
+  String? get _selected => _view.selected;
+  set _selected(String? v) => _view.selected = v;
 
   /// The keyboard cursor row last followed (see [_followCursor]).
   String? _lastCursor;
@@ -361,12 +349,15 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   void initState() {
     super.initState();
     state.nav.addListener(_followCursor);
+    _search.addListener(() => _view.search = _search.text);
+    _scroll.addListener(() => _view.scroll = _scroll.offset);
   }
 
   @override
   void dispose() {
     state.nav.removeListener(_followCursor);
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -593,6 +584,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         if (!split) {
           return PageScroll(
             key: const Key('ws-page-inbox'),
+            controller: _scroll,
             fab: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -623,6 +615,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                       width: t.sizes.inboxListWidth,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-list'),
+                        controller: _scroll,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: t.space.cardGap,

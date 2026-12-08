@@ -16,6 +16,7 @@ import 'agents_roster.dart';
 import 'board_item.dart';
 import 'calendar_list_rules.dart';
 import 'chord_keymap.dart';
+import 'inbox_view.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
 import 'palette_recents.dart';
@@ -1279,6 +1280,7 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || c.account == null) return;
     c.signOut();
+    inboxView.reset();
     final cur = c.current;
     source = cur == null ? const EmptyNoteSource() : c.sourceFor(cur);
     syncMessage = null;
@@ -1635,6 +1637,10 @@ class AppState extends ChangeNotifier {
 
   /// Backs the sidebar search box so applying a saved view shows its text.
   final searchController = TextEditingController();
+
+  /// How the Inbox page was left; kept while the app runs, cleared on
+  /// sign-out and disconnect.
+  final InboxView inboxView = InboxView();
 
   /// Backs the Board's own search box (see [boardQuery]).
   final boardSearchController = TextEditingController();
@@ -3276,6 +3282,7 @@ class AppState extends ChangeNotifier {
   );
 
   Future<void> disconnect() async {
+    inboxView.reset();
     await session.disconnect();
     syncScheduler.sourceChanged();
   }
