@@ -58,9 +58,7 @@ class InboxDetail extends StatelessWidget {
 
   Widget _head(BuildContext context, InboxItem item) {
     final t = tokensOf(context);
-    final captured = item.reason == InboxReason.captured;
     final editable = state.inboxItemEditable(item);
-    final hasTarget = state.inboxHasTarget(item);
     final ago = relativeAgo(item.created, now);
     return CardBox(
       key: const Key('inbox-detail'),
@@ -84,8 +82,11 @@ class InboxDetail extends StatelessWidget {
                   style: t.type.titleStyle,
                 ),
               ),
+              if (editable && !narrowLayout(context))
+                _actions(context, item),
             ],
           ),
+          if (editable && narrowLayout(context)) _actions(context, item),
           Text(
             [
               inboxCaption(state, item, ago),
@@ -99,64 +100,68 @@ class InboxDetail extends StatelessWidget {
               key: const Key('inbox-detail-body'),
               child: MarkdownLite(item.body),
             ),
-          if (editable)
-            Row(
-              spacing: t.space.inlineGap,
-              children: [
-                if (item.closed)
-                  IconAction(
-                    key: const Key('inbox-detail-reopen'),
-                    tooltip: 'Reopen',
-                    icon: FLucideIcons.undo2,
-                    onPress: () => state.reopenInboxItem(item.uid),
-                  )
-                else ...[
-                  IconAction(
-                    key: const Key('inbox-detail-close'),
-                    tooltip: 'Close',
-                    icon: FLucideIcons.check,
-                    onPress: () => state.closeInboxItem(item.uid),
-                  ),
-                  if (onCloseAndNext != null)
-                    IconAction(
-                      key: const Key('inbox-detail-close-next'),
-                      tooltip: 'Close and next',
-                      icon: FLucideIcons.skipForward,
-                      onPress: () => onCloseAndNext!(),
-                    ),
-                ],
-                if (hasTarget)
-                  IconAction(
-                    key: const Key('inbox-detail-open'),
-                    tooltip: 'Open in place',
-                    icon: FLucideIcons.externalLink,
-                    onPress: () => state.openInboxTarget(
-                      item,
-                      mode: state.modifierOpenMode,
-                    ),
-                  ),
-                if (captured && !item.closed) ...[
-                  EditAction(
-                    key: const Key('inbox-detail-edit'),
-                    onPress: () => showEditCaptureDialog(context, state, item),
-                  ),
-                  IconAction(
-                    key: const Key('inbox-detail-task'),
-                    tooltip: 'File as task',
-                    icon: FLucideIcons.listPlus,
-                    onPress: () => fileInboxAsTaskDialog(context, state, item),
-                  ),
-                  IconAction(
-                    key: const Key('inbox-detail-note'),
-                    tooltip: 'File as note',
-                    icon: FLucideIcons.filePlus,
-                    onPress: () => state.fileInboxAsNote(item.uid),
-                  ),
-                ],
-              ],
-            ),
         ],
       ),
+    );
+  }
+
+  /// The item's actions as icon buttons, aligned right on the title row.
+  Widget _actions(BuildContext context, InboxItem item) {
+    final t = tokensOf(context);
+    final captured = item.reason == InboxReason.captured;
+    final hasTarget = state.inboxHasTarget(item);
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: t.space.inlineGap,
+      children: [
+        if (item.closed)
+          IconAction(
+            key: const Key('inbox-detail-reopen'),
+            tooltip: 'Reopen',
+            icon: FLucideIcons.undo2,
+            onPress: () => state.reopenInboxItem(item.uid),
+          )
+        else ...[
+          IconAction(
+            key: const Key('inbox-detail-close'),
+            tooltip: 'Close',
+            icon: FLucideIcons.check,
+            onPress: () => state.closeInboxItem(item.uid),
+          ),
+          if (onCloseAndNext != null)
+            IconAction(
+              key: const Key('inbox-detail-close-next'),
+              tooltip: 'Close and next',
+              icon: FLucideIcons.skipForward,
+              onPress: () => onCloseAndNext!(),
+            ),
+        ],
+        if (hasTarget)
+          IconAction(
+            key: const Key('inbox-detail-open'),
+            tooltip: 'Open in place',
+            icon: FLucideIcons.externalLink,
+            onPress: () => state.openInboxTargetInContext(item),
+          ),
+        if (captured && !item.closed) ...[
+          EditAction(
+            key: const Key('inbox-detail-edit'),
+            onPress: () => showEditCaptureDialog(context, state, item),
+          ),
+          IconAction(
+            key: const Key('inbox-detail-task'),
+            tooltip: 'File as task',
+            icon: FLucideIcons.listPlus,
+            onPress: () => fileInboxAsTaskDialog(context, state, item),
+          ),
+          IconAction(
+            key: const Key('inbox-detail-note'),
+            tooltip: 'File as note',
+            icon: FLucideIcons.filePlus,
+            onPress: () => state.fileInboxAsNote(item.uid),
+          ),
+        ],
+      ],
     );
   }
 

@@ -2399,6 +2399,47 @@ class AppState extends ChangeNotifier {
     return id == null ? openNote(target, mode: mode) : openItemIn(id, target);
   }
 
+  /// Opens what [item] points to where it lives: switches to its Space, goes
+  /// to the view of its kind (inside its project when it has one: the
+  /// project's Board, Calendar or Notes; else the Space's Tasks, Calendar or
+  /// Notes page) and shows it in the peek, like a click on a board card. On
+  /// a phone it opens the item full screen. False when it opened nothing.
+  Future<bool> openInboxTargetInContext(InboxItem item) async {
+    final target = item.targetUid;
+    if (target == null || !inboxHasTarget(item)) return false;
+    final id = _inboxHome(item.uid)?.spaceId;
+    if (id != null) {
+      if (catalog?.spaces.any((s) => s.id == id) != true) return false;
+      if (!await switchSpace(id)) return false;
+    }
+    final isTask = _isTask(target);
+    final isEvent = _isEvent(target);
+    final project = projectIndex.projectOf(target)?.uid;
+    if (!narrow) {
+      if (project != null) {
+        openProjectTab(project);
+        setProjectTab(
+          project,
+          isTask
+              ? ProjectTab.board
+              : isEvent
+              ? ProjectTab.calendar
+              : ProjectTab.notes,
+        );
+      } else {
+        showWorkspacePage(
+          isTask
+              ? WorkspacePage.tasks
+              : isEvent
+              ? WorkspacePage.calendar
+              : WorkspacePage.notes,
+        );
+      }
+    }
+    if (isTask && tasks.any((t) => t.uid == target)) selectedTaskUid = target;
+    return openNote(target, mode: OpenMode.peek);
+  }
+
   // ====================== end of INBOX block ============================
 
   /// Notes with this tag are folders: containers that may carry text (for
