@@ -11,8 +11,11 @@ import 'package:mcp_dart/mcp_dart.dart';
 import 'davdart.dart';
 import 'io.dart';
 import 'mcp_history.dart';
+import 'mcp_identity.dart';
 
 export 'mcp_history.dart';
+export 'agent_registry.dart';
+export 'mcp_identity.dart';
 
 /// Tool groups, selectable at start.
 enum ToolGroup {
@@ -69,7 +72,9 @@ folder per project; items sit in those folders (or elsewhere).
 How to work:
 - Call overview first, then list/get. Read before you write.
 - Pass writer as your own bot name on every write (it stamps the item, the
-  activity and the history).
+  activity and the history), unless the server tells you at the end of these
+  instructions that it assigned your identity: then it stamps you itself and
+  you do not pass writer or actor (a different name is refused).
 - Board statuses (${allowedStatuses.join(', ')}): todo = next up, doing =
   partly shipped, work remains, review = shipped and waiting on a human to
   check, backlog = not now, blocked = stuck, done, canceled. Move status only
@@ -105,7 +110,17 @@ McpServer buildMcpServer({
   String? backupDir,
   HistoryLog? history,
   String? defaultWriter,
+  AgentIdentity? identity,
 }) {
+  if (identity != null) {
+    // The server's identity wins: role groups intersect the process groups,
+    // and every write is stamped with the name.
+    groups = {
+      for (final g in groups)
+        if (identity.role.groups.contains(g)) g,
+    };
+    defaultWriter = identity.name;
+  }
   items = _asAgent(items, defaultWriter);
   if (groups.contains(ToolGroup.admin) && (backupDir ?? '').isEmpty) {
     throw ArgumentError(
@@ -116,7 +131,13 @@ McpServer buildMcpServer({
   final server = McpServer(
     const Implementation(name: 'davdart', version: '0.1.0'),
     options: McpServerOptions(
-      instructions: mcpInstructions,
+      instructions: identity == null
+          ? mcpInstructions
+          : '$mcpInstructions\n'
+              'Your identity here is "${identity.name}" (role '
+              '${identity.role.name}), assigned by the server from your token. '
+              'It stamps your writes, activity and history: do not pass writer '
+              'or actor; a different name is refused.',
       capabilities: const ServerCapabilities(tools: ServerCapabilitiesTools()),
     ),
   );
@@ -145,7 +166,28 @@ McpServer buildMcpServer({
       ),
       callback: (args, extra) async {
         try {
-          return _ok(await fn(_A(args)));
+          if (identity != null && name != 'history') {
+            // History filters by writer/actor, so it may name anyone.
+            for (final k in const ['writer', 'actor']) {
+              final v = args[k];
+              if (v is! String) continue;
+              final c = cleanName(v);
+              if (c != null && c != identity.name) {
+                return _err(
+                  'this server assigns your identity "${identity.name}": '
+                  '$k "$v" is refused. Omit $k (or pass "${identity.name}").',
+                );
+              }
+            }
+          }
+          // Validated above: drop the (equal) self-declared names so the
+          // identity is stamped exactly as configured.
+          final keep = identity == null || name == 'history';
+          return _ok(await fn(_A(keep
+              ? args
+              : ({...args}
+                ..remove('writer')
+                ..remove('actor')))));
         } on _ArgError catch (e) {
           return _err('bad arguments: ${e.message}');
         } on ItemServiceException catch (e) {

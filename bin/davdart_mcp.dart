@@ -10,7 +10,26 @@ const _usage = '''davdart_mcp: MCP server over davdart notes, tasks and events.
   --stdio                      serve on stdin/stdout (default)
   --http PORT                  serve Streamable HTTP at /mcp instead
   --bind ADDR                  HTTP bind address (default 127.0.0.1)
-  --token-env VAR              HTTP: env var holding the bearer token (required)
+  --token-env VAR              HTTP: env var holding one shared bearer token
+                               (identity = --default-writer, as before)
+  --tokens-file PATH           HTTP: per-agent identities (JSON), instead of
+                               --token-env (the two are exclusive). Manage it
+                               with `davdart agents add|list|revoke|role`; it
+                               holds each token's sha256, never the token:
+                                 {"agents":[{"name":"crx","role":"lead",
+                                  "sha256":"<hex>","created":"..."}, ...]}
+                               (a hand-written entry may carry "token" (24+
+                               chars) instead of sha256.) Each token is an
+                               identity: the server stamps its name as
+                               writer/actor and refuses a different writer or
+                               actor argument. Roles: reader = read tools;
+                               contributor = read + write; lead = contributor +
+                               delete; admin is never granted by a role (role
+                               groups are intersected with --tools). The file is
+                               re-read when it changes: add, revoke or a role
+                               change applies on the next request, also to open
+                               sessions. Checked at start; a bad file refuses to
+                               start (later a bad file denies everyone).
   --allow-host NAME            HTTP: extra Host header to accept (repeatable)
   --tools read,write,delete,admin
                                tool groups to expose (default: read).
@@ -39,6 +58,7 @@ Future<void> main(List<String> args) async {
   int? httpPort;
   var bind = '127.0.0.1';
   String? tokenEnv;
+  String? tokensFile;
   String? backupDir;
   String? historyFile;
   String? defaultWriter;
@@ -62,6 +82,8 @@ Future<void> main(List<String> args) async {
         bind = val(++i);
       case '--token-env':
         tokenEnv = val(++i);
+      case '--tokens-file':
+        tokensFile = val(++i);
       case '--allow-host':
         hosts.add(val(++i));
       case '--backup-dir':
@@ -92,13 +114,31 @@ Future<void> main(List<String> args) async {
   }
 
   String? token;
+  FileAgentRegistry? agents;
+  if (tokensFile != null && tokenEnv != null) {
+    _die('--tokens-file and --token-env are exclusive');
+  }
   if (!stdio) {
-    if (tokenEnv == null) _die('--http needs --token-env VAR (no open HTTP)');
-    token = Platform.environment[tokenEnv];
-    if (token == null || token.isEmpty) {
-      _die('environment variable $tokenEnv is empty or unset; refusing to '
-          'start HTTP without a token');
+    if (tokensFile != null) {
+      try {
+        agents = FileAgentRegistry(tokensFile,
+            onProblem: (m) => stderr.writeln('davdart_mcp: $m'));
+      } on FormatException catch (e) {
+        _die('tokens file: ${e.message}');
+      }
+    } else {
+      if (tokenEnv == null) {
+        _die('--http needs --token-env VAR or --tokens-file PATH '
+            '(no open HTTP)');
+      }
+      token = Platform.environment[tokenEnv];
+      if (token == null || token.isEmpty) {
+        _die('environment variable $tokenEnv is empty or unset; refusing to '
+            'start HTTP without a token');
+      }
     }
+  } else if (tokensFile != null) {
+    _die('--tokens-file needs --http');
   }
 
   final ({ItemService items, CollectionService collections}) svc;
@@ -109,24 +149,30 @@ Future<void> main(List<String> args) async {
   } on Object catch (e) {
     _die('cannot read the configured collection pairing: $e');
   }
-  McpServer make() => buildMcpServer(
+  final log = historyFile == null ? null : HistoryLog(historyFile);
+  McpServer make([AgentIdentity? who]) => buildMcpServer(
       items: svc.items,
       collections: svc.collections,
       groups: enabled,
       backupDir: backupDir,
-      history: historyFile == null ? null : HistoryLog(historyFile),
-      defaultWriter: defaultWriter);
+      history: log,
+      defaultWriter: defaultWriter,
+      identity: who);
 
   final names = (enabled.map((g) => g.name).toList()..sort()).join(',');
   if (stdio) {
     await make().connect(StdioServerTransport());
     stderr.writeln('davdart_mcp: stdio, tools: $names');
   } else {
-    final http = buildHttpServer(make,
-        token: token!, port: httpPort!, host: bind, allowedHosts: hosts);
+    final http = agents != null
+        ? buildAgentHttpServer(make,
+            registry: agents, port: httpPort!, host: bind, allowedHosts: hosts)
+        : buildHttpServer(make,
+            token: token!, port: httpPort!, host: bind, allowedHosts: hosts);
     await http.start();
+    final who = agents == null ? '' : ', per-agent tokens: $tokensFile';
     stderr.writeln(
-        'davdart_mcp: http://$bind:${http.boundPort}/mcp, tools: $names');
+        'davdart_mcp: http://$bind:${http.boundPort}/mcp, tools: $names$who');
     await ProcessSignal.sigint.watch().first;
     await http.stop();
   }

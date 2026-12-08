@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:davdart/agent_registry.dart';
 import 'package:davdart/davdart.dart';
 import 'package:davdart/io.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +56,9 @@ aliases (old output kept): list, board, show TEXT, add TITLE [BODY], new TITLE [
   append MATCH (text on stdin), task TITLE [--tags a,b --status S] (description on stdin),
   folder TITLE [--under MATCH] (text on stdin), export DIR [--no-threads] (backup: includes comment/inbox notes), rm UID
 dates: YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z]
+agents (MCP per-agent tokens; no network; file: --file PATH, else DAVDART_AGENTS_FILE, else ~/.config/davdart/agents.json):
+  agents add NAME --role reader|contributor|lead   (prints the token ONCE; the file keeps only its sha256)
+  agents list | revoke NAME | role NAME ROLE        (the MCP server picks changes up on the next request)
 exit codes: 0 ok, 1 failed, 2 usage, 3 refused by an access flag
 config: url (the collection), user, password, optional home (calendar home for collections) in
 ~/.config/davdart/credentials (key=value lines) or DAVDART_URL, DAVDART_USER, DAVDART_PASSWORD, DAVDART_HOME''';
@@ -217,6 +221,7 @@ Future<int> runCli(
   }
   final cmd = p.positional.first;
   final rest = p.positional.sublist(1);
+  if (cmd == 'agents') return _agentsCommand(p, rest, environ, o, e);
   const known = {
     'overview',
     'list',
@@ -1231,5 +1236,89 @@ class _Ctx {
       default:
         throw UsageError('collections: unknown subcommand "$sub"');
     }
+  }
+}
+
+/// `davdart agents ...`: manages the MCP agents file (see `--tokens-file` of
+/// davdart_mcp). Never prints a stored token; `add` prints the new one once.
+int _agentsCommand(
+  Parsed p,
+  List<String> rest,
+  Map<String, String> environ,
+  StringSink o,
+  StringSink e,
+) {
+  final path = p.opt('file') ?? defaultAgentsFile(environ);
+  final sub = rest.isEmpty ? '' : rest.first;
+  AgentRole? role(String? s) {
+    final r = s == null ? null : AgentRole.byName(s);
+    if (r == null) {
+      e.writeln('role must be one of '
+          '${AgentRole.values.map((r) => r.name).join(', ')}');
+    }
+    return r;
+  }
+
+  try {
+    switch (sub) {
+      case 'add':
+        if (rest.length != 2) {
+          e.writeln('usage: agents add NAME --role reader|contributor|lead');
+          return 2;
+        }
+        final r = role(p.opt('role'));
+        if (r == null) return 2;
+        final token = addAgent(path, rest[1], r);
+        o.writeln('agent ${rest[1]} (${r.name}) added to $path');
+        o.writeln('token (shown once, not stored): $token');
+        o.writeln('MCP: send it as "Authorization: Bearer <token>" to the '
+            'server\'s /mcp URL (davdart_mcp --http PORT --tokens-file $path)');
+        return 0;
+      case 'list':
+        final entries = readAgentEntries(path);
+        if (p.flag('json')) {
+          o.writeln(jsonEncode([
+            for (final a in entries)
+              {'name': a.name, 'role': a.role.name, 'created': a.created},
+          ]));
+        } else if (entries.isEmpty) {
+          o.writeln('no agents in $path');
+        } else {
+          for (final a in entries) {
+            o.writeln('${a.name}\t${a.role.name}\t${a.created ?? '-'}');
+          }
+        }
+        return 0;
+      case 'revoke':
+        if (rest.length != 2) {
+          e.writeln('usage: agents revoke NAME');
+          return 2;
+        }
+        if (!revokeAgent(path, rest[1])) {
+          e.writeln('no agent "${rest[1]}" in $path');
+          return 1;
+        }
+        o.writeln('revoked ${rest[1]}: its token stops working on the next request');
+        return 0;
+      case 'role':
+        if (rest.length != 3) {
+          e.writeln('usage: agents role NAME reader|contributor|lead');
+          return 2;
+        }
+        final r = role(rest[2]);
+        if (r == null) return 2;
+        if (!setAgentRole(path, rest[1], r)) {
+          e.writeln('no agent "${rest[1]}" in $path');
+          return 1;
+        }
+        o.writeln('${rest[1]} is now ${r.name}');
+        return 0;
+      default:
+        e.writeln('usage: agents add|list|revoke|role (see davdart --help)');
+        return 2;
+    }
+  } on FormatException catch (x) {
+    e.writeln(x.message);
+    return 1;
   }
 }
