@@ -585,6 +585,62 @@ void main() {
     expect(_k('inbox-filter-badge'), findsOneWidget);
   });
 
+  testWidgets('tab visibility and counts follow the Status', (t) async {
+    final s = await _app(t);
+    await t.runAsync(() async {
+      for (final u in ['n', 'k', 'r']) {
+        await s.closeInboxItem(u);
+      }
+    });
+    await t.pumpAndSettle();
+    // Open: one mention is left, no request.
+    expect(find.text('All 1'), findsOneWidget);
+    expect(find.text('Mentions 1'), findsOneWidget);
+    expect(_k('inbox-tab-requests'), findsNothing);
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-status-done'));
+    await t.pumpAndSettle();
+    expect(find.text('All 3'), findsOneWidget);
+    expect(find.text('Mentions 2'), findsOneWidget);
+    expect(find.text('Requests 1'), findsOneWidget);
+    await t.tap(_k('inbox-filter-status-all'));
+    await t.pumpAndSettle();
+    expect(find.text('All 4'), findsOneWidget);
+    expect(find.text('Mentions 3'), findsOneWidget);
+    expect(find.text('Requests 1'), findsOneWidget);
+    // The badge source and Home's count stay open-only.
+    expect(s.inboxCount, 1);
+  });
+
+  testWidgets('a remembered kind that is all closed stays under Done', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await t.runAsync(() async {
+      for (final u in ['e', 'n', 'k']) {
+        await s.closeInboxItem(u);
+      }
+    });
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-status-done'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    await _tapTab(t, 'mentions');
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-n'), findsOneWidget);
+    s.showPersonalPage(Section.tasks);
+    await t.pumpAndSettle();
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(s.inboxView.tab, InboxTab.mentions);
+    expect(find.text('Mentions 3'), findsOneWidget);
+    expect(_k('inbox-item-n'), findsOneWidget);
+  });
+
   testWidgets('a selection purged while away gives way on return', (t) async {
     final s = await _app(t);
     await _select(t, 'n');
@@ -904,6 +960,22 @@ void main() {
       await t.runAsync(() => r.c.sourceFor(r.other).delete('xk'));
       expect(await t.runAsync(() => s.deleteInboxItem('xk')), isTrue);
       expect(s.inboxItemById('xk'), isNull);
+    });
+
+    testWidgets('a delete that fails says so', (t) async {
+      final r = await two(t);
+      final reasons = <String>[];
+      r.s.onNotSaved = reasons.add;
+      await _select(t, 'xn');
+      await t.tap(_k('inbox-detail-delete'));
+      await t.pumpAndSettle();
+      // The Space stops taking writes while the dialog is open.
+      final at = r.c.spaces.indexWhere((x) => x.id == r.other);
+      r.c.spaces[at] = SpaceInfo(r.other, 'Craftox', notes: false);
+      await t.tap(_k('inbox-delete-confirm'));
+      await t.pumpAndSettle();
+      expect(reasons, ['could not delete']);
+      expect(r.s.inboxItemById('xn'), isNotNull);
     });
 
     testWidgets('a stale snapshot does not clobber fields changed since', (
