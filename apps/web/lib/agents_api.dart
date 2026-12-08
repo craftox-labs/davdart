@@ -1,0 +1,247 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show IOException;
+
+import 'package:davdart/agent_registry.dart';
+import 'package:http/http.dart' as http;
+import 'package:shelf/shelf.dart';
+
+const defaultMcpPublicUrl = 'https://tm-serve.tailf6fba0.ts.net:8766/mcp';
+const _maxBody = 64 * 1024;
+const _maxFailures = 10;
+const _window = Duration(minutes: 1);
+
+/// Agent management for the app, under `/agents-api/` (JSON).
+///
+/// Auth: the caller's HTTP Basic credentials are checked against the Radicale
+/// at [upstream] (any user it accepts may manage agents). CSRF: every request
+/// needs `X-Davdart: 1`, and POST/PATCH need `Content-Type: application/json`,
+/// so a cross-origin page cannot send one without a CORS preflight (which this
+/// server never grants). Failed logins are limited per client IP in memory.
+/// The registry file is [agentsFile] (the same file `davdart agents` edits).
+/// Tokens and secrets are never logged; responses carry `Cache-Control:
+/// no-store`.
+Handler agentsApi({
+  required Uri upstream,
+  required String agentsFile,
+  String mcpUrl = defaultMcpPublicUrl,
+  http.Client? client,
+  DateTime Function()? clock,
+}) {
+  final c = client ?? http.Client();
+  final now = clock ?? DateTime.now;
+  final failures = <String, List<DateTime>>{};
+
+  Response json(int status, Object? body) => Response(
+        status,
+        body: jsonEncode(body),
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+        },
+      );
+  Response err(int status, String msg) => json(status, {'error': msg});
+
+  String ipOf(Request req) {
+    final info = req.context['shelf.io.connection_info'];
+    try {
+      final a = (info as dynamic)?.remoteAddress;
+      return a == null ? 'unknown' : (a.address as String);
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+
+  bool blocked(String ip) {
+    final l = failures[ip];
+    if (l == null) return false;
+    final cut = now().subtract(_window);
+    l.removeWhere((t) => t.isBefore(cut));
+    if (l.isEmpty) failures.remove(ip);
+    return l.length >= _maxFailures;
+  }
+
+  /// null = ok, else the response to send.
+  Future<Response?> authenticate(Request req, String ip) async {
+    if (blocked(ip)) return err(429, 'too many failed logins, try later');
+    final auth = req.headers['authorization'];
+    var ok = false;
+    if (auth != null && auth.toLowerCase().startsWith('basic ')) {
+      final probe = http.Request('PROPFIND', upstream.replace(path: '/'))
+        ..followRedirects = false
+        ..headers['Authorization'] = auth
+        ..headers['Depth'] = '0';
+      try {
+        final res = await (() async => http.Response.fromStream(
+                  await c.send(probe),
+                ))()
+            .timeout(const Duration(seconds: 10));
+        if (res.statusCode == 401 || res.statusCode == 403) {
+          ok = false;
+        } else if (res.statusCode >= 200 && res.statusCode < 300) {
+          ok = true;
+        } else {
+          return err(502, 'login check failed');
+        }
+      } on TimeoutException {
+        return err(504, 'login check timed out');
+      } on Exception {
+        return err(502, 'login check unavailable');
+      }
+    }
+    if (!ok) {
+      (failures[ip] ??= []).add(now());
+      return err(401, 'login required');
+    }
+    return null;
+  }
+
+  Map<String, Object?> view(AgentEntry e) => {
+        'name': e.name,
+        'role': e.role.name,
+        'created': e.created,
+        'webhook': e.webhook == null
+            ? null
+            : {'url': e.webhook, 'hasSecret': e.webhookSecret != null},
+      };
+
+  Future<Object?> readJson(Request req) async {
+    final len = req.contentLength;
+    if (len != null && len > _maxBody) throw const _Bad('body too large');
+    final body = <int>[];
+    await for (final chunk in req.read()) {
+      body.addAll(chunk);
+      if (body.length > _maxBody) throw const _Bad('body too large');
+    }
+    try {
+      return jsonDecode(utf8.decode(body));
+    } on FormatException {
+      throw const _Bad('body must be JSON');
+    }
+  }
+
+  AgentRole roleOf(Object? v) {
+    final r = v is String ? AgentRole.byName(v) : null;
+    if (r == null) {
+      throw _Bad(
+          'role must be one of ${AgentRole.values.map((r) => r.name).join(', ')}');
+    }
+    return r;
+  }
+
+  return (Request req) async {
+    if (req.headers['x-davdart'] != '1') {
+      return err(403, 'missing X-Davdart header');
+    }
+    final m = req.method.toUpperCase();
+    final hasBody =
+        m == 'POST' && req.url.pathSegments.length == 2 || m == 'PATCH';
+    if (hasBody) {
+      final ct = (req.headers['content-type'] ?? '').toLowerCase();
+      if (ct.split(';').first.trim() != 'application/json') {
+        return err(403, 'Content-Type must be application/json');
+      }
+    }
+    final denied = await authenticate(req, ipOf(req));
+    if (denied != null) return denied;
+
+    final List<String> segs;
+    try {
+      segs = [for (final s in req.url.pathSegments) Uri.decodeComponent(s)];
+    } on FormatException {
+      return err(400, 'bad path');
+    }
+    // segs: agents-api, agents[, name[, rotate]]
+    if (segs.length < 2 || segs.length > 4 || segs[1] != 'agents') {
+      return err(404, 'not found');
+    }
+    try {
+      if (segs.length == 2) {
+        if (m == 'GET') {
+          return json(200, {
+            'agents': [for (final e in readAgentEntries(agentsFile)) view(e)],
+          });
+        }
+        if (m == 'POST') {
+          final b = await readJson(req);
+          if (b is! Map || b['name'] is! String) {
+            return err(400, 'name (string) and role are required');
+          }
+          final role = roleOf(b['role']);
+          final name = checkAgentName(b['name'] as String);
+          final token = addAgent(agentsFile, name, role);
+          return json(201, {
+            'name': name,
+            'role': role.name,
+            'token': token,
+            'mcpUrl': mcpUrl,
+          });
+        }
+        return err(405, 'method not allowed');
+      }
+      final name = checkAgentName(segs[2]);
+      if (segs.length == 4) {
+        if (segs[3] != 'rotate') return err(404, 'not found');
+        if (m != 'POST') return err(405, 'method not allowed');
+        final token = rotateAgentToken(agentsFile, name);
+        return token == null
+            ? err(404, 'no such agent')
+            : json(200, {'token': token});
+      }
+      if (m == 'DELETE') {
+        return revokeAgent(agentsFile, name)
+            ? Response(204, headers: {'cache-control': 'no-store'})
+            : err(404, 'no such agent');
+      }
+      if (m == 'PATCH') {
+        final b = await readJson(req);
+        if (b is! Map) return err(400, 'body must be an object');
+        AgentRole? role;
+        if (b.containsKey('role')) role = roleOf(b['role']);
+        var setHook = false;
+        String? url;
+        if (b.containsKey('webhook')) {
+          setHook = true;
+          final w = b['webhook'];
+          if (w != null) {
+            if (w is! Map || w['url'] is! String) {
+              return err(400, 'webhook must be null or {"url": string}');
+            }
+            url = w['url'] as String;
+          }
+        }
+        final r = updateAgent(agentsFile, name,
+            role: role, setWebhook: setHook, webhookUrl: url);
+        if (r == null) return err(404, 'no such agent');
+        return json(200, {
+          ...view(r.entry),
+          if (r.newWebhookSecret != null) 'webhookSecret': r.newWebhookSecret,
+        });
+      }
+      if (m == 'GET') {
+        final e = readAgentEntries(agentsFile)
+            .where((e) => e.name == name)
+            .firstOrNull;
+        return e == null ? err(404, 'no such agent') : json(200, view(e));
+      }
+      return err(405, 'method not allowed');
+    } on _Bad catch (e) {
+      return err(400, e.message);
+    } on AgentExistsException {
+      return err(409, 'agent already exists');
+    } on FormatException catch (e) {
+      // Name, URL and similar validation. A broken registry file also lands
+      // here; its message names the file, so do not echo it.
+      final msg = e.message;
+      if (msg.contains(agentsFile)) return err(500, 'agents file unreadable');
+      return err(400, msg);
+    } on IOException {
+      return err(500, 'agents file not writable');
+    }
+  };
+}
+
+class _Bad implements Exception {
+  const _Bad(this.message);
+  final String message;
+}

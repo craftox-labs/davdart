@@ -80,6 +80,8 @@ class AgentEntry {
     this.sha256,
     this.token,
     this.created,
+    this.webhook,
+    this.webhookSecret,
   });
   final String name;
   final AgentRole role;
@@ -87,11 +89,41 @@ class AgentEntry {
   final String? token;
   final String? created;
 
+  /// Optional delivery webhook (http/https URL, no credentials) and the HMAC
+  /// secret used to sign deliveries. Neither affects authentication.
+  final String? webhook;
+  final String? webhookSecret;
+
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
   AgentEntry withRole(AgentRole r) => AgentEntry(
-      name: name, role: r, sha256: sha256, token: token, created: created);
+      name: name,
+      role: r,
+      sha256: sha256,
+      token: token,
+      created: created,
+      webhook: webhook,
+      webhookSecret: webhookSecret);
+
+  /// A copy with a new token hash (any plain token is dropped).
+  AgentEntry withHash(String hash) => AgentEntry(
+      name: name,
+      role: role,
+      sha256: hash,
+      created: created,
+      webhook: webhook,
+      webhookSecret: webhookSecret);
+
+  /// A copy with the webhook set (both given) or cleared (both null).
+  AgentEntry withWebhook(String? url, String? secret) => AgentEntry(
+      name: name,
+      role: role,
+      sha256: sha256,
+      token: token,
+      created: created,
+      webhook: url,
+      webhookSecret: secret);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -99,6 +131,8 @@ class AgentEntry {
         if (sha256 != null) 'sha256': sha256,
         if (token != null) 'token': token,
         if (created != null) 'created': created,
+        if (webhook != null) 'webhook': webhook,
+        if (webhookSecret != null) 'webhookSecret': webhookSecret,
       };
 
   /// Never shows the token or hash.
@@ -160,6 +194,14 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (created != null && created is! String) {
       throw FormatException('$where ($name): created must be a string');
     }
+    final webhook = e['webhook'];
+    final webhookSecret = e['webhookSecret'];
+    if (webhook != null && webhook is! String) {
+      throw FormatException('$where ($name): webhook must be a string');
+    }
+    if (webhookSecret != null && webhookSecret is! String) {
+      throw FormatException('$where ($name): webhookSecret must be a string');
+    }
     if (!names.add(name)) throw FormatException('duplicate name "$name"');
     final entry = AgentEntry(
       name: name,
@@ -167,6 +209,8 @@ List<AgentEntry> parseAgentEntries(String text) {
       sha256: sha as String?,
       token: token as String?,
       created: created as String?,
+      webhook: webhook as String?,
+      webhookSecret: webhookSecret as String?,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
@@ -311,6 +355,8 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 role: e.role,
                 sha256: e.hash,
                 created: e.created,
+                webhook: e.webhook,
+                webhookSecret: e.webhookSecret,
               ),
     ];
     tmp.writeAsStringSync(
@@ -351,19 +397,45 @@ String defaultAgentsFile(Map<String, String> env) {
   return '$home/.config/davdart/agents.json';
 }
 
+/// Thrown by [addAgent] when the name is taken.
+class AgentExistsException extends FormatException {
+  AgentExistsException(String name)
+      : super('agent "$name" already exists (revoke it first)');
+}
+
+/// 32 random bytes, base64url, no padding.
+String _randomSecret() {
+  final rnd = Random.secure();
+  return base64Url
+      .encode([for (var i = 0; i < 32; i++) rnd.nextInt(256)])
+      .replaceAll('=', '');
+}
+
+/// [url] if it is an http(s) URL with a host and no credentials, else a
+/// [FormatException] (the message never repeats the URL).
+String checkWebhookUrl(String url) {
+  final u = Uri.tryParse(url.trim());
+  if (u == null ||
+      !u.hasScheme ||
+      (u.scheme != 'http' && u.scheme != 'https') ||
+      u.host.isEmpty ||
+      u.userInfo.isNotEmpty ||
+      u.hasFragment) {
+    throw const FormatException(
+      'webhook url must be an http(s) URL with a host, no credentials, no #',
+    );
+  }
+  return u.toString();
+}
+
 /// Adds an agent and returns its new token (shown once: only its hash is
 /// stored). 32 random bytes, base64url.
 String addAgent(String path, String name, AgentRole role, {DateTime? now}) {
   final n = checkAgentName(name);
   return _locked(path, () {
     final entries = readAgentEntries(path);
-    if (entries.any((e) => e.name == n)) {
-      throw FormatException('agent "$n" already exists (revoke it first)');
-    }
-    final rnd = Random.secure();
-    final token = base64Url
-        .encode([for (var i = 0; i < 32; i++) rnd.nextInt(256)])
-        .replaceAll('=', '');
+    if (entries.any((e) => e.name == n)) throw AgentExistsException(n);
+    final token = _randomSecret();
     entries.add(AgentEntry(
       name: n,
       role: role,
@@ -394,3 +466,54 @@ bool setAgentRole(String path, String name, AgentRole role) =>
       writeAgentEntries(path, entries);
       return true;
     });
+
+/// Replaces an agent's token and returns the new one (shown once); null when
+/// the agent does not exist. The old token stops working.
+String? rotateAgentToken(String path, String name) => _locked(path, () {
+      final entries = readAgentEntries(path);
+      final i = entries.indexWhere((e) => e.name == name);
+      if (i < 0) return null;
+      final token = _randomSecret();
+      entries[i] = entries[i].withHash(hashAgentToken(token));
+      writeAgentEntries(path, entries);
+      return token;
+    });
+
+/// Result of [updateAgent]: the stored entry and, when a webhook URL was just
+/// set, its new secret (shown once).
+class AgentUpdate {
+  const AgentUpdate(this.entry, this.newWebhookSecret);
+  final AgentEntry entry;
+  final String? newWebhookSecret;
+}
+
+/// Changes an agent's [role] and/or webhook in one locked write. With
+/// [setWebhook], [webhookUrl] sets the URL (validated, new secret generated)
+/// or, when null, clears the webhook and its secret. Null result: no such
+/// agent.
+AgentUpdate? updateAgent(
+  String path,
+  String name, {
+  AgentRole? role,
+  bool setWebhook = false,
+  String? webhookUrl,
+}) {
+  final url = setWebhook && webhookUrl != null
+      ? checkWebhookUrl(webhookUrl)
+      : null;
+  return _locked(path, () {
+    final entries = readAgentEntries(path);
+    final i = entries.indexWhere((e) => e.name == name);
+    if (i < 0) return null;
+    var e = entries[i];
+    if (role != null) e = e.withRole(role);
+    String? secret;
+    if (setWebhook) {
+      secret = url == null ? null : _randomSecret();
+      e = e.withWebhook(url, secret);
+    }
+    entries[i] = e;
+    writeAgentEntries(path, entries);
+    return AgentUpdate(e, secret);
+  });
+}

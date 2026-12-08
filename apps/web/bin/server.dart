@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:davdart/agent_registry.dart';
 import 'package:davdart/davdart.dart';
 import 'package:davdart/io.dart';
+import 'package:davdart_web/agents_api.dart';
 import 'package:davdart_web/dav_proxy.dart';
 import 'package:davdart_web/gzip_static.dart';
 import 'package:davdart_web/host_guard.dart';
@@ -54,8 +56,26 @@ Future<void> main(List<String> args) async {
   final dav = (upstreamEnv == null || upstreamEnv.isEmpty)
       ? null
       : davProxy(Uri.parse(upstreamEnv));
+  // Agent management (/agents-api/), on when the upstream is set: logins are
+  // checked against it. Registry file: DAVDART_AGENTS_FILE, else
+  // ~/.config/davdart/agents.json. DAVDART_MCP_PUBLIC_URL is the MCP URL shown
+  // to new agents.
+  final env = Platform.environment;
+  final agents = (upstreamEnv == null || upstreamEnv.isEmpty)
+      ? null
+      : agentsApi(
+          upstream: Uri.parse(upstreamEnv),
+          agentsFile: defaultAgentsFile(env),
+          mcpUrl: (env['DAVDART_MCP_PUBLIC_URL'] ?? '').isEmpty
+              ? defaultMcpPublicUrl
+              : env['DAVDART_MCP_PUBLIC_URL']!,
+        );
   Future<Response> handler(Request req) async {
     final path = req.url.path;
+    if (agents != null &&
+        (path == 'agents-api' || path.startsWith('agents-api/'))) {
+      return agents(req);
+    }
     if (dav != null && (path == 'dav' || path.startsWith('dav/'))) {
       return dav(req);
     }

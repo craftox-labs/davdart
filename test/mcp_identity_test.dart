@@ -48,6 +48,27 @@ void main() {
       expect(a.first.toString(), isNot(contains(_tA)));
     });
 
+    test('webhook fields survive role change, rotate and rewrite', () {
+      final dir = Directory.systemTemp.createTempSync('reg');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final f = '${dir.path}/agents.json';
+      final t = addAgent(f, 'a', AgentRole.reader);
+      final up = updateAgent(f, 'a',
+          setWebhook: true, webhookUrl: 'https://h.test/x')!;
+      expect(up.newWebhookSecret, isNotNull);
+      expect(setAgentRole(f, 'a', AgentRole.lead), isTrue);
+      final t2 = rotateAgentToken(f, 'a')!;
+      final e = readAgentEntries(f).single;
+      expect(e.webhook, 'https://h.test/x');
+      expect(e.webhookSecret, up.newWebhookSecret);
+      expect(e.role, AgentRole.lead);
+      final reg = FileAgentRegistry(f);
+      expect(reg.lookup(t), isNull);
+      expect(reg.lookup(t2)?.name, 'a');
+      expect(rotateAgentToken(f, 'zz'), isNull);
+      expect(() => checkWebhookUrl('https://u:p@h/'), throwsFormatException);
+    });
+
     void bad(String why, String text, String needle) {
       test('refuses $why', () {
         expect(
