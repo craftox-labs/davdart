@@ -286,6 +286,84 @@ void main() {
     expect(t.getRect(_k('inbox-split-list')).width, 400);
   });
 
+  testWidgets('Show closed with everything closed lists the closed items', (
+    t,
+  ) async {
+    final s = await _app(t);
+    for (final u in ['r', 'e', 'n', 'k']) {
+      await s.closeInboxItem(u);
+    }
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-empty'), findsOneWidget);
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-closed'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-empty'), findsNothing);
+    expect(_k('inbox-item-k'), findsOneWidget);
+    expect(_k('inbox-item-r'), findsOneWidget);
+  });
+
+  testWidgets('filters are built from the listed items and can be cleared', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-filter-from-claude'), findsOneWidget);
+    await t.tap(_k('inbox-filter-from-claude'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-r'), findsNothing);
+    // claude's items all close: the sender is no longer offered, and its
+    // choice is dropped instead of leaving an empty list.
+    for (final u in ['e', 'n', 'k']) {
+      await s.closeInboxItem(u);
+    }
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-r'), findsOneWidget);
+    expect(_k('inbox-filter-badge'), findsNothing);
+    // The menu is still open.
+    expect(_k('inbox-filter-from-claude'), findsNothing);
+    expect(_k('inbox-filter-closed'), findsOneWidget);
+    // With Show closed the sender is offered again.
+    await t.tap(_k('inbox-filter-closed'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-filter-from-claude'), findsOneWidget);
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    // A tab with nothing offers to clear the filters.
+    await t.tap(_k('inbox-tab-captured'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-no-match'), findsOneWidget);
+    await t.tap(_k('inbox-clear-filters'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-no-match'), findsNothing);
+    expect(_k('inbox-item-r'), findsOneWidget);
+    expect(_k('inbox-item-e'), findsNothing); // Show closed was cleared too
+  });
+
+  testWidgets('the pane follows the list when a tab or the search moves on', (
+    t,
+  ) async {
+    await _app(t);
+    await _select(t, 'k');
+    await t.tap(_k('inbox-tab-requests'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, '@crx do the thing');
+    await t.tap(_k('inbox-tab-all'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: _k('inbox-search'),
+        matching: find.byType(EditableText),
+      ),
+      'nothing like this',
+    );
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-title'), findsNothing);
+    expect(_k('inbox-detail-empty'), findsOneWidget);
+  });
+
   testWidgets('Close and next advances within the selected tab', (t) async {
     final s = await _app(t);
     // r is a request, e, n and k are mentions: the Mentions tab is e, n, k.
