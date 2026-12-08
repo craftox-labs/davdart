@@ -461,14 +461,17 @@ void main() {
       final search = t.getRect(_k('inbox-search'));
       final filter = t.getRect(_k('inbox-filter'));
       final row = t.getRect(_k('inbox-item-i1'));
-      // Under its header, then the capture box, the toolbar and the rows.
-      expect(capture.top, greaterThan(header.bottom));
-      expect(search.top, greaterThan(capture.bottom));
+      // Under its header, the search and filter come first, then the capture
+      // box, then the rows.
+      expect(search.top, greaterThan(header.bottom));
       expect(filter.top, greaterThanOrEqualTo(search.top));
-      expect(row.top, greaterThan(search.bottom));
+      expect(capture.top, greaterThan(search.bottom));
+      expect(row.top, greaterThan(capture.bottom));
       // One left edge for the page's content.
-      expect(capture.left, closeTo(search.left, 1));
-      expect(row.left, closeTo(search.left, 1));
+      if (w < Tokens.gridBreakpoint) {
+        expect(capture.left, closeTo(search.left, 1));
+        expect(row.left, closeTo(search.left, 1));
+      }
       if (w >= Tokens.tableBreakpoint) {
         // Wide: the page names itself in the header row, and the search and
         // the menus share the toolbar's row.

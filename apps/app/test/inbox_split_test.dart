@@ -4,6 +4,7 @@ import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
+import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/services.dart';
@@ -107,6 +108,33 @@ void main() {
     await _select(t, 'n');
     expect(t.widget<Text>(_k('inbox-target-title')).data, 'Spec');
     expect(find.text('The spec text'), findsOneWidget);
+  });
+
+  testWidgets('split layout: list in a card, narrow left, capture inside', (
+    t,
+  ) async {
+    await _app(t);
+    final search = t.getRect(_k('inbox-search'));
+    final capture = t.getRect(_k('inbox-page-capture'));
+    final list = t.getRect(_k('inbox-split-list'));
+    final detail = t.getRect(_k('inbox-split-detail'));
+    // The search leads; the capture box heads the left column above the rows.
+    expect(capture.top, greaterThan(search.bottom));
+    expect(capture.left, greaterThanOrEqualTo(list.left));
+    expect(capture.right, lessThanOrEqualTo(list.right));
+    expect(t.getRect(_k('inbox-item-k')).top, greaterThan(capture.bottom));
+    // A narrow list column leaves the room to the right pane.
+    expect(list.width, lessThan(detail.width / 2));
+    // With nothing selected the right pane is a card too.
+    expect(_k('inbox-detail-empty'), findsOneWidget);
+    expect(
+      find.ancestor(of: _k('inbox-detail-empty'), matching: find.byType(CardBox)),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: _k('inbox-item-k'), matching: find.byType(CardBox)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a request without a target shows its text and its actions', (

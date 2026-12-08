@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'card_box.dart';
@@ -99,53 +100,57 @@ class InboxDetail extends StatelessWidget {
               child: MarkdownLite(item.body),
             ),
           if (editable)
-            Wrap(
+            Row(
               spacing: t.space.inlineGap,
-              runSpacing: t.space.rowGap,
               children: [
                 if (item.closed)
-                  ActionButton(
-                    'Reopen',
+                  IconAction(
                     key: const Key('inbox-detail-reopen'),
-                    onPress: (_) => state.reopenInboxItem(item.uid),
+                    tooltip: 'Reopen',
+                    icon: FLucideIcons.undo2,
+                    onPress: () => state.reopenInboxItem(item.uid),
                   )
                 else ...[
-                  ActionButton(
-                    'Close',
+                  IconAction(
                     key: const Key('inbox-detail-close'),
-                    onPress: (_) => state.closeInboxItem(item.uid),
+                    tooltip: 'Close',
+                    icon: FLucideIcons.check,
+                    onPress: () => state.closeInboxItem(item.uid),
                   ),
                   if (onCloseAndNext != null)
-                    ActionButton(
-                      'Close and next',
+                    IconAction(
                       key: const Key('inbox-detail-close-next'),
-                      onPress: (_) => onCloseAndNext!(),
+                      tooltip: 'Close and next',
+                      icon: FLucideIcons.skipForward,
+                      onPress: () => onCloseAndNext!(),
                     ),
                 ],
                 if (hasTarget)
-                  ActionButton(
-                    'Open in place',
+                  IconAction(
                     key: const Key('inbox-detail-open'),
-                    onPress: (_) => state.openInboxTarget(
+                    tooltip: 'Open in place',
+                    icon: FLucideIcons.externalLink,
+                    onPress: () => state.openInboxTarget(
                       item,
                       mode: state.modifierOpenMode,
                     ),
                   ),
                 if (captured && !item.closed) ...[
-                  ActionButton(
-                    'Edit',
+                  EditAction(
                     key: const Key('inbox-detail-edit'),
-                    onPress: (c) => showEditCaptureDialog(c, state, item),
+                    onPress: () => showEditCaptureDialog(context, state, item),
                   ),
-                  ActionButton(
-                    'File as task…',
+                  IconAction(
                     key: const Key('inbox-detail-task'),
-                    onPress: (c) => fileInboxAsTaskDialog(c, state, item),
+                    tooltip: 'File as task',
+                    icon: FLucideIcons.listPlus,
+                    onPress: () => fileInboxAsTaskDialog(context, state, item),
                   ),
-                  ActionButton(
-                    'File as note',
+                  IconAction(
                     key: const Key('inbox-detail-note'),
-                    onPress: (_) => state.fileInboxAsNote(item.uid),
+                    tooltip: 'File as note',
+                    icon: FLucideIcons.filePlus,
+                    onPress: () => state.fileInboxAsNote(item.uid),
                   ),
                 ],
               ],

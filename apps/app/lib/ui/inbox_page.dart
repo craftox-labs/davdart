@@ -5,6 +5,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../theme/tokens.dart';
+import 'card_box.dart';
 import 'empty_cell.dart';
 import 'empty_state.dart';
 import 'hairline.dart';
@@ -16,6 +17,7 @@ import 'motion.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'page_layout.dart';
+import 'section_card.dart' show cardPadding;
 import 'parts.dart';
 import 'property/option_picker.dart';
 import 'property/property_defs.dart';
@@ -496,11 +498,10 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
               },
             ),
         ]);
-        final head = [
-          if (state.inboxEditable)
-            InboxCapture(state: state, prefix: 'inbox-page'),
-          _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
-        ];
+        final capture = state.inboxEditable
+            ? InboxCapture(state: state, prefix: 'inbox-page')
+            : null;
+        final toolbar = _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint);
         if (!split) {
           return PageScroll(
             key: const Key('ws-page-inbox'),
@@ -509,7 +510,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: t.space.cardGap,
               children: [
-                ...head,
+                toolbar,
+                ?capture,
                 list(c.maxWidth >= Tokens.tableBreakpoint, false),
               ],
             ),
@@ -524,27 +526,44 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
             children: [
-              ...head,
+              toolbar,
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: t.space.cardGap,
                   children: [
-                    Expanded(
-                      flex: 5,
+                    SizedBox(
+                      width: t.sizes.sideColumnMin,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-list'),
-                        child: list(false, true),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: t.space.cardGap,
+                          children: [
+                            if (capture != null)
+                              CardBox(
+                                padding: cardPadding(context),
+                                child: capture,
+                              ),
+                            CardBox(
+                              padding: cardPadding(context),
+                              child: list(false, true),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     Expanded(
-                      flex: 7,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-detail'),
                         child: sel == null
-                            ? const EmptyState(
-                                'Select an item to read it here',
-                                key: Key('inbox-detail-empty'),
+                            ? CardBox(
+                                padding: cardPadding(context),
+                                child: const EmptyState(
+                                  'Select an item to read it here',
+                                  key: Key('inbox-detail-empty'),
+                                  centered: true,
+                                ),
                               )
                             : InboxDetail(
                                 key: ValueKey('inbox-detail-$sel'),
