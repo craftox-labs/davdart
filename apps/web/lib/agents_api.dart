@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show IOException;
 
 import 'package:davdart/agent_registry.dart';
+import 'package:davdart_web/webhook_dispatcher.dart' show WebhookResult;
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 
@@ -18,6 +19,7 @@ const _window = Duration(minutes: 1);
 /// needs `X-Davdart: 1`, and POST/PATCH need `Content-Type: application/json`,
 /// so a cross-origin page cannot send one without a CORS preflight (which this
 /// server never grants). Failed logins are limited per client IP in memory.
+/// `POST agents/{name}/webhook/test` sends a signed ping (see [pingWebhook]).
 /// The registry file is [agentsFile] (the same file `davdart agents` edits).
 /// Tokens and secrets are never logged; responses carry `Cache-Control:
 /// no-store`.
@@ -27,6 +29,7 @@ Handler agentsApi({
   String mcpUrl = defaultMcpPublicUrl,
   http.Client? client,
   DateTime Function()? clock,
+  Future<WebhookResult> Function(AgentEntry agent)? pingWebhook,
 }) {
   final c = client ?? http.Client();
   final now = clock ?? DateTime.now;
@@ -152,7 +155,7 @@ Handler agentsApi({
     // %2561 into "a".
     final segs = req.url.pathSegments;
     // segs: agents-api, agents[, name[, rotate]]
-    if (segs.length < 2 || segs.length > 4 || segs[1] != 'agents') {
+    if (segs.length < 2 || segs.length > 5 || segs[1] != 'agents') {
       return err(404, 'not found');
     }
     try {
@@ -182,6 +185,21 @@ Handler agentsApi({
         return err(405, 'method not allowed');
       }
       final name = checkAgentName(segs[2]);
+      if (segs.length == 5) {
+        if (segs[3] != 'webhook' || segs[4] != 'test') {
+          return err(404, 'not found');
+        }
+        if (m != 'POST') return err(405, 'method not allowed');
+        final e = readAgentEntries(agentsFile)
+            .where((e) => e.name == name)
+            .firstOrNull;
+        if (e == null) return err(404, 'no such agent');
+        if (e.webhook == null) return err(400, 'agent has no webhook');
+        final ping = pingWebhook;
+        if (ping == null) return err(501, 'webhook delivery is not enabled');
+        final r = await ping(e);
+        return json(200, {'ok': r.ok, 'status': r.status, 'error': r.error});
+      }
       if (segs.length == 4) {
         if (segs[3] != 'rotate') return err(404, 'not found');
         if (m != 'POST') return err(405, 'method not allowed');

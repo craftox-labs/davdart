@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:davdart/agent_registry.dart';
 import 'package:davdart/davdart.dart';
 import 'package:davdart/io.dart';
+import 'package:davdart/mcp_server.dart' show pairedServicesFromConfig;
 import 'package:davdart_web/agents_api.dart';
 import 'package:davdart_web/dav_proxy.dart';
 import 'package:davdart_web/gzip_static.dart';
 import 'package:davdart_web/host_guard.dart';
 import 'package:davdart_web/web_app.dart';
+import 'package:davdart_web/webhook_dispatcher.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_static/shelf_static.dart';
@@ -61,11 +63,50 @@ Future<void> main(List<String> args) async {
   // ~/.config/davdart/agents.json. DAVDART_MCP_PUBLIC_URL is the MCP URL shown
   // to new agents.
   final env = Platform.environment;
+  final hookSender = httpWebhookSender(allowHosts: {
+    for (final h in (env['DAVDART_WEBHOOK_ALLOW_HOSTS'] ?? '').split(','))
+      if (h.trim().isNotEmpty) h.trim().toLowerCase(),
+  });
+  final agentsFile = defaultAgentsFile(env);
+  if (upstreamEnv != null &&
+      upstreamEnv.isNotEmpty &&
+      File(agentsFile).existsSync()) {
+    try {
+      final svc = await pairedServicesFromConfig();
+      final secs =
+          int.tryParse(env['DAVDART_WEBHOOK_INTERVAL'] ?? '') ?? 15;
+      final home = env['HOME'] ?? '.';
+      WebhookDispatcher(
+        agents: () {
+          try {
+            return readAgentEntries(agentsFile);
+          } on FormatException {
+            return const [];
+          }
+        },
+        source: inboxSourceFor(svc),
+        stateFile: env['DAVDART_WEBHOOK_STATE'] ??
+            '$home/.local/state/davdart/webhooks.json',
+        send: hookSender,
+        interval: Duration(seconds: secs < 1 ? 15 : secs),
+      ).start();
+    } catch (e) {
+      stderr.writeln('webhooks: disabled (${e.runtimeType})');
+    }
+  }
   final agents = (upstreamEnv == null || upstreamEnv.isEmpty)
       ? null
       : agentsApi(
           upstream: Uri.parse(upstreamEnv),
-          agentsFile: defaultAgentsFile(env),
+          agentsFile: agentsFile,
+          pingWebhook: (a) => deliverWebhook(
+            send: hookSender,
+            agent: a,
+            event: 'ping',
+            delivery: 'ping-${DateTime.now().microsecondsSinceEpoch}',
+            payload: const {},
+            now: DateTime.now(),
+          ),
           mcpUrl: (env['DAVDART_MCP_PUBLIC_URL'] ?? '').isEmpty
               ? defaultMcpPublicUrl
               : env['DAVDART_MCP_PUBLIC_URL']!,
