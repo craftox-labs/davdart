@@ -1,0 +1,97 @@
+import 'package:davdart_app/data/agents_api.dart';
+
+/// An in-memory [AgentsApi]: what the server would keep, plus a switch to make
+/// the next call fail.
+class FakeAgentsApi implements AgentsApi {
+  FakeAgentsApi([List<Agent> agents = const []]) : agents = [...agents];
+
+  final List<Agent> agents;
+  final calls = <String>[];
+
+  /// When set, the next call throws it (and clears it).
+  Object? failNext;
+
+  /// Every call throws [AgentsUnavailable] while true.
+  bool unavailable = false;
+
+  int _n = 0;
+
+  void _enter(String call) {
+    calls.add(call);
+    if (unavailable) throw AgentsUnavailable();
+    final f = failNext;
+    if (f != null) {
+      failNext = null;
+      throw f;
+    }
+  }
+
+  int _find(String name) {
+    final i = agents.indexWhere((a) => a.name == name);
+    if (i < 0) throw AgentsApiException('No such agent.', status: 404);
+    return i;
+  }
+
+  @override
+  Future<List<Agent>> list() async {
+    _enter('list');
+    return [...agents];
+  }
+
+  @override
+  Future<AgentGrant> create(String name, AgentRole role) async {
+    _enter('create $name ${role.wire}');
+    if (agents.any((a) => a.name == name)) {
+      throw AgentsApiException('That name is already taken.', status: 409);
+    }
+    agents.add(Agent(name: name, role: role, created: DateTime.now()));
+    return AgentGrant(
+      name: name,
+      token: 'tok-${++_n}',
+      mcpUrl: 'https://board.test/mcp',
+    );
+  }
+
+  @override
+  Future<AgentUpdate> setRole(String name, AgentRole role) async {
+    _enter('role $name ${role.wire}');
+    final i = _find(name);
+    final a = agents[i];
+    agents[i] = Agent(
+      name: a.name,
+      role: role,
+      created: a.created,
+      webhookUrl: a.webhookUrl,
+      webhookHasSecret: a.webhookHasSecret,
+    );
+    return AgentUpdate(agents[i]);
+  }
+
+  @override
+  Future<AgentUpdate> setWebhook(String name, String? url) async {
+    _enter('webhook $name $url');
+    final i = _find(name);
+    final a = agents[i];
+    agents[i] = Agent(
+      name: a.name,
+      role: a.role,
+      created: a.created,
+      webhookUrl: url,
+      webhookHasSecret: url != null,
+    );
+    return AgentUpdate(agents[i], webhookSecret: url == null ? null : 'whsec-1');
+  }
+
+  @override
+  Future<AgentGrant> rotate(String name) async {
+    _enter('rotate $name');
+    _find(name);
+    return AgentGrant(name: name, token: 'tok-${++_n}');
+  }
+
+  @override
+  Future<void> revoke(String name) async {
+    _enter('revoke $name');
+    agents.removeAt(_find(name));
+  }
+}

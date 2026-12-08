@@ -444,6 +444,7 @@ Future<String?> showNewEventDialog(
                       id: 'new-event-assignee',
                       me: state.meName,
                       names: state.assigneeNames,
+                      agents: state.agentNames,
                       value: form.assignee,
                       onPick: (v) async {
                         control.hide();

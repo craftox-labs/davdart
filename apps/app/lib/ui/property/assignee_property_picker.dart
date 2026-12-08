@@ -31,6 +31,7 @@ class AssigneePropertyPicker extends StatefulWidget {
     required this.names,
     required this.onPick,
     this.value,
+    this.agents = const {},
   });
 
   /// Names the rows' and field's keys (`property-option-<id>-<name>`,
@@ -40,6 +41,10 @@ class AssigneePropertyPicker extends StatefulWidget {
   /// The user's own name, shown as "Me".
   final String me;
   final List<String> names;
+
+  /// The roster's agent names: offered even before they have touched an item,
+  /// and marked with the agent icon.
+  final Set<String> agents;
   final String? value;
   final Future<bool> Function(String?) onPick;
 
@@ -75,7 +80,7 @@ class _AssigneePropertyPickerState extends State<AssigneePropertyPicker> {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final names = {widget.me, ...widget.names}.toList()
+    final names = {widget.me, ...widget.names, ...widget.agents}.toList()
       ..sort(
         (a, b) => a == widget.me
             ? -1
@@ -97,8 +102,14 @@ class _AssigneePropertyPickerState extends State<AssigneePropertyPicker> {
               PickerOption(
                 n,
                 n == widget.me ? 'Me' : '@$n',
-                icon: Props.assignee.icon,
-                hint: n == widget.me ? '@$n' : null,
+                icon: widget.agents.contains(n)
+                    ? FLucideIcons.bot
+                    : Props.assignee.icon,
+                hint: n == widget.me
+                    ? '@$n'
+                    : widget.agents.contains(n)
+                    ? 'Agent'
+                    : null,
               ),
           ],
         ),
@@ -150,6 +161,7 @@ Widget assigneeRow(AppState state, String uid, {required bool edit}) {
       id: Props.assignee.id,
       me: state.meName,
       names: state.assigneeNames,
+      agents: state.agentNames,
       value: current,
       onPick: (v) {
         control.hide();

@@ -469,6 +469,7 @@ Future<void> showNewTaskDialog(
                       id: 'new-assignee',
                       me: state.meName,
                       names: state.assigneeNames,
+                      agents: state.agentNames,
                       value: assignee,
                       onPick: (v) async {
                         control.hide();

@@ -173,6 +173,7 @@ class _CardPropertiesState extends State<CardProperties>
                       id: 'card-assignee',
                       me: _state.meName,
                       names: _state.assigneeNames,
+                      agents: _state.agentNames,
                       value: _state.assigneeOfItem((task ?? note)!),
                       onPick: (v) async {
                         c.hide();

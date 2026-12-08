@@ -1,0 +1,234 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'note_source.dart' show Account;
+
+/// What an agent may do on the board. The server enforces it.
+enum AgentRole {
+  reader('reader', 'Reader', 'Read only.'),
+  contributor(
+    'contributor',
+    'Contributor',
+    'Also creates, updates, comments and moves.',
+  ),
+  lead('lead', 'Lead', 'Same as contributor, plus whatever the server enables.');
+
+  const AgentRole(this.wire, this.label, this.meaning);
+
+  /// The name the API uses.
+  final String wire;
+  final String label;
+
+  /// One line for the role picker.
+  final String meaning;
+
+  static AgentRole parse(Object? v) => AgentRole.values.firstWhere(
+    (r) => r.wire == v,
+    orElse: () => AgentRole.reader,
+  );
+}
+
+/// One agent of the roster.
+class Agent {
+  const Agent({
+    required this.name,
+    required this.role,
+    this.created,
+    this.webhookUrl,
+    this.webhookHasSecret = false,
+  });
+
+  final String name;
+  final AgentRole role;
+  final DateTime? created;
+
+  /// The delivery webhook, or null when none is set.
+  final String? webhookUrl;
+  final bool webhookHasSecret;
+
+  bool get hasWebhook => webhookUrl != null;
+
+  factory Agent.fromJson(Map<String, dynamic> j) {
+    final w = j['webhook'];
+    return Agent(
+      name: '${j['name']}',
+      role: AgentRole.parse(j['role']),
+      created: j['created'] is String
+          ? DateTime.tryParse(j['created'] as String)
+          : null,
+      webhookUrl: w is Map && w['url'] is String ? w['url'] as String : null,
+      webhookHasSecret: w is Map && w['hasSecret'] == true,
+    );
+  }
+}
+
+/// What a create or a rotate hands back once: the bearer [token] (never shown
+/// again) and the [mcpUrl] the agent connects to.
+class AgentGrant {
+  const AgentGrant({required this.name, required this.token, this.mcpUrl});
+  final String name;
+  final String token;
+  final String? mcpUrl;
+}
+
+/// The result of an edit: the agent, and the signing secret when a webhook was
+/// just set (shown once).
+class AgentUpdate {
+  const AgentUpdate(this.agent, {this.webhookSecret});
+  final Agent agent;
+  final String? webhookSecret;
+}
+
+/// The server refused or failed a call. [message] is fit to show.
+class AgentsApiException implements Exception {
+  AgentsApiException(this.message, {this.status});
+  final String message;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+/// The server has no agents endpoint (a native client without the web host, a
+/// 404, or an answer that is not the API). The feature hides itself.
+class AgentsUnavailable extends AgentsApiException {
+  AgentsUnavailable([super.message = 'This server has no agents API.']);
+}
+
+/// The agents API. The app talks to this; tests use a fake.
+abstract interface class AgentsApi {
+  Future<List<Agent>> list();
+  Future<AgentGrant> create(String name, AgentRole role);
+  Future<AgentUpdate> setRole(String name, AgentRole role);
+
+  /// Sets the webhook to [url], or removes it when null.
+  Future<AgentUpdate> setWebhook(String name, String? url);
+  Future<AgentGrant> rotate(String name);
+  Future<void> revoke(String name);
+}
+
+/// [AgentsApi] over HTTP: `/agents-api/` on the origin of the web app, with the
+/// connected server login as Basic credentials. No `dart:io`.
+class HttpAgentsApi implements AgentsApi {
+  HttpAgentsApi({
+    Uri? base,
+    http.Client? client,
+    required this._credentials,
+  }) : _base = base ?? Uri.base.resolve('/agents-api/'),
+       _client = client ?? http.Client();
+
+  final Uri _base;
+  final http.Client _client;
+  final Account? Function() _credentials;
+
+  Uri _url(String path) => _base.resolve(path);
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    bool probe = false,
+  }) async {
+    if (_base.scheme != 'http' && _base.scheme != 'https') {
+      throw AgentsUnavailable();
+    }
+    final a = _credentials();
+    if (a == null) {
+      throw AgentsApiException('Sign in to manage agents.', status: 401);
+    }
+    final req = http.Request(method, _url(path))
+      ..headers['Authorization'] =
+          'Basic ${base64.encode(utf8.encode('${a.user}:${a.password}'))}'
+      ..headers['X-Davdart'] = '1';
+    if (body != null) {
+      req.headers['Content-Type'] = 'application/json';
+      req.body = jsonEncode(body);
+    }
+    final http.Response r;
+    try {
+      r = await http.Response.fromStream(await _client.send(req));
+    } on http.ClientException catch (e) {
+      if (probe) throw AgentsUnavailable();
+      throw AgentsApiException('Could not reach the server: ${e.message}');
+    }
+    Map<String, dynamic>? json;
+    try {
+      final d = r.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+      json = d is Map<String, dynamic> ? d : null;
+    } on FormatException {
+      json = null;
+    }
+    if (r.statusCode >= 200 && r.statusCode < 300) {
+      // A page that is not JSON (a web host's fallback) is not the API.
+      if (json == null && r.statusCode != 204) throw AgentsUnavailable();
+      return json ?? const {};
+    }
+    if (r.statusCode == 404 && (probe || json == null)) {
+      throw AgentsUnavailable();
+    }
+    final msg = json?['error'] is String
+        ? json!['error'] as String
+        : switch (r.statusCode) {
+            401 => 'The server login was refused.',
+            403 => 'This login may not manage agents.',
+            404 => 'No such agent.',
+            409 => 'That name is already taken.',
+            _ => 'The server answered ${r.statusCode}.',
+          };
+    throw AgentsApiException(msg, status: r.statusCode);
+  }
+
+  static String _seg(String name) => Uri.encodeComponent(name);
+
+  @override
+  Future<List<Agent>> list() async {
+    final j = await _send('GET', 'agents', probe: true);
+    final l = j['agents'];
+    if (l is! List) throw AgentsUnavailable();
+    return [
+      for (final a in l)
+        if (a is Map<String, dynamic>) Agent.fromJson(a),
+    ];
+  }
+
+  AgentGrant _grant(String name, Map<String, dynamic> j) => AgentGrant(
+    name: name,
+    token: '${j['token']}',
+    mcpUrl: j['mcpUrl'] is String ? j['mcpUrl'] as String : null,
+  );
+
+  @override
+  Future<AgentGrant> create(String name, AgentRole role) async =>
+      _grant(name, await _send('POST', 'agents', body: {
+        'name': name,
+        'role': role.wire,
+      }));
+
+  AgentUpdate _update(Map<String, dynamic> j) => AgentUpdate(
+    Agent.fromJson(j),
+    webhookSecret: j['webhookSecret'] is String
+        ? j['webhookSecret'] as String
+        : null,
+  );
+
+  @override
+  Future<AgentUpdate> setRole(String name, AgentRole role) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'role': role.wire,
+      }));
+
+  @override
+  Future<AgentUpdate> setWebhook(String name, String? url) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'webhook': url == null ? null : {'url': url},
+      }));
+
+  @override
+  Future<AgentGrant> rotate(String name) async =>
+      _grant(name, await _send('POST', 'agents/${_seg(name)}/rotate'));
+
+  @override
+  Future<void> revoke(String name) async {
+    await _send('DELETE', 'agents/${_seg(name)}');
+  }
+}

@@ -1,0 +1,207 @@
+import 'dart:convert';
+
+import 'package:davdart_app/data/agents_api.dart';
+import 'package:davdart_app/data/note_source.dart';
+import 'package:davdart_app/state/agent_snippets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+final _base = Uri.parse('https://board.test/agents-api/');
+
+HttpAgentsApi _api(
+  Future<http.Response> Function(http.Request) handler, {
+  Account? account = const Account('tm', 'pw'),
+  Uri? base,
+  List<http.Request>? seen,
+}) => HttpAgentsApi(
+  base: base ?? _base,
+  credentials: () => account,
+  client: MockClient((r) {
+    seen?.add(r);
+    return handler(r);
+  }),
+);
+
+http.Response _json(Object body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+void main() {
+  test('every request carries Basic credentials and X-Davdart', () async {
+    final seen = <http.Request>[];
+    final api = _api((r) async => _json({'agents': []}), seen: seen);
+    await api.list();
+    final r = seen.single;
+    expect(r.method, 'GET');
+    expect(r.url.toString(), 'https://board.test/agents-api/agents');
+    expect(
+      r.headers['authorization'],
+      'Basic ${base64.encode(utf8.encode('tm:pw'))}',
+    );
+    expect(r.headers['x-davdart'], '1');
+  });
+
+  test('list parses agents, with and without a webhook', () async {
+    final api = _api(
+      (r) async => _json({
+        'agents': [
+          {
+            'name': 'claude',
+            'role': 'lead',
+            'created': '2026-12-01T10:00:00Z',
+            'webhook': {'url': 'https://h.test/x', 'hasSecret': true},
+          },
+          {'name': 'bot', 'role': 'reader', 'created': 'junk', 'webhook': null},
+        ],
+      }),
+    );
+    final l = await api.list();
+    expect(l.map((a) => a.name), ['claude', 'bot']);
+    expect(l[0].role, AgentRole.lead);
+    expect(l[0].webhookUrl, 'https://h.test/x');
+    expect(l[0].webhookHasSecret, isTrue);
+    expect(l[0].created, DateTime.utc(2026, 12, 1, 10));
+    expect(l[1].hasWebhook, isFalse);
+    expect(l[1].created, isNull);
+  });
+
+  test('create posts JSON and returns the one-time token and MCP URL', () async {
+    final seen = <http.Request>[];
+    final api = _api(
+      (r) async =>
+          _json({'name': 'a', 'role': 'reader', 'token': 'T', 'mcpUrl': 'U'}, 201),
+      seen: seen,
+    );
+    final g = await api.create('a', AgentRole.reader);
+    expect(g.token, 'T');
+    expect(g.mcpUrl, 'U');
+    expect(seen.single.method, 'POST');
+    expect(seen.single.headers['content-type'], contains('application/json'));
+    expect(jsonDecode(seen.single.body), {'name': 'a', 'role': 'reader'});
+  });
+
+  test('patch sends the role, or the webhook (null removes it)', () async {
+    final seen = <http.Request>[];
+    final api = _api(
+      (r) async => _json({
+        'name': 'a b',
+        'role': 'lead',
+        'webhook': {'url': 'https://h.test', 'hasSecret': true},
+        'webhookSecret': 'S',
+      }),
+      seen: seen,
+    );
+    final u = await api.setRole('a b', AgentRole.lead);
+    expect(seen.last.method, 'PATCH');
+    expect(seen.last.url.path, '/agents-api/agents/a%20b');
+    expect(jsonDecode(seen.last.body), {'role': 'lead'});
+    expect(u.webhookSecret, 'S');
+    await api.setWebhook('a b', 'https://h.test');
+    expect(jsonDecode(seen.last.body), {
+      'webhook': {'url': 'https://h.test'},
+    });
+    await api.setWebhook('a b', null);
+    expect(jsonDecode(seen.last.body), {'webhook': null});
+  });
+
+  test('rotate and revoke', () async {
+    final seen = <http.Request>[];
+    final api = _api(
+      (r) async =>
+          r.method == 'DELETE' ? http.Response('', 204) : _json({'token': 'N'}),
+      seen: seen,
+    );
+    expect((await api.rotate('a')).token, 'N');
+    expect(seen.last.method, 'POST');
+    expect(seen.last.url.path, endsWith('/agents/a/rotate'));
+    await api.revoke('a');
+    expect(seen.last.method, 'DELETE');
+  });
+
+  test('server errors keep their message and status', () async {
+    final api = _api((r) async => _json({'error': 'name taken'}, 409));
+    await expectLater(
+      api.create('a', AgentRole.reader),
+      throwsA(
+        isA<AgentsApiException>()
+            .having((e) => e.message, 'message', 'name taken')
+            .having((e) => e.status, 'status', 409),
+      ),
+    );
+    final api2 = _api((r) async => http.Response('nope', 403));
+    await expectLater(
+      api2.revoke('a'),
+      throwsA(
+        isA<AgentsApiException>().having((e) => e.status, 'status', 403),
+      ),
+    );
+  });
+
+  test('no endpoint: 404, a non-JSON page, a dead network, a file base', () async {
+    await expectLater(
+      _api((r) async => http.Response('', 404)).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    await expectLater(
+      _api((r) async => http.Response('<html></html>', 200)).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    await expectLater(
+      _api((r) async => throw http.ClientException('down')).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    var hit = false;
+    await expectLater(
+      _api((r) async {
+        hit = true;
+        return _json({});
+      }, base: Uri.parse('file:///x/agents-api/')).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    expect(hit, isFalse);
+  });
+
+  test('a known agent that 404s on an action is an ordinary error', () async {
+    final api = _api((r) async => _json({'error': 'no such agent'}, 404));
+    await expectLater(
+      api.rotate('x'),
+      throwsA(
+        isA<AgentsApiException>().having(
+          (e) => e is AgentsUnavailable,
+          'unavailable',
+          isFalse,
+        ),
+      ),
+    );
+  });
+
+  test('without a login nothing is sent', () async {
+    var hit = false;
+    final api = _api((r) async {
+      hit = true;
+      return _json({});
+    }, account: null);
+    await expectLater(api.list(), throwsA(isA<AgentsApiException>()));
+    expect(hit, isFalse);
+  });
+
+  test('snippets carry the URL and the token', () {
+    expect(
+      claudeCodeCommand('https://b/mcp', 'T'),
+      'claude mcp add --transport http davdart https://b/mcp '
+      '--header "Authorization: Bearer T"',
+    );
+    final j = jsonDecode(mcpClientJson('https://b/mcp', 'T')) as Map;
+    expect(j['mcpServers']['davdart']['url'], 'https://b/mcp');
+    expect(
+      j['mcpServers']['davdart']['headers']['Authorization'],
+      'Bearer T',
+    );
+    final c = curlCheck('https://b/mcp', 'T');
+    expect(c, contains('https://b/mcp'));
+    expect(c, contains('Authorization: Bearer T'));
+  });
+}
