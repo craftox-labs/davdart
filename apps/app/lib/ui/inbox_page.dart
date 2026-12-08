@@ -9,6 +9,7 @@ import 'empty_cell.dart';
 import 'empty_state.dart';
 import 'hairline.dart';
 import 'inbox_card.dart';
+import 'inbox_detail.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'motion.dart';
@@ -49,6 +50,8 @@ class InboxRow extends StatelessWidget {
     required this.wide,
     this.showProject = true,
     this.navList,
+    this.selected = false,
+    this.onSelect,
   });
   final AppState state;
   final InboxItem item;
@@ -59,6 +62,12 @@ class InboxRow extends StatelessWidget {
   /// projects, where it would be empty.
   final bool showProject;
   final String? navList;
+
+  /// The row is the one shown in the split view's right pane.
+  final bool selected;
+
+  /// A click selects the item (the split view) instead of opening its target.
+  final VoidCallback? onSelect;
 
   /// The keyboard row id of an inbox item on a list.
   static String navIdOf(String uid) => 'inbox-$uid';
@@ -189,15 +198,17 @@ class InboxRow extends StatelessWidget {
       rowKey: Key('inbox-item-$uid'),
       state: state,
       uid: uid,
-      selected: false,
+      selected: selected,
       navList: navList,
       navKey: ValueKey('nav-inbox-$uid'),
       navId: navIdOf(uid),
-      onPress: hasTarget
-          ? () => state.openInboxTarget(item, mode: state.modifierOpenMode)
-          : canEdit
-          ? () => showEditCaptureDialog(context, state, item)
-          : null,
+      onPress:
+          onSelect ??
+          (hasTarget
+              ? () => state.openInboxTarget(item, mode: state.modifierOpenMode)
+              : canEdit
+              ? () => showEditCaptureDialog(context, state, item)
+              : null),
       child: body,
     );
   }
@@ -311,12 +322,52 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   final _search = TextEditingController();
   var _filter = InboxFilter.all;
 
+  /// The item shown in the split view's right pane.
+  String? _selected;
+
+  /// The keyboard cursor row last followed (see [_followCursor]).
+  String? _lastCursor;
+
+  /// Whether the page is laid out as a split now (set by the build).
+  var _split = false;
+
   AppState get state => widget.state;
 
   @override
+  void initState() {
+    super.initState();
+    state.nav.addListener(_followCursor);
+  }
+
+  @override
   void dispose() {
+    state.nav.removeListener(_followCursor);
     _search.dispose();
     super.dispose();
+  }
+
+  /// In the split view the selection follows the keyboard cursor, so up and
+  /// down (or j and k) read the next item in the right pane.
+  void _followCursor() {
+    final nav = state.nav;
+    if (!_split ||
+        !nav.shown ||
+        nav.area != KeyNav.areaOfList(KeyNav.homeList)) {
+      return;
+    }
+    final id = nav.cursorId(KeyNav.homeList);
+    if (id == null || id == _lastCursor) return;
+    _lastCursor = id;
+    const p = 'inbox-';
+    if (id.startsWith(p) && id.substring(p.length) != _selected) {
+      setState(() => _selected = id.substring(p.length));
+    }
+  }
+
+  void _select(String uid) {
+    state.nav.setCursor(KeyNav.homeList, InboxRow.navIdOf(uid), silent: true);
+    _lastCursor = InboxRow.navIdOf(uid);
+    setState(() => _selected = uid);
   }
 
   @override
@@ -333,6 +384,28 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         item.body.toLowerCase().contains(q);
   }
 
+  /// Closes the selected item and selects the next open one in [shown] (the
+  /// one after it, else the one before it).
+  Future<void> _closeAndNext(List<InboxItem> shown) async {
+    final uid = _selected;
+    if (uid == null) return;
+    final at = shown.indexWhere((i) => i.uid == uid);
+    final next = at < 0
+        ? null
+        : at + 1 < shown.length
+        ? shown[at + 1]
+        : at > 0
+        ? shown[at - 1]
+        : null;
+    await state.closeInboxItem(uid);
+    if (!mounted) return;
+    if (next == null) {
+      setState(() => _selected = null);
+    } else {
+      _select(next.uid);
+    }
+  }
+
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
@@ -341,72 +414,145 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
       for (final i in all)
         if (inboxMatches(i, _filter) && _searched(i)) i,
     ];
-    // The keyboard rows, in the order they show.
-    state.nav.homeStacked = false;
-    state.nav.homeColumns = const [];
-    state.nav.publish(KeyNav.homeList, [
-      for (final i in shown)
-        NavEntry(
-          InboxRow.navIdOf(i.uid),
-          uid: i.uid,
-          open: (mode) => state.openInboxTarget(i, mode: mode),
-        ),
-    ]);
     final projects =
         state.projectsByRecent.isNotEmpty ||
         shown.any((i) => state.inboxProjectOf(i) != null);
 
-    return PageScroll(
-      key: const Key('ws-page-inbox'),
-      fab: true,
-      child: LayoutBuilder(
-        builder: (context, c) => Column(
+    Widget list(bool wide, bool split) {
+      if (all.isEmpty) {
+        return const EmptyState(
+          'Nothing in your Inbox',
+          key: Key('inbox-page-empty'),
+        );
+      }
+      if (shown.isEmpty) {
+        return const EmptyState(noMatchesText, key: Key('inbox-page-no-match'));
+      }
+      return InsertScope(
+        enabled: !state.loading,
+        ids: [for (final i in shown) i.uid],
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.cardGap,
-          children: [
-            if (state.inboxEditable)
-              InboxCapture(state: state, prefix: 'inbox-page'),
-            _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
-            if (all.isEmpty)
-              const EmptyState(
-                'Nothing in your Inbox',
-                key: Key('inbox-page-empty'),
-              )
-            else if (shown.isEmpty)
-              const EmptyState(noMatchesText, key: Key('inbox-page-no-match'))
-            else
-              InsertScope(
-                enabled: !state.loading,
-                ids: [for (final i in shown) i.uid],
-                child: Column(
+          children: motionRowList([
+            for (final (ix, i) in shown.indexed)
+              MotionRow(
+                i.uid,
+                ValueKey('ins-inbox-${i.uid}'),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: motionRowList([
-                    for (final (ix, i) in shown.indexed)
-                      MotionRow(
-                        i.uid,
-                        ValueKey('ins-inbox-${i.uid}'),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (ix > 0) const HairlineRule(),
-                            InboxRow(
-                              key: ValueKey('inbox-row-${i.uid}'),
-                              state: state,
-                              item: i,
-                              now: clock,
-                              wide: c.maxWidth >= Tokens.tableBreakpoint,
-                              showProject: projects,
-                              navList: KeyNav.homeList,
-                            ),
-                          ],
-                        ),
-                      ),
-                  ]),
+                  children: [
+                    if (ix > 0) const HairlineRule(),
+                    InboxRow(
+                      key: ValueKey('inbox-row-${i.uid}'),
+                      state: state,
+                      item: i,
+                      now: clock,
+                      wide: wide,
+                      showProject: projects,
+                      navList: KeyNav.homeList,
+                      selected: split && i.uid == _selected,
+                      onSelect: split ? () => _select(i.uid) : null,
+                    ),
+                  ],
                 ),
               ),
-          ],
+          ]),
         ),
-      ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final split = c.maxWidth >= Tokens.gridBreakpoint;
+        _split = split;
+        // The keyboard rows, in the order they show. In the split view Enter
+        // selects the row; otherwise it opens the target.
+        state.nav.homeStacked = false;
+        state.nav.homeColumns = const [];
+        state.nav.publish(KeyNav.homeList, [
+          for (final i in shown)
+            NavEntry(
+              InboxRow.navIdOf(i.uid),
+              uid: i.uid,
+              open: (mode) async {
+                if (split) {
+                  _select(i.uid);
+                } else {
+                  await state.openInboxTarget(i, mode: mode);
+                }
+              },
+            ),
+        ]);
+        final head = [
+          if (state.inboxEditable)
+            InboxCapture(state: state, prefix: 'inbox-page'),
+          _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
+        ];
+        if (!split) {
+          return PageScroll(
+            key: const Key('ws-page-inbox'),
+            fab: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: t.space.cardGap,
+              children: [
+                ...head,
+                list(c.maxWidth >= Tokens.tableBreakpoint, false),
+              ],
+            ),
+          );
+        }
+        // Split: the list and the selected item scroll on their own.
+        final sel = _selected;
+        return Padding(
+          key: const Key('ws-page-inbox'),
+          padding: pagePadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: t.space.cardGap,
+            children: [
+              ...head,
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: t.space.cardGap,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: SingleChildScrollView(
+                        key: const Key('inbox-split-list'),
+                        child: list(false, true),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 7,
+                      child: SingleChildScrollView(
+                        key: const Key('inbox-split-detail'),
+                        child: sel == null
+                            ? const EmptyState(
+                                'Select an item to read it here',
+                                key: Key('inbox-detail-empty'),
+                              )
+                            : InboxDetail(
+                                key: ValueKey('inbox-detail-$sel'),
+                                state: state,
+                                uid: sel,
+                                now: clock,
+                                onCloseAndNext:
+                                    shown.any((i) => i.uid == sel) &&
+                                        shown.length > 1
+                                    ? () => _closeAndNext(shown)
+                                    : null,
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

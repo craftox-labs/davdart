@@ -161,10 +161,16 @@ class CommentsThread extends StatefulWidget {
     required this.state,
     required this.uid,
     this.limit,
+    this.spaceId,
   });
   final AppState state;
   final String uid;
   final int? limit;
+
+  /// The Space the item lives in when it is not the open one (the Inbox page's
+  /// preview): comments are read from and sent to that Space, and its rows
+  /// are read-only.
+  final String? spaceId;
 
   @override
   State<CommentsThread> createState() => _CommentsThreadState();
@@ -178,10 +184,11 @@ class _CommentsThreadState extends State<CommentsThread> {
     final t = tokensOf(context);
     final state = widget.state;
     final uid = widget.uid;
+    final spaceId = widget.spaceId;
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final all = state.commentsFor(uid);
+        final all = state.commentsFor(uid, spaceId: spaceId);
         final cap = widget.limit;
         final hidden = cap == null || _all ? 0 : all.length - cap;
         final comments = hidden > 0 ? all.sublist(all.length - cap!) : all;
@@ -209,16 +216,18 @@ class _CommentsThreadState extends State<CommentsThread> {
                   state: state,
                   comment: c,
                   now: now,
+                  readOnly: spaceId != null,
                 ),
               ),
-            if (state.editable)
+            if (state.spaceWritable(spaceId))
               Padding(
                 padding: EdgeInsets.only(top: t.space.lg),
                 child: CommentComposer(
                   key: Key('comment-composer-$uid'),
                   state: state,
                   draftId: uid,
-                  onSubmit: (text) => state.addComment(uid, text),
+                  onSubmit: (text) =>
+                      state.addComment(uid, text, spaceId: spaceId),
                 ),
               ),
           ],
@@ -235,10 +244,14 @@ class CommentRow extends StatefulWidget {
     required this.state,
     required this.comment,
     required this.now,
+    this.readOnly = false,
   });
   final AppState state;
   final Comment comment;
   final DateTime now;
+
+  /// No edit or delete: the comment is of another Space.
+  final bool readOnly;
 
   @override
   State<CommentRow> createState() => _CommentRowState();
@@ -269,7 +282,10 @@ class _CommentRowState extends State<CommentRow> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final c = widget.comment;
-    final own = widget.state.editable && widget.state.isOwnComment(c);
+    final own =
+        !widget.readOnly &&
+        widget.state.editable &&
+        widget.state.isOwnComment(c);
     final agent = c.authorKind == 'agent';
     final time = relativeTime(c.created, widget.now);
     return CardBox(

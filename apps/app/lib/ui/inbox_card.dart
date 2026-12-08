@@ -5,14 +5,13 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import 'comments_section.dart' show MentionSuggestions;
-import 'overflow_tip.dart';
 import 'parts.dart';
 import 'task_menu.dart';
 import 'theme.dart';
 
-// The Inbox card's pieces, shared by Home's Inbox card and the Inbox page
-// (`inbox_page.dart`): the row of one open item, the capture box and the
-// capture dialogs, and the labels they read an item through.
+// The Inbox's shared pieces, used by Home's Inbox card (the capture box) and
+// the Inbox page (`inbox_page.dart`, `inbox_detail.dart`): the capture box and
+// the capture dialogs, and the labels they read an item through.
 
 /// `now`, `5m ago`, `3h ago`, `2d ago`, then the date.
 String relativeAgo(DateTime? at, DateTime now) {
@@ -68,114 +67,6 @@ String inboxCaption(AppState state, InboxItem item, String ago) => [
   if (ago.isNotEmpty) ago,
   ?state.inboxSpaceName(item),
 ].join(' · ');
-
-/// One open inbox item as a card row (Home's Inbox card): reason icon, title,
-/// source mark and relative time, and a Close action. [prefix] namespaces the
-/// keys.
-class InboxEntry extends StatelessWidget {
-  const InboxEntry({
-    super.key,
-    required this.state,
-    required this.item,
-    required this.now,
-    this.prefix = 'inbox',
-    this.onOpen,
-  });
-  final AppState state;
-  final InboxItem item;
-  final DateTime now;
-  final String prefix;
-
-  /// Runs after the target is opened (closes the narrow sheet).
-  final VoidCallback? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final uid = item.uid;
-    final hasTarget = state.inboxHasTarget(item);
-    Future<void> open() async {
-      // Ctrl or Cmd held opens the target the opposite way, like every other
-      // list row (see [AppState.modifierOpenMode]).
-      if (await state.openInboxTarget(item, mode: state.modifierOpenMode)) {
-        onOpen?.call();
-      }
-    }
-
-    final captured = item.reason == InboxReason.captured;
-    // A captured item has no target: a press edits it instead.
-    final canEdit = captured && state.inboxItemEditable(item);
-    final ago = relativeAgo(item.created, now);
-    final project = state.inboxProjectOf(item);
-    final head = Row(
-      children: [
-        Icon(inboxReasonIcon(item.reason), size: t.icons.md, color: t.muted),
-        SizedBox(width: t.space.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OverflowTip(
-                item.title.isEmpty ? 'Untitled' : item.title,
-                style: t.type.bodyStyle,
-              ),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      inboxCaption(state, item, ago),
-                      key: Key('$prefix-meta-$uid'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.type.captionStyle.copyWith(color: t.muted),
-                    ),
-                  ),
-                  if (project != null)
-                    Flexible(
-                      child: Padding(
-                        padding: EdgeInsets.only(left: t.space.xs),
-                        child: OverflowTip(
-                          '· ${project.summary}',
-                          tip: project.summary,
-                          textKey: Key('$prefix-project-$uid'),
-                          style: t.type.captionStyle.copyWith(color: t.muted),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (state.inboxItemEditable(item))
-          IconAction(
-            key: Key('$prefix-close-$uid'),
-            compact: !narrowLayout(context),
-            tooltip: 'Close',
-            icon: FLucideIcons.check,
-            onPress: () => state.closeInboxItem(uid),
-          ),
-      ],
-    );
-    final body = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: t.space.xs,
-        vertical: t.space.xs,
-      ),
-      child: head,
-    );
-    return FTappable(
-      key: Key('$prefix-item-$uid'),
-      behavior: HitTestBehavior.opaque,
-      onPress: hasTarget
-          ? open
-          : canEdit
-          ? () => showEditCaptureDialog(context, state, item)
-          : null,
-      child: body,
-    );
-  }
-}
 
 /// The capture field: one line, with the recipients a leading `@` can
 /// complete to listed under it (people and agents,

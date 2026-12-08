@@ -149,41 +149,26 @@ class _HomePageState extends State<HomePage> {
       state.showPersonalPage(section);
     });
 
-    // --- Inbox: a capture box and the open items, newest first ---
-    final inboxOpen = state.inboxOpen;
+    // --- Inbox: the capture box and the count of open items; the items
+    // themselves are read and handled on the Inbox page ---
+    final inboxCount = state.inboxCount;
     final inboxCard = SectionCard(
       key: const Key('home-inbox'),
-      title: inboxOpen.isEmpty ? 'Inbox' : 'Inbox (${inboxOpen.length})',
-      action: CardLink(
-        key: const Key('home-inbox-all'),
-        label: 'See all',
-        onPress: () => state.guarded(() {
-          state.openFolder(null);
-          state.showPersonalPage(Section.inbox);
-        }),
-      ),
+      title: 'Inbox',
       children: [
         if (state.inboxEditable)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.rowGap),
-            child: InboxCapture(state: state, prefix: 'home-inbox'),
+          InboxCapture(state: state, prefix: 'home-inbox'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: CardLink(
+            key: const Key('home-inbox-all'),
+            label: inboxCount == 0 ? 'Nothing to sort' : '$inboxCount open',
+            onPress: () => state.guarded(() {
+              state.openFolder(null);
+              state.showPersonalPage(Section.inbox);
+            }),
           ),
-        if (inboxOpen.isEmpty)
-          EmptyState('Nothing to sort', key: const Key('home-inbox-empty'))
-        else
-          for (final i in inboxOpen.take(preview))
-            row(
-              'home-inbox-${i.uid}',
-              null,
-              'inbox',
-              (mode) => state.openInboxTarget(i, mode: mode),
-              InboxEntry(
-                state: state,
-                item: i,
-                now: clock,
-                prefix: 'home-inbox',
-              ),
-            ),
+        ),
       ],
     );
 
