@@ -36,6 +36,7 @@ import 'bulk_selection.dart';
 export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
 
 part 'app_state_bulk.dart';
+part 'app_state_spaces.dart';
 
 enum ViewMode { board, list }
 
@@ -893,6 +894,14 @@ class AppState extends ChangeNotifier {
   /// reference it is simply collected.
   final Map<String, WorkspaceSession> _sessions = {};
 
+  /// What the Spaces other than the open one held when last read, by Space id
+  /// (see [SpaceSnapshot], [CrossSpace.refreshOtherSpaces]). Home's Inbox and
+  /// "Assigned to me" read these beside the open session.
+  final Map<String, SpaceSnapshot> _others = {};
+  Future<void>? _othersBusy;
+
+  void _notifySpaces() => notifyListeners();
+
   /// The ids of the sessions mounted for non-open Spaces.
   @visibleForTesting
   Set<String> get mountedSessionIds => _sessions.keys.toSet();
@@ -1081,6 +1090,8 @@ class AppState extends ChangeNotifier {
     // Sessions mounted for Spaces left in the background hold no loaded state
     // and nothing displays them: drop them all and mount again on demand.
     _dropIdleSessions();
+    _stashOpenSpace();
+    if (id != null) _others.remove(id);
     session.resetForOpen(
       id == null ? const EmptyNoteSource() : c.sourceFor(id),
       workspaceId: id,
@@ -2094,10 +2105,16 @@ class AppState extends ChangeNotifier {
 
   Map<String, Note> get _inboxNotes => session.inboxNotes;
 
-  /// Open items for [inboxActor] in the current Space, newest first.
+  /// Open items for [inboxActor] in every Space (the open one and the others
+  /// loaded as [SpaceSnapshot]s), newest first. Home's inbox is personal, so
+  /// it is not limited to the Space in view; [inboxSpaceName] says where an
+  /// item is.
   List<InboxItem> get inboxOpen =>
       [
-        for (final n in _inboxNotes.values)
+        for (final n in [
+          ..._inboxNotes.values,
+          for (final s in _others.values) ...s.inbox.values,
+        ])
           if (InboxItem.fromNote(n) case final i
               when !i.closed && i.recipient == inboxActor)
             i,
@@ -2108,6 +2125,48 @@ class AppState extends ChangeNotifier {
 
   /// The count the rail badge shows.
   int get inboxCount => inboxOpen.length;
+
+  /// The id of the Space item [uid] is in; null when it is unknown.
+  String? inboxSpaceId(String uid) {
+    final home = _inboxHome(uid);
+    return home == null ? null : home.spaceId ?? currentSpaceId;
+  }
+
+  /// The name of the Space [item] is in, for its label; null when there is
+  /// only one Space (the label would say nothing) or it is unknown.
+  String? inboxSpaceName(InboxItem item) {
+    if (!hasManySpaces) return null;
+    final id = inboxSpaceId(item.uid);
+    return id == null ? null : spaceName(id);
+  }
+
+  /// Whether [item] can be changed: an item of another Space is written
+  /// through that Space's own source.
+  bool inboxItemEditable(InboxItem item) {
+    final home = _inboxHome(item.uid);
+    return home != null && (home.spaceId != null || inboxEditable);
+  }
+
+  /// Whether [item] is in the open Space (not another one).
+  bool inboxInOpenSpace(InboxItem item) =>
+      _inboxHome(item.uid)?.spaceId == null;
+
+  /// True when [item]'s target (an item of its own Space) is still there.
+  bool inboxHasTarget(InboxItem item) {
+    final target = item.targetUid;
+    if (target == null) return false;
+    final id = _inboxHome(item.uid)?.spaceId;
+    return id == null ? findItem(target) != null : _others[id]!.has(target);
+  }
+
+  /// Switches to the Space [item] is in (when another is open) so a step that
+  /// works on the open Space (filing it as a task or note) lands there. False
+  /// when it stayed put because the user kept editing unsaved changes.
+  Future<bool> enterInboxSpace(InboxItem item) async {
+    final id = _inboxHome(item.uid)?.spaceId;
+    if (id == null) return true;
+    return switchSpace(id);
+  }
 
   /// Whether the Space can take inbox writes.
   bool get inboxEditable => source is EditableNoteSource && supportsNotes;
@@ -2131,7 +2190,13 @@ class AppState extends ChangeNotifier {
   /// project).
   Note? inboxProjectOf(InboxItem item) {
     final p = item.projectUid;
-    if (p == null || !projectIndex.isProject(p)) return null;
+    if (p == null) return null;
+    final other = _others[_inboxHome(item.uid)?.spaceId];
+    if (other != null) {
+      if (!other.projectIndex.isProject(p)) return null;
+      return other.notes.where((n) => n.uid == p).firstOrNull;
+    }
+    if (!projectIndex.isProject(p)) return null;
     return tree.find(p)?.note;
   }
 
@@ -2151,13 +2216,20 @@ class AppState extends ChangeNotifier {
   }
 
   /// Captures [title] as an item for [inboxActor] (reason captured), filed
-  /// under [projectUid], or by default the project in scope.
+  /// under [projectUid], or by default the project in scope. A leading
+  /// `@name ` addresses the text to [name] instead (see [sendInboxRequest]).
   Future<void> captureInbox(
     String title, {
     String body = '',
     String? projectUid,
   }) async {
-    final t = title.trim();
+    final req = parseCapture(title);
+    if (req.to != null && req.to != inboxActor) {
+      await sendInboxRequest(req.to!, req.text);
+      return;
+    }
+    // `@me text` is a plain capture of the text.
+    final t = req.to == null ? title.trim() : req.text;
     if (t.isEmpty || !inboxEditable) return;
     final project = projectUid ?? scopedProjectUid;
     await _save(
@@ -2174,28 +2246,71 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Files [text] as an instruction for [recipient] (an agent or person): an
+  /// inbox item from me, reason notify (a request: no target, which the CLI
+  /// and MCP read as a standing instruction). It goes to the user's own Space
+  /// whichever Space is open, so nobody has to navigate first. False when it
+  /// could not be written (the reason is [error]).
+  Future<bool> sendInboxRequest(String recipient, String text) async {
+    final to = cleanName(recipient);
+    final t = text.trim();
+    if (to == null || t.isEmpty) return false;
+    final c = catalog;
+    final home = c?.userSpaceId;
+    final note = buildInboxNote(
+      uid: newUid(),
+      title: t,
+      body: '',
+      recipient: to,
+      from: inboxActor,
+      reason: InboxReason.notify,
+      now: DateTime.now().toUtc(),
+    );
+    if (c == null || home == null || home == c.current) {
+      if (!inboxEditable) return false;
+      return _saveInboxNote(null, note);
+    }
+    if (c.spaces.where((s) => s.id == home).firstOrNull?.notes != true) {
+      error = 'Your own workspace takes no notes, so it cannot hold requests.';
+      notifyListeners();
+      return false;
+    }
+    return _saveInboxNote(home, note);
+  }
+
+  /// Names a capture's leading `@` can complete to: people and agents known
+  /// from comments and the agents roster, without me.
+  List<String> get captureRecipients =>
+      {...mentionNames, ...agentNames}.where((n) => n != inboxActor).toList()
+        ..sort();
+
   /// Changes a captured item's title and text (before it is filed).
   Future<bool> editInboxItem(String uid, String title, String body) async {
-    final n = _inboxNotes[uid];
+    final home = _inboxHome(uid);
     final t = title.trim();
-    if (n == null || t.isEmpty || !inboxEditable) return false;
-    if (InboxItem.fromNote(n).reason != InboxReason.captured) return false;
-    error = null;
-    await _save(
-      n.copyWith(
+    if (home == null || t.isEmpty) return false;
+    if (home.spaceId == null && !inboxEditable) return false;
+    if (InboxItem.fromNote(home.note).reason != InboxReason.captured) {
+      return false;
+    }
+    return _saveInboxNote(
+      home.spaceId,
+      home.note.copyWith(
         summary: t,
         description: body.trim(),
         lastModified: DateTime.now().toUtc(),
       ),
     );
-    return error == null;
   }
 
+  /// Closes or reopens item [uid], in whichever Space it is: an item of
+  /// another Space is written there without opening it.
   Future<void> _setInboxClosed(String uid, bool closed) async {
-    final n = _inboxNotes[uid];
-    if (n == null || !inboxEditable) return;
-    await _save(
-      n.copyWith(
+    final home = _inboxHome(uid);
+    if (home == null || (home.spaceId == null && !inboxEditable)) return;
+    await _saveInboxNote(
+      home.spaceId,
+      home.note.copyWith(
         status: closed ? 'FINAL' : 'DRAFT',
         lastModified: DateTime.now().toUtc(),
       ),
@@ -2212,12 +2327,13 @@ class AppState extends ChangeNotifier {
 
   /// Files a captured item as a note titled like it, then closes it.
   Future<void> fileInboxAsNote(String uid) async {
-    final n = _inboxNotes[uid];
+    final n = _inboxHome(uid)?.note;
     if (n == null) return;
     if (_filing.contains(uid)) return;
     _filing.add(uid);
     try {
       error = null;
+      if (!await enterInboxSpace(InboxItem.fromNote(n))) return;
       await addNote(n.summary, personal: true);
       if (error == null) await closeInboxItem(uid);
     } finally {
@@ -2232,8 +2348,9 @@ class AppState extends ChangeNotifier {
   /// Inbox page goes through the New task dialog instead and calls
   /// [closeInboxItem] when the task is made.
   Future<void> fileInboxAsTask(String uid) async {
-    final n = _inboxNotes[uid];
+    final n = _inboxHome(uid)?.note;
     if (n == null) return;
+    if (!await enterInboxSpace(InboxItem.fromNote(n))) return;
     final made = await addTask(n.summary, personal: true);
     if (made != null) await closeInboxItem(uid);
   }
@@ -2242,8 +2359,11 @@ class AppState extends ChangeNotifier {
   /// or the target is gone.
   Future<bool> openInboxTarget(InboxItem item, {OpenMode? mode}) async {
     final target = item.targetUid;
-    if (target == null || findItem(target) == null) return false;
-    return openNote(target, mode: mode);
+    if (target == null || !inboxHasTarget(item)) return false;
+    final id = _inboxHome(item.uid)?.spaceId;
+    // An item of another Space opens in that Space (it is switched to, like
+    // a search hit).
+    return id == null ? openNote(target, mode: mode) : openItemIn(id, target);
   }
 
   // ====================== end of INBOX block ============================
@@ -2904,6 +3024,8 @@ class AppState extends ChangeNotifier {
     // the status in build, so a flip needs a notify of its own.
     if (storageStatus != before) notifyListeners();
     if (shouldSync) sync();
+    // The other Spaces' inbox items and assignments show on Home too.
+    if (catalog != null) unawaited(refreshOtherSpaces());
   }
 
   /// The shell half of a load: restores collapse, tag sections, tabs and
@@ -3039,6 +3161,16 @@ class AppState extends ChangeNotifier {
   /// One complete pass, including the `syncAgain` retry. The scheduler reads
   /// the outcome from the session so the existing messages stay untouched.
   Future<bool?> _syncPass() async {
+    final ok = await _syncOpenSpace();
+    // The same cadence reaches the other Spaces: items an agent filed there
+    // arrive within one interval.
+    if (ok != null && catalog != null) {
+      unawaited(refreshOtherSpaces(sync: true));
+    }
+    return ok;
+  }
+
+  Future<bool?> _syncOpenSpace() async {
     var ok = true;
     String? failureMessage;
     // Unsent workspace properties (description, colour, icon) go out on every pass (the one retry
