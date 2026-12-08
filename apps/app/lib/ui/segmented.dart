@@ -10,11 +10,18 @@ import 'theme.dart';
 /// layout and the icon alone on a narrow one (the label stays in the tooltip
 /// and the semantics).
 class Segment<T> {
-  const Segment(this.value, this.label, this.key, {this.icon});
+  const Segment(this.value, this.label, this.key, {this.icon, this.count});
   final T value;
   final String label;
   final String key;
   final IconData? icon;
+
+  /// A count shown beside the label (or beside the icon when the segment is
+  /// icon-only); the label alone stays the tooltip and the semantics.
+  final int? count;
+
+  /// The label with its count, as a text segment shows it.
+  String get text => count == null ? label : '$label $count';
 }
 
 /// A small segmented selector (outlined box, the chosen segment filled).
@@ -57,7 +64,7 @@ class Segmented<T> extends StatelessWidget {
       Widget text() {
         final base = t.type.captionStyle;
         Widget label(TextStyle style) => Text(
-          s.label,
+          s.text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: style,
@@ -84,7 +91,7 @@ class Segmented<T> extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     text: TextSpan(
-                      text: s.label,
+                      text: s.text,
                       style: DefaultTextStyle.of(context).style
                           .merge(base.copyWith(fontWeight: t.type.semibold)),
                     ),
@@ -100,7 +107,24 @@ class Segmented<T> extends StatelessWidget {
         if (icon == null) return text();
         final mark = Icon(icon, size: t.icons.sm, color: on ? t.fg : t.muted);
         if (narrow) {
-          return FTooltip(tipBuilder: (_, _) => Text(s.label), child: mark);
+          return FTooltip(
+            tipBuilder: (_, _) => Text(s.label),
+            child: s.count == null
+                ? mark
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      mark,
+                      SizedBox(width: t.space.inlineGapTight),
+                      Text(
+                        '${s.count}',
+                        style: t.type.captionStyle.copyWith(
+                          color: on ? t.fg : t.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+          );
         }
         return Row(
           mainAxisSize: MainAxisSize.min,

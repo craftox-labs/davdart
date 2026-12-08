@@ -1063,6 +1063,12 @@ class Tokens {
   double get listLeadCheck =>
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
 
+  /// The side padding of a compact [Segmented] segment, both sides.
+  double get compactSegmentPad => space.inlineGapTight * 2;
+
+  /// The border of a segmented box, both sides.
+  double get segmentBoxBorder => borders.hairline * 2;
+
   /// The content width from which the Inbox page splits: the list column, a
   /// gap and the least width of the item pane.
   double get inboxSplitMin =>

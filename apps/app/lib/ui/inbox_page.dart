@@ -435,6 +435,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
     final all = state.inboxOpen;
+    // A kind with nothing open has no tab: leave one that emptied.
+    if (!_visibleTabs().contains(_tab)) _tab = InboxTab.all;
     final pool = [...all, if (_showClosed) ...state.inboxClosed];
     // What the Filter menu offers: the Spaces that hold items and who they
     // are from, among the items listed (closed ones only with Show closed).
@@ -573,7 +575,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
           spacing: t.space.cardGap,
           children: [
             _toolbar(context, oneRow),
-            _tabs(narrowLayout(context) || split),
+            _tabs(),
           ],
         );
         if (!split) {
@@ -669,34 +671,78 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     );
   }
 
-  /// The tabs, each with the count of its open items (the search, filters
-  /// and Show closed do not change them).
-  Widget _tabs(bool scrolls) {
+  /// The kinds with open items, in tab order (All is always there).
+  List<InboxTab> _visibleTabs() {
     final open = state.inboxOpen;
+    return [
+      InboxTab.all,
+      for (final k in InboxTab.values.skip(1))
+        if (open.any((i) => inboxMatches(i, k))) k,
+    ];
+  }
+
+  static const _tabLabels = {
+    InboxTab.all: 'All',
+    InboxTab.mentions: 'Mentions',
+    InboxTab.assignments: 'Assigned',
+    InboxTab.requests: 'Requests',
+    InboxTab.captured: 'Captured',
+  };
+
+  /// The icons of the kinds are those of the items' reasons.
+  static final _tabIcons = {
+    InboxTab.mentions: inboxReasonIcon(InboxReason.mention),
+    InboxTab.assignments: inboxReasonIcon(InboxReason.assigned),
+    InboxTab.requests: inboxReasonIcon(InboxReason.notify),
+    InboxTab.captured: inboxReasonIcon(InboxReason.captured),
+  };
+
+  /// The tabs: All and the kinds that have open items, each with its count
+  /// (the search, filters and Show closed do not change them). Content-sized
+  /// text tabs; when they would not fit the width they get, the kinds turn
+  /// into icons with their count and a tooltip, so the row never scrolls.
+  Widget _tabs() {
+    final t = tokensOf(context);
+    final open = state.inboxOpen;
+    final tabs = _visibleTabs();
     int count(InboxTab tab) => open.where((i) => inboxMatches(i, tab)).length;
-    final bar = Segmented<InboxTab>(
-      key: const Key('inbox-tabs'),
-      compact: true,
-      value: _tab,
-      onChanged: (v) => setState(() => _tab = v),
-      segments: [
-        for (final (tab, label) in const [
-          (InboxTab.all, 'All'),
-          (InboxTab.mentions, 'Mentions'),
-          (InboxTab.assignments, 'Assigned'),
-          (InboxTab.requests, 'Requests'),
-          (InboxTab.captured, 'Captured'),
-        ])
-          Segment(tab, '$label ${count(tab)}', 'inbox-tab-${tab.name}'),
-      ],
+    return LayoutBuilder(
+      builder: (context, c) {
+        final base = t.type.captionStyle.copyWith(fontWeight: t.type.semibold);
+        var textWidth = 0.0;
+        for (final tab in tabs) {
+          final p = TextPainter(
+            text: TextSpan(
+              text: '${_tabLabels[tab]} ${count(tab)}',
+              style: base,
+            ),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          textWidth += p.width + t.compactSegmentPad;
+        }
+        // The box's own border on both sides.
+        final iconMode = textWidth + t.segmentBoxBorder > c.maxWidth;
+        return Segmented<InboxTab>(
+          key: const Key('inbox-tabs'),
+          compact: true,
+          iconsOnly: iconMode,
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+          segments: [
+            for (final tab in tabs)
+              Segment(
+                tab,
+                _tabLabels[tab]!,
+                'inbox-tab-${tab.name}',
+                icon: iconMode ? _tabIcons[tab] : null,
+                count: count(tab),
+              ),
+          ],
+        );
+      },
     );
-    // Five labelled segments do not fit a phone: the row scrolls.
-    return scrolls
-        ? SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: bar,
-          )
-        : Align(alignment: Alignment.centerLeft, child: bar);
   }
 
   Widget _toolbar(BuildContext context, bool wide) {
