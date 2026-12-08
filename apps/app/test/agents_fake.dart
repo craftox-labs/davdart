@@ -14,6 +14,9 @@ class FakeAgentsApi implements AgentsApi {
   /// Every call throws [AgentsUnavailable] while true.
   bool unavailable = false;
 
+  /// What [testWebhook] answers.
+  WebhookTest testResult = const WebhookTest(ok: true, status: 200);
+
   int _n = 0;
 
   void _enter(String call) {
@@ -93,5 +96,14 @@ class FakeAgentsApi implements AgentsApi {
   Future<void> revoke(String name) async {
     _enter('revoke $name');
     agents.removeAt(_find(name));
+  }
+
+  @override
+  Future<WebhookTest> testWebhook(String name) async {
+    _enter('test $name');
+    if (agents[_find(name)].webhookUrl == null) {
+      throw AgentsApiException('agent has no webhook', status: 400);
+    }
+    return testResult;
   }
 }

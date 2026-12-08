@@ -80,6 +80,26 @@ class AgentUpdate {
   final String? webhookSecret;
 }
 
+/// What a webhook test came back with. [error] is one of `unreachable`,
+/// `timeout`, `blocked` or `http` when [ok] is false.
+class WebhookTest {
+  const WebhookTest({required this.ok, this.status, this.error});
+  final bool ok;
+  final int? status;
+  final String? error;
+
+  /// One sentence for the result, fit to show.
+  String get message {
+    if (ok) return 'Delivered: the receiver answered with HTTP ${status ?? 200}.';
+    return switch (error) {
+      'http' => 'The receiver answered with HTTP ${status ?? 'an error'}.',
+      'timeout' => 'The test timed out.',
+      'blocked' => 'Blocked: that address is not allowed.',
+      _ => 'Could not connect.',
+    };
+  }
+}
+
 /// The server refused or failed a call. [message] is fit to show.
 class AgentsApiException implements Exception {
   AgentsApiException(this.message, {this.status});
@@ -105,6 +125,9 @@ abstract interface class AgentsApi {
   Future<AgentUpdate> setWebhook(String name, String? url);
   Future<AgentGrant> rotate(String name);
   Future<void> revoke(String name);
+
+  /// Asks the server to send a signed test request to the saved webhook.
+  Future<WebhookTest> testWebhook(String name);
 }
 
 /// [AgentsApi] over HTTP: `/agents-api/` on the origin of the web app, with the
@@ -230,5 +253,25 @@ class HttpAgentsApi implements AgentsApi {
   @override
   Future<void> revoke(String name) async {
     await _send('DELETE', 'agents/${_seg(name)}');
+  }
+
+  @override
+  Future<WebhookTest> testWebhook(String name) async {
+    try {
+      final j = await _send('POST', 'agents/${_seg(name)}/webhook/test');
+      return WebhookTest(
+        ok: j['ok'] == true,
+        status: j['status'] is int ? j['status'] as int : null,
+        error: j['error'] is String ? j['error'] as String : null,
+      );
+    } on AgentsApiException catch (e) {
+      if (e.status == 429) {
+        throw AgentsApiException(
+          'Rate limited, try again in a minute.',
+          status: 429,
+        );
+      }
+      rethrow;
+    }
   }
 }

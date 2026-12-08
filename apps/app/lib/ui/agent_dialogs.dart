@@ -24,6 +24,7 @@ class _RoleMeanings extends StatelessWidget {
     final t = tokensOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: t.space.rowGap,
       children: [
         for (final r in AgentRole.values)
           Text(
@@ -47,7 +48,7 @@ class _RolePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: tokensOf(context).space.rowGap,
+    spacing: tokensOf(context).space.cardGap,
     children: [
       Segmented<AgentRole>(
         fullWidth: true,
@@ -61,6 +62,26 @@ class _RolePicker extends StatelessWidget {
       _RoleMeanings(value),
     ],
   );
+}
+
+/// Runs the server's webhook test and says how it went, one sentence.
+Future<String> _webhookTestMessage(AppState state, Agent agent) async {
+  try {
+    final r = await state.agents.change((a) => a.testWebhook(agent.name));
+    return r.message;
+  } on AgentsApiException catch (e) {
+    return e.message;
+  }
+}
+
+/// The row action: send a test request to the saved webhook, answer in a toast.
+Future<void> sendTestWebhook(
+  BuildContext context,
+  AppState state,
+  Agent agent,
+) async {
+  final text = await _webhookTestMessage(state, agent);
+  if (context.mounted) _toast(context, text);
 }
 
 void _toast(BuildContext context, String text) {
@@ -111,7 +132,7 @@ Future<void> showAddAgentDialog(BuildContext context, AppState state) {
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: tokensOf(ctx).space.cardGap,
+          spacing: tokensOf(ctx).space.sectionGap,
           children: [
             field(
               key: const Key('agent-name'),
@@ -174,7 +195,7 @@ Future<void> showAgentRoleDialog(
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: tokensOf(ctx).space.cardGap,
+          spacing: tokensOf(ctx).space.sectionGap,
           children: [
             _RolePicker(value: role, onChanged: (r) => setState(() => role = r)),
             if (error != null)
@@ -205,7 +226,19 @@ Future<void> showAgentWebhookDialog(
   final url = TextEditingController(text: agent.webhookUrl ?? '');
   final busy = ValueNotifier(false);
   String? error;
+  String? testResult;
+  final testing = ValueNotifier(false);
   void Function(void Function())? redraw;
+
+  Future<void> test(BuildContext ctx) async {
+    if (busy.value || testing.value) return;
+    testing.value = true;
+    redraw?.call(() => testResult = null);
+    final text = await _webhookTestMessage(state, agent);
+    testing.value = false;
+    if (!ctx.mounted) return;
+    redraw?.call(() => testResult = text);
+  }
 
   Future<void> run(
     BuildContext ctx,
@@ -247,7 +280,7 @@ Future<void> showAgentWebhookDialog(
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.cardGap,
+          spacing: t.space.sectionGap,
           children: [
             field(
               key: const Key('agent-webhook-url'),
@@ -267,11 +300,44 @@ Future<void> showAgentWebhookDialog(
               'delivery is signed with a secret, shown once after you save.',
               style: t.type.captionStyle.copyWith(color: t.muted),
             ),
+            Text(
+              'This server sends the request, so the agent URL must be '
+              'reachable from the machine running the app.',
+              key: const Key('agent-webhook-reach'),
+              style: t.type.captionStyle.copyWith(color: t.muted),
+            ),
+            Text(
+              'Send test posts a signed ping to the saved address. Save a '
+              'changed URL first.',
+              key: const Key('agent-webhook-test-hint'),
+              style: t.type.captionStyle.copyWith(color: t.muted),
+            ),
+            if (testResult != null)
+              Text(
+                testResult!,
+                key: const Key('agent-webhook-test-result'),
+                style: t.type.captionStyle.copyWith(
+                  color: testResult!.startsWith('Delivered') ? t.fg : t.error,
+                ),
+              ),
           ],
         );
       },
     ),
     actions: [
+      if (agent.hasWebhook)
+        ListenableBuilder(
+          listenable: Listenable.merge([url, testing]),
+          builder: (ctx, _) => FButton(
+            key: const Key('agent-webhook-test'),
+            variant: FButtonVariant.outline,
+            mainAxisSize: MainAxisSize.min,
+            onPress: url.text.trim() == agent.webhookUrl && !testing.value
+                ? () => test(ctx)
+                : null,
+            child: Text(testing.value ? 'Sending…' : 'Send test'),
+          ),
+        ),
       if (agent.hasWebhook)
         FButton(
           key: const Key('agent-webhook-remove'),

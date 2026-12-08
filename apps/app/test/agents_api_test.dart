@@ -204,4 +204,57 @@ void main() {
     expect(c, contains('https://b/mcp'));
     expect(c, contains('Authorization: Bearer T'));
   });
+
+  group('testWebhook', () {
+    test('posts to webhook/test and parses the result', () async {
+      final seen = <http.Request>[];
+      final api = _api(
+        (r) async => _json({'ok': true, 'status': 204, 'error': null}),
+        seen: seen,
+      );
+      final r = await api.testWebhook('my bot');
+      expect(seen.single.method, 'POST');
+      expect(
+        seen.single.url.toString(),
+        'https://board.test/agents-api/agents/my%20bot/webhook/test',
+      );
+      expect(seen.single.headers['x-davdart'], '1');
+      expect(r.ok, isTrue);
+      expect(r.message, contains('204'));
+    });
+
+    test('failure classes read as sentences', () async {
+      for (final (body, text) in [
+        ({'ok': false, 'status': 500, 'error': 'http'}, 'HTTP 500'),
+        ({'ok': false, 'status': null, 'error': 'timeout'}, 'timed out'),
+        ({'ok': false, 'status': null, 'error': 'blocked'}, 'not allowed'),
+        ({'ok': false, 'status': null, 'error': 'unreachable'}, 'Could not connect'),
+      ]) {
+        final r = await _api((_) async => _json(body)).testWebhook('bot');
+        expect(r.ok, isFalse);
+        expect(r.message, contains(text));
+      }
+    });
+
+    test('400 (no webhook) and 429 (rate limited) throw', () async {
+      await expectLater(
+        _api((_) async => _json({'error': 'agent has no webhook'}, 400))
+            .testWebhook('bot'),
+        throwsA(
+          isA<AgentsApiException>().having((e) => e.status, 'status', 400),
+        ),
+      );
+      await expectLater(
+        _api((_) async => _json({'error': 'too many webhook tests, try later'}, 429))
+            .testWebhook('bot'),
+        throwsA(
+          isA<AgentsApiException>().having(
+            (e) => e.message,
+            'message',
+            'Rate limited, try again in a minute.',
+          ),
+        ),
+      );
+    });
+  });
 }

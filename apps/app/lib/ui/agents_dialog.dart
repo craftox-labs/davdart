@@ -128,6 +128,13 @@ List<List<NoteMenuItem>> agentMenuGroups(
       () => showAgentWebhookDialog(context, state, a),
       key: Key('agent-menu-webhook-${a.name}'),
     ),
+    if (a.hasWebhook)
+      NoteMenuItem(
+        'Send test webhook',
+        FLucideIcons.send,
+        () => sendTestWebhook(context, state, a),
+        key: Key('agent-menu-test-${a.name}'),
+      ),
     NoteMenuItem(
       'Rotate token…',
       FLucideIcons.refreshCw,

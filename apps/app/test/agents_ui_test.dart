@@ -393,4 +393,80 @@ void main() {
       expect(s.agents.status, RosterStatus.unavailable);
     });
   });
+
+  testWidgets('send test: no menu action without a webhook', (t) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    expect(_k('agent-menu-test-bot'), findsNothing);
+  });
+
+  testWidgets('send test: the row action answers in a toast', (t) async {
+    final api = FakeAgentsApi([
+      _agent('hooked', AgentRole.reader, 'https://h.test/x'),
+    ]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-hooked'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-test-hooked'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('test hooked'));
+    expect(find.textContaining('Delivered'), findsOneWidget);
+  });
+
+  testWidgets('send test: dialog button needs the saved URL, shows each result', (
+    t,
+  ) async {
+    final api = FakeAgentsApi([
+      _agent('hooked', AgentRole.reader, 'https://h.test/x'),
+    ]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-hooked'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-webhook-hooked'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('must be reachable'), findsOneWidget);
+    FButton btn() => t.widget<FButton>(_k('agent-webhook-test'));
+    expect(btn().onPress, isNotNull);
+    await t.enterText(_k('agent-webhook-url'), 'https://h.test/y');
+    await t.pump();
+    expect(btn().onPress, isNull);
+    await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
+    await t.pump();
+    final cases = {
+      const WebhookTest(ok: false, status: 500, error: 'http'): 'HTTP 500',
+      const WebhookTest(ok: false, error: 'timeout'): 'timed out',
+      const WebhookTest(ok: false, error: 'blocked'): 'not allowed',
+      const WebhookTest(ok: false, error: 'unreachable'): 'Could not connect',
+    };
+    for (final e in cases.entries) {
+      api.testResult = e.key;
+      await t.tap(_k('agent-webhook-test'));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(_k('agent-webhook-test-result')).data,
+        contains(e.value),
+      );
+    }
+    api.failNext = AgentsApiException('x', status: 429);
+    await t.tap(_k('agent-webhook-test'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('agent-webhook-test-result')).data, 'x');
+  });
+
+  testWidgets('webhook dialog has no Send test without a saved webhook', (
+    t,
+  ) async {
+    final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-webhook-bot'));
+    await t.pumpAndSettle();
+    expect(_k('agent-webhook-test'), findsNothing);
+  });
 }
