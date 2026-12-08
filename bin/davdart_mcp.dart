@@ -22,9 +22,11 @@ const _usage = '''davdart_mcp: MCP server over davdart notes, tasks and events.
                                chars) instead of sha256.) Each token is an
                                identity: the server stamps its name as
                                writer/actor and refuses a different writer or
-                               actor argument. Roles: reader = read tools;
+                               actor argument; comments are always agent-authored.
+                               Roles: reader = read tools;
                                contributor = read + write; lead = contributor +
-                               delete; admin is never granted by a role (role
+                               delete (incl. deleting comments); admin is never
+                               granted by a role (role
                                groups are intersected with --tools). The file is
                                re-read when it changes: add, revoke or a role
                                change applies on the next request, also to open

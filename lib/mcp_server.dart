@@ -894,7 +894,7 @@ McpServer buildMcpServer({
 
     final cActions = [
       if (read) 'list',
-      if (write) ...['add', 'edit', 'delete'],
+      if (write) ...['add', 'edit', if (identity == null || del) 'delete'],
     ];
     tool(
       'comment',
@@ -952,7 +952,9 @@ McpServer buildMcpServer({
                 a.req('target'),
                 a.req('text'),
                 author: actor(a),
-                authorKind: a.string('author_kind') ?? 'agent',
+                authorKind: identity != null
+                    ? 'agent'
+                    : a.string('author_kind') ?? 'agent',
                 mentions: a.strings('mentions'),
                 external: ext,
                 dryRun: dry,

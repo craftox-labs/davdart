@@ -284,24 +284,61 @@ List<AgentEntry> readAgentEntries(String path, {bool requireFile = false}) {
   }
 }
 
-/// Writes [entries] atomically (temp file in the same folder, mode 600, then
-/// rename).
+/// Writes [entries] atomically: an unpredictably named temp file in the same
+/// folder, restricted to mode 600 while still empty (a failing chmod aborts),
+/// then renamed over [path]. Plain `token` entries are stored as `sha256`, so
+/// a plaintext token never persists through a rewrite.
 void writeAgentEntries(String path, List<AgentEntry> entries) {
   final f = File(path);
   f.parent.createSync(recursive: true);
-  final tmp = File('$path.tmp$pid');
-  tmp.createSync();
+  final rnd = Random.secure();
+  final suffix = [for (var i = 0; i < 8; i++) rnd.nextInt(256)]
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+  final tmp = File('$path.tmp-$suffix');
+  tmp.createSync(exclusive: true);
   try {
-    Process.runSync('chmod', ['600', tmp.path]);
+    final r = Process.runSync('/bin/chmod', ['600', tmp.path]);
+    if (r.exitCode != 0) {
+      throw FileSystemException('cannot restrict ${tmp.path} to mode 600');
+    }
+    final stored = [
+      for (final e in entries)
+        e.token == null
+            ? e
+            : AgentEntry(
+                name: e.name,
+                role: e.role,
+                sha256: e.hash,
+                created: e.created,
+              ),
+    ];
     tmp.writeAsStringSync(
       '${const JsonEncoder.withIndent('  ').convert({
-            'agents': [for (final e in entries) e.toJson()],
+            'agents': [for (final e in stored) e.toJson()],
           })}\n',
       flush: true,
     );
     tmp.renameSync(path);
   } finally {
     if (tmp.existsSync()) tmp.deleteSync();
+  }
+}
+
+/// Runs [body] holding an exclusive lock on `$path.lock` (blocks across
+/// processes), so concurrent add, revoke and role changes do not lose edits.
+T _locked<T>(String path, T Function() body) {
+  final lockFile = File('$path.lock');
+  lockFile.parent.createSync(recursive: true);
+  final raf = lockFile.openSync(mode: FileMode.append);
+  try {
+    raf.lockSync(FileLock.blockingExclusive);
+    return body();
+  } finally {
+    try {
+      raf.unlockSync();
+    } catch (_) {}
+    raf.closeSync();
   }
 }
 
@@ -318,39 +355,42 @@ String defaultAgentsFile(Map<String, String> env) {
 /// stored). 32 random bytes, base64url.
 String addAgent(String path, String name, AgentRole role, {DateTime? now}) {
   final n = checkAgentName(name);
-  final entries = readAgentEntries(path);
-  if (entries.any((e) => e.name == n)) {
-    throw FormatException('agent "$n" already exists (revoke it first)');
-  }
-  final rnd = Random.secure();
-  final token = base64Url
-      .encode([for (var i = 0; i < 32; i++) rnd.nextInt(256)])
-      .replaceAll('=', '');
-  entries.add(AgentEntry(
-    name: n,
-    role: role,
-    sha256: hashAgentToken(token),
-    created: (now ?? DateTime.now()).toUtc().toIso8601String(),
-  ));
-  writeAgentEntries(path, entries);
-  return token;
+  return _locked(path, () {
+    final entries = readAgentEntries(path);
+    if (entries.any((e) => e.name == n)) {
+      throw FormatException('agent "$n" already exists (revoke it first)');
+    }
+    final rnd = Random.secure();
+    final token = base64Url
+        .encode([for (var i = 0; i < 32; i++) rnd.nextInt(256)])
+        .replaceAll('=', '');
+    entries.add(AgentEntry(
+      name: n,
+      role: role,
+      sha256: hashAgentToken(token),
+      created: (now ?? DateTime.now()).toUtc().toIso8601String(),
+    ));
+    writeAgentEntries(path, entries);
+    return token;
+  });
 }
 
 /// Removes an agent; false when it did not exist.
-bool revokeAgent(String path, String name) {
-  final entries = readAgentEntries(path);
-  final left = entries.where((e) => e.name != name).toList();
-  if (left.length == entries.length) return false;
-  writeAgentEntries(path, left);
-  return true;
-}
+bool revokeAgent(String path, String name) => _locked(path, () {
+      final entries = readAgentEntries(path);
+      final left = entries.where((e) => e.name != name).toList();
+      if (left.length == entries.length) return false;
+      writeAgentEntries(path, left);
+      return true;
+    });
 
 /// Changes an agent's role; false when it does not exist.
-bool setAgentRole(String path, String name, AgentRole role) {
-  final entries = readAgentEntries(path);
-  final i = entries.indexWhere((e) => e.name == name);
-  if (i < 0) return false;
-  entries[i] = entries[i].withRole(role);
-  writeAgentEntries(path, entries);
-  return true;
-}
+bool setAgentRole(String path, String name, AgentRole role) =>
+    _locked(path, () {
+      final entries = readAgentEntries(path);
+      final i = entries.indexWhere((e) => e.name == name);
+      if (i < 0) return false;
+      entries[i] = entries[i].withRole(role);
+      writeAgentEntries(path, entries);
+      return true;
+    });

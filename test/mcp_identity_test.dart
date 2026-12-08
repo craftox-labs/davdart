@@ -155,6 +155,34 @@ void main() {
       expect(r.lookup(_tA)?.name, 'crx');
     });
 
+    test('concurrent adds from separate processes all survive', () async {
+      final path = '${d.path}/race/agents.json';
+      final runs = await Future.wait([
+        for (var i = 0; i < 4; i++)
+          Process.run(
+            Platform.resolvedExecutable,
+            ['bin/davdart.dart', 'agents', 'add', 'a$i', '--role', 'reader'],
+            environment: {'DAVDART_AGENTS_FILE': path},
+          ),
+      ]);
+      for (final r in runs) {
+        expect(r.exitCode, 0, reason: '${r.stderr}');
+      }
+      expect(readAgentEntries(path).map((e) => e.name).toSet(),
+          {'a0', 'a1', 'a2', 'a3'});
+    });
+
+    test('a rewrite converts plaintext tokens to hashes', () {
+      expect(File(f.path).readAsStringSync(), contains(_tB));
+      expect(setAgentRole(f.path, 'crx', AgentRole.contributor), isTrue);
+      final raw = File(f.path).readAsStringSync();
+      expect(raw, isNot(contains(_tB)));
+      expect(raw, contains(hashAgentToken(_tB)));
+      expect(FileAgentRegistry(f.path).lookup(_tB)?.name, 'cod');
+      expect(d.listSync().whereType<File>().map((e) => e.path),
+          everyElement(isNot(contains('.tmp'))));
+    });
+
     test('add, list, role, revoke through the CLI helpers and runCli',
         () async {
       final path = '${d.path}/cli/agents.json';
@@ -178,7 +206,12 @@ void main() {
       if (!Platform.isWindows) {
         expect(File(path).statSync().mode & 0x1ff, 0x180, reason: 'mode 600');
       }
-      expect(Directory('${d.path}/cli').listSync().length, 1,
+      expect(
+          Directory('${d.path}/cli')
+              .listSync()
+              .map((e) => e.path.split('/').last)
+              .toSet(),
+          {'agents.json', 'agents.json.lock'},
           reason: 'no temp file left');
       expect(FileAgentRegistry(path).lookup(token)?.role, AgentRole.lead);
 
@@ -251,6 +284,7 @@ void main() {
             identity: who,
           ),
           registry: FileAgentRegistry(agents.path),
+          gateTimeout: const Duration(milliseconds: 600),
         ),
       );
       await http.server.start();
@@ -266,8 +300,10 @@ void main() {
       Map<String, Object?> body, {
       String? bearer,
       String? session,
+      Map<String, String> headers = const {},
     }) async {
       final req = await client.postUrl(url);
+      headers.forEach(req.headers.set);
       req.headers
         ..set('content-type', 'application/json')
         ..set('accept', 'application/json, text/event-stream');
@@ -481,6 +517,95 @@ void main() {
       ]));
       final (_, res) = await open(tD);
       expect(res['result']['instructions'], contains('"dlt"'));
+    });
+
+    test('own sid plus a bogus protocol header cannot steal the gate',
+        () async {
+      final (sr, _) = await open(_tC); // reader, live session
+      for (var round = 0; round < 6; round++) {
+        final results = await Future.wait([
+          open(_tA), // lead initialises
+          post({'jsonrpc': '2.0', 'id': 40, 'method': 'tools/list'},
+              bearer: _tC,
+              session: sr,
+              headers: {'mcp-protocol-version': 'bogus-1'}),
+          open(_tB), // contributor initialises
+          post({'jsonrpc': '2.0', 'id': 41, 'method': 'tools/list'},
+              bearer: _tC,
+              session: sr,
+              headers: {'mcp-protocol-version': '2026-07-28'}),
+          post({'jsonrpc': '2.0', 'id': 42, 'method': 'tools/list'},
+              bearer: _tC,
+              session: sr,
+              headers: {'mcp-protocol-version': 'bogus-2'}),
+          open(_tA),
+        ]);
+        for (final i in [1, 3, 4]) {
+          expect((results[i] as (int, Map<String, dynamic>?, HttpHeaders)).$1,
+              anyOf(401, 403),
+              reason: 'round $round #$i');
+        }
+        final names = {
+          0: 'crx',
+          2: 'cod',
+          5: 'crx',
+        };
+        names.forEach((i, n) {
+          final r = results[i] as (String, Map<String, dynamic>);
+          expect(r.$2['result']['instructions'], contains('identity here is "$n"'),
+              reason: 'round $round #$i');
+        });
+        // the new sessions have the right role, the reader's stays a reader
+        final lead = results[0] as (String, Map<String, dynamic>);
+        final contrib = results[2] as (String, Map<String, dynamic>);
+        expect(await tools(_tA, lead.$1), contains('delete'));
+        expect(await tools(_tB, contrib.$1), isNot(contains('delete')));
+        expect(await tools(_tC, sr), isNot(contains('create')));
+      }
+    });
+
+    test('a stalled request releases the gate after the timeout', () async {
+      final sock = await Socket.connect('127.0.0.1', http.server.boundPort);
+      sock.write('POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n'
+          'Authorization: Bearer $_tA\r\n'
+          'Content-Type: application/json\r\n'
+          'Accept: application/json, text/event-stream\r\n'
+          'Content-Length: 5000\r\n\r\n{"jsonrpc"');
+      await sock.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final t = Stopwatch()..start();
+      final (_, res) = await open(_tB); // waits for the gate, then succeeds
+      expect(res['result']['instructions'], contains('"cod"'));
+      expect(t.elapsedMilliseconds, greaterThan(300),
+          reason: 'was held until the timeout');
+      // the stalled socket was destroyed by the server
+      await sock.drain<void>().timeout(const Duration(seconds: 3),
+          onTimeout: () => fail('stalled socket still open'));
+      sock.destroy();
+    });
+
+    test('comments: delete needs the delete group; author is always agent',
+        () async {
+      final (sa, _) = await open(_tA);
+      final (sb, _) = await open(_tB);
+      final (e0, m0) = await callTool(
+          _tA, sa, 'create', {'kind': 'note', 'title': 'thread'});
+      expect(e0, isFalse, reason: m0);
+      final (e1, m1) = await callTool(_tB, sb, 'comment', {
+        'action': 'add',
+        'target': 'thread',
+        'text': 'hello',
+        'author_kind': 'human',
+      });
+      expect(e1, isFalse, reason: m1);
+      expect(m1, isNot(contains('"human"')));
+      expect(m1, contains('"agent"'));
+      final cid = (jsonDecode(m1) as Map)['thread'][0]['id'] ??
+          (jsonDecode(m1) as Map)['comment']['uid'];
+      final (e2, m2) = await callTool(
+          _tB, sb, 'comment', {'action': 'delete', 'id': cid as String});
+      expect(e2, isTrue);
+      expect(m2, anyOf(contains('not available'), contains('enum')));
     });
 
     test('interleaved concurrent sessions keep their own identities',
