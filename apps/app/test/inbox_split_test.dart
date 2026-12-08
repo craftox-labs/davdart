@@ -1,0 +1,324 @@
+import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/space_catalog.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'catalog_helper.dart';
+import 'tasks_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+Note _item(
+  String uid,
+  String title, {
+  String body = '',
+  InboxReason reason = InboxReason.mention,
+  String from = 'claude',
+  String? target,
+  int minutesAgo = 5,
+}) => buildInboxNote(
+  uid: uid,
+  title: title,
+  body: body,
+  recipient: 'tm',
+  from: from,
+  reason: reason,
+  targetUid: target,
+  now: DateTime.now().toUtc().subtract(Duration(minutes: minutesAgo)),
+);
+
+/// Four items in the open Space: a task, a note and an event target, and a
+/// request with no target (newest first: r, e, n, k).
+List<Note> _notes() => [
+  Note(
+    uid: 'doc',
+    summary: 'Spec',
+    description: 'The spec text',
+    lastModified: DateTime.now().toUtc(),
+  ),
+  _item('k', 'Look at the task', target: 'tk', minutesAgo: 40),
+  _item('n', 'Look at the note', target: 'doc', minutesAgo: 30),
+  _item('e', 'Look at the event', target: 'ev', minutesAgo: 20),
+  _item(
+    'r',
+    '@crx do the thing',
+    body: 'Please do it',
+    reason: InboxReason.notify,
+    from: 'tm',
+    minutesAgo: 10,
+  ),
+];
+
+Future<AppState> _app(
+  WidgetTester t, {
+  Size size = const Size(1280, 900),
+}) async {
+  final s = await pumpTasksApp(
+    t,
+    size: size,
+    notes: _notes(),
+    tasks: [mkTask('tk', summary: 'Ship it', description: 'Do the thing')],
+    events: [
+      mkEvent('ev', summary: 'Standup', days: 0, hour: 9, location: 'Room 4'),
+    ],
+  );
+  s.showPersonalPage(Section.inbox);
+  await t.pumpAndSettle();
+  return s;
+}
+
+Future<void> _select(WidgetTester t, String uid) async {
+  await t.tap(_k('inbox-item-$uid'));
+  await t.pumpAndSettle();
+}
+
+Future<void> _reply(WidgetTester t, String text) async {
+  await t.enterText(_k('comment-field'), text);
+  await t.tap(_k('comment-send'));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('wide: selecting an item shows it and its target on the right', (
+    t,
+  ) async {
+    final s = await _app(t);
+    expect(_k('inbox-detail-empty'), findsOneWidget);
+    await _select(t, 'k');
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the task');
+    expect(t.widget<Text>(_k('inbox-detail-meta')).data, '@claude · 40m ago');
+    expect(t.widget<Text>(_k('inbox-target-title')).data, 'Ship it');
+    expect(_k('inbox-target-body'), findsOneWidget);
+    expect(find.text('Do the thing'), findsOneWidget);
+    expect(_k('inbox-target-status'), findsOneWidget);
+    // Selecting did not navigate.
+    expect(s.workspacePage, WorkspacePage.inbox);
+    await _select(t, 'e');
+    expect(t.widget<Text>(_k('inbox-target-title')).data, 'Standup');
+    expect(t.widget<Text>(_k('inbox-target-facts')).data, contains('Room 4'));
+    expect(_k('inbox-target-status'), findsNothing);
+    await _select(t, 'n');
+    expect(t.widget<Text>(_k('inbox-target-title')).data, 'Spec');
+    expect(find.text('The spec text'), findsOneWidget);
+  });
+
+  testWidgets('a request without a target shows its text and its actions', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _select(t, 'r');
+    expect(find.text('Please do it'), findsOneWidget);
+    expect(_k('inbox-target-title'), findsNothing);
+    expect(_k('inbox-detail-open'), findsNothing);
+    expect(_k('inbox-detail-close'), findsOneWidget);
+    // A captured thought also files as a task or note, or is edited.
+    await s.captureInbox('Buy stamps');
+    await t.pumpAndSettle();
+    final cap = s.inboxOpen.firstWhere((i) => i.title == 'Buy stamps');
+    await _select(t, cap.uid);
+    expect(_k('inbox-detail-edit'), findsOneWidget);
+    expect(_k('inbox-detail-task'), findsOneWidget);
+    expect(_k('inbox-detail-note'), findsOneWidget);
+  });
+
+  testWidgets('task target: reply and change status without leaving', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _select(t, 'k');
+    await _reply(t, 'on it @cod');
+    expect(s.commentsFor('tk').map((c) => c.body), ['on it @cod']);
+    expect(find.text('on it @cod'), findsOneWidget);
+    await t.tap(_k('inbox-target-status'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-target-status-doing'));
+    await t.pumpAndSettle();
+    expect(s.taskById('tk')!.boardStatus, 'doing');
+    expect(
+      find.descendant(of: _k('inbox-target-status'), matching: find.text('Doing')),
+      findsOneWidget,
+    );
+    expect(s.workspacePage, WorkspacePage.inbox);
+  });
+
+  testWidgets('note and event targets take a reply without leaving', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _select(t, 'n');
+    await _reply(t, 'note reply');
+    expect(s.commentsFor('doc').map((c) => c.body), ['note reply']);
+    await _select(t, 'e');
+    await _reply(t, 'event reply');
+    expect(s.commentsFor('ev').map((c) => c.body), ['event reply']);
+    expect(find.text('event reply'), findsOneWidget);
+    expect(s.workspacePage, WorkspacePage.inbox);
+  });
+
+  testWidgets('Close then Reopen from the pane; Open in place navigates', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _select(t, 'n');
+    await t.tap(_k('inbox-detail-close'));
+    await t.pumpAndSettle();
+    expect([for (final i in s.inboxOpen) i.uid], isNot(contains('n')));
+    expect(_k('inbox-item-n'), findsNothing);
+    // Still shown on the right, as closed, with Reopen.
+    expect(t.widget<Text>(_k('inbox-detail-meta')).data, contains('Closed'));
+    await t.tap(_k('inbox-detail-reopen'));
+    await t.pumpAndSettle();
+    expect([for (final i in s.inboxOpen) i.uid], contains('n'));
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+  });
+
+  testWidgets('Close and next selects the next open item', (t) async {
+    final s = await _app(t);
+    expect([for (final i in s.inboxOpen) i.uid], ['r', 'e', 'n', 'k']);
+    await _select(t, 'e');
+    await t.tap(_k('inbox-detail-close-next'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    // At the end of the list it steps back.
+    await _select(t, 'k');
+    await t.tap(_k('inbox-detail-close-next'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    expect([for (final i in s.inboxOpen) i.uid], ['r', 'n']);
+    await t.tap(_k('inbox-detail-close-next'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, '@crx do the thing');
+    // The last open item has no next: only Close.
+    expect(_k('inbox-detail-close-next'), findsNothing);
+  });
+
+  testWidgets('narrow: a tap navigates to the target, there is no split', (
+    t,
+  ) async {
+    final s = await _app(t, size: const Size(900, 900));
+    expect(_k('inbox-detail-empty'), findsNothing);
+    await _select(t, 'n');
+    expect(_k('inbox-detail'), findsNothing);
+    expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+  });
+
+  group('a target in another Space', () {
+    Future<({AppState s, SpaceCatalog c, String other})> two(
+      WidgetTester t,
+    ) async {
+      final r = await t.runAsync(() async {
+        final storage = MemoryStorage();
+        final c = catalogWithPlanning(storage);
+        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        await s.load();
+        await s.createSpace('Craftox');
+        final other = c.current!;
+        await s.switchSpace(SpaceCatalog.planningId);
+        final src = c.sourceFor(other);
+        await src.save(
+          Note(
+            uid: 'xdoc',
+            summary: 'Far doc',
+            description: 'Far text',
+            lastModified: DateTime.now().toUtc(),
+          ),
+        );
+        await src.save(_item('xn', 'Far note', target: 'xdoc', minutesAgo: 3));
+        await src.save(_item('xk', 'Far task', target: 'xtk', minutesAgo: 2));
+        await src.save(_item('xe', 'Far event', target: 'xev', minutesAgo: 1));
+        await src.saveTask(mkTask('xtk', summary: 'Far task body'));
+        await src.saveEvent(mkEvent('xev', summary: 'Far standup', days: 1));
+        await s.refreshOtherSpaces();
+        return (s: s, c: c, other: other);
+      });
+      final r2 = r!;
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(DavdartApp(state: r2.s));
+      await t.pumpAndSettle();
+      r2.s.showPersonalPage(Section.inbox);
+      await t.pumpAndSettle();
+      return r2;
+    }
+
+    testWidgets('the pane previews, comments and changes status there', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await _select(t, 'xk');
+      expect(t.widget<Text>(_k('inbox-target-title')).data, 'Far task body');
+      await t.tap(_k('inbox-target-status'));
+      await t.pumpAndSettle();
+      await t.tap(_k('inbox-target-status-done'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, SpaceCatalog.planningId);
+      expect(s.snapshotOf(r.other)!.tasks.single.boardStatus, 'done');
+      final stored = await t.runAsync(() => r.c.sourceFor(r.other).loadTasks());
+      expect(stored!.single.boardStatus, 'done');
+
+      await _reply(t, 'far reply @cod');
+      expect(s.currentSpaceId, SpaceCatalog.planningId);
+      expect(find.text('far reply @cod'), findsOneWidget);
+      final notes = await t.runAsync(() => r.c.sourceFor(r.other).load());
+      final comment = notes!.singleWhere(isCommentNote);
+      expect(comment.description, 'far reply @cod');
+      expect(Comment.fromNote(comment).targetUid, 'xtk');
+      // The mention reached the Space the target is in.
+      expect(
+        notes
+            .where(isInboxNote)
+            .map(InboxItem.fromNote)
+            .any((i) => i.recipient == 'cod' && i.targetUid == 'xtk'),
+        isTrue,
+      );
+      // Nothing was written to the open Space.
+      expect(s.commentsFor('xtk'), isEmpty);
+    });
+
+    testWidgets('note and event targets of the other Space take replies', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await _select(t, 'xn');
+      expect(find.text('Far text'), findsOneWidget);
+      await _reply(t, 'to the note');
+      await _select(t, 'xe');
+      expect(t.widget<Text>(_k('inbox-target-title')).data, 'Far standup');
+      await _reply(t, 'to the event');
+      expect(s.currentSpaceId, SpaceCatalog.planningId);
+      final notes = await t.runAsync(() => r.c.sourceFor(r.other).load());
+      expect(
+        notes!.where(isCommentNote).map((n) => Comment.fromNote(n).targetUid),
+        unorderedEquals(['xdoc', 'xev']),
+      );
+      expect(
+        s.commentsFor('xev', spaceId: r.other).single.body,
+        'to the event',
+      );
+    });
+
+    testWidgets('Close and next crosses Spaces; Open in place goes there', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await _select(t, 'xe');
+      await t.tap(_k('inbox-detail-close-next'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Far task');
+      expect(s.currentSpaceId, SpaceCatalog.planningId);
+      await t.tap(_k('inbox-detail-open'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, r.other);
+    });
+  });
+}

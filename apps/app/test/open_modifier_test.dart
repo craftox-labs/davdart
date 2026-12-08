@@ -85,8 +85,10 @@ Future<(AppState, Finder)> _listRow(WidgetTester t) async {
 }
 
 Future<(AppState, Finder)> _inboxRow(WidgetTester t) async {
+  // Below the split: a click on a row opens its target.
   final s = await pumpTasksApp(
     t,
+    size: const Size(900, 900),
     notes: [
       Note(uid: 'a', summary: 'Alpha'),
       buildInboxNote(

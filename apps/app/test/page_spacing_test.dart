@@ -97,7 +97,8 @@ void main() {
   });
 
   testWidgets('the Inbox page scroll uses the page roles', (t) async {
-    final s = await _app(t, const Size(1280, 900));
+    // Below the split view, which scrolls its two panes instead.
+    final s = await _app(t, const Size(900, 900));
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
     expect(
