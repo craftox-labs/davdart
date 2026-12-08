@@ -2424,9 +2424,17 @@ class AppState extends ChangeNotifier {
     final target = item.targetUid;
     if (target == null || !inboxHasTarget(item)) return false;
     final id = _inboxHome(item.uid)?.spaceId;
+    // Settle an unsaved edit in the peek first: answering "keep editing"
+    // leaves everything where it was.
+    if (!await _settleDrafts([?peekUid])) return false;
     if (id != null) {
       if (catalog?.spaces.any((s) => s.id == id) != true) return false;
       if (!await switchSpace(id)) return false;
+    }
+    // Already open as a main tab: show that tab, no view change.
+    if (_tabs.contains(_tabOf(target))) {
+      select(target);
+      return true;
     }
     final isTask = _isTask(target);
     final isEvent = _isEvent(target);
