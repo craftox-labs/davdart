@@ -2224,21 +2224,29 @@ class AppState extends ChangeNotifier {
 
   /// Captures [title] as an item for [inboxActor] (reason captured), filed
   /// under [projectUid], or by default the project in scope. A leading
-  /// `@name ` addresses the text to [name] instead (see [sendInboxRequest]).
-  Future<void> captureInbox(
+  /// `@name ` addresses the text to [name] instead (see [sendInboxRequest]);
+  /// `@me` and the user's own name are a plain capture of the text after
+  /// them. True when it was written; false (with [error] set when a write
+  /// failed) when nothing was, so the caller keeps what the user typed.
+  Future<bool> captureInbox(
     String title, {
     String body = '',
     String? projectUid,
   }) async {
     final req = parseCapture(title);
-    if (req.to != null && req.to != inboxActor) {
-      await sendInboxRequest(req.to!, req.text);
-      return;
+    final toMe = req.to == 'me' || req.to == inboxActor;
+    if (req.to != null && !toMe) {
+      return sendInboxRequest(req.to!, req.text);
     }
-    // `@me text` is a plain capture of the text.
     final t = req.to == null ? title.trim() : req.text;
-    if (t.isEmpty || !inboxEditable) return;
+    if (t.isEmpty) return false;
+    if (!inboxEditable) {
+      error = 'This workspace cannot take inbox items.';
+      notifyListeners();
+      return false;
+    }
     final project = projectUid ?? scopedProjectUid;
+    error = null;
     await _save(
       buildInboxNote(
         uid: newUid(),
@@ -2251,6 +2259,7 @@ class AppState extends ChangeNotifier {
         now: DateTime.now().toUtc(),
       ),
     );
+    return error == null;
   }
 
   /// Files [text] as an instruction for [recipient] (an agent or person): an
@@ -2274,7 +2283,11 @@ class AppState extends ChangeNotifier {
       now: DateTime.now().toUtc(),
     );
     if (c == null || home == null || home == c.current) {
-      if (!inboxEditable) return false;
+      if (!inboxEditable) {
+        error = 'This workspace cannot take inbox items.';
+        notifyListeners();
+        return false;
+      }
       return _saveInboxNote(null, note);
     }
     if (c.spaces.where((s) => s.id == home).firstOrNull?.notes != true) {

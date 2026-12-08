@@ -285,11 +285,12 @@ class _InboxCaptureState extends State<InboxCapture> {
     super.dispose();
   }
 
-  void _add() {
+  Future<void> _add() async {
     final v = _text.text;
     if (v.trim().isEmpty) return;
-    _text.clear();
-    widget.state.captureInbox(v);
+    // Cleared only once it was written: a failed request keeps its text (the
+    // error shows in the app's usual place).
+    if (await widget.state.captureInbox(v) && _text.text == v) _text.clear();
   }
 
   @override
@@ -321,11 +322,11 @@ class _InboxCaptureState extends State<InboxCapture> {
 /// A dialog with the capture box's one field (the phone's quick capture).
 Future<void> showCaptureDialog(BuildContext context, AppState state) {
   final text = TextEditingController();
-  void submit(BuildContext ctx) {
+  Future<void> submit(BuildContext ctx) async {
     final v = text.text;
     if (v.trim().isEmpty) return;
-    Navigator.of(ctx).pop();
-    state.captureInbox(v);
+    // The dialog closes only once it was written: a failure keeps the text.
+    if (await state.captureInbox(v) && ctx.mounted) Navigator.of(ctx).pop();
   }
 
   return showAppDialog(
