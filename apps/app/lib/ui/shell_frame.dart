@@ -783,7 +783,7 @@ class IconRail extends StatelessWidget {
         label: 'New workspace',
         active: false,
         size: item,
-        tipRight: true,
+        tipRight: !strip,
         mirror: mirror,
         onPress: addWorkspace,
       ),

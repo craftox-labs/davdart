@@ -27,7 +27,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
     [
       // The way into a hidden Space, which has no avatar on the rail (and on a
       // phone the palette is hard to reach).
-      if (!isUserSpace && !on)
+      if (isHidden && !on)
         NoteMenuItem(
           'Open',
           FLucideIcons.folderOpen,

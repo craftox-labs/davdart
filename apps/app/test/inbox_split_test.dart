@@ -750,6 +750,18 @@ void main() {
     expect(_k('inbox-detail-page'), findsNothing);
   });
 
+  testWidgets('phone: the item page leaves when the item is deleted', (
+    t,
+  ) async {
+    final s = await _app(t, size: const Size(390, 800));
+    await _select(t, 'n');
+    expect(_k('inbox-detail-page'), findsOneWidget);
+    await t.runAsync(() => s.deleteInboxItem('n'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-page'), findsNothing);
+    expect(_k('ws-page-inbox'), findsOneWidget);
+  });
+
   testWidgets('selection moves on when a sync purges the selected item', (
     t,
   ) async {

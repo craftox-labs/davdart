@@ -459,13 +459,15 @@ void main() {
 
   group('phone', () {
     testWidgets('the strip lists an avatar per workspace', (t) async {
-      await _twoSpaceApp(t, size: const Size(390, 800));
+      final s = await _twoSpaceApp(t, size: const Size(390, 800));
       await t.tap(_k('menu'));
       await t.pumpAndSettle();
       expect(_k('rail-ws-other'), findsOneWidget);
       await t.tap(_k('rail-ws-other'));
       await t.pumpAndSettle();
       expect(_k('side-menu'), findsOneWidget);
+      expect(s.currentSpaceId, 'other');
+      expect(s.section, Section.projects);
       await _end(t);
     });
 

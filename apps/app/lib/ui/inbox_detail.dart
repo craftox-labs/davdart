@@ -273,12 +273,31 @@ class InboxDetail extends StatelessWidget {
 }
 
 /// The phone's version of the split view's right pane: the item on a page of
-/// its own, with a back button. It leaves by itself when the item is gone
-/// (deleted) or after Open in place.
-class InboxDetailPage extends StatelessWidget {
+/// its own, with a back button. It leaves by itself (once) when the item is
+/// gone (deleted) or after Open in place.
+class InboxDetailPage extends StatefulWidget {
   const InboxDetailPage({super.key, required this.state, required this.uid});
   final AppState state;
   final String uid;
+
+  @override
+  State<InboxDetailPage> createState() => _InboxDetailPageState();
+}
+
+class _InboxDetailPageState extends State<InboxDetailPage> {
+  var _left = false;
+
+  /// Removes this page's own route, once: a dialog open above it stays, and
+  /// a second call (a double tap, the item vanishing as the Space switches)
+  /// does nothing.
+  void _leave() {
+    if (_left || !mounted) return;
+    _left = true;
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,16 +306,14 @@ class InboxDetailPage extends StatelessWidget {
       key: const Key('inbox-detail-page'),
       header: FHeader.nested(
         title: const Text('Inbox'),
-        prefixes: [FHeaderAction.back(onPress: () => Navigator.of(context).pop())],
+        prefixes: [FHeaderAction.back(onPress: _leave)],
       ),
       child: ListenableBuilder(
-        listenable: state,
+        listenable: widget.state,
         builder: (context, _) {
           // Deleted from here (or elsewhere): nothing left to show.
-          if (state.inboxItemById(uid) == null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) Navigator.of(context).maybePop();
-            });
+          if (widget.state.inboxItemById(widget.uid) == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
           }
           return SingleChildScrollView(
             padding: EdgeInsets.symmetric(
@@ -304,10 +321,10 @@ class InboxDetailPage extends StatelessWidget {
               vertical: t.space.pagePaddingTop,
             ),
             child: InboxDetail(
-              state: state,
-              uid: uid,
+              state: widget.state,
+              uid: widget.uid,
               now: DateTime.now(),
-              onLeave: () => Navigator.of(context).maybePop(),
+              onLeave: _leave,
             ),
           );
         },
