@@ -286,6 +286,24 @@ void main() {
     expect(t.getRect(_k('inbox-split-list')).width, 400);
   });
 
+  testWidgets('Close and next advances within the selected tab', (t) async {
+    final s = await _app(t);
+    // r is a request, e, n and k are mentions: the Mentions tab is e, n, k.
+    await t.tap(_k('inbox-tab-mentions'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-r'), findsNothing);
+    await _select(t, 'k');
+    await t.tap(_k('inbox-detail-close-next'));
+    await t.pumpAndSettle();
+    // Never the request, which is in another tab.
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    await t.tap(_k('inbox-detail-close-next'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the event');
+    expect([for (final i in s.inboxOpen) i.uid], ['r', 'e']);
+    expect(_k('inbox-detail-close-next'), findsNothing);
+  });
+
   testWidgets('Close and next selects the next open item', (t) async {
     final s = await _app(t);
     expect([for (final i in s.inboxOpen) i.uid], ['r', 'e', 'n', 'k']);
@@ -471,6 +489,35 @@ void main() {
       expect(s.currentSpaceId, r.other);
       expect(s.workspacePage, WorkspacePage.tasks);
       expect(s.peekUid, 'xtk');
+    });
+
+    testWidgets('the Space filter keeps one Space; the badge counts all', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await t.runAsync(() async {
+        await (s.source as EditableNoteSource).save(
+          _item('home1', 'Mine here', target: null),
+        );
+        await s.load();
+        await s.refreshOtherSpaces();
+      });
+      await t.pumpAndSettle();
+      expect(_k('inbox-item-home1'), findsOneWidget);
+      expect(_k('inbox-item-xk'), findsOneWidget);
+      await t.tap(_k('inbox-filter'));
+      await t.pumpAndSettle();
+      await t.tap(_k('inbox-filter-space-${r.other}'));
+      await t.pumpAndSettle();
+      expect(_k('inbox-item-home1'), findsNothing);
+      expect(_k('inbox-item-xk'), findsOneWidget);
+      // Unfiltered count and the combined tab count.
+      expect(s.inboxCount, 4);
+      expect(find.text('All 4'), findsOneWidget);
+      await t.tap(_k('inbox-tab-mentions'));
+      await t.pumpAndSettle();
+      expect(_k('inbox-item-xk'), findsOneWidget);
     });
 
     testWidgets('a stale snapshot does not clobber fields changed since', (

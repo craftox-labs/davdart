@@ -188,36 +188,77 @@ void main() {
     );
   });
 
-  testWidgets('the Filter menu narrows the rows', (t) async {
+  testWidgets('tabs count the open items of a kind and narrow the rows', (
+    t,
+  ) async {
     final s = await _app(t);
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    expect(_k('inbox-item-i1'), findsOneWidget);
-    expect(_k('inbox-item-i2'), findsOneWidget);
-    expect(_k('inbox-filter-badge'), findsNothing);
-
-    await t.tap(_k('inbox-filter'));
-    await t.pumpAndSettle();
-    await t.tap(_k('inbox-filter-captured'));
+    String label(String tab) => t
+        .widgetList<Text>(
+          find.descendant(of: _k('inbox-tab-$tab'), matching: find.byType(Text)),
+        )
+        .first
+        .data!;
+    // The closed i3 is not counted.
+    expect(label('all'), 'All 2');
+    expect(label('mentions'), 'Mentions 1');
+    expect(label('assignments'), 'Assignments 0');
+    expect(label('requests'), 'Requests 0');
+    expect(label('captured'), 'Captured 1');
+    await t.tap(_k('inbox-tab-captured'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsNothing);
-    expect(_k('inbox-filter-badge'), findsOneWidget);
-
-    await t.tap(_k('inbox-filter'));
-    await t.pumpAndSettle();
-    await t.tap(_k('inbox-filter-forMe'));
+    await t.tap(_k('inbox-tab-mentions'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsNothing);
     expect(_k('inbox-item-i2'), findsOneWidget);
-
-    await t.tap(_k('inbox-filter'));
+    // The search works within the tab; counts do not follow it.
+    await t.enterText(
+      find.descendant(of: _k('inbox-search'), matching: find.byType(EditableText)),
+      'printer',
+    );
     await t.pumpAndSettle();
-    await t.tap(_k('inbox-filter-all'));
+    expect(_k('inbox-item-i2'), findsNothing);
+    expect(_k('inbox-page-no-match'), findsOneWidget);
+    expect(label('mentions'), 'Mentions 1');
+    await t.tap(_k('inbox-tab-all'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
-    expect(_k('inbox-item-i2'), findsOneWidget);
+    expect(_k('inbox-item-i2'), findsNothing);
+    // The badge and Home count everything open, whatever the tab.
+    expect(s.inboxCount, 2);
+  });
+
+  testWidgets('the Filter menu keeps by sender and shows closed items', (
+    t,
+  ) async {
+    final s = await _app(t);
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
     expect(_k('inbox-filter-badge'), findsNothing);
+    await t.tap(_k('inbox-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-filter-from-claude'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsNothing);
+    expect(_k('inbox-item-i2'), findsOneWidget);
+    expect(_k('inbox-filter-badge'), findsOneWidget);
+    await t.tap(_k('inbox-filter-from-claude'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i1'), findsOneWidget);
+    // Show closed lists the closed item after the open ones.
+    expect(_k('inbox-item-i3'), findsNothing);
+    await t.tap(_k('inbox-filter-closed'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i3'), findsOneWidget);
+    expect(
+      t.getTopLeft(_k('inbox-item-i3')).dy,
+      greaterThan(t.getTopLeft(_k('inbox-item-i1')).dy),
+    );
+    // Counts stay the open ones.
+    expect(s.inboxCount, 2);
   });
 
   testWidgets('the search narrows the rows, and an empty state says why', (
