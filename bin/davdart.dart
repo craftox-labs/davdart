@@ -59,6 +59,7 @@ dates: YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z]
 agents (MCP per-agent tokens; no network; file: --file PATH, else DAVDART_AGENTS_FILE, else ~/.config/davdart/agents.json):
   agents add NAME --role reader|contributor|lead   (prints the token ONCE; the file keeps only its sha256)
   agents list | revoke NAME | role NAME ROLE        (the MCP server picks changes up on the next request)
+  agents webhook NAME URL|off                       (prints the signing secret ONCE; deliveries: see docs/webhooks.md)
 exit codes: 0 ok, 1 failed, 2 usage, 3 refused by an access flag
 config: url (the collection), user, password, optional home (calendar home for collections) in
 ~/.config/davdart/credentials (key=value lines) or DAVDART_URL, DAVDART_USER, DAVDART_PASSWORD, DAVDART_HOME''';
@@ -1313,8 +1314,31 @@ int _agentsCommand(
         }
         o.writeln('${rest[1]} is now ${r.name}');
         return 0;
+      case 'webhook':
+        if (rest.length != 3) {
+          e.writeln('usage: agents webhook NAME URL|off');
+          return 2;
+        }
+        final off = rest[2] == 'off';
+        final u = updateAgent(
+          path,
+          rest[1],
+          setWebhook: true,
+          webhookUrl: off ? null : rest[2],
+        );
+        if (u == null) {
+          e.writeln('no agent "${rest[1]}" in $path');
+          return 1;
+        }
+        if (off) {
+          o.writeln('${rest[1]}: webhook removed');
+        } else {
+          o.writeln('${rest[1]}: webhook set to ${u.entry.webhook}');
+          o.writeln('secret (shown once): ${u.newWebhookSecret}');
+        }
+        return 0;
       default:
-        e.writeln('usage: agents add|list|revoke|role (see davdart --help)');
+        e.writeln('usage: agents add|list|revoke|role|webhook (see davdart --help)');
         return 2;
     }
   } on FormatException catch (x) {
