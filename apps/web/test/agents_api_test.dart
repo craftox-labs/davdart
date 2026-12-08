@@ -84,14 +84,63 @@ void main() {
   });
 
   test('failed logins are rate limited per IP, then recover', () async {
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 60; i++) {
       expect((await call('GET', 'agents', login: false)).statusCode, 401);
     }
     final before = upstreamCalls;
-    expect((await call('GET', 'agents')).statusCode, 429);
+    expect((await call('GET', 'agents', login: false)).statusCode, 429);
     expect(upstreamCalls, before);
     now = now.add(const Duration(minutes: 2));
+    expect((await call('GET', 'agents', login: false)).statusCode, 401);
+  });
+
+  test('failures for one username do not block another', () async {
+    String b(String u) => 'Basic ${base64.encode(utf8.encode('$u:bad'))}';
+    for (var i = 0; i < 60; i++) {
+      await call('GET', 'agents', headers: {'Authorization': b('a')});
+    }
+    expect(
+        (await call('GET', 'agents', headers: {'Authorization': b('a')}))
+            .statusCode,
+        429);
+    expect(
+        (await call('GET', 'agents', headers: {'Authorization': b('b')}))
+            .statusCode,
+        401);
     expect((await call('GET', 'agents')).statusCode, 200);
+  });
+
+  test('reserved names and the caller login are refused on create', () async {
+    for (final n in ['tm', 'all', 'system', 'admin', '-x', '.a', '_a']) {
+      expect((await call('POST', 'agents', body: {'name': n, 'role': 'reader'}))
+              .statusCode,
+          400,
+          reason: n);
+    }
+    // caller is "user" (from _login); also in the reserved set, so use a
+    // different login by faking the upstream.
+    final other = agentsApi(
+        upstream: Uri.parse('http://radicale:5232'),
+        agentsFile: file,
+        client: MockClient((r) async => http.Response('', 207)));
+    final auth = 'Basic ${base64.encode(utf8.encode('Dana:pw'))}';
+    final r = await other(Request(
+        'POST', Uri.parse('http://app/agents-api/agents'),
+        headers: {
+          'X-Davdart': '1',
+          'Authorization': auth,
+          'Content-Type': 'application/json'
+        },
+        body: jsonEncode({'name': 'dana', 'role': 'reader'})));
+    expect(r.statusCode, 400);
+    expect(readAgentEntries(file), isEmpty);
+  });
+
+  test('encoded path is decoded once: %2561 is not "a"', () async {
+    await call('POST', 'agents', body: {'name': 'a', 'role': 'reader'});
+    expect((await call('DELETE', 'agents/%2561')).statusCode, 400);
+    expect(readAgentEntries(file), hasLength(1));
+    expect((await call('DELETE', 'agents/%61')).statusCode, 204);
   });
 
   test('upstream down is 502', () async {

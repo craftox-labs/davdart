@@ -221,6 +221,29 @@ List<AgentEntry> parseAgentEntries(String text) {
 }
 
 /// [name] if it is a clean agent name, else a [FormatException].
+/// Names refused for new agents: they could pass for a person or a system
+/// label in comments, assignees and history.
+const reservedAgentNames = {
+  'all', 'tm', 'bot', 'org', 'system', 'maus', 'openbot', 'admin', 'root', //
+  'human', 'user', 'me', 'none', 'agent', '.', '..',
+};
+
+/// The stricter check for creating an agent: [checkAgentName] plus the
+/// [reservedAgentNames], a leading letter or digit, and (case-insensitive)
+/// [forbid], e.g. the login of whoever is creating it. The loader does not
+/// use this, so an existing file keeps working.
+String checkNewAgentName(String name, {String? forbid}) {
+  final n = checkAgentName(name);
+  if (!RegExp(r'^[a-z0-9]').hasMatch(n)) {
+    throw const FormatException('name must start with a letter or digit');
+  }
+  if (reservedAgentNames.contains(n) ||
+      (forbid != null && forbid.isNotEmpty && forbid.toLowerCase() == n)) {
+    throw FormatException('name "$n" is reserved');
+  }
+  return n;
+}
+
 String checkAgentName(String name, [String where = 'name']) {
   final clean = cleanName(name);
   if (clean == null) throw FormatException('$where has an empty name');
@@ -430,8 +453,9 @@ String checkWebhookUrl(String url) {
 
 /// Adds an agent and returns its new token (shown once: only its hash is
 /// stored). 32 random bytes, base64url.
-String addAgent(String path, String name, AgentRole role, {DateTime? now}) {
-  final n = checkAgentName(name);
+String addAgent(String path, String name, AgentRole role,
+    {DateTime? now, String? forbidName}) {
+  final n = checkNewAgentName(name, forbid: forbidName);
   return _locked(path, () {
     final entries = readAgentEntries(path);
     if (entries.any((e) => e.name == n)) throw AgentExistsException(n);

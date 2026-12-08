@@ -8,7 +8,7 @@ import 'package:shelf/shelf.dart';
 
 const defaultMcpPublicUrl = 'https://tm-serve.tailf6fba0.ts.net:8766/mcp';
 const _maxBody = 64 * 1024;
-const _maxFailures = 10;
+const _maxFailures = 60;
 const _window = Duration(minutes: 1);
 
 /// Agent management for the app, under `/agents-api/` (JSON).
@@ -63,6 +63,9 @@ Handler agentsApi({
 
   /// null = ok, else the response to send.
   Future<Response?> authenticate(Request req, String ip) async {
+    // Keyed on address and attempted user: behind a proxy every caller shares
+    // one address, so address alone would let one peer lock out the rest.
+    ip = '$ip|${basicUser(req.headers['authorization']) ?? ''}';
     if (blocked(ip)) return err(429, 'too many failed logins, try later');
     final auth = req.headers['authorization'];
     var ok = false;
@@ -145,12 +148,9 @@ Handler agentsApi({
     final denied = await authenticate(req, ipOf(req));
     if (denied != null) return denied;
 
-    final List<String> segs;
-    try {
-      segs = [for (final s in req.url.pathSegments) Uri.decodeComponent(s)];
-    } on FormatException {
-      return err(400, 'bad path');
-    }
+    // pathSegments are already percent-decoded; decoding again would turn
+    // %2561 into "a".
+    final segs = req.url.pathSegments;
     // segs: agents-api, agents[, name[, rotate]]
     if (segs.length < 2 || segs.length > 4 || segs[1] != 'agents') {
       return err(404, 'not found');
@@ -168,8 +168,10 @@ Handler agentsApi({
             return err(400, 'name (string) and role are required');
           }
           final role = roleOf(b['role']);
-          final name = checkAgentName(b['name'] as String);
-          final token = addAgent(agentsFile, name, role);
+          final name = checkNewAgentName(b['name'] as String,
+              forbid: basicUser(req.headers['authorization']));
+          final token = addAgent(agentsFile, name, role,
+              forbidName: basicUser(req.headers['authorization']));
           return json(201, {
             'name': name,
             'role': role.name,
@@ -244,4 +246,16 @@ Handler agentsApi({
 class _Bad implements Exception {
   const _Bad(this.message);
   final String message;
+}
+
+/// The user name in a Basic Authorization header, else null.
+String? basicUser(String? auth) {
+  if (auth == null || !auth.toLowerCase().startsWith('basic ')) return null;
+  try {
+    final dec = utf8.decode(base64.decode(auth.substring(6).trim()));
+    final i = dec.indexOf(':');
+    return i < 0 ? dec : dec.substring(0, i);
+  } on FormatException {
+    return null;
+  }
 }

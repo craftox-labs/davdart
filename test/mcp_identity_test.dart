@@ -69,6 +69,18 @@ void main() {
       expect(() => checkWebhookUrl('https://u:p@h/'), throwsFormatException);
     });
 
+    test('new agent names: reserved, leading char, caller login', () {
+      for (final n in ['tm', 'all', 'maus', 'root', '-x', '.x', '_x']) {
+        expect(() => checkNewAgentName(n), throwsFormatException, reason: n);
+      }
+      expect(() => checkNewAgentName('dana', forbid: 'Dana'),
+          throwsFormatException);
+      expect(checkNewAgentName('crx2'), 'crx2');
+      // the loader still accepts such names in an existing file
+      expect(
+          parseAgentEntries(_file([_ag('tm', _tA, 'lead')])).single.name, 'tm');
+    });
+
     void bad(String why, String text, String needle) {
       test('refuses $why', () {
         expect(
