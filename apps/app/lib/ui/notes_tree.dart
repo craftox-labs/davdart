@@ -162,7 +162,7 @@ List<Widget> notesTreeRows(
           child: Row(
             children: [
               SizedBox(
-                width: t.sizes.chevronBox,
+                width: touchWide(context, t.sizes.chevronBox),
                 child: kids
                     ? FTappable(
                         semanticsLabel: open ? 'Collapse' : 'Expand',

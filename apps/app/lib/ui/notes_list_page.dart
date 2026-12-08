@@ -272,7 +272,7 @@ class _NotesListPageState extends State<NotesListPage> {
                 if (showProject)
                   TableHeadCell('Project', width: t.sizes.listColProject),
                 TableHeadCell('Updated', width: t.sizes.listColDue),
-                TableHeadCell('', width: t.sizes.listColMore),
+                TableHeadCell('', width: listMoreWidth(context)),
               ],
             ),
           ),

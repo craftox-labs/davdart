@@ -206,7 +206,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 TableHeadCell('Due', width: t.sizes.listColDue),
                 if (showProject)
                   TableHeadCell('Project', width: t.sizes.listColProject),
-                TableHeadCell('', width: t.sizes.listColMore),
+                TableHeadCell('', width: listMoreWidth(context)),
               ],
             ),
           ),

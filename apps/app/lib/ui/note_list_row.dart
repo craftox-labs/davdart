@@ -88,7 +88,7 @@ class NoteListRow extends StatelessWidget {
       ),
     );
     final more = SizedBox(
-      width: t.sizes.listColMore,
+      width: listMoreWidth(context),
       child: RowMoreMenu(state: state, uid: uid, isTask: false),
     );
 

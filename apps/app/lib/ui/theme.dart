@@ -49,6 +49,20 @@ Widget touchBox(BuildContext context, Widget child, {bool square = false}) {
   return SizedBox(width: square ? m : null, height: m, child: child);
 }
 
+/// The width of a list row's ⋯ column: [SizeTokens.listColMore] on desktop, a
+/// full touch target on the narrow layout (the button fills its column).
+double listMoreWidth(BuildContext context) => narrowLayout(context)
+    ? tokensOf(context).sizes.touchTarget
+    : tokensOf(context).sizes.listColMore;
+
+/// [base] on desktop; at least a touch target wide on the narrow layout (a
+/// tap column that is a hit target, like a tree row's chevron).
+double touchWide(BuildContext context, double base) {
+  if (!narrowLayout(context)) return base;
+  final m = tokensOf(context).sizes.touchTarget;
+  return base > m ? base : m;
+}
+
 FColors _colors(Tokens t, FColors base) => base.copyWith(
   barrier: t.barrier,
   background: t.panel,

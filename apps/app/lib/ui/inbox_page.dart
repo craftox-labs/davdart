@@ -85,7 +85,7 @@ class InboxRow extends StatelessWidget {
     final source = inboxSourceLabel(item);
     final project = showProject ? state.inboxProjectOf(item) : null;
     final more = SizedBox(
-      width: t.sizes.listColMore,
+      width: listMoreWidth(context),
       child: RowMoreMenu(
         state: state,
         uid: uid,
@@ -744,23 +744,43 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         }
         // The box's own border on both sides.
         final iconMode = textWidth + t.segmentBoxBorder > c.maxWidth;
+        final tabsRow = Segmented<InboxTab>(
+          key: const Key('inbox-tabs'),
+          compact: true,
+          iconsOnly: iconMode,
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+          segments: [
+            for (final tab in tabs)
+              Segment(
+                tab,
+                _tabLabels[tab]!,
+                'inbox-tab-${tab.name}',
+                icon: iconMode ? _tabIcons[tab] : null,
+                count: count(tab),
+              ),
+          ],
+        );
+        // Icon-only tabs have no visible names on touch (a tooltip is hover
+        // or long press): the chosen one is named under the row.
+        if (!iconMode) {
+          return Padding(
+            padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
+            child: tabsRow,
+          );
+        }
         return Padding(
           padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
-          child: Segmented<InboxTab>(
-            key: const Key('inbox-tabs'),
-            compact: true,
-            iconsOnly: iconMode,
-            value: _tab,
-            onChanged: (v) => setState(() => _tab = v),
-            segments: [
-              for (final tab in tabs)
-                Segment(
-                  tab,
-                  _tabLabels[tab]!,
-                  'inbox-tab-${tab.name}',
-                  icon: iconMode ? _tabIcons[tab] : null,
-                  count: count(tab),
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: t.space.rowGap,
+            children: [
+              tabsRow,
+              Text(
+                '${_tabLabels[_tab]} · ${count(_tab)}',
+                key: const Key('inbox-tab-name'),
+                style: t.type.captionStyle.copyWith(color: t.muted),
+              ),
             ],
           ),
         );

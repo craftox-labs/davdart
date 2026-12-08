@@ -68,7 +68,7 @@ class NoteListView extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: t.sizes.listChevronBox,
+                  width: touchWide(context, t.sizes.listChevronBox),
                   child: kids && !filtering
                       ? FTappable(
                           semanticsLabel: state.collapsed.contains(n.uid)

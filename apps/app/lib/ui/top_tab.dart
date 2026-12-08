@@ -75,7 +75,11 @@ class TopTabPill extends StatelessWidget {
                               maxLines: 1,
                               style: style,
                             ),
-                            if (subtitle != null)
+                            // Two lines do not fit the fixed tab at a large
+                            // text size: the title alone then.
+                            if (subtitle != null &&
+                                MediaQuery.textScalerOf(context).scale(1) <=
+                                    1.25)
                               Text(
                                 subtitle!,
                                 key: const Key('top-subtitle'),

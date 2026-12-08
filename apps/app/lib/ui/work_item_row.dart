@@ -96,7 +96,7 @@ class WorkItemRow extends StatelessWidget {
       project: project,
     );
     final more = SizedBox(
-      width: t.sizes.listColMore,
+      width: listMoreWidth(context),
       child: RowMoreMenu(state: state, uid: uid, isTask: entry.isTask),
     );
 
