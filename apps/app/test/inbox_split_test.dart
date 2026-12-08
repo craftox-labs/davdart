@@ -719,11 +719,18 @@ void main() {
     expect(_k('inbox-detail-close-next'), findsNothing);
   });
 
-  testWidgets('narrow: a tap opens the item on its own page, no split', (
+  testWidgets('narrow: a tap navigates to the target, there is no split', (
     t,
   ) async {
     final s = await _app(t, size: const Size(900, 900));
     expect(_k('inbox-detail-empty'), findsNothing);
+    await _select(t, 'n');
+    expect(_k('inbox-detail'), findsNothing);
+    expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+  });
+
+  testWidgets('phone: a tap opens the item on its own page', (t) async {
+    final s = await _app(t, size: const Size(390, 800));
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     expect(_k('inbox-detail'), findsOneWidget);
@@ -734,10 +741,8 @@ void main() {
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
   });
 
-  testWidgets('narrow: the item page goes back and leaves on delete', (
-    t,
-  ) async {
-    await _app(t, size: const Size(900, 900));
+  testWidgets('phone: the item page goes back', (t) async {
+    await _app(t, size: const Size(390, 800));
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     await t.tap(find.byType(FHeaderAction));
