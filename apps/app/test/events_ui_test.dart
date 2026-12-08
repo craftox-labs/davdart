@@ -602,12 +602,16 @@ void main() {
       await t.pumpAndSettle();
       expect(s.eventById('k')!.rrule, startsWith('FREQ=WEEKLY;BYDAY='));
       expect(_k('property-repeat-interval'), findsOneWidget);
-      await t.tap(_k('property-repeat-weekday-1'));
-      await t.pumpAndSettle();
-      await t.tap(_k('property-repeat-weekday-3'));
-      await t.pumpAndSettle();
+      // Two weekdays other than the event's own (it is "tomorrow"), so the
+      // test does not depend on the day it runs on.
+      final own = DateTime.now().add(const Duration(days: 1)).weekday;
+      final extra = [for (var d = 1; d <= 7; d++) if (d != own) d].take(2);
+      for (final d in extra) {
+        await t.tap(_k('property-repeat-weekday-$d'));
+        await t.pumpAndSettle();
+      }
       final r = RepeatRule.parse(s.eventById('k')!.rrule)!;
-      expect(r.weekdays, contains(3));
+      expect(r.weekdays, containsAll(extra));
       await _end(t);
     });
 

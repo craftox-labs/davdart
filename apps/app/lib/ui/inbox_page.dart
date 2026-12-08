@@ -575,7 +575,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         // The search and Filter row and the tabs: the head of the list. In
         // the split the Filter sits beside the search (the column is wide
         // enough for one row).
-        Widget head(bool oneRow, {bool split = false}) => Column(
+        Widget head(bool oneRow) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: t.space.cardGap,
           children: [
@@ -633,7 +633,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 spacing: t.space.cardGap,
-                                children: [head(true, split: true), list(false, true)],
+                                children: [head(true), list(false, true)],
                               ),
                             ),
                           ],

@@ -1139,9 +1139,7 @@ McpServer buildMcpServer({
           'sharing cannot '
           'be changed over CalDAV.',
       {
-        'action': JsonSchema.string(
-          enumValues: ['list', 'create', 'rename', 'delete'],
-        ),
+        'action': JsonSchema.string(enumValues: actions),
         'name': JsonSchema.string(description: 'create: display name'),
         'components': JsonSchema.array(
           items: JsonSchema.string(),

@@ -17,7 +17,7 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
-/// Taps a tab; the tabs row scrolls in the narrow list column.
+/// Taps a tab, scrolling it into view first (the row can scroll on a phone).
 Future<void> _tapTab(WidgetTester t, String name) async {
   await t.ensureVisible(_k('inbox-tab-$name'));
   await t.pumpAndSettle();
@@ -393,7 +393,7 @@ void main() {
     await _select(t, 'il');
     await t.tap(_k('inbox-detail-open'));
     await t.pumpAndSettle();
-    expect(s.workspacePage, isNot(WorkspacePage.notes));
+    expect(s.workspacePage, WorkspacePage.overview);
     expect(s.peekUid, 'lb');
   });
 
@@ -937,7 +937,7 @@ void main() {
       await t.tap(_k('inbox-detail-open'));
       await t.pumpAndSettle();
       expect(s.currentSpaceId, r.other);
-      expect(s.workspacePage, isNot(WorkspacePage.notes));
+      expect(s.workspacePage, WorkspacePage.overview);
       expect(s.peekUid, 'xb');
     });
 
