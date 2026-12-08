@@ -508,6 +508,30 @@ void main() {
       expect(await tools(_tB, sb2), contains('delete'));
     });
 
+    test('a demoted lead cannot delete through its old session', () async {
+      final (sa, _) = await open(_tA);
+      final (e0, m0) =
+          await callTool(_tA, sa, 'create', {'kind': 'note', 'title': 'keep'});
+      expect(e0, isFalse, reason: m0);
+      _rewrite(agents, _file([
+        _agh('crx', _tA, 'reader'),
+        _agh('cod', _tB, 'contributor'),
+        _ag('rdr', _tC, 'reader'),
+      ]));
+      final (code, _, _) = await post({
+        'jsonrpc': '2.0',
+        'id': 50,
+        'method': 'tools/call',
+        'params': {
+          'name': 'delete',
+          'arguments': {'id': 'keep'},
+        },
+      }, bearer: _tA, session: sa);
+      expect(code, anyOf(401, 403));
+      final left = (await items.list(kind: ItemKind.note)).items;
+      expect(left.map((i) => i.title), contains('keep'));
+    });
+
     test('a token added to the file works without a restart', () async {
       const tD = 'throwaway-token-delta-0000004';
       expect((await post(init(), bearer: tD)).$1, anyOf(401, 403));

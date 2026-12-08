@@ -25,6 +25,9 @@ class _Gate {
   _Gate(this.who);
   final AgentIdentity who;
   bool done = false;
+
+  /// Set by the first factory call under this gate; a second one throws.
+  bool consumed = false;
 }
 
 /// Serves Streamable HTTP at `/mcp` where each bearer token is an identity.
@@ -76,32 +79,7 @@ StreamableMcpServer buildAgentHttpServer(
     }
   }
 
-  srv = StreamableMcpServer(
-    serverFactory: (sid) {
-      final g = gate;
-      if (sid.isEmpty || g == null || g.done) {
-        // Stateless route or no gate holder: never hand out an identity.
-        throw StateError('no authenticated identity for this session');
-      }
-      releaseGate?.call();
-      final who = g.who;
-      final server = serverFactory(who);
-      owners[sid] = (who, server);
-      final prev = server.server.onclose;
-      server.server.onclose = () {
-        owners.remove(sid);
-        prev?.call();
-      };
-      return server;
-    },
-    host: host,
-    port: port,
-    enableJsonResponse: true,
-    allowedHosts: allowedHosts.isEmpty
-        ? null
-        : {host, 'localhost', '127.0.0.1', ...allowedHosts},
-    authenticator: (req) async {
-      sweep();
+  Future<bool> decide(HttpRequest req) async {
       final version = req.headers.value('mcp-protocol-version')?.trim();
       if (version != null &&
           version.isNotEmpty &&
@@ -112,8 +90,11 @@ StreamableMcpServer buildAgentHttpServer(
       final who = resolve(req);
       if (who == null) return false;
       final sid = req.headers.value('mcp-session-id');
-      final owner = sid == null ? null : owners[sid]?.$1;
-      if (owner != null) return owner == who;
+      if (sid != null) {
+        // Any session id must be a live, bound session of this same
+        // identity (name and role); an unknown one is refused outright.
+        return owners[sid]?.$1 == who;
+      }
       // No known session: this request may reach the factory. Serialise.
       final prior = tail;
       final mine = Completer<void>();
@@ -143,6 +124,37 @@ StreamableMcpServer buildAgentHttpServer(
         } catch (_) {}
       });
       return true;
+  }
+
+  srv = StreamableMcpServer(
+    serverFactory: (sid) {
+      final g = gate;
+      if (sid.isEmpty || g == null || g.done || g.consumed) {
+        // Stateless route or no gate holder: never hand out an identity.
+        throw StateError('no authenticated identity for this session');
+      }
+      g.consumed = true;
+      releaseGate?.call();
+      final who = g.who;
+      final server = serverFactory(who);
+      owners[sid] = (who, server);
+      final prev = server.server.onclose;
+      server.server.onclose = () {
+        owners.remove(sid);
+        prev?.call();
+      };
+      return server;
+    },
+    host: host,
+    port: port,
+    enableJsonResponse: true,
+    allowedHosts: allowedHosts.isEmpty
+        ? null
+        : {host, 'localhost', '127.0.0.1', ...allowedHosts},
+    authenticator: (req) async {
+      final ok = await decide(req);
+      sweep(); // after the decision, so a demoted agent's own request fails
+      return ok;
     },
   );
   return srv;
