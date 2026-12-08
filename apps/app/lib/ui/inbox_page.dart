@@ -22,20 +22,25 @@ import 'parts.dart';
 import 'property/option_picker.dart';
 import 'property/property_defs.dart';
 import 'property/property_menu.dart';
+import 'segmented.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
 
-/// The Inbox page's filter: every open item, only the ones captured here, or
-/// only those other people or agents addressed to you.
-enum InboxFilter { all, captured, forMe }
+/// The Inbox page's tabs: every open item, or the ones of one kind.
+enum InboxTab { all, mentions, assignments, requests, captured }
 
-/// Whether [item] shows under [filter].
-bool inboxMatches(InboxItem item, InboxFilter filter) => switch (filter) {
-  InboxFilter.all => true,
-  InboxFilter.captured => item.reason == InboxReason.captured,
-  InboxFilter.forMe => item.reason != InboxReason.captured,
+/// The tab [item] belongs to (a reminder is an assignment to yourself).
+InboxTab inboxTabOf(InboxItem item) => switch (item.reason) {
+  InboxReason.mention => InboxTab.mentions,
+  InboxReason.assigned => InboxTab.assignments,
+  InboxReason.notify => InboxTab.requests,
+  InboxReason.captured => InboxTab.captured,
 };
+
+/// Whether [item] shows under [tab].
+bool inboxMatches(InboxItem item, InboxTab tab) =>
+    tab == InboxTab.all || inboxTabOf(item) == tab;
 
 /// One open inbox item as a row of the Inbox page: the shared list row
 /// ([ListRowShell]) with the reason glyph in the lead column, the title and
@@ -322,7 +327,13 @@ class WorkspaceInboxPage extends StatefulWidget {
 
 class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   final _search = TextEditingController();
-  var _filter = InboxFilter.all;
+  var _tab = InboxTab.all;
+
+  /// The Filter menu's choices: Spaces and senders to keep (empty keeps all),
+  /// and whether closed items are listed after the open ones.
+  final _spaces = <String>{};
+  final _senders = <String>{};
+  var _showClosed = false;
 
   /// The item shown in the split view's right pane.
   String? _selected;
@@ -394,13 +405,18 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   Future<void> _closeAndNext(List<InboxItem> shown) async {
     final uid = _selected;
     if (uid == null) return;
-    final at = shown.indexWhere((i) => i.uid == uid);
+    // Within the tab and filters, and only to an open item.
+    final open = [
+      for (final i in shown)
+        if (!i.closed || i.uid == uid) i,
+    ];
+    final at = open.indexWhere((i) => i.uid == uid);
     final next = at < 0
         ? null
-        : at + 1 < shown.length
-        ? shown[at + 1]
+        : at + 1 < open.length
+        ? open[at + 1]
         : at > 0
-        ? shown[at - 1]
+        ? open[at - 1]
         : null;
     await state.closeInboxItem(uid);
     if (!mounted) return;
@@ -415,9 +431,14 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
     final all = state.inboxOpen;
+    final pool = [...all, if (_showClosed) ...state.inboxClosed];
     final shown = [
-      for (final i in all)
-        if (inboxMatches(i, _filter) && _searched(i)) i,
+      for (final i in pool)
+        if (inboxMatches(i, _tab) &&
+            (_spaces.isEmpty || _spaces.contains(state.inboxSpaceId(i.uid))) &&
+            (_senders.isEmpty || _senders.contains(i.from)) &&
+            _searched(i))
+          i,
     ];
     // The selected item was purged (a sync): the one now at its place, else
     // the last, else the empty state.
@@ -501,7 +522,14 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         final capture = state.inboxEditable
             ? InboxCapture(state: state, prefix: 'inbox-page')
             : null;
-        final toolbar = _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint);
+        final toolbar = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.space.cardGap,
+          children: [
+            _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
+            _tabs(narrowLayout(context)),
+          ],
+        );
         if (!split) {
           return PageScroll(
             key: const Key('ws-page-inbox'),
@@ -571,8 +599,11 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                                 uid: sel,
                                 now: clock,
                                 onCloseAndNext:
-                                    shown.any((i) => i.uid == sel) &&
-                                        shown.length > 1
+                                    shown.any(
+                                          (i) => i.uid == sel && !i.closed,
+                                        ) &&
+                                        shown.where((i) => !i.closed).length >
+                                            1
                                     ? () => _closeAndNext(shown)
                                     : null,
                               ),
@@ -588,6 +619,35 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     );
   }
 
+  /// The tabs, each with the count of its open items (the search, filters
+  /// and Show closed do not change them).
+  Widget _tabs(bool scrolls) {
+    final open = state.inboxOpen;
+    int count(InboxTab tab) => open.where((i) => inboxMatches(i, tab)).length;
+    final bar = Segmented<InboxTab>(
+      key: const Key('inbox-tabs'),
+      value: _tab,
+      onChanged: (v) => setState(() => _tab = v),
+      segments: [
+        for (final (tab, label) in const [
+          (InboxTab.all, 'All'),
+          (InboxTab.mentions, 'Mentions'),
+          (InboxTab.assignments, 'Assignments'),
+          (InboxTab.requests, 'Requests'),
+          (InboxTab.captured, 'Captured'),
+        ])
+          Segment(tab, '$label ${count(tab)}', 'inbox-tab-${tab.name}'),
+      ],
+    );
+    // Five labelled segments do not fit a phone: the row scrolls.
+    return scrolls
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: bar,
+          )
+        : Align(alignment: Alignment.centerLeft, child: bar);
+  }
+
   Widget _toolbar(BuildContext context, bool wide) {
     final search = ViewSearch(
       key: const Key('inbox-search'),
@@ -600,25 +660,52 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         onChange: (_) => setState(() {}),
       ),
     );
+    // What the Filter menu offers: the Spaces that hold items, and who the
+    // items are from, closed ones included.
+    final every = [...state.inboxOpen, ...state.inboxClosed];
+    final spaceIds = {
+      for (final i in every) ?state.inboxSpaceId(i.uid),
+    }.toList()..sort();
+    final senders = {
+      for (final i in every)
+        if (i.from.isNotEmpty) i.from,
+    }.toList()..sort();
+    void toggle(Set<String> set, String v) => setState(() {
+      if (!set.remove(v)) set.add(v);
+    });
     final filter = ToolbarMenuButton(
       keyName: 'inbox-filter',
       icon: FLucideIcons.listFilter,
       label: 'Filter',
-      badge: _filter == InboxFilter.all ? 0 : 1,
-      closeOnPick: true,
+      badge: _spaces.length + _senders.length + (_showClosed ? 1 : 0),
       sections: [
+        if (spaceIds.length > 1)
+          MenuSection('Space', [
+            for (final id in spaceIds)
+              MenuChoice(
+                'space-$id',
+                state.spaceName(id) ?? id,
+                checked: _spaces.contains(id),
+                onPress: () => toggle(_spaces, id),
+              ),
+          ]),
+        if (senders.isNotEmpty)
+          MenuSection('Sender', [
+            for (final n in senders)
+              MenuChoice(
+                'from-$n',
+                n,
+                checked: _senders.contains(n),
+                onPress: () => toggle(_senders, n),
+              ),
+          ]),
         MenuSection('Show', [
-          for (final (label, v) in const [
-            ('All', InboxFilter.all),
-            ('Captured', InboxFilter.captured),
-            ('For me', InboxFilter.forMe),
-          ])
-            MenuChoice(
-              v.name,
-              label,
-              checked: _filter == v,
-              onPress: () => setState(() => _filter = v),
-            ),
+          MenuChoice(
+            'closed',
+            'Show closed',
+            checked: _showClosed,
+            onPress: () => setState(() => _showClosed = !_showClosed),
+          ),
         ]),
       ],
     );

@@ -2141,6 +2141,22 @@ class AppState extends ChangeNotifier {
             (b.created ?? DateTime(0)).compareTo(a.created ?? DateTime(0)),
       );
 
+  /// Closed items for [inboxActor] in every Space, newest first (the Inbox
+  /// page's Show closed).
+  List<InboxItem> get inboxClosed =>
+      [
+        for (final n in [
+          ..._inboxNotes.values,
+          for (final s in _others.values) ...s.inbox.values,
+        ])
+          if (InboxItem.fromNote(n) case final i
+              when i.closed && i.recipient == inboxActor)
+            i,
+      ]..sort(
+        (a, b) =>
+            (b.modified ?? DateTime(0)).compareTo(a.modified ?? DateTime(0)),
+      );
+
   /// The count the rail badge shows.
   int get inboxCount => inboxOpen.length;
 
