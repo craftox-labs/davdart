@@ -76,9 +76,11 @@ Future<void> confirmDeleteInbox(
     ActionButton(
       'Delete',
       key: const Key('inbox-delete-confirm'),
-      onPress: (ctx) {
+      onPress: (ctx) async {
         Navigator.of(ctx).pop();
-        state.deleteInboxItem(item.uid);
+        if (!await state.deleteInboxItem(item.uid)) {
+          state.reportNotSaved(state.error ?? 'could not delete');
+        }
       },
     ),
   ],

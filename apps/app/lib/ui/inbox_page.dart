@@ -430,7 +430,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     final t = tokensOf(context);
     final clock = widget.now ?? DateTime.now();
     final all = state.inboxOpen;
-    // A kind with nothing open has no tab: leave one that emptied.
+    // A kind with nothing under the current Status has no tab: leave one
+    // that emptied.
     if (!_visibleTabs().contains(_tab)) _tab = InboxTab.all;
     // Done lists the closed ones, newest closed first (the order of
     // [AppState.inboxClosed]); All lists the open ones first.
@@ -463,8 +464,9 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     ];
     // The pane shows an item the list shows. A purged one (a sync) gives way
     // to the one now at its place; one that a tab, the search or a filter
-    // took out of the list gives way to the first listed. An item just
-    // closed stays (with Reopen) while it would be listed under Done or All.
+    // took out of the list gives way to the first listed. A closed item that
+    // matches the tab, search and filters stays whatever the Status (so one
+    // just closed stays in the pane, with Reopen, until another is picked).
     final sel0 = _selected;
     if (sel0 != null) {
       final item = state.inboxItemById(sel0);
@@ -676,13 +678,22 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     );
   }
 
-  /// The kinds with open items, in tab order (All is always there).
+  /// The items the tabs count: those of the chosen Status (open, closed or
+  /// both), before the search and the filters.
+  List<InboxItem> _tabItems() => switch (_status) {
+    InboxStatus.open => state.inboxOpen,
+    InboxStatus.done => state.inboxClosed,
+    InboxStatus.all => [...state.inboxOpen, ...state.inboxClosed],
+  };
+
+  /// The kinds with items under the current Status, in tab order (All is
+  /// always there).
   List<InboxTab> _visibleTabs() {
-    final open = state.inboxOpen;
+    final items = _tabItems();
     return [
       InboxTab.all,
       for (final k in InboxTab.values.skip(1))
-        if (open.any((i) => inboxMatches(i, k))) k,
+        if (items.any((i) => inboxMatches(i, k))) k,
     ];
   }
 
@@ -703,14 +714,15 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   };
 
   /// The tabs: All and the kinds that have open items, each with its count
-  /// (the search, filters and Status do not change them). Content-sized
+  /// (the search and the filters do not change them; the Status does: open,
+  /// closed or both). Content-sized
   /// text tabs; when they would not fit the width they get, the kinds turn
   /// into icons with their count and a tooltip, so the row never scrolls.
   Widget _tabs() {
     final t = tokensOf(context);
-    final open = state.inboxOpen;
+    final items = _tabItems();
     final tabs = _visibleTabs();
-    int count(InboxTab tab) => open.where((i) => inboxMatches(i, tab)).length;
+    int count(InboxTab tab) => items.where((i) => inboxMatches(i, tab)).length;
     return LayoutBuilder(
       builder: (context, c) {
         final base = t.type.captionStyle.copyWith(fontWeight: t.type.semibold);
