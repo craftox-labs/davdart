@@ -2438,22 +2438,32 @@ class AppState extends ChangeNotifier {
     }
     final isTask = _isTask(target);
     final isEvent = _isEvent(target);
+    // The view is where the item shows up: a note with a board status is a
+    // Board card (like a task), only a note without one is in Notes alone
+    // (the same test as [homeItemsIn]).
+    final noteNode = tree.find(target)?.note;
+    final onBoard =
+        isTask || (noteNode != null && PlanItem.fromNote(noteNode).status != null);
     final project = projectIndex.projectOf(target)?.uid;
     if (!narrow) {
       if (project != null) {
         openProjectTab(project);
         setProjectTab(
           project,
-          isTask
+          onBoard
               ? ProjectTab.board
               : isEvent
               ? ProjectTab.calendar
               : ProjectTab.notes,
         );
       } else {
+        // Loose: a task is on the Tasks page, a board note on the Space's
+        // Board (its Overview, or Home in the user Space).
         showWorkspacePage(
           isTask
               ? WorkspacePage.tasks
+              : onBoard
+              ? WorkspacePage.overview
               : isEvent
               ? WorkspacePage.calendar
               : WorkspacePage.notes,

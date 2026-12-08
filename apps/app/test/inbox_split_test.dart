@@ -247,6 +247,13 @@ void main() {
         ),
         Note(uid: 'p', summary: 'Alpha', parentUid: 'c', categories: [folderTag]),
         Note(uid: 'pn', summary: 'Plan', parentUid: 'p'),
+        Note(
+          uid: 'pb',
+          summary: 'Release',
+          parentUid: 'p',
+          description: 'status: doing\n\nx',
+        ),
+        _item('ib', 'Board note in project', target: 'pb'),
         _item('ik', 'Task in project', target: 'pk'),
         _item('in', 'Note in project', target: 'pn'),
         _item('ie', 'Event in project', target: 'pe'),
@@ -259,6 +266,8 @@ void main() {
     for (final (inbox, uid, tab) in [
       ('ik', 'pk', ProjectTab.board),
       ('in', 'pn', ProjectTab.notes),
+      // A note with a board status is a Board card, not just a note.
+      ('ib', 'pb', ProjectTab.board),
       ('ie', 'pe', ProjectTab.calendar),
     ]) {
       await _select(t, inbox);
@@ -270,6 +279,30 @@ void main() {
       s.showPersonalPage(Section.inbox);
       await t.pumpAndSettle();
     }
+  });
+
+  testWidgets('a loose note with a board status is not opened in Notes', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      size: const Size(1900, 900),
+      notes: [
+        Note(
+          uid: 'lb',
+          summary: 'Loose card',
+          description: 'status: todo\n\nx',
+        ),
+        _item('il', 'Loose card', target: 'lb'),
+      ],
+    );
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    await _select(t, 'il');
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(s.workspacePage, isNot(WorkspacePage.notes));
+    expect(s.peekUid, 'lb');
   });
 
   testWidgets('the actions sit at the top right of the item card', (t) async {
@@ -596,6 +629,33 @@ void main() {
       await t.tap(_k('inbox-tab-mentions'));
       await t.pumpAndSettle();
       expect(_k('inbox-item-xk'), findsOneWidget);
+    });
+
+    testWidgets('a board note of another Space opens on its Board view', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await t.runAsync(() async {
+        final src = r.c.sourceFor(r.other);
+        await src.save(
+          Note(
+            uid: 'xb',
+            summary: 'Far card',
+            description: 'status: doing\n\nx',
+            lastModified: DateTime.now().toUtc(),
+          ),
+        );
+        await src.save(_item('xi', 'Far card', target: 'xb'));
+        await s.refreshOtherSpaces();
+      });
+      await t.pumpAndSettle();
+      await _select(t, 'xi');
+      await t.tap(_k('inbox-detail-open'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, r.other);
+      expect(s.workspacePage, isNot(WorkspacePage.notes));
+      expect(s.peekUid, 'xb');
     });
 
     testWidgets('a stale snapshot does not clobber fields changed since', (
