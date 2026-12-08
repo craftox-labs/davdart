@@ -523,6 +523,7 @@ final _rules = <_Rule>[
       'lib/ui/comments_section.dart': 2, // Delete comment, the inline edit form
       'lib/ui/edit_note_dialog.dart': 2, // Delete note, Delete project
       'lib/ui/event_menu.dart': 1, // Delete event
+      'lib/ui/inbox_card.dart': 1, // Delete inbox item
       'lib/ui/new_space_dialog.dart': 6, // deletes, removals, no-server notes
       'lib/ui/property/property_dialog.dart': 1, // Delete items
       'lib/ui/space_actions.dart': 1, // Move to another workspace

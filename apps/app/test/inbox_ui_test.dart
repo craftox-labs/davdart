@@ -256,11 +256,25 @@ void main() {
     await t.tap(_k('inbox-filter-from-claude'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
-    // Show closed lists the closed item after the open ones.
+    // Status All lists the closed item after the open ones.
     expect(_k('inbox-item-i3'), findsNothing);
-    await t.tap(_k('inbox-filter-closed'));
+    await t.tap(_k('inbox-filter-status-all'));
     await t.pumpAndSettle();
     expect(_k('inbox-item-i3'), findsOneWidget);
+    // The badge counts a status that is not the default.
+    expect(_k('inbox-filter-badge'), findsOneWidget);
+    // Done lists only the closed ones.
+    await t.tap(_k('inbox-filter-status-done'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i3'), findsOneWidget);
+    expect(_k('inbox-item-i1'), findsNothing);
+    expect(_k('inbox-item-i2'), findsNothing);
+    await t.tap(_k('inbox-filter-status-open'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-i3'), findsNothing);
+    expect(_k('inbox-filter-badge'), findsNothing);
+    await t.tap(_k('inbox-filter-status-all'));
+    await t.pumpAndSettle();
     expect(
       t.getTopLeft(_k('inbox-item-i3')).dy,
       greaterThan(t.getTopLeft(_k('inbox-item-i1')).dy),
@@ -339,7 +353,8 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('inbox-menu-task'), findsOneWidget);
     expect(_k('inbox-menu-note'), findsOneWidget);
-    expect(_k('inbox-menu-archive'), findsOneWidget);
+    expect(_k('inbox-menu-archive'), findsNothing); // Close is the way
+    expect(_k('inbox-menu-delete'), findsOneWidget);
     expect(_k('inbox-menu-open'), findsNothing); // no target
     await t.tap(_k('inbox-menu-close'));
     await t.pumpAndSettle();
@@ -358,7 +373,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
   });
 
-  testWidgets('Archive and File as note close a captured item', (t) async {
+  testWidgets('Close and File as note close a captured item', (t) async {
     final s = await _app(
       t,
       notes: [..._notes, _item('i4', 'Idea for a note', minutesAgo: 1)],
@@ -367,7 +382,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('wt-more-i1'));
     await t.pumpAndSettle();
-    await t.tap(_k('inbox-menu-archive'));
+    await t.tap(_k('inbox-menu-close'));
     await t.pumpAndSettle();
     expect(_ids(s), ['i4', 'i2']);
     await t.tap(_k('wt-more-i4'));

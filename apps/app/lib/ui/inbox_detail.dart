@@ -161,6 +161,12 @@ class InboxDetail extends StatelessWidget {
             onPress: () => state.fileInboxAsNote(item.uid),
           ),
         ],
+        IconAction(
+          key: const Key('inbox-detail-delete'),
+          tooltip: 'Delete',
+          icon: FLucideIcons.trash2,
+          onPress: () => confirmDeleteInbox(context, state, item),
+        ),
       ],
     );
   }

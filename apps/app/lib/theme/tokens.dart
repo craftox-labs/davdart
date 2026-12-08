@@ -1064,7 +1064,7 @@ class Tokens {
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
 
   /// The side padding of a compact [Segmented] segment, both sides.
-  double get compactSegmentPad => space.inlineGapTight * 2;
+  double get compactSegmentPad => space.inlineGap * 2;
 
   /// The border of a segmented box, both sides.
   double get segmentBoxBorder => borders.hairline * 2;

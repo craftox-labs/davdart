@@ -60,6 +60,30 @@ Future<void> fileInboxAsTaskDialog(
   );
 }
 
+/// Asks before deleting inbox [item] for good (like a comment's Delete), then
+/// deletes it from its own Space.
+Future<void> confirmDeleteInbox(
+  BuildContext context,
+  AppState state,
+  InboxItem item,
+) => showAppDialog(
+  context,
+  destructive: true,
+  title: 'Delete item?',
+  content: const Text('This item will be deleted. It cannot be undone.'),
+  actions: [
+    const CancelButton(),
+    ActionButton(
+      'Delete',
+      key: const Key('inbox-delete-confirm'),
+      onPress: (ctx) {
+        Navigator.of(ctx).pop();
+        state.deleteInboxItem(item.uid);
+      },
+    ),
+  ],
+);
+
 /// The caption of an item: its source, how long ago it came, and the Space it
 /// is in (only when there are several), joined with dots.
 String inboxCaption(AppState state, InboxItem item, String ago) => [

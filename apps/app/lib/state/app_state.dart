@@ -2366,6 +2366,24 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Deletes inbox item [uid] for good, in whichever Space it is. An item of
+  /// another Space is read again from its own source first, and one that is
+  /// already gone there counts as deleted. False when it is unknown or the
+  /// write failed.
+  Future<bool> deleteInboxItem(String uid) async {
+    final home = _inboxHome(uid);
+    if (home == null || !spaceWritable(home.spaceId)) return false;
+    error = null;
+    if (home.spaceId == null) {
+      await _edit((src) => src.delete(uid));
+      return error == null;
+    }
+    return _writeInOther(home.spaceId!, (src) async {
+      final there = (await src.load()).where((n) => n.uid == uid);
+      if (there.isNotEmpty) await src.delete(uid);
+    });
+  }
+
   /// Closes an item (kept for [inboxKeepDays] days, then purged by the core).
   Future<void> closeInboxItem(String uid) => _setInboxClosed(uid, true);
 

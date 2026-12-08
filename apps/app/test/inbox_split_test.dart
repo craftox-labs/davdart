@@ -402,7 +402,7 @@ void main() {
     final card = t.getRect(_k('inbox-detail'));
     final title = t.getRect(_k('inbox-detail-title'));
     final close = t.getRect(_k('inbox-detail-close'));
-    final open = t.getRect(_k('inbox-detail-open'));
+    final open = t.getRect(_k('inbox-detail-delete'));
     expect(close.center.dy, closeTo(title.center.dy, title.height));
     expect(open.right, lessThan(card.right));
     expect(open.right, greaterThan(card.right - 60));
@@ -410,22 +410,38 @@ void main() {
     expect(t.getRect(_k('inbox-split-list')).width, 480);
   });
 
-  testWidgets('Show closed with everything closed lists the closed items', (
+  testWidgets('Status Done lists the closed items, newest closed first', (
     t,
   ) async {
     final s = await _app(t);
-    for (final u in ['r', 'e', 'n', 'k']) {
-      await s.closeInboxItem(u);
-    }
-    await t.pumpAndSettle();
-    expect(_k('inbox-page-empty'), findsOneWidget);
+    // Nothing closed yet.
     await t.tap(_k('inbox-filter'));
     await t.pumpAndSettle();
-    await t.tap(_k('inbox-filter-closed'));
+    await t.tap(_k('inbox-filter-status-done'));
+    await t.pumpAndSettle();
+    expect(find.text('Nothing done yet'), findsOneWidget);
+    await t.tap(_k('inbox-filter-status-open'));
+    await t.pumpAndSettle();
+    await t.runAsync(() async {
+      for (final u in ['r', 'e', 'n', 'k']) {
+        await s.closeInboxItem(u);
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    await t.pumpAndSettle();
+    expect(_k('inbox-page-empty'), findsOneWidget);
+    await t.tap(_k('inbox-filter-status-done'));
     await t.pumpAndSettle();
     expect(_k('inbox-page-empty'), findsNothing);
     expect(_k('inbox-item-k'), findsOneWidget);
     expect(_k('inbox-item-r'), findsOneWidget);
+    // The last closed is first.
+    expect(
+      t.getTopLeft(_k('inbox-item-k')).dy,
+      lessThan(t.getTopLeft(_k('inbox-item-r')).dy),
+    );
+    // Counts and the badge stay the open ones: none.
+    expect(s.inboxCount, 0);
   });
 
   testWidgets('filters are built from the listed items and can be cleared', (
@@ -448,9 +464,9 @@ void main() {
     expect(_k('inbox-filter-badge'), findsNothing);
     // The menu is still open.
     expect(_k('inbox-filter-from-claude'), findsNothing);
-    expect(_k('inbox-filter-closed'), findsOneWidget);
-    // With Show closed the sender is offered again.
-    await t.tap(_k('inbox-filter-closed'));
+    expect(_k('inbox-filter-status-all'), findsOneWidget);
+    // Under Status All the sender is offered again.
+    await t.tap(_k('inbox-filter-status-all'));
     await t.pumpAndSettle();
     expect(_k('inbox-filter-from-claude'), findsOneWidget);
     await t.tap(_k('inbox-filter'));
@@ -469,7 +485,7 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('inbox-page-no-match'), findsNothing);
     expect(_k('inbox-item-r'), findsOneWidget);
-    expect(_k('inbox-item-e'), findsNothing); // Show closed was cleared too
+    expect(_k('inbox-item-e'), findsNothing); // Status was cleared too
   });
 
   testWidgets('the pane follows the list when a tab or the search moves on', (
@@ -492,6 +508,37 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('inbox-detail-title'), findsNothing);
     expect(_k('inbox-detail-empty'), findsOneWidget);
+  });
+
+  testWidgets('Delete asks, removes the item and selects the next', (t) async {
+    final s = await _app(t);
+    await _select(t, 'e');
+    await t.tap(_k('inbox-detail-delete'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-delete-confirm'), findsOneWidget);
+    // Cancelling keeps it.
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect([for (final i in s.inboxOpen) i.uid], ['r', 'e', 'n', 'k']);
+    await t.tap(_k('inbox-detail-delete'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-delete-confirm'));
+    await t.pumpAndSettle();
+    expect([for (final i in s.inboxOpen) i.uid], ['r', 'n', 'k']);
+    expect(s.inboxItemById('e'), isNull);
+    // The item that took its place is shown.
+    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
+    // The target stays; only the notice went.
+    expect(s.eventById('ev'), isNotNull);
+    // From the row menu, for a request (no target) too.
+    await t.tap(_k('wt-more-r'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-menu-delete'));
+    await t.pumpAndSettle();
+    await t.tap(_k('inbox-delete-confirm'));
+    await t.pumpAndSettle();
+    expect([for (final i in s.inboxOpen) i.uid], ['n', 'k']);
+    await t.pump(const Duration(milliseconds: 400));
   });
 
   testWidgets('Close and next advances within the selected tab', (t) async {
@@ -753,6 +800,27 @@ void main() {
       expect(s.currentSpaceId, r.other);
       expect(s.workspacePage, isNot(WorkspacePage.notes));
       expect(s.peekUid, 'xb');
+    });
+
+    testWidgets('Delete removes the item from its own Space, even if gone', (
+      t,
+    ) async {
+      final r = await two(t);
+      final s = r.s;
+      await _select(t, 'xn');
+      await t.tap(_k('inbox-detail-delete'));
+      await t.pumpAndSettle();
+      await t.tap(_k('inbox-delete-confirm'));
+      await t.pumpAndSettle();
+      expect(s.currentSpaceId, SpaceCatalog.planningId);
+      expect(s.inboxItemById('xn'), isNull);
+      final notes = await t.runAsync(() => r.c.sourceFor(r.other).load());
+      expect(notes!.where((n) => n.uid == 'xn'), isEmpty);
+      expect(notes.where((n) => n.uid == 'xk'), isNotEmpty);
+      // Already deleted over there since the snapshot: still a success.
+      await t.runAsync(() => r.c.sourceFor(r.other).delete('xk'));
+      expect(await t.runAsync(() => s.deleteInboxItem('xk')), isTrue);
+      expect(s.inboxItemById('xk'), isNull);
     });
 
     testWidgets('a stale snapshot does not clobber fields changed since', (

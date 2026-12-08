@@ -27,6 +27,11 @@ import 'theme.dart';
 import 'workspace_avatar.dart';
 import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
 
+/// Which items the page lists: the open ones (default), only the done
+/// (closed) ones, or both with the open first. Closed items are kept
+/// [inboxKeepDays] days (30) and then purged, so Done is a recent history.
+enum InboxStatus { open, done, all }
+
 /// The Inbox page's tabs: every open item, or the ones of one kind.
 enum InboxTab { all, mentions, assignments, requests, captured }
 
@@ -267,13 +272,6 @@ List<FItemGroupMixin> inboxMenuGroups(
           () => state.fileInboxAsNote(uid),
           key: const Key('inbox-menu-note'),
         ),
-      if (captured)
-        NoteMenuItem(
-          'Archive',
-          FLucideIcons.archive,
-          () => state.archiveInboxItem(uid),
-          key: const Key('inbox-menu-archive'),
-        ),
     ],
     [
       if (projects.isNotEmpty)
@@ -300,6 +298,12 @@ List<FItemGroupMixin> inboxMenuGroups(
         FLucideIcons.check,
         () => state.closeInboxItem(uid),
         key: const Key('inbox-menu-close'),
+      ),
+      NoteMenuItem(
+        'Delete…',
+        FLucideIcons.trash2,
+        () => confirmDeleteInbox(context, state, item),
+        key: const Key('inbox-menu-delete'),
       ),
     ],
   ];
@@ -333,7 +337,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   /// and whether closed items are listed after the open ones.
   final _spaces = <String>{};
   final _senders = <String>{};
-  var _showClosed = false;
+  var _status = InboxStatus.open;
 
   /// What the menu offers, set by the build.
   var _spaceIds = <String>[];
@@ -437,9 +441,15 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     final all = state.inboxOpen;
     // A kind with nothing open has no tab: leave one that emptied.
     if (!_visibleTabs().contains(_tab)) _tab = InboxTab.all;
-    final pool = [...all, if (_showClosed) ...state.inboxClosed];
+    // Done lists the closed ones, newest closed first (the order of
+    // [AppState.inboxClosed]); All lists the open ones first.
+    final pool = switch (_status) {
+      InboxStatus.open => all,
+      InboxStatus.done => state.inboxClosed,
+      InboxStatus.all => [...all, ...state.inboxClosed],
+    };
     // What the Filter menu offers: the Spaces that hold items and who they
-    // are from, among the items listed (closed ones only with Show closed).
+    // are from, among the items listed (closed ones only under Done or All).
     // A choice that is no longer offered is dropped, so no filter is left
     // that the menu cannot untick.
     _spaceIds = {
@@ -463,7 +473,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     // The pane shows an item the list shows. A purged one (a sync) gives way
     // to the one now at its place; one that a tab, the search or a filter
     // took out of the list gives way to the first listed. An item just
-    // closed stays (with Reopen) while it would be listed under Show closed.
+    // closed stays (with Reopen) while it would be listed under Done or All.
     final sel0 = _selected;
     if (sel0 != null) {
       final item = state.inboxItemById(sel0);
@@ -484,9 +494,11 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
 
     Widget list(bool wide, bool split) {
       if (pool.isEmpty) {
-        return const EmptyState(
-          'Nothing in your Inbox',
-          key: Key('inbox-page-empty'),
+        return EmptyState(
+          _status == InboxStatus.done
+              ? 'Nothing done yet'
+              : 'Nothing in your Inbox',
+          key: const Key('inbox-page-empty'),
         );
       }
       if (shown.isEmpty) {
@@ -501,7 +513,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                 _tab = InboxTab.all;
                 _spaces.clear();
                 _senders.clear();
-                _showClosed = false;
+                _status = InboxStatus.open;
                 _search.clear();
               }),
             ),
@@ -698,7 +710,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
   };
 
   /// The tabs: All and the kinds that have open items, each with its count
-  /// (the search, filters and Show closed do not change them). Content-sized
+  /// (the search, filters and Status do not change them). Content-sized
   /// text tabs; when they would not fit the width they get, the kinds turn
   /// into icons with their count and a tooltip, so the row never scrolls.
   Widget _tabs() {
@@ -724,22 +736,25 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         }
         // The box's own border on both sides.
         final iconMode = textWidth + t.segmentBoxBorder > c.maxWidth;
-        return Segmented<InboxTab>(
-          key: const Key('inbox-tabs'),
-          compact: true,
-          iconsOnly: iconMode,
-          value: _tab,
-          onChanged: (v) => setState(() => _tab = v),
-          segments: [
-            for (final tab in tabs)
-              Segment(
-                tab,
-                _tabLabels[tab]!,
-                'inbox-tab-${tab.name}',
-                icon: iconMode ? _tabIcons[tab] : null,
-                count: count(tab),
-              ),
-          ],
+        return Padding(
+          padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
+          child: Segmented<InboxTab>(
+            key: const Key('inbox-tabs'),
+            compact: true,
+            iconsOnly: iconMode,
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+            segments: [
+              for (final tab in tabs)
+                Segment(
+                  tab,
+                  _tabLabels[tab]!,
+                  'inbox-tab-${tab.name}',
+                  icon: iconMode ? _tabIcons[tab] : null,
+                  count: count(tab),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -766,7 +781,10 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
       keyName: 'inbox-filter',
       icon: FLucideIcons.listFilter,
       label: 'Filter',
-      badge: _spaces.length + _senders.length + (_showClosed ? 1 : 0),
+      badge:
+          _spaces.length +
+          _senders.length +
+          (_status == InboxStatus.open ? 0 : 1),
       sections: [
         if (spaceIds.length > 1 || _spaces.isNotEmpty)
           MenuSection('Space', [
@@ -788,13 +806,18 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                 onPress: () => toggle(_senders, n),
               ),
           ]),
-        MenuSection('Show', [
-          MenuChoice(
-            'closed',
-            'Show closed',
-            checked: _showClosed,
-            onPress: () => setState(() => _showClosed = !_showClosed),
-          ),
+        MenuSection('Status', [
+          for (final (v, label) in const [
+            (InboxStatus.open, 'Open'),
+            (InboxStatus.done, 'Done'),
+            (InboxStatus.all, 'All'),
+          ])
+            MenuChoice(
+              'status-${v.name}',
+              label,
+              checked: _status == v,
+              onPress: () => setState(() => _status = v),
+            ),
         ]),
       ],
     );
