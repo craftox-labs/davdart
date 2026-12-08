@@ -1777,10 +1777,15 @@ class AppState extends ChangeNotifier {
   List<Note> get _threadNotes => session.threadNotes;
 
   /// Comments on item [uid] (a note, task, event or project), oldest first.
-  List<Comment> commentsFor(String uid) {
+  /// With [spaceId] they are read from that Space's snapshot (the Inbox page's
+  /// preview of an item of another Space).
+  List<Comment> commentsFor(String uid, {String? spaceId}) {
     final out = [
-      for (final n in _threadNotes)
-        if (isCommentNote(n)) Comment.fromNote(n),
+      for (final n
+          in spaceId == null
+              ? _threadNotes.where(isCommentNote)
+              : _others[spaceId]?.comments ?? const <Note>[])
+        Comment.fromNote(n),
     ].where((c) => c.targetUid == uid).toList();
     out.sort((a, b) {
       final c = (a.created ?? DateTime.utc(1970)).compareTo(
@@ -1828,8 +1833,14 @@ class AppState extends ChangeNotifier {
 
   /// Adds a comment by [actorName] on [targetUid]; `@names` in it notify the
   /// recipients (one inbox item each, the author too when named). False if nothing was
-  /// written.
-  Future<bool> addComment(String targetUid, String body) async {
+  /// written. With [spaceId] the comment goes to that Space (not the open one)
+  /// through its own source.
+  Future<bool> addComment(
+    String targetUid,
+    String body, {
+    String? spaceId,
+  }) async {
+    if (spaceId != null) return _addCommentInOther(spaceId, targetUid, body);
     final text = body.trim();
     if (text.isEmpty || !editable) return false;
     final who = cleanName(actorName) ?? 'tm';

@@ -12,6 +12,7 @@ class SpaceSnapshot {
     required this.tasks,
     required this.events,
     required this.inbox,
+    this.comments = const [],
   });
 
   /// The snapshot of an open [session] (the Space it holds when it is left).
@@ -22,6 +23,10 @@ class SpaceSnapshot {
         tasks: s.tasks,
         events: s.events,
         inbox: Map.of(s.inboxNotes),
+        comments: [
+          for (final n in s.threadNotes)
+            if (isCommentNote(n)) n,
+        ],
       );
 
   /// Splits a note [loaded] list the way a session does: content notes, and
@@ -43,6 +48,10 @@ class SpaceSnapshot {
       for (final n in loaded)
         if (isInboxNote(n)) n.uid: n,
     },
+    comments: [
+      for (final n in loaded)
+        if (isCommentNote(n)) n,
+    ],
   );
 
   final String spaceId;
@@ -51,6 +60,9 @@ class SpaceSnapshot {
   final List<Event> events;
   final Map<String, Note> inbox;
 
+  /// The comment notes (the threads of this Space's items).
+  final List<Note> comments;
+
   late final ProjectIndex projectIndex = ProjectIndex(notes, tasks, events);
 
   /// Whether this Space holds an item (note, task or event) with [uid].
@@ -58,6 +70,40 @@ class SpaceSnapshot {
       notes.any((n) => n.uid == uid) ||
       tasks.any((t) => t.uid == uid) ||
       events.any((e) => e.uid == uid);
+}
+
+/// The kind of item an inbox item points to.
+enum InboxTargetKind { note, task, event }
+
+/// What an inbox item's target looks like to the Inbox page's preview: its
+/// own Space (a null [spaceId] is the open one) and the fields shown.
+class InboxTarget {
+  const InboxTarget({
+    required this.kind,
+    required this.uid,
+    required this.spaceId,
+    required this.title,
+    this.body = '',
+    this.status,
+    this.blocked = false,
+    this.when = '',
+    this.place = '',
+  });
+  final InboxTargetKind kind;
+  final String uid;
+  final String? spaceId;
+  final String title;
+  final String body;
+
+  /// A task's board status word.
+  final String? status;
+
+  /// A task that cannot be completed (a repeating one).
+  final bool blocked;
+
+  /// An event's time and place.
+  final String when;
+  final String place;
 }
 
 /// An item assigned to the user, with the Space it lives in.
@@ -242,7 +288,16 @@ extension CrossSpace on AppState {
   /// Saves [n] into Space [id] (which is not the open one) through its own
   /// source, rebuilds its snapshot and starts a sync of it. Sets [error] and
   /// returns false when the write fails.
-  Future<bool> _saveInOther(String id, Note n) async {
+  Future<bool> _saveInOther(String id, Note n) =>
+      _writeInOther(id, (src) => src.save(n));
+
+  /// Runs [write] on the source of Space [id] (which is not the open one),
+  /// rebuilds its snapshot and starts a sync of it. Sets [error] and returns
+  /// false when the write fails.
+  Future<bool> _writeInOther(
+    String id,
+    Future<void> Function(SpaceNoteSource src) write,
+  ) async {
     final c = catalog;
     if (c == null || !c.spaces.any((s) => s.id == id)) return false;
     final src = c.sourceFor(id);
@@ -253,16 +308,24 @@ extension CrossSpace on AppState {
     await _lockOthers(() async {
       try {
         try {
-          await src.save(n);
+          await write(src);
         } on StorageWriteException catch (e) {
           error = '$e';
         }
         final prev = _others[id];
+        var tasks = prev?.tasks ?? const <Task>[];
+        var events = prev?.events ?? const <Event>[];
+        try {
+          tasks = await src.loadTasks();
+        } catch (_) {}
+        try {
+          events = await src.loadEvents();
+        } catch (_) {}
         _others[id] = SpaceSnapshot.load(
           id,
           await src.load(),
-          tasks: prev?.tasks ?? const [],
-          events: prev?.events ?? const [],
+          tasks: tasks,
+          events: events,
         );
       } catch (e) {
         error = 'Save failed: $e';
@@ -273,6 +336,140 @@ extension CrossSpace on AppState {
     if (!ok) return false;
     if (src.connected) unawaited(refreshOtherSpaces(sync: true, only: {id}));
     return error == null;
+  }
+
+  // ---- The Inbox page's preview of a target in any Space ----
+
+  /// What inbox [item] points to, read from its own Space (the open one or a
+  /// snapshot); null when it has no target or the target is gone.
+  InboxTarget? inboxTargetOf(InboxItem item) {
+    final uid = item.targetUid;
+    if (uid == null) return null;
+    final id = _inboxHome(item.uid)?.spaceId;
+    final Note? note;
+    final Task? task;
+    final Event? event;
+    if (id == null) {
+      note = tree.find(uid)?.note;
+      task = note == null ? taskById(uid) : null;
+      event = note == null && task == null ? eventById(uid) : null;
+    } else {
+      final s = _others[id];
+      if (s == null) return null;
+      note = s.notes.where((n) => n.uid == uid).firstOrNull;
+      task = s.tasks.where((k) => k.uid == uid).firstOrNull;
+      event = s.events.where((e) => e.uid == uid).firstOrNull;
+    }
+    if (note != null) {
+      return InboxTarget(
+        kind: InboxTargetKind.note,
+        uid: uid,
+        spaceId: id,
+        title: note.summary,
+        body: note.description,
+      );
+    }
+    if (task != null) {
+      return InboxTarget(
+        kind: InboxTargetKind.task,
+        uid: uid,
+        spaceId: id,
+        title: task.summary,
+        body: task.description,
+        status: task.boardStatus,
+        blocked: taskCompletionBlocker(task) != null,
+      );
+    }
+    if (event != null) {
+      return InboxTarget(
+        kind: InboxTargetKind.event,
+        uid: uid,
+        spaceId: id,
+        title: event.summary,
+        body: event.description,
+        when: eventWhen(event),
+        place: event.location,
+      );
+    }
+    return null;
+  }
+
+  /// The inbox item [uid], open or closed, from any Space; null once it is
+  /// gone (purged).
+  InboxItem? inboxItemById(String uid) {
+    final n = _inboxHome(uid)?.note;
+    return n == null ? null : InboxItem.fromNote(n);
+  }
+
+  /// Whether comments and status can be written to Space [spaceId] (null: the
+  /// open one).
+  bool spaceWritable(String? spaceId) => spaceId == null
+      ? editable
+      : catalog?.spaces.any((s) => s.id == spaceId) == true;
+
+  /// Moves task [uid] of Space [spaceId] (null: the open one) to board status
+  /// [word]; `done` follows the repeating-task rule of [setTaskStatus].
+  Future<bool> setTaskStatusIn(String? spaceId, String uid, String word) async {
+    if (spaceId == null) return setTaskStatus(uid, word);
+    final t = _others[spaceId]?.tasks.where((k) => k.uid == uid).firstOrNull;
+    if (t == null) return false;
+    if (word == 'done' && taskCompletionBlocker(t) != null) return false;
+    final copy = t.copyWith()..setBoardStatus(word, DateTime.now());
+    error = null;
+    return _writeInOther(spaceId, (src) => src.saveTask(copy));
+  }
+
+  /// Adds a comment on [targetUid] in Space [spaceId] (which is not the open
+  /// one): the comment and one inbox item per `@mention`, written to that
+  /// Space's own source.
+  Future<bool> _addCommentInOther(
+    String spaceId,
+    String targetUid,
+    String body,
+  ) async {
+    final text = body.trim();
+    final snap = _others[spaceId];
+    if (text.isEmpty || snap == null) return false;
+    final who = cleanName(actorName) ?? 'tm';
+    final now = DateTime.now().toUtc();
+    final to = [for (final m in mentionsIn(text)) m];
+    final uid = newUid();
+    final isEvent = snap.events.any((e) => e.uid == targetUid);
+    final title =
+        snap.notes.where((n) => n.uid == targetUid).firstOrNull?.summary ??
+        snap.tasks.where((k) => k.uid == targetUid).firstOrNull?.summary ??
+        snap.events.where((e) => e.uid == targetUid).firstOrNull?.summary ??
+        targetUid;
+    error = null;
+    return _writeInOther(spaceId, (src) async {
+      await src.save(
+        buildCommentNote(
+          uid: uid,
+          targetUid: targetUid,
+          asParent: !isEvent,
+          author: who,
+          authorKind: 'human',
+          body: text,
+          mentions: to,
+          now: now,
+        ),
+      );
+      for (final r in to) {
+        await src.save(
+          buildInboxNote(
+            uid: newUid(),
+            title: '@$who mentioned you on "$title"',
+            body: text,
+            recipient: r,
+            from: who,
+            reason: InboxReason.mention,
+            targetUid: targetUid,
+            commentUid: uid,
+            now: now,
+          ),
+        );
+      }
+    });
   }
 
   /// Where inbox item [uid] lives: the open Space (a null id) or another one.
