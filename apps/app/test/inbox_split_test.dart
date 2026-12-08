@@ -155,19 +155,77 @@ void main() {
     );
   });
 
-  testWidgets('the tabs size to their labels, not to one shared width', (
+  testWidgets('only the kinds with open items get a tab; all fit at 480', (
     t,
   ) async {
     await _app(t);
-    double w(String n) => t.getRect(_k('inbox-tab-$n')).width;
-    // The test font is about twice as wide as the app's, so the row's total
-    // is not asserted against the column: only that segments follow their
-    // labels (equal-width ones would all be as wide as the widest).
-    expect(w('all'), lessThan(w('mentions')));
-    expect(w('mentions'), closeTo(w('requests'), 1));
-    // Tighter than the shared segments: one side padding of the compact kind.
-    final tabs = t.getRect(_k('inbox-tabs'));
-    expect(tabs.width, lessThan(900));
+    // The fixture holds mentions and a request: no Assigned or Captured.
+    expect(_k('inbox-tab-all'), findsOneWidget);
+    expect(_k('inbox-tab-mentions'), findsOneWidget);
+    expect(_k('inbox-tab-requests'), findsOneWidget);
+    expect(_k('inbox-tab-assignments'), findsNothing);
+    expect(_k('inbox-tab-captured'), findsNothing);
+    // Text tabs with their counts, content-sized, inside the list column.
+    expect(find.text('Mentions 3'), findsOneWidget);
+    expect(find.text('Requests 1'), findsOneWidget);
+    final list = t.getRect(_k('inbox-split-list'));
+    for (final n in ['all', 'mentions', 'requests']) {
+      final r = t.getRect(_k('inbox-tab-$n'));
+      expect(r.left, greaterThanOrEqualTo(list.left), reason: n);
+      expect(r.right, lessThanOrEqualTo(list.right), reason: n);
+    }
+    expect(
+      t.getRect(_k('inbox-tab-all')).width,
+      lessThan(t.getRect(_k('inbox-tab-mentions')).width),
+    );
+    // Never a sideways scroll in the tabs.
+    expect(
+      find.descendant(
+        of: _k('inbox-split-list'),
+        matching: find.byWidgetPredicate(
+          (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a kind that empties loses its tab and the selection falls back', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await _tapTab(t, 'requests');
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-r'), findsOneWidget);
+    expect(_k('inbox-item-e'), findsNothing);
+    await s.closeInboxItem('r');
+    await t.pumpAndSettle();
+    expect(_k('inbox-tab-requests'), findsNothing);
+    // Back on All, which lists what is left.
+    expect(_k('inbox-item-e'), findsOneWidget);
+  });
+
+  testWidgets('too narrow for the labels, the kinds become icons with counts', (
+    t,
+  ) async {
+    await _app(t, size: const Size(320, 800));
+    expect(find.text('All 4'), findsOneWidget);
+    expect(find.text('Mentions 3'), findsNothing);
+    final mentions = _k('inbox-tab-mentions');
+    expect(find.descendant(of: mentions, matching: find.text('3')), findsOneWidget);
+    expect(find.descendant(of: mentions, matching: find.byType(Icon)), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _k('inbox-tab-requests'),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    // Still a working tab.
+    await t.tap(_k('inbox-tab-requests'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-item-r'), findsOneWidget);
+    expect(_k('inbox-item-e'), findsNothing);
   });
 
   testWidgets('a request without a target shows its text and its actions', (
@@ -398,7 +456,13 @@ void main() {
     await t.tap(_k('inbox-filter'));
     await t.pumpAndSettle();
     // A tab with nothing offers to clear the filters.
-    await _tapTab(t, 'captured');
+    await t.enterText(
+      find.descendant(
+        of: _k('inbox-search'),
+        matching: find.byType(EditableText),
+      ),
+      'nothing like this',
+    );
     await t.pumpAndSettle();
     expect(_k('inbox-page-no-match'), findsOneWidget);
     await t.tap(_k('inbox-clear-filters'));

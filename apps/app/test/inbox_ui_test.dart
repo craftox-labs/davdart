@@ -210,8 +210,9 @@ void main() {
     // The closed i3 is not counted.
     expect(label('all'), 'All 2');
     expect(label('mentions'), 'Mentions 1');
-    expect(label('assignments'), 'Assigned 0');
-    expect(label('requests'), 'Requests 0');
+    // A kind with nothing open has no tab.
+    expect(_k('inbox-tab-assignments'), findsNothing);
+    expect(_k('inbox-tab-requests'), findsNothing);
     expect(label('captured'), 'Captured 1');
     await _tapTab(t, 'captured');
     await t.pumpAndSettle();
