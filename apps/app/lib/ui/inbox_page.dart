@@ -69,10 +69,6 @@ class InboxRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final uid = item.uid;
-    final hasTarget = state.inboxHasTarget(item);
-    final captured = item.reason == InboxReason.captured;
-    final canEdit = captured && state.inboxItemEditable(item);
-
     final lead = ListLead(
       glyph: Icon(
         inboxReasonIcon(item.reason),
@@ -196,12 +192,7 @@ class InboxRow extends StatelessWidget {
       navKey: ValueKey('nav-inbox-$uid'),
       navId: navIdOf(uid),
       onPress:
-          onSelect ??
-          (hasTarget
-              ? () => state.openInboxTarget(item, mode: state.modifierOpenMode)
-              : canEdit
-              ? () => showEditCaptureDialog(context, state, item)
-              : null),
+          onSelect ?? () => openInboxDetailPage(context, state, uid),
       child: body,
     );
   }
@@ -564,7 +555,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                 if (split) {
                   _select(i.uid);
                 } else {
-                  await state.openInboxTarget(i, mode: mode);
+                  await openInboxDetailPage(context, state, i.uid);
                 }
               },
             ),

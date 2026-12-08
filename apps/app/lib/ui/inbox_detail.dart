@@ -27,11 +27,16 @@ class InboxDetail extends StatelessWidget {
     required this.uid,
     required this.now,
     this.onCloseAndNext,
+    this.onLeave,
   });
   final AppState state;
   final String uid;
   final DateTime now;
   final Future<void> Function()? onCloseAndNext;
+
+  /// Runs once Open in place has moved the app to the item's target: the
+  /// phone's detail page closes on it.
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -141,7 +146,9 @@ class InboxDetail extends StatelessWidget {
             key: const Key('inbox-detail-open'),
             tooltip: 'Open in place',
             icon: FLucideIcons.externalLink,
-            onPress: () => state.openInboxTargetInContext(item),
+            onPress: () async {
+              if (await state.openInboxTargetInContext(item)) onLeave?.call();
+            },
           ),
         if (captured && !item.closed) ...[
           EditAction(
@@ -264,3 +271,58 @@ class InboxDetail extends StatelessWidget {
     );
   }
 }
+
+/// The phone's version of the split view's right pane: the item on a page of
+/// its own, with a back button. It leaves by itself when the item is gone
+/// (deleted) or after Open in place.
+class InboxDetailPage extends StatelessWidget {
+  const InboxDetailPage({super.key, required this.state, required this.uid});
+  final AppState state;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return FScaffold(
+      key: const Key('inbox-detail-page'),
+      header: FHeader.nested(
+        title: const Text('Inbox'),
+        prefixes: [FHeaderAction.back(onPress: () => Navigator.of(context).pop())],
+      ),
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) {
+          // Deleted from here (or elsewhere): nothing left to show.
+          if (state.inboxItemById(uid) == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) Navigator.of(context).maybePop();
+            });
+          }
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: t.space.pagePaddingH,
+              vertical: t.space.pagePaddingTop,
+            ),
+            child: InboxDetail(
+              state: state,
+              uid: uid,
+              now: DateTime.now(),
+              onLeave: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Shows inbox item [uid] on its own page (the phone's tap on a row).
+Future<void> openInboxDetailPage(
+  BuildContext context,
+  AppState state,
+  String uid,
+) => Navigator.of(context).push(
+  PageRouteBuilder<void>(
+    pageBuilder: (_, _, _) => InboxDetailPage(state: state, uid: uid),
+  ),
+);

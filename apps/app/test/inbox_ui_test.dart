@@ -449,7 +449,7 @@ void main() {
     expect(s.workspacePage, WorkspacePage.inbox);
   });
 
-  testWidgets('narrow page keyboard: Enter opens the target', (t) async {
+  testWidgets('narrow page keyboard: Enter opens the item page', (t) async {
     final s = await _app(t, size: const Size(900, 900));
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
@@ -459,7 +459,7 @@ void main() {
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+    expect(_k('inbox-detail-page'), findsOneWidget);
   });
 
   testWidgets('Home keyboard: Inbox has no rows; Assigned and Tasks lead', (

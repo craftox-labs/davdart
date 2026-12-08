@@ -10,6 +10,7 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
@@ -718,14 +719,30 @@ void main() {
     expect(_k('inbox-detail-close-next'), findsNothing);
   });
 
-  testWidgets('narrow: a tap navigates to the target, there is no split', (
+  testWidgets('narrow: a tap opens the item on its own page, no split', (
     t,
   ) async {
     final s = await _app(t, size: const Size(900, 900));
     expect(_k('inbox-detail-empty'), findsNothing);
     await _select(t, 'n');
-    expect(_k('inbox-detail'), findsNothing);
+    expect(_k('inbox-detail-page'), findsOneWidget);
+    expect(_k('inbox-detail'), findsOneWidget);
+    // Open in place leaves the page for the target.
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-page'), findsNothing);
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+  });
+
+  testWidgets('narrow: the item page goes back and leaves on delete', (
+    t,
+  ) async {
+    await _app(t, size: const Size(900, 900));
+    await _select(t, 'n');
+    expect(_k('inbox-detail-page'), findsOneWidget);
+    await t.tap(find.byType(FHeaderAction));
+    await t.pumpAndSettle();
+    expect(_k('inbox-detail-page'), findsNothing);
   });
 
   testWidgets('selection moves on when a sync purges the selected item', (
