@@ -30,7 +30,7 @@ class _RoleMeanings extends StatelessWidget {
           Text(
             '${r.label}: ${r.meaning}',
             key: Key('agent-role-meaning-${r.wire}'),
-            style: t.type.captionStyle.copyWith(
+            style: t.type.bodyStyle.copyWith(
               color: r == value ? t.fg : t.muted,
             ),
           ),
@@ -202,7 +202,7 @@ Future<void> showAgentRoleDialog(
               Text(
                 error!,
                 key: const Key('agent-error'),
-                style: tokensOf(ctx).type.captionStyle.copyWith(
+                style: tokensOf(ctx).type.bodyStyle.copyWith(
                   color: tokensOf(ctx).error,
                 ),
               ),
@@ -298,25 +298,25 @@ Future<void> showAgentWebhookDialog(
               'When this agent is assigned something, mentioned or sent an '
               'inbox item, the server posts the event here as JSON. Each '
               'delivery is signed with a secret, shown once after you save.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
+              style: t.type.bodyStyle.copyWith(color: t.muted),
             ),
             Text(
               'This server sends the request, so the agent URL must be '
               'reachable from the machine running the app.',
               key: const Key('agent-webhook-reach'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
+              style: t.type.bodyStyle.copyWith(color: t.muted),
             ),
             Text(
               'Send test posts a signed ping to the saved address. Save a '
               'changed URL first.',
               key: const Key('agent-webhook-test-hint'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
+              style: t.type.bodyStyle.copyWith(color: t.muted),
             ),
             if (testResult != null)
               Text(
                 testResult!,
                 key: const Key('agent-webhook-test-result'),
-                style: t.type.captionStyle.copyWith(
+                style: t.type.bodyStyle.copyWith(
                   color: testResult!.startsWith('Delivered') ? t.fg : t.error,
                 ),
               ),
@@ -325,19 +325,18 @@ Future<void> showAgentWebhookDialog(
       },
     ),
     actions: [
-      if (agent.hasWebhook)
-        ListenableBuilder(
-          listenable: Listenable.merge([url, testing]),
-          builder: (ctx, _) => FButton(
-            key: const Key('agent-webhook-test'),
-            variant: FButtonVariant.outline,
-            mainAxisSize: MainAxisSize.min,
-            onPress: url.text.trim() == agent.webhookUrl && !testing.value
-                ? () => test(ctx)
-                : null,
-            child: Text(testing.value ? 'Sending…' : 'Send test'),
-          ),
+      ListenableBuilder(
+        listenable: Listenable.merge([url, testing]),
+        builder: (ctx, _) => FButton(
+          key: const Key('agent-webhook-test'),
+          variant: FButtonVariant.outline,
+          mainAxisSize: MainAxisSize.min,
+          onPress: url.text.trim() == agent.webhookUrl && !testing.value
+              ? () => test(ctx)
+              : null,
+          child: Text(testing.value ? 'Sending…' : 'Send test'),
         ),
+      ),
       if (agent.hasWebhook)
         FButton(
           key: const Key('agent-webhook-remove'),
@@ -494,7 +493,7 @@ Future<void> showConnectAgentDialog(
             Text(
               'The agent needs no other setup: the server describes the board '
               'to it.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
+              style: t.type.bodyStyle.copyWith(color: t.muted),
             ),
           ],
         );

@@ -458,7 +458,7 @@ void main() {
     expect(t.widget<Text>(_k('agent-webhook-test-result')).data, 'x');
   });
 
-  testWidgets('webhook dialog has no Send test without a saved webhook', (
+  testWidgets('webhook dialog shows Send test disabled without a saved webhook', (
     t,
   ) async {
     final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
@@ -467,6 +467,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('agent-menu-webhook-bot'));
     await t.pumpAndSettle();
-    expect(_k('agent-webhook-test'), findsNothing);
+    expect(_k('agent-webhook-test'), findsOneWidget);
+    expect(
+      t.widget<FButton>(_k('agent-webhook-test')).onPress,
+      isNull,
+    );
   });
 }
