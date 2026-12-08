@@ -134,6 +134,8 @@ void main() {
     await s.syncScheduler.resume();
     await flush();
     fake.advance(const Duration(seconds: 40));
+    // Home's cross-Space inbox read b while a was open: count from here.
+    final base = b.calls;
     b
       ..failLoad = true
       ..fail = true
@@ -142,7 +144,7 @@ void main() {
     final switched = s.switchSpace('b');
     await switched.timeout(const Duration(seconds: 1));
     await flush();
-    expect(b.calls, 1); // the pass is still in flight, unawaited
+    expect(b.calls - base, 1); // the pass is still in flight, unawaited
 
     b.gate!.complete();
     b.gate = null;

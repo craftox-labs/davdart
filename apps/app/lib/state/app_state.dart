@@ -900,7 +900,13 @@ class AppState extends ChangeNotifier {
   final Map<String, SpaceSnapshot> _others = {};
   Future<void>? _othersBusy;
 
-  void _notifySpaces() => notifyListeners();
+  bool _disposed = false;
+
+  /// Notifies for the cross-Space reads, which finish on their own time (a
+  /// pass that ends after [dispose] must not notify).
+  void _notifySpaces() {
+    if (!_disposed) notifyListeners();
+  }
 
   /// The ids of the sessions mounted for non-open Spaces.
   @visibleForTesting
@@ -1635,6 +1641,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     // A pending autosave is dropped, not flushed: a save finishing after
     // this would notify a disposed notifier. The shell flushes on pause and
     // on leaving an item, so nothing normally waits here.

@@ -122,6 +122,7 @@ extension CrossSpace on AppState {
           continue;
         }
         if (c.current != cur) break; // another Space was opened meanwhile
+        if (!c.spaces.any((s) => s.id == info.id)) continue; // just removed
         final src = c.sourceFor(info.id);
         if (sync && src.connected) {
           try {
@@ -147,7 +148,7 @@ extension CrossSpace on AppState {
           events = await src.loadEvents();
         } catch (_) {}
         if (c.current != cur) break;
-        if (loaded == null) continue;
+        if (loaded == null || !c.spaces.any((s) => s.id == info.id)) continue;
         _others[info.id] = SpaceSnapshot.load(
           info.id,
           loaded,
@@ -156,6 +157,8 @@ extension CrossSpace on AppState {
         );
       }
       _notifySpaces();
+    } catch (_) {
+      // best effort: whatever was read stays, the rest keeps its old snapshot
     } finally {
       _othersBusy = null;
       done.complete();
