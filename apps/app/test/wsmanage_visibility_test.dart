@@ -57,6 +57,28 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('the ⋯ menu of a hidden workspace in Account opens it', (t) async {
+    t.view.physicalSize = const Size(390, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = await _state();
+    final c = s.catalog!;
+    final other = c.spaces.firstWhere((e) => e.name == 'Other');
+    c.setHidden(other.id, hidden: true);
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('rail-account')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('space-more-${other.id}')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(Key('ws-menu-open-${other.id}')));
+    await t.pumpAndSettle();
+    expect(s.currentSpaceId, other.id);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('the user space is not listed in Account Workspaces', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;

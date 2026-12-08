@@ -25,6 +25,18 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
   final isHidden = sp.hidden && !isUserSpace;
   return [
     [
+      // The way into a hidden Space, which has no avatar on the rail (and on a
+      // phone the palette is hard to reach).
+      if (!isUserSpace && !on)
+        NoteMenuItem(
+          'Open',
+          FLucideIcons.folderOpen,
+          () async {
+            if (!await state.switchSpace(sp.id)) return;
+            state.openPanel(state.resolveSection(Section.projects));
+          },
+          key: Key('ws-menu-open-${sp.id}'),
+        ),
       NoteMenuItem(
         'Settings…',
         FLucideIcons.settings,
