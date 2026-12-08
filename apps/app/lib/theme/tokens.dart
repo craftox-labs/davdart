@@ -433,6 +433,7 @@ class SizeTokens {
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
+    this.inboxListWidth = 400,
     this.headerTabsMin = 640,
     this.folderIndent = 12,
     this.barButton = 50,
@@ -637,6 +638,10 @@ class SizeTokens {
 
   /// Least width of the secondary column beside a page's main one.
   final double sideColumnMin;
+
+  /// Width of the Inbox split view's list column: [sideColumnMin] and one
+  /// grid column more, so row titles truncate less.
+  final double inboxListWidth;
 
   /// The card width from which a card's tab switcher sits in its header
   /// beside the title and link; narrower, it takes its own full-width row.

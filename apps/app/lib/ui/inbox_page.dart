@@ -533,7 +533,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                   spacing: t.space.cardGap,
                   children: [
                     SizedBox(
-                      width: t.sizes.sideColumnMin,
+                      width: t.sizes.inboxListWidth,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-list'),
                         child: Column(

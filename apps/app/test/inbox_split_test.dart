@@ -124,7 +124,7 @@ void main() {
     expect(capture.right, lessThanOrEqualTo(list.right));
     expect(t.getRect(_k('inbox-item-k')).top, greaterThan(capture.bottom));
     // A narrow list column leaves the room to the right pane.
-    expect(list.width, lessThan(detail.width / 2));
+    expect(list.width, lessThan(detail.width / 1.2));
     // With nothing selected the right pane is a card too.
     expect(_k('inbox-detail-empty'), findsOneWidget);
     expect(
@@ -206,7 +206,84 @@ void main() {
     expect([for (final i in s.inboxOpen) i.uid], contains('n'));
     await t.tap(_k('inbox-detail-open'));
     await t.pumpAndSettle();
-    expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
+    expect(s.peekUid, 'doc');
+  });
+
+  testWidgets('Open in place goes to the view of the kind, with a peek', (
+    t,
+  ) async {
+    // Wide enough for the split to survive the peek.
+    final s = await _app(t, size: const Size(1900, 900));
+    await _select(t, 'k');
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(s.workspacePage, WorkspacePage.tasks);
+    expect(s.peekUid, 'tk');
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    await _select(t, 'n');
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(s.workspacePage, WorkspacePage.notes);
+    expect(s.peekUid, 'doc');
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    await _select(t, 'e');
+    await t.tap(_k('inbox-detail-open'));
+    await t.pumpAndSettle();
+    expect(s.workspacePage, WorkspacePage.calendar);
+    expect(s.peekUid, 'ev');
+  });
+
+  testWidgets('Open in place goes into the item\'s project', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      size: const Size(1900, 900),
+      notes: [
+        Note(
+          uid: 'c',
+          summary: 'Projects',
+          categories: [folderTag, projectsTag],
+        ),
+        Note(uid: 'p', summary: 'Alpha', parentUid: 'c', categories: [folderTag]),
+        Note(uid: 'pn', summary: 'Plan', parentUid: 'p'),
+        _item('ik', 'Task in project', target: 'pk'),
+        _item('in', 'Note in project', target: 'pn'),
+        _item('ie', 'Event in project', target: 'pe'),
+      ],
+      tasks: [mkTask('pk', parent: 'p')],
+      events: [mkEvent('pe', summary: 'Meet', days: 1, parent: 'p')],
+    );
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    for (final (inbox, uid, tab) in [
+      ('ik', 'pk', ProjectTab.board),
+      ('in', 'pn', ProjectTab.notes),
+      ('ie', 'pe', ProjectTab.calendar),
+    ]) {
+      await _select(t, inbox);
+      await t.tap(_k('inbox-detail-open'));
+      await t.pumpAndSettle();
+      expect(s.mainProjectUid, 'p', reason: uid);
+      expect(s.mainProjectTab, tab, reason: uid);
+      expect(s.peekUid, uid);
+      s.showPersonalPage(Section.inbox);
+      await t.pumpAndSettle();
+    }
+  });
+
+  testWidgets('the actions sit at the top right of the item card', (t) async {
+    await _app(t);
+    await _select(t, 'k');
+    final card = t.getRect(_k('inbox-detail'));
+    final title = t.getRect(_k('inbox-detail-title'));
+    final close = t.getRect(_k('inbox-detail-close'));
+    final open = t.getRect(_k('inbox-detail-open'));
+    expect(close.center.dy, closeTo(title.center.dy, title.height));
+    expect(open.right, lessThan(card.right));
+    expect(open.right, greaterThan(card.right - 60));
+    expect(close.left, greaterThan(title.left));
+    expect(t.getRect(_k('inbox-split-list')).width, 400);
   });
 
   testWidgets('Close and next selects the next open item', (t) async {
@@ -392,6 +469,8 @@ void main() {
       await t.tap(_k('inbox-detail-open'));
       await t.pumpAndSettle();
       expect(s.currentSpaceId, r.other);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      expect(s.peekUid, 'xtk');
     });
 
     testWidgets('a stale snapshot does not clobber fields changed since', (
