@@ -16,6 +16,13 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
+/// Taps a tab; the tabs row scrolls in the narrow list column.
+Future<void> _tapTab(WidgetTester t, String name) async {
+  await t.ensureVisible(_k('inbox-tab-$name'));
+  await t.pumpAndSettle();
+  await t.tap(_k('inbox-tab-$name'));
+}
+
 Note _item(
   String uid,
   String title, {
@@ -119,12 +126,23 @@ void main() {
     final list = t.getRect(_k('inbox-split-list'));
     final detail = t.getRect(_k('inbox-split-detail'));
     // The search leads; the capture box heads the left column above the rows.
-    expect(capture.top, greaterThan(search.bottom));
+    final tabs = t.getRect(_k('inbox-tabs'));
+    final empty = t.getRect(_k('inbox-detail-empty'));
+    // Left column, top to bottom: the capture card, then the list card with
+    // the search and Filter row, the tabs and the rows.
     expect(capture.left, greaterThanOrEqualTo(list.left));
     expect(capture.right, lessThanOrEqualTo(list.right));
-    expect(t.getRect(_k('inbox-item-k')).top, greaterThan(capture.bottom));
-    // A narrow list column leaves the room to the right pane.
-    expect(list.width, lessThan(detail.width / 1.2));
+    expect(search.top, greaterThan(capture.bottom));
+    expect(search.left, greaterThanOrEqualTo(list.left));
+    expect(t.getRect(_k('inbox-filter')).top, closeTo(search.top, 1));
+    expect(tabs.top, greaterThan(search.bottom));
+    expect(t.getRect(_k('inbox-item-k')).top, greaterThan(tabs.bottom));
+    // The right pane starts at the top of the page, level with the capture.
+    expect(detail.top, closeTo(t.getRect(_k('inbox-capture-card')).top, 1));
+    expect(empty.top, greaterThanOrEqualTo(detail.top));
+    // The list column is 480 wide and leaves the item pane its minimum.
+    expect(list.width, 480);
+    expect(detail.width, greaterThanOrEqualTo(400));
     // With nothing selected the right pane is a card too.
     expect(_k('inbox-detail-empty'), findsOneWidget);
     expect(
@@ -316,7 +334,7 @@ void main() {
     expect(open.right, lessThan(card.right));
     expect(open.right, greaterThan(card.right - 60));
     expect(close.left, greaterThan(title.left));
-    expect(t.getRect(_k('inbox-split-list')).width, 400);
+    expect(t.getRect(_k('inbox-split-list')).width, 480);
   });
 
   testWidgets('Show closed with everything closed lists the closed items', (
@@ -365,7 +383,7 @@ void main() {
     await t.tap(_k('inbox-filter'));
     await t.pumpAndSettle();
     // A tab with nothing offers to clear the filters.
-    await t.tap(_k('inbox-tab-captured'));
+    await _tapTab(t, 'captured');
     await t.pumpAndSettle();
     expect(_k('inbox-page-no-match'), findsOneWidget);
     await t.tap(_k('inbox-clear-filters'));
@@ -380,10 +398,10 @@ void main() {
   ) async {
     await _app(t);
     await _select(t, 'k');
-    await t.tap(_k('inbox-tab-requests'));
+    await _tapTab(t, 'requests');
     await t.pumpAndSettle();
     expect(t.widget<Text>(_k('inbox-detail-title')).data, '@crx do the thing');
-    await t.tap(_k('inbox-tab-all'));
+    await _tapTab(t, 'all');
     await t.pumpAndSettle();
     await t.enterText(
       find.descendant(
@@ -400,7 +418,7 @@ void main() {
   testWidgets('Close and next advances within the selected tab', (t) async {
     final s = await _app(t);
     // r is a request, e, n and k are mentions: the Mentions tab is e, n, k.
-    await t.tap(_k('inbox-tab-mentions'));
+    await _tapTab(t, 'mentions');
     await t.pumpAndSettle();
     expect(_k('inbox-item-r'), findsNothing);
     await _select(t, 'k');
@@ -626,7 +644,7 @@ void main() {
       // Unfiltered count and the combined tab count.
       expect(s.inboxCount, 4);
       expect(find.text('All 4'), findsOneWidget);
-      await t.tap(_k('inbox-tab-mentions'));
+      await _tapTab(t, 'mentions');
       await t.pumpAndSettle();
       expect(_k('inbox-item-xk'), findsOneWidget);
     });

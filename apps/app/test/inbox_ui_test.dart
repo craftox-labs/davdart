@@ -11,6 +11,13 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
+/// Taps a tab; the tabs row scrolls in the narrow list column.
+Future<void> _tapTab(WidgetTester t, String name) async {
+  await t.ensureVisible(_k('inbox-tab-$name'));
+  await t.pumpAndSettle();
+  await t.tap(_k('inbox-tab-$name'));
+}
+
 Note _item(
   String uid,
   String title, {
@@ -206,11 +213,11 @@ void main() {
     expect(label('assignments'), 'Assignments 0');
     expect(label('requests'), 'Requests 0');
     expect(label('captured'), 'Captured 1');
-    await t.tap(_k('inbox-tab-captured'));
+    await _tapTab(t, 'captured');
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsNothing);
-    await t.tap(_k('inbox-tab-mentions'));
+    await _tapTab(t, 'mentions');
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsNothing);
     expect(_k('inbox-item-i2'), findsOneWidget);
@@ -223,7 +230,7 @@ void main() {
     expect(_k('inbox-item-i2'), findsNothing);
     expect(_k('inbox-page-no-match'), findsOneWidget);
     expect(label('mentions'), 'Mentions 1');
-    await t.tap(_k('inbox-tab-all'));
+    await _tapTab(t, 'all');
     await t.pumpAndSettle();
     expect(_k('inbox-item-i1'), findsOneWidget);
     expect(_k('inbox-item-i2'), findsNothing);
@@ -502,14 +509,14 @@ void main() {
       final search = t.getRect(_k('inbox-search'));
       final filter = t.getRect(_k('inbox-filter'));
       final row = t.getRect(_k('inbox-item-i1'));
-      // Under its header, the search and filter come first, then the capture
-      // box, then the rows.
-      expect(search.top, greaterThan(header.bottom));
+      // Under its header, the capture box comes first, then the search and
+      // filter, then the rows.
+      expect(capture.top, greaterThan(header.bottom));
+      expect(search.top, greaterThan(capture.bottom));
       expect(filter.top, greaterThanOrEqualTo(search.top));
-      expect(capture.top, greaterThan(search.bottom));
-      expect(row.top, greaterThan(capture.bottom));
+      expect(row.top, greaterThan(search.bottom));
       // One left edge for the page's content.
-      if (w < Tokens.gridBreakpoint) {
+      if (w < 900) {
         expect(capture.left, closeTo(search.left, 1));
         expect(row.left, closeTo(search.left, 1));
       }
