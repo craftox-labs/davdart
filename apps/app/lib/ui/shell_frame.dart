@@ -486,8 +486,7 @@ const newWorkspaceId = 'new-workspace';
 /// Settings). Entries whose section the Space cannot hold are left out.
 ///
 /// [strip] is the phone's version, inside the side menu: no logo, the
-/// touch-target size (44dp), a press that only sets the section, and the one
-/// Projects entry rather than an avatar for every Space.
+/// touch-target size (44dp) and a press that only sets the section.
 class IconRail extends StatelessWidget {
   const IconRail({
     super.key,
@@ -518,8 +517,8 @@ class IconRail extends StatelessWidget {
     // not a panel section, so only the wide rail marks it, as the place the
     // main area shows.
     final active = strip ? visibleSection(state) : state.section;
-    // Only the wide rail has room for an avatar per Space; the phone strip
-    // keeps the one Projects entry in its own order.
+    // Both rails list the personal pages, then an avatar per Space (the strip
+    // scrolls when there are many); the strip adds Projects for the user space.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     final bottom = railBottomEntries(state);
     // Whether the docked panel has an entry of its own on this rail (its
@@ -589,8 +588,8 @@ class IconRail extends StatelessWidget {
     Future<void> addWorkspace() => showNewSpaceDialog(context, state);
 
     // The '+' under the last avatar: only where workspaces can be made (a
-    // catalog) and only on the wide rail, which is the one with avatars.
-    final canAdd = !strip && state.catalog != null;
+    // catalog).
+    final canAdd = state.catalog != null;
 
     NavEntry entry(SectionDef d) => NavEntry(
       d.id,
@@ -681,7 +680,8 @@ class IconRail extends StatelessWidget {
       final avatarLit =
           isAvatar &&
           sectionLit &&
-          (strip || (mountedAvatar && !state.sidebarCollapsed));
+          mountedAvatar &&
+          (strip || !state.sidebarCollapsed);
       // A personal entry keeps the mark while no docked panel claims it: with
       // the panel folded, or with a panel whose own item is not on the rail
       // (Home beside the user space's Projects panel), the page is the place.
@@ -765,12 +765,8 @@ class IconRail extends StatelessWidget {
     }
 
     /// The entries with a wider gap between groups: the user-space section, the
-    /// workspace avatars and the tools are separate on the wide rail. The
-    /// phone strip keeps its user-space items in one group, as before.
-    SectionGroup groupOf(SectionDef d) =>
-        strip && d.group == SectionGroup.projects
-        ? SectionGroup.personal
-        : d.group;
+    /// workspace avatars and the tools are separate on both rails.
+    SectionGroup groupOf(SectionDef d) => d.group;
 
     // The rule between the personal group and the workspace avatars runs
     // across the item column, not edge to edge.

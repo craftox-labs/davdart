@@ -211,23 +211,25 @@ List<SectionDef> railEntries(AppState? state) {
   return top;
 }
 
-/// The phone strip keeps the user-space section and one fixed Projects entry, with
-/// no avatar per Space: the old folder icon stays, whatever Space is open.
+/// The phone strip's entries: the wide rail's, plus a Projects entry while
+/// the user space is mounted. The wide rail reaches that Space's panel from
+/// Home; the phone's Home shows a page and never docks a panel, so the strip
+/// needs a way in. Another Space's panel is its avatar's.
 List<SectionDef> phoneRailEntries(AppState? state) {
-  final visible = _visibleDefs(state);
-  final projects = visible['projects'];
-  return [
-    for (final d in sectionDefs)
-      if (isUserSection(d) && visible[d.id] != null) d,
-    if (projects != null)
-      SectionDef(
-        id: projects.id,
-        label: projects.label,
-        icon: projects.icon,
-        group: projects.group,
-        section: projects.section,
-      ),
-  ];
+  final top = railEntries(state);
+  if (state == null || !state.isUserSpaceMounted) return top;
+  final projects = _visibleDefs(state)['projects'];
+  if (projects == null || top.any((d) => d.id == projects.id)) return top;
+  // The plain folder icon, not an avatar: it is the user space's panel.
+  final entry = SectionDef(
+    id: projects.id,
+    label: projects.label,
+    icon: projects.icon,
+    group: projects.group,
+    section: projects.section,
+  );
+  final at = top.indexWhere((d) => !isUserSection(d));
+  return [...top]..insert(at < 0 ? top.length : at, entry);
 }
 
 /// The rail below the gap: Search, Account and Settings.

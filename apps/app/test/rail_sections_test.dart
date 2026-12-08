@@ -404,7 +404,6 @@ void main() {
       expect(s.isUserSpaceMounted, isFalse);
 
       expect(railEntries(s).where(isUserSection).map((d) => d.id), ids);
-      expect(phoneRailEntries(s).where(isUserSection).map((d) => d.id), ids);
 
       // The mounted workspace has an Inbox item and an unseen task, but
       // neither may mark the user-space group's rail buttons. A calendar-only Space
