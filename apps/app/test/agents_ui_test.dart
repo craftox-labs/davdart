@@ -1,0 +1,396 @@
+import 'dart:async' show unawaited;
+
+import 'package:davdart_app/data/agents_api.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/state/agents_roster.dart';
+import 'package:davdart_app/state/app_action.dart';
+import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/ui/agents_dialog.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/app_actions.dart';
+import 'package:davdart_app/ui/property/assignee_property_picker.dart';
+import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
+
+import 'agents_fake.dart';
+import 'catalog_helper.dart';
+
+Finder _k(String k) => find.byKey(Key(k));
+
+Agent _agent(String n, [AgentRole r = AgentRole.reader, String? hook]) => Agent(
+  name: n,
+  role: r,
+  created: DateTime.now().subtract(const Duration(days: 3)),
+  webhookUrl: hook,
+  webhookHasSecret: hook != null,
+);
+
+Future<AppState> _pump(WidgetTester t, FakeAgentsApi api) async {
+  t.view.physicalSize = const Size(1280, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final storage = MemoryStorage();
+  final c = catalogWithPlanning(storage);
+  final s = AppState(
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+    agentsApi: api,
+  );
+  await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  return s;
+}
+
+Future<void> _open(WidgetTester t, AppState s) async {
+  unawaited(showAgentsDialog(t.element(find.byType(Navigator).first), s));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('lists agents with role, age and webhook state', (t) async {
+    final api = FakeAgentsApi([
+      _agent('claude', AgentRole.lead, 'https://h.test/x'),
+      _agent('bot'),
+    ]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    expect(_k('agent-row-claude'), findsOneWidget);
+    expect(_k('agent-row-bot'), findsOneWidget);
+    expect(
+      find.descendant(of: _k('agent-role-claude'), matching: find.text('Lead')),
+      findsOneWidget,
+    );
+    expect(t.widget<Text>(_k('agent-meta-claude')).data, contains('Webhook on'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No webhook'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3d'));
+  });
+
+  testWidgets('empty roster says so', (t) async {
+    final s = await _pump(t, FakeAgentsApi());
+    await _open(t, s);
+    expect(_k('agents-empty'), findsOneWidget);
+  });
+
+  testWidgets('an unavailable endpoint shows an explanation, no list', (t) async {
+    final s = await _pump(t, FakeAgentsApi()..unavailable = true);
+    await _open(t, s);
+    expect(_k('agents-unavailable'), findsOneWidget);
+    expect(s.agents.status, RosterStatus.unavailable);
+    // Add agent does nothing here.
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    expect(_k('agent-name'), findsNothing);
+  });
+
+  testWidgets('a failed load shows the error and Retry reloads', (t) async {
+    final api = FakeAgentsApi([_agent('bot')])
+      ..failNext = AgentsApiException('The server login was refused.');
+    final s = await _pump(t, api);
+    await _open(t, s);
+    expect(_k('agents-failed'), findsOneWidget);
+    expect(find.text('The server login was refused.'), findsOneWidget);
+    await t.tap(_k('agents-retry'));
+    await t.pumpAndSettle();
+    expect(_k('agent-row-bot'), findsOneWidget);
+  });
+
+  testWidgets('Add agent: name, role, then the one-time connect dialog', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    // Each role has its one-line meaning.
+    for (final r in AgentRole.values) {
+      expect(_k('agent-role-meaning-${r.wire}'), findsOneWidget);
+    }
+    await t.enterText(_k('agent-name'), 'claude');
+    await t.tap(_k('agent-role-pick-lead'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('create claude lead'));
+    // The token is shown once, with the URL and the snippets.
+    expect(_k('connect-warning'), findsOneWidget);
+    expect(t.widget<Text>(_k('copy-token')).data, 'tok-1');
+    expect(t.widget<Text>(_k('copy-url')).data, 'https://board.test/mcp');
+    expect(
+      t.widget<Text>(_k('copy-claude')).data,
+      'claude mcp add --transport http davdart https://board.test/mcp '
+      '--header "Authorization: Bearer tok-1"',
+    );
+    expect(t.widget<Text>(_k('copy-json')).data, contains('Bearer tok-1'));
+    expect(t.widget<Text>(_k('copy-curl')).data, contains('curl'));
+    expect(find.textContaining('needs no other setup'), findsOneWidget);
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
+    // The roster refreshed behind it.
+    expect(_k('agent-row-claude'), findsOneWidget);
+    expect(s.agents.names, {'claude'});
+  });
+
+  testWidgets('Add agent: a taken name and a bad name stay in the dialog', (
+    t,
+  ) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'bad name!');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('letters, digits'), findsOneWidget);
+    expect(api.calls.where((c) => c.startsWith('create')), isEmpty);
+    await t.enterText(_k('agent-name'), 'bot');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(find.text('That name is already taken.'), findsOneWidget);
+    expect(_k('connect-warning'), findsNothing);
+  });
+
+  testWidgets('row menu: change role', (t) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-role-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-role-pick-contributor'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-role-save'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('role bot contributor'));
+    expect(
+      find.descendant(
+        of: _k('agent-role-bot'),
+        matching: find.text('Contributor'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('row menu: webhook shows its secret once, then removes it', (
+    t,
+  ) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-webhook-bot'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-webhook-url'), 'nonsense');
+    await t.tap(_k('agent-webhook-save'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('http or https'), findsOneWidget);
+    await t.enterText(_k('agent-webhook-url'), 'https://h.test/hook');
+    await t.tap(_k('agent-webhook-save'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('webhook bot https://h.test/hook'));
+    expect(_k('webhook-secret-warning'), findsOneWidget);
+    expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
+    await t.tap(_k('webhook-secret-done'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Webhook on'));
+    // Remove it again.
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-webhook-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-webhook-remove'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('webhook bot null'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No webhook'));
+  });
+
+  testWidgets('row menu: rotate shows the new token once', (t) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-rotate-bot'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('rotate bot'));
+    expect(t.widget<Text>(_k('copy-token')).data, 'tok-1');
+    // The rotate answer has no URL: a placeholder, not a crash.
+    expect(t.widget<Text>(_k('copy-url')).data, '<MCP URL>');
+  });
+
+  testWidgets('Revoke asks first, then removes the agent', (t) async {
+    final api = FakeAgentsApi([_agent('bot'), _agent('other')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-revoke-bot'));
+    await t.pumpAndSettle();
+    expect(api.calls.where((c) => c.startsWith('revoke')), isEmpty);
+    // Cancel keeps it.
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(_k('agent-row-bot'), findsOneWidget);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-revoke-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-revoke-confirm'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('revoke bot'));
+    expect(_k('agent-row-bot'), findsNothing);
+    expect(_k('agent-row-other'), findsOneWidget);
+  });
+
+  testWidgets('a failed revoke leaves the row and says why', (t) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agent-more-bot'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-menu-revoke-bot'));
+    await t.pumpAndSettle();
+    api.failNext = AgentsApiException('This login may not manage agents.');
+    await t.tap(_k('agent-revoke-confirm'));
+    await t.pumpAndSettle();
+    expect(find.text('This login may not manage agents.'), findsOneWidget);
+    expect(_k('agent-row-bot'), findsOneWidget);
+  });
+
+  testWidgets('Settings lists Agents; the palette has Open and Add', (t) async {
+    final api = FakeAgentsApi([_agent('bot')]);
+    final s = await _pump(t, api);
+    final ids = buildActions(s).map((a) => a.id);
+    expect(ids, containsAll(['agents.open', 'agents.add']));
+    expect(
+      buildActions(s).firstWhere((a) => a.id == 'agents.add').title,
+      'Add agent',
+    );
+    s.setSection(Section.settings);
+    await t.pumpAndSettle();
+    await t.tap(_k('settings-agents'));
+    await t.pumpAndSettle();
+    expect(_k('agent-row-bot'), findsOneWidget);
+  });
+
+  testWidgets('the Add agent action opens the form, or the explanation', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    final ctx = t.element(find.byType(Navigator).first);
+    final add = buildActions(s).firstWhere((a) => a.id == 'agents.add');
+    unawaited(Future.sync(() => add.run(ActionContext(s, ctx))));
+    await t.pumpAndSettle();
+    expect(_k('agent-name'), findsOneWidget);
+  });
+
+  group('roster in the Assignee picker', () {
+    Future<void> pump(WidgetTester t, Widget child) async {
+      t.view.physicalSize = const Size(800, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        FTheme(
+          data: buildTheme(Brightness.light, touch: false),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(size: Size(800, 800)),
+              child: Navigator(
+                onGenerateRoute: (_) => PageRouteBuilder<void>(
+                  pageBuilder: (_, _, _) => Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(width: 400, child: child),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('agents sit with the names, marked, free text still works', (
+      t,
+    ) async {
+      final picked = <String?>[];
+      await pump(
+        t,
+        AssigneePropertyPicker(
+          id: 'x',
+          me: 'tm',
+          names: const ['tm', 'ann'],
+          agents: const {'claude', 'ann'},
+          onPick: (v) async {
+            picked.add(v);
+            return true;
+          },
+        ),
+      );
+      expect(_k('property-option-x-claude'), findsOneWidget);
+      expect(_k('property-option-x-ann'), findsOneWidget);
+      expect(_k('property-option-x-tm'), findsOneWidget);
+      // Agents carry the bot icon and an Agent hint; people do not.
+      expect(
+        find.descendant(
+          of: _k('property-option-x-claude'),
+          matching: find.byIcon(FLucideIcons.bot),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('property-option-x-tm'),
+          matching: find.byIcon(FLucideIcons.bot),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: _k('property-option-x-claude'),
+          matching: find.text('Agent'),
+        ),
+        findsOneWidget,
+      );
+      await t.tap(_k('property-option-x-claude'));
+      await t.pumpAndSettle();
+      expect(picked, ['claude']);
+      await t.enterText(_k('property-assignee-x-field'), 'stranger');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(picked, ['claude', 'stranger']);
+    });
+
+    testWidgets('AppState.agentNames loads once and caches', (t) async {
+      final api = FakeAgentsApi([_agent('claude'), _agent('bot')]);
+      final s = await _pump(t, api);
+      expect(s.agentNames, isEmpty);
+      await t.pumpAndSettle();
+      expect(s.agentNames, {'claude', 'bot'});
+      s.agentNames;
+      await t.pumpAndSettle();
+      expect(api.calls.where((c) => c == 'list'), hasLength(1));
+      // A change refreshes the cache.
+      await t.runAsync(() => s.agents.change((a) => a.revoke('bot')));
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pumpAndSettle();
+      expect(s.agentNames, {'claude'});
+    });
+
+    testWidgets('an unavailable roster adds nobody', (t) async {
+      final s = await _pump(t, FakeAgentsApi()..unavailable = true);
+      s.agentNames;
+      await t.pumpAndSettle();
+      expect(s.agentNames, isEmpty);
+      expect(s.agents.status, RosterStatus.unavailable);
+    });
+  });
+}

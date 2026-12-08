@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart' show TextEditingController;
 
+import '../data/agents_api.dart';
 import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
 import 'entity_look.dart';
+import 'agents_roster.dart';
 import 'board_item.dart';
 import 'calendar_list_rules.dart';
 import 'chord_keymap.dart';
@@ -248,6 +250,7 @@ class AppState extends ChangeNotifier {
     this.catalog,
     DateTime Function()? clock,
     SyncTimerFactory? timer,
+    this._agentsApi,
   }) : session = WorkspaceSession(source),
        _schedulerClock = clock ?? DateTime.now,
        _schedulerTimer = timer ?? Timer.new {
@@ -279,6 +282,28 @@ class AppState extends ChangeNotifier {
     vimKeys = prefs?.read(_vimKeysKey) != 'false';
     vimEditor = prefs?.read(_vimEditorKey) != 'false';
     _readScopePrefs();
+  }
+
+  final AgentsApi? _agentsApi;
+  AgentsRoster? _agents;
+
+  /// The agents of the connected server (cached for the session). Built on
+  /// first use; the API defaults to `/agents-api/` with the account login.
+  AgentsRoster get agents => _agents ??= (AgentsRoster(
+    () =>
+        _agentsApi ??
+        HttpAgentsApi(credentials: () => catalog?.account),
+  )..addListener(notifyListeners));
+
+  /// The agent names for the Assignee picker. Starts the one-time load of the
+  /// roster when a server login exists (the pickers rebuild when it lands).
+  Set<String> get agentNames {
+    final r = agents;
+    if (r.status == RosterStatus.idle &&
+        (_agentsApi != null || catalog?.account != null)) {
+      scheduleMicrotask(r.ensureLoaded);
+    }
+    return r.names;
   }
 
   static const _vimKeysKey = 'davdart.vim.keys.v1';
@@ -1606,6 +1631,7 @@ class AppState extends ChangeNotifier {
       t.cancel();
     }
     syncScheduler.dispose();
+    _agents?.dispose();
     nav.dispose();
     searchController.dispose();
     boardSearchController.dispose();

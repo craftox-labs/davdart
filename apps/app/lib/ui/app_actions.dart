@@ -11,6 +11,8 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'account_dialog.dart';
+import 'agent_dialogs.dart' show showAddAgentDialog;
+import 'agents_dialog.dart';
 import 'edit_note_dialog.dart';
 import 'event_menu.dart';
 import 'property/property_dialog.dart';
@@ -448,6 +450,32 @@ List<AppAction> buildActions(AppState state) {
       keywords: const ['preferences', 'options', 'configure'],
       enabled: yes,
       run: (c) => c.state.setSection(Section.settings),
+    ),
+    AppAction(
+      id: 'agents.open',
+      title: 'Open Agents',
+      group: 'Settings',
+      keywords: const ['bot', 'mcp', 'token', 'roster', 'webhook'],
+      enabled: yes,
+      run: (c) => showAgentsDialog(c.context, c.state),
+    ),
+    AppAction(
+      id: 'agents.add',
+      title: 'Add agent',
+      group: 'Settings',
+      keywords: const ['bot', 'mcp', 'token', 'connect', 'new'],
+      enabled: yes,
+      run: (c) async {
+        final ctx = c.context;
+        await c.state.agents.ensureLoaded();
+        if (!ctx.mounted) return;
+        // No agents API here: the Agents screen says why.
+        if (c.state.agents.available) {
+          showAddAgentDialog(ctx, c.state);
+        } else {
+          showAgentsDialog(ctx, c.state);
+        }
+      },
     ),
     AppAction(
       id: 'go.account',

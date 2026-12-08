@@ -5,6 +5,7 @@ import '../data/space_catalog.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'account_dialog.dart';
+import 'agents_dialog.dart';
 import 'command_palette.dart';
 import 'connect_dialog.dart';
 import 'chips.dart';
@@ -789,6 +790,17 @@ class SettingsSection extends _Section {
                   'press ? for the keys.',
         value: state.vimEditor && !isTouchPlatform,
         onChange: isTouchPlatform ? null : state.setVimEditor,
+      ),
+      _label(context, 'AGENTS'),
+      _item(
+        FLucideIcons.bot,
+        'Agents…',
+        () {
+          onPick();
+          showAgentsDialog(context, state);
+        },
+        hint: 'Let AI agents read or work on your boards.',
+        key: const Key('settings-agents'),
       ),
       _label(context, 'ABOUT'),
       const _Muted('davdart: notes and plans, kept in workspaces.'),

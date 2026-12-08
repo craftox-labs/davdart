@@ -141,6 +141,7 @@ Future<void> showBulkAssignDialog(BuildContext context, AppState state) =>
           id: 'bulk-assignee',
           me: state.meName,
           names: state.assigneeNames,
+          agents: state.agentNames,
           onPick: (v) async {
             Navigator.of(ctx).pop();
             await state.bulkAssign(v);

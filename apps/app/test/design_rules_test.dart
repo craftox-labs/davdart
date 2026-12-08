@@ -517,6 +517,7 @@ final _rules = <_Rule>[
     exempt: {'lib/ui/parts.dart'},
     allow: {
       'lib/ui/about_card.dart': 1, // the inline form, not a dialog
+      'lib/ui/agent_dialogs.dart': 1, // Revoke agent
       'lib/ui/activity_section.dart': 1, // Changed since
       'lib/ui/app.dart': 1, // Unsaved changes (Keep editing)
       'lib/ui/comments_section.dart': 2, // Delete comment, the inline edit form
