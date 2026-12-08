@@ -50,6 +50,24 @@ Future<({AppState s, SpaceCatalog c, String other})> _two({
   return (s: s, c: c, other: other);
 }
 
+/// The user Space (Planning) takes no notes, so it cannot hold requests.
+void _noNotesAtHome(SpaceCatalog c) {
+  final at = c.spaces.indexWhere((x) => x.id == SpaceCatalog.planningId);
+  c.spaces[at] = SpaceInfo(SpaceCatalog.planningId, 'Planning', notes: false);
+}
+
+/// An app state whose captures fail while [fail] is set.
+class _FailingCapture extends AppState {
+  _FailingCapture(super.source, {super.prefs});
+  bool fail = true;
+  @override
+  Future<bool> captureInbox(
+    String title, {
+    String body = '',
+    String? projectUid,
+  }) async => !fail;
+}
+
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 Future<List<Note>> _stored(SpaceCatalog c, String id) =>
@@ -180,6 +198,37 @@ void main() {
       expect(await r.s.openInboxTarget(r.s.inboxOpen.single), isFalse);
     });
 
+    test('a close made during a refresh is not undone by it', () async {
+      final r = await _two(
+        seed: (src) async {
+          await src.save(_inbox('x1', 'Review the plan'));
+        },
+      );
+      final s = r.s;
+      final refresh = s.refreshOtherSpaces();
+      final close = s.closeInboxItem('x1');
+      await Future.wait([refresh, close]);
+      expect(_ids(s), isEmpty);
+      await s.refreshOtherSpaces();
+      expect(_ids(s), isEmpty);
+    });
+
+    test('a gone Space is left out; a hidden one stays', () async {
+      final r = await _two(
+        seed: (src) async {
+          await src.save(_inbox('x1', 'Review the plan'));
+        },
+      );
+      final s = r.s;
+      r.c.setHidden(r.other, hidden: true);
+      await s.refreshOtherSpaces();
+      expect(_ids(s), ['x1']);
+      r.c.markGone(r.other);
+      await s.refreshOtherSpaces();
+      expect(_ids(s), isEmpty);
+      expect(s.snapshotOf(r.other), isNull);
+    });
+
     test('the Space left stays listed while the next one loads', () async {
       final r = await _two();
       final s = r.s;
@@ -282,12 +331,28 @@ void main() {
       );
     });
 
-    test('@me is a plain capture of the text after it', () async {
+    test('@me and my own name are a plain capture of the text', () async {
       final r = await _two();
-      await r.s.captureInbox('@tm remember this');
-      final item = r.s.inboxOpen.single;
-      expect(item.title, 'remember this');
-      expect(item.reason, InboxReason.captured);
+      expect(await r.s.captureInbox('@me remember this'), isTrue);
+      expect(await r.s.captureInbox('@tm and this'), isTrue);
+      final titles = {for (final i in r.s.inboxOpen) i.title};
+      expect(titles, {'remember this', 'and this'});
+      expect(
+        r.s.inboxOpen.every((i) => i.reason == InboxReason.captured),
+        isTrue,
+      );
+    });
+
+    test('a failed request returns false with the error set', () async {
+      final r = await _two();
+      final s = r.s;
+      _noNotesAtHome(r.c);
+      await s.switchSpace(r.other);
+      s.error = null;
+      expect(await s.captureInbox('@crx do it'), isFalse);
+      expect(s.error, isNotNull);
+      expect(await s.captureInbox('   '), isFalse);
+      expect(await s.captureInbox('plain'), isTrue);
     });
 
     test('a request is listed by the core inbox reading', () async {
@@ -374,6 +439,32 @@ void main() {
             .map((n) => InboxItem.fromNote(n).recipient),
         ['cod'],
       );
+    });
+
+    testWidgets('a capture that fails keeps the typed text', (t) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final s = _FailingCapture(
+        SpaceNoteSource(
+          Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
+        ),
+        prefs: MemoryStorage(),
+      );
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      final box = find.descendant(
+        of: _k('home-inbox-capture'),
+        matching: find.byType(EditableText),
+      );
+      await t.enterText(box, '@crx do it');
+      await t.tap(_k('home-inbox-capture-add'));
+      await t.pumpAndSettle();
+      expect(t.widget<EditableText>(box).controller.text, '@crx do it');
+      s.fail = false;
+      await t.tap(_k('home-inbox-capture-add'));
+      await t.pumpAndSettle();
+      expect(t.widget<EditableText>(box).controller.text, isEmpty);
     });
 
     testWidgets('Enter in the capture box sends an @name request', (t) async {

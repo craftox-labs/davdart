@@ -107,18 +107,19 @@ extension CrossSpace on AppState {
   }) async {
     final c = catalog;
     if (c == null) return;
-    while (_othersBusy != null) {
-      await _othersBusy;
-    }
-    final done = Completer<void>();
-    _othersBusy = done.future;
-    try {
+    // A Space the server no longer has (gone) is left out, as the rail does
+    // (the user's own Space excepted). A hidden one is only off the rail: it
+    // stays in, like in search.
+    bool gone(String id) => c.gone.contains(id) && id != c.userSpaceId;
+    await _lockOthers(() async {
       final cur = c.current;
       _others.removeWhere(
-        (id, _) => id == cur || !c.spaces.any((s) => s.id == id),
+        (id, _) => id == cur || gone(id) || !c.spaces.any((s) => s.id == id),
       );
       for (final info in List.of(c.spaces)) {
-        if (info.id == cur || (only != null && !only.contains(info.id))) {
+        if (info.id == cur ||
+            gone(info.id) ||
+            (only != null && !only.contains(info.id))) {
           continue;
         }
         if (c.current != cur) break; // another Space was opened meanwhile
@@ -157,8 +158,22 @@ extension CrossSpace on AppState {
         );
       }
       _notifySpaces();
+    });
+  }
+
+  /// Runs [body] as the only cross-Space read or write: a refresh and an
+  /// inbox write never overlap, so an older read cannot replace a newer
+  /// write. Errors are swallowed (best effort: the old snapshot stays).
+  Future<void> _lockOthers(Future<void> Function() body) async {
+    while (_othersBusy != null) {
+      await _othersBusy;
+    }
+    final done = Completer<void>();
+    _othersBusy = done.future;
+    try {
+      await body();
     } catch (_) {
-      // best effort: whatever was read stays, the rest keeps its old snapshot
+      // whatever was read stays, the rest keeps its old snapshot
     } finally {
       _othersBusy = null;
       done.complete();
@@ -232,25 +247,30 @@ extension CrossSpace on AppState {
     if (c == null || !c.spaces.any((s) => s.id == id)) return false;
     final src = c.sourceFor(id);
     src.stamper = _stamper;
-    try {
+    var ok = true;
+    // Under the refresh's lock, so an older read of the Space that is still
+    // in flight cannot land after this write.
+    await _lockOthers(() async {
       try {
-        await src.save(n);
-      } on StorageWriteException catch (e) {
-        error = '$e';
+        try {
+          await src.save(n);
+        } on StorageWriteException catch (e) {
+          error = '$e';
+        }
+        final prev = _others[id];
+        _others[id] = SpaceSnapshot.load(
+          id,
+          await src.load(),
+          tasks: prev?.tasks ?? const [],
+          events: prev?.events ?? const [],
+        );
+      } catch (e) {
+        error = 'Save failed: $e';
+        ok = false;
       }
-      final prev = _others[id];
-      _others[id] = SpaceSnapshot.load(
-        id,
-        await src.load(),
-        tasks: prev?.tasks ?? const [],
-        events: prev?.events ?? const [],
-      );
-    } catch (e) {
-      error = 'Save failed: $e';
       _notifySpaces();
-      return false;
-    }
-    _notifySpaces();
+    });
+    if (!ok) return false;
     if (src.connected) unawaited(refreshOtherSpaces(sync: true, only: {id}));
     return error == null;
   }
