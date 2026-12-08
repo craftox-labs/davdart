@@ -17,7 +17,7 @@ import 'merge.dart';
 import 'note.dart';
 import 'note_tree.dart';
 import 'plan_item.dart';
-import 'projects.dart' show ProjectIndex, projectsTag;
+import 'projects.dart' show ProjectIndex, isProjectsContainer, projectsTag;
 import 'personal.dart' show isPersonalContainer, personalTag;
 import 'rank.dart' show planRanks;
 import 'saved_view.dart';
@@ -184,7 +184,17 @@ class OverviewNode {
 
 /// Compact picture of a collection: tree plus counts.
 class Overview {
-  Overview(this.roots, this.total, this.byKind, this.byStatus, this.byTag);
+  Overview(
+    this.roots,
+    this.total,
+    this.byKind,
+    this.byStatus,
+    this.byTag, {
+    this.project,
+  });
+
+  /// With a project requested: its uid, title, item count and `byStatus`.
+  final Map<String, Object?>? project;
   final List<OverviewNode> roots;
   final int total;
   final Map<String, int> byKind;
@@ -195,6 +205,7 @@ class Overview {
         'byKind': byKind,
         'byStatus': byStatus,
         'byTag': byTag,
+        if (project != null) 'project': project,
         'tree': [for (final r in roots) r.toJson()],
       };
 }
@@ -918,9 +929,49 @@ class ItemService {
 
   /// Compact tree (to [maxDepth] levels, default 2) plus tag and status
   /// counts. [under] limits the tree to one folder or item.
-  Future<Overview> overview({int maxDepth = 2, String? under}) async {
+  ///
+  /// [project] (a folder name or uid directly under a Projects container)
+  /// shows that project's subtree instead and adds [Overview.project] with the
+  /// counts by status of the items inside it.
+  Future<Overview> overview({
+    int maxDepth = 2,
+    String? under,
+    String? project,
+  }) async {
     final refs = await _load();
     final tree = _tree(refs);
+    _Ref? proj;
+    if (project != null) {
+      if (under != null) {
+        throw ItemServiceException('use either project or under, not both');
+      }
+      final boxes = {
+        for (final r in refs)
+          if (r.raw is Note && isProjectsContainer(r.raw as Note)) r.uid,
+      };
+      final low = project.trim().toLowerCase();
+      final hits = [
+        for (final r in refs)
+          if (r.raw is Note &&
+              isFolderNote(r.raw as Note) &&
+              boxes.contains(r.parentUid) &&
+              (r.uid == project.trim() || r.title.toLowerCase() == low))
+            r,
+      ];
+      if (hits.isEmpty) {
+        throw ItemServiceException(
+          'no project "$project" under Projects (call overview to list them)',
+        );
+      }
+      if (hits.length > 1) {
+        throw ItemServiceException(
+          '${hits.length} projects match "$project": '
+          '${hits.map((h) => '${h.title} (${h.uid})').join(' | ')}',
+        );
+      }
+      proj = hits.single;
+      under = proj.uid;
+    }
     final byUid = {for (final r in refs) r.uid: r};
     OverviewNode node(NoteNode n, int depth) {
       final r = byUid[n.note.uid]!;
@@ -961,12 +1012,32 @@ class ItemService {
         byTag[t] = (byTag[t] ?? 0) + 1;
       }
     }
+    Map<String, Object?>? projectJson;
+    if (proj != null) {
+      final inside = tree.descendants(proj.uid).map((n) => n.uid).toSet();
+      final counts = <String, int>{};
+      var n = 0;
+      for (final r in refs) {
+        if (!inside.contains(r.uid)) continue;
+        if (r.raw is Note && isFolderNote(r.raw as Note)) continue;
+        n++;
+        final s = r.status;
+        if (s != null) counts[s] = (counts[s] ?? 0) + 1;
+      }
+      projectJson = {
+        'uid': proj.uid,
+        'title': proj.title,
+        'items': n,
+        'byStatus': counts,
+      };
+    }
     return Overview(
       [for (final n in start) node(n, 1)],
       refs.length,
       byKind,
       byStatus,
       byTag,
+      project: projectJson,
     );
   }
 

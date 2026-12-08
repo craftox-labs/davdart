@@ -14,7 +14,7 @@ Future<void> main(List<String> args) async {
 
 const usageText = '''usage: davdart COMMAND [ARGS] [OPTIONS]
 generic commands (a "kind" is note, task or event; ID is a uid, href or exact title):
-  overview [--depth N] [--under ID]          compact tree and counts
+  overview [--depth N] [--under ID|--project P] compact tree and counts
   list [--kind K|all] [--tag T]... [--status S] [--assignee NAME|none] [--under ID] [--no-folders] [--limit N] [--offset N]
   get ID [--kind K]
   create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder]
@@ -741,13 +741,20 @@ class _Ctx {
         await inbox(rest);
       case 'overview':
         final ov = await svc.overview(
-            maxDepth: _int(p.opt('depth'), 2, 'depth'), under: p.opt('under'));
+            maxDepth: _int(p.opt('depth'), 2, 'depth'),
+            under: p.opt('under'),
+            project: p.opt('project'));
         if (json) {
           emit(ov.toJson());
         } else {
           o.writeln(
               '${ov.total} items  kinds ${ov.byKind}  status ${ov.byStatus}');
           if (ov.byTag.isNotEmpty) o.writeln('tags ${ov.byTag}');
+          final pr = ov.project;
+          if (pr != null) {
+            o.writeln('project ${pr['title']}: ${pr['items']} items  '
+                'status ${pr['byStatus']}');
+          }
           tree(ov.roots, 0);
         }
       case 'list':
