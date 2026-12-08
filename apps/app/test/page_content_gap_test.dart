@@ -65,7 +65,7 @@ void main() {
       (WorkspacePage.tasks, _k('wt-search')),
       (WorkspacePage.notes, _k('wn-search')),
       (WorkspacePage.calendar, _k('cal-search')),
-      (WorkspacePage.inbox, _k('inbox-page-capture')),
+      (WorkspacePage.inbox, _k('inbox-search')),
     ];
     final gaps = <WorkspacePage, double>{};
     for (final (page, content) in pages) {

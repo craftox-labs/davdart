@@ -138,10 +138,11 @@ const List<SectionDef> sectionDefs = [
   ),
 ];
 
-/// The project views, in the order a project expands to: Overview, Board,
-/// Notes, Calendar. Board has no panel of its own yet and opens the scoped
-/// Tasks list.
-const List<({String id, String label, IconData icon, Section section})>
+/// The project views, in the order a project expands to: Overview, then the
+/// three kinds in the personal rail's own order (read from [sectionDefs], so
+/// the two cannot drift): Notes, Board, Calendar. Board has no panel of its
+/// own yet and opens the scoped Tasks list.
+final List<({String id, String label, IconData icon, Section section})>
 projectViews = [
   (
     id: 'overview',
@@ -149,24 +150,17 @@ projectViews = [
     icon: workspaceOverviewIcon,
     section: Section.overview,
   ),
-  (
-    id: 'board',
-    label: 'Board',
-    icon: FLucideIcons.kanban,
-    section: Section.tasks,
-  ),
-  (
-    id: 'events',
-    label: 'Calendar',
-    icon: FLucideIcons.calendar,
-    section: Section.events,
-  ),
-  (
-    id: 'notes',
-    label: 'Notes',
-    icon: FLucideIcons.fileText,
-    section: Section.notes,
-  ),
+  for (final d in sectionDefs)
+    if (const {'notes', 'tasks', 'events'}.contains(d.id))
+      if (d.id == 'tasks')
+        (
+          id: 'board',
+          label: 'Board',
+          icon: FLucideIcons.kanban,
+          section: Section.tasks,
+        )
+      else
+        (id: d.id, label: d.label, icon: d.icon, section: d.section!),
 ];
 
 /// Whether the rail shows [d] in this Space.
