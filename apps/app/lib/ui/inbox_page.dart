@@ -541,7 +541,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final split = c.maxWidth >= Tokens.gridBreakpoint;
+        // The split needs the list column, a gap and room for the item.
+        final split = c.maxWidth >= t.inboxSplitMin;
         _split = split;
         // The keyboard rows, in the order they show. In the split view Enter
         // selects the row; otherwise it opens the target.
@@ -564,12 +565,15 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         final capture = state.inboxEditable
             ? InboxCapture(state: state, prefix: 'inbox-page')
             : null;
-        final toolbar = Column(
+        // The search and Filter row and the tabs: the head of the list. In
+        // the split the Filter sits beside the search (the column is wide
+        // enough for one row).
+        Widget head(bool oneRow, {bool split = false}) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: t.space.cardGap,
           children: [
-            _toolbar(context, c.maxWidth >= Tokens.tableBreakpoint),
-            _tabs(narrowLayout(context)),
+            _toolbar(context, oneRow),
+            _tabs(narrowLayout(context) || split),
           ],
         );
         if (!split) {
@@ -580,8 +584,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: t.space.cardGap,
               children: [
-                toolbar,
                 ?capture,
+                head(c.maxWidth >= Tokens.tableBreakpoint),
                 list(c.maxWidth >= Tokens.tableBreakpoint, false),
               ],
             ),
@@ -596,7 +600,6 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
             children: [
-              toolbar,
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,12 +615,17 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                           children: [
                             if (capture != null)
                               CardBox(
+                                key: const Key('inbox-capture-card'),
                                 padding: cardPadding(context),
                                 child: capture,
                               ),
                             CardBox(
                               padding: cardPadding(context),
-                              child: list(false, true),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: t.space.cardGap,
+                                children: [head(true, split: true), list(false, true)],
+                              ),
                             ),
                           ],
                         ),

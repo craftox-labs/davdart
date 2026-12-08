@@ -433,7 +433,8 @@ class SizeTokens {
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
-    this.inboxListWidth = 400,
+    this.inboxListWidth = 480,
+    this.inboxDetailMin = 400,
     this.headerTabsMin = 640,
     this.folderIndent = 12,
     this.barButton = 50,
@@ -639,9 +640,13 @@ class SizeTokens {
   /// Least width of the secondary column beside a page's main one.
   final double sideColumnMin;
 
-  /// Width of the Inbox split view's list column: [sideColumnMin] and one
-  /// grid column more, so row titles truncate less.
+  /// Width of the Inbox split view's list column (it holds the capture box,
+  /// search, tabs and the rows), so row titles truncate less.
   final double inboxListWidth;
+
+  /// Least width the Inbox split view leaves its item pane; under it the
+  /// page is one column.
+  final double inboxDetailMin;
 
   /// The card width from which a card's tab switcher sits in its header
   /// beside the title and link; narrower, it takes its own full-width row.
@@ -1057,6 +1062,11 @@ class Tokens {
   /// a checkbox behind.
   double get listLeadCheck =>
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
+
+  /// The content width from which the Inbox page splits: the list column, a
+  /// gap and the least width of the item pane.
+  double get inboxSplitMin =>
+      sizes.inboxListWidth + space.cardGap + sizes.inboxDetailMin;
 
   /// The header row's height: the frame inset and the tab strip. The content
   /// panel starts right below it, and the rail's personal group is placed
