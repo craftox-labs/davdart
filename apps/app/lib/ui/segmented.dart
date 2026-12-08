@@ -28,6 +28,7 @@ class Segmented<T> extends StatelessWidget {
     required this.onChanged,
     this.fullWidth = false,
     this.iconsOnly = false,
+    this.compact = false,
   });
   final List<Segment<T>> segments;
   final T value;
@@ -37,6 +38,10 @@ class Segmented<T> extends StatelessWidget {
   /// Icons alone with the label in the tooltip, whatever the layout: a pill
   /// in a tight header row says the same in less width.
   final bool iconsOnly;
+
+  /// Segments take the width of their own label with tighter side padding,
+  /// not one shared width: for a row of many labels in a narrow column.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +123,7 @@ class Segmented<T> extends StatelessWidget {
             minHeight: narrowLayout(context)
                 ? t.sizes.touchTarget
                 : t.sizes.segmentHeight,
-            minWidth: t.sizes.segmentMin,
+            minWidth: compact ? 0 : t.sizes.segmentMin,
           ),
           child: Surface(
             selected: on,
@@ -126,7 +131,9 @@ class Segmented<T> extends StatelessWidget {
             child: Padding(
               // Every segment, icon or label only, gets the same room at its
               // sides; segmentMin keeps short labels their current width.
-              padding: EdgeInsets.symmetric(horizontal: t.space.lg),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? t.space.inlineGapTight : t.space.lg,
+              ),
               child: Center(
                 heightFactor: 1,
                 // Loose width so a constrained segment keeps its natural
@@ -149,7 +156,7 @@ class Segmented<T> extends StatelessWidget {
       );
       // Equal-width segments in every switcher (the widest label sets the
       // width, never less than segmentMin).
-      return Expanded(child: tap);
+      return compact ? tap : Expanded(child: tap);
     }
 
     final box = FocusKeys(
@@ -160,6 +167,11 @@ class Segmented<T> extends StatelessWidget {
         ),
         child: fullWidth
             ? Row(children: [for (final s in segments) seg(s)])
+            : compact
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [for (final s in segments) seg(s)],
+              )
             : IntrinsicWidth(
                 child: Row(children: [for (final s in segments) seg(s)]),
               ),

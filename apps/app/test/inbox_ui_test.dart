@@ -210,7 +210,7 @@ void main() {
     // The closed i3 is not counted.
     expect(label('all'), 'All 2');
     expect(label('mentions'), 'Mentions 1');
-    expect(label('assignments'), 'Assignments 0');
+    expect(label('assignments'), 'Assigned 0');
     expect(label('requests'), 'Requests 0');
     expect(label('captured'), 'Captured 1');
     await _tapTab(t, 'captured');

@@ -676,13 +676,14 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     int count(InboxTab tab) => open.where((i) => inboxMatches(i, tab)).length;
     final bar = Segmented<InboxTab>(
       key: const Key('inbox-tabs'),
+      compact: true,
       value: _tab,
       onChanged: (v) => setState(() => _tab = v),
       segments: [
         for (final (tab, label) in const [
           (InboxTab.all, 'All'),
           (InboxTab.mentions, 'Mentions'),
-          (InboxTab.assignments, 'Assignments'),
+          (InboxTab.assignments, 'Assigned'),
           (InboxTab.requests, 'Requests'),
           (InboxTab.captured, 'Captured'),
         ])

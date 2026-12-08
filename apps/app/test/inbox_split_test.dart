@@ -155,6 +155,21 @@ void main() {
     );
   });
 
+  testWidgets('the tabs size to their labels, not to one shared width', (
+    t,
+  ) async {
+    await _app(t);
+    double w(String n) => t.getRect(_k('inbox-tab-$n')).width;
+    // The test font is about twice as wide as the app's, so the row's total
+    // is not asserted against the column: only that segments follow their
+    // labels (equal-width ones would all be as wide as the widest).
+    expect(w('all'), lessThan(w('mentions')));
+    expect(w('mentions'), closeTo(w('requests'), 1));
+    // Tighter than the shared segments: one side padding of the compact kind.
+    final tabs = t.getRect(_k('inbox-tabs'));
+    expect(tabs.width, lessThan(900));
+  });
+
   testWidgets('a request without a target shows its text and its actions', (
     t,
   ) async {
