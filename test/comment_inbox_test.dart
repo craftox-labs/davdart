@@ -397,6 +397,24 @@ void main() {
   });
 
   group('inbox', () {
+    test('an app request to an agent (notify, no target) lists and closes',
+        () async {
+      // What the app files from Home's capture box for `@crx ...`.
+      final req = (await svc.addInboxItem(
+        'create a project called website',
+        from: 'tm',
+        recipient: 'crx',
+      ))
+          .item;
+      expect(req.reason, InboxReason.notify);
+      expect(req.targetUid, isNull);
+      final listed = await svc.listInbox(recipient: 'crx');
+      expect([for (final i in listed) i.uid], [req.uid]);
+      expect(listed.single.from, 'tm');
+      await svc.closeInbox(req.uid);
+      expect(await svc.listInbox(recipient: 'crx'), isEmpty);
+    });
+
     test('reason follows the recipient', () async {
       final own = (await svc.addInboxItem('buy milk', from: 'tm')).item;
       expect(own.reason, InboxReason.captured);

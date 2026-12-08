@@ -101,7 +101,10 @@ extension CrossSpace on AppState {
   /// first syncs its three components, so items written there (by an agent)
   /// arrive. Runs one at a time; a Space that cannot be read keeps its old
   /// snapshot.
-  Future<void> refreshOtherSpaces({bool sync = false, Set<String>? only}) async {
+  Future<void> refreshOtherSpaces({
+    bool sync = false,
+    Set<String>? only,
+  }) async {
     final c = catalog;
     if (c == null) return;
     while (_othersBusy != null) {
@@ -173,7 +176,8 @@ extension CrossSpace on AppState {
   /// Open tasks assigned to [meName] in every Space, in task order.
   List<AssignedIn<Task>> get assignedToMeTasksAll {
     final out = <AssignedIn<Task>>[
-      for (final t in assignedToMeTasks) (spaceId: currentSpaceId ?? '', item: t),
+      for (final t in assignedToMeTasks)
+        (spaceId: currentSpaceId ?? '', item: t),
       for (final s in _others.values)
         for (final t in s.tasks)
           if (!t.isClosed && assigneeOf(t.extraLines) == meName)
@@ -186,7 +190,8 @@ extension CrossSpace on AppState {
   /// Notes assigned to [meName] in every Space, newest change first.
   List<AssignedIn<Note>> get assignedToMeNotesAll {
     final out = <AssignedIn<Note>>[
-      for (final n in assignedToMeNotes) (spaceId: currentSpaceId ?? '', item: n),
+      for (final n in assignedToMeNotes)
+        (spaceId: currentSpaceId ?? '', item: n),
       for (final s in _others.values)
         for (final n in s.notes)
           if (!AppState.isFolder(n) &&
