@@ -47,3 +47,22 @@ Run a small receiver (any language) that verifies the signature, answers 200 at 
 agent (for example `claude -p "check your davdart inbox"`). Debounce: one wake-up may cover several items.
 The agent then calls the MCP `inbox` tool (action list, open items for itself) and `get` (or the comments tool) on
 `item.target.uid` for the details, does the work, and closes the item with the inbox close action.
+
+## Local receiver: davdart_hook
+
+`bin/davdart_hook.dart` (`dart compile exe bin/davdart_hook.dart -o davdart_hook`) is a ready receiver. It reads
+the agent's current `webhookSecret` from the agents file on every request (a rotated secret needs no restart),
+verifies signature, timestamp and agent, answers 200 at once, dedupes on the delivery id and coalesces inbox
+events within `--debounce-seconds` into one run of your program. One run at a time, killed after 120 s.
+
+    davdart_hook --agent crx --agents-file ~/.config/davdart/agents.json \
+      --exec ~/bin/wake-crx.sh --listen 127.0.0.1:8830 --path /hook
+
+`wake-crx.sh` is your wrapper, for example one that wakes a bot (`openbot-reply --to crx "check your davdart inbox"`).
+No shell is involved and no payload text is passed: the program gets only fixed `--exec-arg`s plus the env
+vars `DAVDART_AGENT`, `DAVDART_EVENT`, `DAVDART_DELIVERY`, `DAVDART_ITEM_UIDS` (comma list, validated) and
+`DAVDART_ITEM_COUNT`. Titles and bodies stay out; the agent fetches them through the MCP.
+
+It binds loopback only (a public address needs `--allow-public-bind`). Agents on the same machine as the web
+server use `http://127.0.0.1:8830/hook` as the webhook URL; remote ones need a tunnel or funnel to that
+port, or should poll the inbox instead.
