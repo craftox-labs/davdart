@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 
 import 'package:davdart_app/data/agents_api.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
@@ -247,6 +247,130 @@ void main() {
     );
     await t.tap(_k('connect-done'));
     await t.pumpAndSettle();
+  });
+
+  Future<void> toWake(WidgetTester t, FakeAgentsApi api) async {
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'uii');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-wake-webhook'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> saveHook(WidgetTester t, String url) async {
+    await t.enterText(_k('agent-webhook-url'), url);
+    await t.tap(_k('connect-webhook-save'));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('Connect flow: closing the dialog mid webhook test is safe', (
+    t,
+  ) async {
+    final api = FakeAgentsApi()..testGate = Completer<void>();
+    await toWake(t, api);
+    await saveHook(t, 'https://h.test/x');
+    await t.tap(_k('connect-webhook-test'));
+    await t.pump();
+    await t.tap(_k('dialog-close').last);
+    await t.pumpAndSettle();
+    api.testGate!.complete();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(_k('connect-next'), findsNothing);
+  });
+
+  testWidgets('Connect flow: Back then Poll removes the saved webhook', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    await toWake(t, api);
+    await saveHook(t, 'https://h.test/x');
+    await t.tap(_k('connect-back'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-wake-poll'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('webhook uii null'));
+    expect(api.agents.single.webhookUrl, isNull);
+    expect(
+      t.widget<Text>(_k('connect-summary-wake')).textSpan!.toPlainText(),
+      contains('Poll'),
+    );
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Connect flow: an edited webhook address must be saved again', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    await toWake(t, api);
+    await saveHook(t, 'https://h.test/x');
+    await t.enterText(_k('agent-webhook-url'), 'https://h.test/y');
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Save the webhook first'), findsOneWidget);
+    await t.tap(_k('connect-webhook-save'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    expect(
+      t.widget<Text>(_k('connect-summary-wake')).textSpan!.toPlainText(),
+      contains('https://h.test/y'),
+    );
+    expect(api.agents.single.webhookUrl, 'https://h.test/y');
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Connect flow: a failed create stays on step 1 with the error', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'uii');
+    api.failNext = AgentsApiException('Server said no.');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(find.text('Server said no.'), findsOneWidget);
+    expect(t.widget<Text>(_k('connect-step')).data, startsWith('Step 1 of 4'));
+    expect(_k('copy-token'), findsNothing);
+    expect(api.agents, isEmpty);
+    await t.tap(_k('dialog-close').last);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('Connect flow: the token never reaches the roster', (t) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'uii');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(find.text('tok-1'), findsOneWidget);
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('tok-1'), findsNothing);
+    expect(s.agents.agents.single.toString(), isNot(contains('tok-1')));
+    expect(t.widget<Text>(_k('agent-meta-uii')).data, isNot(contains('tok-1')));
   });
 
   testWidgets('Add agent: a taken name and a bad name stay in the dialog', (

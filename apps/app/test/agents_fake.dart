@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:davdart_app/data/agents_api.dart';
 
 /// An in-memory [AgentsApi]: what the server would keep, plus a switch to make
@@ -16,6 +18,9 @@ class FakeAgentsApi implements AgentsApi {
 
   /// What [testWebhook] answers.
   WebhookTest testResult = const WebhookTest(ok: true, status: 200);
+
+  /// When set, [testWebhook] waits for it.
+  Completer<void>? testGate;
 
   int _n = 0;
 
@@ -106,6 +111,7 @@ class FakeAgentsApi implements AgentsApi {
     if (agents[_find(name)].webhookUrl == null) {
       throw AgentsApiException('agent has no webhook', status: 400);
     }
+    await testGate?.future;
     return testResult;
   }
 }

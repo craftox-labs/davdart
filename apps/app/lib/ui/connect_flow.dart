@@ -104,14 +104,38 @@ class ConnectFlow extends ChangeNotifier {
     } on AgentsApiException catch (e) {
       _set(() => error = e.message);
     } finally {
-      busy.value = false;
+      if (!_disposed) busy.value = false;
     }
   }
 
-  void next() {
-    if (step == 2 && wake == Wake.webhook && savedWebhook == null) {
-      _set(() => error = 'Save the webhook first, or choose another option.');
-      return;
+  /// Moves on. From the wake-up step the server must match the choice: a
+  /// webhook is saved at the address shown, and Poll or None removes any
+  /// webhook saved earlier.
+  Future<void> next() async {
+    if (busy.value) return;
+    if (step == 2) {
+      if (wake == Wake.webhook) {
+        if (savedWebhook == null || savedWebhook != webhookUrl.text.trim()) {
+          _set(
+            () => error = 'Save the webhook first, or choose another option.',
+          );
+          return;
+        }
+      } else if (savedWebhook != null) {
+        busy.value = true;
+        try {
+          await state.agents.change((a) => a.setWebhook(grant!.name, null));
+          if (_disposed) return;
+          savedWebhook = null;
+          webhookSecret = null;
+          testResult = null;
+        } on AgentsApiException catch (e) {
+          _set(() => error = e.message);
+          return;
+        } finally {
+          if (!_disposed) busy.value = false;
+        }
+      }
     }
     _set(() {
       error = null;
@@ -143,7 +167,7 @@ class ConnectFlow extends ChangeNotifier {
     } on AgentsApiException catch (e) {
       _set(() => error = e.message);
     } finally {
-      busy.value = false;
+      if (!_disposed) busy.value = false;
     }
   }
 
@@ -153,19 +177,18 @@ class ConnectFlow extends ChangeNotifier {
     testing.value = true;
     _set(() => testResult = null);
     final text = await webhookTestMessage(state, a);
+    // The dialog may have been closed while the test ran.
+    if (_disposed) return;
     testing.value = false;
     _set(() => testResult = text);
   }
 
-  @override
-  void dispose() {
+  /// The dialog was dismissed: stop polling and ignore late answers. The
+  /// controllers are not disposed here: the dialog's exit animation still
+  /// draws them, and nothing else holds them.
+  void close() {
     _disposed = true;
     _timer?.cancel();
-    name.dispose();
-    webhookUrl.dispose();
-    busy.dispose();
-    testing.dispose();
-    super.dispose();
   }
 }
 
@@ -220,7 +243,7 @@ Future<void> showAddAgentDialog(
         },
       ),
     ],
-  ).whenComplete(flow.dispose);
+  ).whenComplete(flow.close);
 }
 
 class _FlowBody extends StatelessWidget {
