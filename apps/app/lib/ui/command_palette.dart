@@ -172,20 +172,31 @@ class _CommandPaletteState extends State<CommandPalette> {
     });
   }
 
-  /// Typing: a first `/` or `>` is a prefix, it picks the mode and leaves the
-  /// field. The all-Spaces search runs after a pause in typing.
+  /// The field's text before the latest change.
+  var _before = '';
+
+  /// Typing: a `/` or `>` typed as the first character of an empty field is a
+  /// prefix, it picks the mode and leaves the field. A paste, an edit in the
+  /// middle of text and an IME composition are plain text. The all-Spaces
+  /// search runs after a pause in typing, and old hits go at once so they
+  /// never pass for the new query's results.
   void _typed(String v) {
-    if (_mode != PaletteMode.projects && v.isNotEmpty) {
-      final m = PaletteMode.forPrefix(v[0]);
+    final before = _before;
+    _before = v;
+    final composing = _text.value.composing;
+    if (_mode != PaletteMode.projects &&
+        before.isEmpty &&
+        v.length == 1 &&
+        !(composing.isValid && !composing.isCollapsed)) {
+      final m = PaletteMode.forPrefix(v);
       if (m != null) {
-        _text.value = TextEditingValue(
-          text: v.substring(1),
-          selection: TextSelection.collapsed(offset: v.length - 1),
-        );
+        _text.clear();
+        _before = '';
         _setMode(m);
         return;
       }
     }
+    if (_mode == PaletteMode.all) _hits = [];
     setState(_refresh);
     _schedule();
   }

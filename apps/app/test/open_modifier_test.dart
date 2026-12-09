@@ -3,19 +3,12 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
-import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/list_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'catalog_helper.dart';
 import 'tasks_helper.dart';
-
-class _Seed implements NoteSource {
-  @override
-  Future<List<Note>> load() async => [Note(uid: 'a', summary: 'Alpha')];
-}
 
 Finder _k(String k) => find.byKey(Key(k));
 

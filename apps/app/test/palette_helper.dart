@@ -11,7 +11,10 @@ Future<void> searchAllSpacesInPalette(
 }) async {
   await t.tap(find.byKey(opener));
   await t.pumpAndSettle();
-  await t.enterText(find.byKey(const Key('palette-field')), '/$text');
+  // The first character alone is the prefix.
+  await t.enterText(find.byKey(const Key('palette-field')), '/');
+  await t.pump(const Duration(milliseconds: 50));
+  await t.enterText(find.byKey(const Key('palette-field')), text);
   // Past the typing pause, then let the stores answer.
   await t.pump(const Duration(milliseconds: 400));
   await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));

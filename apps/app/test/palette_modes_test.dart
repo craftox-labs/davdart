@@ -25,6 +25,14 @@ Future<void> _press(WidgetTester t, LogicalKeyboardKey k) async {
   await t.pump(_ms);
 }
 
+/// A prefix typed alone, then the rest (a paste of both is plain text).
+Future<void> _typePrefixed(WidgetTester t, String prefix, String rest) async {
+  await t.enterText(_k('palette-field'), prefix);
+  await t.pump(_ms);
+  await t.enterText(_k('palette-field'), rest);
+  await t.pump(_ms);
+}
+
 Future<void> _openPalette(WidgetTester t) async {
   await t.tap(_k('rail-search'));
   await t.pumpAndSettle();
@@ -100,8 +108,7 @@ void main() {
     ) async {
       await pumpTasksApp(t);
       await _openPalette(t);
-      await t.enterText(_k('palette-field'), '/zeb');
-      await t.pump(_ms);
+      await _typePrefixed(t, '/', 'zeb');
       expect(_chip(t), 'All Spaces');
       expect(
         t
@@ -117,9 +124,24 @@ void main() {
       );
       await t.enterText(_k('palette-field'), '');
       await t.pump(_ms);
-      await t.enterText(_k('palette-field'), '>zeb');
-      await t.pump(_ms);
+      await _typePrefixed(t, '>', 'zeb');
       expect(_chip(t), 'Commands');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a pasted or later / is text, not a prefix', (t) async {
+      await pumpTasksApp(t);
+      await _openPalette(t);
+      // Pasted with more text: plain text in the Space mode.
+      await t.enterText(_k('palette-field'), '/zeb');
+      await t.pump(_ms);
+      expect(_chip(t), 'Space');
+      // Typed after other text: still text.
+      await t.enterText(_k('palette-field'), 'a');
+      await t.pump(_ms);
+      await t.enterText(_k('palette-field'), 'a>');
+      await t.pump(_ms);
+      expect(_chip(t), 'Space');
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -130,8 +152,7 @@ void main() {
       await t.pump(_ms);
       expect(_k('palette-row-z'), findsOneWidget);
       await t.enterText(_k('palette-field'), '');
-      await t.enterText(_k('palette-field'), '>task');
-      await t.pump(_ms);
+      await _typePrefixed(t, '>', 'task');
       expect(_k('palette-row-z'), findsNothing);
       expect(_k('palette-row-task.new'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
@@ -155,8 +176,7 @@ void main() {
       await t.runAsync(() => s.switchSpace(other.id));
       await t.pumpAndSettle();
       await _openPalette(t);
-      await t.enterText(_k('palette-field'), '/zebra');
-      await t.pump(_ms);
+      await _typePrefixed(t, '/', 'zebra');
       // No search yet: the pause has not passed.
       expect(find.text('Searching...'), findsOneWidget);
       await t.pump(const Duration(milliseconds: 400));
@@ -173,6 +193,19 @@ void main() {
       await t.pumpAndSettle();
       expect(_chip(t), 'Space');
       expect(find.text('Zebra errand'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('old hits go as soon as the query changes', (t) async {
+      final (s, other) = await _catalogApp(t);
+      await t.runAsync(() => s.switchSpace(other.id));
+      await t.pumpAndSettle();
+      await searchAllSpacesInPalette(t, 'zebra');
+      expect(find.text('Zebra errand'), findsOneWidget);
+      await t.enterText(_k('palette-field'), 'zebr');
+      await t.pump(_ms);
+      expect(find.text('Zebra errand'), findsNothing);
+      expect(find.text('Searching...'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
     });
 
