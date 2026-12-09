@@ -24,7 +24,8 @@ class CollapsibleSection extends StatefulWidget {
     super.key,
     required this.id,
     required this.title,
-    required this.child,
+    this.child,
+    this.pinned,
     this.count,
     this.prefs,
     this.prefKey,
@@ -72,7 +73,12 @@ class CollapsibleSection extends StatefulWidget {
 
   /// Draws the heading in the accent tone: the section a press just picked.
   final bool highlight;
-  final Widget child;
+  final Widget? child;
+
+  /// Shown under the heading whatever the collapsed state, a [sectionHeadGap]
+  /// below it (a composer); only [child] collapses, a [sectionHeadGap] below
+  /// it.
+  final Widget? pinned;
 
   @override
   State<CollapsibleSection> createState() => _CollapsibleSectionState();
@@ -124,9 +130,10 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: FTappable(
-                    key: Key('${widget.id}-toggle'),
-                    semanticsLabel:
+                  child: _Toggle(
+                    enabled: widget.child != null,
+                    toggleKey: Key('${widget.id}-toggle'),
+                    label:
                         '${_isCollapsed ? 'Expand' : 'Collapse'} ${widget.title}',
                     onPress: _toggle,
                     child: ConstrainedBox(
@@ -139,13 +146,15 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           ListLead(
-                            glyph: Icon(
-                              _isCollapsed
-                                  ? FLucideIcons.chevronRight
-                                  : FLucideIcons.chevronDown,
-                              size: t.icons.lg,
-                              color: t.muted,
-                            ),
+                            glyph: widget.child == null
+                                ? const SizedBox.shrink()
+                                : Icon(
+                                    _isCollapsed
+                                        ? FLucideIcons.chevronRight
+                                        : FLucideIcons.chevronDown,
+                                    size: t.icons.lg,
+                                    color: t.muted,
+                                  ),
                             slot: widget.leading,
                             reserveCheck: widget.reserveLeadCheck,
                           ),
@@ -170,7 +179,14 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             ],
           ),
         ),
-        if (fill && !_isCollapsed)
+        if (widget.pinned != null)
+          Padding(
+            padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+            child: widget.pinned,
+          ),
+        if (widget.child == null)
+          const SizedBox.shrink()
+        else if (fill && !_isCollapsed)
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: t.space.sectionHeadGap),
@@ -189,4 +205,31 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
       ],
     );
   }
+}
+
+/// The heading's tap target; a plain pass-through when there is no body to
+/// collapse.
+class _Toggle extends StatelessWidget {
+  const _Toggle({
+    required this.enabled,
+    required this.toggleKey,
+    required this.label,
+    required this.onPress,
+    required this.child,
+  });
+  final bool enabled;
+  final Key toggleKey;
+  final String label;
+  final VoidCallback onPress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => enabled
+      ? FTappable(
+          key: toggleKey,
+          semanticsLabel: label,
+          onPress: onPress,
+          child: child,
+        )
+      : KeyedSubtree(key: toggleKey, child: child);
 }

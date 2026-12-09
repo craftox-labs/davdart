@@ -1,19 +1,16 @@
-import 'dart:math' as math;
-
 import 'package:davdart/davdart.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'card_box.dart';
 import 'collapsible_section.dart';
+import 'composer.dart';
 import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'empty_state.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
-import 'resize_handle.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'time_stamp.dart';
@@ -126,6 +123,35 @@ class CommentsSection extends StatefulWidget {
 class _CommentsSectionState extends State<CommentsSection> {
   late bool _newest =
       widget.state.prefs?.read(CommentsSection.sortPref) == 'true';
+  late bool _collapsed = _initialCollapsed();
+
+  String get _prefKey => 'davdart.comments-collapsed.v1.${widget.uid}';
+
+  /// The saved state when there is one, else [CommentsSection.initiallyCollapsed].
+  bool _initialCollapsed() {
+    final saved = widget.state.prefs?.read(_prefKey);
+    return saved == null || saved.isEmpty
+        ? widget.initiallyCollapsed
+        : saved == 'true';
+  }
+
+  @override
+  void didUpdateWidget(CommentsSection old) {
+    super.didUpdateWidget(old);
+    if (old.uid != widget.uid) _collapsed = _initialCollapsed();
+  }
+
+  /// Collapses or expands the thread (the composer stays) and keeps the
+  /// choice per item.
+  void _setCollapsed(bool v) {
+    setState(() => _collapsed = v);
+    final prefs = widget.state.prefs;
+    if (v) {
+      prefs?.write(_prefKey, 'true');
+    } else {
+      prefs?.remove(_prefKey);
+    }
+  }
 
   void _flip() {
     setState(() => _newest = !_newest);
@@ -157,9 +183,8 @@ class _CommentsSectionState extends State<CommentsSection> {
           id: 'comments-$uid',
           title: ItemSection.comments,
           count: comments.isEmpty ? null : comments.length,
-          prefs: state.prefs,
-          prefKey: 'davdart.comments-collapsed.v1.$uid',
-          initiallyCollapsed: widget.initiallyCollapsed,
+          collapsed: _collapsed,
+          onChanged: _setCollapsed,
           trailing: comments.isEmpty
               ? null
               : IconAction(
@@ -172,8 +197,20 @@ class _CommentsSectionState extends State<CommentsSection> {
                       : FLucideIcons.arrowUpNarrowWide,
                   onPress: _flip,
                 ),
-          child: comments.isEmpty && !writable
-              ? EmptyState('No comments', key: Key('comments-empty-$uid'))
+          pinned: writable
+              ? ThreadComposer(
+                  state: state,
+                  uid: uid,
+                  spaceId: spaceId,
+                  onSent: () {
+                    if (_collapsed) _setCollapsed(false);
+                  },
+                )
+              : null,
+          child: comments.isEmpty
+              ? (writable
+                    ? null
+                    : EmptyState('No comments', key: Key('comments-empty-$uid')))
               : CommentsThread(
                   key: spaceId == null ? null : ValueKey('inbox-thread-$uid'),
                   state: state,
@@ -195,7 +232,7 @@ class _CommentsSectionState extends State<CommentsSection> {
   }
 }
 
-/// A thread of comments, oldest first, with the composer under it. With a
+/// A thread of comments, oldest first. With a
 /// [limit] only the latest [limit] show and a Show all row opens the rest.
 class CommentsThread extends StatefulWidget {
   const CommentsThread({
@@ -210,7 +247,7 @@ class CommentsThread extends StatefulWidget {
   final String uid;
   final int? limit;
 
-  /// Lists the newest comment first (the composer is on top either way).
+  /// Lists the newest comment first.
   final bool newestFirst;
 
   /// The Space the item lives in when it is not the open one (the Inbox page's
@@ -242,9 +279,8 @@ class _CommentsThreadState extends State<CommentsThread> {
         final now = DateTime.now();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: t.space.md,
           children: [
-            if (state.spaceWritable(spaceId))
-              ThreadComposer(state: state, uid: uid, spaceId: spaceId),
             if (hidden > 0)
               Align(
                 alignment: Alignment.centerLeft,
@@ -258,15 +294,12 @@ class _CommentsThreadState extends State<CommentsThread> {
                 ),
               ),
             for (final c in comments)
-              Padding(
-                padding: EdgeInsets.only(top: t.space.md),
-                child: CommentRow(
-                  key: Key('comment-${c.uid}'),
-                  state: state,
-                  comment: c,
-                  now: now,
-                  readOnly: spaceId != null,
-                ),
+              CommentRow(
+                key: Key('comment-${c.uid}'),
+                state: state,
+                comment: c,
+                now: now,
+                readOnly: spaceId != null,
               ),
           ],
         );
@@ -283,21 +316,34 @@ class ThreadComposer extends StatelessWidget {
     required this.state,
     required this.uid,
     this.spaceId,
+    this.onSent,
   });
   final AppState state;
   final String uid;
   final String? spaceId;
+
+  /// Called after a comment was saved.
+  final VoidCallback? onSent;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
     builder: (context, _) => !state.spaceWritable(spaceId)
         ? const SizedBox.shrink()
-        : CommentComposer(
+        : Composer(
             key: Key('comment-composer-$uid'),
-            state: state,
-            draftId: uid,
-            onSubmit: (text) => state.addComment(uid, text, spaceId: spaceId),
+            fieldKey: const Key('comment-field'),
+            sendKey: const Key('comment-send'),
+            hint: 'Write a comment, @ to mention',
+            submitLabel: 'Send',
+            initialText: state.commentDraft(uid),
+            onChanged: (text) => state.setCommentDraft(uid, text),
+            mentionNames: () => state.mentionNames,
+            onSubmit: (text) async {
+              final ok = await state.addComment(uid, text, spaceId: spaceId);
+              if (ok) onSent?.call();
+              return ok;
+            },
           ),
   );
 }
@@ -410,11 +456,16 @@ class _CommentRowState extends State<CommentRow> {
           ),
           SizedBox(height: t.space.xs),
           if (_editing)
-            CommentComposer(
+            Composer(
               key: Key('comment-editor-${c.uid}'),
-              state: widget.state,
-              initial: c.body,
+              fieldKey: const Key('comment-field'),
+              sendKey: const Key('comment-send'),
+              cancelKey: const Key('comment-cancel'),
+              hint: 'Write a comment, @ to mention',
               submitLabel: 'Save',
+              initialText: c.body,
+              clearOnSend: false,
+              mentionNames: () => widget.state.mentionNames,
               onCancel: () => setState(() => _editing = false),
               onSubmit: (text) async {
                 final ok = await widget.state.editComment(c.uid, text);
@@ -426,260 +477,6 @@ class _CommentRowState extends State<CommentRow> {
             MarkdownLite(c.body),
         ],
       ),
-    );
-  }
-}
-
-/// A multi-line field with a Send button; Ctrl/Cmd+Enter sends. Typing `@`
-/// offers the known names.
-class CommentComposer extends StatefulWidget {
-  const CommentComposer({
-    super.key,
-    required this.state,
-    required this.onSubmit,
-    this.initial = '',
-    this.submitLabel = 'Send',
-    this.onCancel,
-    this.draftId,
-  });
-  final AppState state;
-
-  /// Keeps the unsent text under this id (the comment target) in the app
-  /// state, so it survives leaving the item. Null for the editor of an
-  /// existing comment, which has nothing to keep.
-  final String? draftId;
-
-  /// Sends the text; true when it was saved (the field then clears).
-  final Future<bool> Function(String text) onSubmit;
-  final String initial;
-  final String submitLabel;
-  final VoidCallback? onCancel;
-
-  @override
-  State<CommentComposer> createState() => _CommentComposerState();
-}
-
-class _CommentComposerState extends State<CommentComposer> {
-  late final _controller = TextEditingController(
-    text: widget.initial.isNotEmpty || widget.draftId == null
-        ? widget.initial
-        : widget.state.commentDraft(widget.draftId!),
-  );
-  final _focus = FocusNode();
-  var _busy = false;
-
-  final _fieldKey = GlobalKey();
-  final _oneLineKey = GlobalKey();
-  final _twoLineKey = GlobalKey();
-  final _oneLineController = TextEditingController();
-  final _twoLineController = TextEditingController();
-
-  /// The line count the user dragged the field to, two or more; null keeps
-  /// the height the field takes for its own text, up to [_autoLines].
-  int? _lines;
-
-  /// The lines the field grows to on its own: past them it scrolls its text
-  /// rather than pushing the Send button (and on a phone, everything above it)
-  /// off the screen. A drag goes past them.
-  static const _autoLines = 6;
-
-  /// The field's two-line height: its floor whatever the draft's length, so a
-  /// long draft still drags. Measured from bare twins of the field (see
-  /// [_twin]) because the narrow layout gives it more room (touch padding, a
-  /// larger text scale), so it is measured, not assumed; unlike the field's
-  /// own height it does not follow the text.
-  double _floor = 0;
-
-  /// One line of text and the field's padding above and below it, measured the
-  /// same way. A drag is in pixels and the field resizes in whole lines: a
-  /// field shorter than its text lays the text out past its own box, so the
-  /// line count is what makes the text scroll inside the box instead.
-  double _line = 0;
-  double _pad = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(_changed);
-  }
-
-  void _measure() {
-    if (!mounted) return;
-    double heightOf(GlobalKey key) {
-      final box = key.currentContext?.findRenderObject();
-      return box is RenderBox ? box.size.height : 0;
-    }
-
-    final one = heightOf(_oneLineKey);
-    final two = heightOf(_twoLineKey);
-    if (one <= 0 || two <= one) return;
-    setState(() {
-      _floor = two;
-      _line = two - one;
-      _pad = 2 * one - two;
-    });
-  }
-
-  /// The lines a dragged [height] asks for: whole lines, two at least and no
-  /// more than fit under [ceiling].
-  int _linesFor(double height, double ceiling) {
-    if (_line <= 0) return 2;
-    final most = math.max(2, ((ceiling - _pad) / _line).floor());
-    return ((height - _pad) / _line).round().clamp(2, most);
-  }
-
-  /// A bare copy of the field with [lines] lines and no text: laid out, never
-  /// painted and never focused, it gives the field's own metrics at this width
-  /// and text scale.
-  Widget _twin(Key key, TextEditingController controller, int lines) =>
-      ExcludeFocus(
-        child: Offstage(
-          child: field(
-            key: key,
-            controller: controller,
-            minLines: lines,
-            maxLines: lines,
-          ),
-        ),
-      );
-
-  /// The field's height as rendered now. A drag takes its origin from this, so
-  /// it adds its delta to what is on screen: the field grows while typing, and
-  /// a snapshot from the first frame would pull a long draft back to it.
-  double _fieldHeight() {
-    final box = _fieldKey.currentContext?.findRenderObject();
-    if (box is RenderBox && box.size.height > 0) return box.size.height;
-    return _floor;
-  }
-
-  @override
-  void dispose() {
-    _saveDraft();
-    _controller.removeListener(_changed);
-    _oneLineController.dispose();
-    _twoLineController.dispose();
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  void _saveDraft() {
-    final id = widget.draftId;
-    if (id != null) widget.state.setCommentDraft(id, _controller.text);
-  }
-
-  void _changed() {
-    _saveDraft();
-    setState(() {});
-  }
-
-  List<String> get _suggestions {
-    final m = mentionAt(_controller.text, _controller.selection.baseOffset);
-    if (m == null) return const [];
-    return [
-      for (final n in widget.state.mentionNames)
-        if (n.startsWith(m.prefix) && n != m.prefix) n,
-    ].take(5).toList();
-  }
-
-  void _pick(String name) {
-    final text = _controller.text;
-    final cursor = _controller.selection.baseOffset;
-    final m = mentionAt(text, cursor);
-    if (m == null) return;
-    final end = cursor < 0 || cursor > text.length ? text.length : cursor;
-    final next = '${text.substring(0, m.start)}@$name ${text.substring(end)}';
-    final at = m.start + name.length + 2;
-    _controller.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: at),
-    );
-    _focus.requestFocus();
-  }
-
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty || _busy) return;
-    _busy = true;
-    final ok = await widget.onSubmit(text);
-    _busy = false;
-    if (ok && mounted && widget.initial.isEmpty) _controller.clear();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final names = _suggestions;
-    final ceiling = t.sizes.commentFieldMax;
-    if (_line <= 0) {
-      // The twins need a laid-out field: measure after this frame, and again
-      // after the first frame that has one (a pane or sheet can start hidden).
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.enter, control: true):
-                _send,
-            const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KeyedSubtree(
-                key: _fieldKey,
-                child: field(
-                  key: const Key('comment-field'),
-                  controller: _controller,
-                  focusNode: _focus,
-                  hint: 'Write a comment, @ to mention',
-                  minLines: _lines ?? 2,
-                  maxLines: _lines ?? _autoLines,
-                ),
-              ),
-              // The field's metrics: one line of text and its two-line height.
-              _twin(_oneLineKey, _oneLineController, 1),
-              _twin(_twoLineKey, _twoLineController, 2),
-              // Drag the field's bottom edge to make it taller; a double-click
-              // returns it to the height its text takes.
-              ResizeHandle.vertical(
-                key: const Key('comment-resize'),
-                height: _fieldHeight,
-                min: math.min(_floor > 0 ? _floor : _fieldHeight(), ceiling),
-                max: ceiling,
-                grow: 1,
-                onResize: (h) => setState(() => _lines = _linesFor(h, ceiling)),
-                onEnd: () {},
-                onReset: () => setState(() => _lines = null),
-              ),
-            ],
-          ),
-        ),
-        if (names.isNotEmpty) MentionSuggestions(names: names, onPick: _pick),
-        SizedBox(height: t.space.sm),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: t.space.md,
-          runSpacing: t.space.sm,
-          children: [
-            if (widget.onCancel != null)
-              FButton(
-                key: const Key('comment-cancel'),
-                variant: FButtonVariant.outline,
-                mainAxisSize: MainAxisSize.min,
-                onPress: widget.onCancel,
-                child: const Text('Cancel'),
-              ),
-            ActionButton(
-              widget.submitLabel,
-              key: const Key('comment-send'),
-              onPress: (_) => _send(),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }
