@@ -5,6 +5,38 @@ import 'package:flutter/widgets.dart';
 import 'app_state.dart';
 import 'vim_editor/vim_keys.dart';
 
+/// What the palette searches or lists. A plain query is [scope] (the open
+/// Space); a leading `/` is [all] Spaces and `>` is [commands] only. [projects]
+/// is the project picker (`g p`), not part of the Tab cycle. Later prefixes
+/// (`#` project, `@` person or agent) add a mode here.
+enum PaletteMode {
+  scope('Space', ''),
+  all('All Spaces', '/'),
+  commands('Commands', '>'),
+  projects('Projects', '');
+
+  const PaletteMode(this.label, this.prefix);
+  final String label;
+  final String prefix;
+
+  /// The modes Tab steps through, in order.
+  static const cycle = [scope, all, commands];
+
+  /// The mode a typed first character selects, or null.
+  static PaletteMode? forPrefix(String ch) {
+    for (final m in cycle) {
+      if (m.prefix.isNotEmpty && m.prefix == ch) return m;
+    }
+    return null;
+  }
+
+  /// The next mode on Tab (the picker leaves to [scope]).
+  PaletteMode get next {
+    final i = cycle.indexOf(this);
+    return i < 0 ? scope : cycle[(i + 1) % cycle.length];
+  }
+}
+
 /// What an action runs with: the app state, plus a [context] below the
 /// Navigator for the actions that open a dialog. [openPalette] reopens the
 /// command palette (set by the UI that hosts it).
@@ -12,7 +44,7 @@ class ActionContext {
   const ActionContext(this.state, this.context, {this.openPalette});
   final AppState state;
   final BuildContext context;
-  final void Function()? openPalette;
+  final void Function({PaletteMode? mode})? openPalette;
 }
 
 /// One thing the user can do, by name: the unit the command palette lists

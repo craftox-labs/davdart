@@ -169,32 +169,32 @@ bool _canEditTarget(AppState s) => switch (targetItem(s)) {
 List<AppAction> buildActions(AppState state) {
   bool yes(AppState _) => true;
   bool notes(AppState s) => s.editable;
+  // A page of the Space you are in; in the user's own Space (or with no
+  // Space catalog) that is the personal page. [mine] always goes to the
+  // personal page, mounting the user space first.
   AppAction go(
     String id,
     String title,
     Section sec,
     List<String> kw,
-    String key, {
+    String? key, {
+    bool mine = false,
     bool Function(AppState s)? enabled,
   }) => AppAction(
     id: id,
     title: title,
     group: 'Go to',
     keywords: ['open', 'show', ...kw],
-    shortcuts: ['g $key'],
+    shortcuts: [if (key != null) 'g $key'],
     enabled: enabled ?? yes,
     run: (c) async {
-      // A personal section opens its page in the user space; the panel-only
-      // ones (Projects, Search) keep the side panel. On the phone the panel
-      // opens the side menu too (nothing else would show); Search goes on to
-      // focus its field.
-      if (c.state.personalPageOf(sec) != null) {
-        if (await c.state.openPersonalPage(sec)) focusMain(c.state);
+      final page = c.state.personalPageOf(sec)!;
+      if (!mine && c.state.inWorkspace) {
+        c.state.showWorkspacePage(page);
+        focusMain(c.state);
         return;
       }
-      c.state.openPanel(sec);
-      focusPanel(c.state);
-      if (sec == Section.search) c.state.nav.focusSearch();
+      if (await c.state.openPersonalPage(sec)) focusMain(c.state);
     },
   );
   AppAction key(
@@ -247,6 +247,8 @@ List<AppAction> buildActions(AppState state) {
       shortcuts: const ['g h'],
       enabled: yes,
       run: (c) async {
+        // Home is the user space's own place, wherever you are.
+        if (c.state.inWorkspace && !await c.state.mountUserSpace()) return;
         await c.state.activateTab(null);
         c.state.showHome();
         void f() => c.state.nav.focusArea(
@@ -257,22 +259,76 @@ List<AppAction> buildActions(AppState state) {
         WidgetsBinding.instance.addPostFrameCallback((_) => f());
       },
     ),
-    go('go.notes', 'Go to Notes', Section.notes, const ['files', 'tree'], 'n'),
-    go('go.tasks', 'Go to Tasks', Section.tasks, const ['todo', 'list'], 't'),
-    go('go.events', 'Go to Calendar', Section.events, const [
-      'agenda',
-      'calendar',
-      'events',
-    ], 'e'),
     go(
-      'go.projects',
-      'Go to Projects',
-      Section.projects,
-      const ['project', 'progress'],
-      'p',
-      enabled: (s) => s.supportsSection(Section.projects),
+      'go.inbox',
+      'Go to Inbox',
+      Section.inbox,
+      const ['captured', 'assigned'],
+      'i',
+      mine: true,
+      enabled: (s) => s.supportsNotes || s.inWorkspace,
     ),
-    go('go.search', 'Go to Search', Section.search, const ['find'], 's'),
+    go(
+      'go.notes',
+      'Go to Notes',
+      Section.notes,
+      const ['files', 'tree'],
+      'n',
+      enabled: (s) => !s.inWorkspace || s.supportsNotes,
+    ),
+    go(
+      'go.tasks',
+      'Go to Tasks',
+      Section.tasks,
+      const ['todo', 'list'],
+      't',
+      enabled: (s) => !s.inWorkspace || s.supportsTasks,
+    ),
+    go(
+      'go.events',
+      'Go to Calendar',
+      Section.events,
+      const ['agenda', 'calendar', 'events'],
+      'e',
+      enabled: (s) => !s.inWorkspace || s.supportsEvents,
+    ),
+    // From inside a Space, the personal pages stay one action away.
+    go(
+      'go.my.notes',
+      'Go to My Notes',
+      Section.notes,
+      const ['personal', 'files'],
+      null,
+      mine: true,
+      enabled: (s) => s.inWorkspace,
+    ),
+    go(
+      'go.my.tasks',
+      'Go to My Tasks',
+      Section.tasks,
+      const ['personal', 'todo'],
+      null,
+      mine: true,
+      enabled: (s) => s.inWorkspace,
+    ),
+    go(
+      'go.my.events',
+      'Go to My Calendar',
+      Section.events,
+      const ['personal', 'agenda', 'events'],
+      null,
+      mine: true,
+      enabled: (s) => s.inWorkspace,
+    ),
+    AppAction(
+      id: 'go.project',
+      title: 'Go to project...',
+      group: 'Go to',
+      keywords: const ['project', 'picker', 'scope', 'open'],
+      shortcuts: const ['g p'],
+      enabled: (s) => s.projectsByRecent.isNotEmpty || s.scopeUid != null,
+      run: (c) => c.openPalette?.call(mode: PaletteMode.projects),
+    ),
     // The open Space's projects, the recent ones first, then the way back to
     // the whole Space.
     for (final p in state.projectsByRecent)
@@ -704,12 +760,9 @@ List<AppAction> buildActions(AppState state) {
       run: (c) {
         // The main-area view's own search box (the Notes page, the Tasks page,
         // the Board, the Calendar). A view without one (Home's overview, an
-        // item page) opens the side panel's search, as `/` always has; global
-        // find itself is unchanged.
+        // item page) opens the command palette.
         if (c.state.nav.requestViewSearch()) return;
-        c.state.openSearchPanel();
-        focusPanel(c.state);
-        c.state.nav.focusSearch();
+        c.openPalette?.call();
       },
     ),
     AppAction(

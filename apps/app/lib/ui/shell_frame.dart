@@ -13,6 +13,7 @@ import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import 'app_actions.dart';
 import 'count_badge.dart';
+import 'command_palette.dart';
 import 'key_nav_ui.dart';
 import '../theme/tokens.dart';
 import 'hairline.dart';
@@ -602,10 +603,13 @@ class IconRail extends StatelessWidget {
           await openPage(d);
           return;
         }
+        // Search is the command palette, not a panel.
+        if (d.section == Section.search) {
+          await showCommandPalette(context, state);
+          return;
+        }
         state.setSection(d.section!);
         focusPanel(state);
-        // Search opens on its field, like the bar's button and `/`.
-        if (d.section == Section.search) state.nav.focusSearch();
       },
     );
 
@@ -620,13 +624,16 @@ class IconRail extends StatelessWidget {
         openWorkspace(d);
         return;
       }
+      if (d.section == Section.search) {
+        showCommandPalette(context, state);
+        return;
+      }
       // The phone has no docked panel to fold: a press only sets the section.
       if (strip) {
         state.setSection(d.section!);
       } else {
         state.pressRail(d.section!);
       }
-      if (d.section == Section.search) state.nav.focusSearch();
     }
 
     void open(SectionDef d) {

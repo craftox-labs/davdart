@@ -85,9 +85,9 @@ Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
       Section.notes ||
       Section.tasks ||
       Section.events => ProjectsPanel(state: state, onPick: onPick),
-      Section.projects => ProjectsPanel(state: state, onPick: onPick),
+      Section.projects ||
+      Section.search => ProjectsPanel(state: state, onPick: onPick),
       Section.overview => ProjectsPanel(state: state, onPick: onPick),
-      Section.search => SearchSection(state: state, onPick: onPick),
       Section.account => AccountSection(state: state, onPick: onPick),
       Section.settings => SettingsSection(state: state, onPick: onPick),
     };

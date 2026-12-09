@@ -65,7 +65,6 @@ enum Section {
 /// never be the panel's section.
 const panelSections = {
   Section.projects,
-  Section.search,
   Section.account,
   Section.settings,
 };
@@ -5878,8 +5877,6 @@ class AppState extends ChangeNotifier {
     setSection(s);
     if (narrow) openMenu?.call();
   }
-
-  void openSearchPanel() => openPanel(Section.search);
 
   /// Opens (or focuses) the main tab of note [uid]. A peek of the same note
   /// closes (one place per note). The "+" button's new note opens this way.

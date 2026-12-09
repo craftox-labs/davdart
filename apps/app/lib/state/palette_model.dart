@@ -15,6 +15,7 @@ class PaletteEntry {
     this.id,
     this.hint,
     this.uid,
+    this.detail,
   });
 
   /// The heading the row sits under (Recent, an action group, Actions,
@@ -30,10 +31,19 @@ class PaletteEntry {
 
   /// The item's uid, for a hit.
   final String? uid;
+
+  /// Muted text before the hint: the Space of a cross-Space hit.
+  final String? detail;
   final FutureOr<void> Function(ActionContext c) run;
 }
 
 const maxItemHits = 5;
+
+/// Hits per kind when searching every Space.
+const maxAllHits = 8;
+
+/// Actions offered first when nothing is typed and no recent covers them.
+const suggestedActionIds = ['note.new', 'task.new', 'event.new', 'go.home'];
 
 /// Ids of the actions offered up front for the open item, in this order
 /// (the existing 'Selected item' entries; each also needs to be enabled).
@@ -57,6 +67,8 @@ List<PaletteEntry> paletteEntries(
   String query, {
   List<String> recents = const [],
   bool apple = false,
+  PaletteMode mode = PaletteMode.scope,
+  List<SpaceHit> hits = const [],
 }) {
   PaletteEntry of(AppAction a, String group) => PaletteEntry(
     group: group,
@@ -70,6 +82,24 @@ List<PaletteEntry> paletteEntries(
       if (a.listed && a.enabled(state)) a,
   ];
   final q = query.trim();
+  if (mode == PaletteMode.projects) return _projectEntries(state, {for (final a in on) a.id: a}, q);
+  if (mode == PaletteMode.all) {
+    return [
+      for (final (group, test) in <(String, bool Function(SpaceHit))>[
+        ('Notes', (h) => !h.isTask && !h.isEvent),
+        ('Tasks', (h) => h.isTask),
+        ('Events', (h) => h.isEvent),
+      ])
+        for (final h in hits.where(test).take(maxAllHits))
+          PaletteEntry(
+            group: group,
+            title: h.note.summary,
+            uid: h.note.uid,
+            detail: h.space.name,
+            run: (c) => c.state.openHit(h),
+          ),
+    ];
+  }
   if (q.isEmpty) {
     final byId = {for (final a in on) a.id: a};
     final context = state.openItemUid == null
@@ -82,13 +112,26 @@ List<PaletteEntry> paletteEntries(
       for (final id in recents)
         if (byId[id] != null && !context.contains(byId[id])) byId[id]!,
     ];
+    final suggested = [
+      for (final id in suggestedActionIds)
+        if (byId[id] != null &&
+            !recent.contains(byId[id]) &&
+            !context.contains(byId[id]))
+          byId[id]!,
+    ];
+    final commandsOnly = mode == PaletteMode.commands;
     return [
       for (final a in context) of(a, 'This item'),
-      for (final uid in state.recentItemUids())
-        _itemHit('Recent items', uid, state.findItem(uid)),
+      if (!commandsOnly)
+        for (final uid in state.recentItemUids())
+          _itemHit('Recent items', uid, state.findItem(uid)),
       for (final a in recent) of(a, 'Recent'),
+      for (final a in suggested) of(a, 'Suggested'),
       for (final a in on)
-        if (!recent.contains(a) && !context.contains(a)) of(a, a.group),
+        if (!recent.contains(a) &&
+            !context.contains(a) &&
+            !suggested.contains(a))
+          of(a, a.group),
     ];
   }
   final out = <PaletteEntry>[
@@ -100,6 +143,7 @@ List<PaletteEntry> paletteEntries(
     ))
       of(a, 'Actions'),
   ];
+  if (mode == PaletteMode.commands) return out;
   PaletteEntry hit(String group, String uid, String title) =>
       _hit(group, uid, title);
   out.addAll(
@@ -130,6 +174,38 @@ List<PaletteEntry> paletteEntries(
     ).take(maxItemHits).map((e) => hit('Events', e.uid, e.summary)),
   );
   return out;
+}
+
+/// The project picker: the whole Space (while a project is open), then the
+/// Space's projects, recent first, narrowed by [q]. Rows run the registry's
+/// `project.go.*` actions, so the picker and the palette act the same way.
+List<PaletteEntry> _projectEntries(
+  AppState state,
+  Map<String, AppAction> byId,
+  String q,
+) {
+  PaletteEntry? row(String id, String title) {
+    final a = byId[id];
+    if (a == null) return null;
+    return PaletteEntry(group: 'Projects', title: title, id: id, run: a.run);
+  }
+
+  final projects = [
+    for (final p in state.projectsByRecent)
+      if (byId['project.go.${p.uid}'] != null) p,
+  ];
+  final ranked = q.isEmpty
+      ? projects
+      : rankBy(q, projects, (p) => p.summary, (_) => const []);
+  final all = row('project.go.all', 'The whole Space');
+  return [
+    if (all != null && (q.isEmpty || matchScore(q, 'whole space') != null)) all,
+    for (final p in ranked)
+      ?row(
+        'project.go.${p.uid}',
+        p.summary.isEmpty ? 'Untitled' : p.summary,
+      ),
+  ];
 }
 
 PaletteEntry _hit(String group, String uid, String title) => PaletteEntry(
