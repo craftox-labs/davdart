@@ -231,6 +231,49 @@ Map<String, String>? wakeEnv(String agent, String event, List<String> uids) {
   };
 }
 
+/// Pids below [pid] (children, grandchildren, ...), read from
+/// `/proc/<pid>/task/*/children`. Linux only; empty elsewhere.
+List<int> descendantPids(int pid) {
+  final out = <int>[];
+  final todo = [pid];
+  while (todo.isNotEmpty) {
+    final p = todo.removeLast();
+    try {
+      for (final t in Directory('/proc/$p/task').listSync()) {
+        final f = File('${t.path}/children');
+        if (!f.existsSync()) continue;
+        for (final c in f.readAsStringSync().split(' ')) {
+          final n = int.tryParse(c.trim());
+          if (n != null && !out.contains(n)) {
+            out.add(n);
+            todo.add(n);
+          }
+        }
+      }
+    } on FileSystemException {
+      // gone already
+    }
+  }
+  return out;
+}
+
+/// Stops [pid] and everything it started: SIGTERM to the process and its
+/// descendants, then after [grace] SIGKILL to whatever is left. Best effort
+/// and Linux only (Dart cannot start a process group; a descendant that
+/// detaches itself with `setsid` or double-forks away before the timeout is
+/// not found).
+Future<void> killTree(int pid, {Duration grace = const Duration(seconds: 2)}) async {
+  final all = [pid, ...descendantPids(pid)];
+  for (final p in all) {
+    Process.killPid(p, ProcessSignal.sigterm);
+  }
+  await Future<void>.delayed(grace);
+  final left = {...all, ...descendantPids(pid)};
+  for (final p in left) {
+    Process.killPid(p, ProcessSignal.sigkill);
+  }
+}
+
 /// The default [WakeRunner]: runs [executable] with [args], no shell, an
 /// environment of PATH and HOME plus the given values, output discarded,
 /// killed after [timeout]. The path comes from the server's own environment
@@ -239,6 +282,7 @@ WakeRunner execWakeRunner(
   String executable, {
   List<String> args = const [],
   Duration timeout = const Duration(seconds: 120),
+  Duration killGrace = const Duration(seconds: 2),
   Map<String, String>? inherited,
 }) {
   final base = inherited ?? Platform.environment;
@@ -264,7 +308,7 @@ WakeRunner execWakeRunner(
     var timedOut = false;
     final timer = Timer(timeout, () {
       timedOut = true;
-      p.kill(ProcessSignal.sigkill);
+      unawaited(killTree(p.pid, grace: killGrace));
     });
     final code = await p.exitCode;
     timer.cancel();
@@ -287,6 +331,16 @@ WakeRunner? wakeRunnerFromEnv(Map<String, String> env,
       .where((a) => a.isNotEmpty)
       .toList();
   return execWakeRunner(exe, args: args, timeout: timeout, inherited: env);
+}
+
+/// Who is being woken right now, shared by the dispatcher and the wake test
+/// endpoint: an agent in [busy] has a round or test in flight, and at most
+/// [maxRunning] wake programs run at once across all agents.
+class WakeGate {
+  static const maxRunning = 2;
+  final busy = <String>{};
+  int running = 0;
+  bool get full => running >= maxRunning;
 }
 
 const maxWebhookAttempts = 8;
@@ -334,6 +388,7 @@ class WebhookDispatcher {
     required this.stateFile,
     required this.send,
     this.wake,
+    WakeGate? gate,
     this.debounce = const Duration(seconds: 5),
     this.interval = const Duration(seconds: 15),
     this.maxItems = _defaultMaxItems,
@@ -342,7 +397,11 @@ class WebhookDispatcher {
     Random? random,
   })  : _now = clock ?? DateTime.now,
         _log = log ?? ((s) => stderr.writeln(s)),
-        _rnd = random ?? Random.secure();
+        _rnd = random ?? Random.secure(),
+        gate = gate ?? WakeGate();
+
+  /// In-flight agents and the global cap on wake runs (see [WakeGate]).
+  final WakeGate gate;
 
   /// The registry entries. Throwing means the read failed: the round is
   /// skipped and nothing is pruned.
@@ -365,7 +424,8 @@ class WebhookDispatcher {
   final Random _rnd;
 
   Timer? _timer;
-  final _busy = <String>{};
+  Set<String> get _busy => gate.busy;
+  final _detached = <Future<void>>{};
   Map<String, Object?>? _state;
 
   void start() {
@@ -399,6 +459,14 @@ class WebhookDispatcher {
     tmp.renameSync(stateFile);
   }
 
+  /// Completes when every detached wake round has finished (for tests and
+  /// shutdown).
+  Future<void> idle() async {
+    while (_detached.isNotEmpty) {
+      await Future.wait(_detached.toList());
+    }
+  }
+
   /// One polling round over all agents (each on its own, see the class doc).
   Future<void> tick() async {
     final List<AgentEntry> hooked;
@@ -418,15 +486,25 @@ class WebhookDispatcher {
       final before = st.length;
       st.removeWhere((k, _) => !hooked.any((a) => a.name == k));
       if (st.length != before) _save();
-      await Future.wait([
-        for (final a in hooked)
-          if (_busy.add(a.name))
-            _round(a, st)
-                .catchError((Object e) {
-                  _log('webhooks: ${a.name}: round failed (${e.runtimeType})');
-                })
-                .whenComplete(() => _busy.remove(a.name)),
-      ]);
+      Future<void> guarded(AgentEntry a) => _round(a, st)
+          .catchError((Object e) {
+            _log('webhooks: ${a.name}: round failed (${e.runtimeType})');
+          })
+          .whenComplete(() => _busy.remove(a.name));
+      // Wake rounds can wait on a debounce and a long program: they run
+      // detached so they never hold up the other agents' webhooks.
+      final webhooks = <Future<void>>[];
+      for (final a in hooked) {
+        if (!_busy.add(a.name)) continue;
+        if (a.wake == 'exec') {
+          late final Future<void> f;
+          f = guarded(a).whenComplete(() => _detached.remove(f));
+          _detached.add(f);
+        } else {
+          webhooks.add(guarded(a));
+        }
+      }
+      await Future.wait(webhooks);
     } catch (e) {
       _log('webhooks: round failed (${e.runtimeType})');
     }
@@ -546,16 +624,37 @@ class WebhookDispatcher {
       }
       if (batch.isNotEmpty) {
         final now = _now();
-        final env = wakeEnv(a.name, 'inbox',
-            [for (final (i, _) in batch) i.uid]);
+        // A bad uid (or name) never reaches the program and never blocks the
+        // good ones: those items are marked failed, the rest run.
+        final good = <(WebhookItem, Map<String, Object?>)>[];
+        for (final b in batch) {
+          if (wakeEnv(a.name, 'inbox', [b.$1.uid]) == null) {
+            b.$2['state'] = 'failed';
+            _log('webhooks: ${a.name}: item uid not allowed, skipped');
+          } else {
+            good.add(b);
+          }
+        }
         final run = wake;
-        final r = env == null
-            ? const WebhookResult(null, 'failed')
-            : run == null
+        if (good.isNotEmpty) {
+          if (gate.full) {
+            _log('webhooks: ${a.name}: wake runs busy, retry next round');
+            _save();
+            return;
+          }
+          final env = wakeEnv(a.name, 'inbox', [for (final b in good) b.$1.uid])!;
+          gate.running++;
+          final WebhookResult r;
+          try {
+            r = run == null
                 ? const WebhookResult(null, 'not_configured')
                 : await run(env);
-        for (final (_, e) in batch) {
-          _record(a, e, r, now);
+          } finally {
+            gate.running--;
+          }
+          for (final b in good) {
+            _record(a, b.$2, r, now);
+          }
         }
         _evict(items);
         _save();
