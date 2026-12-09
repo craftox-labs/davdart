@@ -206,6 +206,89 @@ Future<WebhookResult> deliverWebhook({
   }, body);
 }
 
+/// Runs the operator's wake program once. [env] holds only DAVDART_* values;
+/// the result is ok, or one of the fixed phrases `failed` / `timeout` /
+/// `not_configured` (never program output).
+typedef WakeRunner = Future<WebhookResult> Function(Map<String, String> env);
+
+final _wakeUid = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._@-]{0,199}$');
+
+/// Builds the environment for one wake run, or null when [agent] or any of
+/// [uids] is not safe to pass (a hostile agent name or uid never reaches the
+/// program). Only validated names and uids go in: no titles, no free text.
+Map<String, String>? wakeEnv(String agent, String event, List<String> uids) {
+  final name = cleanName(agent);
+  if (name == null || name != agent) return null;
+  if (event != 'inbox' && event != 'ping') return null;
+  for (final u in uids) {
+    if (!_wakeUid.hasMatch(u)) return null;
+  }
+  return {
+    'DAVDART_AGENT': name,
+    'DAVDART_EVENT': event,
+    'DAVDART_ITEM_UIDS': uids.join(','),
+    'DAVDART_ITEM_COUNT': '${uids.length}',
+  };
+}
+
+/// The default [WakeRunner]: runs [executable] with [args], no shell, an
+/// environment of PATH and HOME plus the given values, output discarded,
+/// killed after [timeout]. The path comes from the server's own environment
+/// only (see [wakeRunnerFromEnv]).
+WakeRunner execWakeRunner(
+  String executable, {
+  List<String> args = const [],
+  Duration timeout = const Duration(seconds: 120),
+  Map<String, String>? inherited,
+}) {
+  final base = inherited ?? Platform.environment;
+  return (env) async {
+    final Process p;
+    try {
+      p = await Process.start(
+        executable,
+        args,
+        environment: {
+          for (final k in const ['PATH', 'HOME'])
+            if (base[k] != null) k: base[k]!,
+          ...env,
+        },
+        includeParentEnvironment: false,
+        runInShell: false,
+      );
+    } on ProcessException {
+      return const WebhookResult(null, 'failed');
+    }
+    unawaited(p.stdout.drain<void>().catchError((Object _) {}));
+    unawaited(p.stderr.drain<void>().catchError((Object _) {}));
+    var timedOut = false;
+    final timer = Timer(timeout, () {
+      timedOut = true;
+      p.kill(ProcessSignal.sigkill);
+    });
+    final code = await p.exitCode;
+    timer.cancel();
+    if (timedOut) return const WebhookResult(null, 'timeout');
+    return code == 0
+        ? const WebhookResult(200)
+        : const WebhookResult(null, 'failed');
+  };
+}
+
+/// The runner configured by the operator, or null when the feature is off:
+/// `DAVDART_WAKE_EXEC` (program path, no shell) and optional
+/// `DAVDART_WAKE_EXEC_ARGS` (space-separated arguments, no quoting).
+WakeRunner? wakeRunnerFromEnv(Map<String, String> env,
+    {Duration timeout = const Duration(seconds: 120)}) {
+  final exe = (env['DAVDART_WAKE_EXEC'] ?? '').trim();
+  if (exe.isEmpty) return null;
+  final args = (env['DAVDART_WAKE_EXEC_ARGS'] ?? '')
+      .split(' ')
+      .where((a) => a.isNotEmpty)
+      .toList();
+  return execWakeRunner(exe, args: args, timeout: timeout, inherited: env);
+}
+
 const maxWebhookAttempts = 8;
 const maxDeliveriesPerTick = 20;
 const _defaultMaxItems = 2000;
@@ -250,6 +333,8 @@ class WebhookDispatcher {
     required this.source,
     required this.stateFile,
     required this.send,
+    this.wake,
+    this.debounce = const Duration(seconds: 5),
     this.interval = const Duration(seconds: 15),
     this.maxItems = _defaultMaxItems,
     DateTime Function()? clock,
@@ -265,6 +350,14 @@ class WebhookDispatcher {
   final InboxSource source;
   final String stateFile;
   final WebhookSender send;
+
+  /// Runs the wake program for agents with wake=exec; null = feature off
+  /// (such agents are ignored).
+  final WakeRunner? wake;
+
+  /// Pause after new items are seen and before the program runs, so items
+  /// opened together wake the agent once.
+  final Duration debounce;
   final Duration interval;
   final int maxItems;
   final DateTime Function() _now;
@@ -312,7 +405,9 @@ class WebhookDispatcher {
     try {
       hooked = [
         for (final a in agents())
-          if (a.webhook != null && a.webhookSecret != null) a,
+          if ((a.webhook != null && a.webhookSecret != null) ||
+              (a.wake == 'exec' && wake != null))
+            a,
       ];
     } catch (_) {
       _log('webhooks: agents file unreadable, round skipped');
@@ -338,16 +433,19 @@ class WebhookDispatcher {
   }
 
   Future<void> _round(AgentEntry a, Map<String, Object?> st) async {
-    final hook =
-        sha256.convert(utf8.encode('${a.webhook}|${a.webhookSince}')).toString();
+    final exec = a.wake == 'exec';
+    final setAt = exec ? a.wakeSince : a.webhookSince;
+    final hook = sha256
+        .convert(utf8.encode(exec ? 'exec|$setAt' : '${a.webhook}|$setAt'))
+        .toString();
     var s = st[a.name] as Map<String, Object?>?;
     var bootstrap = false;
     if (s == null || s['hook'] != hook) {
-      // New or changed webhook: only items created after it was set count.
-      // Without a recorded time (older registry entry) the baseline is now,
-      // and items without a creation time seen this round are skipped.
-      final since = DateTime.tryParse(a.webhookSince ?? '') ?? _now();
-      bootstrap = a.webhookSince == null;
+      // New or changed webhook (or wake): only items created after it was set
+      // count. Without a recorded time (older registry entry) the baseline is
+      // now, and items without a creation time seen this round are skipped.
+      final since = DateTime.tryParse(setAt ?? '') ?? _now();
+      bootstrap = setAt == null;
       s = st[a.name] = {
         'hook': hook,
         'since': since.toUtc().toIso8601String(),
@@ -369,6 +467,11 @@ class WebhookDispatcher {
     var dirty = items.keys.any((k) => !openUids.contains(k));
     items.removeWhere((uid, _) => !openUids.contains(uid));
     var sent = 0;
+    // Exec wake: due items are collected here and the program runs once for
+    // the batch; webhooks are delivered one by one inside the loop.
+    final batch = <(WebhookItem, Map<String, Object?>)>[];
+    Future<void> scan(List<WebhookItem> open) async {
+    batch.clear();
     for (final i in open) {
       if (sent >= maxDeliveriesPerTick) break;
       var e = items[i.uid] as Map<String, Object?>?;
@@ -408,32 +511,83 @@ class WebhookDispatcher {
       }
       final now = _now();
       if ((e['next'] as int) > now.millisecondsSinceEpoch) continue;
+      if (exec) {
+        batch.add((i, e));
+        sent++;
+        continue;
+      }
       final r = await _deliver(a, i, e['delivery'] as String, now);
       sent++;
-      final n = (e['attempts'] as int) + 1;
-      e['attempts'] = n;
-      if (r.ok) {
-        e
-          ..['state'] = 'delivered'
-          ..['next'] = 0;
-      } else if (n >= maxWebhookAttempts) {
-        e['state'] = 'failed';
-        _log('webhooks: ${a.name}: giving up after $n attempts '
-            '(${r.status ?? r.error})');
-      } else {
-        e['next'] = now.add(webhookBackoff(n)).millisecondsSinceEpoch;
-        _log('webhooks: ${a.name}: delivery failed, attempt $n '
-            '(${r.status ?? r.error})');
+      if (!_record(a, e, r, now)) {
+        _evict(items);
+        _save();
+        dirty = false;
+        break; // one failure ends this agent's round
       }
       _evict(items);
       _save();
       dirty = false;
-      if (!r.ok) break; // one failure ends this agent's round
+    }
+    }
+
+    await scan(open);
+    if (exec && batch.isNotEmpty) {
+      // Debounce: wait, look again so items opened meanwhile join the run.
+      await Future<void>.delayed(debounce);
+      try {
+        final again = await source(a.name);
+        final uids = {for (final x in again) x.uid};
+        items.removeWhere((uid, _) => !uids.contains(uid));
+        sent = 0;
+        await scan(again);
+      } catch (_) {
+        _log('webhooks: ${a.name}: inbox unreadable, round skipped');
+        return;
+      }
+      if (batch.isNotEmpty) {
+        final now = _now();
+        final env = wakeEnv(a.name, 'inbox',
+            [for (final (i, _) in batch) i.uid]);
+        final run = wake;
+        final r = env == null
+            ? const WebhookResult(null, 'failed')
+            : run == null
+                ? const WebhookResult(null, 'not_configured')
+                : await run(env);
+        for (final (_, e) in batch) {
+          _record(a, e, r, now);
+        }
+        _evict(items);
+        _save();
+        dirty = false;
+      }
     }
     if (dirty) {
       _evict(items);
       _save();
     }
+  }
+
+  /// Applies one attempt's result to an item's state; returns whether it
+  /// succeeded.
+  bool _record(AgentEntry a, Map<String, Object?> e, WebhookResult r,
+      DateTime now) {
+    final n = (e['attempts'] as int) + 1;
+    e['attempts'] = n;
+    if (r.ok) {
+      e
+        ..['state'] = 'delivered'
+        ..['next'] = 0;
+    } else if (n >= maxWebhookAttempts) {
+      e['state'] = 'failed';
+      _log('webhooks: ${a.name}: giving up after $n attempts '
+          '(${r.status ?? r.error})');
+    } else {
+      e['next'] = now.add(webhookBackoff(n)).millisecondsSinceEpoch;
+      _log('webhooks: ${a.name}: delivery failed, attempt $n '
+          '(${r.status ?? r.error})');
+    }
+    return r.ok;
   }
 
   void _evict(Map<String, Object?> items) {
