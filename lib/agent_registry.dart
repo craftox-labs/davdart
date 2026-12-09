@@ -88,6 +88,7 @@ class AgentEntry {
     this.webhookSince,
     this.wake,
     this.wakeSince,
+    this.spaces,
   });
   final String name;
   final AgentRole role;
@@ -110,6 +111,12 @@ class AgentEntry {
   final String? wake;
   final String? wakeSince;
 
+  /// The Spaces (CalDAV collection hrefs) the agent may use. Null (field
+  /// absent) = legacy entry, every Space. Empty = no Space at all. This is
+  /// the grant list: it stays the source of an agent's access when agents
+  /// become accounts with grants.
+  final List<String>? spaces;
+
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
@@ -123,7 +130,8 @@ class AgentEntry {
       webhookSecret: webhookSecret,
       webhookSince: webhookSince,
       wake: wake,
-      wakeSince: wakeSince);
+      wakeSince: wakeSince,
+      spaces: spaces);
 
   /// A copy with a new token hash (any plain token is dropped).
   AgentEntry withHash(String hash) => AgentEntry(
@@ -135,7 +143,8 @@ class AgentEntry {
       webhookSecret: webhookSecret,
       webhookSince: webhookSince,
       wake: wake,
-      wakeSince: wakeSince);
+      wakeSince: wakeSince,
+      spaces: spaces);
 
   /// A copy with the webhook set (both given) or cleared (both null).
   AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
@@ -150,7 +159,8 @@ class AgentEntry {
       webhookSince: url == null ? null : since,
       // A webhook replaces the built-in wake; clearing it leaves wake alone.
       wake: url == null ? wake : null,
-      wakeSince: url == null ? wakeSince : null);
+      wakeSince: url == null ? wakeSince : null,
+      spaces: spaces);
 
   /// A copy with the built-in wake set to [kind] (`exec`) or cleared (null).
   /// Setting it clears any webhook and its secret.
@@ -164,7 +174,22 @@ class AgentEntry {
       webhookSecret: kind == null ? webhookSecret : null,
       webhookSince: kind == null ? webhookSince : null,
       wake: kind,
-      wakeSince: kind == null ? null : since);
+      wakeSince: kind == null ? null : since,
+      spaces: spaces);
+
+  /// A copy with the Space list set ([list]) or reset to all Spaces (null).
+  AgentEntry withSpaces(List<String>? list) => AgentEntry(
+      name: name,
+      role: role,
+      sha256: sha256,
+      token: token,
+      created: created,
+      webhook: webhook,
+      webhookSecret: webhookSecret,
+      webhookSince: webhookSince,
+      wake: wake,
+      wakeSince: wakeSince,
+      spaces: list);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -177,6 +202,7 @@ class AgentEntry {
         if (webhookSince != null) 'webhookSince': webhookSince,
         if (wake != null) 'wake': wake,
         if (wakeSince != null) 'wakeSince': wakeSince,
+        if (spaces != null) 'spaces': spaces,
       };
 
   /// Never shows the token or hash.
@@ -258,6 +284,19 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (wakeSince != null && wakeSince is! String) {
       throw FormatException('$where ($name): wakeSince must be a string');
     }
+    final spacesRaw = e['spaces'];
+    List<String>? spaces;
+    if (spacesRaw != null) {
+      if (spacesRaw is! List || spacesRaw.any((x) => x is! String)) {
+        throw FormatException(
+            '$where ($name): spaces must be a list of collection hrefs');
+      }
+      try {
+        spaces = checkSpaces(spacesRaw.cast<String>());
+      } on FormatException catch (x) {
+        throw FormatException('$where ($name): ${x.message}');
+      }
+    }
     if (wake != null && webhook != null) {
       throw FormatException('$where ($name): give either wake or webhook');
     }
@@ -273,11 +312,28 @@ List<AgentEntry> parseAgentEntries(String text) {
       webhookSince: webhookSince as String?,
       wake: wake as String?,
       wakeSince: wakeSince as String?,
+      spaces: spaces,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
     }
     out.add(entry);
+  }
+  return out;
+}
+
+/// [list] cleaned for storing as an agent's Spaces: each href trimmed, no
+/// empty ones, no duplicates (order kept). Throws [FormatException] for an
+/// entry that is empty or has whitespace inside.
+List<String> checkSpaces(Iterable<String> list) {
+  final out = <String>[];
+  for (final raw in list) {
+    final h = raw.trim();
+    if (h.isEmpty || RegExp(r'\s').hasMatch(h)) {
+      throw const FormatException(
+          'a Space must be a collection href without spaces');
+    }
+    if (!out.contains(h)) out.add(h);
   }
   return out;
 }
@@ -412,6 +468,16 @@ class FileAgentRegistry implements AgentRegistry {
     }
   }
 
+  /// The Spaces [name] may use: null = all (legacy entry, or no such agent;
+  /// callers resolve the identity first), a list = only those.
+  List<String>? spacesOf(String name) {
+    _refresh();
+    for (final e in _entriesField) {
+      if (e.name == name) return e.spaces;
+    }
+    return null;
+  }
+
   @override
   AgentIdentity? current(String name) {
     _refresh();
@@ -476,6 +542,7 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 webhookSince: e.webhookSince,
                 wake: e.wake,
                 wakeSince: e.wakeSince,
+                spaces: e.spaces,
               ),
     ];
     tmp.writeAsStringSync(
@@ -550,8 +617,9 @@ String checkWebhookUrl(String url) {
 /// Adds an agent and returns its new token (shown once: only its hash is
 /// stored). 32 random bytes, base64url.
 String addAgent(String path, String name, AgentRole role,
-    {DateTime? now, String? forbidName}) {
+    {DateTime? now, String? forbidName, List<String>? spaces}) {
   final n = checkNewAgentName(name, forbid: forbidName);
+  final sp = spaces == null ? null : checkSpaces(spaces);
   return _locked(path, () {
     final entries = readAgentEntries(path);
     if (entries.any((e) => e.name == n)) throw AgentExistsException(n);
@@ -561,6 +629,7 @@ String addAgent(String path, String name, AgentRole role,
       role: role,
       sha256: hashAgentToken(token),
       created: (now ?? DateTime.now()).toUtc().toIso8601String(),
+      spaces: sp,
     ));
     writeAgentEntries(path, entries);
     return token;
@@ -676,6 +745,8 @@ AgentUpdate? updateAgent(
   String? webhookUrl,
   bool setWake = false,
   String? wake,
+  bool setSpaces = false,
+  List<String>? spaces,
 }) {
   if (setWake && wake != null && wake != 'exec') {
     throw const FormatException('wake must be "exec" or null');
@@ -683,6 +754,7 @@ AgentUpdate? updateAgent(
   if (setWake && setWebhook && wake != null && webhookUrl != null) {
     throw const FormatException('give either wake or webhook, not both');
   }
+  final sp = setSpaces && spaces != null ? checkSpaces(spaces) : null;
   final url = setWebhook && webhookUrl != null
       ? checkWebhookUrl(webhookUrl)
       : null;
@@ -700,6 +772,7 @@ AgentUpdate? updateAgent(
     if (setWake) {
       e = e.withWake(wake, DateTime.now().toUtc().toIso8601String());
     }
+    if (setSpaces) e = e.withSpaces(sp);
     entries[i] = e;
     writeAgentEntries(path, entries);
     return AgentUpdate(e, secret);

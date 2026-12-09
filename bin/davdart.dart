@@ -59,8 +59,10 @@ aliases (old output kept): list, board, show TEXT, add TITLE [BODY], new TITLE [
   folder TITLE [--under MATCH] (text on stdin), export DIR [--no-threads] (backup: includes comment/inbox notes), rm UID
 dates: YYYY-MM-DD or YYYY-MM-DDTHH:MM[:SS][Z]
 agents (MCP per-agent tokens; no network; file: --file PATH, else DAVDART_AGENTS_FILE, else ~/.config/davdart/agents.json):
-  agents add NAME --role reader|contributor|lead   (prints the token ONCE; the file keeps only its sha256)
+  agents add NAME --role reader|contributor|lead [--spaces HREF,HREF]   (prints the token ONCE; the file keeps only its sha256;
+                                                    without --spaces the agent may use every Space)
   agents list | revoke NAME | role NAME ROLE        (the MCP server picks changes up on the next request)
+  agents spaces NAME HREF,HREF|all|none             (limit the agent to those Spaces; all = no limit; none = no Space)
   agents webhook NAME URL|off                       (prints the signing secret ONCE; deliveries: see docs/webhooks.md)
 exit codes: 0 ok, 1 failed, 2 usage, 3 refused by an access flag
 config: url (the collection), user, password, optional home (calendar home for collections) in
@@ -1284,6 +1286,9 @@ class _Ctx {
   }
 }
 
+List<String> _splitSpaces(String s) =>
+    checkSpaces(s.split(',').where((x) => x.trim().isNotEmpty));
+
 /// `davdart agents ...`: manages the MCP agents file (see `--tokens-file` of
 /// davdart_mcp). Never prints a stored token; `add` prints the new one once.
 int _agentsCommand(
@@ -1308,13 +1313,17 @@ int _agentsCommand(
     switch (sub) {
       case 'add':
         if (rest.length != 2) {
-          e.writeln('usage: agents add NAME --role reader|contributor|lead');
+          e.writeln('usage: agents add NAME --role reader|contributor|lead '
+              '[--spaces HREF,HREF]');
           return 2;
         }
         final r = role(p.opt('role'));
         if (r == null) return 2;
-        final token = addAgent(path, rest[1], r);
+        final sp = p.opt('spaces');
+        final token = addAgent(path, rest[1], r,
+            spaces: sp == null ? null : _splitSpaces(sp));
         o.writeln('agent ${rest[1]} (${r.name}) added to $path');
+        if (sp != null) o.writeln('Spaces: ${_splitSpaces(sp).join(', ')}');
         o.writeln('token (shown once, not stored): $token');
         o.writeln('MCP: send it as "Authorization: Bearer <token>" to the '
             'server\'s /mcp URL (davdart_mcp --http PORT --tokens-file $path)');
@@ -1324,13 +1333,19 @@ int _agentsCommand(
         if (p.flag('json')) {
           o.writeln(jsonEncode([
             for (final a in entries)
-              {'name': a.name, 'role': a.role.name, 'created': a.created},
+              {
+                'name': a.name,
+                'role': a.role.name,
+                'created': a.created,
+                'spaces': a.spaces,
+              },
           ]));
         } else if (entries.isEmpty) {
           o.writeln('no agents in $path');
         } else {
           for (final a in entries) {
-            o.writeln('${a.name}\t${a.role.name}\t${a.created ?? '-'}');
+            o.writeln('${a.name}\t${a.role.name}\t${a.created ?? '-'}\t'
+                '${a.spaces == null ? 'all Spaces' : a.spaces!.isEmpty ? 'no Spaces' : a.spaces!.join(',')}');
           }
         }
         return 0;
@@ -1358,6 +1373,23 @@ int _agentsCommand(
         }
         o.writeln('${rest[1]} is now ${r.name}');
         return 0;
+      case 'spaces':
+        if (rest.length != 3) {
+          e.writeln('usage: agents spaces NAME HREF,HREF|all|none');
+          return 2;
+        }
+        final all = rest[2] == 'all';
+        final list = all ? null : (rest[2] == 'none' ? <String>[] : _splitSpaces(rest[2]));
+        if (updateAgent(path, rest[1], setSpaces: true, spaces: list) == null) {
+          e.writeln('no agent "${rest[1]}" in $path');
+          return 1;
+        }
+        o.writeln(list == null
+            ? '${rest[1]} may use all Spaces'
+            : list.isEmpty
+                ? '${rest[1]} has no Spaces'
+                : '${rest[1]} is limited to: ${list.join(', ')}');
+        return 0;
       case 'webhook':
         if (rest.length != 3) {
           e.writeln('usage: agents webhook NAME URL|off');
@@ -1382,7 +1414,7 @@ int _agentsCommand(
         }
         return 0;
       default:
-        e.writeln('usage: agents add|list|revoke|role|webhook (see davdart --help)');
+        e.writeln('usage: agents add|list|revoke|role|spaces|webhook (see davdart --help)');
         return 2;
     }
   } on FormatException catch (x) {
