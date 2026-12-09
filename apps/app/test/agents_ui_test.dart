@@ -65,7 +65,7 @@ void main() {
       findsOneWidget,
     );
     expect(t.widget<Text>(_k('agent-meta-claude')).data, contains('Webhook on'));
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No webhook'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No wake-up'));
     expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3d'));
   });
 
@@ -393,60 +393,203 @@ void main() {
     expect(_k('connect-warning'), findsNothing);
   });
 
-  testWidgets('row menu: change role', (t) async {
-    final api = FakeAgentsApi([_agent('bot')]);
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agent-more-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-role-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-role-pick-contributor'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-role-save'));
-    await t.pumpAndSettle();
-    expect(api.calls, contains('role bot contributor'));
-    expect(
-      find.descendant(
-        of: _k('agent-role-bot'),
-        matching: find.text('Contributor'),
-      ),
-      findsOneWidget,
-    );
-  });
+  group('Edit dialog', () {
+    Future<void> openEdit(
+      WidgetTester t,
+      AppState s,
+      String name, {
+      bool listOpen = false,
+    }) async {
+      if (!listOpen) await _open(t, s);
+      await t.tap(_k('agent-more-$name'));
+      await t.pumpAndSettle();
+      await t.tap(_k('agent-menu-edit-$name'));
+      await t.pumpAndSettle();
+    }
 
-  testWidgets('row menu: webhook shows its secret once, then removes it', (
-    t,
-  ) async {
-    final api = FakeAgentsApi([_agent('bot')]);
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agent-more-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-webhook-bot'));
-    await t.pumpAndSettle();
-    await t.enterText(_k('agent-webhook-url'), 'nonsense');
-    await t.tap(_k('agent-webhook-save'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('http or https'), findsOneWidget);
-    await t.enterText(_k('agent-webhook-url'), 'https://h.test/hook');
-    await t.tap(_k('agent-webhook-save'));
-    await t.pumpAndSettle();
-    expect(api.calls, contains('webhook bot https://h.test/hook'));
-    expect(_k('webhook-secret-warning'), findsOneWidget);
-    expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
-    await t.tap(_k('webhook-secret-done'));
-    await t.pumpAndSettle();
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Webhook on'));
-    // Remove it again.
-    await t.tap(_k('agent-more-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-webhook-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-webhook-remove'));
-    await t.pumpAndSettle();
-    expect(api.calls, contains('webhook bot null'));
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No webhook'));
+    testWidgets('the menu is Edit, Rotate, Revoke', (t) async {
+      final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
+      await _open(t, s);
+      await t.tap(_k('agent-more-bot'));
+      await t.pumpAndSettle();
+      expect(_k('agent-menu-edit-bot'), findsOneWidget);
+      expect(_k('agent-menu-rotate-bot'), findsOneWidget);
+      expect(_k('agent-menu-revoke-bot'), findsOneWidget);
+      expect(_k('agent-menu-role-bot'), findsNothing);
+      expect(_k('agent-menu-webhook-bot'), findsNothing);
+      expect(_k('agent-menu-test-bot'), findsNothing);
+      expect(_k('agent-menu-testwake-bot'), findsNothing);
+    });
+
+    testWidgets('changes the role and the wake-up with one Save', (t) async {
+      final api = FakeAgentsApi([_agent('bot')])..wakeExec = true;
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'bot');
+      await t.tap(_k('agent-role-pick-contributor'));
+      await t.pumpAndSettle();
+      await t.tap(_k('connect-wake-auto'));
+      await t.pumpAndSettle();
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(api.calls, containsAllInOrder(['role bot contributor', 'wake bot true']));
+      expect(_k('agent-edit-save'), findsNothing, reason: 'dialog closed');
+      expect(api.agents.single.role, AgentRole.contributor);
+      expect(api.agents.single.wake, 'exec');
+      expect(
+        find.descendant(
+          of: _k('agent-role-bot'),
+          matching: find.text('Contributor'),
+        ),
+        findsOneWidget,
+      );
+      expect(t.widget<Text>(_k('agent-meta-bot')).data,
+          contains('Wakes automatically'));
+    });
+
+    testWidgets('is prefilled from the agent and saves nothing when unchanged',
+        (t) async {
+      final api = FakeAgentsApi([
+        _agent('hooked', AgentRole.lead, 'https://h.test/x'),
+      ]);
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'hooked');
+      expect(
+        t
+            .widget<EditableText>(
+              find.descendant(
+                of: _k('agent-webhook-url'),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
+        'https://h.test/x',
+      );
+      expect(_k('copy-secret'), findsNothing);
+      final before = api.calls.length;
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(api.calls.skip(before).where((c) => c != 'list'), isEmpty);
+      expect(_k('agent-edit-save'), findsNothing);
+    });
+
+    testWidgets('Wake automatically is hidden when the server cannot', (t) async {
+      final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
+      await openEdit(t, s, 'bot');
+      expect(_k('connect-wake-auto'), findsNothing);
+      expect(_k('connect-wake-poll'), findsOneWidget);
+      expect(_k('connect-wake-webhook'), findsOneWidget);
+      expect(_k('connect-wake-none'), findsOneWidget);
+    });
+
+    testWidgets('an automatic agent is prefilled and can send a test', (t) async {
+      final api = FakeAgentsApi([
+        const Agent(name: 'bot', role: AgentRole.reader, wake: 'exec'),
+      ])..wakeExec = true;
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'bot');
+      expect(_k('connect-auto-note'), findsOneWidget);
+      await t.tap(_k('connect-wake-test'));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('testwake bot'));
+      expect(api.calls, isNot(contains('wake bot true')), reason: 'already on');
+      expect(find.textContaining('ran the wake program'), findsOneWidget);
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('webhook: bad address, secret shown once, then removed', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([_agent('bot')]);
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'bot');
+      await t.tap(_k('connect-wake-webhook'));
+      await t.pumpAndSettle();
+      // Save is refused until the address is saved.
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Save the webhook first'), findsOneWidget);
+      await t.enterText(_k('agent-webhook-url'), 'nonsense');
+      await t.tap(_k('connect-webhook-save'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('http or https'), findsOneWidget);
+      await t.enterText(_k('agent-webhook-url'), 'https://h.test/hook');
+      await t.tap(_k('connect-webhook-save'));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('webhook bot https://h.test/hook'));
+      expect(_k('webhook-secret-warning'), findsOneWidget);
+      expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Webhook on'));
+      // Reopened: the secret is gone. Pick Poll to remove the webhook.
+      await openEdit(t, s, 'bot', listOpen: true);
+      expect(_k('copy-secret'), findsNothing);
+      await t.tap(_k('connect-wake-poll'));
+      await t.pumpAndSettle();
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('webhook bot null'));
+      expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No wake-up'));
+    });
+
+    testWidgets('an error stays in the dialog, a second Save goes through', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([_agent('bot')]);
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'bot');
+      await t.tap(_k('agent-role-pick-lead'));
+      await t.pumpAndSettle();
+      api.failNext = AgentsApiException('The server said no.', status: 500);
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('agent-error')).data, 'The server said no.');
+      expect(_k('agent-edit-save'), findsOneWidget);
+      expect(api.agents.single.role, AgentRole.reader);
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(_k('agent-edit-save'), findsNothing);
+      expect(api.agents.single.role, AgentRole.lead);
+    });
+
+    testWidgets('webhook Send test needs the saved URL, shows each result', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([
+        _agent('hooked', AgentRole.reader, 'https://h.test/x'),
+      ]);
+      final s = await _pump(t, api);
+      await openEdit(t, s, 'hooked');
+      FButton btn() => t.widget<FButton>(_k('connect-webhook-test'));
+      expect(btn().onPress, isNotNull);
+      await t.enterText(_k('agent-webhook-url'), 'https://h.test/y');
+      await t.pump();
+      expect(btn().onPress, isNull);
+      await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
+      await t.pump();
+      final cases = {
+        const WebhookTest(ok: false, status: 500, error: 'http'): 'HTTP 500',
+        const WebhookTest(ok: false, error: 'timeout'): 'timed out',
+        const WebhookTest(ok: true, status: 200): 'Delivered',
+      };
+      for (final e in cases.entries) {
+        api.testResult = e.key;
+        await t.tap(_k('connect-webhook-test'));
+        await t.pumpAndSettle();
+        expect(
+          t.widget<Text>(_k('agent-webhook-test-result')).data,
+          contains(e.value),
+        );
+      }
+      api.failNext = AgentsApiException('x', status: 429);
+      await t.tap(_k('connect-webhook-test'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('agent-webhook-test-result')).data, 'x');
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+    });
   });
 
   testWidgets('row menu: rotate shows the new token once', (t) async {
@@ -631,85 +774,5 @@ void main() {
       expect(s.agentNames, isEmpty);
       expect(s.agents.status, RosterStatus.unavailable);
     });
-  });
-
-  testWidgets('send test: no menu action without a webhook', (t) async {
-    final api = FakeAgentsApi([_agent('bot')]);
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agent-more-bot'));
-    await t.pumpAndSettle();
-    expect(_k('agent-menu-test-bot'), findsNothing);
-  });
-
-  testWidgets('send test: the row action answers in a toast', (t) async {
-    final api = FakeAgentsApi([
-      _agent('hooked', AgentRole.reader, 'https://h.test/x'),
-    ]);
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agent-more-hooked'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-test-hooked'));
-    await t.pumpAndSettle();
-    expect(api.calls, contains('test hooked'));
-    expect(find.textContaining('Delivered'), findsOneWidget);
-  });
-
-  testWidgets('send test: dialog button needs the saved URL, shows each result', (
-    t,
-  ) async {
-    final api = FakeAgentsApi([
-      _agent('hooked', AgentRole.reader, 'https://h.test/x'),
-    ]);
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agent-more-hooked'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-webhook-hooked'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('must be reachable'), findsOneWidget);
-    FButton btn() => t.widget<FButton>(_k('agent-webhook-test'));
-    expect(btn().onPress, isNotNull);
-    await t.enterText(_k('agent-webhook-url'), 'https://h.test/y');
-    await t.pump();
-    expect(btn().onPress, isNull);
-    await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
-    await t.pump();
-    final cases = {
-      const WebhookTest(ok: false, status: 500, error: 'http'): 'HTTP 500',
-      const WebhookTest(ok: false, error: 'timeout'): 'timed out',
-      const WebhookTest(ok: false, error: 'blocked'): 'not allowed',
-      const WebhookTest(ok: false, error: 'unreachable'): 'Could not connect',
-    };
-    for (final e in cases.entries) {
-      api.testResult = e.key;
-      await t.tap(_k('agent-webhook-test'));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<Text>(_k('agent-webhook-test-result')).data,
-        contains(e.value),
-      );
-    }
-    api.failNext = AgentsApiException('x', status: 429);
-    await t.tap(_k('agent-webhook-test'));
-    await t.pumpAndSettle();
-    expect(t.widget<Text>(_k('agent-webhook-test-result')).data, 'x');
-  });
-
-  testWidgets('webhook dialog shows Send test disabled without a saved webhook', (
-    t,
-  ) async {
-    final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
-    await _open(t, s);
-    await t.tap(_k('agent-more-bot'));
-    await t.pumpAndSettle();
-    await t.tap(_k('agent-menu-webhook-bot'));
-    await t.pumpAndSettle();
-    expect(_k('agent-webhook-test'), findsOneWidget);
-    expect(
-      t.widget<FButton>(_k('agent-webhook-test')).onPress,
-      isNull,
-    );
   });
 }
