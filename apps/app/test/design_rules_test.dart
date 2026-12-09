@@ -633,14 +633,14 @@ final _rules = <_Rule>[
     allow: {
       'lib/ui/app.dart': 8,
       'lib/ui/app_actions.dart': 12,
-      'lib/ui/board_layout.dart': 7,
+      'lib/ui/board_layout.dart': 6,
       'lib/ui/board_view.dart': 4,
       // The bulk bar floats over the pane: its own top and bottom edge
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
       'lib/ui/calendar_view.dart': 35,
-      'lib/ui/collapsible_section.dart': 3,
+      'lib/ui/collapsible_section.dart': 1,
       'lib/ui/command_palette.dart': 15,
       'lib/ui/comments_section.dart': 11,
       'lib/ui/count_badge.dart': 3,
@@ -676,7 +676,7 @@ final _rules = <_Rule>[
       'lib/ui/side_panel.dart': 2,
       'lib/ui/sidebar.dart': 1,
       'lib/ui/tab_strip.dart': 8,
-      'lib/ui/task_detail.dart': 4,
+      'lib/ui/task_detail.dart': 3,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
       'lib/ui/top_tab.dart': 2,

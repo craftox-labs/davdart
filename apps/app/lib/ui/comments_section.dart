@@ -10,13 +10,13 @@ import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
-import 'count_badge.dart';
 import 'empty_state.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'resize_handle.dart';
 import 'surface.dart';
 import 'theme.dart';
+import 'time_stamp.dart';
 
 /// "just now", "5 min ago", "3 h ago", "2 d ago", then the date.
 String relativeTime(DateTime? at, DateTime now) {
@@ -91,9 +91,18 @@ class CommentsSection extends StatefulWidget {
     this.initiallyCollapsed = false,
     this.spaceId,
     this.showEmpty = false,
+    this.limit,
+    this.boxed = false,
   });
   final AppState state;
   final String uid;
+
+  /// Caps the thread to the latest [limit] comments with a Show all row (a
+  /// project page, where Comments is one block among many).
+  final int? limit;
+
+  /// Sits the section in a dashboard card (the project page's card grid).
+  final bool boxed;
 
   /// Keeps the section (with a "No comments" line) when there are none and
   /// the Space is read-only, instead of leaving it out (the Inbox preview).
@@ -143,7 +152,7 @@ class _CommentsSectionState extends State<CommentsSection> {
         if (comments.isEmpty && !writable && !widget.showEmpty) {
           return const SizedBox.shrink();
         }
-        return CollapsibleSection(
+        final section = CollapsibleSection(
           key: Key('comments-$uid'),
           id: 'comments-$uid',
           title: ItemSection.comments,
@@ -171,47 +180,19 @@ class _CommentsSectionState extends State<CommentsSection> {
                   uid: uid,
                   spaceId: spaceId,
                   newestFirst: _newest,
+                  limit: widget.limit,
                 ),
         );
+        return widget.boxed
+            ? CardBox(
+                key: Key('comments-card-$uid'),
+                padding: cardPadding(context),
+                child: section,
+              )
+            : section;
       },
     );
   }
-}
-
-/// A project page's Comments card: a plain [SectionCard] (not collapsible)
-/// with a count badge in its header and the thread inside, capped to the
-/// latest few with a Show all.
-class CommentsCard extends StatelessWidget {
-  const CommentsCard({super.key, required this.state, required this.uid});
-  final AppState state;
-  final String uid;
-
-  /// How many of the latest comments show before Show all.
-  static const shown = 5;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: state,
-    builder: (context, _) {
-      final comments = state.commentsFor(uid);
-      if (comments.isEmpty && !state.editable) return const SizedBox.shrink();
-      return SectionCard(
-        key: Key('comments-$uid'),
-        title: 'Comments',
-        action: comments.isEmpty
-            ? null
-            : CountBadge(comments.length, key: Key('comments-count-$uid')),
-        children: [
-          CommentsThread(
-            key: ValueKey('thread-$uid'),
-            state: state,
-            uid: uid,
-            limit: shown,
-          ),
-        ],
-      );
-    },
-  );
 }
 
 /// A thread of comments, oldest first, with the composer under it. With a
@@ -379,9 +360,9 @@ class _CommentRowState extends State<CommentRow> {
         children: [
           Row(
             children: [
-              // The author and time take the space they need and never push
-              // the actions inwards: the actions stay flush with the card's
-              // right edge.
+              // The author takes the room left; the time sits at the row's
+              // right end, before the actions (which stay flush with the card's
+              // right edge).
               Expanded(
                 child: Row(
                   children: [
@@ -401,18 +382,13 @@ class _CommentRowState extends State<CommentRow> {
                         style: t.type.semiboldStyle,
                       ),
                     ),
-                    SizedBox(width: t.space.md),
-                    Flexible(
-                      child: Text(
-                        c.edited ? '$time (edited)' : time,
-                        key: Key('comment-time-${c.uid}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.microStyle.copyWith(color: t.muted),
-                      ),
-                    ),
                   ],
                 ),
+              ),
+              SizedBox(width: t.space.md),
+              TimeStamp(
+                c.edited ? '$time (edited)' : time,
+                key: Key('comment-time-${c.uid}'),
               ),
               if (own && !_editing) ...[
                 IconAction(

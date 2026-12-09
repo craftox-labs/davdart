@@ -1,6 +1,8 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/item_sections.dart';
+import 'package:davdart_app/ui/property/property_row.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,6 +53,21 @@ Future<AppState> _open(
 Rect _r(WidgetTester t, Finder f) => t.getRect(f.first);
 
 void main() {
+  testWidgets('Properties: chevron over the row icons, label over the row '
+      'titles, one header gap', (t) async {
+    await _open(t, 'task');
+    final head = _k('properties-toggle');
+    final row = find.byType(PropertyRow).first;
+    final chevron = find.descendant(of: head, matching: find.byType(Icon));
+    final label = find.descendant(of: head, matching: find.byType(Text));
+    final icon = find.descendant(of: row, matching: find.byType(Icon));
+    final title = find.descendant(of: row, matching: find.byType(Text));
+    expect(_r(t, chevron).center.dx, closeTo(_r(t, icon).center.dx, 0.5));
+    expect(_r(t, label).left, closeTo(_r(t, title).left, 0.5));
+    final gap = tokensOf(t.element(row)).space.sectionHeadGap;
+    expect(_r(t, row).top - _r(t, head).bottom, closeTo(gap, 0.5));
+  });
+
   for (final kind in ['note', 'task', 'event']) {
     testWidgets('$kind page, wide: Properties and text left, Comments right', (
       t,

@@ -203,8 +203,13 @@ class SpaceTokens {
   /// Bottom padding of an item page's scrolling columns.
   double get itemPaddingBottom => huge;
 
-  /// Gap between an item page's rail sections (Comments over Activity).
-  double get itemSectionGap => xl;
+  /// Gap between stacked collapsible sections (Properties over More fields,
+  /// Comments over Activity): the one section-to-section gap.
+  double get sectionStackGap => xxl;
+
+  /// Gap between a collapsible section's header row and its content. Only
+  /// CollapsibleSection applies it, so no caller sets it.
+  double get sectionHeadGap => lg;
 
   /// Padding inside a card.
   double get cardPadding => md;
@@ -366,7 +371,7 @@ class SizeTokens {
     this.statusDot = 8,
     this.spinner = 14,
     this.statusField = 160,
-    this.metaLabel = 104,
+    this.metaLabel = 108,
     this.propertyRow = 32,
     this.headerPill = 760,
     this.headerPillMin = 532,
@@ -699,9 +704,8 @@ class PropertyTokens {
     this.rowHeight = 32,
     this.rowHeightTouch = 44,
     this.rowRadius = 6,
-    this.labelWidth = 104,
+    this.labelWidth = 108,
     this.labelIcon = 14,
-    this.labelIconGap = 6,
     this.labelValueGap = 8,
     this.chevronGap = 6,
     this.chevronIcon = 14,
@@ -738,8 +742,8 @@ class PropertyTokens {
   /// (touch) one; the hover-fill radius.
   final double rowHeight, rowHeightTouch, rowRadius;
 
-  /// The label column: its width, the icon in it, and the gap after the icon.
-  final double labelWidth, labelIcon, labelIconGap;
+  /// The label column: its width and the icon in it (placed by ListLead).
+  final double labelWidth, labelIcon;
 
   /// Gap between the label column and the value, and between the value and
   /// the hover chevron; the chevron's size.

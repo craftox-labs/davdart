@@ -9,8 +9,13 @@ import 'motion.dart';
 import 'theme.dart';
 
 /// A section with a small heading row (chevron, muted label, optional count)
-/// that toggles its body. The collapsed state is kept in [prefs] under
-/// [prefKey] when given. The toggle is keyed `'$id-toggle'`.
+/// that toggles its body. The heading is the list-group layout everywhere:
+/// the chevron in the glyph slot of the shared [ListLead] column and
+/// [leading] in its check slot, so the label starts at the x of the row
+/// titles under it and the chevron lines up with their icons. The gap between
+/// heading and body is [SpaceTokens.sectionHeadGap], applied here only.
+///
+/// The collapsed state is kept in [prefs] under [prefKey] when given. The toggle is keyed `'$id-toggle'`.
 ///
 /// With [fill] the expanded body takes the height the section is given: put
 /// the section in a `Flexible`, so a collapsed one shrinks to its heading.
@@ -25,7 +30,6 @@ class CollapsibleSection extends StatefulWidget {
     this.prefKey,
     this.fill = false,
     this.headerPadding = EdgeInsets.zero,
-    this.listLead = false,
     this.reserveLeadCheck = false,
     this.upper = true,
     this.initiallyCollapsed = false,
@@ -42,13 +46,6 @@ class CollapsibleSection extends StatefulWidget {
   final String? prefKey;
   final bool fill;
   final EdgeInsetsGeometry headerPadding;
-
-  /// Draws the heading as a list group header: the chevron in the glyph slot
-  /// and [leading] in the check slot of the shared [ListLead] column, so the
-  /// label starts at the x of the row titles under it and the chevron lines
-  /// up with their kind icons. False keeps the inline chevron-and-label
-  /// layout of a plain section.
-  final bool listLead;
 
   /// Reserves the check slot of the [ListLead] column when [leading] is null
   /// and the rows under it show one (a list mixing tasks and notes).
@@ -141,32 +138,17 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (widget.listLead)
-                            ListLead(
-                              glyph: Icon(
-                                _isCollapsed
-                                    ? FLucideIcons.chevronRight
-                                    : FLucideIcons.chevronDown,
-                                size: t.icons.lg,
-                                color: t.muted,
-                              ),
-                              slot: widget.leading,
-                              reserveCheck: widget.reserveLeadCheck,
-                            )
-                          else ...[
-                            Icon(
+                          ListLead(
+                            glyph: Icon(
                               _isCollapsed
                                   ? FLucideIcons.chevronRight
                                   : FLucideIcons.chevronDown,
                               size: t.icons.lg,
                               color: t.muted,
                             ),
-                            SizedBox(width: t.space.sm),
-                            if (widget.leading != null) ...[
-                              widget.leading!,
-                              SizedBox(width: t.space.sm),
-                            ],
-                          ],
+                            slot: widget.leading,
+                            reserveCheck: widget.reserveLeadCheck,
+                          ),
                           Flexible(
                             child: SectionLabel(
                               widget.title,
@@ -189,9 +171,21 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
           ),
         ),
         if (fill && !_isCollapsed)
-          Expanded(child: widget.child)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+              child: widget.child,
+            ),
+          )
         else if (!fill)
-          FadeSize(visible: !_isCollapsed, appear: false, child: widget.child),
+          FadeSize(
+            visible: !_isCollapsed,
+            appear: false,
+            child: Padding(
+              padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+              child: widget.child,
+            ),
+          ),
       ],
     );
   }

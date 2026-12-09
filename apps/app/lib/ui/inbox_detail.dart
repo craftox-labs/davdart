@@ -226,7 +226,7 @@ class InboxDetail extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: EdgeInsets.only(top: t.space.cardGap),
+          padding: EdgeInsets.only(top: t.space.sectionStackGap),
           child: CommentsSection(
             state: state,
             uid: target.uid,

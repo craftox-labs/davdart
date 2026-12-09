@@ -5,6 +5,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import 'collapsible_section.dart';
 import 'comments_section.dart' show relativeTime;
+import 'time_stamp.dart';
 import 'empty_state.dart';
 import 'item_sections.dart' show ItemSection;
 import 'parts.dart';
@@ -214,15 +215,22 @@ class ActivityRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                named ? entry.namedSentence : entry.sentence,
-                key: Key('activity-sentence-${entry.id}'),
-                style: t.type.bodyStyle,
-              ),
-              Text(
-                relativeTime(entry.time.toLocal(), now),
-                key: Key('activity-time-${entry.id}'),
-                style: t.type.microStyle.copyWith(color: t.muted),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      named ? entry.namedSentence : entry.sentence,
+                      key: Key('activity-sentence-${entry.id}'),
+                      style: t.type.bodyStyle,
+                    ),
+                  ),
+                  SizedBox(width: t.space.inlineGap),
+                  TimeStamp(
+                    relativeTime(entry.time.toLocal(), now),
+                    key: Key('activity-time-${entry.id}'),
+                  ),
+                ],
               ),
               if (revert &&
                   !can &&

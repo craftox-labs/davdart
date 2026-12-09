@@ -22,7 +22,7 @@ class TasksByStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final muted = t.type.captionStyle.copyWith(color: t.muted);
+    final muted = t.type.bodyStyle.copyWith(color: t.muted);
     final segments = taskStatusSegments(t, stats.byStatus);
     return SectionCard(
       key: Key('$keyPrefix-by-status'),
