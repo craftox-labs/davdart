@@ -248,18 +248,33 @@ class ConnectFlow extends ChangeNotifier {
     _set(() => testResult = text);
   }
 
-  /// Send test for automatic wake: turns it on first, then runs the test.
+  /// Send test for automatic wake. The server only tests an agent that has it
+  /// on, so it is turned on first; when the test does not succeed it is turned
+  /// off again (unless it was already saved), so a failed test never leaves
+  /// automatic wake enabled behind the user's back.
   Future<void> sendWakeTest() async {
     final a = agent;
     if (testing.value || busy.value || a == null) return;
+    final was = savedAuto;
     if (!await _saveAuto()) return;
     testing.value = true;
     _set(() => testResult = null);
+    var ok = false;
     String text;
     try {
-      text = (await state.agents.change((x) => x.testWake(a.name))).message;
+      final r = await state.agents.change((x) => x.testWake(a.name));
+      ok = r.ok;
+      text = r.message;
     } on AgentsApiException catch (e) {
       text = e.message;
+    }
+    if (!ok && !was) {
+      try {
+        await state.agents.change((x) => x.setWake(a.name, false));
+        savedAuto = false;
+      } on AgentsApiException {
+        // Still on at the server: savedAuto stays true so Next stays honest.
+      }
     }
     if (_disposed) return;
     testing.value = false;

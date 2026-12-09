@@ -101,7 +101,7 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('Send test turns it on, runs the test and shows each result',
+  testWidgets('Send test turns it on for the test and keeps it on if it works',
       (t) async {
     final api = FakeAgentsApi()..wakeExec = true;
     await _toWake(t, api);
@@ -110,18 +110,34 @@ void main() {
     expect(api.calls, containsAllInOrder(['wake uii true', 'testwake uii']));
     expect(t.widget<Text>(_k('agent-wake-test-result')).data,
         contains('ran the wake program'));
+    expect(api.agents.single.wake, 'exec');
+    expect(api.calls, isNot(contains('wake uii false')));
+    await t.tap(_k('connect-wake-test'));
+    await t.pumpAndSettle();
+    expect(api.calls.where((c) => c == 'wake uii true'), hasLength(1));
+    await _finish(t);
+  });
+
+  testWidgets('a failed Send test turns automatic wake off again', (t) async {
+    final api = FakeAgentsApi()..wakeExec = true;
+    await _toWake(t, api);
     api.wakeTestResult = const WakeTest(ok: false, error: 'timeout');
     await t.tap(_k('connect-wake-test'));
     await t.pumpAndSettle();
     expect(t.widget<Text>(_k('agent-wake-test-result')).data,
         contains('too long'));
+    expect(api.calls, containsAllInOrder(
+        ['wake uii true', 'testwake uii', 'wake uii false']));
+    expect(api.agents.single.wake, isNull);
     api.wakeTestResult = const WakeTest(ok: false, error: 'failed');
     await t.tap(_k('connect-wake-test'));
     await t.pumpAndSettle();
     expect(t.widget<Text>(_k('agent-wake-test-result')).data,
         contains('failed'));
-    expect(api.calls.where((c) => c == 'wake uii true'), hasLength(1));
+    expect(api.agents.single.wake, isNull);
+    // Next still saves it, since Wake automatically is the chosen option.
     await _finish(t);
+    expect(api.agents.single.wake, 'exec');
   });
 
   testWidgets('choosing Poll after Send test turns automatic wake off',
