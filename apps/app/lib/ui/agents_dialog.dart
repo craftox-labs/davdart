@@ -120,7 +120,7 @@ List<List<NoteMenuItem>> agentMenuGroups(
   [
     NoteMenuItem(
       'Edit…',
-      FLucideIcons.pencil,
+      FLucideIcons.settings,
       () => showEditAgentDialog(context, state, a),
       key: Key('agent-menu-edit-${a.name}'),
     ),
