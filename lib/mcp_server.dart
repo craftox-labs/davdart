@@ -81,6 +81,8 @@ How to work:
   when it is true, and say why in a comment.
 - Assigning an item to a name opens an inbox item for that name.
 - Your inbox holds mentions and assignments addressed to you (inbox, list).
+  An agent that cannot receive a webhook loops on inbox wait (a long poll
+  that returns when something new arrives, or empty at its timeout).
   Answer on the item, not elsewhere: comment on the target with the sender's
   name in mentions, so they get it in their own inbox. Close an inbox item
   when it is handled, not when it is read. A question or FYI: reply, then
@@ -132,6 +134,7 @@ McpServer buildMcpServer({
   HistoryLog? history,
   String? defaultWriter,
   AgentIdentity? identity,
+  Duration inboxPollInterval = const Duration(seconds: 3),
 }) {
   if (identity != null) {
     // The server's identity wins: role groups intersect the process groups,
@@ -1011,16 +1014,23 @@ McpServer buildMcpServer({
     );
 
     final iActions = [
-      if (read) 'list',
+      if (read) ...['list', 'wait'],
       if (write) ...['add', 'assign', 'close', 'open'],
     ];
+    // Inbox uids this session already showed the caller (list or wait).
+    final shownInbox = <String>{};
     tool(
       'inbox',
       'The inbox: items addressed to a person or agent that stay open until '
           'closed by hand. action: ${iActions.join(', ')}. list: open items '
           'for recipient (default the actor; "all" for everyone), newest '
           'first, each with its target; include_closed adds closed ones; '
-          'context adds the target\'s comment thread. add: title (and body, '
+          'context adds the target\'s comment thread. wait: long poll of '
+          'your own inbox (the actor\'s; recipient is ignored): returns as '
+          'soon as there is an open item this session has not shown you yet '
+          '(by list or an earlier wait), else count 0 after timeout seconds '
+          '(default 25, max 50); call it again in a loop, it does not block '
+          'other requests. add: title (and body, '
           'to, target) leaves an item; it is for the actor (captured) unless '
           'to names someone else (notify); project (name or uid of a project '
           'folder) files it under that project. assign sets or, with project '
@@ -1029,10 +1039,15 @@ McpServer buildMcpServer({
       {
         'collection': collS,
         'action': JsonSchema.string(
-          enumValues: ['list', 'add', 'assign', 'close', 'open'],
+          enumValues: ['list', 'wait', 'add', 'assign', 'close', 'open'],
         ),
         'recipient': JsonSchema.string(description: 'list: whose items'),
         'include_closed': JsonSchema.boolean(),
+        'timeout': JsonSchema.integer(
+          minimum: 1,
+          maximum: 50,
+          description: 'wait: seconds to wait, default 25, max 50',
+        ),
         'context': JsonSchema.boolean(
           description: 'list: include each target\'s comment thread',
         ),
@@ -1068,12 +1083,39 @@ McpServer buildMcpServer({
               ...i.toJson(),
               ...await targetBrief(svc, i.targetUid),
             };
+        if (act == 'wait') {
+          final secs = (a.integer('timeout') ?? 25).clamp(1, 50);
+          final me = actor(a);
+          final end = DateTime.now().add(Duration(seconds: secs));
+          while (true) {
+            final fresh = [
+              for (final i in await svc.listInbox(recipient: me))
+                if (!i.closed && !shownInbox.contains(i.uid)) i,
+            ];
+            if (fresh.isNotEmpty) {
+              shownInbox.addAll(fresh.map((i) => i.uid));
+              return {
+                'count': fresh.length,
+                'items': [for (final i in fresh) await withTarget(i)],
+              };
+            }
+            final left = end.difference(DateTime.now());
+            if (left <= Duration.zero) {
+              return {'count': 0, 'items': <Object?>[], 'timedOut': true};
+            }
+            await Future<void>.delayed(
+                left < inboxPollInterval ? left : inboxPollInterval);
+          }
+        }
         if (act == 'list') {
           final who = a.string('recipient') ?? actor(a);
           final items = await svc.listInbox(
             recipient: who.toLowerCase() == 'all' ? null : who,
             includeClosed: a.boolean('include_closed') ?? false,
           );
+          if (who == actor(a)) {
+            shownInbox.addAll(items.where((i) => !i.closed).map((i) => i.uid));
+          }
           final ctx = a.boolean('context') ?? false;
           return {
             'count': items.length,

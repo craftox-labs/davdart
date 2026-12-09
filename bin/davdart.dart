@@ -36,6 +36,8 @@ generic commands (a "kind" is note, task or event; ID is a uid, href or exact ti
   comment delete UID                    (edit and delete: only the author's own comments)
   inbox add TITLE [--body TEXT|--stdin] [--to NAME] [--target ID] [--project NAME|UID] [--external]
   inbox list [--for NAME|all] [--all]   (--all includes closed; default for: the actor)
+  inbox wait [--timeout N]   (long poll, default 25 s, max 50: prints the actor's open items that
+                              arrive after the call started, none at timeout; loop it to wake on news)
   inbox assign UID PROJECT | unassign UID   (PROJECT: name or uid of a project folder)
   inbox close UID | open UID | delete UID | purge    (closed items are purged after 30 days)
   delete ID [--kind K] [--no-adopt]
@@ -650,7 +652,7 @@ class _Ctx {
 
   Future<void> inbox(List<String> rest) async {
     final sub =
-        _need(rest, 0, 'add, list, assign, unassign, close, open or purge');
+        _need(rest, 0, 'add, list, wait, assign, unassign, close, open or purge');
     void show(InboxChange c) {
       if (json) {
         emit(c.toJson());
@@ -692,6 +694,37 @@ class _Ctx {
             o.writeln(_inboxLine(i));
           }
         }
+      case 'wait':
+        final secs = (int.tryParse(p.opt('timeout') ?? '25') ??
+                (throw UsageError('--timeout needs a whole number of seconds')))
+            .clamp(1, 50);
+        final seen = {
+          for (final i in await svc.listInbox(recipient: actor))
+            if (!i.closed) i.uid,
+        };
+        final end = DateTime.now().add(Duration(seconds: secs));
+        var fresh = <InboxItem>[];
+        while (true) {
+          final left = end.difference(DateTime.now());
+          if (left <= Duration.zero) break;
+          await Future<void>.delayed(
+              left < const Duration(seconds: 3) ? left : const Duration(seconds: 3));
+          fresh = [
+            for (final i in await svc.listInbox(recipient: actor))
+              if (!i.closed && !seen.contains(i.uid)) i,
+          ];
+          if (fresh.isNotEmpty) break;
+        }
+        if (json) {
+          emit({
+            'count': fresh.length,
+            'items': [for (final i in fresh) i.toJson()],
+          });
+        } else {
+          for (final i in fresh) {
+            o.writeln(_inboxLine(i));
+          }
+        }
       case 'close':
         show(await svc.closeInbox(_need(rest, 1, 'an inbox UID'), dryRun: dry));
       case 'delete':
@@ -712,7 +745,7 @@ class _Ctx {
         }
       default:
         throw UsageError(
-            'inbox needs add, list, assign, unassign, close, open or purge');
+            'inbox needs add, list, wait, assign, unassign, close, open or purge');
     }
   }
 
