@@ -174,6 +174,12 @@ class _ComposerState extends State<Composer> {
                   hint: widget.hint,
                   minLines: widget.minLines,
                   maxLines: widget.maxLines,
+                  // The soft keyboard's action: send for a capture box, a new
+                  // line for a comment.
+                  textInputAction: widget.enterSends
+                      ? TextInputAction.done
+                      : TextInputAction.newline,
+                  onSubmit: widget.enterSends ? (_) => _send() : null,
                 ),
               ),
             ),

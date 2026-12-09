@@ -105,9 +105,8 @@ void main() {
       of: _k('home-inbox-capture'),
       matching: find.byType(EditableText),
     );
-    await t.tap(box);
     await t.enterText(box, 'Second one');
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
     expect(s.inboxOpen.first.title, 'Second one');
     expect(s.inboxCount, 4);

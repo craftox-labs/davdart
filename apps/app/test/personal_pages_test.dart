@@ -430,9 +430,8 @@ void main() {
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(_k('inbox-page-capture'), findsOneWidget);
       expect(_k('inbox-page-item-'), findsNothing);
-      await t.tap(_k('inbox-page-capture'));
       await t.enterText(_k('inbox-page-capture'), 'Call the printer');
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
       expect(s.inboxOpen.single.title, 'Call the printer');
       expect(find.text('Call the printer'), findsWidgets);

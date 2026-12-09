@@ -475,9 +475,8 @@ void main() {
         of: _k('home-inbox-capture'),
         matching: find.byType(EditableText),
       );
-      await t.tap(box);
       await t.enterText(box, '@crx hello there');
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
       expect(s.inboxCount, 0);
       final held = s.session.inboxNotes.values.map(InboxItem.fromNote);

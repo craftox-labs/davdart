@@ -689,6 +689,7 @@ FTextField field({
   int? maxLines = 1,
   ValueChanged<String>? onChange,
   ValueChanged<String>? onSubmit,
+  TextInputAction textInputAction = TextInputAction.next,
   bool readOnly = false,
   bool? showCursor,
   double? cursorWidth,
@@ -718,6 +719,7 @@ FTextField field({
     minLines: minLines,
     maxLines: maxLines,
     onSubmit: onSubmit,
+    textInputAction: textInputAction,
     readOnly: readOnly,
     showCursor: showCursor,
     style: cursorWidth == null

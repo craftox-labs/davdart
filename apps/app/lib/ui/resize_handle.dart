@@ -48,28 +48,6 @@ class ResizeHandle extends StatefulWidget {
          onReset: onReset,
        );
 
-  /// A field's bottom edge: a horizontal line, a vertical drag.
-  const ResizeHandle.vertical({
-    Key? key,
-    required ValueGetter<double> height,
-    required double min,
-    required double max,
-    required double grow,
-    required ValueChanged<double> onResize,
-    required VoidCallback onEnd,
-    required VoidCallback onReset,
-  }) : this(
-         key: key,
-         axis: Axis.vertical,
-         size: height,
-         min: min,
-         max: max,
-         grow: grow,
-         onResize: onResize,
-         onEnd: onEnd,
-         onReset: onReset,
-       );
-
   final Axis axis;
 
   /// The target's size along [axis], read when a drag starts: a drag adds its
