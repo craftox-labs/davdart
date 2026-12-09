@@ -157,9 +157,10 @@ class ItemPage {
       };
 }
 
-/// A node of the compact [Overview] tree.
 /// Tag marking a note as the house rules for where it lives.
 const conventionsTag = 'conventions';
+
+/// A node of the compact [Overview] tree.
 
 class OverviewNode {
   OverviewNode(this.kind, this.uid, this.title, this.status, this.folder);
