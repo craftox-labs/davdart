@@ -50,7 +50,8 @@ The agent then calls the MCP `inbox` tool (action list, open items for itself) a
 
 ## Wake-up options
 
-Three ways to wake an agent when something lands in its inbox; pick by what the harness can do.
+Four ways to wake an agent when something lands in its inbox; pick by what the harness can do. The easiest for
+a person is **Wake automatically** (below): the server starts the agent itself.
 
 1. **Long poll, `inbox wait`** (outbound only, nothing to expose; works for hosted or remote agents). The MCP `inbox`
    tool takes `action: "wait"` and `timeout` (seconds, default 25, max 50). It returns at once when the caller's own
@@ -90,3 +91,41 @@ vars `DAVDART_AGENT`, `DAVDART_EVENT`, `DAVDART_DELIVERY`, `DAVDART_ITEM_UIDS` (
 It binds loopback only (a public address needs `--allow-public-bind`). Agents on the same machine as the web
 server use `http://127.0.0.1:8830/hook` as the webhook URL; remote ones need a tunnel or funnel to that
 port, or should poll the inbox instead.
+
+## Wake automatically
+
+The web server can wake an agent itself, with no receiver process, wrapper unit or URL per agent. The operator
+sets one program once per machine; each agent then only needs `wake: "exec"` (the Connect flow offers it as
+"Wake automatically" when the server has the program configured, and preselects it for Maus).
+
+Server environment (off when `DAVDART_WAKE_EXEC` is unset):
+
+- `DAVDART_WAKE_EXEC`: path of the program. Run directly, no shell.
+- `DAVDART_WAKE_EXEC_ARGS`: optional arguments, separated by single spaces (no quoting, so no argument can contain a
+  space).
+
+When an agent with `wake: "exec"` gets new inbox items (the same rule as webhooks: only items created after the
+setting was made, once each, retries with backoff, `failed` after 8 attempts), the server waits a few seconds so
+items opened together count once, then runs the program once. One run at a time per agent, killed after 120 s. The
+program gets only this environment, plus `PATH` and `HOME` inherited from the server:
+
+- `DAVDART_AGENT`: the agent name (validated, `[a-z0-9._-]`).
+- `DAVDART_EVENT`: `inbox`, or `ping` for the test (`POST /agents-api/agents/{name}/wake/test`, which returns
+  `{ok, status, error}` with `error` one of `not_configured`, `failed`, `timeout`).
+- `DAVDART_ITEM_UIDS`: comma-separated item uids (empty for `ping`).
+- `DAVDART_ITEM_COUNT`: how many.
+
+API: `PATCH /agents-api/agents/{name}` with `{"wake":"exec"}` or `{"wake":null}`; agent views carry
+`wake: "exec" | "webhook" | null`; the list response carries `wakeExec: true|false`. An agent has a webhook or
+automatic wake, never both: setting one clears the other.
+
+Example for Maus: `~/workspace/config/server/davdart-hook/wake-maus.sh` takes the bot from `DAVDART_AGENT`, sends
+it one message into a standing "davdart inbox" thread and exits 0. Set `DAVDART_WAKE_EXEC` to that script's full path
+in the web server's environment (for example in its systemd unit) and restart the web server.
+
+Security: the program path comes only from the server's environment, never from the API or an agent. Agent names and
+uids are validated before they reach the environment (a name or uid with anything outside the allowed characters is
+refused and nothing runs). No title, comment text or other free text is ever passed, so a hostile item cannot inject
+into the program. The environment is minimal (`PATH`, `HOME`, the four `DAVDART_*` values), there is no shell, and
+output is discarded. Treat the program like any script the server user can run: keep it owned by that user and not
+writable by others.
