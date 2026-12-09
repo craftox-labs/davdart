@@ -357,7 +357,7 @@ void main() {
       expect(env.fake.ics, isEmpty);
     });
     test(
-      'collections admin actions are refused with a clear message',
+      'collections admin actions are refused (not offered in the schema)',
       () async {
         for (final a in ['create', 'rename', 'delete']) {
           final (err, msg) = await call(c, 'collections', {
@@ -367,7 +367,7 @@ void main() {
             'new_name': 'n',
           });
           expect(err, isTrue);
-          expect(msg, contains('not enabled'));
+          expect(msg, contains('allowed values'));
         }
         expect(env.fake.log.where((l) => l.startsWith('DELETE')), isEmpty);
       },

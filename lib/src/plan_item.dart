@@ -3,6 +3,46 @@ import 'status.dart';
 
 final _headerLine = RegExp(r'^([a-z][a-z0-9_]*):[ \t]*(.*)$');
 
+/// The header keys a note body may carry when written through the service
+/// (CLI and MCP). Anything else belongs in tags or the body text.
+const standardHeaderKeys = {
+  'item_id',
+  'status',
+  'priority',
+  'owner',
+  'decided_by',
+  'github_ref',
+  'created',
+  'updated',
+};
+
+/// Throws [FormatException] when [body] opens with a header block that uses a
+/// key outside [standardHeaderKeys] and not in [allow] (keys the item already
+/// has, so existing items stay editable).
+void checkHeaderKeys(String body, {Set<String> allow = const {}}) {
+  final lines = body.split('\n');
+  final keys = <String>[];
+  var i = 0;
+  while (i < lines.length) {
+    final m = _headerLine.firstMatch(lines[i]);
+    if (m == null) break;
+    keys.add(m.group(1)!);
+    i++;
+  }
+  if (keys.isEmpty || !(i == lines.length || lines[i].trim().isEmpty)) return;
+  final bad = keys
+      .where((k) => !standardHeaderKeys.contains(k) && !allow.contains(k))
+      .toList();
+  if (bad.isEmpty) return;
+  throw FormatException(
+    'header key${bad.length > 1 ? 's' : ''} ${bad.join(', ')} not allowed; '
+    'allowed: ${standardHeaderKeys.join(', ')}. Put other information in '
+    'tags or in the body text (a body that starts with "word: text" lines '
+    'followed by a blank line is read as a header: start with a sentence or '
+    'a heading instead)',
+  );
+}
+
 /// A planning item: a [Note] whose body opens with `key: value` header lines
 /// (item_id, status, owner, decided_by, github_ref, created, updated), a blank
 /// line, then free text. Notes without such a header are still valid items

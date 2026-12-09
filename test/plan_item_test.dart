@@ -105,4 +105,29 @@ void main() {
       ..apply();
     expect(n.description, 'priority: low\n\nt');
   });
+
+  group('checkHeaderKeys', () {
+    test('accepts the standard keys and plain bodies', () {
+      checkHeaderKeys('item_id: a\nstatus: todo\nowner: tm\n\ntext');
+      checkHeaderKeys('Just a sentence.\n\nmore');
+      checkHeaderKeys('word: text\nno blank line after');
+    });
+
+    test('rejects other keys and names them', () {
+      expect(
+        () => checkHeaderKeys('status: todo\ndesigner: uii\nphase: 2\n\nx'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('designer, phase'), contains('tags')),
+          ),
+        ),
+      );
+    });
+
+    test('keys the item already has stay allowed', () {
+      checkHeaderKeys('designer: uii\n\nx', allow: {'designer'});
+    });
+  });
 }

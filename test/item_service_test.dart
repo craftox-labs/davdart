@@ -20,6 +20,22 @@ void main() {
     svc = ItemService(client);
   });
 
+  test('a note body with a non-standard header key is refused', () async {
+    await expectLater(
+      svc.create(ItemKind.note, 'X', body: 'designer: uii\n\ntext'),
+      throwsA(isA<ItemServiceException>()),
+    );
+    final c = await svc.create(
+      ItemKind.note,
+      'Y',
+      body: 'item_id: y\nowner: tm\n\ntext',
+    );
+    await expectLater(
+      svc.update(c.item.uid, body: 'item_id: y\nphase: 2\n\ntext'),
+      throwsA(isA<ItemServiceException>()),
+    );
+  });
+
   Future<String> mk(
     ItemKind k,
     String title, {

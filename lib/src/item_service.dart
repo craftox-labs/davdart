@@ -1201,6 +1201,7 @@ class ItemService {
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) throw ItemServiceException('title is empty');
+    if (kind == ItemKind.note) _checkHeader(body);
     final who = _validAssignee(assignee, cleanName(creator ?? writer) ?? 'tm');
     if (folder && kind != ItemKind.note) {
       throw ItemServiceException('only notes can be folders');
@@ -1516,6 +1517,12 @@ class ItemService {
           e.title = title;
         }
         if (body != null && body != e.body) {
+          if (e.raw is Note) {
+            _checkHeader(
+              body,
+              allow: PlanItem.fromNote(e.raw as Note).fields.keys.toSet(),
+            );
+          }
           ch.add('body: ${e.body.length} -> ${body.length} chars');
           _setBody(e, body);
         }
@@ -1552,6 +1559,14 @@ class ItemService {
 
   /// Sets the body. A note keeps the managed header lines (priority,
   /// status) the new body does not carry.
+  static void _checkHeader(String body, {Set<String> allow = const {}}) {
+    try {
+      checkHeaderKeys(body, allow: allow);
+    } on FormatException catch (x) {
+      throw ItemServiceException(x.message);
+    }
+  }
+
   static void _setBody(_Ref e, String body) {
     final raw = e.raw;
     if (raw is Note) {
