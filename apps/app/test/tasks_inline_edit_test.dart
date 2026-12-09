@@ -48,7 +48,12 @@ Future<_App> _pump(
   );
   final k = task ?? mkTask('k', summary: 'Pay rent');
   await t.runAsync(() => src.saveTask(k));
-  final s = FlagState(src, prefs: MemoryStorage());
+  final s = FlagState(
+    src,
+    // The peek's Properties start collapsed; these tests drive the rows.
+    prefs: MemoryStorage()
+      ..write('davdart.item-properties-collapsed.v1', 'false'),
+  );
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
   s.select(k.uid);

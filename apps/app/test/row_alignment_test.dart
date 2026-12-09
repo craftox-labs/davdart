@@ -21,7 +21,9 @@ Future<AppState> _pump(WidgetTester t, double width, LayoutSide side) async {
   final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
   final s = AppState(
     SpaceNoteSource(space, seed: _Seed()),
-    prefs: MemoryStorage(),
+    // The peek's Properties start collapsed; these tests drive the rows.
+    prefs: MemoryStorage()
+      ..write('davdart.item-properties-collapsed.v1', 'false'),
   );
   s.setLayoutSide(side);
   await t.pumpWidget(DavdartApp(state: s));
