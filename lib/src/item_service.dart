@@ -158,6 +158,9 @@ class ItemPage {
 }
 
 /// A node of the compact [Overview] tree.
+/// Tag marking a note as the house rules for where it lives.
+const conventionsTag = 'conventions';
+
 class OverviewNode {
   OverviewNode(this.kind, this.uid, this.title, this.status, this.folder);
   final ItemKind kind;
@@ -191,7 +194,12 @@ class Overview {
     this.byStatus,
     this.byTag, {
     this.project,
+    this.conventions = const [],
   });
+
+  /// Notes tagged `conventions`: house rules for the Space, plus the
+  /// requested project's. Entries are {uid, title, folder, project?}.
+  final List<Map<String, Object?>> conventions;
 
   /// With a project requested: its uid, title, item count and `byStatus`.
   final Map<String, Object?>? project;
@@ -206,6 +214,7 @@ class Overview {
         'byStatus': byStatus,
         'byTag': byTag,
         if (project != null) 'project': project,
+        'conventions': conventions,
         'tree': [for (final r in roots) r.toJson()],
       };
 }
@@ -1031,6 +1040,40 @@ class ItemService {
         'byStatus': counts,
       };
     }
+    // Conventions: notes tagged `conventions`. Space level = not inside any
+    // project; with a project, also those inside that project's folder.
+    final boxes = {
+      for (final r in refs)
+        if (r.raw is Note && isProjectsContainer(r.raw as Note)) r.uid,
+    };
+    _Ref? projectOf(_Ref r) {
+      var cur = r;
+      for (var i = 0; i < 100; i++) {
+        final pu = cur.parentUid;
+        if (pu == null) return null;
+        if (boxes.contains(pu)) return cur;
+        final up = byUid[pu];
+        if (up == null) return null;
+        cur = up;
+      }
+      return null;
+    }
+
+    final conventions = <Map<String, Object?>>[];
+    for (final r in refs) {
+      if (r.raw is! Note || isFolderNote(r.raw as Note)) continue;
+      if (!r.tags.contains(conventionsTag)) continue;
+      final pr = projectOf(r);
+      if (pr != null && pr.uid == r.uid) continue; // a Projects child itself
+      if (pr != null && pr.uid != proj?.uid) continue;
+      final parent = r.parentUid == null ? null : byUid[r.parentUid];
+      conventions.add({
+        'uid': r.uid,
+        'title': r.title,
+        'folder': parent?.title ?? '',
+        if (pr != null) 'project': pr.title,
+      });
+    }
     return Overview(
       [for (final n in start) node(n, 1)],
       refs.length,
@@ -1038,6 +1081,7 @@ class ItemService {
       byStatus,
       byTag,
       project: projectJson,
+      conventions: conventions,
     );
   }
 

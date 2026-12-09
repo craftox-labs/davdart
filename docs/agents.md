@@ -43,3 +43,12 @@ reports; a leading `/dav/` of the app proxy is accepted.
 App: Add agent (step 1) and Edit have an Access section: an All Spaces box, or one box per server Space
 (default: only the open Space). The roster row shows "All Spaces", "No Spaces", "1 Space" or "N Spaces".
 Spaces that only exist on the device cannot be granted.
+
+## Conventions
+
+A note tagged `conventions` is the house rules for where it lives. The MCP `overview` result has a
+`conventions` list of `{uid, title, folder, project?}`: notes tagged `conventions` anywhere in the Space
+outside Projects/<p>, and, when `overview` is called with `project`, also those inside that project's folder
+(`project` is then the project title). Agents read them (`get`) before writing and comment instead of editing
+them unless asked. The list follows the agent's Space scope. The instructions also tell agents that a wake
+may carry only a count of new inbox items: open inbox, handle each, then stop.

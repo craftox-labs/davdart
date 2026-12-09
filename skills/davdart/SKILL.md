@@ -13,7 +13,8 @@ rights are the real boundary, the flags below are a second guard.
 ## Start small
 
 1. `overview` first: a compact tree (2 levels) plus counts by kind, status and tag. Use
-   `--under FOLDER` to open one branch and `--depth N` for more.
+   `--under FOLDER` to open one branch and `--depth N` for more. Its `conventions` list names notes
+   tagged `conventions` (house rules for the Space, and the project with `project`): `get` and follow them.
 2. `list` with filters, never a bare full listing: `--kind note|task|event|all`, `--tag T`,
    `--status S`, `--under FOLDER`, `--limit N --offset N`. Plain `list` means notes only.
 3. `get ID` for one item with its body. ID is a uid, href or exact title (an unambiguous
