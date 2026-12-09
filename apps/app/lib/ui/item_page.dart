@@ -76,7 +76,7 @@ class PropertiesSection extends StatelessWidget {
 /// Wide (the main area's full page, at least [Tokens.gridBreakpoint] wide) it
 /// is two columns on the [Grid12], each scrolling on its own: the left holds
 /// the [header] (title row), Properties and the text ([body], [bodyAfter],
-/// [footer]); the right rail holds Comments (composer on top) and Activity.
+/// [footer]); Activity (collapsed) closes it; the right rail holds Comments (composer on top).
 /// The peek pane and narrow layouts keep one column: Properties (collapsed by default), the text, Comments, Activity.
 ///
 /// [discussion] false leaves Comments and Activity out (a note being edited).
@@ -227,6 +227,10 @@ class _ItemPageBodyState extends State<ItemPageBody> {
                 _gap(context),
                 ...widget.body,
                 for (final w in widget.bodyAfter) ...[_gap(context), w],
+                if (widget.discussion) ...[
+                  _gap(context),
+                  ActivitySection(state: _state, uid: _uid),
+                ],
                 for (final w in widget.footer) ...[_gap(context), w],
               ],
             ),
@@ -246,7 +250,9 @@ class _ItemPageBodyState extends State<ItemPageBody> {
       child: Column(
         key: const Key('item-rail'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [if (widget.discussion) ..._discussion(context)],
+        children: [
+          if (widget.discussion) CommentsSection(state: _state, uid: _uid),
+        ],
       ),
     );
     return Column(

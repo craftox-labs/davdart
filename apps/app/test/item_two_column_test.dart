@@ -70,13 +70,15 @@ void main() {
       expect(title.right, lessThanOrEqualTo(rail.left));
       expect(props.right, lessThanOrEqualTo(rail.left));
       expect(props.top, greaterThanOrEqualTo(title.bottom));
-      for (final r in [comments, activity, composer]) {
+      for (final r in [comments, composer]) {
         expect(r.left, greaterThanOrEqualTo(rail.left - 0.5));
         expect(r.right, lessThanOrEqualTo(rail.right + 0.5));
       }
+      // Activity closes the left column, not the rail.
+      expect(activity.right, lessThanOrEqualTo(rail.left));
+      expect(activity.top, greaterThanOrEqualTo(props.bottom));
       expect(_k('item-rail-composer'), findsNothing);
-      // Comments over Activity; the composer on top of the comments.
-      expect(comments.bottom, lessThanOrEqualTo(activity.top + 0.5));
+      // The composer sits on top of the comments.
       expect(composer.top, lessThan(_r(t, find.text('first comment')).top));
       // The text sits under Properties.
       if (kind == 'note') {

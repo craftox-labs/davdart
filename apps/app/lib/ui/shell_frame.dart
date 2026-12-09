@@ -386,7 +386,7 @@ class RailButton extends StatelessWidget {
                 child: CustomPaint(
                   key: const Key('rail-tab'),
                   painter: RailTabPainter(
-                    fill: t.activeItem,
+                    fill: t.panel,
                     border: t.panelBorder,
                     borderWidth: t.borders.hairline,
                     radius: t.radii.tab,
