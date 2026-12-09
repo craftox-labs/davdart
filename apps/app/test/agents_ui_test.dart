@@ -8,6 +8,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/agents_dialog.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
+import 'package:davdart_app/ui/connect_flow.dart';
 import 'package:davdart_app/ui/property/assignee_property_picker.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -112,7 +113,63 @@ void main() {
     expect(_k('agent-row-bot'), findsOneWidget);
   });
 
-  testWidgets('Add agent: name, role, then the one-time connect dialog', (
+  testWidgets('Add agent: name and role, harness, wake-up, done', (t) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    await _open(t, s);
+    await t.tap(_k('agents-add'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('connect-step')).data, startsWith('Step 1 of 4'));
+    // Each role has its one-line meaning; the cleaned id is shown.
+    for (final r in AgentRole.values) {
+      expect(_k('agent-role-meaning-${r.wire}'), findsOneWidget);
+    }
+    await t.enterText(_k('agent-name'), '@Claude');
+    await t.pumpAndSettle();
+    expect(find.textContaining('"claude"'), findsOneWidget);
+    await t.tap(_k('agent-role-pick-lead'));
+    await t.pumpAndSettle();
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('create claude lead'));
+    // Harness: Claude Code is the default; the token is shown once.
+    expect(_k('connect-warning'), findsOneWidget);
+    expect(t.widget<Text>(_k('copy-token')).data, 'tok-1');
+    expect(
+      t.widget<Text>(_k('copy-claude')).data,
+      'claude mcp add --transport http davdart https://board.test/mcp '
+      '--header "Authorization: Bearer tok-1"',
+    );
+    await t.tap(_k('connect-harness-other'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('copy-url')).data, 'https://board.test/mcp');
+    expect(
+      t.widget<Text>(_k('copy-header')).data,
+      'Authorization: Bearer tok-1',
+    );
+    expect(t.widget<Text>(_k('copy-json')).data, contains('Bearer tok-1'));
+    expect(find.textContaining('describe themselves'), findsOneWidget);
+    await t.tap(_k('connect-harness-maus'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('"claude" in the'), findsOneWidget);
+    expect(_k('copy-claude'), findsNothing);
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    // Wake-up: poll by default, named after its branch.
+    expect(find.textContaining('agentwake'), findsOneWidget);
+    expect(_k('agent-webhook-url'), findsNothing);
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    // Done: nothing has called yet.
+    expect(t.widget<Text>(_k('connect-status')).data, contains('Waiting'));
+    expect(find.textContaining('Poll'), findsWidgets);
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
+    expect(_k('agent-row-claude'), findsOneWidget);
+    expect(s.agents.names, {'claude'});
+  });
+
+  testWidgets('Connect flow: webhook is saved, shows its secret, can be tested', (
     t,
   ) async {
     final api = FakeAgentsApi();
@@ -120,33 +177,76 @@ void main() {
     await _open(t, s);
     await t.tap(_k('agents-add'));
     await t.pumpAndSettle();
-    // Each role has its one-line meaning.
-    for (final r in AgentRole.values) {
-      expect(_k('agent-role-meaning-${r.wire}'), findsOneWidget);
-    }
-    await t.enterText(_k('agent-name'), 'claude');
-    await t.tap(_k('agent-role-pick-lead'));
-    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'uii');
     await t.tap(_k('agent-create'));
     await t.pumpAndSettle();
-    expect(api.calls, contains('create claude lead'));
-    // The token is shown once, with the URL and the snippets.
-    expect(_k('connect-warning'), findsOneWidget);
-    expect(t.widget<Text>(_k('copy-token')).data, 'tok-1');
-    expect(t.widget<Text>(_k('copy-url')).data, 'https://board.test/mcp');
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-wake-webhook'));
+    await t.pumpAndSettle();
+    // Next is refused until the webhook is saved.
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Save the webhook first'), findsOneWidget);
+    await t.enterText(_k('agent-webhook-url'), 'nope');
+    await t.tap(_k('connect-webhook-save'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('full http or https'), findsOneWidget);
+    await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
+    await t.tap(_k('connect-webhook-save'));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('webhook uii https://h.test/x'));
+    expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
+    await t.tap(_k('connect-webhook-test'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Delivered'), findsOneWidget);
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
     expect(
-      t.widget<Text>(_k('copy-claude')).data,
-      'claude mcp add --transport http davdart https://board.test/mcp '
-      '--header "Authorization: Bearer tok-1"',
+      t.widget<Text>(_k('connect-summary-wake')).textSpan!.toPlainText(),
+      contains('https://h.test/x'),
     );
-    expect(t.widget<Text>(_k('copy-json')).data, contains('Bearer tok-1'));
-    expect(t.widget<Text>(_k('copy-curl')).data, contains('curl'));
-    expect(find.textContaining('needs no other setup'), findsOneWidget);
     await t.tap(_k('connect-done'));
     await t.pumpAndSettle();
-    // The roster refreshed behind it.
-    expect(_k('agent-row-claude'), findsOneWidget);
-    expect(s.agents.names, {'claude'});
+  });
+
+  testWidgets('Connect flow: Done screen turns Connected once lastSeen is set', (
+    t,
+  ) async {
+    final api = FakeAgentsApi();
+    final s = await _pump(t, api);
+    await _open(t, s);
+    unawaited(
+      showAddAgentDialog(
+        t.element(find.byType(Navigator).first),
+        s,
+        pollEvery: const Duration(seconds: 1),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(_k('agent-name'), 'uii');
+    await t.tap(_k('agent-create'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    await t.tap(_k('connect-next'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(_k('connect-status')).data, contains('Waiting'));
+    final i = api.agents.indexWhere((a) => a.name == 'uii');
+    final a = api.agents[i];
+    api.agents[i] = Agent(
+      name: a.name,
+      role: a.role,
+      lastSeen: DateTime.now().subtract(const Duration(minutes: 2)),
+    );
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(
+      t.widget<Text>(_k('connect-status')).data,
+      'Connected · last seen 2m ago',
+    );
+    await t.tap(_k('connect-done'));
+    await t.pumpAndSettle();
   });
 
   testWidgets('Add agent: a taken name and a bad name stay in the dialog', (

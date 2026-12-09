@@ -5,6 +5,7 @@ import '../data/agents_api.dart';
 import '../state/agents_roster.dart';
 import '../state/app_state.dart';
 import 'agent_dialogs.dart';
+import 'connect_flow.dart' show showAddAgentDialog;
 import 'chips.dart';
 import 'empty_state.dart';
 import 'inbox_card.dart' show relativeAgo;
