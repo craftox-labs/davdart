@@ -66,6 +66,7 @@ class FakeAgentsApi implements AgentsApi {
       created: a.created,
       webhookUrl: a.webhookUrl,
       webhookHasSecret: a.webhookHasSecret,
+      lastSeen: a.lastSeen,
     );
     return AgentUpdate(agents[i]);
   }
@@ -81,6 +82,7 @@ class FakeAgentsApi implements AgentsApi {
       created: a.created,
       webhookUrl: url,
       webhookHasSecret: url != null,
+      lastSeen: a.lastSeen,
     );
     return AgentUpdate(agents[i], webhookSecret: url == null ? null : 'whsec-1');
   }

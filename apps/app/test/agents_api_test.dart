@@ -30,6 +30,19 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  test('lastSeen parses an ISO string, and is null when absent or odd', () {
+    final a = Agent.fromJson({
+      'name': 'uii',
+      'role': 'reader',
+      'lastSeen': '2026-12-09T10:00:00.000Z',
+    });
+    expect(a.lastSeen, DateTime.utc(2026, 12, 9, 10));
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': null}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a'}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': 5}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': 'x'}).lastSeen, isNull);
+  });
+
   test('every request carries Basic credentials and X-Davdart', () async {
     final seen = <http.Request>[];
     final api = _api((r) async => _json({'agents': []}), seen: seen);

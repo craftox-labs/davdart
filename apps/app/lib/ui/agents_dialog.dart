@@ -188,6 +188,8 @@ class AgentRow extends StatelessWidget {
                       [
                         if (ago.isNotEmpty) 'Added $ago',
                         a.hasWebhook ? 'Webhook on' : 'No webhook',
+                        if (a.lastSeen != null)
+                          'last seen ${relativeAgo(a.lastSeen, DateTime.now())}'
                       ].join(' · '),
                       key: Key('agent-meta-${a.name}'),
                       style: t.type.captionStyle.copyWith(color: t.muted),

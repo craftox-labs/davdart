@@ -68,6 +68,21 @@ void main() {
     expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3d'));
   });
 
+  testWidgets('a row shows when the agent was last seen, if known', (t) async {
+    final api = FakeAgentsApi([
+      Agent(
+        name: 'uii',
+        role: AgentRole.reader,
+        lastSeen: DateTime.now().subtract(const Duration(minutes: 5)),
+      ),
+      _agent('bot'),
+    ]);
+    final s = await _pump(t, api);
+    await _open(t, s);
+    expect(t.widget<Text>(_k('agent-meta-uii')).data, contains('last seen 5m ago'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, isNot(contains('seen')));
+  });
+
   testWidgets('empty roster says so', (t) async {
     final s = await _pump(t, FakeAgentsApi());
     await _open(t, s);
