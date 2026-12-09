@@ -129,6 +129,8 @@ void main() {
     expect(find.textContaining('"claude"'), findsOneWidget);
     await t.tap(_k('agent-role-pick-lead'));
     await t.pumpAndSettle();
+    await t.tap(_k('agent-spaces-all'));
+    await t.pumpAndSettle();
     await t.tap(_k('agent-create'));
     await t.pumpAndSettle();
     expect(api.calls, contains('create claude lead'));

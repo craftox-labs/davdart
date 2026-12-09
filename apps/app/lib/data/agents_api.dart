@@ -39,6 +39,7 @@ class Agent {
     this.webhookHasSecret = false,
     this.wake,
     this.lastSeen,
+    this.spaces,
   });
 
   final String name;
@@ -56,6 +57,20 @@ class Agent {
   /// When the agent last called the MCP server, or null when it never has (or
   /// the server does not report it yet).
   final DateTime? lastSeen;
+
+  /// The Spaces (collection hrefs, `/user/space/`) the agent may use. Null =
+  /// every Space (a legacy agent, or one made with All Spaces); empty = none.
+  final List<String>? spaces;
+
+  bool get hasAllSpaces => spaces == null;
+
+  /// One short phrase for the roster: "All Spaces", "No Spaces", "1 Space".
+  String get scopeLabel {
+    final n = spaces?.length;
+    if (n == null) return 'All Spaces';
+    if (n == 0) return 'No Spaces';
+    return n == 1 ? '1 Space' : '$n Spaces';
+  }
 
   bool get hasWebhook => webhookUrl != null;
 
@@ -75,6 +90,9 @@ class Agent {
       wake: j['wake'] is String ? j['wake'] as String : null,
       lastSeen: j['lastSeen'] is String
           ? DateTime.tryParse(j['lastSeen'] as String)
+          : null,
+      spaces: j['spaces'] is List
+          ? [for (final x in j['spaces'] as List) '$x']
           : null,
     );
   }
@@ -164,8 +182,14 @@ abstract interface class AgentsApi {
 
   /// Whether the server can wake agents itself (answer of the last [list]).
   bool get wakeExec;
-  Future<AgentGrant> create(String name, AgentRole role);
+
+  /// Creates an agent. [spaces] limits it to those Spaces (collection hrefs);
+  /// null leaves it with every Space.
+  Future<AgentGrant> create(String name, AgentRole role, {List<String>? spaces});
   Future<AgentUpdate> setRole(String name, AgentRole role);
+
+  /// Limits the agent to [spaces], or gives it every Space when null.
+  Future<AgentUpdate> setSpaces(String name, List<String>? spaces);
 
   /// Sets the webhook to [url], or removes it when null.
   Future<AgentUpdate> setWebhook(String name, String? url);
@@ -278,10 +302,14 @@ class HttpAgentsApi implements AgentsApi {
   );
 
   @override
-  Future<AgentGrant> create(String name, AgentRole role) async =>
-      _grant(name, await _send('POST', 'agents', body: {
+  Future<AgentGrant> create(
+    String name,
+    AgentRole role, {
+    List<String>? spaces,
+  }) async => _grant(name, await _send('POST', 'agents', body: {
         'name': name,
         'role': role.wire,
+        'spaces': ?spaces,
       }));
 
   AgentUpdate _update(Map<String, dynamic> j) => AgentUpdate(
@@ -295,6 +323,12 @@ class HttpAgentsApi implements AgentsApi {
   Future<AgentUpdate> setRole(String name, AgentRole role) async =>
       _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
         'role': role.wire,
+      }));
+
+  @override
+  Future<AgentUpdate> setSpaces(String name, List<String>? spaces) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'spaces': spaces,
       }));
 
   @override

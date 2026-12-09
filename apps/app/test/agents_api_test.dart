@@ -66,6 +66,35 @@ void main() {
     expect(old.wakeExec, isFalse);
   });
 
+  test('spaces: parsed (null = all), scope label, sent on create and PATCH',
+      () async {
+    final l = [
+      Agent.fromJson({'name': 'a'}),
+      Agent.fromJson({'name': 'b', 'spaces': null}),
+      Agent.fromJson({'name': 'c', 'spaces': []}),
+      Agent.fromJson({'name': 'd', 'spaces': ['/u/x/']}),
+      Agent.fromJson({'name': 'e', 'spaces': ['/u/x/', '/u/y/']}),
+    ];
+    expect([for (final a in l) a.spaces], [null, null, [], ['/u/x/'], ['/u/x/', '/u/y/']]);
+    expect([for (final a in l) a.scopeLabel], [
+      'All Spaces', 'All Spaces', 'No Spaces', '1 Space', '2 Spaces',
+    ]);
+    final seen = <http.Request>[];
+    final api = _api((r) async => _json({'name': 'a', 'role': 'reader', 'token': 't'}),
+        seen: seen);
+    await api.create('a', AgentRole.reader);
+    expect(jsonDecode(seen.last.body), {'name': 'a', 'role': 'reader'});
+    await api.create('a', AgentRole.reader, spaces: ['/u/x/']);
+    expect(jsonDecode(seen.last.body)['spaces'], ['/u/x/']);
+    await api.create('a', AgentRole.reader, spaces: []);
+    expect(jsonDecode(seen.last.body)['spaces'], isEmpty);
+    await api.setSpaces('a', ['/u/y/']);
+    expect(seen.last.method, 'PATCH');
+    expect(jsonDecode(seen.last.body), {'spaces': ['/u/y/']});
+    await api.setSpaces('a', null);
+    expect(jsonDecode(seen.last.body), {'spaces': null});
+  });
+
   test('wake: setWake and testWake call the right endpoints', () async {
     final seen = <http.Request>[];
     final api = _api((r) async {

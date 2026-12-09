@@ -54,12 +54,24 @@ class FakeAgentsApi implements AgentsApi {
   }
 
   @override
-  Future<AgentGrant> create(String name, AgentRole role) async {
-    _enter('create $name ${role.wire}');
+  Future<AgentGrant> create(
+    String name,
+    AgentRole role, {
+    List<String>? spaces,
+  }) async {
+    _enter(
+      'create $name ${role.wire}'
+      '${spaces == null ? '' : ' spaces=${spaces.join(',')}'}',
+    );
     if (agents.any((a) => a.name == name)) {
       throw AgentsApiException('That name is already taken.', status: 409);
     }
-    agents.add(Agent(name: name, role: role, created: DateTime.now()));
+    agents.add(Agent(
+      name: name,
+      role: role,
+      created: DateTime.now(),
+      spaces: spaces,
+    ));
     return AgentGrant(
       name: name,
       token: 'tok-${++_n}',
@@ -80,6 +92,25 @@ class FakeAgentsApi implements AgentsApi {
       webhookHasSecret: a.webhookHasSecret,
       wake: a.wake,
       lastSeen: a.lastSeen,
+      spaces: a.spaces,
+    );
+    return AgentUpdate(agents[i]);
+  }
+
+  @override
+  Future<AgentUpdate> setSpaces(String name, List<String>? spaces) async {
+    _enter('spaces $name ${spaces == null ? 'all' : spaces.join(',')}');
+    final i = _find(name);
+    final a = agents[i];
+    agents[i] = Agent(
+      name: a.name,
+      role: a.role,
+      created: a.created,
+      webhookUrl: a.webhookUrl,
+      webhookHasSecret: a.webhookHasSecret,
+      wake: a.wake,
+      lastSeen: a.lastSeen,
+      spaces: spaces,
     );
     return AgentUpdate(agents[i]);
   }
@@ -97,6 +128,7 @@ class FakeAgentsApi implements AgentsApi {
       webhookHasSecret: url != null,
       wake: url != null ? 'webhook' : (a.wake == 'webhook' ? null : a.wake),
       lastSeen: a.lastSeen,
+      spaces: a.spaces,
     );
     return AgentUpdate(agents[i], webhookSecret: url == null ? null : 'whsec-1');
   }
@@ -114,6 +146,7 @@ class FakeAgentsApi implements AgentsApi {
       webhookHasSecret: automatic ? false : a.webhookHasSecret,
       wake: automatic ? 'exec' : (a.wake == 'exec' ? null : a.wake),
       lastSeen: a.lastSeen,
+      spaces: a.spaces,
     );
     return AgentUpdate(agents[i]);
   }

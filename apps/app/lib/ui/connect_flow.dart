@@ -12,6 +12,7 @@ import 'agent_dialogs.dart';
 import 'inbox_card.dart' show relativeAgo;
 import 'parts.dart';
 import 'theme.dart';
+import 'space_access.dart';
 import 'wake_choice.dart';
 
 /// How often the open dialog asks the server whether the agent has called:
@@ -33,10 +34,15 @@ class ConnectFlow extends ChangeNotifier {
       changed: () => _set(() {}),
       setError: (m) => _set(() => error = m),
     );
+    access = SpaceAccess.forNewAgent(state)..addListener(_onAccess);
   }
 
   final AppState state;
   final Duration pollEvery;
+
+  /// Which Spaces the new agent may use (step 1, Access).
+  late final SpaceAccess access;
+  void _onAccess() => _set(() => error = null);
 
   final name = TextEditingController();
   final busy = ValueNotifier(false);
@@ -106,7 +112,7 @@ class ConnectFlow extends ChangeNotifier {
     }
     busy.value = true;
     try {
-      final g = await state.agents.change((a) => a.create(n!, role));
+      final g = await state.agents.change((a) => a.create(n!, role, spaces: access.spaces));
       grant = g;
       final old = _session;
       _session = WakeSession(
@@ -158,6 +164,7 @@ class ConnectFlow extends ChangeNotifier {
   /// draws them, and nothing else holds them.
   void close() {
     _disposed = true;
+    access.removeListener(_onAccess);
     _session.close();
     _timer?.cancel();
   }
@@ -283,6 +290,10 @@ class _NameStep extends StatelessWidget {
           value: flow.role,
           onChanged: (r) => flow.edit(() => flow.role = r),
         ),
+        SpaceAccessPicker(
+          access: flow.access,
+          choices: spaceChoices(flow.state),
+        ),
       ],
     );
   }
@@ -398,6 +409,14 @@ class _DoneStep extends StatelessWidget {
       children: [
         row('Name', flow.grant!.name, 'name'),
         row('Role', flow.role.label, 'role'),
+        row(
+          'Access',
+          flow.agent?.scopeLabel ??
+              (flow.access.all
+                  ? 'All Spaces'
+                  : '${flow.access.hrefs.length} Spaces'),
+          'access',
+        ),
         row('App', flow.harness.label, 'harness'),
         row('Wake-up', wake, 'wake'),
         Row(

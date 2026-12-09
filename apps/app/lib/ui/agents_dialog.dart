@@ -183,6 +183,7 @@ class AgentRow extends StatelessWidget {
                     Text(
                       [
                         if (ago.isNotEmpty) 'Added $ago',
+                        a.scopeLabel,
                         a.wakesAutomatically
                             ? 'Wakes automatically'
                             : a.hasWebhook

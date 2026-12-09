@@ -4,13 +4,21 @@ import '../data/agents_api.dart';
 import '../state/app_state.dart';
 import 'agent_dialogs.dart';
 import 'parts.dart';
+import 'space_access.dart';
 import 'theme.dart';
 import 'wake_choice.dart';
 
-/// The state of one Edit dialog: the role and the wake-up of an existing
+/// The state of one Edit dialog: the role, the Spaces and the wake-up of an existing
 /// agent, saved together by [save].
 class AgentEditFlow extends ChangeNotifier {
-  AgentEditFlow(this.state, this.agent) : role = agent.role, _savedRole = agent.role {
+  AgentEditFlow(this.state, this.agent)
+    : role = agent.role,
+      _savedRole = agent.role,
+      access = SpaceAccess.of(agent) {
+    access.addListener(() {
+      error = null;
+      _redraw();
+    });
     session = WakeSession(
       state: state,
       name: agent.name,
@@ -30,6 +38,10 @@ class AgentEditFlow extends ChangeNotifier {
   final Agent agent;
   final busy = ValueNotifier(false);
   late final WakeSession session;
+
+  /// The Spaces the agent may use.
+  final SpaceAccess access;
+  bool _spacesSaved = false;
 
   AgentRole role;
   AgentRole _savedRole;
@@ -57,6 +69,20 @@ class AgentEditFlow extends ChangeNotifier {
       try {
         await state.agents.change((a) => a.setRole(agent.name, role));
         _savedRole = role;
+      } on AgentsApiException catch (e) {
+        error = e.message;
+        _redraw();
+        return false;
+      } finally {
+        if (!_disposed) busy.value = false;
+      }
+    }
+    if (!_spacesSaved && !access.sameAs(agent)) {
+      busy.value = true;
+      try {
+        final sp = access.spaces;
+        await state.agents.change((a) => a.setSpaces(agent.name, sp));
+        _spacesSaved = true;
       } on AgentsApiException catch (e) {
         error = e.message;
         _redraw();
@@ -99,6 +125,10 @@ Future<void> showEditAgentDialog(
           spacing: t.space.sectionGap,
           children: [
             AgentRolePicker(value: flow.role, onChanged: flow.pickRole),
+            SpaceAccessPicker(
+              access: flow.access,
+              choices: spaceChoices(state),
+            ),
             WakeChoice(session: flow.session),
             if (flow.error != null)
               Text(
