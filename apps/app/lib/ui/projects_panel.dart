@@ -59,7 +59,7 @@ Future<void> showNewProjectDialog(BuildContext context, AppState state) {
 /// The first row's label in the Projects panel (one place to rename it).
 const projectsOverviewLabel = 'Overview';
 
-/// The workspace pages above the projects, in order. They open in the main
+/// The workspace pages above the projects, in order (Notes, Tasks, Calendar, as the personal rail). They open in the main
 /// pane and are never tabs.
 const _pageEntries = [
   (
@@ -67,13 +67,13 @@ const _pageEntries = [
     label: projectsOverviewLabel,
     icon: workspaceOverviewIcon,
   ),
+  (page: WorkspacePage.notes, label: 'Notes', icon: FLucideIcons.fileText),
   (page: WorkspacePage.tasks, label: 'Tasks', icon: FLucideIcons.listChecks),
   (
     page: WorkspacePage.calendar,
     label: 'Calendar',
     icon: FLucideIcons.calendar,
   ),
-  (page: WorkspacePage.notes, label: 'Notes', icon: FLucideIcons.fileText),
 ];
 
 /// The Projects panel: the Space's projects, in title order, as cards.
