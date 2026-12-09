@@ -129,6 +129,13 @@ List<List<NoteMenuItem>> agentMenuGroups(
       () => showAgentWebhookDialog(context, state, a),
       key: Key('agent-menu-webhook-${a.name}'),
     ),
+    if (a.wakesAutomatically)
+      NoteMenuItem(
+        'Send test wake',
+        FLucideIcons.send,
+        () => sendTestWake(context, state, a),
+        key: Key('agent-menu-testwake-${a.name}'),
+      ),
     if (a.hasWebhook)
       NoteMenuItem(
         'Send test webhook',
@@ -188,7 +195,11 @@ class AgentRow extends StatelessWidget {
                     Text(
                       [
                         if (ago.isNotEmpty) 'Added $ago',
-                        a.hasWebhook ? 'Webhook on' : 'No webhook',
+                        a.wakesAutomatically
+                            ? 'Wakes automatically'
+                            : a.hasWebhook
+                            ? 'Webhook on'
+                            : 'No webhook',
                         if (a.lastSeen != null)
                           'last seen ${relativeAgo(a.lastSeen, DateTime.now())}'
                       ].join(' · '),

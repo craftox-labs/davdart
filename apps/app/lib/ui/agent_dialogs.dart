@@ -110,6 +110,26 @@ Future<String> webhookTestMessage(AppState state, Agent agent) async {
   }
 }
 
+/// Runs the server's wake test and says how it went, one sentence.
+Future<String> wakeTestMessage(AppState state, Agent agent) async {
+  try {
+    final r = await state.agents.change((a) => a.testWake(agent.name));
+    return r.message;
+  } on AgentsApiException catch (e) {
+    return e.message;
+  }
+}
+
+/// The row action: run the wake program once as a test, answer in a toast.
+Future<void> sendTestWake(
+  BuildContext context,
+  AppState state,
+  Agent agent,
+) async {
+  final text = await wakeTestMessage(state, agent);
+  if (context.mounted) _toast(context, text);
+}
+
 /// The row action: send a test request to the saved webhook, answer in a toast.
 Future<void> sendTestWebhook(
   BuildContext context,

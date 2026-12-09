@@ -14,7 +14,7 @@ import 'parts.dart';
 import 'theme.dart';
 
 /// How the server gets the agent's attention.
-enum Wake { poll, webhook, none }
+enum Wake { auto, poll, webhook, none }
 
 /// How often the open dialog asks the server whether the agent has called:
 /// 4 seconds (a quarter of a minute; polling, not motion).
@@ -38,12 +38,16 @@ class ConnectFlow extends ChangeNotifier {
   final testing = ValueNotifier(false);
 
   int step = 0;
+  bool _wakeTouched = false;
   AgentRole role = AgentRole.contributor;
   Harness harness = Harness.claudeCode;
   Where where = Where.sameMachine;
   Wake wake = Wake.poll;
   AgentGrant? grant;
   String? error;
+
+  /// Whether the server has this agent on automatic wake.
+  bool savedAuto = false;
 
   /// The saved webhook address and its once-shown secret.
   String? savedWebhook;
@@ -67,6 +71,9 @@ class ConnectFlow extends ChangeNotifier {
     final local = grant?.mcpLocalUrl ?? state.agents.mcpLocalUrl;
     return where == Where.sameMachine && local != null ? local : tail;
   }
+
+  /// Whether the server offers automatic wake.
+  bool get autoAvailable => state.agents.wakeExec;
 
   /// The agent as the server last listed it.
   Agent? get agent {
@@ -119,8 +126,36 @@ class ConnectFlow extends ChangeNotifier {
   /// webhook saved earlier.
   Future<void> next() async {
     if (busy.value) return;
+    if (step == 1) {
+      // The recommended wake-up for Maus, when the server can do it.
+      if (autoAvailable && harness == Harness.maus && !_wakeTouched) {
+        wake = Wake.auto;
+      } else if (wake == Wake.auto && !autoAvailable) {
+        wake = Wake.poll;
+      }
+    }
     if (step == 2) {
-      if (wake == Wake.webhook) {
+      if (wake == Wake.auto) {
+        if (!await _saveAuto()) return;
+        savedWebhook = null;
+        webhookSecret = null;
+      } else if (savedAuto) {
+        busy.value = true;
+        try {
+          await state.agents.change((a) => a.setWake(grant!.name, false));
+          if (_disposed) return;
+          savedAuto = false;
+          testResult = null;
+        } on AgentsApiException catch (e) {
+          _set(() => error = e.message);
+          return;
+        } finally {
+          if (!_disposed) busy.value = false;
+        }
+      }
+      if (wake == Wake.auto) {
+        // Nothing more to check: the server wakes the agent.
+      } else if (wake == Wake.webhook) {
         if (savedWebhook == null || savedWebhook != webhookUrl.text.trim()) {
           _set(
             () => error = 'Save the webhook first, or choose another option.',
@@ -149,9 +184,32 @@ class ConnectFlow extends ChangeNotifier {
     });
   }
 
+  /// Turns automatic wake on at the server (once). False when it failed.
+  Future<bool> _saveAuto() async {
+    if (savedAuto) return true;
+    busy.value = true;
+    try {
+      await state.agents.change((a) => a.setWake(grant!.name, true));
+      if (_disposed) return false;
+      savedAuto = true;
+      return true;
+    } on AgentsApiException catch (e) {
+      _set(() => error = e.message);
+      return false;
+    } finally {
+      if (!_disposed) busy.value = false;
+    }
+  }
+
   void back() => _set(() {
     error = null;
     step--;
+  });
+
+  /// The user picked a wake-up themselves: do not preselect over it.
+  void pickWake(Wake w) => edit(() {
+    wake = w;
+    _wakeTouched = true;
   });
 
   Future<void> saveWebhook() async {
@@ -166,6 +224,7 @@ class ConnectFlow extends ChangeNotifier {
       final r = await state.agents.change((a) => a.setWebhook(grant!.name, u));
       _set(() {
         error = null;
+        savedAuto = false; // a webhook replaces automatic wake
         savedWebhook = u;
         webhookSecret = r.webhookSecret ?? webhookSecret;
         testResult = null;
@@ -184,6 +243,24 @@ class ConnectFlow extends ChangeNotifier {
     _set(() => testResult = null);
     final text = await webhookTestMessage(state, a);
     // The dialog may have been closed while the test ran.
+    if (_disposed) return;
+    testing.value = false;
+    _set(() => testResult = text);
+  }
+
+  /// Send test for automatic wake: turns it on first, then runs the test.
+  Future<void> sendWakeTest() async {
+    final a = agent;
+    if (testing.value || busy.value || a == null) return;
+    if (!await _saveAuto()) return;
+    testing.value = true;
+    _set(() => testResult = null);
+    String text;
+    try {
+      text = (await state.agents.change((x) => x.testWake(a.name))).message;
+    } on AgentsApiException catch (e) {
+      text = e.message;
+    }
     if (_disposed) return;
     testing.value = false;
     _set(() => testResult = text);
@@ -401,20 +478,29 @@ class _WakeStep extends StatelessWidget {
       children: [
         MeaningPicker<Wake>(
           value: flow.wake,
-          onChanged: (w) => flow.edit(() => flow.wake = w),
+          onChanged: flow.pickWake,
           pickKey: 'connect-wake',
           meaningKey: 'connect-wake-meaning',
-          choices: const [
-            Meaning(
+          choices: [
+            if (flow.autoAvailable)
+              Meaning(
+                Wake.auto,
+                'Wake automatically',
+                'Wake automatically: the server starts your agent for you '
+                    'when work arrives. Nothing to set up.'
+                    '${flow.harness == Harness.maus ? ' Recommended for Maus.' : ''}',
+                'auto',
+              ),
+            const Meaning(
               Wake.poll,
               'Poll',
-              'Poll (default): an agent that keeps running asks the server for '
-                  'new work in a loop, with the inbox action "wait". Nothing '
-                  'to open or expose. Apps that are only started on demand '
-                  '(such as Maus) need the webhook instead.',
+              'Poll: an agent that keeps running asks the server for new '
+                  'work in a loop, with the inbox action "wait". Nothing to '
+                  'open or expose. Apps that are only started on demand '
+                  '(such as Maus) need automatic wake or a webhook instead.',
               'poll',
             ),
-            Meaning(
+            const Meaning(
               Wake.webhook,
               'Webhook',
               'Webhook: the server posts an event to an address you give when '
@@ -422,7 +508,7 @@ class _WakeStep extends StatelessWidget {
                   'The server must be able to reach that address.',
               'webhook',
             ),
-            Meaning(
+            const Meaning(
               Wake.none,
               'None',
               'None: the agent only acts when you start it.',
@@ -430,7 +516,53 @@ class _WakeStep extends StatelessWidget {
             ),
           ],
         ),
+        if (flow.wake == Wake.auto) _AutoPanel(flow),
         if (flow.wake == Wake.webhook) _WebhookPanel(flow),
+      ],
+    );
+  }
+}
+
+class _AutoPanel extends StatelessWidget {
+  const _AutoPanel(this.flow);
+  final ConnectFlow flow;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final result = flow.testResult;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: t.space.cardGap,
+      children: [
+        Text(
+          'The server starts your agent for you when work arrives. Nothing '
+          'to set up.',
+          key: const Key('connect-auto-note'),
+          style: t.type.bodyStyle,
+        ),
+        Row(
+          children: [
+            ListenableBuilder(
+              listenable: flow.testing,
+              builder: (ctx, _) => FButton(
+                key: const Key('connect-wake-test'),
+                variant: FButtonVariant.outline,
+                mainAxisSize: MainAxisSize.min,
+                onPress: flow.testing.value ? null : flow.sendWakeTest,
+                child: Text(flow.testing.value ? 'Sending…' : 'Send test'),
+              ),
+            ),
+          ],
+        ),
+        if (result != null)
+          Text(
+            result,
+            key: const Key('agent-wake-test-result'),
+            style: t.type.bodyStyle.copyWith(
+              color: result.startsWith('The server ran') ? t.fg : t.error,
+            ),
+          ),
       ],
     );
   }
@@ -515,6 +647,7 @@ class _DoneStep extends StatelessWidget {
     final t = tokensOf(context);
     final seen = flow.agent?.lastSeen;
     final wake = switch (flow.wake) {
+      Wake.auto => 'Automatic (the server starts the agent for you)',
       Wake.poll => 'Poll (the agent loops on the inbox action "wait")',
       Wake.webhook => flow.savedWebhook ?? 'Webhook',
       Wake.none => 'None',
@@ -561,7 +694,7 @@ class _DoneStep extends StatelessWidget {
           ],
         ),
         Text(
-          'You can close this at any time. Change the role or webhook later '
+          'You can close this at any time. Change the role or wake-up later '
           'from the agent in Settings > Agents.',
           style: t.type.bodyStyle.copyWith(color: t.muted),
         ),

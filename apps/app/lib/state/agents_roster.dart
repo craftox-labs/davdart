@@ -27,6 +27,9 @@ class AgentsRoster extends ChangeNotifier {
   String? mcpUrl;
   String? mcpLocalUrl;
 
+  /// Whether the server can wake agents itself (`DAVDART_WAKE_EXEC` is set).
+  bool wakeExec = false;
+
   bool _loading = false;
   bool _disposed = false;
 
@@ -56,8 +59,10 @@ class AgentsRoster extends ChangeNotifier {
     status = RosterStatus.loading;
     notifyListeners();
     try {
-      agents = await _api().list()
+      final api = _api();
+      agents = await api.list()
         ..sort((a, b) => a.name.compareTo(b.name));
+      wakeExec = api.wakeExec;
       status = RosterStatus.ready;
       message = null;
     } on AgentsUnavailable catch (e) {

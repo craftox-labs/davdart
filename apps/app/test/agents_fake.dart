@@ -16,6 +16,13 @@ class FakeAgentsApi implements AgentsApi {
   /// Every call throws [AgentsUnavailable] while true.
   bool unavailable = false;
 
+  /// Whether the server can wake agents itself.
+  @override
+  bool wakeExec = false;
+
+  /// What [testWake] answers.
+  WakeTest wakeTestResult = const WakeTest(ok: true);
+
   /// What [testWebhook] answers.
   WebhookTest testResult = const WebhookTest(ok: true, status: 200);
 
@@ -71,6 +78,7 @@ class FakeAgentsApi implements AgentsApi {
       created: a.created,
       webhookUrl: a.webhookUrl,
       webhookHasSecret: a.webhookHasSecret,
+      wake: a.wake,
       lastSeen: a.lastSeen,
     );
     return AgentUpdate(agents[i]);
@@ -87,9 +95,37 @@ class FakeAgentsApi implements AgentsApi {
       created: a.created,
       webhookUrl: url,
       webhookHasSecret: url != null,
+      wake: url != null ? 'webhook' : (a.wake == 'webhook' ? null : a.wake),
       lastSeen: a.lastSeen,
     );
     return AgentUpdate(agents[i], webhookSecret: url == null ? null : 'whsec-1');
+  }
+
+  @override
+  Future<AgentUpdate> setWake(String name, bool automatic) async {
+    _enter('wake $name $automatic');
+    final i = _find(name);
+    final a = agents[i];
+    agents[i] = Agent(
+      name: a.name,
+      role: a.role,
+      created: a.created,
+      webhookUrl: automatic ? null : a.webhookUrl,
+      webhookHasSecret: automatic ? false : a.webhookHasSecret,
+      wake: automatic ? 'exec' : (a.wake == 'exec' ? null : a.wake),
+      lastSeen: a.lastSeen,
+    );
+    return AgentUpdate(agents[i]);
+  }
+
+  @override
+  Future<WakeTest> testWake(String name) async {
+    _enter('testwake $name');
+    if (agents[_find(name)].wake != 'exec') {
+      throw AgentsApiException('agent does not wake automatically', status: 400);
+    }
+    await testGate?.future;
+    return wakeTestResult;
   }
 
   @override

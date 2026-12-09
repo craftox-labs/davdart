@@ -37,6 +37,7 @@ class Agent {
     this.created,
     this.webhookUrl,
     this.webhookHasSecret = false,
+    this.wake,
     this.lastSeen,
   });
 
@@ -48,11 +49,18 @@ class Agent {
   final String? webhookUrl;
   final bool webhookHasSecret;
 
+  /// How the server wakes the agent: `exec` (it starts the agent itself),
+  /// `webhook`, or null for neither.
+  final String? wake;
+
   /// When the agent last called the MCP server, or null when it never has (or
   /// the server does not report it yet).
   final DateTime? lastSeen;
 
   bool get hasWebhook => webhookUrl != null;
+
+  /// The server starts this agent itself when work arrives.
+  bool get wakesAutomatically => wake == 'exec';
 
   factory Agent.fromJson(Map<String, dynamic> j) {
     final w = j['webhook'];
@@ -64,6 +72,7 @@ class Agent {
           : null,
       webhookUrl: w is Map && w['url'] is String ? w['url'] as String : null,
       webhookHasSecret: w is Map && w['hasSecret'] == true,
+      wake: j['wake'] is String ? j['wake'] as String : null,
       lastSeen: j['lastSeen'] is String
           ? DateTime.tryParse(j['lastSeen'] as String)
           : null,
@@ -116,6 +125,24 @@ class WebhookTest {
   }
 }
 
+/// What a wake test came back with. [error] is one of `not_configured`,
+/// `failed` or `timeout` when [ok] is false.
+class WakeTest {
+  const WakeTest({required this.ok, this.error});
+  final bool ok;
+  final String? error;
+
+  /// One sentence for the result, fit to show.
+  String get message {
+    if (ok) return 'The server ran the wake program: the agent should start.';
+    return switch (error) {
+      'not_configured' => 'Automatic wake is not set up on this server.',
+      'timeout' => 'The wake program took too long and was stopped.',
+      _ => 'The wake program failed.',
+    };
+  }
+}
+
 /// The server refused or failed a call. [message] is fit to show.
 class AgentsApiException implements Exception {
   AgentsApiException(this.message, {this.status});
@@ -134,16 +161,25 @@ class AgentsUnavailable extends AgentsApiException {
 /// The agents API. The app talks to this; tests use a fake.
 abstract interface class AgentsApi {
   Future<List<Agent>> list();
+
+  /// Whether the server can wake agents itself (answer of the last [list]).
+  bool get wakeExec;
   Future<AgentGrant> create(String name, AgentRole role);
   Future<AgentUpdate> setRole(String name, AgentRole role);
 
   /// Sets the webhook to [url], or removes it when null.
   Future<AgentUpdate> setWebhook(String name, String? url);
+
+  /// Turns automatic wake on or off (on removes any webhook).
+  Future<AgentUpdate> setWake(String name, bool automatic);
   Future<AgentGrant> rotate(String name);
   Future<void> revoke(String name);
 
   /// Asks the server to send a signed test request to the saved webhook.
   Future<WebhookTest> testWebhook(String name);
+
+  /// Asks the server to run its wake program once as a test.
+  Future<WakeTest> testWake(String name);
 }
 
 /// [AgentsApi] over HTTP: `/agents-api/` on the origin of the web app, with the
@@ -159,6 +195,9 @@ class HttpAgentsApi implements AgentsApi {
   final Uri _base;
   final http.Client _client;
   final Account? Function() _credentials;
+
+  @override
+  bool wakeExec = false;
 
   Uri _url(String path) => _base.resolve(path);
 
@@ -224,6 +263,7 @@ class HttpAgentsApi implements AgentsApi {
     final j = await _send('GET', 'agents', probe: true);
     final l = j['agents'];
     if (l is! List) throw AgentsUnavailable();
+    wakeExec = j['wakeExec'] == true;
     return [
       for (final a in l)
         if (a is Map<String, dynamic>) Agent.fromJson(a),
@@ -264,6 +304,12 @@ class HttpAgentsApi implements AgentsApi {
       }));
 
   @override
+  Future<AgentUpdate> setWake(String name, bool automatic) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'wake': automatic ? 'exec' : null,
+      }));
+
+  @override
   Future<AgentGrant> rotate(String name) async =>
       _grant(name, await _send('POST', 'agents/${_seg(name)}/rotate'));
 
@@ -279,6 +325,25 @@ class HttpAgentsApi implements AgentsApi {
       return WebhookTest(
         ok: j['ok'] == true,
         status: j['status'] is int ? j['status'] as int : null,
+        error: j['error'] is String ? j['error'] as String : null,
+      );
+    } on AgentsApiException catch (e) {
+      if (e.status == 429) {
+        throw AgentsApiException(
+          'Rate limited, try again in a minute.',
+          status: 429,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<WakeTest> testWake(String name) async {
+    try {
+      final j = await _send('POST', 'agents/${_seg(name)}/wake/test');
+      return WakeTest(
+        ok: j['ok'] == true,
         error: j['error'] is String ? j['error'] as String : null,
       );
     } on AgentsApiException catch (e) {

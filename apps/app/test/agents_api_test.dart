@@ -44,6 +44,50 @@ void main() {
     expect(Agent.fromJson({'name': 'a', 'lastSeen': 'x'}).lastSeen, isNull);
   });
 
+  test('wake: list reads wakeExec and each agent wake kind', () async {
+    final api = _api(
+      (r) async => _json({
+        'wakeExec': true,
+        'agents': [
+          {'name': 'a', 'role': 'reader', 'wake': 'exec'},
+          {'name': 'b', 'role': 'reader', 'wake': 'webhook'},
+          {'name': 'c', 'role': 'reader', 'wake': null},
+        ],
+      }),
+    );
+    expect(api.wakeExec, isFalse);
+    final l = await api.list();
+    expect(api.wakeExec, isTrue);
+    expect([for (final a in l) a.wake], ['exec', 'webhook', null]);
+    expect(l.first.wakesAutomatically, isTrue);
+    expect(l[1].wakesAutomatically, isFalse);
+    final old = _api((r) async => _json({'agents': []}));
+    await old.list();
+    expect(old.wakeExec, isFalse);
+  });
+
+  test('wake: setWake and testWake call the right endpoints', () async {
+    final seen = <http.Request>[];
+    final api = _api((r) async {
+      if (r.url.path.endsWith('/wake/test')) {
+        return _json({'ok': false, 'status': null, 'error': 'timeout'});
+      }
+      return _json({'name': 'uii', 'role': 'reader', 'wake': 'exec'});
+    }, seen: seen);
+    final u = await api.setWake('uii', true);
+    expect(u.agent.wake, 'exec');
+    expect(seen.last.method, 'PATCH');
+    expect(jsonDecode(seen.last.body), {'wake': 'exec'});
+    await api.setWake('uii', false);
+    expect(jsonDecode(seen.last.body), {'wake': null});
+    final r = await api.testWake('uii');
+    expect(seen.last.method, 'POST');
+    expect(seen.last.url.path, '/agents-api/agents/uii/wake/test');
+    expect(r.ok, isFalse);
+    expect(r.error, 'timeout');
+    expect(r.message, contains('too long'));
+  });
+
   test('every request carries Basic credentials and X-Davdart', () async {
     final seen = <http.Request>[];
     final api = _api((r) async => _json({'agents': []}), seen: seen);
