@@ -372,7 +372,7 @@ void main() {
       });
 
       testWidgets('the search call can stay inside a project', (t) async {
-        final s = await _app(t, size);
+        final s = await _catalogApp(t, size);
         s.openFolder('p1');
         await t.pumpAndSettle();
         // The state call behind scoped search (the palette searches the
