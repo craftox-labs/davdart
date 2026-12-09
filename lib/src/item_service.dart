@@ -1200,17 +1200,26 @@ class ItemService {
     String? assignee,
     bool dryRun = false,
   }) async {
-    if (title.trim().isEmpty) throw ItemServiceException('title is empty');
+    if (title.trim().isEmpty) {
+      throw ItemServiceException('title is empty: pass a short title');
+    }
     if (kind == ItemKind.note) _checkHeader(body);
     final who = _validAssignee(assignee, cleanName(creator ?? writer) ?? 'tm');
     if (folder && kind != ItemKind.note) {
-      throw ItemServiceException('only notes can be folders');
+      throw ItemServiceException(
+        'only notes can be folders: use kind note with folder true',
+      );
     }
     if (kind != ItemKind.task && due != null) {
-      throw ItemServiceException('due applies to tasks only');
+      throw ItemServiceException(
+        'due applies to tasks only: create a task, or put the date in the '
+        'body or an event\'s start',
+      );
     }
     if (kind == ItemKind.event && priority != null) {
-      throw ItemServiceException('priority applies to tasks and notes only');
+      throw ItemServiceException(
+        'priority applies to tasks and notes only: omit it for an event',
+      );
     }
     if (kind != ItemKind.event &&
         (start != null || end != null || location != null)) {
@@ -1254,7 +1263,12 @@ class ItemService {
         ref = _Ref(t);
         if (status != null) _setStatus(ref, status, now);
       case ItemKind.event:
-        if (start == null) throw ItemServiceException('an event needs a start');
+        if (start == null) {
+          throw ItemServiceException(
+            'an event needs a start: pass start as YYYY-MM-DD or '
+            'YYYY-MM-DDTHH:MM',
+          );
+        }
         final e = Event(
           uid: uid,
           summary: title,
@@ -1298,8 +1312,35 @@ class ItemService {
       final v = validAssignee(name);
       return v == 'me' ? actor : v;
     } on FormatException catch (e) {
-      throw ItemServiceException(e.message);
+      throw ItemServiceException(
+        '${e.message}. Use a short name without spaces; the members tool '
+        'lists the names in use',
+      );
     }
+  }
+
+  /// Names seen in this collection as assignee, creator or writer, sorted,
+  /// each with the roles it was seen in (`assignee`, `creator`, `writer`).
+  /// Names that could not be an assignee are left out.
+  Future<Map<String, Set<String>>> seenNames() async {
+    final out = <String, Set<String>>{};
+    void add(String? raw, String role) {
+      final n = cleanName(raw);
+      if (n == null) return;
+      try {
+        if (validAssignee(n) != n) return;
+      } on FormatException {
+        return;
+      }
+      (out[n] ??= <String>{}).add(role);
+    }
+
+    for (final r in await _load()) {
+      add(assigneeOf(r._extra), 'assignee');
+      add(creatorOf(r._extra), 'creator');
+      add(r.writer, 'writer');
+    }
+    return {for (final k in (out.keys.toList()..sort())) k: out[k]!};
   }
 
   /// Sets or clears (null or empty [name]) who an item is assigned to, for a
@@ -1812,7 +1853,10 @@ class ItemService {
     switch (e.raw) {
       case Task t:
         if (w == null || w.isEmpty) {
-          throw ItemServiceException('a task always has a status');
+          throw ItemServiceException(
+            'a task always has a status: pass one of '
+            '${allowedStatuses.join(', ')}',
+          );
         }
         t.setBoardStatus(w, now);
       case Note n:
@@ -1888,7 +1932,9 @@ class ItemService {
     bool dryRun = false,
   }) {
     if (priority != null && (priority < 0 || priority > 9)) {
-      throw ItemServiceException('priority is 0..9');
+      throw ItemServiceException(
+        'priority is 0..9 (1-4 high, 5 medium, 6-9 low; 0 or -1 clears)',
+      );
     }
     return _edit(id, 'priority', kind, dryRun, (e, _) {
       switch (e.raw) {

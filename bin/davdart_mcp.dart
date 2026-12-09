@@ -159,7 +159,8 @@ Future<void> main(List<String> args) async {
       backupDir: backupDir,
       history: log,
       defaultWriter: defaultWriter,
-      identity: who);
+      identity: who,
+      roster: agents?.roster);
 
   final names = (enabled.map((g) => g.name).toList()..sort()).join(',');
   if (stdio) {

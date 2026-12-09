@@ -83,6 +83,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'overview'
       ]);
     });
@@ -105,6 +106,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'move',
         'overview',
         'rank',
@@ -131,6 +133,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'overview',
       ]);
       expect(f.existsSync(), isTrue);
@@ -142,7 +145,7 @@ void main() {
         returnsNormally,
       );
     });
-    test('all groups give eleven tools', () async {
+    test('all groups give twelve tools', () async {
       final c = await connect(
         env.server(ToolGroup.values.toSet(), backup: Directory.systemTemp.path),
       );
@@ -155,6 +158,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'move',
         'overview',
         'rank',
@@ -326,6 +330,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'overview'
       ]);
       await expectLater(
@@ -889,6 +894,7 @@ void main() {
         'history',
         'inbox',
         'list',
+        'members',
         'overview'
       ]);
 

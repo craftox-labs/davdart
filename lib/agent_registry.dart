@@ -370,6 +370,14 @@ class FileAgentRegistry implements AgentRegistry {
     return hit?.identity;
   }
 
+  /// The registered agents (name, role), for the MCP `members` tool.
+  List<({String name, String role})> roster() {
+    _refresh();
+    return [
+      for (final e in _entriesField) (name: e.name, role: e.role.name),
+    ];
+  }
+
   /// Records that [e] just authenticated: at most one write a minute per
   /// agent, under the same lock as add and revoke, re-reading the file so no
   /// concurrent edit is lost. A failure (locked-out disk, bad file) is

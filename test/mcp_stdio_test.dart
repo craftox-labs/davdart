@@ -65,6 +65,7 @@ void main() {
     final names = (await c.listTools()).tools.map((t) => t.name).toSet();
     expect(names, {
       'overview',
+      'members',
       'list',
       'get',
       'collections',
