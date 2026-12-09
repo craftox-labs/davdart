@@ -880,7 +880,7 @@ class PaletteTokens {
     PaletteColour('grey', Color(0xFF6B7280), Color(0xFFFFFFFF)),
     PaletteColour('red', Color(0xFFDC2626), Color(0xFFFFFFFF)),
     PaletteColour('orange', Color(0xFFC2410C), Color(0xFFFFFFFF)),
-    PaletteColour('lime', Color(0xFF7A7D00), Color(0xFFFFFFFF)),
+    PaletteColour('lime', Color(0xFF6E7000), Color(0xFFFFFFFF)),
     PaletteColour('sky', Color(0xFF0369A1), Color(0xFFFFFFFF)),
     PaletteColour('violet', Color(0xFF6D28D9), Color(0xFFFFFFFF)),
     PaletteColour('rose', Color(0xFFE11D48), Color(0xFFFFFFFF)),
