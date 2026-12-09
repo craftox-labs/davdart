@@ -5,6 +5,7 @@ import '../data/agents_api.dart';
 import '../state/agents_roster.dart';
 import '../state/app_state.dart';
 import 'agent_dialogs.dart';
+import 'agent_edit_dialog.dart';
 import 'connect_flow.dart' show showAddAgentDialog;
 import 'chips.dart';
 import 'empty_state.dart';
@@ -118,16 +119,10 @@ List<List<NoteMenuItem>> agentMenuGroups(
 ) => [
   [
     NoteMenuItem(
-      'Change role…',
-      FLucideIcons.shieldCheck,
-      () => showAgentRoleDialog(context, state, a),
-      key: Key('agent-menu-role-${a.name}'),
-    ),
-    NoteMenuItem(
-      a.hasWebhook ? 'Edit webhook…' : 'Set webhook…',
-      FLucideIcons.webhook,
-      () => showAgentWebhookDialog(context, state, a),
-      key: Key('agent-menu-webhook-${a.name}'),
+      'Edit…',
+      FLucideIcons.pencil,
+      () => showEditAgentDialog(context, state, a),
+      key: Key('agent-menu-edit-${a.name}'),
     ),
     if (a.wakesAutomatically)
       NoteMenuItem(
@@ -135,13 +130,6 @@ List<List<NoteMenuItem>> agentMenuGroups(
         FLucideIcons.send,
         () => sendTestWake(context, state, a),
         key: Key('agent-menu-testwake-${a.name}'),
-      ),
-    if (a.hasWebhook)
-      NoteMenuItem(
-        'Send test webhook',
-        FLucideIcons.send,
-        () => sendTestWebhook(context, state, a),
-        key: Key('agent-menu-test-${a.name}'),
       ),
     NoteMenuItem(
       'Rotate token…',
@@ -199,7 +187,7 @@ class AgentRow extends StatelessWidget {
                             ? 'Wakes automatically'
                             : a.hasWebhook
                             ? 'Webhook on'
-                            : 'No webhook',
+                            : 'No wake-up',
                         if (a.lastSeen != null)
                           'last seen ${relativeAgo(a.lastSeen, DateTime.now())}'
                       ].join(' · '),
