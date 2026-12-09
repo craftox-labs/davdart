@@ -86,6 +86,8 @@ class AgentEntry {
     this.webhook,
     this.webhookSecret,
     this.webhookSince,
+    this.wake,
+    this.wakeSince,
   });
   final String name;
   final AgentRole role;
@@ -102,6 +104,12 @@ class AgentEntry {
   /// created after it are delivered.
   final String? webhookSince;
 
+  /// Optional built-in wake kind: `exec` (the web server runs its configured
+  /// wake program). Never together with a [webhook]. [wakeSince] is the
+  /// ISO-8601 UTC time it was set (same rule as [webhookSince]).
+  final String? wake;
+  final String? wakeSince;
+
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
@@ -113,7 +121,9 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince);
+      webhookSince: webhookSince,
+      wake: wake,
+      wakeSince: wakeSince);
 
   /// A copy with a new token hash (any plain token is dropped).
   AgentEntry withHash(String hash) => AgentEntry(
@@ -123,7 +133,9 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince);
+      webhookSince: webhookSince,
+      wake: wake,
+      wakeSince: wakeSince);
 
   /// A copy with the webhook set (both given) or cleared (both null).
   AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
@@ -135,7 +147,24 @@ class AgentEntry {
       created: created,
       webhook: url,
       webhookSecret: secret,
-      webhookSince: url == null ? null : since);
+      webhookSince: url == null ? null : since,
+      // A webhook replaces the built-in wake; clearing it leaves wake alone.
+      wake: url == null ? wake : null,
+      wakeSince: url == null ? wakeSince : null);
+
+  /// A copy with the built-in wake set to [kind] (`exec`) or cleared (null).
+  /// Setting it clears any webhook and its secret.
+  AgentEntry withWake(String? kind, [String? since]) => AgentEntry(
+      name: name,
+      role: role,
+      sha256: sha256,
+      token: token,
+      created: created,
+      webhook: kind == null ? webhook : null,
+      webhookSecret: kind == null ? webhookSecret : null,
+      webhookSince: kind == null ? webhookSince : null,
+      wake: kind,
+      wakeSince: kind == null ? null : since);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -146,6 +175,8 @@ class AgentEntry {
         if (webhook != null) 'webhook': webhook,
         if (webhookSecret != null) 'webhookSecret': webhookSecret,
         if (webhookSince != null) 'webhookSince': webhookSince,
+        if (wake != null) 'wake': wake,
+        if (wakeSince != null) 'wakeSince': wakeSince,
       };
 
   /// Never shows the token or hash.
@@ -219,6 +250,17 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (webhookSince != null && webhookSince is! String) {
       throw FormatException('$where ($name): webhookSince must be a string');
     }
+    final wake = e['wake'];
+    if (wake != null && wake != 'exec') {
+      throw FormatException('$where ($name): wake must be "exec" or absent');
+    }
+    final wakeSince = e['wakeSince'];
+    if (wakeSince != null && wakeSince is! String) {
+      throw FormatException('$where ($name): wakeSince must be a string');
+    }
+    if (wake != null && webhook != null) {
+      throw FormatException('$where ($name): give either wake or webhook');
+    }
     if (!names.add(name)) throw FormatException('duplicate name "$name"');
     final entry = AgentEntry(
       name: name,
@@ -229,6 +271,8 @@ List<AgentEntry> parseAgentEntries(String text) {
       webhook: webhook as String?,
       webhookSecret: webhookSecret as String?,
       webhookSince: webhookSince as String?,
+      wake: wake as String?,
+      wakeSince: wakeSince as String?,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
@@ -430,6 +474,8 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 webhook: e.webhook,
                 webhookSecret: e.webhookSecret,
                 webhookSince: e.webhookSince,
+                wake: e.wake,
+                wakeSince: e.wakeSince,
               ),
     ];
     tmp.writeAsStringSync(
@@ -628,7 +674,15 @@ AgentUpdate? updateAgent(
   AgentRole? role,
   bool setWebhook = false,
   String? webhookUrl,
+  bool setWake = false,
+  String? wake,
 }) {
+  if (setWake && wake != null && wake != 'exec') {
+    throw const FormatException('wake must be "exec" or null');
+  }
+  if (setWake && setWebhook && wake != null && webhookUrl != null) {
+    throw const FormatException('give either wake or webhook, not both');
+  }
   final url = setWebhook && webhookUrl != null
       ? checkWebhookUrl(webhookUrl)
       : null;
@@ -642,6 +696,9 @@ AgentUpdate? updateAgent(
     if (setWebhook) {
       secret = url == null ? null : _randomSecret();
       e = e.withWebhook(url, secret, DateTime.now().toUtc().toIso8601String());
+    }
+    if (setWake) {
+      e = e.withWake(wake, DateTime.now().toUtc().toIso8601String());
     }
     entries[i] = e;
     writeAgentEntries(path, entries);
