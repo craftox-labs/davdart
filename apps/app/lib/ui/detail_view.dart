@@ -5,15 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'chips.dart';
-import 'comments_section.dart';
 import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'card_box.dart';
+import 'item_page.dart';
 import 'property/assignee_property_picker.dart' show assigneeRow;
 import 'property/inline_text.dart';
 import 'property/option_picker.dart';
@@ -238,9 +237,12 @@ class DetailView extends StatelessWidget {
           text: state.belongsToOf(uid),
           readOnly: true,
         ),
-      // The rest of the header (item_id, owner, decided_by, ...) has no picker
-      // of its own: it reads as plain text, as the meta card did. A non-folder
-      // shows status and priority in the rows above.
+    ];
+
+    // The rest of the header (item_id, owner, decided_by, ...) has no picker
+    // of its own: it reads as plain text, in the "More fields" group. A
+    // non-folder shows status and priority in the rows above.
+    final extraRows = <Widget>[
       for (final e in p.fields.entries)
         if (folder || (e.key != 'status' && e.key != 'priority'))
           PropertyRow(
@@ -252,178 +254,141 @@ class DetailView extends StatelessWidget {
           ),
     ];
 
-    Widget page = Column(
-      children: [
-        parentCrumb(state, uid),
-        ItemHeader(
-          title: note.summary,
-          full: full,
-          inHeader: inHeader,
-          onClose: onClose,
-          onTitleTap: edit && draft == null
-              ? () => state.startEdit(uid, true)
-              : null,
-          editor: draft == null
-              ? null
-              : InlineText(
-                  key: const Key('edit-title'),
-                  controller: draft.titleController,
-                  focusNode: draft.titleFocus,
-                  commitSignal: draft.commitSignal,
-                  style: paneTitleStyle(t),
-                  autoBegin: state.noteTextTargets(uid),
-                  onBegan: state.clearNoteTextIntent,
-                  onCommit: (_) => state.commitNoteText(uid),
-                  preview: (text) =>
-                      PaneTitle(text, textKey: const Key('pane-title')),
-                ),
-          actions: [
-            if (mobile)
-              MobileItemActions(
+    Widget page = ItemPageBody(
+      state: state,
+      uid: uid,
+      area: area,
+      full: full,
+      selectable: draft == null,
+      discussion: draft == null && !folder,
+      crumb: parentCrumb(state, uid),
+      header: (column) => ItemHeader(
+        title: note.summary,
+        column: column,
+        full: full,
+        inHeader: inHeader,
+        onClose: onClose,
+        onTitleTap: edit && draft == null
+            ? () => state.startEdit(uid, true)
+            : null,
+        editor: draft == null
+            ? null
+            : InlineText(
+                key: const Key('edit-title'),
+                controller: draft.titleController,
+                focusNode: draft.titleFocus,
+                commitSignal: draft.commitSignal,
+                style: paneTitleStyle(t),
+                autoBegin: state.noteTextTargets(uid),
+                onBegan: state.clearNoteTextIntent,
+                onCommit: (_) => state.commitNoteText(uid),
+                preview: (text) =>
+                    PaneTitle(text, textKey: const Key('pane-title')),
+              ),
+        actions: [
+          if (mobile)
+            MobileItemActions(
+              state: state,
+              uid: uid,
+              editing: draft != null,
+              canEdit: state.editable,
+              onEdit: () => state.startEdit(uid),
+              draft: draft,
+              groups: NoteContextMenu(
                 state: state,
                 uid: uid,
-                editing: draft != null,
-                canEdit: state.editable,
-                onEdit: () => state.startEdit(uid),
-                draft: draft,
-                groups: NoteContextMenu(
-                  state: state,
-                  uid: uid,
-                  child: const SizedBox.shrink(),
-                ).pageGroups,
-              )
-            else ...[
-              if (draft != null) ...editIcons(state, uid),
-              if (state.editable) ...[
-                if (state.spaces.length > 1)
-                  IconAction(
-                    key: const Key('move-note'),
-                    tooltip: 'Move to Workspace…',
-                    icon: FLucideIcons.folderInput,
-                    onPress: () => showMoveSpaceDialog(context, state, note),
-                  ),
-                if (draft == null)
-                  EditAction(
-                    key: const Key('edit-note'),
-                    onPress: () => state.startEdit(uid),
-                  ),
+                child: const SizedBox.shrink(),
+              ).pageGroups,
+            )
+          else ...[
+            if (draft != null) ...editIcons(state, uid),
+            if (state.editable) ...[
+              if (state.spaces.length > 1)
                 IconAction(
-                  key: const Key('delete-note'),
-                  tooltip: 'Delete',
-                  icon: FLucideIcons.trash2,
-                  onPress: () => confirmDeleteNote(context, state, note),
+                  key: const Key('move-note'),
+                  tooltip: 'Move to Workspace…',
+                  icon: FLucideIcons.folderInput,
+                  onPress: () => showMoveSpaceDialog(context, state, note),
                 ),
-              ],
+              if (draft == null)
+                EditAction(
+                  key: const Key('edit-note'),
+                  onPress: () => state.startEdit(uid),
+                ),
+              IconAction(
+                key: const Key('delete-note'),
+                tooltip: 'Delete',
+                icon: FLucideIcons.trash2,
+                onPress: () => confirmDeleteNote(context, state, note),
+              ),
             ],
           ],
-        ),
-        Expanded(
-          child: SelectableBody(
-            enabled: draft == null,
-            child: SingleChildScrollView(
-              controller: state.nav.pageScroll(area),
-              padding: EdgeInsets.fromLTRB(
-                t.space.xxl,
-                t.space.md,
-                t.space.xxl,
-                t.space.huge,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: t.sizes.pageMax),
+        ],
+      ),
+      properties: (wide) => PropertiesSection(
+        state: state,
+        rows: rows,
+        extraRows: extraRows,
+        initiallyCollapsed: !wide,
+        prefKey: wide
+            ? 'davdart.item-properties-collapsed.wide.v1'
+            : 'davdart.item-properties-collapsed.v1',
+      ),
+      body: [
+        if (draft != null)
+          NoteEditor(state: state, draft: draft, full: full)
+        else
+          MarkdownLite(p.text),
+      ],
+      bodyAfter: [
+        if (draft == null && state.tasksByParent(note.uid).isNotEmpty)
+          ChildTasks(state: state, parentUid: note.uid),
+      ],
+      footer: [
+        FutureBuilder<List<Revision>>(
+          key: ValueKey('rev-${note.uid}-${note.lastModified}'),
+          future: state.revisionsFor(note.uid),
+          builder: (context, snap) {
+            final revs = snap.data ?? const <Revision>[];
+            if (revs.isEmpty) return const SizedBox.shrink();
+            return FAccordion(
+              key: const Key('revisions'),
+              children: [
+                FAccordionItem(
+                  title: Text(
+                    'Earlier versions (${revs.length})',
+                    style: t.type.bodyStyle.copyWith(color: t.muted),
+                  ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (rows.isNotEmpty) ...[
-                        SizedBox(height: t.space.md),
-                        PropertySection(rows: rows),
-                        SizedBox(height: t.space.sectionGap),
-                      ],
-                      if (draft != null)
-                        NoteEditor(state: state, draft: draft, full: full)
-                      else
-                        MarkdownLite(p.text),
-                      if (draft == null &&
-                          state.tasksByParent(note.uid).isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.only(top: t.space.sectionGap),
-                          child: ChildTasks(state: state, parentUid: note.uid),
-                        ),
-                      if (draft == null && !folder)
-                        Padding(
-                          padding: EdgeInsets.only(top: t.space.sectionGap),
-                          child: CommentsSection(state: state, uid: uid),
-                        ),
-                      if (draft == null && !folder)
-                        Padding(
-                          padding: EdgeInsets.only(top: t.space.xl),
-                          child: ActivitySection(state: state, uid: uid),
-                        ),
-                      FutureBuilder<List<Revision>>(
-                        key: ValueKey('rev-${note.uid}-${note.lastModified}'),
-                        future: state.revisionsFor(note.uid),
-                        builder: (context, snap) {
-                          final revs = snap.data ?? const <Revision>[];
-                          if (revs.isEmpty) return const SizedBox.shrink();
-                          return Padding(
-                            padding: EdgeInsets.only(top: t.space.sectionGap),
-                            child: FAccordion(
-                              key: const Key('revisions'),
-                              children: [
-                                FAccordionItem(
-                                  title: Text(
-                                    'Earlier versions (${revs.length})',
-                                    style: t.type.bodyStyle.copyWith(
-                                      color: t.muted,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      for (final r in revs.reversed)
-                                        CardBox(
-                                          width: double.infinity,
-                                          margin: EdgeInsets.only(
-                                            bottom: t.space.md,
-                                          ),
-                                          padding: EdgeInsets.all(t.space.lg),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                '${r.at.toLocal().toString().substring(0, 16)}  ·  ${r.reason}',
-                                                style: t.type.microStyle
-                                                    .copyWith(color: t.muted),
-                                              ),
-                                              SizedBox(height: t.space.xs),
-                                              Text(
-                                                r.summary,
-                                                style: t.type.semiboldStyle,
-                                              ),
-                                              SelectableBody(
-                                                child: Text(
-                                                  r.body,
-                                                  style: t.type.bodyStyle,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                      for (final r in revs.reversed)
+                        CardBox(
+                          width: double.infinity,
+                          margin: EdgeInsets.only(bottom: t.space.md),
+                          padding: EdgeInsets.all(t.space.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${r.at.toLocal().toString().substring(0, 16)}  ·  ${r.reason}',
+                                style: t.type.microStyle.copyWith(
+                                  color: t.muted,
                                 ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                              ),
+                              SizedBox(height: t.space.xs),
+                              Text(r.summary, style: t.type.semiboldStyle),
+                              SelectableBody(
+                                child: Text(r.body, style: t.type.bodyStyle),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ),
-          ),
+              ],
+            );
+          },
         ),
       ],
     );

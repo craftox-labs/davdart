@@ -3,14 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart' show dayLabel;
 import '../state/key_nav.dart';
 import '../state/task_rules.dart' show isTaskOverdue;
 import '../state/task_draft.dart';
 import 'chips.dart';
-import 'comments_section.dart';
+import 'item_page.dart';
 import 'markdown_lite.dart';
 import 'mobile_item.dart';
 import 'note_editor.dart';
@@ -311,11 +310,18 @@ class TaskDetail extends StatelessWidget {
         ),
     ];
 
-    final page = Column(
-      children: [
-        parentCrumb(state, uid),
-        ItemHeader(
+    final page = ItemPageBody(
+      state: state,
+      uid: uid,
+      area: area,
+      full: full,
+      selectable: draft == null,
+      bodyKey: const Key('task-detail'),
+      crumb: parentCrumb(state, uid),
+      header: (column) =>
+ItemHeader(
           title: task.summary,
+          column: column,
           strike: task.isClosed,
           leading: TaskCheckbox(state: state, task: task),
           full: full,
@@ -376,47 +382,23 @@ class TaskDetail extends StatelessWidget {
             ],
           ],
         ),
-        Expanded(
-          child: SelectableBody(
-            enabled: draft == null,
-            child: SingleChildScrollView(
-              controller: state.nav.pageScroll(area),
-              padding: EdgeInsets.fromLTRB(
-                t.space.xxl,
-                t.space.md,
-                t.space.xxl,
-                t.space.huge,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: t.sizes.pageMax),
-                  child: Column(
-                    key: const Key('task-detail'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      PropertySection(rows: rows),
-                      SizedBox(height: t.space.sectionGap),
-                      if (edit || task.description.trim().isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: t.space.rowGap),
-                          child: SectionLabel('Description'),
-                        ),
-                      _description(context, task, draft, edit, bodyTap),
-                      SizedBox(height: t.space.sectionGap),
-                      ChildTasks(state: state, parentUid: uid),
-                      SizedBox(height: t.space.sectionGap),
-                      CommentsSection(state: state, uid: uid),
-                      SizedBox(height: t.space.xl),
-                      ActivitySection(state: state, uid: uid),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+      properties: (wide) => PropertiesSection(
+        state: state,
+        rows: rows,
+        initiallyCollapsed: !wide,
+        prefKey: wide
+            ? 'davdart.item-properties-collapsed.wide.v1'
+            : 'davdart.item-properties-collapsed.v1',
+      ),
+      body: [
+        if (edit || task.description.trim().isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space.rowGap),
+            child: SectionLabel('Description'),
           ),
-        ),
+        _description(context, task, draft, edit, bodyTap),
       ],
+      bodyAfter: [ChildTasks(state: state, parentUid: uid)],
     );
     // Ctrl/Cmd+S saves through the fields: each one writes what it shows, so
     // it records the text it saved rather than going stale.

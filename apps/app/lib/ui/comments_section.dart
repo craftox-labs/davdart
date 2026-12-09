@@ -8,6 +8,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import 'card_box.dart';
 import 'collapsible_section.dart';
+import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'count_badge.dart';
 import 'markdown_lite.dart';
@@ -85,9 +86,19 @@ class CommentsSection extends StatelessWidget {
     required this.state,
     required this.uid,
     this.initiallyCollapsed = false,
+    this.spaceId,
+    this.composer = true,
   });
   final AppState state;
   final String uid;
+
+  /// The Space the item lives in when it is not the open one (the Inbox's
+  /// preview); see [CommentsThread.spaceId].
+  final String? spaceId;
+
+  /// Puts the composer under the thread. False when the page pins a
+  /// [ThreadComposer] of its own elsewhere (the two-column rail).
+  final bool composer;
 
   /// Starts collapsed when nothing saved says otherwise; the choice is kept
   /// per item.
@@ -98,19 +109,28 @@ class CommentsSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final comments = state.commentsFor(uid);
-        if (comments.isEmpty && !state.editable) {
+        final comments = state.commentsFor(uid, spaceId: spaceId);
+        final writable = spaceId == null
+            ? state.editable
+            : state.spaceWritable(spaceId);
+        if (comments.isEmpty && !writable) {
           return const SizedBox.shrink();
         }
         return CollapsibleSection(
           key: Key('comments-$uid'),
           id: 'comments-$uid',
-          title: 'Comments',
+          title: ItemSection.comments,
           count: comments.isEmpty ? null : comments.length,
           prefs: state.prefs,
           prefKey: 'davdart.comments-collapsed.v1.$uid',
           initiallyCollapsed: initiallyCollapsed,
-          child: CommentsThread(state: state, uid: uid),
+          child: CommentsThread(
+            key: spaceId == null ? null : ValueKey('inbox-thread-$uid'),
+            state: state,
+            uid: uid,
+            spaceId: spaceId,
+            composer: composer,
+          ),
         );
       },
     );
@@ -162,10 +182,14 @@ class CommentsThread extends StatefulWidget {
     required this.uid,
     this.limit,
     this.spaceId,
+    this.composer = true,
   });
   final AppState state;
   final String uid;
   final int? limit;
+
+  /// Shows the composer under the comments (when the Space is writable).
+  final bool composer;
 
   /// The Space the item lives in when it is not the open one (the Inbox page's
   /// preview): comments are read from and sent to that Space, and its rows
@@ -219,22 +243,44 @@ class _CommentsThreadState extends State<CommentsThread> {
                   readOnly: spaceId != null,
                 ),
               ),
-            if (state.spaceWritable(spaceId))
+            if (widget.composer && state.spaceWritable(spaceId))
               Padding(
                 padding: EdgeInsets.only(top: t.space.lg),
-                child: CommentComposer(
-                  key: Key('comment-composer-$uid'),
-                  state: state,
-                  draftId: uid,
-                  onSubmit: (text) =>
-                      state.addComment(uid, text, spaceId: spaceId),
-                ),
+                child: ThreadComposer(state: state, uid: uid, spaceId: spaceId),
               ),
           ],
         );
       },
     );
   }
+}
+
+/// The composer that adds a comment to item [uid]: the one a thread shows
+/// under its comments, or a page pins at the foot of its rail. Nothing in a
+/// read-only Space.
+class ThreadComposer extends StatelessWidget {
+  const ThreadComposer({
+    super.key,
+    required this.state,
+    required this.uid,
+    this.spaceId,
+  });
+  final AppState state;
+  final String uid;
+  final String? spaceId;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) => !state.spaceWritable(spaceId)
+        ? const SizedBox.shrink()
+        : CommentComposer(
+            key: Key('comment-composer-$uid'),
+            state: state,
+            draftId: uid,
+            onSubmit: (text) => state.addComment(uid, text, spaceId: spaceId),
+          ),
+  );
 }
 
 /// One comment: author with a human or agent mark, relative time, body.

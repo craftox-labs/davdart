@@ -3,12 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import 'activity_section.dart';
 import '../state/app_state.dart';
 import '../state/event_draft.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
-import 'comments_section.dart';
+import 'item_page.dart';
 import 'event_menu.dart';
 import 'event_when.dart';
 import 'markdown_lite.dart';
@@ -247,10 +246,18 @@ class EventDetail extends StatelessWidget {
         ),
     ];
 
-    final page = Column(
-      children: [
-        parentCrumb(state, uid),
-        ItemHeader(
+    final page = ItemPageBody(
+      state: state,
+      uid: uid,
+      area: area,
+      full: full,
+      selectable: draft == null,
+      discussion: draft == null,
+      bodyKey: const Key('event-detail'),
+      crumb: parentCrumb(state, uid),
+      header: (column) =>
+ItemHeader(
+          column: column,
           title: event.summary,
           strike: event.isCancelled,
           full: full,
@@ -311,69 +318,42 @@ class EventDetail extends StatelessWidget {
             ],
           ],
         ),
-        Expanded(
-          child: SelectableBody(
-            enabled: draft == null,
-            child: SingleChildScrollView(
-              controller: state.nav.pageScroll(area),
-              padding: EdgeInsets.fromLTRB(
-                t.space.xxl,
-                t.space.md,
-                t.space.xxl,
-                t.space.huge,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: t.sizes.pageMax),
-                  child: Column(
-                    key: const Key('event-detail'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      PropertySection(rows: rows),
-                      if (event.isRecurring) ...[
-                        SizedBox(height: t.space.md),
-                        Text(
-                          'This event repeats. Editing changes the whole '
-                          'series; occurrences changed one by one keep their '
-                          'changes.',
-                          key: const Key('event-series-note'),
-                          style: t.type.captionStyle.copyWith(color: t.muted),
-                        ),
-                      ],
-                      if (event.recurrenceUnsupported) ...[
-                        SizedBox(height: t.space.md),
-                        Text(
-                          'This repeat rule is not expanded here; only the '
-                          'first occurrence is listed.',
-                          key: const Key('event-unsupported'),
-                          style: t.type.captionStyle.copyWith(color: t.muted),
-                        ),
-                      ],
-                      SizedBox(height: t.space.sectionGap),
-                      if (edit || event.description.trim().isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: t.space.rowGap),
-                          child: SectionLabel('Description'),
-                        ),
-                      _description(context, event, draft, edit, bodyTap),
-                      if (draft == null)
-                        Padding(
-                          padding: EdgeInsets.only(top: t.space.sectionGap),
-                          child: CommentsSection(state: state, uid: uid),
-                        ),
-                      if (draft == null)
-                        Padding(
-                          padding: EdgeInsets.only(top: t.space.xl),
-                          child: ActivitySection(state: state, uid: uid),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+      properties: (wide) => PropertiesSection(
+        state: state,
+        rows: rows,
+        initiallyCollapsed: !wide,
+        prefKey: wide
+            ? 'davdart.item-properties-collapsed.wide.v1'
+            : 'davdart.item-properties-collapsed.v1',
+        after: [
+          if (event.isRecurring) ...[
+            SizedBox(height: t.space.md),
+            Text(
+              'This event repeats. Editing changes the whole '
+              'series; occurrences changed one by one keep their '
+              'changes.',
+              key: const Key('event-series-note'),
+              style: t.type.captionStyle.copyWith(color: t.muted),
             ),
+          ],
+          if (event.recurrenceUnsupported) ...[
+            SizedBox(height: t.space.md),
+            Text(
+              'This repeat rule is not expanded here; only the '
+              'first occurrence is listed.',
+              key: const Key('event-unsupported'),
+              style: t.type.captionStyle.copyWith(color: t.muted),
+            ),
+          ],
+        ],
+      ),
+      body: [
+        if (edit || event.description.trim().isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space.rowGap),
+            child: SectionLabel('Description'),
           ),
-        ),
+        _description(context, event, draft, edit, bodyTap),
       ],
     );
     // Ctrl/Cmd+S saves through the fields: each one writes what it shows, so

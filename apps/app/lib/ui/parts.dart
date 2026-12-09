@@ -348,9 +348,14 @@ class ItemHeader extends StatelessWidget {
     this.leading,
     this.strike = false,
     this.onTitleTap,
+    this.column = false,
   });
   final String title;
   final bool full, inHeader, strike;
+
+  /// The row sits in the left column of a two-column page, not over a
+  /// centred, capped content column: it fills the column's width.
+  final bool column;
   final VoidCallback onClose;
   final List<Widget> actions;
 
@@ -390,8 +395,10 @@ class ItemHeader extends StatelessWidget {
       startPad: back ? t.space.xs : t.space.xxl,
       // Wide: the title starts where the content column starts and the
       // actions end where it ends (the page below is centred and capped).
-      endPad: back || narrowLayout(context) ? null : t.space.xxl,
-      maxContentWidth: back || narrowLayout(context) ? null : t.sizes.pageMax,
+      endPad: back || column || narrowLayout(context) ? null : t.space.xxl,
+      maxContentWidth: back || column || narrowLayout(context)
+          ? null
+          : t.sizes.pageMax,
       children: [
         if (back)
           IconAction(

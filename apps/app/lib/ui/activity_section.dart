@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import 'collapsible_section.dart';
 import 'comments_section.dart' show relativeTime;
 import 'empty_state.dart';
+import 'item_sections.dart' show ItemSection;
 import 'parts.dart';
 import 'theme.dart';
 
@@ -52,7 +53,7 @@ class _ActivitySectionState extends State<ActivitySection> {
         return CollapsibleSection(
           key: Key('activity-$uid'),
           id: 'activity-$uid',
-          title: 'Activity',
+          title: ItemSection.activity,
           collapsed: !_open,
           onChanged: (c) => setState(() => _open = !c),
           count: entries.isEmpty ? null : entries.length,

@@ -45,10 +45,17 @@ class Grid12 extends StatelessWidget {
     required this.cells,
     this.crossAxis = CrossAxisAlignment.stretch,
     this.collapse = true,
+    this.fill = false,
   });
   final List<GridCell> cells;
   final CrossAxisAlignment crossAxis;
   final bool collapse;
+
+  /// Fills a bounded height with one row of columns: every cell gets the
+  /// height it is given (tight), so a cell can scroll on its own. Meant for a
+  /// grid of one row placed where the height is bounded (an `Expanded`); it
+  /// needs [collapse] off or a width past [Tokens.gridBreakpoint].
+  final bool fill;
 
   /// Width of [span] columns of a grid [width] wide with [gap] between
   /// columns: the columns' share plus the gaps inside the span.
@@ -103,10 +110,12 @@ class Grid12 extends StatelessWidget {
                 spans: [for (final x in row) x.span],
                 gap: gap,
                 crossAxis: crossAxis,
+                fill: fill,
                 children: [for (final x in row) x.child],
               );
             }(),
         ];
+        if (fill && rows.length == 1) return rows.single;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
@@ -126,21 +135,24 @@ class _Band extends MultiChildRenderObjectWidget {
     required this.spans,
     required this.gap,
     required this.crossAxis,
+    this.fill = false,
     required super.children,
   });
   final List<int> spans;
   final double gap;
   final CrossAxisAlignment crossAxis;
+  final bool fill;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderBand(spans, gap, crossAxis);
+      _RenderBand(spans, gap, crossAxis, fill);
 
   @override
   void updateRenderObject(BuildContext context, _RenderBand r) => r
     ..spans = spans
     ..gap = gap
-    ..crossAxis = crossAxis;
+    ..crossAxis = crossAxis
+    ..fill = fill;
 }
 
 class _BandData extends ContainerBoxParentData<RenderBox> {}
@@ -149,11 +161,18 @@ class _RenderBand extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _BandData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _BandData> {
-  _RenderBand(this._spans, this._gap, this._crossAxis);
+  _RenderBand(this._spans, this._gap, this._crossAxis, this._fill);
 
   List<int> _spans;
   double _gap;
   CrossAxisAlignment _crossAxis;
+  bool _fill;
+
+  set fill(bool v) {
+    if (v == _fill) return;
+    _fill = v;
+    markNeedsLayout();
+  }
 
   set spans(List<int> v) {
     _spans = v;
@@ -188,6 +207,18 @@ class _RenderBand extends RenderBox
     final cells = <RenderBox>[];
     for (var c = firstChild; c != null; c = childAfter(c)) {
       cells.add(c);
+    }
+    if (_fill && constraints.hasBoundedHeight) {
+      final h = constraints.maxHeight;
+      var x = 0.0;
+      for (var i = 0; i < cells.length; i++) {
+        final w = _cellWidth(width, _spans[i]);
+        cells[i].layout(BoxConstraints.tightFor(width: w, height: h));
+        (cells[i].parentData! as _BandData).offset = Offset(x, 0);
+        x += w + _gap;
+      }
+      size = constraints.constrain(Size(width, h));
+      return;
     }
     var tallest = 0.0;
     for (var i = 0; i < cells.length; i++) {
