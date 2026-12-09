@@ -108,30 +108,12 @@ Future<(AppState, Finder)> _inboxRow(WidgetTester t) async {
   return (s, _k('inbox-item-i9'));
 }
 
-Future<(AppState, Finder)> _searchHit(WidgetTester t) async {
-  t.view.physicalSize = const Size(1400, 900);
-  t.view.devicePixelRatio = 1;
-  addTearDown(t.view.reset);
-  final storage = MemoryStorage();
-  final c = catalogWithPlanning(storage, planningSeed: _Seed());
-  c.add('Inbox');
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-  await t.pumpWidget(DavdartApp(state: s));
-  await t.pumpAndSettle();
-  await t.tap(_k('rail-search'));
-  await t.pumpAndSettle();
-  await t.enterText(_k('search-all-field'), 'Alpha');
-  await t.pumpAndSettle();
-  return (s, _k('hit-a'));
-}
-
 /// Each surface, the uid its row opens and the pump that shows it.
 final _surfaces = <(String, String, _Surface)>[
   ('a task row', 'soon', _taskRow),
   ('an event row', 'standup', _eventRow),
   ('a tree row', 'a', _treeRow),
   ('a list row', 'a', _listRow),
-  ('a search hit', 'a', _searchHit),
   ('an inbox item', 'a', _inboxRow),
 ];
 

@@ -212,7 +212,11 @@ PaletteEntry _hit(String group, String uid, String title) => PaletteEntry(
   group: group,
   title: title,
   uid: uid,
-  run: (c) => c.state.openNote(uid),
+  // Through openItemIn so a task is also the selected one; the open mode
+  // (peek or main) still decides where it shows.
+  run: (c) => c.state.catalog == null
+      ? c.state.openNote(uid)
+      : c.state.openItemIn(c.state.currentSpaceId!, uid),
 );
 
 /// A row that opens [item] (a note, task or event) like a search hit.

@@ -444,30 +444,6 @@ void main() {
       expect(_notes(s), [const DocTab.note('a')]);
     });
 
-    testWidgets('a search hit has a menu with both opens', (t) async {
-      t.view.physicalSize = const Size(1400, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: _Seed());
-      c.add('Inbox');
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-      await t.pumpWidget(DavdartApp(state: s));
-      await t.pumpAndSettle();
-      await t.tap(_k('rail-search'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('search-all-field'), 'Alpha');
-      await t.pumpAndSettle();
-      await t.tap(_k('hit-a'), buttons: kSecondaryButton);
-      await t.pumpAndSettle();
-      expect(_k('menu-open-peek'), findsOneWidget);
-      expect(_k('menu-open-main'), findsOneWidget);
-      expect(_k('menu-delete'), findsNothing);
-      await t.tap(_k('menu-open-main'));
-      await t.pumpAndSettle();
-      expect(s.activeTab, const DocTab.note('a'));
-    });
-
     testWidgets('an empty peek has no menu', (t) async {
       final s = await _pump(t);
       expect(s.peekUid, isNull);

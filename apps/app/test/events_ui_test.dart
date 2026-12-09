@@ -766,19 +766,12 @@ void main() {
       final uid = s.events.single.uid;
       await t.tap(_k('rail-search'));
       await t.pumpAndSettle();
-      await t.enterText(_k('search-all-field'), 'zebra');
+      await t.enterText(_k('palette-field'), 'zebra');
       await t.pumpAndSettle();
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
       await t.pumpAndSettle();
-      expect(_k('hit-$uid'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: _k('hit-$uid'),
-          matching: find.byIcon(FLucideIcons.calendar),
-        ),
-        findsOneWidget,
-      );
-      await t.tap(_k('hit-$uid'));
+      expect(_k('palette-row-$uid'), findsOneWidget);
+      await t.tap(_k('palette-row-$uid'));
       await t.pumpAndSettle();
       expect(s.peekUid, uid);
       expect(_k('event-detail'), findsOneWidget);

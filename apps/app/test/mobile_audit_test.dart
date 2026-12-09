@@ -253,9 +253,9 @@ void main() {
       await _pumpWithCatalog(t, w);
       await t.tap(_k('bar-search'));
       await t.pumpAndSettle();
-      await t.enterText(_k('search-all-field'), 'planning');
+      await t.enterText(_k('palette-field'), 'planning');
       await t.pumpAndSettle();
-      _present(t, 'search', w, _k('hit-n1'));
+      _present(t, 'search', w, _k('palette-row-n1'));
       _clean(t, 'search', w);
     });
 

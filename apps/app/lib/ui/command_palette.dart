@@ -58,10 +58,6 @@ void Function({PaletteMode? mode}) paletteOpener(
     ({mode}) =>
         showCommandPalette(context, state, mode: mode ?? PaletteMode.scope);
 
-/// How long typing pauses before the all-Spaces search runs (it loads the
-/// other Spaces, too heavy per keystroke).
-const paletteSearchDelay = Duration(milliseconds: 250);
-
 /// Opens the palette over [context]'s Navigator, in [mode]. On close the focus
 /// returns to what had it, then the chosen entry runs.
 Future<void> showCommandPalette(
@@ -204,7 +200,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     _schedule();
   }
 
-  /// Runs the all-Spaces search for the text after [paletteSearchDelay].
+  /// Runs the all-Spaces search for the text after a short pause (the motion token `medium`; it loads the other Spaces, too heavy per keystroke).
   void _schedule() {
     _timer?.cancel();
     final q = _text.text.trim();
@@ -215,7 +211,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     }
     if (!_searching) setState(() => _searching = true);
     final mine = _run;
-    _timer = Timer(paletteSearchDelay, () async {
+    _timer = Timer(tokensOf(context).motion.medium, () async {
       final found = await widget.state.searchAllSpaces(q, allSpaces: true);
       if (!mounted || mine != _run) return; // a newer query is waiting
       setState(() {
@@ -343,7 +339,7 @@ class _CommandPaletteState extends State<CommandPalette> {
             Padding(
               padding: EdgeInsets.all(t.space.md),
               child: Row(
-                spacing: t.space.sm,
+                spacing: t.space.inlineGap,
                 children: [
                   Expanded(
                     child: field(
@@ -382,8 +378,8 @@ class _CommandPaletteState extends State<CommandPalette> {
             ),
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: t.space.lg,
-                vertical: t.space.sm,
+                horizontal: t.space.cardGap,
+                vertical: t.space.rowGap,
               ),
               child: Text(
                 _mode == PaletteMode.projects
@@ -479,7 +475,7 @@ class _Row extends StatelessWidget {
                   ),
                 ),
                 if (entry.detail != null) ...[
-                  SizedBox(width: t.space.md),
+                  SizedBox(width: t.space.inlineGap),
                   Text(
                     entry.detail!,
                     key: Key('palette-space-${entry.uid}'),

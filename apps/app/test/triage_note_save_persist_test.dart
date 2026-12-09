@@ -81,24 +81,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('rail-search'));
     await t.pumpAndSettle();
-    await t.enterText(_k('search-all-field'), 'Test note A');
+    await t.enterText(_k('palette-field'), 'Test note A');
     await t.pumpAndSettle();
-    expect(_k('hit-n1'), findsOneWidget);
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    expect(_k('palette-row-n1'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(_k('hit-n1'), findsOneWidget);
-    expect(
-      t
-          .widget<EditableText>(
-            find.descendant(
-              of: _k('search-all-field'),
-              matching: find.byType(EditableText),
-            ),
-          )
-          .controller
-          .text,
-      'Test note A',
-    );
+    expect(_k('palette'), findsNothing);
+    expect(st.peekUid ?? st.activeTab?.id, 'n1');
   });
 }

@@ -92,7 +92,7 @@ void main() {
     await t.runAsync(() => s.deleteTask('t1'));
     await t.pumpAndSettle();
     expect(s.selectedUids, ['t2']);
-    s.setSection(Section.search);
+    s.setSection(Section.settings);
     expect(s.selecting, isFalse);
   });
 

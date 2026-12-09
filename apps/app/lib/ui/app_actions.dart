@@ -260,15 +260,6 @@ List<AppAction> buildActions(AppState state) {
       },
     ),
     go(
-      'go.inbox',
-      'Go to Inbox',
-      Section.inbox,
-      const ['captured', 'assigned'],
-      'i',
-      mine: true,
-      enabled: (s) => s.supportsNotes || s.inWorkspace,
-    ),
-    go(
       'go.notes',
       'Go to Notes',
       Section.notes,
@@ -291,6 +282,15 @@ List<AppAction> buildActions(AppState state) {
       const ['agenda', 'calendar', 'events'],
       'e',
       enabled: (s) => !s.inWorkspace || s.supportsEvents,
+    ),
+    go(
+      'go.inbox',
+      'Go to Inbox',
+      Section.inbox,
+      const ['captured', 'assigned'],
+      'i',
+      mine: true,
+      enabled: (s) => s.supportsNotes || s.inWorkspace,
     ),
     // From inside a Space, the personal pages stay one action away.
     go(
