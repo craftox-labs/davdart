@@ -30,6 +30,7 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  snippetTests();
   test('lastSeen parses an ISO string, and is null when absent or odd', () {
     final a = Agent.fromJson({
       'name': 'uii',
@@ -269,5 +270,37 @@ void main() {
         ),
       );
     });
+  });
+}
+
+void snippetTests() {
+  const url = 'https://board.test/mcp';
+  const tok = 'tok-1';
+  test('harness snippets are exact, built from the URL and token', () {
+    List<String> texts(Harness h) => [
+      for (final s in harnessSnippets(h, url, tok)) '${s.id}=${s.text}',
+    ];
+    expect(texts(Harness.claudeCode), [
+      'claude=claude mcp add --transport http davdart https://board.test/mcp '
+          '--header "Authorization: Bearer tok-1"',
+    ]);
+    expect(texts(Harness.maus), [
+      'url=https://board.test/mcp',
+      'header=Authorization: Bearer tok-1',
+    ]);
+    expect(texts(Harness.other).take(2), [
+      'url=https://board.test/mcp',
+      'header=Authorization: Bearer tok-1',
+    ]);
+    expect(
+      harnessSnippets(Harness.other, url, tok).map((s) => s.id),
+      ['url', 'header', 'json', 'curl'],
+    );
+  });
+
+  test('harness steps name the agent for Maus and avoid unverified menus', () {
+    expect(harnessSteps(Harness.maus, 'uii'), contains('"uii"'));
+    expect(harnessSteps(Harness.maus, 'uii'), contains("bot's MCP settings"));
+    expect(harnessSteps(Harness.other, 'x'), contains('describe themselves'));
   });
 }

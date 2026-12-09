@@ -29,3 +29,60 @@ String curlCheck(String url, String token) =>
     '-d \'{"jsonrpc":"2.0","id":1,"method":"initialize","params":'
     '{"protocolVersion":"2025-03-26","capabilities":{},'
     '"clientInfo":{"name":"curl","version":"0"}}}\'';
+
+/// The agent apps the Connect flow knows how to explain.
+enum Harness {
+  maus('Maus'),
+  claudeCode('Claude Code'),
+  other('Other');
+
+  const Harness(this.label);
+  final String label;
+}
+
+/// One block to paste: a [label], the [text] and the [id] that names its keys.
+class Snippet {
+  const Snippet(this.label, this.id, this.text);
+  final String label;
+  final String id;
+  final String text;
+}
+
+/// The header line any client sends.
+String authHeader(String token) => 'Authorization: Bearer $token';
+
+/// A few plain sentences for [h]: what to do with the blocks below them.
+String harnessSteps(Harness h, String agent) => switch (h) {
+  Harness.maus =>
+    'In Maus, add an MCP server with the address and the header below '
+        '(Bearer authentication). Then grant it to the bot "$agent" in the '
+        "bot's MCP settings. Give each bot its own entry, so each keeps its "
+        'own name on the board.',
+  Harness.claudeCode =>
+    'Run this once in a terminal where Claude Code is installed, then start '
+        'Claude Code. If your version refuses the command, check '
+        '"claude mcp add --help": the address and header are the same.',
+  Harness.other =>
+    'Add an MCP server (streamable HTTP) with the address and the header '
+        'below. Nothing else is needed: the tools describe themselves to the '
+        'client.',
+};
+
+/// The blocks to paste for [h], built from the MCP [url] and one-time [token].
+/// The token block comes first in the flow and is not repeated here.
+List<Snippet> harnessSnippets(Harness h, String url, String token) =>
+    switch (h) {
+      Harness.maus => [
+        Snippet('MCP ADDRESS', 'url', url),
+        Snippet('HEADER', 'header', authHeader(token)),
+      ],
+      Harness.claudeCode => [
+        Snippet('CLAUDE CODE COMMAND', 'claude', claudeCodeCommand(url, token)),
+      ],
+      Harness.other => [
+        Snippet('MCP ADDRESS', 'url', url),
+        Snippet('HEADER', 'header', authHeader(token)),
+        Snippet('OR AS JSON', 'json', mcpClientJson(url, token)),
+        Snippet('CHECK WITH CURL', 'curl', curlCheck(url, token)),
+      ],
+    };
