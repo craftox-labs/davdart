@@ -520,7 +520,8 @@ final _rules = <_Rule>[
       'lib/ui/agent_dialogs.dart': 1, // Revoke agent
       'lib/ui/activity_section.dart': 1, // Changed since
       'lib/ui/app.dart': 1, // Unsaved changes (Keep editing)
-      'lib/ui/comments_section.dart': 2, // Delete comment, the inline edit form
+      'lib/ui/comments_section.dart': 1, // Delete comment
+      'lib/ui/composer.dart': 1, // the inline comment editor's Cancel
       'lib/ui/edit_note_dialog.dart': 2, // Delete note, Delete project
       'lib/ui/event_menu.dart': 1, // Delete event
       'lib/ui/inbox_card.dart': 1, // Delete inbox item
@@ -642,7 +643,7 @@ final _rules = <_Rule>[
       'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 1,
       'lib/ui/command_palette.dart': 15,
-      'lib/ui/comments_section.dart': 11,
+      'lib/ui/comments_section.dart': 8,
       'lib/ui/count_badge.dart': 3,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
@@ -656,7 +657,7 @@ final _rules = <_Rule>[
       'lib/ui/event_when.dart': 3,
       'lib/ui/first_run_view.dart': 4,
       'lib/ui/home_board.dart': 13,
-      'lib/ui/inbox_card.dart': 2,
+      'lib/ui/inbox_card.dart': 1,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 2,
       'lib/ui/markdown_lite.dart': 4,

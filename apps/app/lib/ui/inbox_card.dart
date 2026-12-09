@@ -4,7 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
-import 'comments_section.dart' show MentionSuggestions;
+import 'composer.dart';
 import 'parts.dart';
 import 'task_menu.dart';
 import 'theme.dart';
@@ -94,146 +94,27 @@ String inboxCaption(AppState state, InboxItem item, String ago) => [
   ?state.inboxSpaceName(item),
 ].join(' · ');
 
-/// The capture field: one line, with the recipients a leading `@` can
-/// complete to listed under it (people and agents,
-/// [AppState.captureRecipients]). Shared by the capture box and the phone's
-/// capture dialog.
-class CaptureField extends StatefulWidget {
-  const CaptureField({
-    super.key,
-    required this.state,
-    required this.controller,
-    required this.fieldKey,
-    required this.onSubmit,
-    this.autofocus = false,
-    this.prefix = 'capture',
-  });
-  final AppState state;
-  final TextEditingController controller;
-  final Key fieldKey;
-  final void Function() onSubmit;
-  final bool autofocus;
-
-  /// Namespaces the suggestion keys.
-  final String prefix;
-
-  @override
-  State<CaptureField> createState() => _CaptureFieldState();
-}
-
-class _CaptureFieldState extends State<CaptureField> {
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_changed);
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_changed);
-    super.dispose();
-  }
-
-  void _changed() => setState(() {});
-
-  /// The names the leading `@partial` completes to (none once a space follows
-  /// it, or when the text does not start with `@`).
-  List<String> get _suggestions {
-    final m = RegExp(
-      r'^@([A-Za-z0-9._-]*)$',
-    ).firstMatch(widget.controller.text);
-    if (m == null) return const [];
-    final prefix = m.group(1)!.toLowerCase();
-    return [
-      for (final n in widget.state.captureRecipients)
-        if (n.startsWith(prefix) && n != prefix) n,
-    ].take(5).toList();
-  }
-
-  void _pick(String name) {
-    widget.controller.value = TextEditingValue(
-      text: '@$name ',
-      selection: TextSelection.collapsed(offset: name.length + 2),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final names = _suggestions;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        field(
-          key: widget.fieldKey,
-          controller: widget.controller,
-          autofocus: widget.autofocus,
-          hint: 'Capture a thought, or @name to ask',
-          onSubmit: (_) => widget.onSubmit(),
-        ),
-        if (names.isNotEmpty)
-          MentionSuggestions(
-            names: names,
-            onPick: _pick,
-            keyPrefix: '${widget.prefix}-mention',
-          ),
-      ],
-    );
-  }
-}
-
-/// The capture box: one line and Add; Enter adds. Cleared once added. A
-/// leading `@name ` sends the rest to that recipient instead
+/// The capture box: one line that grows, and Add; Enter adds. Cleared once
+/// added. A leading `@name ` sends the rest to that recipient instead
 /// ([AppState.captureInbox]).
-class InboxCapture extends StatefulWidget {
+class InboxCapture extends StatelessWidget {
   const InboxCapture({super.key, required this.state, this.prefix = 'inbox'});
   final AppState state;
   final String prefix;
 
   @override
-  State<InboxCapture> createState() => _InboxCaptureState();
-}
-
-class _InboxCaptureState extends State<InboxCapture> {
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _add() async {
-    final v = _text.text;
-    if (v.trim().isEmpty) return;
-    // Cleared only once it was written: a failed request keeps its text (the
-    // error shows in the app's usual place).
-    if (await widget.state.captureInbox(v) && _text.text == v) _text.clear();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: t.space.sm,
-      children: [
-        Expanded(
-          child: CaptureField(
-            state: widget.state,
-            controller: _text,
-            fieldKey: Key('${widget.prefix}-capture'),
-            prefix: widget.prefix,
-            onSubmit: _add,
-          ),
-        ),
-        ActionButton(
-          'Add',
-          key: Key('${widget.prefix}-capture-add'),
-          onPress: (_) => _add(),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Composer(
+    fieldKey: Key('$prefix-capture'),
+    sendKey: Key('$prefix-capture-add'),
+    hint: 'Capture a thought, or @name to ask',
+    submitLabel: 'Add',
+    enterSends: true,
+    maxLines: 4,
+    mentionNames: () => state.captureRecipients,
+    mentionLeadingOnly: true,
+    mentionKeyPrefix: '$prefix-mention',
+    onSubmit: state.captureInbox,
+  );
 }
 
 /// A dialog with the capture box's one field (the phone's quick capture).
@@ -250,12 +131,20 @@ Future<void> showCaptureDialog(BuildContext context, AppState state) {
     context,
     title: 'Capture',
     width: tokensOf(context).sizes.dialog,
-    content: CaptureField(
-      state: state,
+    content: Composer(
       controller: text,
       fieldKey: const Key('capture-title'),
+      hint: 'Capture a thought, or @name to ask',
+      enterSends: true,
+      maxLines: 4,
       autofocus: true,
-      onSubmit: () => submit(context),
+      mentionNames: () => state.captureRecipients,
+      mentionLeadingOnly: true,
+      mentionKeyPrefix: 'capture-mention',
+      onSubmit: (_) async {
+        await submit(context);
+        return false;
+      },
     ),
     actions: [
       ActionButton('Add', key: const Key('capture-add'), onPress: submit),

@@ -395,7 +395,6 @@ class SizeTokens {
     this.pageMax = 1160,
     this.editorLines = 10,
     this.editorLinesFull = 26,
-    this.commentFieldMax = 360,
     this.tabStrip = 34,
     this.tabMin = 88,
     this.tabMax = 180,
@@ -534,10 +533,6 @@ class SizeTokens {
   /// body editor's least height in lines in the peek pane and the full page.
   final double pageMax;
   final int editorLines, editorLinesFull;
-
-  /// Tallest the comment field's drag handle on its bottom edge allows; its
-  /// two-line height is the floor.
-  final double commentFieldMax;
 
   /// Document tab strip: its height, the narrowest and widest a tab gets
   /// (tabs shrink towards [tabMin], then the strip scrolls) and the square

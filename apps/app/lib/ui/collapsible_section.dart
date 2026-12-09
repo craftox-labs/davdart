@@ -24,7 +24,8 @@ class CollapsibleSection extends StatefulWidget {
     super.key,
     required this.id,
     required this.title,
-    required this.child,
+    this.child,
+    this.pinned,
     this.count,
     this.prefs,
     this.prefKey,
@@ -72,7 +73,12 @@ class CollapsibleSection extends StatefulWidget {
 
   /// Draws the heading in the accent tone: the section a press just picked.
   final bool highlight;
-  final Widget child;
+  final Widget? child;
+
+  /// Shown under the heading whatever the collapsed state, a [sectionHeadGap]
+  /// below it (a composer); only [child] collapses, a [sectionHeadGap] below
+  /// it.
+  final Widget? pinned;
 
   @override
   State<CollapsibleSection> createState() => _CollapsibleSectionState();
@@ -170,7 +176,14 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             ],
           ),
         ),
-        if (fill && !_isCollapsed)
+        if (widget.pinned != null)
+          Padding(
+            padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+            child: widget.pinned,
+          ),
+        if (widget.child == null)
+          const SizedBox.shrink()
+        else if (fill && !_isCollapsed)
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(top: t.space.sectionHeadGap),

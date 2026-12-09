@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,101 +237,6 @@ void main() {
     _noError(t);
   });
 
-  testWidgets('the comment field can be dragged taller', (t) async {
-    await _open(t);
-    double height() => t.getSize(_k('comment-field')).height;
-    final twoLines = height();
-    // The field's line pitch, from a three-line field.
-    await t.enterText(_k('comment-field'), 'a\nb\nc');
-    await t.pumpAndSettle();
-    final line = height() - twoLines;
-    await t.enterText(_k('comment-field'), '');
-    await t.pumpAndSettle();
-    expect(height(), twoLines);
-    await t.drag(_k('comment-resize'), const Offset(0, 60));
-    await t.pumpAndSettle();
-    expect(height(), greaterThan(twoLines));
-    // Its two-line height is the floor, and the token caps the top.
-    await t.drag(_k('comment-resize'), const Offset(0, -900));
-    await t.pumpAndSettle();
-    expect(height(), twoLines);
-    await t.drag(_k('comment-resize'), const Offset(0, 900));
-    await t.pumpAndSettle();
-    final top = height();
-    expect(top, lessThanOrEqualTo(Tokens.light.sizes.commentFieldMax));
-    expect(top, greaterThan(Tokens.light.sizes.commentFieldMax - line));
-    _noError(t);
-  });
-
-  testWidgets('a drag starts from the height a long draft has grown to', (
-    t,
-  ) async {
-    await _open(t);
-    double height() => t.getSize(_k('comment-field')).height;
-    final twoLines = height();
-    await t.enterText(_k('comment-field'), 'one\ntwo\nthree\nfour\nfive');
-    await t.pumpAndSettle();
-    final typed = height();
-    expect(typed, greaterThan(twoLines));
-    await t.drag(_k('comment-resize'), const Offset(0, 20));
-    await t.pumpAndSettle();
-    // Grows from what is on screen, not from the empty field's height.
-    expect(height(), greaterThan(typed));
-    _noError(t);
-  });
-
-  testWidgets('a restored long draft can still be dragged both ways', (
-    t,
-  ) async {
-    final s = await _pump(t);
-    s.setCommentDraft('n2', List.generate(20, (i) => 'line $i').join('\n'));
-    await s.openNote('n2');
-    await t.pumpAndSettle();
-    double height() => t.getSize(_k('comment-field')).height;
-    final draft = height();
-    // The floor is two lines and the token is the ceiling, so neither end of
-    // the drag is stuck on the draft.
-    await t.drag(_k('comment-resize'), const Offset(0, -900));
-    await t.pumpAndSettle();
-    final floor = height();
-    expect(floor, lessThan(draft));
-    await t.drag(_k('comment-resize'), const Offset(0, 900));
-    await t.pumpAndSettle();
-    final top = height();
-    expect(top, lessThanOrEqualTo(Tokens.light.sizes.commentFieldMax));
-    expect(top, greaterThan(floor));
-    // The token caps it: another drag down changes nothing.
-    await t.drag(_k('comment-resize'), const Offset(0, 900));
-    await t.pumpAndSettle();
-    expect(height(), top);
-    // The floor is the height an empty field takes for its two lines.
-    await s.openNote('n1');
-    await t.pumpAndSettle();
-    expect(floor, height());
-    _noError(t);
-  });
-
-  testWidgets('the first drag after a send does not jump the field up', (
-    t,
-  ) async {
-    final s = await _pump(t);
-    s.setCommentDraft('n2', List.generate(6, (i) => 'line $i').join('\n'));
-    await s.openNote('n2');
-    await t.pumpAndSettle();
-    double height() => t.getSize(_k('comment-field')).height;
-    final draft = height();
-    await t.tap(_k('comment-send'));
-    await t.pumpAndSettle();
-    final cleared = height();
-    expect(cleared, lessThan(draft));
-    await t.drag(_k('comment-resize'), const Offset(0, 30));
-    await t.pumpAndSettle();
-    // Adds a line to the cleared height, not the draft's height.
-    expect(height(), greaterThan(cleared));
-    expect(height(), lessThan(draft));
-    _noError(t);
-  });
-
   testWidgets('the field stops growing on its own after six lines', (t) async {
     await _open(t);
     double height() => t.getSize(_k('comment-field')).height;
@@ -349,7 +253,23 @@ void main() {
     await t.pumpAndSettle();
     // It scrolls its text instead: the composer does not push the page down.
     expect(height(), six);
-    expect(six, lessThan(Tokens.light.sizes.commentFieldMax));
+    _noError(t);
+  });
+
+  testWidgets('collapsed comments keep the composer; sending expands', (
+    t,
+  ) async {
+    final s = await _open(t);
+    await t.tap(_k('comments-n1-toggle'));
+    await t.pumpAndSettle();
+    expect(_k('comment-c1'), findsNothing);
+    expect(_k('comment-field'), findsOneWidget);
+    await t.enterText(_k('comment-field'), 'while collapsed');
+    await t.tap(_k('comment-send'));
+    await t.pumpAndSettle();
+    expect(find.text('while collapsed'), findsOneWidget);
+    expect(_k('comment-c1'), findsOneWidget);
+    expect(s.prefs?.read('davdart.comments-collapsed.v1.n1'), isNull);
     _noError(t);
   });
 
