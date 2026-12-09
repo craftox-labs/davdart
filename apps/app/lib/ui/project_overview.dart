@@ -306,7 +306,8 @@ class _OverviewTab extends StatelessWidget {
                 about,
                 byStatus,
                 upcoming,
-                if (uid != null) CommentsSection(
+                if (uid != null)
+                  CommentsSection(
                     state: state,
                     uid: uid,
                     limit: 5,

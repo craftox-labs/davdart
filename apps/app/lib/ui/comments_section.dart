@@ -386,11 +386,9 @@ class _CommentRowState extends State<CommentRow> {
                 ),
               ),
               SizedBox(width: t.space.md),
-              Flexible(
-                child: TimeStamp(
-                  c.edited ? '$time (edited)' : time,
-                  key: Key('comment-time-${c.uid}'),
-                ),
+              TimeStamp(
+                c.edited ? '$time (edited)' : time,
+                key: Key('comment-time-${c.uid}'),
               ),
               if (own && !_editing) ...[
                 IconAction(

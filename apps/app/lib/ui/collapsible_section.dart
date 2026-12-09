@@ -13,8 +13,9 @@ import 'theme.dart';
 /// the chevron in the glyph slot of the shared [ListLead] column and
 /// [leading] in its check slot, so the label starts at the x of the row
 /// titles under it and the chevron lines up with their icons. The gap between
-/// heading and body is [SpaceTokens.sectionHeadGap], applied here only. The collapsed state is kept in [prefs] under
-/// [prefKey] when given. The toggle is keyed `'$id-toggle'`.
+/// heading and body is [SpaceTokens.sectionHeadGap], applied here only.
+///
+/// The collapsed state is kept in [prefs] under [prefKey] when given. The toggle is keyed `'$id-toggle'`.
 ///
 /// With [fill] the expanded body takes the height the section is given: put
 /// the section in a `Flexible`, so a collapsed one shrinks to its heading.
