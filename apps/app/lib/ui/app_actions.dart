@@ -11,7 +11,7 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'account_dialog.dart';
-import 'agent_dialogs.dart' show showAddAgentDialog;
+import 'connect_flow.dart' show showAddAgentDialog;
 import 'agents_dialog.dart';
 import 'edit_note_dialog.dart';
 import 'event_menu.dart';

@@ -37,6 +37,7 @@ class Agent {
     this.created,
     this.webhookUrl,
     this.webhookHasSecret = false,
+    this.lastSeen,
   });
 
   final String name;
@@ -46,6 +47,10 @@ class Agent {
   /// The delivery webhook, or null when none is set.
   final String? webhookUrl;
   final bool webhookHasSecret;
+
+  /// When the agent last called the MCP server, or null when it never has (or
+  /// the server does not report it yet).
+  final DateTime? lastSeen;
 
   bool get hasWebhook => webhookUrl != null;
 
@@ -59,6 +64,9 @@ class Agent {
           : null,
       webhookUrl: w is Map && w['url'] is String ? w['url'] as String : null,
       webhookHasSecret: w is Map && w['hasSecret'] == true,
+      lastSeen: j['lastSeen'] is String
+          ? DateTime.tryParse(j['lastSeen'] as String)
+          : null,
     );
   }
 }

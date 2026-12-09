@@ -1,4 +1,3 @@
-import 'package:davdart/davdart.dart' show validAssignee;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -14,58 +13,95 @@ import 'theme.dart';
 /// The dialogs of the Agents screen: add, change role, webhook, revoke, and the
 /// one-time "Connect this agent" and webhook-secret dialogs.
 
-/// A one-line explanation of every role, the selected one in the body colour.
-class _RoleMeanings extends StatelessWidget {
-  const _RoleMeanings(this.value);
-  final AgentRole value;
+/// One choice of a [MeaningPicker]: the value, its short label, one line of
+/// explanation, and the key stems of the segment and the line.
+class Meaning<T> {
+  const Meaning(this.value, this.label, this.meaning, this.id);
+  final T value;
+  final String label;
+  final String meaning;
+  final String id;
+}
+
+/// A segmented selector with a one-line explanation of every choice under it,
+/// the selected one in the body colour. Keys: `<pickKey>-<id>` per segment and
+/// `<meaningKey>-<id>` per line. The role, harness and wake-up pickers use it.
+class MeaningPicker<T> extends StatelessWidget {
+  const MeaningPicker({
+    super.key,
+    required this.choices,
+    required this.value,
+    required this.onChanged,
+    required this.pickKey,
+    required this.meaningKey,
+  });
+  final List<Meaning<T>> choices;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final String pickKey;
+  final String meaningKey;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: t.space.rowGap,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: t.space.cardGap,
       children: [
-        for (final r in AgentRole.values)
-          Text(
-            '${r.label}: ${r.meaning}',
-            key: Key('agent-role-meaning-${r.wire}'),
-            style: t.type.bodyStyle.copyWith(
-              color: r == value ? t.fg : t.muted,
-            ),
-          ),
+        Segmented<T>(
+          fullWidth: true,
+          value: value,
+          onChanged: onChanged,
+          segments: [
+            for (final c in choices) Segment(c.value, c.label, '$pickKey-${c.id}'),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: t.space.rowGap,
+          children: [
+            for (final c in choices)
+              Text(
+                c.meaning,
+                key: Key('$meaningKey-${c.id}'),
+                style: t.type.bodyStyle.copyWith(
+                  color: c.value == value ? t.fg : t.muted,
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
 }
 
 /// The role selector shared by Add agent and Change role.
-class _RolePicker extends StatelessWidget {
-  const _RolePicker({required this.value, required this.onChanged});
+class AgentRolePicker extends StatelessWidget {
+  const AgentRolePicker({super.key, required this.value, required this.onChanged});
   final AgentRole value;
   final ValueChanged<AgentRole> onChanged;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: tokensOf(context).space.cardGap,
-    children: [
-      Segmented<AgentRole>(
-        fullWidth: true,
-        value: value,
-        onChanged: onChanged,
-        segments: [
-          for (final r in AgentRole.values)
-            Segment(r, r.label, 'agent-role-pick-${r.wire}'),
-        ],
-      ),
-      _RoleMeanings(value),
+  Widget build(BuildContext context) => MeaningPicker<AgentRole>(
+    value: value,
+    onChanged: onChanged,
+    pickKey: 'agent-role-pick',
+    meaningKey: 'agent-role-meaning',
+    choices: [
+      for (final r in AgentRole.values)
+        Meaning(r, r.label, '${r.label}: ${r.meaning}', r.wire),
     ],
   );
 }
 
+/// Whether [text] is a full http or https address a webhook can use.
+bool isWebhookUrl(String text) {
+  final u = Uri.tryParse(text.trim());
+  return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty;
+}
+
 /// Runs the server's webhook test and says how it went, one sentence.
-Future<String> _webhookTestMessage(AppState state, Agent agent) async {
+Future<String> webhookTestMessage(AppState state, Agent agent) async {
   try {
     final r = await state.agents.change((a) => a.testWebhook(agent.name));
     return r.message;
@@ -80,81 +116,13 @@ Future<void> sendTestWebhook(
   AppState state,
   Agent agent,
 ) async {
-  final text = await _webhookTestMessage(state, agent);
+  final text = await webhookTestMessage(state, agent);
   if (context.mounted) _toast(context, text);
 }
 
 void _toast(BuildContext context, String text) {
   if (!context.mounted) return;
   showFToast(context: context, title: Text(text));
-}
-
-/// Add agent: a name and a role; on success the one-time connect dialog.
-Future<void> showAddAgentDialog(BuildContext context, AppState state) {
-  final name = TextEditingController();
-  final busy = ValueNotifier(false);
-  var role = AgentRole.contributor;
-  String? error;
-  void Function(void Function())? redraw;
-
-  Future<void> submit(BuildContext ctx) async {
-    if (busy.value) return;
-    String? n;
-    try {
-      n = validAssignee(name.text);
-    } on FormatException catch (e) {
-      redraw?.call(() => error = e.message);
-      return;
-    }
-    if (n == null) {
-      redraw?.call(() => error = 'Enter a name');
-      return;
-    }
-    busy.value = true;
-    try {
-      final grant = await state.agents.change((a) => a.create(n!, role));
-      if (ctx.mounted) Navigator.of(ctx).pop();
-      if (context.mounted) await showConnectAgentDialog(context, state, grant);
-    } on AgentsApiException catch (e) {
-      busy.value = false;
-      redraw?.call(() => error = e.message);
-    }
-  }
-
-  return showAppDialog(
-    context,
-    title: 'Add agent',
-    width: tokensOf(context).sizes.dialogLg,
-    busy: busy,
-    content: StatefulBuilder(
-      builder: (ctx, setState) {
-        redraw = setState;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: tokensOf(ctx).space.sectionGap,
-          children: [
-            field(
-              key: const Key('agent-name'),
-              controller: name,
-              autofocus: true,
-              label: 'Name',
-              hint: 'claude-code',
-              error: error,
-              onChange: (_) {
-                if (error != null) setState(() => error = null);
-              },
-              onSubmit: (_) => submit(ctx),
-            ),
-            _RolePicker(value: role, onChanged: (r) => setState(() => role = r)),
-          ],
-        );
-      },
-    ),
-    actions: [
-      ActionButton('Add', key: const Key('agent-create'), onPress: submit),
-    ],
-  );
 }
 
 /// Change role: the same picker, saved at once.
@@ -197,7 +165,7 @@ Future<void> showAgentRoleDialog(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: tokensOf(ctx).space.sectionGap,
           children: [
-            _RolePicker(value: role, onChanged: (r) => setState(() => role = r)),
+            AgentRolePicker(value: role, onChanged: (r) => setState(() => role = r)),
             if (error != null)
               Text(
                 error!,
@@ -234,7 +202,7 @@ Future<void> showAgentWebhookDialog(
     if (busy.value || testing.value) return;
     testing.value = true;
     redraw?.call(() => testResult = null);
-    final text = await _webhookTestMessage(state, agent);
+    final text = await webhookTestMessage(state, agent);
     testing.value = false;
     if (!ctx.mounted) return;
     redraw?.call(() => testResult = text);
@@ -260,8 +228,7 @@ Future<void> showAgentWebhookDialog(
   }
 
   void save(BuildContext ctx) {
-    final u = Uri.tryParse(url.text.trim());
-    if (u == null || !(u.scheme == 'https' || u.scheme == 'http') || u.host.isEmpty) {
+    if (!isWebhookUrl(url.text)) {
       redraw?.call(() => error = 'Enter a full http or https address');
       return;
     }

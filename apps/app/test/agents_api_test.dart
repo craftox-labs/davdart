@@ -30,6 +30,20 @@ http.Response _json(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  snippetTests();
+  test('lastSeen parses an ISO string, and is null when absent or odd', () {
+    final a = Agent.fromJson({
+      'name': 'uii',
+      'role': 'reader',
+      'lastSeen': '2026-12-09T10:00:00.000Z',
+    });
+    expect(a.lastSeen, DateTime.utc(2026, 12, 9, 10));
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': null}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a'}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': 5}).lastSeen, isNull);
+    expect(Agent.fromJson({'name': 'a', 'lastSeen': 'x'}).lastSeen, isNull);
+  });
+
   test('every request carries Basic credentials and X-Davdart', () async {
     final seen = <http.Request>[];
     final api = _api((r) async => _json({'agents': []}), seen: seen);
@@ -256,5 +270,37 @@ void main() {
         ),
       );
     });
+  });
+}
+
+void snippetTests() {
+  const url = 'https://board.test/mcp';
+  const tok = 'tok-1';
+  test('harness snippets are exact, built from the URL and token', () {
+    List<String> texts(Harness h) => [
+      for (final s in harnessSnippets(h, url, tok)) '${s.id}=${s.text}',
+    ];
+    expect(texts(Harness.claudeCode), [
+      'claude=claude mcp add --transport http davdart https://board.test/mcp '
+          '--header "Authorization: Bearer tok-1"',
+    ]);
+    expect(texts(Harness.maus), [
+      'url=https://board.test/mcp',
+      'header=Authorization: Bearer tok-1',
+    ]);
+    expect(texts(Harness.other).take(2), [
+      'url=https://board.test/mcp',
+      'header=Authorization: Bearer tok-1',
+    ]);
+    expect(
+      harnessSnippets(Harness.other, url, tok).map((s) => s.id),
+      ['url', 'header', 'json', 'curl'],
+    );
+  });
+
+  test('harness steps name the agent for Maus and avoid unverified menus', () {
+    expect(harnessSteps(Harness.maus, 'uii'), contains('"uii"'));
+    expect(harnessSteps(Harness.maus, 'uii'), contains("bot's MCP settings"));
+    expect(harnessSteps(Harness.other, 'x'), contains('describe themselves'));
   });
 }
