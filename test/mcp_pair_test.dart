@@ -266,4 +266,43 @@ void main() {
     expect((r['collections'] as List), hasLength(1));
     expect(r['collections'].single['name'], 'Work');
   });
+
+  test('an allowed paired calendar href works as the collection argument',
+      () async {
+    final home = Uri.parse('https://fake.test${FakePairedHome.homePath}');
+    final cs = CollectionService(
+        home: home, username: 'u', password: 'p', httpClient: s.client);
+    final svc = await pairedServicesFromConfig(
+      config: _cfg(s),
+      httpClient: s.client,
+    );
+    await svc.items.create(ItemKind.note, 'N');
+    final c = await connect(buildMcpServer(
+      items: svc.items,
+      collections: cs,
+      groups: {ToolGroup.read, ToolGroup.write},
+      identity: const AgentIdentity('dana', AgentRole.lead),
+      spaces: () => [FakePairedHome.calendarPath],
+    ));
+    for (final coll in [
+      FakePairedHome.calendarPath,
+      s.calendarUrl.toString(),
+      FakePairedHome.journalPath,
+      'Work',
+    ]) {
+      final (e, r) = await call(c, 'list', {'collection': coll});
+      expect(e, isFalse, reason: '$coll: $r');
+      expect(r['items'].single['title'], 'N');
+    }
+    final other = await connect(buildMcpServer(
+      items: svc.items,
+      collections: cs,
+      groups: {ToolGroup.read},
+      identity: const AgentIdentity('eve', AgentRole.reader),
+      spaces: () => ['/dav/bot/elsewhere/'],
+    ));
+    final (e, _) =
+        await call(other, 'list', {'collection': FakePairedHome.calendarPath});
+    expect(e, isTrue);
+  });
 }

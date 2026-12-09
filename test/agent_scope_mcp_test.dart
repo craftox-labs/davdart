@@ -68,8 +68,8 @@ void main() {
 
   test('allowed: a listed Space works by name and by href', () async {
     final c = await agent(() => ['/dav/d/']);
-    var (e, r) = await call(c, 'create',
-        {'collection': 'Other', 'kind': 'note', 'title': 'B'});
+    var (e, r) = await call(
+        c, 'create', {'collection': 'Other', 'kind': 'note', 'title': 'B'});
     expect(e, isFalse, reason: '$r');
     expect(other.ics, hasLength(1));
     (e, r) = await call(c, 'list', {'collection': '/dav/d/'});
@@ -92,7 +92,13 @@ void main() {
       ('members', {}),
       ('get', {'id': id}),
       ('create', {'kind': 'note', 'title': 'X'}),
-      ('update', {'id': id, 'tags_add': ['x']}),
+      (
+        'update',
+        {
+          'id': id,
+          'tags_add': ['x']
+        }
+      ),
       ('move', {'id': id}),
       ('delete', {'id': id}),
       ('comment', {'action': 'list', 'target': id}),
@@ -135,6 +141,53 @@ void main() {
     (e, r) = await call(c2, 'create', {'kind': 'note', 'title': 'W'});
     expect(e, isFalse, reason: '$r');
     expect(work.ics, hasLength(1));
+  });
+
+  Future<void> leave(McpClient c, String coll, String title) async {
+    final (e, r) = await call(c, 'inbox',
+        {'action': 'add', 'title': title, 'to': 'dana', 'collection': coll});
+    expect(e, isFalse, reason: '$r');
+  }
+
+  test('inbox list covers every allowed Space when none is given', () async {
+    final c = await agent(() => ['/dav/d/', '/dav/c/']);
+    await leave(c, 'Work', 'in work');
+    await leave(c, 'Other', 'in other');
+    var (e, r) = await call(c, 'inbox', {'action': 'list'});
+    expect(e, isFalse, reason: '$r');
+    expect({for (final i in r['items']) i['title']}, {'in work', 'in other'});
+    expect(r['count'], 2);
+    // one Space named: only that one
+    (e, r) = await call(c, 'inbox', {'action': 'list', 'collection': 'Other'});
+    expect({for (final i in r['items']) i['title']}, {'in other'});
+    // a Space outside the list is not read
+    final narrow = await agent(() => ['/dav/d/']);
+    (e, r) = await call(narrow, 'inbox', {'action': 'list'});
+    expect({for (final i in r['items']) i['title']}, {'in other'});
+  });
+
+  test('inbox wait polls all allowed Spaces and drops revoked ones', () async {
+    var scope = <String>['/dav/d/', '/dav/c/'];
+    final c = await agent(() => scope);
+    await leave(c, 'Work', 'in work');
+    await leave(c, 'Other', 'in other');
+    var (e, r) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
+    expect(e, isFalse, reason: '$r');
+    expect({for (final i in r['items']) i['title']}, {'in work', 'in other'});
+    scope = ['/dav/d/'];
+    (e, r) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
+    expect(e, isFalse, reason: '$r');
+    expect({for (final i in r['items']) i['title']}, {'in other'});
+  });
+
+  test('inbox list for an unlimited agent still reads the default Space only',
+      () async {
+    final c = await agent(() => null);
+    await leave(c, 'Work', 'in work');
+    await leave(c, 'Other', 'in other');
+    final (e, r) = await call(c, 'inbox', {'action': 'list'});
+    expect(e, isFalse, reason: '$r');
+    expect({for (final i in r['items']) i['title']}, {'in work'});
   });
 
   test('collections list and members show only allowed Spaces', () async {

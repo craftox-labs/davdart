@@ -269,7 +269,9 @@ McpServer buildMcpServer({
   ItemServiceException outOfScope(String? want, List<CollectionInfo> ok) {
     final mine = ok.isEmpty
         ? 'you have no Spaces yet'
-        : 'your Spaces: ${[for (final c in ok) '"${c.name}" (${c.href.path})'].join(', ')}';
+        : 'your Spaces: ${[
+            for (final c in ok) '"${c.name}" (${c.href.path})'
+          ].join(', ')}';
     return ItemServiceException(
       '${want == null ? 'no Space is available to you' : 'Space "$want" is not available to you'} '
       '(agent "${identity?.name}" is limited to some Spaces); $mine. '
@@ -279,84 +281,9 @@ McpServer buildMcpServer({
     );
   }
 
-  /// The service for the `collection` argument: the configured collection when
-  /// omitted, else a collection found by [CollectionService.list] under the
-  /// home (href or exact display name). Anything else is refused. An agent
-  /// limited to Spaces gets the configured collection only if it is one of
-  /// them, else its first Space, and nothing outside its list.
-  Future<ItemService> svcFor(_A a, [ItemKind? kind]) async {
-    final q = a.string('collection');
-    final hasQ = q != null && q.trim().isNotEmpty;
-    final allow = scopeNow();
-    if (!hasQ && allow == null) return items;
-    final svc = collections;
-    if (svc == null) {
-      throw ItemServiceException(
-        allow != null
-            ? 'this agent is limited to some Spaces, which needs collection '
-                'access, which is not configured on this server'
-            : 'the collection argument needs collection access, which is not '
-                'configured on this server',
-      );
-    }
-    final every = await svc.list();
-    final all = allow == null
-        ? every
-        : [for (final c in every) if (inScope(svc.home, c, allow)) c];
-    if (allow != null && all.isEmpty) throw outOfScope(q?.trim(), all);
-    CollectionInfo? hit;
-    final want = (q ?? '').trim();
-    if (!hasQ) {
-      // Limited agent, no argument: the configured Space if allowed, else the
-      // first Space of its list that exists.
-      hit = all
-          .where((c) => _slash(c.href.path) == configuredPath)
-          .firstOrNull;
-      if (hit == null) {
-        for (final w in allow!) {
-          hit = all.where((c) => inScope(svc.home, c, [w])).firstOrNull;
-          if (hit != null) break;
-        }
-      }
-    } else {
-      final byHref =
-          all.where((c) => _sameHref(svc.home, c.href, want)).toList();
-      if (byHref.length == 1) {
-        hit = byHref.single;
-      } else if (byHref.isEmpty) {
-        final byName = all.where((c) => c.name == want).toList();
-        if (byName.length > 1) {
-          throw ItemServiceException(
-            '${byName.length} collections are named '
-            '"$want"; pass the href from the collections list',
-          );
-        }
-        hit = byName.firstOrNull;
-      }
-    }
-    if (hit == null && allow != null) throw outOfScope(want, all);
-    if (hit == null) {
-      throw ItemServiceException(
-        'no collection "$want" under the home; call '
-        'the collections tool (action list) for names and hrefs',
-      );
-    }
-    final holds = switch (kind) {
-      ItemKind.note => hit.holdsNotes,
-      ItemKind.task => hit.holdsTasks || hit.calendarHref != null,
-      ItemKind.event => hit.holdsEvents || hit.calendarHref != null,
-      null => true,
-    };
-    if (kind != null && !holds) {
-      throw ItemServiceException(
-        'collection "${hit.name}" does not hold '
-        '${kind.name}s (it accepts: ${[
-          if (hit.holdsNotes) 'notes',
-          if (hit.holdsTasks) 'tasks',
-          if (hit.holdsEvents) 'events'
-        ].join(', ')})',
-      );
-    }
+  /// The item service for one resolved collection, cached per run.
+  Future<ItemService> serviceFor(
+      CollectionService svc, CollectionInfo hit) async {
     final path = _slash(hit.href.path);
     if (path == configuredPath) return items;
     // The paired calendar is only addressed through its journal. Keep one
@@ -399,6 +326,113 @@ McpServer buildMcpServer({
       });
       return future;
     });
+  }
+
+  /// The service for the `collection` argument: the configured collection when
+  /// omitted, else a collection found by [CollectionService.list] under the
+  /// home (href or exact display name). Anything else is refused. An agent
+  /// limited to Spaces gets the configured collection only if it is one of
+  /// them, else its first Space, and nothing outside its list.
+  Future<ItemService> svcFor(_A a, [ItemKind? kind]) async {
+    final q = a.string('collection');
+    final hasQ = q != null && q.trim().isNotEmpty;
+    final allow = scopeNow();
+    if (!hasQ && allow == null) return items;
+    final svc = collections;
+    if (svc == null) {
+      throw ItemServiceException(
+        allow != null
+            ? 'this agent is limited to some Spaces, which needs collection '
+                'access, which is not configured on this server'
+            : 'the collection argument needs collection access, which is not '
+                'configured on this server',
+      );
+    }
+    final every = await svc.list();
+    final all = allow == null
+        ? every
+        : [
+            for (final c in every)
+              if (inScope(svc.home, c, allow)) c
+          ];
+    if (allow != null && all.isEmpty) throw outOfScope(q?.trim(), all);
+    CollectionInfo? hit;
+    final want = (q ?? '').trim();
+    if (!hasQ) {
+      // Limited agent, no argument: the configured Space if allowed, else the
+      // first Space of its list that exists.
+      hit = all.where((c) => _slash(c.href.path) == configuredPath).firstOrNull;
+      if (hit == null) {
+        for (final w in allow!) {
+          hit = all.where((c) => inScope(svc.home, c, [w])).firstOrNull;
+          if (hit != null) break;
+        }
+      }
+    } else {
+      // An allowed paired calendar href resolves to its workspace too.
+      final byHref = all
+          .where((c) =>
+              _sameHref(svc.home, c.href, want) ||
+              (allow != null &&
+                  c.calendarHref != null &&
+                  _sameHref(svc.home, c.calendarHref!, want)))
+          .toList();
+      if (byHref.length == 1) {
+        hit = byHref.single;
+      } else if (byHref.isEmpty) {
+        final byName = all.where((c) => c.name == want).toList();
+        if (byName.length > 1) {
+          throw ItemServiceException(
+            '${byName.length} collections are named '
+            '"$want"; pass the href from the collections list',
+          );
+        }
+        hit = byName.firstOrNull;
+      }
+    }
+    if (hit == null && allow != null) throw outOfScope(want, all);
+    if (hit == null) {
+      throw ItemServiceException(
+        'no collection "$want" under the home; call '
+        'the collections tool (action list) for names and hrefs',
+      );
+    }
+    final holds = switch (kind) {
+      ItemKind.note => hit.holdsNotes,
+      ItemKind.task => hit.holdsTasks || hit.calendarHref != null,
+      ItemKind.event => hit.holdsEvents || hit.calendarHref != null,
+      null => true,
+    };
+    if (kind != null && !holds) {
+      throw ItemServiceException(
+        'collection "${hit.name}" does not hold '
+        '${kind.name}s (it accepts: ${[
+          if (hit.holdsNotes) 'notes',
+          if (hit.holdsTasks) 'tasks',
+          if (hit.holdsEvents) 'events'
+        ].join(', ')})',
+      );
+    }
+    return serviceFor(svc, hit);
+  }
+
+  /// The services an inbox list/wait covers: every Space of a limited agent
+  /// that gave no `collection` (resolved afresh on each call, so a revoked
+  /// Space drops out), else the one [svcFor] picks.
+  Future<List<ItemService>> inboxServices(_A a) async {
+    final q = a.string('collection');
+    final allow = scopeNow();
+    if (allow == null || (q != null && q.trim().isNotEmpty)) {
+      return [await svcFor(a)];
+    }
+    final svc = collections;
+    if (svc == null) return [await svcFor(a)];
+    final mine = [
+      for (final c in await svc.list())
+        if (inScope(svc.home, c, allow)) c,
+    ];
+    if (mine.isEmpty) throw outOfScope(null, mine);
+    return [for (final c in mine) await serviceFor(svc, c)];
   }
 
   final kindS = JsonSchema.string(enumValues: _kinds, description: 'Item kind');
@@ -1208,19 +1242,28 @@ McpServer buildMcpServer({
             'access if you need it',
           );
         }
-        final svc = await svcFor(a);
+        final reading = act == 'wait' || act == 'list';
+        final svcOrNull = reading ? null : await svcFor(a);
         if (a.boolean('external') ?? false) noExternal();
-        Future<Map<String, Object?>> withTarget(InboxItem i) async => {
+        Future<Map<String, Object?>> withTarget(
+                ItemService from, InboxItem i) async =>
+            {
               ...i.toJson(),
-              ...await targetBrief(svc, i.targetUid),
+              ...await targetBrief(from, i.targetUid),
             };
+        // Newest first across Spaces (list order within one Space is kept).
+        int newer(InboxItem x, InboxItem y) {
+          final tx = x.modified ?? x.created, ty = y.modified ?? y.created;
+          if (tx == null || ty == null) return 0;
+          return ty.compareTo(tx);
+        }
+
         if (act == 'wait') {
           final secs = (a.integer('timeout') ?? 25).clamp(1, 50);
           final me = actor(a);
           final began = DateTime.now();
           // Whole seconds: item times are stored without fractions.
-          final prev =
-              waitBegan.length < 2 ? null : waitBegan[0].toUtc();
+          final prev = waitBegan.length < 2 ? null : waitBegan[0].toUtc();
           final since = prev == null
               ? null
               : DateTime.utc(prev.year, prev.month, prev.day, prev.hour,
@@ -1236,14 +1279,19 @@ McpServer buildMcpServer({
           }
 
           while (!(a.signal?.aborted ?? false)) {
-            final fresh = [
-              for (final i in await svc.listInbox(recipient: me))
-                if (isNew(i)) i,
-            ];
+            // Scope is resolved again each cycle: a Space revoked while
+            // waiting stops delivering.
+            final fresh = <(ItemService, InboxItem)>[];
+            for (final sv in await inboxServices(a)) {
+              for (final i in await sv.listInbox(recipient: me)) {
+                if (isNew(i)) fresh.add((sv, i));
+              }
+            }
             if (fresh.isNotEmpty) {
+              fresh.sort((x, y) => newer(x.$2, y.$2));
               return {
                 'count': fresh.length,
-                'items': [for (final i in fresh) await withTarget(i)],
+                'items': [for (final (sv, i) in fresh) await withTarget(sv, i)],
               };
             }
             final left = end.difference(DateTime.now());
@@ -1255,20 +1303,27 @@ McpServer buildMcpServer({
         }
         if (act == 'list') {
           final who = a.string('recipient') ?? actor(a);
-          final items = await svc.listInbox(
-            recipient: who.toLowerCase() == 'all' ? null : who,
-            includeClosed: a.boolean('include_closed') ?? false,
-          );
+          final pairs = <(ItemService, InboxItem)>[];
+          final svcs = await inboxServices(a);
+          for (final sv in svcs) {
+            for (final i in await sv.listInbox(
+              recipient: who.toLowerCase() == 'all' ? null : who,
+              includeClosed: a.boolean('include_closed') ?? false,
+            )) {
+              pairs.add((sv, i));
+            }
+          }
+          if (svcs.length > 1) pairs.sort((x, y) => newer(x.$2, y.$2));
           final ctx = a.boolean('context') ?? false;
           return {
-            'count': items.length,
+            'count': pairs.length,
             'items': [
-              for (final i in items)
+              for (final (sv, i) in pairs)
                 {
-                  ...await withTarget(i),
+                  ...await withTarget(sv, i),
                   if (ctx && i.targetUid != null)
                     'thread': [
-                      for (final c in await svc.listComments(
+                      for (final c in await sv.listComments(
                         i.targetUid!,
                         external: true,
                       ))
@@ -1278,6 +1333,7 @@ McpServer buildMcpServer({
             ],
           };
         }
+        final svc = svcOrNull!;
         final dry = a.boolean('dry_run') ?? false;
         return logged('inbox.$act', a, svc, (w) async {
           final InboxChange c;
@@ -1308,7 +1364,10 @@ McpServer buildMcpServer({
           return {
             'action': c.action,
             'dryRun': c.dryRun,
-            'item': await withTarget(c.item),
+            'item': {
+              ...c.item.toJson(),
+              ...await targetBrief(svc, c.item.targetUid)
+            },
           };
         });
       },
@@ -1376,14 +1435,14 @@ McpServer buildMcpServer({
               'collections': [
                 for (final c in await svc.list())
                   if (scopeNow() == null || inScope(svc.home, c, scopeNow()!))
-                  {
-                    'name': c.name,
-                    'href': c.href.toString(),
-                    'calendar': c.calendarHref?.toString(),
-                    'notes': c.holdsNotes,
-                    'tasks': c.holdsTasks,
-                    'events': c.holdsEvents,
-                  },
+                    {
+                      'name': c.name,
+                      'href': c.href.toString(),
+                      'calendar': c.calendarHref?.toString(),
+                      'notes': c.holdsNotes,
+                      'tasks': c.holdsTasks,
+                      'events': c.holdsEvents,
+                    },
               ],
             };
           case 'create':
