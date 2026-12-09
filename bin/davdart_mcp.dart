@@ -152,6 +152,7 @@ Future<void> main(List<String> args) async {
     _die('cannot read the configured collection pairing: $e');
   }
   final log = historyFile == null ? null : HistoryLog(historyFile);
+  final reg = agents;
   McpServer make([AgentIdentity? who]) => buildMcpServer(
       items: svc.items,
       collections: svc.collections,
@@ -160,7 +161,8 @@ Future<void> main(List<String> args) async {
       history: log,
       defaultWriter: defaultWriter,
       identity: who,
-      roster: agents?.roster);
+      roster: agents?.roster,
+      spaces: who == null || reg == null ? null : () => reg.spacesOf(who.name));
 
   final names = (enabled.map((g) => g.name).toList()..sort()).join(',');
   if (stdio) {

@@ -132,6 +132,11 @@ bool _sameHref(Uri home, Uri c, String want) {
 
 /// Builds an [McpServer] exposing the enabled [groups].
 ///
+/// [spaces] (only with an [identity]) says which Spaces, as collection hrefs,
+/// the agent may use right now: null = all, empty = none. It is called on every
+/// tool call, so a change in the agents file applies without a new session.
+/// A limited agent needs [collections] (to resolve hrefs and names).
+///
 /// [collections] and [backupDir] are needed for the admin group; without a
 /// backup directory the admin group is refused.
 McpServer buildMcpServer({
@@ -144,6 +149,7 @@ McpServer buildMcpServer({
   AgentIdentity? identity,
   Duration inboxPollInterval = const Duration(seconds: 3),
   List<({String name, String role})> Function()? roster,
+  List<String>? Function()? spaces,
 }) {
   if (identity != null) {
     // The server's identity wins: role groups intersect the process groups,
@@ -170,7 +176,8 @@ McpServer buildMcpServer({
               'Your identity here is "${identity.name}" (role '
               '${identity.role.name}), assigned by the server from your token. '
               'It stamps your writes, activity and history: do not pass writer '
-              'or actor; a different name is refused.',
+              'or actor; a different name is refused.'
+              '${spaces?.call() == null ? '' : ' Your access is limited to some Spaces: the collections tool (action list) shows them, and anything outside them is refused.'}',
       capabilities: const ServerCapabilities(tools: ServerCapabilitiesTools()),
     ),
   );
@@ -247,35 +254,87 @@ McpServer buildMcpServer({
   final byPath = <String, Future<ItemService>>{};
   final configuredPath = _slash(items.client.collection.path);
 
+  /// The Spaces this agent is limited to right now (null: no limit).
+  List<String>? scopeNow() => identity == null ? null : spaces?.call();
+
+  /// True when [c] (or its paired calendar) is one of the [allow]ed hrefs.
+  bool inScope(Uri home, CollectionInfo c, List<String> allow) => allow.any(
+        (w) =>
+            _sameHref(home, c.href, w) ||
+            (c.calendarHref != null && _sameHref(home, c.calendarHref!, w)),
+      );
+
+  /// The refusal for a Space outside the agent's list. The same text whether
+  /// the Space exists or not, so it does not reveal other Spaces.
+  ItemServiceException outOfScope(String? want, List<CollectionInfo> ok) {
+    final mine = ok.isEmpty
+        ? 'you have no Spaces yet'
+        : 'your Spaces: ${[for (final c in ok) '"${c.name}" (${c.href.path})'].join(', ')}';
+    return ItemServiceException(
+      '${want == null ? 'no Space is available to you' : 'Space "$want" is not available to you'} '
+      '(agent "${identity?.name}" is limited to some Spaces); $mine. '
+      'To work somewhere else, ask a human: leave a comment or an inbox item '
+      '(inbox add, to = a person) in one of your Spaces, or ask them to widen '
+      'your access in the app.',
+    );
+  }
+
   /// The service for the `collection` argument: the configured collection when
   /// omitted, else a collection found by [CollectionService.list] under the
-  /// home (href or exact display name). Anything else is refused.
+  /// home (href or exact display name). Anything else is refused. An agent
+  /// limited to Spaces gets the configured collection only if it is one of
+  /// them, else its first Space, and nothing outside its list.
   Future<ItemService> svcFor(_A a, [ItemKind? kind]) async {
     final q = a.string('collection');
-    if (q == null || q.trim().isEmpty) return items;
+    final hasQ = q != null && q.trim().isNotEmpty;
+    final allow = scopeNow();
+    if (!hasQ && allow == null) return items;
     final svc = collections;
     if (svc == null) {
       throw ItemServiceException(
-        'the collection argument needs collection access, which is not '
-        'configured on this server',
+        allow != null
+            ? 'this agent is limited to some Spaces, which needs collection '
+                'access, which is not configured on this server'
+            : 'the collection argument needs collection access, which is not '
+                'configured on this server',
       );
     }
-    final all = await svc.list();
-    final want = q.trim();
+    final every = await svc.list();
+    final all = allow == null
+        ? every
+        : [for (final c in every) if (inScope(svc.home, c, allow)) c];
+    if (allow != null && all.isEmpty) throw outOfScope(q?.trim(), all);
     CollectionInfo? hit;
-    final byHref = all.where((c) => _sameHref(svc.home, c.href, want)).toList();
-    if (byHref.length == 1) {
-      hit = byHref.single;
-    } else if (byHref.isEmpty) {
-      final byName = all.where((c) => c.name == want).toList();
-      if (byName.length > 1) {
-        throw ItemServiceException(
-          '${byName.length} collections are named '
-          '"$want"; pass the href from the collections list',
-        );
+    final want = (q ?? '').trim();
+    if (!hasQ) {
+      // Limited agent, no argument: the configured Space if allowed, else the
+      // first Space of its list that exists.
+      hit = all
+          .where((c) => _slash(c.href.path) == configuredPath)
+          .firstOrNull;
+      if (hit == null) {
+        for (final w in allow!) {
+          hit = all.where((c) => inScope(svc.home, c, [w])).firstOrNull;
+          if (hit != null) break;
+        }
       }
-      hit = byName.firstOrNull;
+    } else {
+      final byHref =
+          all.where((c) => _sameHref(svc.home, c.href, want)).toList();
+      if (byHref.length == 1) {
+        hit = byHref.single;
+      } else if (byHref.isEmpty) {
+        final byName = all.where((c) => c.name == want).toList();
+        if (byName.length > 1) {
+          throw ItemServiceException(
+            '${byName.length} collections are named '
+            '"$want"; pass the href from the collections list',
+          );
+        }
+        hit = byName.firstOrNull;
+      }
     }
+    if (hit == null && allow != null) throw outOfScope(want, all);
     if (hit == null) {
       throw ItemServiceException(
         'no collection "$want" under the home; call '
@@ -504,6 +563,8 @@ McpServer buildMcpServer({
             'in tags and everything else in the body text.',
         'assigneeNames': 'call the members tool for names usable as '
             'assignee or @mention',
+        if (scopeNow() != null)
+          'yourSpaces': await _spaceList(collections, scopeNow()!),
       },
     );
     tool(
@@ -623,8 +684,9 @@ McpServer buildMcpServer({
         true,
         (a) async {
           String? coll;
-          if (a.string('collection') != null &&
-              a.string('collection')!.trim().isNotEmpty) {
+          if (scopeNow() != null ||
+              (a.string('collection') != null &&
+                  a.string('collection')!.trim().isNotEmpty)) {
             coll = _slash((await svcFor(a)).client.collection.path);
           }
           final onlyActivity = (a.boolean('activity_only') ?? false) ||
@@ -940,6 +1002,17 @@ McpServer buildMcpServer({
       description: 'The target is an item of another collection (for '
           'example an event): pass its uid and it is used as given',
     );
+    // An external target is a bare uid that is not looked up, so it could
+    // point into a Space the agent may not use.
+    void noExternal() {
+      if (scopeNow() != null) {
+        throw ItemServiceException(
+          'external targets are not available to an agent limited to some '
+          'Spaces: use a target in the Space you pass as collection',
+        );
+      }
+    }
+
     String actor(_A a) =>
         cleanName(a.string('actor')) ??
         cleanWriter(a.string('writer')) ??
@@ -1014,6 +1087,7 @@ McpServer buildMcpServer({
         }
         final svc = await svcFor(a);
         final ext = a.boolean('external') ?? false;
+        if (ext) noExternal();
         if (act == 'list') {
           return (await svc.getThread(a.req('target'), external: ext)).toJson();
         }
@@ -1135,6 +1209,7 @@ McpServer buildMcpServer({
           );
         }
         final svc = await svcFor(a);
+        if (a.boolean('external') ?? false) noExternal();
         Future<Map<String, Object?>> withTarget(InboxItem i) async => {
               ...i.toJson(),
               ...await targetBrief(svc, i.targetUid),
@@ -1300,6 +1375,7 @@ McpServer buildMcpServer({
             return {
               'collections': [
                 for (final c in await svc.list())
+                  if (scopeNow() == null || inScope(svc.home, c, scopeNow()!))
                   {
                     'name': c.name,
                     'href': c.href.toString(),
@@ -1344,6 +1420,22 @@ McpServer buildMcpServer({
     );
   }
   return server;
+}
+
+/// Name and href of each real Space of [allow], for the overview.
+Future<List<Map<String, String>>> _spaceList(
+  CollectionService? svc,
+  List<String> allow,
+) async {
+  if (svc == null) return const [];
+  final out = <Map<String, String>>[];
+  for (final c in await svc.list()) {
+    final ok = allow.any((w) =>
+        _sameHref(svc.home, c.href, w) ||
+        (c.calendarHref != null && _sameHref(svc.home, c.calendarHref!, w)));
+    if (ok) out.add({'name': c.name, 'href': c.href.path});
+  }
+  return out;
 }
 
 /// update = fields, then tags, status, due, priority, in that order, on the
