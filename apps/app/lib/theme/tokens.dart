@@ -391,6 +391,7 @@ class SizeTokens {
     this.editorLines = 10,
     this.editorLinesFull = 26,
     this.commentFieldMax = 360,
+    this.railComposerMaxFraction = 0.4,
     this.tabStrip = 34,
     this.tabMin = 88,
     this.tabMax = 180,
@@ -533,6 +534,10 @@ class SizeTokens {
   /// Tallest the comment field's drag handle on its bottom edge allows; its
   /// two-line height is the floor.
   final double commentFieldMax;
+
+  /// The most of the window's height an item page's pinned composer may take
+  /// (it scrolls inside), so the rail's own scroll keeps the rest.
+  final double railComposerMaxFraction;
 
   /// Document tab strip: its height, the narrowest and widest a tab gets
   /// (tabs shrink towards [tabMin], then the strip scrolls) and the square

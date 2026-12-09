@@ -11,6 +11,7 @@ import 'collapsible_section.dart';
 import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'count_badge.dart';
+import 'empty_state.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'resize_handle.dart';
@@ -88,9 +89,14 @@ class CommentsSection extends StatelessWidget {
     this.initiallyCollapsed = false,
     this.spaceId,
     this.composer = true,
+    this.showEmpty = false,
   });
   final AppState state;
   final String uid;
+
+  /// Keeps the section (with a "No comments" line) when there are none and
+  /// the Space is read-only, instead of leaving it out (the Inbox preview).
+  final bool showEmpty;
 
   /// The Space the item lives in when it is not the open one (the Inbox's
   /// preview); see [CommentsThread.spaceId].
@@ -113,7 +119,7 @@ class CommentsSection extends StatelessWidget {
         final writable = spaceId == null
             ? state.editable
             : state.spaceWritable(spaceId);
-        if (comments.isEmpty && !writable) {
+        if (comments.isEmpty && !writable && !showEmpty) {
           return const SizedBox.shrink();
         }
         return CollapsibleSection(
@@ -124,13 +130,15 @@ class CommentsSection extends StatelessWidget {
           prefs: state.prefs,
           prefKey: 'davdart.comments-collapsed.v1.$uid',
           initiallyCollapsed: initiallyCollapsed,
-          child: CommentsThread(
-            key: spaceId == null ? null : ValueKey('inbox-thread-$uid'),
-            state: state,
-            uid: uid,
-            spaceId: spaceId,
-            composer: composer,
-          ),
+          child: comments.isEmpty && !writable
+              ? EmptyState('No comments', key: Key('comments-empty-$uid'))
+              : CommentsThread(
+                  key: spaceId == null ? null : ValueKey('inbox-thread-$uid'),
+                  state: state,
+                  uid: uid,
+                  spaceId: spaceId,
+                  composer: composer,
+                ),
         );
       },
     );

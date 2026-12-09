@@ -392,10 +392,10 @@ class ItemHeader extends StatelessWidget {
     return PaneHeaderRow(
       key: const Key('peek-toolbar'),
       // Without a Back arrow the title lines up with the body's own padding.
-      startPad: back ? t.space.xs : t.space.xxl,
+      startPad: back ? t.space.xs : t.space.itemPaddingH,
       // Wide: the title starts where the content column starts and the
       // actions end where it ends (the page below is centred and capped).
-      endPad: back || column || narrowLayout(context) ? null : t.space.xxl,
+      endPad: back || column || narrowLayout(context) ? null : t.space.itemPaddingH,
       maxContentWidth: back || column || narrowLayout(context)
           ? null
           : t.sizes.pageMax,

@@ -271,7 +271,16 @@ class _ItemPageBodyState extends State<ItemPageBody> {
               t.space.itemPaddingH,
               t.space.cardGap,
             ),
-            child: ThreadComposer(state: _state, uid: _uid),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight:
+                    MediaQuery.sizeOf(context).height *
+                    t.sizes.railComposerMaxFraction,
+              ),
+              child: SingleChildScrollView(
+                child: ThreadComposer(state: _state, uid: _uid),
+              ),
+            ),
           ),
       ],
     );

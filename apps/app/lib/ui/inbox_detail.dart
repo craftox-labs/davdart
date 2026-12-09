@@ -231,6 +231,7 @@ class InboxDetail extends StatelessWidget {
             state: state,
             uid: target.uid,
             spaceId: target.spaceId,
+            showEmpty: true,
           ),
         ),
       ],

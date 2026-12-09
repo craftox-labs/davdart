@@ -1056,6 +1056,9 @@ void main() {
       await _select(t, 'xk');
       expect(_k('inbox-target-title'), findsOneWidget);
       expect(_k('comment-composer-xtk'), findsNothing);
+      // The Comments section stays, saying there are none.
+      expect(_k('comments-xtk'), findsOneWidget);
+      expect(_k('comments-empty-xtk'), findsOneWidget);
       expect(_k('inbox-target-status'), findsOneWidget);
       expect(_k('inbox-target-status-doing'), findsNothing);
       expect(_k('inbox-detail-close'), findsNothing);

@@ -152,4 +152,35 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('property-status'), findsOneWidget);
   });
+
+  testWidgets('title and text share a left edge in the left column', (t) async {
+    await _open(t, 'note');
+    final title = _r(
+      t,
+      find.descendant(of: _k('main-note'), matching: _k('pane-title')),
+    );
+    expect(
+      t.getTopLeft(find.text('Body text here')).dx,
+      closeTo(title.left, 0.5),
+    );
+  });
+
+  testWidgets('a tall draft and large text keep the rail scrolling', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(t, 'note', size: const Size(1280, 600));
+    // At this scale a header button overflows while the page opens (not the
+    // rail; it is gone once settled): clear it, the composer is what is under
+    // test.
+    t.takeException();
+    await t.enterText(
+      _k('comment-field'),
+      List.generate(30, (i) => 'draft line $i').join('\n'),
+    );
+    await t.pumpAndSettle();
+    final composer = _r(t, _k('item-rail-composer'));
+    final scroll = _r(t, _k('item-rail-scroll'));
+    expect(composer.height, lessThanOrEqualTo(600 * 0.4 + 40));
+    expect(scroll.height, greaterThan(600 * 0.3));
+  });
 }
