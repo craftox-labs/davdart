@@ -38,11 +38,11 @@ void main() {
   late ItemService items;
 
   McpServer server() => buildMcpServer(
-    items: items,
-    groups: {ToolGroup.read, ToolGroup.write},
-    identity: const AgentIdentity('crx', AgentRole.contributor),
-    inboxPollInterval: const Duration(milliseconds: 50),
-  );
+        items: items,
+        groups: {ToolGroup.read, ToolGroup.write},
+        identity: const AgentIdentity('crx', AgentRole.contributor),
+        inboxPollInterval: const Duration(milliseconds: 50),
+      );
 
   setUp(() {
     fake = FakeCalDav();
@@ -56,50 +56,43 @@ void main() {
     );
   });
 
-  test(
-    'mcp inbox wait: empty at timeout, then wakes on a new item once',
-    () async {
-      final c = await connect(server());
-      var (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
-      expect(e, isFalse, reason: '$m');
-      expect(m['count'], 0);
-
-      // An item for someone else does not wake crx.
-      await items.addInboxItem('for tm', recipient: 'tm', from: 'x');
-      (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
-      expect(m['count'], 0);
-
-      final pending = call(c, 'inbox', {'action': 'wait', 'timeout': 10});
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      await items.addInboxItem('for crx', recipient: 'crx', from: 'tm');
-      (e, m) = await pending;
-      expect(m['count'], 1);
-      expect(m['items'].single['title'], 'for crx');
-
-      // Already shown: not returned again, even though it is still open.
-      (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
-      expect(m['count'], 0);
-    },
-  );
-
-  test('mcp inbox wait: items shown by list do not wake it', () async {
-    await items.addInboxItem('old', recipient: 'crx', from: 'tm');
+  test('mcp inbox wait: empty at timeout, wakes on a new item', () async {
     final c = await connect(server());
-    var (e, m) = await call(c, 'inbox', {'action': 'list'});
-    expect(m['count'], 1);
+    var (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
+    expect(e, isFalse, reason: '$m');
+    expect(m['count'], 0);
+
+    // An item for someone else does not wake crx.
+    await items.addInboxItem('for tm', recipient: 'tm', from: 'x');
     (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
     expect(m['count'], 0);
+
+    final pending = call(c, 'inbox', {'action': 'wait', 'timeout': 10});
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await items.addInboxItem('for crx', recipient: 'crx', from: 'tm');
+    (e, m) = await pending;
+    expect(m['count'], 1);
+    expect(m['items'].single['title'], 'for crx');
   });
 
-  test(
-    'mcp inbox wait: returns an item that was open before the first wait',
-    () async {
-      await items.addInboxItem('waiting', recipient: 'crx', from: 'tm');
-      final c = await connect(server());
-      final (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 5});
-      expect(m['count'], 1);
-    },
-  );
+  test('mcp inbox wait: an item delivered in a dropped call is not lost',
+      () async {
+    final c = await connect(server());
+    await call(c, 'inbox', {'action': 'wait', 'timeout': 1});
+    await items.addInboxItem('lost?', recipient: 'crx', from: 'tm');
+    // This call's response is "dropped": nothing reads it.
+    await call(c, 'inbox', {'action': 'wait', 'timeout': 2});
+    final (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 2});
+    expect(m['count'], 1);
+    expect(m['items'].single['title'], 'lost?');
+  });
+
+  test('mcp inbox wait: first wait returns the open items', () async {
+    await items.addInboxItem('waiting', recipient: 'crx', from: 'tm');
+    final c = await connect(server());
+    final (e, m) = await call(c, 'inbox', {'action': 'wait', 'timeout': 5});
+    expect(m['count'], 1);
+  });
 
   test('mcp inbox wait does not block other calls', () async {
     final c = await connect(server());
@@ -115,18 +108,18 @@ void main() {
       await items.addInboxItem('old', recipient: 'tm', from: 'x');
       final out = StringBuffer();
       Future<int> cli(List<String> a) => runCli(
-        a,
-        config: {
-          'url': FakeCalDav.collection.toString(),
-          'user': 'u',
-          'password': 'p',
-        },
-        env: const {},
-        out: out,
-        err: StringBuffer(),
-        readStdin: () async => '',
-        httpClient: fake.client,
-      );
+            a,
+            config: {
+              'url': FakeCalDav.collection.toString(),
+              'user': 'u',
+              'password': 'p',
+            },
+            env: const {},
+            out: out,
+            err: StringBuffer(),
+            readStdin: () async => '',
+            httpClient: fake.client,
+          );
       expect(await cli(['inbox', 'wait', '--timeout', '1', '--json']), 0);
       expect(jsonDecode(out.toString())['count'], 0);
       out.clear();

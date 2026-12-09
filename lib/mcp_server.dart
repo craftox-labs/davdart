@@ -216,11 +216,13 @@ McpServer buildMcpServer({
           // Validated above: drop the (equal) self-declared names so the
           // identity is stamped exactly as configured.
           final keep = identity == null || name == 'history';
-          return _ok(await fn(_A(keep
-              ? args
-              : ({...args}
-                ..remove('writer')
-                ..remove('actor')))));
+          return _ok(await fn(_A(
+              keep
+                  ? args
+                  : ({...args}
+                    ..remove('writer')
+                    ..remove('actor')),
+              extra.signal)));
         } on _ArgError catch (e) {
           return _err('bad arguments: ${e.message}');
         } on ItemServiceException catch (e) {
@@ -1065,8 +1067,11 @@ McpServer buildMcpServer({
       if (read) ...['list', 'wait'],
       if (write) ...['add', 'assign', 'close', 'open'],
     ];
-    // Inbox uids this session already showed the caller (list or wait).
-    final shownInbox = <String>{};
+    // Start times of this session's last two waits. Not a record of what was
+    // delivered: a wait looks back to the start of the one before the
+    // previous, so one dropped response cannot lose an item (an item may be
+    // returned twice; closing it when handled ends that).
+    final waitBegan = <DateTime>[];
     tool(
       'inbox',
       'The inbox: items addressed to a person or agent that stay open until '
@@ -1075,10 +1080,11 @@ McpServer buildMcpServer({
           'first, each with its target; include_closed adds closed ones; '
           'context adds the target\'s comment thread. wait: long poll of '
           'your own inbox (the actor\'s; recipient is ignored): returns as '
-          'soon as there is an open item this session has not shown you yet '
-          '(by list or an earlier wait), else count 0 after timeout seconds '
-          '(default 25, max 50); call it again in a loop, it does not block '
-          'other requests. add: title (and body, '
+          'soon as there is an open item created or reopened since your '
+          'wait before last began (so an item may come twice; early waits '
+          'of a session return every open item), else count 0 after '
+          'timeout seconds (default 25, max 50); call it again in a loop, it '
+          'does not block other requests. add: title (and body, '
           'to, target) leaves an item; it is for the actor (captured) unless '
           'to names someone else (notify); project (name or uid of a project '
           'folder) files it under that project. assign sets or, with project '
@@ -1136,26 +1142,41 @@ McpServer buildMcpServer({
         if (act == 'wait') {
           final secs = (a.integer('timeout') ?? 25).clamp(1, 50);
           final me = actor(a);
-          final end = DateTime.now().add(Duration(seconds: secs));
-          while (true) {
+          final began = DateTime.now();
+          // Whole seconds: item times are stored without fractions.
+          final prev =
+              waitBegan.length < 2 ? null : waitBegan[0].toUtc();
+          final since = prev == null
+              ? null
+              : DateTime.utc(prev.year, prev.month, prev.day, prev.hour,
+                  prev.minute, prev.second);
+          waitBegan.add(began);
+          if (waitBegan.length > 2) waitBegan.removeAt(0);
+          final end = began.add(Duration(seconds: secs));
+          bool isNew(InboxItem i) {
+            if (i.closed) return false;
+            if (since == null) return true;
+            final t = i.modified ?? i.created;
+            return t == null || !t.toUtc().isBefore(since);
+          }
+
+          while (!(a.signal?.aborted ?? false)) {
             final fresh = [
               for (final i in await svc.listInbox(recipient: me))
-                if (!i.closed && !shownInbox.contains(i.uid)) i,
+                if (isNew(i)) i,
             ];
             if (fresh.isNotEmpty) {
-              shownInbox.addAll(fresh.map((i) => i.uid));
               return {
                 'count': fresh.length,
                 'items': [for (final i in fresh) await withTarget(i)],
               };
             }
             final left = end.difference(DateTime.now());
-            if (left <= Duration.zero) {
-              return {'count': 0, 'items': <Object?>[], 'timedOut': true};
-            }
+            if (left <= Duration.zero) break;
             await Future<void>.delayed(
                 left < inboxPollInterval ? left : inboxPollInterval);
           }
+          return {'count': 0, 'items': <Object?>[], 'timedOut': true};
         }
         if (act == 'list') {
           final who = a.string('recipient') ?? actor(a);
@@ -1163,9 +1184,6 @@ McpServer buildMcpServer({
             recipient: who.toLowerCase() == 'all' ? null : who,
             includeClosed: a.boolean('include_closed') ?? false,
           );
-          if (who == actor(a)) {
-            shownInbox.addAll(items.where((i) => !i.closed).map((i) => i.uid));
-          }
           final ctx = a.boolean('context') ?? false;
           return {
             'count': items.length,
@@ -1463,8 +1481,11 @@ class _ArgError implements Exception {
 
 /// Typed access to tool arguments with clear errors.
 class _A {
-  _A(this.m);
+  _A(this.m, [this.signal]);
   final Map<String, dynamic> m;
+
+  /// Set when the client cancels or drops the request, if the transport says.
+  final AbortSignal? signal;
 
   bool has(String k) => m[k] != null;
 

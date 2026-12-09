@@ -54,7 +54,8 @@ Three ways to wake an agent when something lands in its inbox; pick by what the 
 
 1. **Long poll, `inbox wait`** (outbound only, nothing to expose; works for hosted or remote agents). The MCP `inbox`
    tool takes `action: "wait"` and `timeout` (seconds, default 25, max 50). It returns at once when the caller's own
-   inbox has an open item that this session has not shown yet (by `list` or an earlier `wait`), else
+   inbox has an open item created or reopened since the wait before last began (the first waits of a session return
+   every open item; an item can come twice, so close it when handled), else
    `{"count": 0, "timedOut": true}` at the timeout. Call it again in a loop; it holds no lock and other calls
    proceed meanwhile. The CLI equivalent is `davdart inbox wait --timeout N [--as NAME] [--json]`: it prints the open
    items that arrived after the call started (items already open are not repeated, so list them once at start).
