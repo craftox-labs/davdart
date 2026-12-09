@@ -64,6 +64,9 @@ abstract interface class AgentRegistry {
   AgentIdentity? current(String name);
 }
 
+/// Minimum time between two last-seen writes for one agent.
+const lastSeenInterval = Duration(minutes: 1);
+
 /// Shortest plain token accepted in a hand-written file.
 const minAgentTokenLength = 24;
 
@@ -83,6 +86,7 @@ class AgentEntry {
     this.webhook,
     this.webhookSecret,
     this.webhookSince,
+    this.lastSeen,
   });
   final String name;
   final AgentRole role;
@@ -99,6 +103,10 @@ class AgentEntry {
   /// created after it are delivered.
   final String? webhookSince;
 
+  /// ISO-8601 UTC time of the agent's last authenticated MCP request (written
+  /// by [FileAgentRegistry], at most once a minute), or null if never seen.
+  final String? lastSeen;
+
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
@@ -110,7 +118,8 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince);
+      webhookSince: webhookSince,
+      lastSeen: lastSeen);
 
   /// A copy with a new token hash (any plain token is dropped).
   AgentEntry withHash(String hash) => AgentEntry(
@@ -120,7 +129,8 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince);
+      webhookSince: webhookSince,
+      lastSeen: lastSeen);
 
   /// A copy with the webhook set (both given) or cleared (both null).
   AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
@@ -132,7 +142,20 @@ class AgentEntry {
       created: created,
       webhook: url,
       webhookSecret: secret,
-      webhookSince: url == null ? null : since);
+      webhookSince: url == null ? null : since,
+      lastSeen: lastSeen);
+
+  /// A copy with [lastSeen] set.
+  AgentEntry withLastSeen(String? seen) => AgentEntry(
+      name: name,
+      role: role,
+      sha256: sha256,
+      token: token,
+      created: created,
+      webhook: webhook,
+      webhookSecret: webhookSecret,
+      webhookSince: webhookSince,
+      lastSeen: seen);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -143,6 +166,7 @@ class AgentEntry {
         if (webhook != null) 'webhook': webhook,
         if (webhookSecret != null) 'webhookSecret': webhookSecret,
         if (webhookSince != null) 'webhookSince': webhookSince,
+        if (lastSeen != null) 'lastSeen': lastSeen,
       };
 
   /// Never shows the token or hash.
@@ -216,6 +240,10 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (webhookSince != null && webhookSince is! String) {
       throw FormatException('$where ($name): webhookSince must be a string');
     }
+    final lastSeen = e['lastSeen'];
+    if (lastSeen != null && lastSeen is! String) {
+      throw FormatException('$where ($name): lastSeen must be a string');
+    }
     if (!names.add(name)) throw FormatException('duplicate name "$name"');
     final entry = AgentEntry(
       name: name,
@@ -226,6 +254,7 @@ List<AgentEntry> parseAgentEntries(String text) {
       webhook: webhook as String?,
       webhookSecret: webhookSecret as String?,
       webhookSince: webhookSince as String?,
+      lastSeen: lastSeen as String?,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
@@ -288,14 +317,20 @@ bool _constEq(List<int> a, List<int> b) {
 /// file that cannot be read or fails validation denies everyone (fail
 /// closed) until it is fixed; [onProblem] hears about it once per change.
 class FileAgentRegistry implements AgentRegistry {
-  FileAgentRegistry(this.path, {void Function(String)? onProblem})
-      : _onProblem = onProblem {
+  FileAgentRegistry(this.path,
+      {void Function(String)? onProblem, DateTime Function()? clock})
+      : _onProblem = onProblem,
+        _clock = clock ?? DateTime.now {
     _entries = readAgentEntries(path, requireFile: true); // throws at start
     _stamp = _statStamp();
   }
 
   final String path;
   final void Function(String)? _onProblem;
+  final DateTime Function() _clock;
+
+  /// Last time each name's lastSeen was written by this registry.
+  final _touched = <String, DateTime>{};
   late List<(List<int>, AgentEntry)> _table = const [];
   late List<AgentEntry> _entriesField;
   String _stamp = '';
@@ -331,7 +366,29 @@ class FileAgentRegistry implements AgentRegistry {
     for (final (want, e) in _table) {
       if (_constEq(got, want)) hit = e; // no early exit
     }
+    if (hit != null) _touch(hit);
     return hit?.identity;
+  }
+
+  /// Records that [e] just authenticated: at most one write a minute per
+  /// agent, under the same lock as add and revoke, re-reading the file so no
+  /// concurrent edit is lost. A failure (locked-out disk, bad file) is
+  /// ignored: last seen is a nicety, never a reason to refuse a request.
+  void _touch(AgentEntry e) {
+    final now = _clock();
+    final before = _touched[e.name];
+    if (before != null && now.difference(before) < lastSeenInterval) return;
+    final stored = DateTime.tryParse(e.lastSeen ?? '');
+    if (stored != null && now.difference(stored) < lastSeenInterval) {
+      _touched[e.name] = now;
+      return;
+    }
+    _touched[e.name] = now;
+    try {
+      markAgentSeen(path, e.name, now);
+    } on Object {
+      // ignore
+    }
   }
 
   @override
@@ -396,6 +453,7 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 webhook: e.webhook,
                 webhookSecret: e.webhookSecret,
                 webhookSince: e.webhookSince,
+                lastSeen: e.lastSeen,
               ),
     ];
     tmp.writeAsStringSync(
@@ -493,6 +551,19 @@ bool revokeAgent(String path, String name) => _locked(path, () {
       final left = entries.where((e) => e.name != name).toList();
       if (left.length == entries.length) return false;
       writeAgentEntries(path, left);
+      return true;
+    });
+
+/// Sets an agent's last-seen time; false when it does not exist (or the file
+/// is missing). Same lock as the other edits.
+bool markAgentSeen(String path, String name, DateTime when) =>
+    _locked(path, () {
+      if (!File(path).existsSync()) return false;
+      final entries = readAgentEntries(path);
+      final i = entries.indexWhere((e) => e.name == name);
+      if (i < 0) return false;
+      entries[i] = entries[i].withLastSeen(when.toUtc().toIso8601String());
+      writeAgentEntries(path, entries);
       return true;
     });
 

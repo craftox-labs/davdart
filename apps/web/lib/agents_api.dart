@@ -118,6 +118,7 @@ Handler agentsApi({
         'name': e.name,
         'role': e.role.name,
         'created': e.created,
+        'lastSeen': e.lastSeen,
         'webhook': e.webhook == null
             ? null
             : {'url': e.webhook, 'hasSecret': e.webhookSecret != null},

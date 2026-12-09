@@ -176,6 +176,8 @@ void main() {
     expect(list.single['name'], 'crx');
     expect(list.single['webhook'], isNull);
     expect(list.single['created'], isNotNull);
+    // the lookup above was an authenticated request
+    expect(DateTime.tryParse(list.single['lastSeen'] as String), isNotNull);
 
     expect(
         (await call('POST', 'agents', body: {'name': 'crx', 'role': 'reader'}))
