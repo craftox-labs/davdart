@@ -223,8 +223,8 @@ bool activityMatches(ActivityEntry e, {String? uid, Set<String>? uids}) {
 
 /// Extra property holding the item's activity trail, one line per entry
 /// (oldest first, at most [activityTrailCap]):
-/// `id|time|actor|kind|sentence|payload`, every part escaped (backslash,
-/// bar as `\p`, newline as `\n`, `\r`); the payload is JSON with the action,
+/// `id|time|actor|kind|sentence|payload`, every part escaped (see
+/// [_esc]; the value starts with `~`; old lines escape with backslashes); the payload is JSON with the action,
 /// title, item kind, the changes (field, old, new) and detail. It travels
 /// with the item through every save and sync, like any other field.
 const activityProperty = 'X-DAVDART-ACTIVITY';
@@ -232,13 +232,34 @@ const activityProperty = 'X-DAVDART-ACTIVITY';
 /// Entries kept per item; the oldest are dropped.
 const activityTrailCap = 20;
 
+/// New-format escape: no backslash, comma or semicolon ever reaches the
+/// server (Radicale cuts a value at the first comma or semicolon and doubles
+/// every backslash), so `^` is the escape character: `^^`, `^p` bar, `^c`
+/// comma, `^s` semicolon, `^b` backslash, `^n` newline, `^r` carriage return.
 String _esc(String s) => s
-    .replaceAll(r'\', r'\\')
-    .replaceAll('|', r'\p')
-    .replaceAll('\n', r'\n')
-    .replaceAll('\r', r'\r');
+    .replaceAll('^', '^^')
+    .replaceAll('|', '^p')
+    .replaceAll(',', '^c')
+    .replaceAll(';', '^s')
+    .replaceAll(r'\', '^b')
+    .replaceAll('\n', '^n')
+    .replaceAll('\r', '^r');
 
 String _unesc(String s) => s.replaceAllMapped(
+      RegExp(r'\^(.)', dotAll: true),
+      (m) => switch (m[1]) {
+        'p' => '|',
+        'c' => ',',
+        's' => ';',
+        'b' => r'\',
+        'n' => '\n',
+        'r' => '\r',
+        final c => c!,
+      },
+    );
+
+/// Old-format (backslash) escape, still read.
+String _unescOld(String s) => s.replaceAllMapped(
       RegExp(r'\\(.)'),
       (m) => switch (m[1]) {
         'p' => '|',
@@ -247,6 +268,9 @@ String _unesc(String s) => s.replaceAllMapped(
         final c => c!,
       },
     );
+
+/// Marks a new-format value (an old one starts with a base-36 id).
+const _newMark = '~';
 
 /// The raw line for [e].
 String activityLine(ActivityEntry e) {
@@ -260,7 +284,7 @@ String activityLine(ActivityEntry e) {
     if (e.detail != null) 'd': e.detail,
     if (e.revertOf != null) 'r': e.revertOf,
   });
-  return '$activityProperty:${[
+  return '$activityProperty:$_newMark${[
     e.id,
     e.time.toUtc().toIso8601String(),
     e.actor,
@@ -310,8 +334,10 @@ bool _isActivity(String l) => l.toUpperCase().startsWith('$activityProperty:');
 ActivityEntry? _parseLine(String line, String uid) {
   if (!_isActivity(line)) return null;
   try {
-    final p =
-        _parts(line.substring(line.indexOf(':') + 1)).map(_unesc).toList();
+    final v = line.substring(line.indexOf(':') + 1);
+    final p = v.startsWith(_newMark)
+        ? v.substring(1).split('|').map(_unesc).toList()
+        : _parts(v).map(_unescOld).toList();
     if (p.length < 6) return null;
     final j = jsonDecode(p[5]) as Map<String, dynamic>;
     return ActivityEntry(

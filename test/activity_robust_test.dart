@@ -16,6 +16,7 @@ ActivityEntry _mk(String id, int min, {String title = 'N'}) => ActivityEntry(
     );
 
 void main() {
+  roundTripTests();
   test('garbled activity line survives setActivityTrail', () {
     final lines = <String>[_garbled];
     addActivityEntry(lines, _mk('a', 1));
@@ -78,5 +79,44 @@ void main() {
       changes: ch,
     );
     expect(activityLine(e).length, lessThan(2200));
+  });
+}
+
+void roundTripTests() {
+  test('commas, semicolons, bars, newlines, backslashes round-trip', () {
+    const nasty = 'a,b;c|d\ne\r\\f\\p\\c\\s^p^,;';
+    final e = ActivityEntry(
+      id: 'x',
+      time: DateTime.utc(2026, 12, 9, 1),
+      actor: 'bot,1;x',
+      actorKind: 'agent',
+      uid: 'u',
+      itemKind: 'note',
+      title: nasty,
+      action: 'change',
+      changes: const [ActivityChange('title', 'old, a;b', nasty)],
+      detail: nasty,
+    );
+    final line = activityLine(e);
+    final v = line.substring(line.indexOf(':'));
+    for (final c in [',', ';', r'\', '\n', '\r']) {
+      expect(v, isNot(contains(c)));
+    }
+    final back = activityOf([line], 'u').single;
+    expect(back.title, nasty);
+    expect(back.actor, 'bot,1;x');
+    expect(back.detail, nasty);
+    expect(back.changes.single.newValue, nasty);
+  });
+
+  test('old-format line still parses', () {
+    const old = r'X-DAVDART-ACTIVITY:o1|2026-11-29T10:00:00.000Z|tm|human|'
+        r'Changed \p title|{"a":"change"\p"k":"note"}'; // not valid JSON: dropped
+    expect(activityOf([old], 'u'), isEmpty);
+    const ok = r'X-DAVDART-ACTIVITY:o2|2026-11-29T10:00:00.000Z|tm|human|'
+        r'Changed a\pb|{"a":"change","k":"note","t":"A, B; C"}';
+    final r = activityOf([ok], 'u').single;
+    expect(r.id, 'o2');
+    expect(r.title, 'A, B; C');
   });
 }
