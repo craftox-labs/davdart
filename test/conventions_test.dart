@@ -19,6 +19,7 @@ Future<Map<String, dynamic>> overview(McpClient c,
 
 void main() {
   late FakeCalDav work, other;
+  late ItemService items;
   late CollectionService cs;
   var n = 0;
 
