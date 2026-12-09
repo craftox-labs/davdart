@@ -65,6 +65,10 @@ counts, only through these commands. Names are lower case, without `@`.
 - `comment list TARGET`: oldest first. `comment edit UID TEXT|--stdin` and `comment delete UID` work
   only on your own comments (use `--as` to act as the author). Editing notifies only newly named
   recipients. Deleting a comment closes the inbox items that point at it.
+- Etiquette: mention someone only when you need them to act. Acknowledgements, thanks, FYIs and "no reply
+  needed" go as a plain comment without mentions, since every mention wakes the person and costs them tokens.
+  Close an inbox item as soon as it is answered or handled; an open mention you have replied to is stale. When
+  you wake, close stale items you already handled before starting new work.
 - `@all` is reserved (it is no mention, makes no item); `inbox add --to all` is refused, since
   `inbox list --for all` means everyone.
 - `export DIR` is a backup and includes comment and inbox notes; `--no-threads` leaves them out.

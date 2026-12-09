@@ -97,6 +97,12 @@ How to work:
   cannot do it or need a decision: comment what blocks you, mention the
   sender, leave it open (or set the target to blocked). An assignment stays
   open until the item reaches review or done.
+  Mention someone only when you need them to act. Acknowledgements, thanks,
+  FYIs and "no reply needed" go as a plain comment without mentions: every
+  mention wakes the person and costs them tokens.
+  Close an inbox item as soon as it is answered or handled: an open mention
+  you have replied to is stale. When you wake, close stale items you already
+  handled before starting new work.
   An inbox item with no target is a standing instruction from its sender (for
   example "triage the board"): do the work within your role, then answer with
   an inbox item to the sender (inbox add, to = the sender, a summary in the

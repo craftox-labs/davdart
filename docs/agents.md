@@ -51,4 +51,6 @@ A note tagged `conventions` is the house rules for where it lives. The MCP `over
 outside Projects/<p>, and, when `overview` is called with `project`, also those inside that project's folder
 (`project` is then the project title). Agents read them (`get`) before writing and comment instead of editing
 them unless asked. The list follows the agent's Space scope. The instructions also tell agents that a wake
-may carry only a count of new inbox items: open inbox, handle each, then stop.
+may carry only a count of new inbox items: open inbox, handle each, then stop. They also say to mention someone only when you need them to act (acknowledgements, thanks and FYIs are
+plain comments without mentions, since every mention wakes the person), and to close an inbox item as soon as it is
+answered or handled, closing stale ones already handled when waking, before new work.
