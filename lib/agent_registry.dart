@@ -86,7 +86,6 @@ class AgentEntry {
     this.webhook,
     this.webhookSecret,
     this.webhookSince,
-    this.lastSeen,
   });
   final String name;
   final AgentRole role;
@@ -103,10 +102,6 @@ class AgentEntry {
   /// created after it are delivered.
   final String? webhookSince;
 
-  /// ISO-8601 UTC time of the agent's last authenticated MCP request (written
-  /// by [FileAgentRegistry], at most once a minute), or null if never seen.
-  final String? lastSeen;
-
   String get hash => sha256 ?? hashAgentToken(token!);
   AgentIdentity get identity => AgentIdentity(name, role);
 
@@ -118,8 +113,7 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince,
-      lastSeen: lastSeen);
+      webhookSince: webhookSince);
 
   /// A copy with a new token hash (any plain token is dropped).
   AgentEntry withHash(String hash) => AgentEntry(
@@ -129,8 +123,7 @@ class AgentEntry {
       created: created,
       webhook: webhook,
       webhookSecret: webhookSecret,
-      webhookSince: webhookSince,
-      lastSeen: lastSeen);
+      webhookSince: webhookSince);
 
   /// A copy with the webhook set (both given) or cleared (both null).
   AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
@@ -142,20 +135,7 @@ class AgentEntry {
       created: created,
       webhook: url,
       webhookSecret: secret,
-      webhookSince: url == null ? null : since,
-      lastSeen: lastSeen);
-
-  /// A copy with [lastSeen] set.
-  AgentEntry withLastSeen(String? seen) => AgentEntry(
-      name: name,
-      role: role,
-      sha256: sha256,
-      token: token,
-      created: created,
-      webhook: webhook,
-      webhookSecret: webhookSecret,
-      webhookSince: webhookSince,
-      lastSeen: seen);
+      webhookSince: url == null ? null : since);
 
   Map<String, Object?> toJson() => {
         'name': name,
@@ -166,7 +146,6 @@ class AgentEntry {
         if (webhook != null) 'webhook': webhook,
         if (webhookSecret != null) 'webhookSecret': webhookSecret,
         if (webhookSince != null) 'webhookSince': webhookSince,
-        if (lastSeen != null) 'lastSeen': lastSeen,
       };
 
   /// Never shows the token or hash.
@@ -240,10 +219,6 @@ List<AgentEntry> parseAgentEntries(String text) {
     if (webhookSince != null && webhookSince is! String) {
       throw FormatException('$where ($name): webhookSince must be a string');
     }
-    final lastSeen = e['lastSeen'];
-    if (lastSeen != null && lastSeen is! String) {
-      throw FormatException('$where ($name): lastSeen must be a string');
-    }
     if (!names.add(name)) throw FormatException('duplicate name "$name"');
     final entry = AgentEntry(
       name: name,
@@ -254,7 +229,6 @@ List<AgentEntry> parseAgentEntries(String text) {
       webhook: webhook as String?,
       webhookSecret: webhookSecret as String?,
       webhookSince: webhookSince as String?,
-      lastSeen: lastSeen as String?,
     );
     if (!hashes.add(entry.hash)) {
       throw FormatException('$where ($name): token is used by another agent');
@@ -329,7 +303,7 @@ class FileAgentRegistry implements AgentRegistry {
   final void Function(String)? _onProblem;
   final DateTime Function() _clock;
 
-  /// Last time each name's lastSeen was written by this registry.
+  /// Last time each name's last-seen time was written by this registry.
   final _touched = <String, DateTime>{};
   late List<(List<int>, AgentEntry)> _table = const [];
   late List<AgentEntry> _entriesField;
@@ -366,7 +340,7 @@ class FileAgentRegistry implements AgentRegistry {
     for (final (want, e) in _table) {
       if (_constEq(got, want)) hit = e; // no early exit
     }
-    if (hit != null) _touch(hit);
+    if (hit != null) _touch(hit.name);
     return hit?.identity;
   }
 
@@ -378,22 +352,17 @@ class FileAgentRegistry implements AgentRegistry {
     ];
   }
 
-  /// Records that [e] just authenticated: at most one write a minute per
-  /// agent, under the same lock as add and revoke, re-reading the file so no
-  /// concurrent edit is lost. A failure (locked-out disk, bad file) is
-  /// ignored: last seen is a nicety, never a reason to refuse a request.
-  void _touch(AgentEntry e) {
+  /// Records that [name] just authenticated, at most once a minute, in the
+  /// separate state file ([agentSeenPath]). Never touches the agents file or
+  /// its lock; any failure is ignored (last seen is a nicety, never a reason
+  /// to refuse a request).
+  void _touch(String name) {
     final now = _clock();
-    final before = _touched[e.name];
+    final before = _touched[name];
     if (before != null && now.difference(before) < lastSeenInterval) return;
-    final stored = DateTime.tryParse(e.lastSeen ?? '');
-    if (stored != null && now.difference(stored) < lastSeenInterval) {
-      _touched[e.name] = now;
-      return;
-    }
-    _touched[e.name] = now;
+    _touched[name] = now;
     try {
-      markAgentSeen(path, e.name, now);
+      markAgentSeen(path, name, now);
     } on Object {
       // ignore
     }
@@ -461,7 +430,6 @@ void writeAgentEntries(String path, List<AgentEntry> entries) {
                 webhook: e.webhook,
                 webhookSecret: e.webhookSecret,
                 webhookSince: e.webhookSince,
-                lastSeen: e.lastSeen,
               ),
     ];
     tmp.writeAsStringSync(
@@ -559,21 +527,65 @@ bool revokeAgent(String path, String name) => _locked(path, () {
       final left = entries.where((e) => e.name != name).toList();
       if (left.length == entries.length) return false;
       writeAgentEntries(path, left);
+      try {
+        final seen = readAgentSeen(path);
+        if (seen.remove(name) != null) {
+          final f = File(agentSeenPath(path));
+          f.writeAsStringSync(jsonEncode(seen), flush: true);
+        }
+      } on Object {
+        // a stale time is harmless
+      }
       return true;
     });
 
-/// Sets an agent's last-seen time; false when it does not exist (or the file
-/// is missing). Same lock as the other edits.
-bool markAgentSeen(String path, String name, DateTime when) =>
-    _locked(path, () {
-      if (!File(path).existsSync()) return false;
-      final entries = readAgentEntries(path);
-      final i = entries.indexWhere((e) => e.name == name);
-      if (i < 0) return false;
-      entries[i] = entries[i].withLastSeen(when.toUtc().toIso8601String());
-      writeAgentEntries(path, entries);
-      return true;
-    });
+/// The last-seen state file next to the agents file: `agents.json` gives
+/// `agents.seen.json`. It maps agent name to an ISO-8601 UTC time, is mode 600
+/// and is written atomically; authentication never rewrites the agents file.
+String agentSeenPath(String agentsPath) => agentsPath.endsWith('.json')
+    ? '${agentsPath.substring(0, agentsPath.length - 5)}.seen.json'
+    : '$agentsPath.seen.json';
+
+/// Last-seen times by agent name (empty when there is no file or it is
+/// unreadable).
+Map<String, String> readAgentSeen(String agentsPath) {
+  try {
+    final j = jsonDecode(File(agentSeenPath(agentsPath)).readAsStringSync());
+    if (j is! Map) return {};
+    return {
+      for (final e in j.entries)
+        if (e.key is String && e.value is String) e.key as String: e.value,
+    };
+  } on Object {
+    return {};
+  }
+}
+
+/// Records [name] as seen at [when] in the state file. No lock on the agents
+/// file; the state file is replaced by rename, so a reader never sees half of
+/// it (two writers at once may drop one update, which the next minute fixes).
+/// Throws on I/O failure; callers on the request path ignore that.
+void markAgentSeen(String agentsPath, String name, DateTime when) {
+  final path = agentSeenPath(agentsPath);
+  final seen = readAgentSeen(agentsPath);
+  seen[name] = when.toUtc().toIso8601String();
+  final rnd = Random.secure();
+  final suffix = [for (var i = 0; i < 6; i++) rnd.nextInt(256)]
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+  final tmp = File('$path.tmp-$suffix');
+  tmp.createSync(exclusive: true);
+  try {
+    final r = Process.runSync('/bin/chmod', ['600', tmp.path]);
+    if (r.exitCode != 0) {
+      throw FileSystemException('cannot restrict ${tmp.path} to mode 600');
+    }
+    tmp.writeAsStringSync(jsonEncode(seen), flush: true);
+    tmp.renameSync(path);
+  } finally {
+    if (tmp.existsSync()) tmp.deleteSync();
+  }
+}
 
 /// Changes an agent's role; false when it does not exist.
 bool setAgentRole(String path, String name, AgentRole role) =>

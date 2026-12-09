@@ -114,11 +114,11 @@ Handler agentsApi({
     return null;
   }
 
-  Map<String, Object?> view(AgentEntry e) => {
+  Map<String, Object?> view(AgentEntry e, [Map<String, String>? seen]) => {
         'name': e.name,
         'role': e.role.name,
         'created': e.created,
-        'lastSeen': e.lastSeen,
+        'lastSeen': (seen ?? readAgentSeen(agentsFile))[e.name],
         'webhook': e.webhook == null
             ? null
             : {'url': e.webhook, 'hasSecret': e.webhookSecret != null},
@@ -174,8 +174,11 @@ Handler agentsApi({
     try {
       if (segs.length == 2) {
         if (m == 'GET') {
+          final seen = readAgentSeen(agentsFile);
           return json(200, {
-            'agents': [for (final e in readAgentEntries(agentsFile)) view(e)],
+            'agents': [
+              for (final e in readAgentEntries(agentsFile)) view(e, seen),
+            ],
           });
         }
         if (m == 'POST') {
