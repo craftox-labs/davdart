@@ -48,6 +48,29 @@ agent (for example `claude -p "check your davdart inbox"`). Debounce: one wake-u
 The agent then calls the MCP `inbox` tool (action list, open items for itself) and `get` (or the comments tool) on
 `item.target.uid` for the details, does the work, and closes the item with the inbox close action.
 
+## Wake-up options
+
+Three ways to wake an agent when something lands in its inbox; pick by what the harness can do.
+
+1. **Long poll, `inbox wait`** (outbound only, nothing to expose; works for hosted or remote agents). The MCP `inbox`
+   tool takes `action: "wait"` and `timeout` (seconds, default 25, max 50). It returns at once when the caller's own
+   inbox has an open item that this session has not shown yet (by `list` or an earlier `wait`), else
+   `{"count": 0, "timedOut": true}` at the timeout. Call it again in a loop; it holds no lock and other calls
+   proceed meanwhile. The CLI equivalent is `davdart inbox wait --timeout N [--as NAME] [--json]`: it prints the open
+   items that arrived after the call started (items already open are not repeated, so list them once at start).
+2. **Webhook** (above): the server calls a URL when an item arrives. Needs a receiver the server can reach.
+3. **Bundled receiver** (`davdart_hook`, above): a ready receiver that runs one program per wake-up.
+
+For a harness that can run a command per wake-up, a minimal loop over the CLI (config as usual, `--as` is the agent name):
+
+    while true; do
+      out=$(davdart inbox wait --timeout 50 --as crx --json) || { sleep 30; continue; }
+      [ "$(printf '%s' "$out" | jq .count)" -gt 0 ] && ./wake-crx.sh
+    done
+
+`wake-crx.sh` starts the agent (for example `claude -p "check your davdart inbox"`), which reads its inbox through the
+MCP, handles each item and closes it. Add a `sleep` after a failure so a down server is not hammered.
+
 ## Local receiver: davdart_hook
 
 `bin/davdart_hook.dart` (`dart compile exe bin/davdart_hook.dart -o davdart_hook`) is a ready receiver. It reads
