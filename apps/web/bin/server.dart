@@ -68,6 +68,9 @@ Future<void> main(List<String> args) async {
       if (h.trim().isNotEmpty) h.trim().toLowerCase(),
   });
   final agentsFile = defaultAgentsFile(env);
+  // Built-in wake: off unless DAVDART_WAKE_EXEC names a program (no shell);
+  // DAVDART_WAKE_EXEC_ARGS adds space-separated arguments.
+  final wakeRun = wakeRunnerFromEnv(env);
   if (upstreamEnv != null &&
       upstreamEnv.isNotEmpty &&
       File(agentsFile).existsSync()) {
@@ -82,6 +85,7 @@ Future<void> main(List<String> args) async {
         stateFile: env['DAVDART_WEBHOOK_STATE'] ??
             '$home/.local/state/davdart/webhooks.json',
         send: hookSender,
+        wake: wakeRun,
         interval: Duration(seconds: secs < 1 ? 15 : secs),
       ).start();
     } catch (e) {
@@ -101,6 +105,14 @@ Future<void> main(List<String> args) async {
             payload: const {},
             now: DateTime.now(),
           ),
+          pingWake: wakeRun == null
+              ? null
+              : (a) async {
+                  final e = wakeEnv(a.name, 'ping', const []);
+                  return e == null
+                      ? const WebhookResult(null, 'failed')
+                      : wakeRun(e);
+                },
           mcpUrl: (env['DAVDART_MCP_PUBLIC_URL'] ?? '').isEmpty
               ? defaultMcpPublicUrl
               : env['DAVDART_MCP_PUBLIC_URL']!,

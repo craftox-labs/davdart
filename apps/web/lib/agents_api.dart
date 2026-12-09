@@ -29,6 +29,9 @@ const _maxPings = 10;
 /// so a cross-origin page cannot send one without a CORS preflight (which this
 /// server never grants). Failed logins are limited per client IP in memory.
 /// `POST agents/{name}/webhook/test` sends a signed ping (see [pingWebhook]).
+/// `POST agents/{name}/wake/test` runs the server's wake program once with
+/// DAVDART_EVENT=ping (see [pingWake]; null when `DAVDART_WAKE_EXEC` is unset,
+/// which also makes `{"wake":"exec"}` refused and `wakeExec` false).
 /// The registry file is [agentsFile] (the same file `davdart agents` edits).
 /// Tokens and secrets are never logged; responses carry `Cache-Control:
 /// no-store`.
@@ -40,6 +43,7 @@ Handler agentsApi({
   http.Client? client,
   DateTime Function()? clock,
   Future<WebhookResult> Function(AgentEntry agent)? pingWebhook,
+  Future<WebhookResult> Function(AgentEntry agent)? pingWake,
 }) {
   final c = client ?? http.Client();
   final now = clock ?? DateTime.now;
@@ -131,6 +135,7 @@ Handler agentsApi({
         'webhook': e.webhook == null
             ? null
             : {'url': e.webhook, 'hasSecret': e.webhookSecret != null},
+        'wake': e.wake ?? (e.webhook != null ? 'webhook' : null),
       };
 
   Future<Object?> readJson(Request req) async {
@@ -176,7 +181,7 @@ Handler agentsApi({
     // pathSegments are already percent-decoded; decoding again would turn
     // %2561 into "a".
     final segs = req.url.pathSegments;
-    // segs: agents-api, agents[, name[, rotate]]
+    // segs: agents-api, agents[, name[, rotate | webhook/test | wake/test]]
     if (segs.length < 2 || segs.length > 5 || segs[1] != 'agents') {
       return err(404, 'not found');
     }
@@ -185,6 +190,7 @@ Handler agentsApi({
         if (m == 'GET') {
           final seen = readAgentSeen(agentsFile);
           return json(200, {
+            'wakeExec': pingWake != null,
             'agents': [
               for (final e in readAgentEntries(agentsFile)) view(e, seen),
             ],
@@ -212,7 +218,8 @@ Handler agentsApi({
       }
       final name = checkAgentName(segs[2]);
       if (segs.length == 5) {
-        if (segs[3] != 'webhook' || segs[4] != 'test') {
+        final isWake = segs[3] == 'wake';
+        if (!isWake && segs[3] != 'webhook' || segs[4] != 'test') {
           return err(404, 'not found');
         }
         if (m != 'POST') return err(405, 'method not allowed');
@@ -220,8 +227,15 @@ Handler agentsApi({
             .where((e) => e.name == name)
             .firstOrNull;
         if (e == null) return err(404, 'no such agent');
-        if (e.webhook == null) return err(400, 'agent has no webhook');
-        final ping = pingWebhook;
+        if (isWake) {
+          if (e.wake != 'exec') return err(400, 'agent does not wake automatically');
+        } else if (e.webhook == null) {
+          return err(400, 'agent has no webhook');
+        }
+        final ping = isWake ? pingWake : pingWebhook;
+        if (ping == null && isWake) {
+          return json(200, {'ok': false, 'status': null, 'error': 'not_configured'});
+        }
         if (ping == null) return err(501, 'webhook delivery is not enabled');
         final hits = pings[userOf(req)] ??= [];
         final cut = now().subtract(_window);
@@ -231,6 +245,16 @@ Handler agentsApi({
         }
         hits.add(now());
         final r = await ping(e);
+        if (isWake) {
+          const wakeClasses = {'not_configured', 'failed', 'timeout'};
+          return json(200, {
+            'ok': r.ok,
+            'status': r.ok ? r.status : null,
+            'error': r.ok
+                ? null
+                : (wakeClasses.contains(r.error) ? r.error : 'failed'),
+          });
+        }
         const classes = {'unreachable', 'timeout', 'blocked', 'http'};
         return json(200, {
           'ok': r.ok,
@@ -268,8 +292,25 @@ Handler agentsApi({
             url = w['url'] as String;
           }
         }
+        var setWake = false;
+        String? wake;
+        if (b.containsKey('wake')) {
+          setWake = true;
+          final w = b['wake'];
+          if (w != null && w != 'exec') {
+            return err(400, 'wake must be "exec" or null');
+          }
+          if (w != null && pingWake == null) {
+            return err(400, 'automatic wake is not set up on this server');
+          }
+          wake = w as String?;
+        }
         final r = updateAgent(agentsFile, name,
-            role: role, setWebhook: setHook, webhookUrl: url);
+            role: role,
+            setWebhook: setHook,
+            webhookUrl: url,
+            setWake: setWake,
+            wake: wake);
         if (r == null) return err(404, 'no such agent');
         return json(200, {
           ...view(r.entry),
