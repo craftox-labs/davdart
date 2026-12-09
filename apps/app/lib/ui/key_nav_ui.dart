@@ -187,7 +187,7 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
         ActionContext(
           state,
           context,
-          openPalette: () => showCommandPalette(context, state),
+          openPalette: paletteOpener(context, state),
         ),
       ),
     );
@@ -313,7 +313,7 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
           ActionContext(
             state,
             context,
-            openPalette: () => showCommandPalette(context, state),
+            openPalette: paletteOpener(context, state),
           ),
         ),
       );

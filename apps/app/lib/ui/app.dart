@@ -624,13 +624,7 @@ class _ShellState extends State<Shell>
               }),
               canBack: _gridOpen || _menuOpen || state.activeTab != null,
               onBack: _back,
-              onSearch: () {
-                state.setSection(Section.search);
-                setState(() => _menuOpen = true);
-                // The menu mounts the panel: the field takes the focus once
-                // it is there.
-                state.nav.focusSearch();
-              },
+              onSearch: () => showCommandPalette(context, state),
               onGrid: () => setState(() => _gridOpen = true),
               onHome: () {
                 // Home means start fresh: a leftover search goes, the
@@ -1147,6 +1141,13 @@ class TopBar extends StatelessWidget {
           ),
           Expanded(child: _title()),
           viewControl,
+          IconAction(
+            key: const Key('top-search'),
+            compact: true,
+            tooltip: 'Search',
+            icon: FLucideIcons.search,
+            onPress: () => showCommandPalette(context, state),
+          ),
           Container(
             width: t.sizes.rail,
             height: t.sizes.paneHeader,

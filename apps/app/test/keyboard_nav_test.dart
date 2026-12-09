@@ -467,13 +467,6 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await go(LogicalKeyboardKey.keyE);
       expect(s.workspacePage, WorkspacePage.calendar);
-      await go(LogicalKeyboardKey.keyS);
-      expect(s.section, Section.search);
-      // Search opens on its field; Esc hands the keys back.
-      expect(s.nav.searchNode.hasFocus, isTrue);
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await t.pump(const Duration(milliseconds: 50));
-      expect(s.nav.searchNode.hasFocus, isFalse);
       await go(LogicalKeyboardKey.keyN);
       expect(s.workspacePage, WorkspacePage.notes);
       s.openNoteTab('n');
@@ -508,9 +501,9 @@ void main() {
   group('text fields', () {
     testWidgets('a field keeps every key; Esc leaves it', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a'), mkTask('b')]);
-      s.setSection(Section.search);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      await t.tap(_k('search-all-field'));
+      await t.tap(find.byType(FTextField).first);
       await t.pump(_ms);
       final field = FocusManager.instance.primaryFocus;
       await _press(t, _j);
@@ -656,9 +649,9 @@ void main() {
 
     testWidgets('a click on empty space leaves keys working', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      s.setSection(Section.search);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      await t.tap(_k('search-all-field'));
+      await t.tap(find.byType(FTextField).first);
       await t.pump(_ms);
       FocusManager.instance.primaryFocus?.unfocus();
       await t.pump(_ms);
@@ -679,9 +672,9 @@ void main() {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
       await _press(t, LogicalKeyboardKey.slash);
       await t.pumpAndSettle();
-      expect(s.section, Section.search);
-      expect(s.nav.searchNode.hasFocus, isTrue);
+      expect(_k('palette'), findsOneWidget);
       await _press(t, LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
       s.setSection(Section.projects);
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.keyN);
@@ -774,7 +767,6 @@ void main() {
       final section = s.section;
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
-      expect(s.nav.searchNode.hasFocus, isFalse);
       expect(s.section, section);
       // It is the view's own field: typing goes there.
       expect(fieldOf('wn-search'), findsOneWidget);
@@ -815,7 +807,6 @@ void main() {
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
       expect(s.section, section);
-      expect(s.nav.searchNode.hasFocus, isFalse);
       expect(fieldOf('board-search'), findsOneWidget);
       await t.enterText(fieldOf('board-search'), 'zzz');
       await t.pumpAndSettle();
@@ -837,7 +828,6 @@ void main() {
       final section = s.section;
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
-      expect(s.nav.searchNode.hasFocus, isFalse);
       expect(s.section, section);
       expect(fieldOf('cal-search'), findsOneWidget);
       await t.enterText(fieldOf('cal-search'), 'zzz');
@@ -862,21 +852,20 @@ void main() {
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
-      expect(s.nav.searchNode.hasFocus, isFalse);
       expect(fieldOf('cal-search'), findsOneWidget);
       await _press(t, LogicalKeyboardKey.escape);
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('a view without a search still opens the side search', (
+    testWidgets('a view without a search opens the command palette', (
       t,
     ) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
       // Home's overview has no toolbar search.
       expect(s.nav.viewSearchNode, isNull);
       await _press(t, LogicalKeyboardKey.slash);
-      expect(s.section, Section.search);
-      expect(s.nav.searchNode.hasFocus, isTrue);
+      await t.pumpAndSettle();
+      expect(_k('palette'), findsOneWidget);
       await _press(t, LogicalKeyboardKey.escape);
       await t.pump(const Duration(seconds: 1));
     });
@@ -896,7 +885,6 @@ void main() {
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, focus);
       expect(s.section, section);
-      expect(s.nav.searchNode.hasFocus, isFalse);
       await _press(t, LogicalKeyboardKey.escape);
       await t.pump(const Duration(seconds: 1));
     });

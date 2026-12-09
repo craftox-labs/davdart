@@ -253,7 +253,7 @@ class _VimFieldState extends State<VimEditor> {
           ActionContext(
             s,
             context,
-            openPalette: () => showCommandPalette(context, s),
+            openPalette: paletteOpener(context, s),
           ),
         ),
       );

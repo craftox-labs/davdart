@@ -197,11 +197,11 @@ void main() {
       // A page-less section whose panel is open carries the tab: the personal
       // items now mark their page in the main area instead. Home marks itself
       // beside it at the same time, so the tab is scoped to the item.
-      state.setSection(Section.search);
+      state.setSection(Section.settings);
       state.setLayoutSide(LayoutSide.end);
       await t.pumpAndSettle();
       final tab = find.descendant(
-        of: find.byKey(const Key('rail-search')),
+        of: find.byKey(const Key('rail-settings')),
         matching: find.byKey(const Key('rail-tab')),
       );
       final p = t.widget<CustomPaint>(tab).painter! as RailTabPainter;

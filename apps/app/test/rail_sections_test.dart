@@ -85,14 +85,14 @@ void main() {
     testWidgets('a panel section persists per viewer', (t) async {
       final prefs = MemoryStorage();
       await pumpTasksApp(t, prefs: prefs);
-      await t.tap(_k('rail-search'));
+      await t.tap(_k('rail-settings'));
       await t.pumpAndSettle();
-      expect(prefs.read('davdart.section.v1'), 'search');
+      expect(prefs.read('davdart.section.v1'), 'settings');
       final s2 = AppState(
         (await pumpTasksApp(t, prefs: prefs)).source,
         prefs: prefs,
       );
-      expect(s2.section, Section.search);
+      expect(s2.section, Section.settings);
       await _end(t);
     });
 

@@ -266,7 +266,6 @@ void main() {
     final ys = <Section, double>{};
     final xs = <Section, double>{};
     for (final (sec, label) in [
-      (Section.search, 'Search'),
       (Section.settings, 'Settings'),
     ]) {
       s.setSection(sec);

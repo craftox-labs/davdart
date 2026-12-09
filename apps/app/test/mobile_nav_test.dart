@@ -453,13 +453,14 @@ void main() {
         },
       );
 
-      testWidgets('Search on the strip focuses the field', (t) async {
+      testWidgets('Search on the strip opens the palette', (t) async {
         final s = await pumpTasksApp(t, size: size);
         await _openMenu(t);
+        final before = s.section;
         await t.tap(_k('rail-search'));
         await t.pumpAndSettle();
-        expect(s.section, Section.search);
-        expect(s.nav.searchNode.hasFocus, isTrue);
+        expect(_k('palette'), findsOneWidget);
+        expect(s.section, before);
         _noError(t);
       });
 
@@ -472,32 +473,31 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('Search keeps its field pinned when the list scrolls', (
+      testWidgets('the palette keeps its field pinned when the list scrolls', (
         t,
       ) async {
-        final s = await pumpTasksApp(
+        await pumpTasksApp(
           t,
           notes: [for (var i = 0; i < 30; i++) _note('n$i', 'Alpha $i')],
           size: size,
         );
         await t.tap(_k('bar-search'));
         await t.pumpAndSettle();
-        expect(s.section, Section.search);
-        final top = t.getRect(_k('search-all-field')).top;
-        await t.enterText(_k('search-all-field'), 'Alpha');
+        final top = t.getRect(_k('palette-field')).top;
+        await t.enterText(_k('palette-field'), 'Alpha');
         await t.pumpAndSettle();
-        await t.drag(find.byType(ListView).last, const Offset(0, -400));
+        await t.drag(_k('palette-list'), const Offset(0, -400));
         await t.pumpAndSettle();
-        expect(t.getRect(_k('search-all-field')).top, top);
+        expect(t.getRect(_k('palette-field')).top, top);
         // With the keyboard up (shorter body) the field is still on screen.
         t.view.viewInsets = FakeViewPadding(bottom: size.height * 0.4);
         addTearDown(t.view.resetViewInsets);
         await t.pumpAndSettle();
-        expect(t.getRect(_k('search-all-field')).top, greaterThanOrEqualTo(0));
+        expect(t.getRect(_k('palette-field')).top, greaterThanOrEqualTo(0));
         // ... above the keyboard, with the results list taking what is left.
-        final field = t.getRect(_k('search-all-field'));
+        final field = t.getRect(_k('palette-field'));
         expect(field.bottom, lessThan(size.height * 0.6));
-        expect(t.getRect(find.byType(ListView).last).height, greaterThan(40));
+        expect(t.getRect(_k('palette-list')).height, greaterThan(40));
         _noError(t);
       });
 

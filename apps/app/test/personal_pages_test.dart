@@ -209,10 +209,10 @@ void main() {
       expect(_activeRail(t), 'tasks');
       // Docking the panel makes its item the one current place; the page is
       // still behind it but no longer the tab.
-      await t.tap(_k('rail-search'));
+      await t.tap(_k('rail-settings'));
       await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isFalse);
-      expect(_activeRail(t), 'search');
+      expect(_activeRail(t), 'settings');
       expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
       // Fold it again and the page's own item is marked.
       s.setSidebarCollapsed(true);
@@ -238,11 +238,11 @@ void main() {
       expect(s.sidebarCollapsed, isTrue);
       expect(s.section, Section.settings);
       expect(_activeRail(t), 'tasks');
-      // Search and the other panel-only sections toggle the same way.
-      await t.tap(_k('rail-search'));
+      // The other panel-only sections toggle the same way.
+      await t.tap(_k('rail-settings'));
       await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isFalse);
-      await t.tap(_k('rail-search'));
+      await t.tap(_k('rail-settings'));
       await t.pumpAndSettle();
       expect(s.sidebarCollapsed, isTrue);
       await t.pump(const Duration(seconds: 1));
@@ -286,13 +286,13 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the palette Go to Tasks opens the page', (t) async {
+    testWidgets('the palette Go to My Tasks opens the page', (t) async {
       final (s, other) = await _app(t);
       // From the other workspace: the action mounts the user space first.
       await t.tap(_k('rail-ws-${other.id}'));
       await t.pumpAndSettle();
       final c = ActionContext(s, t.element(find.byType(Shell)));
-      await buildActions(s).firstWhere((a) => a.id == 'go.tasks').run(c);
+      await buildActions(s).firstWhere((a) => a.id == 'go.my.tasks').run(c);
       await t.pumpAndSettle();
       expect(s.isUserSpaceMounted, isTrue);
       expect(s.workspacePage, WorkspacePage.tasks);

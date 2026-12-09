@@ -6,7 +6,6 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import 'account_dialog.dart';
 import 'agents_dialog.dart';
-import 'command_palette.dart';
 import 'connect_dialog.dart';
 import 'chips.dart';
 import 'drag_drop.dart';
@@ -21,23 +20,19 @@ import 'property/property_row.dart';
 import 'property/property_trigger.dart';
 import 'side_panel.dart';
 import 'section_label.dart';
-import 'segmented.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'space_actions.dart';
 import 'workspace_menu.dart';
 
 // The panel sections the side panel can show (the workspace navigation,
-// Search, Account, Settings). Each takes [onPick], run after an action that
+// Account, Settings). Each takes [onPick], run after an action that
 // should close the narrow sheet.
 
 /// Heading line plus a scrolling list body, on the shared [SidePanelFrame].
 class _Panel extends StatelessWidget {
-  const _Panel({required this.heading, required this.children, this.pinned});
+  const _Panel({required this.heading, required this.children});
   final Widget heading;
-
-  /// Stays above the scrolling body (a search field must not scroll away).
-  final Widget? pinned;
   final List<Widget> children;
 
   @override
@@ -48,16 +43,7 @@ class _Panel extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: t.space.lg),
       children: children,
     );
-    final body = pinned == null
-        ? list
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              pinned!,
-              Expanded(child: list),
-            ],
-          );
-    return SidePanelFrame(title: heading, body: body);
+    return SidePanelFrame(title: heading, body: list);
   }
 }
 
@@ -435,178 +421,6 @@ class _WorkspacesGroup extends _Section {
               ),
           ],
         ],
-      ],
-    );
-  }
-}
-
-/// Search: one field, and inside a folder scope a toggle between that folder's
-/// subtree and the whole Space; matches from the open Space listed here.
-/// Tapping a hit opens the note (switching Space when needed). The text also
-/// narrows the Board and List of the open Space.
-class SearchSection extends StatefulWidget {
-  const SearchSection({super.key, required this.state, required this.onPick});
-  final AppState state;
-  final VoidCallback onPick;
-
-  @override
-  State<SearchSection> createState() => _SearchSectionState();
-}
-
-class _SearchSectionState extends State<SearchSection> {
-  List<SpaceHit>? _hits;
-  var _run = 0;
-
-  /// Inside a folder scope: search that folder's subtree, not the whole
-  /// Space (the toggle offers both; nothing is saved).
-  var _inProject = true;
-
-  /// The scope the hits belong to.
-  String? _lastScope;
-
-  AppState get state => widget.state;
-
-  @override
-  void initState() {
-    super.initState();
-    _lastScope = state.scopeUid;
-    if (state.searchController.text.trim().isNotEmpty) {
-      _search(state.searchController.text);
-    }
-  }
-
-  @override
-  void didUpdateWidget(SearchSection old) {
-    super.didUpdateWidget(old);
-    _followScope();
-  }
-
-  /// The folder scope changed (or went) while the panel is open: search again
-  /// under the new scope, back on "This project", so the hits always match the
-  /// hint.
-  void _followScope() {
-    final scope = state.scopeUid;
-    if (scope == _lastScope) return;
-    _lastScope = scope;
-    _inProject = true;
-    final q = state.searchController.text;
-    if (q.trim().isNotEmpty) _search(q);
-  }
-
-  /// The folder the search is narrowed to, or null for the whole Space.
-  String? get _scopeUid => _inProject ? state.scopeUid : null;
-
-  Future<void> _search(String text) async {
-    final mine = ++_run;
-    final found = await state.searchAllSpaces(text, scopeUid: _scopeUid);
-    if (!mounted || mine != _run) return; // a newer search is running
-    setState(() => _hits = text.trim().isEmpty ? null : found);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hits = _hits;
-    final t = tokensOf(context);
-    state.nav.publish('search', [
-      for (final h in hits ?? const <SpaceHit>[])
-        NavEntry(
-          'hit:${h.space.id}:${h.note.uid}',
-          uid: h.note.uid,
-          open: (mode) async {
-            widget.onPick();
-            await state.openHit(h, mode: mode);
-          },
-        ),
-    ]);
-    final scoped = state.scopeUid != null;
-    final searchField = field(
-      key: const Key('search-all-field'),
-      focusNode: state.nav.searchNode,
-      controller: state.searchController,
-      hint: scoped && _inProject
-          ? 'Search this project'
-          : 'Search this workspace',
-      prefixIcon: FLucideIcons.search,
-      onChange: (v) {
-        state.setQuery(v);
-        _search(v);
-      },
-    );
-    return _Panel(
-      heading: _title('Search'),
-      pinned: Padding(
-        padding: EdgeInsets.fromLTRB(t.space.xl, 0, t.space.xl, t.space.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.sm,
-          children: [
-            // Only a folder scope has something to narrow to.
-            if (scoped)
-              Segmented<bool>(
-                key: const Key('search-scope-toggle'),
-                fullWidth: true,
-                value: _inProject,
-                segments: const [
-                  Segment(true, 'This project', 'search-scope-project'),
-                  Segment(false, 'Whole workspace', 'search-scope-space'),
-                ],
-                onChanged: (v) {
-                  if (v == _inProject) return;
-                  setState(() => _inProject = v);
-                  _search(state.searchController.text);
-                },
-              ),
-            Row(
-              children: [
-                Expanded(child: searchField),
-                // Phone: no Ctrl+K, so the palette gets a button here.
-                if (narrowLayout(context)) ...[
-                  SizedBox(width: t.space.sm),
-                  IconAction(
-                    key: const Key('search-commands'),
-                    tooltip: 'Commands',
-                    icon: FLucideIcons.command,
-                    onPress: () => showCommandPalette(context, widget.state),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
-      children: [
-        if (hits != null && hits.isEmpty) const _Muted('No matches'),
-        for (final h in hits ?? const <SpaceHit>[])
-          NavRow(
-            key: ValueKey('nav-search-${h.space.id}-${h.note.uid}'),
-            nav: state.nav,
-            list: 'search',
-            id: 'hit:${h.space.id}:${h.note.uid}',
-            child: NoteContextMenu(
-              state: state,
-              uid: h.note.uid,
-              hit: h,
-              onOpen: widget.onPick,
-              child: FItem(
-                key: Key('hit-${h.note.uid}'),
-                prefix: h.isTask || h.isEvent
-                    ? Icon(
-                        h.isTask
-                            ? FLucideIcons.listChecks
-                            : FLucideIcons.calendar,
-                        size: t.icons.md,
-                        color: t.muted,
-                      )
-                    : null,
-                title: OverflowTip(h.note.summary),
-                subtitle: Text(h.space.name),
-                onPress: () {
-                  widget.onPick();
-                  state.openHit(h, mode: state.modifierOpenMode);
-                },
-              ),
-            ),
-          ),
       ],
     );
   }

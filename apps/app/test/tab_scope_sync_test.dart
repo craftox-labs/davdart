@@ -83,16 +83,16 @@ void main() {
 
     testWidgets('a tab tap leaves the panel section as it was', (t) async {
       final s = await pumpTasksApp(t, notes: _notes);
-      s.setSection(Section.search);
+      s.setSection(Section.settings);
       s.openProjectTab('p');
       s.openProjectTab('q');
       await _settle(t);
       await t.tap(_k('tab-p:p'));
       await _settle(t);
-      expect(s.section, Section.search);
+      expect(s.section, Section.settings);
       await t.tap(_k('tab-home'));
       await _settle(t);
-      expect(s.section, Section.search);
+      expect(s.section, Section.settings);
     });
 
     testWidgets('tapping between a project tab and a note tab swaps the page', (

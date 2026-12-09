@@ -371,64 +371,12 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('Search stays inside the project until told otherwise', (
-        t,
-      ) async {
+      testWidgets('the search call can stay inside a project', (t) async {
         final s = await _catalogApp(t, size);
         s.openFolder('p1');
         await t.pumpAndSettle();
-        await t.tap(_k('bar-search'));
-        await t.pumpAndSettle();
-        // Inside a folder scope the toggle sits above the field.
-        expect(_k('search-scope-toggle'), findsOneWidget);
-        expect(
-          find.text('Search this project'),
-          findsOneWidget,
-          reason: 'hint follows the choice',
-        );
-        await t.enterText(_k('search-all-field'), 'note');
-        await t.pumpAndSettle();
-        final results = _k('side-menu');
-        expect(
-          find.descendant(of: results, matching: find.text('Inside note')),
-          findsWidgets,
-        );
-        expect(
-          find.descendant(of: results, matching: find.text('Outside note')),
-          findsNothing,
-        );
-        // Whole space: the loose note is found too.
-        await t.tap(_k('search-scope-space'));
-        await t.pumpAndSettle();
-        expect(find.text('Search this workspace'), findsOneWidget);
-        expect(
-          find.descendant(of: results, matching: find.text('Outside note')),
-          findsWidgets,
-        );
-        expect(
-          find.descendant(of: results, matching: find.text('Inside note')),
-          findsWidgets,
-        );
-        // Back to the project narrows it again.
-        await t.tap(_k('search-scope-project'));
-        await t.pumpAndSettle();
-        expect(
-          find.descendant(of: results, matching: find.text('Outside note')),
-          findsNothing,
-        );
-        // The scope changes under the open panel: the search follows it, and
-        // the choice goes back to This project.
-        await t.tap(_k('search-scope-space'));
-        await t.pumpAndSettle();
-        s.openFolder('p2');
-        await t.pumpAndSettle();
-        expect(find.text('Search this project'), findsOneWidget);
-        expect(find.text('No matches'), findsOneWidget);
-        expect(
-          find.descendant(of: results, matching: find.text('Inside note')),
-          findsNothing,
-        );
-        // The state call behind it does the same.
+        // The state call behind scoped search (the palette searches the
+        // whole open Space).
         expect(
           (await s.searchAllSpaces(
             'note',

@@ -200,11 +200,11 @@ void main() {
       t,
       notes: [_note('a', 'todo'), _note('b', 'doing')],
     );
-    s.setSection(Section.search);
+    s.setSection(Section.settings);
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
-    // Typing on the Board narrows its cards and leaves the side panel's own
-    // search alone, so its hits stay what its field says.
+    // Typing on the Board narrows its cards and leaves the shared
+    // query alone.
     await t.enterText(_field('board-search'), 'Note a');
     await t.pumpAndSettle();
     expect(s.boardQuery, 'Note a');

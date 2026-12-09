@@ -8,7 +8,6 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/state/note_drag.dart';
 import 'package:davdart_app/state/tab_state.dart';
-import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/home_board.dart';
 import 'package:davdart_app/ui/list_view.dart';
 import 'package:davdart_app/ui/note_menu.dart';
@@ -442,30 +441,6 @@ void main() {
       await t.pumpAndSettle();
       expect(asked, 1);
       expect(_notes(s), [const DocTab.note('a')]);
-    });
-
-    testWidgets('a search hit has a menu with both opens', (t) async {
-      t.view.physicalSize = const Size(1400, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: _Seed());
-      c.add('Inbox');
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-      await t.pumpWidget(DavdartApp(state: s));
-      await t.pumpAndSettle();
-      await t.tap(_k('rail-search'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('search-all-field'), 'Alpha');
-      await t.pumpAndSettle();
-      await t.tap(_k('hit-a'), buttons: kSecondaryButton);
-      await t.pumpAndSettle();
-      expect(_k('menu-open-peek'), findsOneWidget);
-      expect(_k('menu-open-main'), findsOneWidget);
-      expect(_k('menu-delete'), findsNothing);
-      await t.tap(_k('menu-open-main'));
-      await t.pumpAndSettle();
-      expect(s.activeTab, const DocTab.note('a'));
     });
 
     testWidgets('an empty peek has no menu', (t) async {

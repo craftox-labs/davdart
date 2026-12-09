@@ -15,7 +15,6 @@ import 'catalog_helper.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
-import 'package:davdart_app/ui/list_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -27,6 +26,7 @@ import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:davdart_app/ui/sidebar.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/theme/tokens.dart';
+import 'palette_helper.dart';
 
 class FakeSource implements NoteSource {
   FakeSource(this.notes);
@@ -1198,9 +1198,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-search')));
       await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('search-all-field')), 'decisions');
+      // A plain query searches the open Space only: "Build decisions" is in
+      // Planning.
+      await t.enterText(find.byKey(const Key('palette-field')), 'decisions');
       await t.pumpAndSettle();
-      // Only the open Space's hit: "Build decisions" is in Planning.
       expect(find.text('Loose idea about decisions'), findsWidgets);
       expect(find.textContaining('Build decisions'), findsNothing);
     });
@@ -1219,22 +1220,6 @@ void main() {
       expect(all.map((h) => h.space.name).toSet(), {'Planning', 'Inbox'});
     });
 
-    testWidgets('search narrows the list', (t) async {
-      await pump(t);
-      await listTab(t);
-      await t.tap(find.byKey(const Key('rail-search')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(FTextField), 'loose');
-      await t.pumpAndSettle();
-      expect(find.text('Loose note'), findsWidgets);
-      expect(
-        find.descendant(
-          of: find.byType(NoteListView),
-          matching: find.text('Build decisions'),
-        ),
-        findsNothing,
-      );
-    });
   });
 
   group('shell frame', () {
@@ -1493,14 +1478,14 @@ void main() {
 
     testWidgets('the section persists in prefs', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.search);
+      state.setSection(Section.settings);
       final again = AppState(FakeSource(sample), prefs: state.prefs);
-      expect(again.section, Section.search);
+      expect(again.section, Section.settings);
     });
 
     testWidgets('the Spaces panel leaves the user space out', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.search);
+      state.setSection(Section.settings);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
@@ -1585,7 +1570,7 @@ void main() {
     );
 
     test('a saved panel section restores; a retired one falls back', () {
-      for (final saved in ['projects', 'search', 'account', 'settings']) {
+      for (final saved in ['projects', 'account', 'settings']) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
@@ -1596,7 +1581,7 @@ void main() {
       }
       // A personal section's surface is its page and the old Overview is
       // gone: both land on the workspace's Projects panel.
-      for (final saved in ['notes', 'tasks', 'events', 'inbox', 'overview']) {
+      for (final saved in ['notes', 'tasks', 'events', 'inbox', 'overview', 'search']) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
@@ -1614,14 +1599,11 @@ void main() {
       );
     });
 
-    testWidgets('the Search section lists hits across Spaces', (t) async {
+    testWidgets('the palette lists hits across Spaces after a /', (t) async {
       final state = await multi(t, const Size(1400, 900));
-      await t.tap(find.byKey(const Key('rail-search')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('search-all-field')), 'decisions');
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('hit-a')), findsOneWidget);
-      await t.tap(find.byKey(const Key('hit-a')));
+      await searchAllSpacesInPalette(t, 'decisions');
+      expect(find.byKey(const Key('palette-row-a')), findsOneWidget);
+      await t.tap(find.byKey(const Key('palette-row-a')));
       await t.pumpAndSettle();
       expect(state.peekUid, 'a');
     });

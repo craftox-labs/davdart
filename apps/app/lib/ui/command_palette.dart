@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../state/app_action.dart';
 import '../state/app_state.dart';
 import '../state/palette_model.dart';
 import '../state/palette_recents.dart';
 import 'app_actions.dart';
+import 'chips.dart';
 import 'parts.dart';
 import 'empty_state.dart';
 import 'section_label.dart';
@@ -45,9 +49,22 @@ final _open = Expando<bool>('palette open');
 /// Whether the palette is the route on top of [context]'s Navigator.
 bool paletteOpen(BuildContext context) => _open[Navigator.of(context)] == true;
 
-/// Opens the palette over [context]'s Navigator. On close the focus returns
-/// to what had it, then the chosen entry runs.
-Future<void> showCommandPalette(BuildContext context, AppState state) async {
+/// The `openPalette` callback of an [ActionContext]: reopens the palette
+/// (in the asked mode) from [context].
+void Function({PaletteMode? mode}) paletteOpener(
+  BuildContext context,
+  AppState state,
+) =>
+    ({mode}) =>
+        showCommandPalette(context, state, mode: mode ?? PaletteMode.scope);
+
+/// Opens the palette over [context]'s Navigator, in [mode]. On close the focus
+/// returns to what had it, then the chosen entry runs.
+Future<void> showCommandPalette(
+  BuildContext context,
+  AppState state, {
+  PaletteMode mode = PaletteMode.scope,
+}) async {
   final nav = Navigator.of(context);
   if (_open[nav] == true) {
     // The palette chord again closes it.
@@ -71,6 +88,7 @@ Future<void> showCommandPalette(BuildContext context, AppState state) async {
         state: state,
         actions: buildActions(state),
         recents: recents.read(),
+        mode: mode,
       ),
     );
   } finally {
@@ -85,7 +103,7 @@ Future<void> showCommandPalette(BuildContext context, AppState state) async {
     ActionContext(
       state,
       context,
-      openPalette: () => showCommandPalette(context, state),
+      openPalette: paletteOpener(context, state),
     ),
   );
 }
@@ -97,10 +115,14 @@ class CommandPalette extends StatefulWidget {
     required this.state,
     required this.actions,
     this.recents = const [],
+    this.mode = PaletteMode.scope,
   });
   final AppState state;
   final List<AppAction> actions;
   final List<String> recents;
+
+  /// The mode it opens in.
+  final PaletteMode mode;
 
   @override
   State<CommandPalette> createState() => _CommandPaletteState();
@@ -112,6 +134,11 @@ class _CommandPaletteState extends State<CommandPalette> {
   var _index = 0;
   var _entries = <PaletteEntry>[];
   final _keys = <int, GlobalKey>{};
+  late PaletteMode _mode = widget.mode;
+  var _hits = <SpaceHit>[];
+  var _searching = false;
+  var _run = 0;
+  Timer? _timer;
 
   @override
   void initState() {
@@ -121,6 +148,7 @@ class _CommandPaletteState extends State<CommandPalette> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     _text.dispose();
     _scroll.dispose();
     super.dispose();
@@ -133,12 +161,75 @@ class _CommandPaletteState extends State<CommandPalette> {
       _text.text,
       recents: widget.recents,
       apple: _apple,
+      mode: _mode,
+      hits: _hits,
     );
     _index = 0;
     _keys.clear();
     // New results start at the top with the cursor on the first one.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
+  }
+
+  /// The field's text before the latest change.
+  var _before = '';
+
+  /// Typing: a `/` or `>` typed as the first character of an empty field is a
+  /// prefix, it picks the mode and leaves the field. A paste, an edit in the
+  /// middle of text and an IME composition are plain text. The all-Spaces
+  /// search runs after a pause in typing, and old hits go at once so they
+  /// never pass for the new query's results.
+  void _typed(String v) {
+    final before = _before;
+    _before = v;
+    final composing = _text.value.composing;
+    if (_mode != PaletteMode.projects &&
+        before.isEmpty &&
+        v.length == 1 &&
+        !(composing.isValid && !composing.isCollapsed)) {
+      final m = PaletteMode.forPrefix(v);
+      if (m != null) {
+        _text.clear();
+        _before = '';
+        _setMode(m);
+        return;
+      }
+    }
+    if (_mode == PaletteMode.all) _hits = [];
+    setState(_refresh);
+    _schedule();
+  }
+
+  void _setMode(PaletteMode m) {
+    if (m == _mode) return;
+    setState(() {
+      _mode = m;
+      _hits = [];
+      _refresh();
+    });
+    _schedule();
+  }
+
+  /// Runs the all-Spaces search for the text after a short pause (the motion token `medium`; it loads the other Spaces, too heavy per keystroke).
+  void _schedule() {
+    _timer?.cancel();
+    final q = _text.text.trim();
+    _run++;
+    if (_mode != PaletteMode.all || q.isEmpty) {
+      if (_searching) setState(() => _searching = false);
+      return;
+    }
+    if (!_searching) setState(() => _searching = true);
+    final mine = _run;
+    _timer = Timer(tokensOf(context).motion.medium, () async {
+      final found = await widget.state.searchAllSpaces(q, allSpaces: true);
+      if (!mounted || mine != _run) return; // a newer query is waiting
+      setState(() {
+        _hits = found;
+        _searching = false;
+        _refresh();
+      });
     });
   }
 
@@ -179,6 +270,13 @@ class _CommandPaletteState extends State<CommandPalette> {
       _choose(_index);
     } else if (k == LogicalKeyboardKey.escape) {
       Navigator.of(context).pop();
+    } else if (k == LogicalKeyboardKey.tab) {
+      _setMode(_mode.next);
+    } else if (k == LogicalKeyboardKey.backspace &&
+        _text.text.isEmpty &&
+        _mode != PaletteMode.scope) {
+      // Backspace on an empty field drops the prefix, like deleting it.
+      _setMode(PaletteMode.scope);
     } else {
       return KeyEventResult.ignored;
     }
@@ -218,6 +316,108 @@ class _CommandPaletteState extends State<CommandPalette> {
         ),
       );
     }
+    final narrow = narrowLayout(context);
+    final empty = _emptyText();
+    final results = _entries.isEmpty
+        ? EmptyState(
+            empty,
+            key: const Key('palette-empty'),
+            large: true,
+            padding: EdgeInsets.all(t.space.xl),
+          )
+        : ListView(
+            key: const Key('palette-list'),
+            controller: _scroll,
+            shrinkWrap: !narrow,
+            padding: EdgeInsets.only(bottom: t.space.sm),
+            children: rows,
+          );
+    final panel = DecoratedBox(
+      key: const Key('palette'),
+      decoration: BoxDecoration(
+        color: t.panel,
+        borderRadius: narrow ? null : BorderRadius.circular(t.radii.card),
+        border: narrow
+            ? null
+            : Border.all(color: t.panelBorder, width: t.borders.hairline),
+      ),
+      child: Focus(
+        onKeyEvent: _onKey,
+        child: Column(
+          mainAxisSize: narrow ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.all(t.space.md),
+              child: Row(
+                spacing: t.space.inlineGap,
+                children: [
+                  Expanded(
+                    child: field(
+                      key: const Key('palette-field'),
+                      controller: _text,
+                      autofocus: true,
+                      hint: switch (_mode) {
+                        PaletteMode.scope => 'Type a command or search',
+                        PaletteMode.all => 'Search all Spaces',
+                        PaletteMode.commands => 'Run a command',
+                        PaletteMode.projects => 'Go to a project',
+                      },
+                      onChange: _typed,
+                    ),
+                  ),
+                  FTappable(
+                    key: const Key('palette-mode'),
+                    semanticsLabel: 'Search mode: ${_mode.label}. Switch.',
+                    onPress: () => _setMode(_mode.next),
+                    child: TagChip(_mode.label),
+                  ),
+                ],
+              ),
+            ),
+            if (narrow)
+              Expanded(child: results)
+            else
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Keyboard up: the list stays above it.
+                    maxHeight:
+                        (MediaQuery.sizeOf(context).height -
+                            MediaQuery.viewInsetsOf(context).bottom) *
+                        0.6,
+                  ),
+                  child: results,
+                ),
+              ),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: t.space.cardGap,
+                vertical: t.space.rowGap,
+              ),
+              child: Text(
+                _mode == PaletteMode.projects
+                    ? 'Enter go to project, Esc close'
+                    : '/ all Spaces, > commands, Tab switch mode',
+                key: const Key('palette-hint'),
+                style: t.type.captionStyle.copyWith(color: t.muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (narrow) {
+      // A phone: a full-screen sheet, the list above the keyboard.
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: panel,
+        ),
+      );
+    }
     return SafeArea(
       child: Align(
         alignment: Alignment.topCenter,
@@ -230,65 +430,20 @@ class _CommandPaletteState extends State<CommandPalette> {
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: t.sizes.dialogXl),
-            child: DecoratedBox(
-              key: const Key('palette'),
-              decoration: BoxDecoration(
-                color: t.panel,
-                borderRadius: BorderRadius.circular(t.radii.card),
-                border: Border.all(
-                  color: t.panelBorder,
-                  width: t.borders.hairline,
-                ),
-              ),
-              child: Focus(
-                onKeyEvent: _onKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.all(t.space.md),
-                      child: field(
-                        key: const Key('palette-field'),
-                        controller: _text,
-                        autofocus: true,
-                        hint: 'Type a command or search',
-                        onChange: (_) => setState(_refresh),
-                      ),
-                    ),
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          // Keyboard up: the list stays above it.
-                          maxHeight:
-                              (MediaQuery.sizeOf(context).height -
-                                  MediaQuery.viewInsetsOf(context).bottom) *
-                              0.6,
-                        ),
-                        child: _entries.isEmpty
-                            ? EmptyState(
-                                'No matches',
-                                key: const Key('palette-empty'),
-                                large: true,
-                                padding: EdgeInsets.all(t.space.xl),
-                              )
-                            : ListView(
-                                key: const Key('palette-list'),
-                                controller: _scroll,
-                                shrinkWrap: true,
-                                padding: EdgeInsets.only(bottom: t.space.sm),
-                                children: rows,
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: panel,
           ),
         ),
       ),
     );
+  }
+
+  String _emptyText() {
+    final typed = _text.text.trim().isNotEmpty;
+    if (_mode == PaletteMode.all) {
+      if (!typed) return 'Type to search all Spaces';
+      if (_searching) return 'Searching...';
+    }
+    return 'No matches';
   }
 }
 
@@ -333,6 +488,14 @@ class _Row extends StatelessWidget {
                     style: t.type.bodyStyle.copyWith(color: t.fg),
                   ),
                 ),
+                if (entry.detail != null) ...[
+                  SizedBox(width: t.space.inlineGap),
+                  Text(
+                    entry.detail!,
+                    key: Key('palette-space-${entry.uid}'),
+                    style: t.type.captionStyle.copyWith(color: t.muted),
+                  ),
+                ],
                 if (entry.hint != null) ...[
                   SizedBox(width: t.space.md),
                   Text(

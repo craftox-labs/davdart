@@ -11,61 +11,41 @@ Finder _k(String k) => find.byKey(Key(k));
 const _phones = [Size(320, 568), Size(390, 844)];
 
 void main() {
-  testWidgets('wide: the rail Search icon focuses the field', (t) async {
+  testWidgets('wide: the rail Search icon opens the palette', (t) async {
     final s = await pumpTasksApp(t);
-    expect(s.nav.searchNode.hasFocus, isFalse);
+    final before = s.section;
     await t.tap(_k('rail-search'));
     await t.pumpAndSettle();
-    expect(s.section, Section.search);
-    expect(s.nav.searchNode.hasFocus, isTrue);
+    expect(_k('palette'), findsOneWidget);
+    // No Search panel any more: the section stays where it was.
+    expect(s.section, before);
+    expect(s.section, isNot(Section.search));
   });
 
-  testWidgets('wide: the palette "Go to Search" focuses it too', (t) async {
-    final s = await pumpTasksApp(t);
-    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await t.pump(const Duration(milliseconds: 50));
-    await t.enterText(_k('palette-field'), 'go to search');
-    await t.pump(const Duration(milliseconds: 50));
-    await t.tap(_k('palette-row-go.search'));
-    await t.pumpAndSettle();
-    expect(s.section, Section.search);
-    expect(s.nav.searchNode.hasFocus, isTrue);
-  });
-
-  testWidgets('a restored Search section is not focused on start', (t) async {
+  testWidgets('a restored Search section lands on the Projects panel', (
+    t,
+  ) async {
     final prefs = MemoryStorage()..write('davdart.section.v1', 'search');
     final s = await pumpTasksApp(t, prefs: prefs);
-    expect(s.section, Section.search);
-    expect(s.nav.searchNode.hasFocus, isFalse);
+    expect(s.section, Section.projects);
+    expect(_k('palette'), findsNothing);
   });
 
   for (final size in _phones) {
-    testWidgets('phone $size: the bar Search button focuses the field', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(t, size: size);
+    testWidgets('phone $size: the bar and top search icons open it', (t) async {
+      await pumpTasksApp(t, size: size);
       await t.tap(_k('bar-search'));
       await t.pumpAndSettle();
-      expect(s.section, Section.search);
-      expect(s.nav.searchNode.hasFocus, isTrue);
-    });
-
-    testWidgets('phone $size: the palette "Go to Search" focuses it', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(t, size: size);
-      await t.longPress(_k('bar-search'));
-      await t.pumpAndSettle();
       expect(_k('palette'), findsOneWidget);
-      await t.enterText(_k('palette-field'), 'go to search');
-      await t.pump(const Duration(milliseconds: 50));
-      await t.tap(_k('palette-row-go.search'));
+      // A full-screen sheet: the panel spans the screen width.
+      expect(t.getSize(_k('palette')).width, size.width);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(_k('palette'), findsNothing);
-      expect(s.section, Section.search);
-      expect(s.nav.searchNode.hasFocus, isTrue);
+      await t.tap(_k('top-search'));
+      await t.pumpAndSettle();
+      expect(_k('palette'), findsOneWidget);
+      expect(t.getSize(_k('palette')).height, size.height);
     });
   }
 }
