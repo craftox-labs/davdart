@@ -50,8 +50,13 @@
        It repeats the phone's own splash (manifest background, the icon
        centred, the name at the bottom) so the hand-over is seamless: the
        icon never moves, the spinner appears below it. */
-    html, body { margin: 0; height: 100%; background: #111111; }
-    #boot { position: fixed; inset: 0; color: #e6e6e6; }
+    /* Colours are the theme's frame and text tokens (lib/theme/tokens.dart). */
+    :root { --boot-bg: #12161b; --boot-fg: #e9ecdf; --boot-ring: #ffffff33; --boot-accent: #7ce838; }
+    @media (prefers-color-scheme: light) {
+      :root { --boot-bg: #e9e9e4; --boot-fg: #1b1d18; --boot-ring: #00000022; --boot-accent: #2e6c0f; }
+    }
+    html, body { margin: 0; height: 100%; background: var(--boot-bg); }
+    #boot { position: fixed; inset: 0; color: var(--boot-fg); }
     #boot img {
       position: absolute; left: 50%; top: 50%; width: 128px; height: 128px;
       margin: -64px 0 0 -64px;
@@ -59,12 +64,12 @@
     #boot i {
       position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
       margin: 112px 0 0 -10px; border-radius: 50%;
-      border: 2px solid #ffffff33; border-top-color: #e6e6e6;
+      border: 2px solid var(--boot-ring); border-top-color: var(--boot-accent);
       animation: boot-spin 0.9s linear infinite;
     }
     #boot span {
       position: absolute; left: 0; right: 0; bottom: 48px; text-align: center;
-      font: 16px system-ui, sans-serif; color: #e6e6e6;
+      font: 16px system-ui, sans-serif; color: var(--boot-fg);
     }
     @keyframes boot-spin { to { transform: rotate(360deg); } }
   </style>
