@@ -74,10 +74,18 @@ class Agent {
 /// What a create or a rotate hands back once: the bearer [token] (never shown
 /// again) and the [mcpUrl] the agent connects to.
 class AgentGrant {
-  const AgentGrant({required this.name, required this.token, this.mcpUrl});
+  const AgentGrant({
+    required this.name,
+    required this.token,
+    this.mcpUrl,
+    this.mcpLocalUrl,
+  });
   final String name;
   final String token;
   final String? mcpUrl;
+
+  /// The address for an agent on the server's own machine (loopback).
+  final String? mcpLocalUrl;
 }
 
 /// The result of an edit: the agent, and the signing secret when a webhook was
@@ -226,6 +234,7 @@ class HttpAgentsApi implements AgentsApi {
     name: name,
     token: '${j['token']}',
     mcpUrl: j['mcpUrl'] is String ? j['mcpUrl'] as String : null,
+    mcpLocalUrl: j['mcpLocalUrl'] is String ? j['mcpLocalUrl'] as String : null,
   );
 
   @override

@@ -25,6 +25,7 @@ class AgentsRoster extends ChangeNotifier {
 
   /// The MCP address the server last handed out (a rotate does not repeat it).
   String? mcpUrl;
+  String? mcpLocalUrl;
 
   bool _loading = false;
   bool _disposed = false;
@@ -79,6 +80,7 @@ class AgentsRoster extends ChangeNotifier {
   Future<T> change<T>(Future<T> Function(AgentsApi api) run) async {
     final r = await run(_api());
     if (r is AgentGrant && r.mcpUrl != null) mcpUrl = r.mcpUrl;
+    if (r is AgentGrant && r.mcpLocalUrl != null) mcpLocalUrl = r.mcpLocalUrl;
     unawaited(refresh());
     return r;
   }

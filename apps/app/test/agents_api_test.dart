@@ -286,15 +286,17 @@ void snippetTests() {
     ]);
     expect(texts(Harness.maus), [
       'url=https://board.test/mcp',
-      'header=Authorization: Bearer tok-1',
+      'header-name=Authorization',
+      'header-value=Bearer tok-1',
     ]);
-    expect(texts(Harness.other).take(2), [
+    expect(texts(Harness.other).take(3), [
       'url=https://board.test/mcp',
-      'header=Authorization: Bearer tok-1',
+      'header-name=Authorization',
+      'header-value=Bearer tok-1',
     ]);
     expect(
       harnessSnippets(Harness.other, url, tok).map((s) => s.id),
-      ['url', 'header', 'json', 'curl'],
+      ['url', 'header-name', 'header-value', 'json', 'curl'],
     );
   });
 

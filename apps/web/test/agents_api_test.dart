@@ -360,4 +360,12 @@ void main() {
             })),
         throwsFormatException);
   });
+
+  test('localMcpUrl is the public address on loopback over plain http', () {
+    expect(
+      localMcpUrl('https://tm-serve.tailf6fba0.ts.net:8766/mcp'),
+      'http://127.0.0.1:8766/mcp',
+    );
+    expect(localMcpUrl('not a url'), 'http://127.0.0.1:8766/mcp');
+  });
 }

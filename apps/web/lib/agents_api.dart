@@ -7,7 +7,15 @@ import 'package:davdart_web/webhook_dispatcher.dart' show WebhookResult;
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 
-const defaultMcpPublicUrl = 'https://tm-serve.tailf6fba0.ts.net:8766/mcp';
+const defaultMcpPublicUrl = 'http://tm-serve.tailf6fba0.ts.net:8766/mcp';
+
+/// The address for an agent on the same machine as the server: the public
+/// one with the loopback host (the MCP port is plain http, tailnet-only).
+String localMcpUrl(String publicUrl) {
+  final u = Uri.tryParse(publicUrl);
+  if (u == null || !u.hasAuthority) return 'http://127.0.0.1:8766/mcp';
+  return u.replace(scheme: 'http', host: '127.0.0.1').toString();
+}
 const _maxBody = 64 * 1024;
 const _maxFailures = 60;
 const _window = Duration(minutes: 1);
@@ -28,6 +36,7 @@ Handler agentsApi({
   required Uri upstream,
   required String agentsFile,
   String mcpUrl = defaultMcpPublicUrl,
+  String? mcpLocalUrl,
   http.Client? client,
   DateTime Function()? clock,
   Future<WebhookResult> Function(AgentEntry agent)? pingWebhook,
@@ -196,6 +205,7 @@ Handler agentsApi({
             'role': role.name,
             'token': token,
             'mcpUrl': mcpUrl,
+            'mcpLocalUrl': mcpLocalUrl ?? localMcpUrl(mcpUrl),
           });
         }
         return err(405, 'method not allowed');
@@ -234,7 +244,7 @@ Handler agentsApi({
         final token = rotateAgentToken(agentsFile, name);
         return token == null
             ? err(404, 'no such agent')
-            : json(200, {'token': token, 'mcpUrl': mcpUrl});
+            : json(200, {'token': token, 'mcpUrl': mcpUrl, 'mcpLocalUrl': mcpLocalUrl ?? localMcpUrl(mcpUrl)});
       }
       if (m == 'DELETE') {
         return revokeAgent(agentsFile, name)

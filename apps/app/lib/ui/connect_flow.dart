@@ -6,6 +6,7 @@ import 'package:forui/forui.dart';
 
 import '../data/agents_api.dart';
 import '../state/agent_snippets.dart';
+import 'segmented.dart';
 import '../state/app_state.dart';
 import 'agent_dialogs.dart';
 import 'inbox_card.dart' show relativeAgo;
@@ -39,6 +40,7 @@ class ConnectFlow extends ChangeNotifier {
   int step = 0;
   AgentRole role = AgentRole.contributor;
   Harness harness = Harness.claudeCode;
+  Where where = Where.sameMachine;
   Wake wake = Wake.poll;
   AgentGrant? grant;
   String? error;
@@ -60,7 +62,11 @@ class ConnectFlow extends ChangeNotifier {
     }
   }
 
-  String get url => grant?.mcpUrl ?? state.agents.mcpUrl ?? '<MCP URL>';
+  String get url {
+    final tail = grant?.mcpUrl ?? state.agents.mcpUrl ?? '<MCP URL>';
+    final local = grant?.mcpLocalUrl ?? state.agents.mcpLocalUrl;
+    return where == Where.sameMachine && local != null ? local : tail;
+  }
 
   /// The agent as the server last listed it.
   Agent? get agent {
@@ -351,6 +357,24 @@ class _HarnessStep extends StatelessWidget {
               Meaning(h, h.label, '${h.label}: ${_what[h]}', h.name),
           ],
         ),
+        Segmented<Where>(
+          key: const Key('connect-where'),
+          fullWidth: true,
+          value: flow.where,
+          onChanged: (w) => flow.edit(() => flow.where = w),
+          segments: [
+            for (final w in Where.values) Segment(w, w.label, w.name),
+          ],
+        ),
+        Text(
+          flow.where == Where.sameMachine
+              ? 'The agent app runs on the same machine as this server '
+                    '(for example Maus here): use the local address.'
+              : 'The agent runs on another device on your tailnet: use the '
+                    'tailnet address. It is plain http inside the tailnet.',
+          key: const Key('connect-where-note'),
+          style: t.type.bodyStyle,
+        ),
         Text(
           harnessSteps(flow.harness, g.name),
           key: const Key('connect-steps'),
@@ -384,9 +408,10 @@ class _WakeStep extends StatelessWidget {
             Meaning(
               Wake.poll,
               'Poll',
-              'Poll (default): the agent asks the server for new work in a '
-                  'loop, with the inbox action "wait" (being built on the '
-                  'agentwake branch). Nothing to open or expose.',
+              'Poll (default): an agent that keeps running asks the server for '
+                  'new work in a loop, with the inbox action "wait". Nothing '
+                  'to open or expose. Apps that are only started on demand '
+                  '(such as Maus) need the webhook instead.',
               'poll',
             ),
             Meaning(

@@ -51,11 +51,24 @@ class Snippet {
 /// The header line any client sends.
 String authHeader(String token) => 'Authorization: Bearer $token';
 
+/// The header's name and value as the separate fields most apps ask for.
+const headerName = 'Authorization';
+String headerValue(String token) => 'Bearer $token';
+
+/// Where the agent runs relative to the board server: decides the address.
+enum Where {
+  sameMachine('This machine'),
+  tailnet('Another device');
+
+  const Where(this.label);
+  final String label;
+}
+
 /// A few plain sentences for [h]: what to do with the blocks below them.
 String harnessSteps(Harness h, String agent) => switch (h) {
   Harness.maus =>
     'In Maus, add an MCP server with the address and the header below '
-        '(Bearer authentication). Then grant it to the bot "$agent" in the '
+        '(Bearer authentication: the header name and value are separate fields). Then grant it to the bot "$agent" in the '
         "bot's MCP settings. Give each bot its own entry, so each keeps its "
         'own name on the board.',
   Harness.claudeCode =>
@@ -74,14 +87,16 @@ List<Snippet> harnessSnippets(Harness h, String url, String token) =>
     switch (h) {
       Harness.maus => [
         Snippet('MCP ADDRESS', 'url', url),
-        Snippet('HEADER', 'header', authHeader(token)),
+        const Snippet('HEADER NAME', 'header-name', headerName),
+        Snippet('HEADER VALUE', 'header-value', headerValue(token)),
       ],
       Harness.claudeCode => [
         Snippet('CLAUDE CODE COMMAND', 'claude', claudeCodeCommand(url, token)),
       ],
       Harness.other => [
         Snippet('MCP ADDRESS', 'url', url),
-        Snippet('HEADER', 'header', authHeader(token)),
+        const Snippet('HEADER NAME', 'header-name', headerName),
+        Snippet('HEADER VALUE', 'header-value', headerValue(token)),
         Snippet('OR AS JSON', 'json', mcpClientJson(url, token)),
         Snippet('CHECK WITH CURL', 'curl', curlCheck(url, token)),
       ],

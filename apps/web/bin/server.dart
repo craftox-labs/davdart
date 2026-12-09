@@ -104,6 +104,9 @@ Future<void> main(List<String> args) async {
           mcpUrl: (env['DAVDART_MCP_PUBLIC_URL'] ?? '').isEmpty
               ? defaultMcpPublicUrl
               : env['DAVDART_MCP_PUBLIC_URL']!,
+          mcpLocalUrl: (env['DAVDART_MCP_LOCAL_URL'] ?? '').isEmpty
+              ? null
+              : env['DAVDART_MCP_LOCAL_URL'],
         );
   Future<Response> handler(Request req) async {
     final path = req.url.path;

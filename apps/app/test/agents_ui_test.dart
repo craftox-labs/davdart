@@ -143,10 +143,10 @@ void main() {
     await t.tap(_k('connect-harness-other'));
     await t.pumpAndSettle();
     expect(t.widget<Text>(_k('copy-url')).data, 'https://board.test/mcp');
-    expect(
-      t.widget<Text>(_k('copy-header')).data,
-      'Authorization: Bearer tok-1',
-    );
+    expect(t.widget<Text>(_k('copy-header-name')).data, 'Authorization');
+    expect(t.widget<Text>(_k('copy-header-value')).data, 'Bearer tok-1');
+    // Same machine uses the local address when the server gave one.
+    expect(_k('connect-where'), findsOneWidget);
     expect(t.widget<Text>(_k('copy-json')).data, contains('Bearer tok-1'));
     expect(find.textContaining('describe themselves'), findsOneWidget);
     await t.tap(_k('connect-harness-maus'));
@@ -156,7 +156,7 @@ void main() {
     await t.tap(_k('connect-next'));
     await t.pumpAndSettle();
     // Wake-up: poll by default, named after its branch.
-    expect(find.textContaining('agentwake'), findsOneWidget);
+    expect(find.textContaining('action "wait"'), findsOneWidget);
     expect(_k('agent-webhook-url'), findsNothing);
     await t.tap(_k('connect-next'));
     await t.pumpAndSettle();
