@@ -130,6 +130,8 @@ class AppAction {
 const knownShortcuts = <(String, String)>[
   ('Ctrl+S / Cmd+S', 'Save the open edit'),
   ('Up / Down, Enter, Esc', 'Move, run and close in the palette'),
+  ('Tab', 'Palette: switch mode (Space, all Spaces, commands)'),
+  ('/ or >', 'Palette: a first / searches all Spaces, > lists commands'),
 ];
 
 /// Keys of an open edit that live in the editors, for the Edit group of the

@@ -364,18 +364,21 @@ class _CommandPaletteState extends State<CommandPalette> {
                 ],
               ),
             ),
-            if (narrow) Expanded(child: results) else Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  // Keyboard up: the list stays above it.
-                  maxHeight:
-                      (MediaQuery.sizeOf(context).height -
-                          MediaQuery.viewInsetsOf(context).bottom) *
-                      0.6,
+            if (narrow)
+              Expanded(child: results)
+            else
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Keyboard up: the list stays above it.
+                    maxHeight:
+                        (MediaQuery.sizeOf(context).height -
+                            MediaQuery.viewInsetsOf(context).bottom) *
+                        0.6,
+                  ),
+                  child: results,
                 ),
-                child: results,
               ),
-            ),
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: t.space.cardGap,
