@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io' show IOException;
 
 import 'package:davdart/agent_registry.dart';
+import 'package:davdart/davdart.dart' show CollectionInfo, CollectionService;
 import 'package:davdart_web/webhook_dispatcher.dart' show WakeGate, WebhookResult;
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
@@ -137,6 +138,8 @@ Handler agentsApi({
             ? null
             : {'url': e.webhook, 'hasSecret': e.webhookSecret != null},
         'wake': e.wake ?? (e.webhook != null ? 'webhook' : null),
+        // The Spaces (collection hrefs) the agent may use; null = all.
+        'spaces': e.spaces,
       };
 
   Future<Object?> readJson(Request req) async {
@@ -152,6 +155,67 @@ Handler agentsApi({
     } on FormatException {
       throw const _Bad('body must be JSON');
     }
+  }
+
+  /// The caller's Radicale password from the Basic header (kept in memory
+  /// for the one listing, never logged).
+  String passwordOf(Request req) {
+    try {
+      final d = utf8.decode(
+          base64.decode(req.headers['authorization']!.substring(6).trim()));
+      return d.substring(d.indexOf(':') + 1);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// [v] (a JSON list of collection hrefs or paths) checked against the
+  /// caller's real collections on the upstream and returned in the stored
+  /// form: the path Radicale reports (`/user/space/`). A leading `/dav/` of
+  /// the app's proxy is accepted. Null stays null (all Spaces); an empty list
+  /// is kept (no Spaces) without asking the upstream.
+  Future<List<String>?> spacesOf(Request req, Object? v) async {
+    if (v == null) return null;
+    if (v is! List || v.any((x) => x is! String)) {
+      throw const _Bad('spaces must be null (all Spaces) or a list of hrefs');
+    }
+    final wanted = checkSpaces(v.cast<String>());
+    if (wanted.isEmpty) return const [];
+    final user = userOf(req);
+    final List<CollectionInfo> found;
+    try {
+      found = await CollectionService(
+        home: upstream.replace(path: '/${Uri.encodeComponent(user)}/'),
+        username: user,
+        password: passwordOf(req),
+        httpClient: c,
+      ).list().timeout(const Duration(seconds: 10));
+    } on Object {
+      throw const _Bad('could not check the Spaces against the server');
+    }
+    String norm(String p) {
+      final t = p.replaceFirst(RegExp(r'^/+'), '');
+      return '/${t.endsWith('/') || t.isEmpty ? t : '$t/'}';
+    }
+
+    final byPath = <String, String>{};
+    for (final f in found) {
+      final canon = norm(f.href.path);
+      byPath[canon] = canon;
+      final cal = f.calendarHref;
+      if (cal != null) byPath[norm(cal.path)] = canon;
+    }
+    final out = <String>[];
+    for (final w in wanted) {
+      final p = Uri.tryParse(w)?.path ?? w;
+      var hit = byPath[norm(p)];
+      if (hit == null && norm(p).startsWith('/dav/')) {
+        hit = byPath[norm(norm(p).substring(4))];
+      }
+      if (hit == null) throw _Bad('unknown Space "$w"');
+      if (!out.contains(hit)) out.add(hit);
+    }
+    return out;
   }
 
   AgentRole roleOf(Object? v) {
@@ -205,11 +269,15 @@ Handler agentsApi({
           final role = roleOf(b['role']);
           final name = checkNewAgentName(b['name'] as String,
               forbid: basicUser(req.headers['authorization']));
+          final spaces =
+              b.containsKey('spaces') ? await spacesOf(req, b['spaces']) : null;
           final token = addAgent(agentsFile, name, role,
-              forbidName: basicUser(req.headers['authorization']));
+              forbidName: basicUser(req.headers['authorization']),
+              spaces: spaces);
           return json(201, {
             'name': name,
             'role': role.name,
+            'spaces': spaces,
             'token': token,
             'mcpUrl': mcpUrl,
             'mcpLocalUrl': mcpLocalUrl ?? localMcpUrl(mcpUrl),
@@ -324,8 +392,12 @@ Handler agentsApi({
           }
           wake = w as String?;
         }
+        final setSpaces = b.containsKey('spaces');
+        final spaces = setSpaces ? await spacesOf(req, b['spaces']) : null;
         final r = updateAgent(agentsFile, name,
             role: role,
+            setSpaces: setSpaces,
+            spaces: spaces,
             setWebhook: setHook,
             webhookUrl: url,
             setWake: setWake,
