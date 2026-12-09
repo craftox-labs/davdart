@@ -106,7 +106,10 @@ Server environment (off when `DAVDART_WAKE_EXEC` is unset):
 
 When an agent with `wake: "exec"` gets new inbox items (the same rule as webhooks: only items created after the
 setting was made, once each, retries with backoff, `failed` after 8 attempts), the server waits a few seconds so
-items opened together count once, then runs the program once. One run at a time per agent, killed after 120 s. The
+items opened together count once, then runs the program once, detached from the other agents' deliveries. One run at
+a time per agent (the wake test shares that lock and answers 429 while a run is active) and at most 2 runs at once
+across all agents. After 120 s the program gets SIGTERM, and 2 s later SIGKILL, together with its descendants found
+through /proc (Linux, best effort: a child that detaches with `setsid` or double-forks away is not found). The
 program gets only this environment, plus `PATH` and `HOME` inherited from the server:
 
 - `DAVDART_AGENT`: the agent name (validated, `[a-z0-9._-]`).

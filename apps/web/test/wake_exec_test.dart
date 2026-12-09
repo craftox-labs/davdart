@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -124,6 +125,35 @@ void main() {
       expect((await missing(const {})).error, 'failed');
     });
 
+    test('a timeout kills the whole tree, a grandchild included', () async {
+      final pidFile = '${dir.path}/child.pid';
+      final script = '${dir.path}/tree.sh';
+      // Ignores TERM (so the SIGKILL step is exercised) and parks a child.
+      File(script).writeAsStringSync(
+          "#!/bin/sh\ntrap '' TERM\nsleep 60 &\necho \$! > \"\$1\"\nwait\n");
+      Process.runSync('chmod', ['700', script]);
+      final run = execWakeRunner(script,
+          args: [pidFile],
+          timeout: const Duration(milliseconds: 500),
+          killGrace: const Duration(milliseconds: 200));
+      final r = await run(const {});
+      expect(r.error, 'timeout');
+      final pid = int.parse(File(pidFile).readAsStringSync().trim());
+      bool alive() {
+        try {
+          final st = File('/proc/$pid/stat').readAsStringSync();
+          return !st.substring(st.lastIndexOf(')') + 2).startsWith('Z');
+        } on FileSystemException {
+          return false;
+        }
+      }
+
+      for (var i = 0; i < 40 && alive(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(alive(), isFalse, reason: 'grandchild must be gone');
+    }, skip: Platform.isLinux ? null : 'needs /proc');
+
     test('feature is off without DAVDART_WAKE_EXEC', () {
       expect(wakeRunnerFromEnv(const {}), isNull);
       expect(wakeRunnerFromEnv(const {'DAVDART_WAKE_EXEC': ' '}), isNull);
@@ -175,6 +205,7 @@ void main() {
       items = [_item('old', now.subtract(const Duration(days: 1)))];
       final d = make();
       await d.tick();
+      await d.idle();
       expect(runs, isEmpty);
       items = [
         ...items,
@@ -183,7 +214,9 @@ void main() {
       ];
       now = now.add(const Duration(minutes: 2));
       await d.tick();
+      await d.idle();
       await d.tick();
+      await d.idle();
       expect(runs, hasLength(1), reason: 'once, not per item or per tick');
       expect(runs.single, {
         'DAVDART_AGENT': 'maus',
@@ -201,34 +234,83 @@ void main() {
         return const WebhookResult(null, 'failed');
       });
       await d.tick();
+      await d.idle();
       items = [_item('n1', now.add(const Duration(minutes: 1)))];
       now = now.add(const Duration(minutes: 2));
       await d.tick();
+      await d.idle();
       expect(calls, 1);
       await d.tick();
+      await d.idle();
       expect(calls, 1, reason: 'backoff not elapsed');
       for (var i = 0; i < maxWebhookAttempts + 2; i++) {
         now = now.add(const Duration(hours: 2));
         await d.tick();
+      await d.idle();
       }
       expect(calls, maxWebhookAttempts, reason: 'gives up (failed state)');
     });
 
-    test('a hostile uid is never passed to the program', () async {
+    test('a bad uid is dropped; the good ones still wake the agent', () async {
       final d = make();
       await d.tick();
+      await d.idle();
+      final t = now.add(const Duration(minutes: 1));
+      items = [_item(r'x;$(id)', t), _item('good1', t), _item('good2', t)];
+      now = now.add(const Duration(minutes: 2));
+      await d.tick();
+      await d.idle();
+      expect(runs, hasLength(1));
+      expect(runs.single['DAVDART_ITEM_UIDS'], 'good1,good2');
+      expect(runs.single['DAVDART_ITEM_COUNT'], '2');
+      await d.tick();
+      await d.idle();
+      expect(runs, hasLength(1), reason: 'the bad item is failed, not retried');
+    });
+
+    test('only bad uids: nothing runs', () async {
+      final d = make();
+      await d.tick();
+      await d.idle();
       items = [_item(r'x;$(id)', now.add(const Duration(minutes: 1)))];
       now = now.add(const Duration(minutes: 2));
       await d.tick();
+      await d.idle();
       expect(runs, isEmpty);
+    });
+
+    test('a long wake run does not hold up the tick or other agents',
+        () async {
+      final gate = Completer<void>();
+      final d = make(wake: (env) async {
+        await gate.future;
+        runs.add(env);
+        return const WebhookResult(200);
+      });
+      await d.tick();
+      await d.idle();
+      items = [_item('n1', now.add(const Duration(minutes: 1)))];
+      now = now.add(const Duration(minutes: 2));
+      await d.tick(); // returns while the run is still pending
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(runs, isEmpty);
+      expect(d.gate.busy, contains('maus'));
+      expect(d.gate.running, 1);
+      gate.complete();
+      await d.idle();
+      expect(runs, hasLength(1));
+      expect(d.gate.busy, isEmpty);
+      expect(d.gate.running, 0);
     });
 
     test('feature off: wake=exec agents are ignored', () async {
       final d = make(off: true);
       await d.tick();
+      await d.idle();
       items = [_item('n1', now.add(const Duration(minutes: 1)))];
       now = now.add(const Duration(minutes: 2));
       await d.tick();
+      await d.idle();
       expect(runs, isEmpty);
     });
   });
@@ -311,6 +393,42 @@ void main() {
           (await call(h, 'POST', 'agents', {'name': r'$(id)', 'role': 'reader'}))
               .statusCode,
           400);
+    });
+
+    test('wake/test: refused while that agent is busy or the cap is reached',
+        () async {
+      final gate = WakeGate();
+      final hold = Completer<void>();
+      final h = agentsApi(
+        upstream: Uri.parse('http://radicale:5232'),
+        agentsFile: file,
+        client: MockClient((r) async => http.Response('', 207)),
+        wakeGate: gate,
+        pingWake: (a) async {
+          await hold.future;
+          return const WebhookResult(200);
+        },
+      );
+      addAgent(file, 'helper', AgentRole.contributor);
+      addAgent(file, 'other', AgentRole.contributor);
+      await call(h, 'PATCH', 'agents/helper', {'wake': 'exec'});
+      await call(h, 'PATCH', 'agents/other', {'wake': 'exec'});
+      final first = call(h, 'POST', 'agents/helper/wake/test');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect((await call(h, 'POST', 'agents/helper/wake/test')).statusCode, 429,
+          reason: 'second test for the same agent');
+      gate.busy.add('other'); // a dispatcher run for it
+      expect((await call(h, 'POST', 'agents/other/wake/test')).statusCode, 429);
+      gate.busy.remove('other');
+      gate.running = WakeGate.maxRunning;
+      expect((await call(h, 'POST', 'agents/other/wake/test')).statusCode, 429,
+          reason: 'global cap');
+      gate.running = 1;
+      hold.complete();
+      expect((await first).statusCode, 200);
+      expect(gate.busy, isEmpty);
+      expect(gate.running, 0);
+      expect((await call(h, 'POST', 'agents/helper/wake/test')).statusCode, 200);
     });
 
     test('wake/test: ok, timeout, not configured, wrong kind, rate limit',
