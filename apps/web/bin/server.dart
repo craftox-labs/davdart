@@ -71,6 +71,7 @@ Future<void> main(List<String> args) async {
   // Built-in wake: off unless DAVDART_WAKE_EXEC names a program (no shell);
   // DAVDART_WAKE_EXEC_ARGS adds space-separated arguments.
   final wakeRun = wakeRunnerFromEnv(env);
+  final wakeGate = WakeGate();
   if (upstreamEnv != null &&
       upstreamEnv.isNotEmpty &&
       File(agentsFile).existsSync()) {
@@ -86,6 +87,7 @@ Future<void> main(List<String> args) async {
             '$home/.local/state/davdart/webhooks.json',
         send: hookSender,
         wake: wakeRun,
+        gate: wakeGate,
         interval: Duration(seconds: secs < 1 ? 15 : secs),
       ).start();
     } catch (e) {
@@ -105,6 +107,7 @@ Future<void> main(List<String> args) async {
             payload: const {},
             now: DateTime.now(),
           ),
+          wakeGate: wakeGate,
           pingWake: wakeRun == null
               ? null
               : (a) async {

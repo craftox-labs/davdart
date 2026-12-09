@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io' show IOException;
 
 import 'package:davdart/agent_registry.dart';
-import 'package:davdart_web/webhook_dispatcher.dart' show WebhookResult;
+import 'package:davdart_web/webhook_dispatcher.dart' show WakeGate, WebhookResult;
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 
@@ -44,6 +44,7 @@ Handler agentsApi({
   DateTime Function()? clock,
   Future<WebhookResult> Function(AgentEntry agent)? pingWebhook,
   Future<WebhookResult> Function(AgentEntry agent)? pingWake,
+  WakeGate? wakeGate,
 }) {
   final c = client ?? http.Client();
   final now = clock ?? DateTime.now;
@@ -244,7 +245,25 @@ Handler agentsApi({
           return err(429, 'too many webhook tests, try later');
         }
         hits.add(now());
-        final r = await ping(e);
+        // One wake run per agent at a time (shared with the dispatcher) and
+        // a global cap on concurrent runs.
+        final gate = isWake ? wakeGate : null;
+        if (gate != null) {
+          if (gate.busy.contains(name) || gate.full) {
+            return err(429, 'busy: a wake run is already active, try again shortly');
+          }
+          gate.busy.add(name);
+          gate.running++;
+        }
+        final WebhookResult r;
+        try {
+          r = await ping(e);
+        } finally {
+          if (gate != null) {
+            gate.busy.remove(name);
+            gate.running--;
+          }
+        }
         if (isWake) {
           const wakeClasses = {'not_configured', 'failed', 'timeout'};
           return json(200, {
