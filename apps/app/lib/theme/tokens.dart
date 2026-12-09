@@ -193,6 +193,19 @@ class SpaceTokens {
   /// Gap between sections of a page (a label and its content group).
   double get sectionGap => xxl;
 
+  /// Left and right padding of an item page's columns (the title row uses the
+  /// same, so the title lines up with the text).
+  double get itemPaddingH => xxl;
+
+  /// Top padding of an item page's scrolling columns.
+  double get itemPaddingTop => md;
+
+  /// Bottom padding of an item page's scrolling columns.
+  double get itemPaddingBottom => huge;
+
+  /// Gap between an item page's rail sections (Comments over Activity).
+  double get itemSectionGap => xl;
+
   /// Padding inside a card.
   double get cardPadding => md;
 

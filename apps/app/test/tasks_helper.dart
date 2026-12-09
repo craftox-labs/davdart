@@ -60,6 +60,9 @@ Task mkTask(
   lastModified: DateTime.now().toUtc(),
 );
 
+/// The pref that holds the one-column item page's Properties state.
+const propertiesCollapsedPref = 'davdart.item-properties-collapsed.v1';
+
 /// Pumps the app on a Space holding [notes] and [tasks].
 Future<AppState> pumpTasksApp(
   WidgetTester t, {
@@ -72,6 +75,7 @@ Future<AppState> pumpTasksApp(
   bool notesReadOnly = false,
   Space? into,
   TaskStore? taskStore,
+  bool propertiesOpen = true,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -91,9 +95,14 @@ Future<AppState> pumpTasksApp(
       await src.saveEvent(e);
     }
   });
+  final store = prefs ?? MemoryStorage();
+  // The peek and narrow item pages start with Properties collapsed; most
+  // tests drive the rows, so they start open (propertiesOpen: false keeps the
+  // default).
+  if (propertiesOpen) store.write(propertiesCollapsedPref, 'false');
   final s = FlagState(
     src,
-    prefs: prefs ?? MemoryStorage(),
+    prefs: store,
     readOnly: readOnly,
     notesReadOnly: notesReadOnly,
   );

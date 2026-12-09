@@ -52,7 +52,7 @@ class PropertiesSection extends StatelessWidget {
         children: [
           PropertySection(rows: rows),
           if (extraRows.isNotEmpty) ...[
-            SizedBox(height: t.space.md),
+            SizedBox(height: t.space.cardGap),
             CollapsibleSection(
               key: const Key('more-fields-section'),
               id: 'more-fields',
@@ -158,7 +158,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
     final t = tokensOf(context);
     return [
       CommentsSection(state: _state, uid: _uid, composer: !pinned),
-      SizedBox(height: t.space.xl),
+      SizedBox(height: t.space.itemSectionGap),
       ActivitySection(state: _state, uid: _uid),
     ];
   }
@@ -175,10 +175,10 @@ class _ItemPageBodyState extends State<ItemPageBody> {
             child: SingleChildScrollView(
               controller: _state.nav.pageScroll(widget.area),
               padding: EdgeInsets.fromLTRB(
-                t.space.xxl,
-                t.space.md,
-                t.space.xxl,
-                t.space.huge,
+                t.space.itemPaddingH,
+                t.space.itemPaddingTop,
+                t.space.itemPaddingH,
+                t.space.itemPaddingBottom,
               ),
               child: Align(
                 alignment: Alignment.topCenter,
@@ -211,16 +211,17 @@ class _ItemPageBodyState extends State<ItemPageBody> {
   Widget _twoColumns(BuildContext context) {
     final t = tokensOf(context);
     final left = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         widget.header(true),
         Expanded(
           child: SingleChildScrollView(
             controller: _state.nav.pageScroll(widget.area),
             padding: EdgeInsets.fromLTRB(
-              t.space.xxl,
-              t.space.md,
+              t.space.itemPaddingH,
+              t.space.itemPaddingTop,
               0,
-              t.space.huge,
+              t.space.itemPaddingBottom,
             ),
             child: Column(
               key: widget.bodyKey,
@@ -245,9 +246,9 @@ class _ItemPageBodyState extends State<ItemPageBody> {
             controller: _rail,
             padding: EdgeInsets.fromLTRB(
               0,
-              t.space.md,
-              t.space.xxl,
-              t.space.xl,
+              t.space.itemPaddingTop,
+              t.space.itemPaddingH,
+              t.space.itemSectionGap,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,9 +267,9 @@ class _ItemPageBodyState extends State<ItemPageBody> {
             key: const Key('item-rail-composer'),
             padding: EdgeInsets.fromLTRB(
               0,
-              t.space.sm,
-              t.space.xxl,
-              t.space.lg,
+              t.space.rowGap,
+              t.space.itemPaddingH,
+              t.space.cardGap,
             ),
             child: ThreadComposer(state: _state, uid: _uid),
           ),
@@ -280,13 +281,18 @@ class _ItemPageBodyState extends State<ItemPageBody> {
         Expanded(
           child: SelectableBody(
             enabled: widget.selectable,
-            child: Grid12(
-              collapse: false,
-              fill: true,
-              cells: [
-                GridCell(span: 7, child: left),
-                GridCell(span: 5, child: rail),
-              ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: t.sizes.pageMax),
+                child: Grid12(
+                  collapse: false,
+                  fill: true,
+                  cells: [
+                    GridCell(span: 7, child: left),
+                    GridCell(span: 5, child: rail),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

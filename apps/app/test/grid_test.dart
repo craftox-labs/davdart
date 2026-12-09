@@ -135,6 +135,55 @@ void main() {
     }
   });
 
+  testWidgets('fill gives each cell the bounded height, to scroll on its own', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1200, 600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => FTheme(
+          data: buildTheme(Brightness.light, touch: false),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const SizedBox(height: 100),
+              Expanded(
+                child: Grid12(
+                  collapse: false,
+                  fill: true,
+                  cells: [
+                    GridCell(
+                      span: 7,
+                      child: SingleChildScrollView(
+                        child: SizedBox(key: const Key('a'), height: 2000),
+                      ),
+                    ),
+                    GridCell(span: 5, child: _cell('b', height: 10)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(t.takeException(), isNull);
+    final scroll = find.byType(SingleChildScrollView);
+    expect(t.getSize(scroll).height, 500);
+    expect(
+      t.getSize(_k('b')).width,
+      closeTo(t.getSize(_k('a')).width * 5 / 7, 20),
+    );
+    await t.drag(scroll, const Offset(0, -300));
+    await t.pump();
+    expect(t.getTopLeft(_k('a')).dy, lessThan(0));
+    expect(t.getTopLeft(_k('b')).dy, 100);
+  });
+
   test('a span outside 1..12 is refused', () {
     expect(
       () => GridCell(span: 0, child: const SizedBox()),

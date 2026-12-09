@@ -27,8 +27,10 @@ void main() {
       );
       final cap = Tokens.light.sizes.pageMax;
       expect(cap, greaterThanOrEqualTo(1100));
-      expect(column.width, lessThanOrEqualTo(cap + 0.5));
-      if (w > 2000) expect(column.width, closeTo(cap, 0.5));
+      // Two columns on the grid: the text column is 7 of 12 of the capped
+      // page, never wider than it.
+      expect(column.width, lessThanOrEqualTo(cap * 7 / 12 + 0.5));
+      if (w > 2000) expect(column.width, greaterThan(cap / 2));
       // The header's first element lines up with the content column.
       expect(check.left, closeTo(column.left, 0.5));
       expect(t.takeException(), isNull);

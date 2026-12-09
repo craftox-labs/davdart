@@ -4,7 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'card_box.dart';
-import 'comments_section.dart' show CommentsThread;
+import 'comments_section.dart' show CommentsSection;
 import 'empty_state.dart';
 import 'inbox_card.dart';
 import 'markdown_lite.dart';
@@ -227,16 +227,11 @@ class InboxDetail extends StatelessWidget {
           ),
         Padding(
           padding: EdgeInsets.only(top: t.space.cardGap),
-          child: Text(
-            'Comments',
-            style: t.type.captionStyle.copyWith(color: t.muted),
+          child: CommentsSection(
+            state: state,
+            uid: target.uid,
+            spaceId: target.spaceId,
           ),
-        ),
-        CommentsThread(
-          key: ValueKey('inbox-thread-${target.uid}'),
-          state: state,
-          uid: target.uid,
-          spaceId: target.spaceId,
         ),
       ],
     );
