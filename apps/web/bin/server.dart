@@ -88,6 +88,7 @@ Future<void> main(List<String> args) async {
         send: hookSender,
         wake: wakeRun,
         gate: wakeGate,
+        cooldown: wakeCooldownFromEnv(env),
         interval: Duration(seconds: secs < 1 ? 15 : secs),
       ).start();
     } catch (e) {

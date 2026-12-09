@@ -322,6 +322,7 @@ WakeRunner execWakeRunner(
 /// The runner configured by the operator, or null when the feature is off:
 /// `DAVDART_WAKE_EXEC` (program path, no shell) and optional
 /// `DAVDART_WAKE_EXEC_ARGS` (space-separated arguments, no quoting).
+/// [wakeCooldownFromEnv] reads `DAVDART_WAKE_COOLDOWN_SECONDS`.
 WakeRunner? wakeRunnerFromEnv(Map<String, String> env,
     {Duration timeout = const Duration(seconds: 120)}) {
   final exe = (env['DAVDART_WAKE_EXEC'] ?? '').trim();
@@ -331,6 +332,13 @@ WakeRunner? wakeRunnerFromEnv(Map<String, String> env,
       .where((a) => a.isNotEmpty)
       .toList();
   return execWakeRunner(exe, args: args, timeout: timeout, inherited: env);
+}
+
+/// Per-agent wake cooldown from `DAVDART_WAKE_COOLDOWN_SECONDS`: default 60,
+/// 0 disables, invalid or negative values fall back to the default.
+Duration wakeCooldownFromEnv(Map<String, String> env) {
+  final n = int.tryParse((env['DAVDART_WAKE_COOLDOWN_SECONDS'] ?? '').trim());
+  return Duration(seconds: n == null || n < 0 ? 60 : n);
 }
 
 /// Who is being woken right now, shared by the dispatcher and the wake test
@@ -390,6 +398,7 @@ class WebhookDispatcher {
     this.wake,
     WakeGate? gate,
     this.debounce = const Duration(seconds: 5),
+    this.cooldown = const Duration(seconds: 60),
     this.interval = const Duration(seconds: 15),
     this.maxItems = _defaultMaxItems,
     DateTime Function()? clock,
@@ -417,6 +426,12 @@ class WebhookDispatcher {
   /// Pause after new items are seen and before the program runs, so items
   /// opened together wake the agent once.
   final Duration debounce;
+
+  /// At most one automatic wake run per agent per window. Items arriving
+  /// inside it stay pending and are covered by one run when it ends (the next
+  /// round after that). Zero disables. The wake test endpoint ignores it.
+  final Duration cooldown;
+  final _lastWake = <String, DateTime>{};
   final Duration interval;
   final int maxItems;
   final DateTime Function() _now;
@@ -609,6 +624,13 @@ class WebhookDispatcher {
     }
 
     await scan(open);
+    if (exec && batch.isNotEmpty && _coolingDown(a.name)) {
+      // Not lost: the items stay pending and join the run after the window.
+      batch.clear();
+      if (dirty) _evict(items);
+      _save();
+      return;
+    }
     if (exec && batch.isNotEmpty) {
       // Debounce: wait, look again so items opened meanwhile join the run.
       await Future<void>.delayed(debounce);
@@ -644,6 +666,7 @@ class WebhookDispatcher {
           }
           final env = wakeEnv(a.name, 'inbox', [for (final b in good) b.$1.uid])!;
           gate.running++;
+          _lastWake[a.name] = now;
           final WebhookResult r;
           try {
             r = run == null
@@ -665,6 +688,12 @@ class WebhookDispatcher {
       _evict(items);
       _save();
     }
+  }
+
+  bool _coolingDown(String agent) {
+    if (cooldown <= Duration.zero) return false;
+    final last = _lastWake[agent];
+    return last != null && _now().difference(last) < cooldown;
   }
 
   /// Applies one attempt's result to an item's state; returns whether it

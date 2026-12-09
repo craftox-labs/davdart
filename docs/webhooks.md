@@ -103,6 +103,9 @@ Server environment (off when `DAVDART_WAKE_EXEC` is unset):
 - `DAVDART_WAKE_EXEC`: path of the program. Run directly, no shell.
 - `DAVDART_WAKE_EXEC_ARGS`: optional arguments, separated by single spaces (no quoting, so no argument can contain a
   space).
+- `DAVDART_WAKE_COOLDOWN_SECONDS`: at most one automatic wake run per agent per window (default 60, `0` disables).
+  Items arriving inside the window are not lost: they stay pending and one run covers all of them when it ends
+  (count and uids as usual). The wake test is not subject to it.
 
 When an agent with `wake: "exec"` gets new inbox items (the same rule as webhooks: only items created after the
 setting was made, once each, retries with backoff, `failed` after 8 attempts), the server waits a few seconds so

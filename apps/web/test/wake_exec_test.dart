@@ -168,7 +168,10 @@ void main() {
     late List<Map<String, String>> runs;
     late List<AgentEntry> agents;
 
-    WebhookDispatcher make({WakeRunner? wake, bool off = false}) =>
+    WebhookDispatcher make(
+            {WakeRunner? wake,
+            bool off = false,
+            Duration cooldown = Duration.zero}) =>
         WebhookDispatcher(
           agents: () => agents,
           source: (_) async => items,
@@ -182,6 +185,7 @@ void main() {
                     return const WebhookResult(200);
                   },
           debounce: Duration.zero,
+          cooldown: cooldown,
           clock: () => now,
           log: (_) {},
         );
@@ -301,6 +305,73 @@ void main() {
       expect(runs, hasLength(1));
       expect(d.gate.busy, isEmpty);
       expect(d.gate.running, 0);
+    });
+
+    Future<void> round(WebhookDispatcher d) async {
+      await d.tick();
+      await d.idle();
+    }
+
+    WebhookItem fresh(String uid) =>
+        _item(uid, now.add(const Duration(seconds: 1)));
+
+    test('cooldown: a burst coalesces into two runs, nothing lost', () async {
+      final d = make(cooldown: const Duration(seconds: 60));
+      now = now.add(const Duration(minutes: 1));
+      items = [fresh('a')];
+      await round(d);
+      expect(runs, hasLength(1));
+      for (final u in ['b', 'c', 'd']) {
+        now = now.add(const Duration(seconds: 10));
+        items = [...items, fresh(u)];
+        await round(d);
+      }
+      expect(runs, hasLength(1), reason: 'inside the window');
+      now = now.add(const Duration(seconds: 31));
+      await round(d);
+      await round(d);
+      expect(runs, hasLength(2));
+      expect(runs.last['DAVDART_ITEM_UIDS'], 'b,c,d');
+      expect(runs.last['DAVDART_ITEM_COUNT'], '3');
+    });
+
+    test('cooldown: agents are independent', () async {
+      agents = [
+        ...agents,
+        const AgentEntry(
+            name: 'other',
+            role: AgentRole.contributor,
+            sha256: 'y',
+            wake: 'exec',
+            wakeSince: '2026-01-01T11:00:00Z'),
+      ];
+      final d = make(cooldown: const Duration(seconds: 60));
+      now = now.add(const Duration(minutes: 1));
+      items = [fresh('a')];
+      await round(d);
+      expect(runs.map((r) => r['DAVDART_AGENT']).toSet(), {'maus', 'other'});
+      expect(runs, hasLength(2));
+    });
+
+    test('cooldown 0: every new item wakes at once', () async {
+      final d = make();
+      now = now.add(const Duration(minutes: 1));
+      items = [fresh('a')];
+      await round(d);
+      items = [...items, fresh('b')];
+      await round(d);
+      expect(runs, hasLength(2));
+      expect(runs.last['DAVDART_ITEM_UIDS'], 'b');
+    });
+
+    test('wake cooldown env: default 60, 0 disables, junk falls back', () {
+      expect(wakeCooldownFromEnv(const {}), const Duration(seconds: 60));
+      expect(wakeCooldownFromEnv(const {'DAVDART_WAKE_COOLDOWN_SECONDS': '0'}),
+          Duration.zero);
+      expect(wakeCooldownFromEnv(const {'DAVDART_WAKE_COOLDOWN_SECONDS': '5'}),
+          const Duration(seconds: 5));
+      expect(wakeCooldownFromEnv(const {'DAVDART_WAKE_COOLDOWN_SECONDS': 'x'}),
+          const Duration(seconds: 60));
     });
 
     test('feature off: wake=exec agents are ignored', () async {
@@ -429,6 +500,8 @@ void main() {
       expect(gate.busy, isEmpty);
       expect(gate.running, 0);
       expect((await call(h, 'POST', 'agents/helper/wake/test')).statusCode, 200);
+      expect((await call(h, 'POST', 'agents/helper/wake/test')).statusCode, 200,
+          reason: 'no cooldown on the test endpoint');
     });
 
     test('wake/test: ok, timeout, not configured, wrong kind, rate limit',
