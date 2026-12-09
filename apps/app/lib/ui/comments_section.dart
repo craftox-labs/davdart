@@ -79,16 +79,17 @@ class MentionSuggestions extends StatelessWidget {
   }
 }
 
-/// The Comments section of a note or task page: the thread oldest first and a
-/// composer at the bottom. Own comments can be edited and deleted.
-class CommentsSection extends StatelessWidget {
+/// The Comments section of a note, task or event page and of the Inbox
+/// preview: the composer on top, then the thread. A sort button in the header
+/// flips between oldest first (the default) and newest first; the choice is
+/// kept in the prefs for every item. Own comments can be edited and deleted.
+class CommentsSection extends StatefulWidget {
   const CommentsSection({
     super.key,
     required this.state,
     required this.uid,
     this.initiallyCollapsed = false,
     this.spaceId,
-    this.composer = true,
     this.showEmpty = false,
   });
   final AppState state;
@@ -102,16 +103,36 @@ class CommentsSection extends StatelessWidget {
   /// preview); see [CommentsThread.spaceId].
   final String? spaceId;
 
-  /// Puts the composer under the thread. False when the page pins a
-  /// [ThreadComposer] of its own elsewhere (the two-column rail).
-  final bool composer;
-
   /// Starts collapsed when nothing saved says otherwise; the choice is kept
   /// per item.
   final bool initiallyCollapsed;
 
+  /// The pref that holds the order ('true' for newest first).
+  static const sortPref = 'davdart.comments-newest-first.v1';
+
+  @override
+  State<CommentsSection> createState() => _CommentsSectionState();
+}
+
+class _CommentsSectionState extends State<CommentsSection> {
+  late bool _newest =
+      widget.state.prefs?.read(CommentsSection.sortPref) == 'true';
+
+  void _flip() {
+    setState(() => _newest = !_newest);
+    final prefs = widget.state.prefs;
+    if (_newest) {
+      prefs?.write(CommentsSection.sortPref, 'true');
+    } else {
+      prefs?.remove(CommentsSection.sortPref);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final uid = widget.uid;
+    final spaceId = widget.spaceId;
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
@@ -119,7 +140,7 @@ class CommentsSection extends StatelessWidget {
         final writable = spaceId == null
             ? state.editable
             : state.spaceWritable(spaceId);
-        if (comments.isEmpty && !writable && !showEmpty) {
+        if (comments.isEmpty && !writable && !widget.showEmpty) {
           return const SizedBox.shrink();
         }
         return CollapsibleSection(
@@ -129,7 +150,19 @@ class CommentsSection extends StatelessWidget {
           count: comments.isEmpty ? null : comments.length,
           prefs: state.prefs,
           prefKey: 'davdart.comments-collapsed.v1.$uid',
-          initiallyCollapsed: initiallyCollapsed,
+          initiallyCollapsed: widget.initiallyCollapsed,
+          trailing: comments.isEmpty
+              ? null
+              : IconAction(
+                  key: Key('comments-sort-$uid'),
+                  tooltip: _newest
+                      ? 'Newest first (tap for oldest first)'
+                      : 'Oldest first (tap for newest first)',
+                  icon: _newest
+                      ? FLucideIcons.arrowDownWideNarrow
+                      : FLucideIcons.arrowUpNarrowWide,
+                  onPress: _flip,
+                ),
           child: comments.isEmpty && !writable
               ? EmptyState('No comments', key: Key('comments-empty-$uid'))
               : CommentsThread(
@@ -137,7 +170,7 @@ class CommentsSection extends StatelessWidget {
                   state: state,
                   uid: uid,
                   spaceId: spaceId,
-                  composer: composer,
+                  newestFirst: _newest,
                 ),
         );
       },
@@ -190,14 +223,14 @@ class CommentsThread extends StatefulWidget {
     required this.uid,
     this.limit,
     this.spaceId,
-    this.composer = true,
+    this.newestFirst = false,
   });
   final AppState state;
   final String uid;
   final int? limit;
 
-  /// Shows the composer under the comments (when the Space is writable).
-  final bool composer;
+  /// Lists the newest comment first (the composer is on top either way).
+  final bool newestFirst;
 
   /// The Space the item lives in when it is not the open one (the Inbox page's
   /// preview): comments are read from and sent to that Space, and its rows
@@ -223,11 +256,14 @@ class _CommentsThreadState extends State<CommentsThread> {
         final all = state.commentsFor(uid, spaceId: spaceId);
         final cap = widget.limit;
         final hidden = cap == null || _all ? 0 : all.length - cap;
-        final comments = hidden > 0 ? all.sublist(all.length - cap!) : all;
+        final shown = hidden > 0 ? all.sublist(all.length - cap!) : all;
+        final comments = widget.newestFirst ? shown.reversed.toList() : shown;
         final now = DateTime.now();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (state.spaceWritable(spaceId))
+              ThreadComposer(state: state, uid: uid, spaceId: spaceId),
             if (hidden > 0)
               Align(
                 alignment: Alignment.centerLeft,
@@ -251,11 +287,6 @@ class _CommentsThreadState extends State<CommentsThread> {
                   readOnly: spaceId != null,
                 ),
               ),
-            if (widget.composer && state.spaceWritable(spaceId))
-              Padding(
-                padding: EdgeInsets.only(top: t.space.lg),
-                child: ThreadComposer(state: state, uid: uid, spaceId: spaceId),
-              ),
           ],
         );
       },
@@ -263,9 +294,8 @@ class _CommentsThreadState extends State<CommentsThread> {
   }
 }
 
-/// The composer that adds a comment to item [uid]: the one a thread shows
-/// under its comments, or a page pins at the foot of its rail. Nothing in a
-/// read-only Space.
+/// The composer that adds a comment to item [uid], on top of a thread.
+/// Nothing in a read-only Space.
 class ThreadComposer extends StatelessWidget {
   const ThreadComposer({
     super.key,

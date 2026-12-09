@@ -52,31 +52,39 @@ Rect _r(WidgetTester t, Finder f) => t.getRect(f.first);
 
 void main() {
   for (final kind in ['note', 'task', 'event']) {
-    testWidgets('$kind page, wide: text left, rail right in order', (t) async {
+    testWidgets('$kind page, wide: Properties and text left, Comments right', (
+      t,
+    ) async {
       await _open(t, kind);
       final uid = {'note': 'n1', 'task': 'k1', 'event': 'e1'}[kind]!;
       final rail = _r(t, _k('item-rail'));
       final props = _r(t, _k('properties-section'));
       final comments = _r(t, _k('comments-$uid'));
       final activity = _r(t, _k('activity-$uid'));
-      final composer = _r(t, _k('item-rail-composer'));
+      final composer = _r(t, _k('comment-composer-$uid'));
       final title = _r(
         t,
         find.descendant(of: _k('main-note'), matching: _k('pane-title')),
       );
-      // The title is in the left column, the sections in the rail.
+      // Title and Properties in the left column, only discussion in the rail.
       expect(title.right, lessThanOrEqualTo(rail.left));
-      for (final r in [props, comments, activity, composer]) {
+      expect(props.right, lessThanOrEqualTo(rail.left));
+      expect(props.top, greaterThanOrEqualTo(title.bottom));
+      for (final r in [comments, activity, composer]) {
         expect(r.left, greaterThanOrEqualTo(rail.left - 0.5));
         expect(r.right, lessThanOrEqualTo(rail.right + 0.5));
       }
-      // Properties, Comments, Activity down the rail; the composer at its foot.
-      expect(props.bottom, lessThanOrEqualTo(comments.top + 0.5));
+      expect(_k('item-rail-composer'), findsNothing);
+      // Comments over Activity; the composer on top of the comments.
       expect(comments.bottom, lessThanOrEqualTo(activity.top + 0.5));
-      expect(composer.bottom, closeTo(rail.bottom, 40));
-      expect(composer.top, greaterThan(activity.top));
-      expect(_k('comment-field'), findsOneWidget);
-      // The shared section titles.
+      expect(composer.top, lessThan(_r(t, find.text('first comment')).top));
+      // The text sits under Properties.
+      if (kind == 'note') {
+        expect(
+          t.getTopLeft(find.text('Body text here')).dy,
+          greaterThanOrEqualTo(props.bottom),
+        );
+      }
       expect(find.text(ItemSection.properties.toUpperCase()), findsOneWidget);
       expect(find.text(ItemSection.comments.toUpperCase()), findsOneWidget);
       expect(find.text(ItemSection.activity.toUpperCase()), findsOneWidget);
@@ -95,7 +103,7 @@ void main() {
     for (final k in ['item_id', 'decided_by', 'github_ref']) {
       expect(_k('property-field-$k'), findsOneWidget);
     }
-    // They are in the rail, under the standard rows.
+    // They are under the standard rows.
     expect(
       _r(t, _k('property-field-item_id')).top,
       greaterThan(_r(t, _k('property-status')).bottom),
@@ -114,14 +122,14 @@ void main() {
       await s.openNote('n1', mode: OpenMode.main);
       await t.pumpAndSettle();
     });
-    final propsTop = _r(t, _k('properties-section')).top;
+    final railTop = _r(t, _k('comments-n1')).top;
     final firstLine = find.text('line 0');
     final bodyTop = t.getTopLeft(firstLine).dy;
     await t.drag(find.text('line 0'), const Offset(0, -300));
     await t.pumpAndSettle();
     // The body moved; the rail did not.
     expect(t.getTopLeft(firstLine).dy, lessThan(bodyTop - 100));
-    expect(_r(t, _k('properties-section')).top, propsTop);
+    expect(_r(t, _k('comments-n1')).top, railTop);
   });
 
   testWidgets('narrow: one column, Properties collapsed, then opens', (
@@ -165,22 +173,42 @@ void main() {
     );
   });
 
-  testWidgets('a tall draft and large text keep the rail scrolling', (t) async {
-    t.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    await _open(t, 'note', size: const Size(1280, 600));
-    // At this scale a header button overflows while the page opens (not the
-    // rail; it is gone once settled): clear it, the composer is what is under
-    // test.
-    t.takeException();
-    await t.enterText(
-      _k('comment-field'),
-      List.generate(30, (i) => 'draft line $i').join('\n'),
-    );
+  testWidgets('the sort button flips the order and is remembered', (t) async {
+    final s = await _open(t, 'task');
+    await s.addComment('k1', 'second comment');
     await t.pumpAndSettle();
-    final composer = _r(t, _k('item-rail-composer'));
-    final scroll = _r(t, _k('item-rail-scroll'));
-    expect(composer.height, lessThanOrEqualTo(600 * 0.4 + 40));
-    expect(scroll.height, greaterThan(600 * 0.3));
+    final cs = s.commentsFor('k1');
+    Finder row(int i) => _k('comment-${cs[i].uid}');
+    final sort = _k('comments-sort-k1');
+    expect(sort, findsOneWidget);
+    // Oldest first by default.
+    expect(_r(t, row(0)).top, lessThan(_r(t, row(1)).top));
+    await t.tap(sort);
+    await t.pumpAndSettle();
+    expect(_r(t, row(1)).top, lessThan(_r(t, row(0)).top));
+    // The composer stays above both.
+    expect(
+      _r(t, _k('comment-composer-k1')).bottom,
+      lessThanOrEqualTo(_r(t, row(1)).top),
+    );
+    expect(s.prefs!.read('davdart.comments-newest-first.v1'), 'true');
+    await t.tap(sort);
+    await t.pumpAndSettle();
+    expect(_r(t, row(0)).top, lessThan(_r(t, row(1)).top));
+    expect(s.prefs!.read('davdart.comments-newest-first.v1'), isNull);
+    // Lets forui's tooltip-exit timer of the pressed button run out.
+    await t.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('peek: composer on top, sort button present', (t) async {
+    final s = await pumpTasksApp(t, tasks: [mkTask('k1', summary: 'Pay rent')]);
+    await s.addComment('k1', 'first comment');
+    s.select('k1');
+    await t.pumpAndSettle();
+    expect(_k('comments-sort-k1'), findsOneWidget);
+    expect(
+      _r(t, _k('comment-composer-k1')).top,
+      lessThan(_r(t, find.text('first comment')).top),
+    );
   });
 }

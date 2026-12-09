@@ -642,7 +642,7 @@ final _rules = <_Rule>[
       'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 3,
       'lib/ui/command_palette.dart': 15,
-      'lib/ui/comments_section.dart': 12,
+      'lib/ui/comments_section.dart': 11,
       'lib/ui/count_badge.dart': 3,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,

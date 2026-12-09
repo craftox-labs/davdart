@@ -75,10 +75,9 @@ class PropertiesSection extends StatelessWidget {
 ///
 /// Wide (the main area's full page, at least [Tokens.gridBreakpoint] wide) it
 /// is two columns on the [Grid12], each scrolling on its own: the left holds
-/// the [header] (title row) and the text ([body], [bodyAfter], [footer]); the
-/// right rail holds Properties, then Comments (the composer pinned at the
-/// rail's foot) and Activity. The peek pane and narrow layouts keep one
-/// column: Properties (collapsed by default), the text, Comments, Activity.
+/// the [header] (title row), Properties and the text ([body], [bodyAfter],
+/// [footer]); the right rail holds Comments (composer on top) and Activity.
+/// The peek pane and narrow layouts keep one column: Properties (collapsed by default), the text, Comments, Activity.
 ///
 /// [discussion] false leaves Comments and Activity out (a note being edited).
 class ItemPageBody extends StatefulWidget {
@@ -154,14 +153,11 @@ class _ItemPageBodyState extends State<ItemPageBody> {
       SizedBox(height: h ?? tokensOf(context).space.sectionGap);
 
   /// Comments, then Activity.
-  List<Widget> _discussion(BuildContext context, {required bool pinned}) {
-    final t = tokensOf(context);
-    return [
-      CommentsSection(state: _state, uid: _uid, composer: !pinned),
-      SizedBox(height: t.space.itemSectionGap),
-      ActivitySection(state: _state, uid: _uid),
-    ];
-  }
+  List<Widget> _discussion(BuildContext context) => [
+    CommentsSection(state: _state, uid: _uid),
+    SizedBox(height: tokensOf(context).space.itemSectionGap),
+    ActivitySection(state: _state, uid: _uid),
+  ];
 
   Widget _oneColumn(BuildContext context) {
     final t = tokensOf(context);
@@ -194,7 +190,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
                       for (final w in widget.bodyAfter) ...[_gap(context), w],
                       if (widget.discussion) ...[
                         _gap(context),
-                        ..._discussion(context, pinned: false),
+                        ..._discussion(context),
                       ],
                       for (final w in widget.footer) ...[_gap(context), w],
                     ],
@@ -227,6 +223,8 @@ class _ItemPageBodyState extends State<ItemPageBody> {
               key: widget.bodyKey,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                widget.properties(true),
+                _gap(context),
                 ...widget.body,
                 for (final w in widget.bodyAfter) ...[_gap(context), w],
                 for (final w in widget.footer) ...[_gap(context), w],
@@ -236,53 +234,20 @@ class _ItemPageBodyState extends State<ItemPageBody> {
         ),
       ],
     );
-    final rail = Column(
-      key: const Key('item-rail'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            key: const Key('item-rail-scroll'),
-            controller: _rail,
-            padding: EdgeInsets.fromLTRB(
-              0,
-              t.space.itemPaddingTop,
-              t.space.itemPaddingH,
-              t.space.itemSectionGap,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                widget.properties(true),
-                if (widget.discussion) ...[
-                  _gap(context),
-                  ..._discussion(context, pinned: true),
-                ],
-              ],
-            ),
-          ),
-        ),
-        if (widget.discussion)
-          Padding(
-            key: const Key('item-rail-composer'),
-            padding: EdgeInsets.fromLTRB(
-              0,
-              t.space.rowGap,
-              t.space.itemPaddingH,
-              t.space.cardGap,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight:
-                    MediaQuery.sizeOf(context).height *
-                    t.sizes.railComposerMaxFraction,
-              ),
-              child: SingleChildScrollView(
-                child: ThreadComposer(state: _state, uid: _uid),
-              ),
-            ),
-          ),
-      ],
+    final rail = SingleChildScrollView(
+      key: const Key('item-rail-scroll'),
+      controller: _rail,
+      padding: EdgeInsets.fromLTRB(
+        0,
+        t.space.itemPaddingTop,
+        t.space.itemPaddingH,
+        t.space.itemPaddingBottom,
+      ),
+      child: Column(
+        key: const Key('item-rail'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [if (widget.discussion) ..._discussion(context)],
+      ),
     );
     return Column(
       children: [
