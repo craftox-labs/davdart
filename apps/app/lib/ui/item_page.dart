@@ -52,7 +52,7 @@ class PropertiesSection extends StatelessWidget {
         children: [
           PropertySection(rows: rows),
           if (extraRows.isNotEmpty) ...[
-            SizedBox(height: t.space.cardGap),
+            SizedBox(height: t.space.sectionStackGap),
             CollapsibleSection(
               key: const Key('more-fields-section'),
               id: 'more-fields',
@@ -149,13 +149,13 @@ class _ItemPageBodyState extends State<ItemPageBody> {
   AppState get _state => widget.state;
   String get _uid => widget.uid;
 
-  Widget _gap(BuildContext context, [double? h]) =>
-      SizedBox(height: h ?? tokensOf(context).space.sectionGap);
+  Widget _gap(BuildContext context) =>
+      SizedBox(height: tokensOf(context).space.sectionStackGap);
 
   /// Comments, then Activity.
   List<Widget> _discussion(BuildContext context) => [
     CommentsSection(state: _state, uid: _uid),
-    SizedBox(height: tokensOf(context).space.itemSectionGap),
+    _gap(context),
     ActivitySection(state: _state, uid: _uid),
   ];
 

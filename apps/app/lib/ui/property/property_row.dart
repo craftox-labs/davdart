@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../list_page_parts.dart' show ListLead;
 import '../surface.dart';
 import '../theme.dart';
 
@@ -119,8 +120,16 @@ class _PropertyRowState extends State<PropertyRow> {
               width: t.property.labelWidth,
               child: Row(
                 children: [
-                  Icon(widget.icon, size: t.property.labelIcon, color: t.muted),
-                  SizedBox(width: t.property.labelIconGap),
+                  // The shared list lead: the icon is centred in the glyph
+                  // column (under a section's chevron) and the label starts
+                  // at the row-title x (under the section's label).
+                  ListLead(
+                    glyph: Icon(
+                      widget.icon,
+                      size: t.property.labelIcon,
+                      color: t.muted,
+                    ),
+                  ),
                   Expanded(
                     child: Text(
                       widget.label,

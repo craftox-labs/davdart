@@ -244,10 +244,10 @@ void main() {
         await s.addComment(uid, 'note $i');
       }
       await t.pumpAndSettle();
-      // A plain card (no toggle) under Upcoming, in the left column, with a
-      // count badge in its header.
-      expect(_k('$id-toggle'), findsNothing);
-      final comments = t.getRect(_k(id));
+      // The shared Comments section in a card under Upcoming, in the left
+      // column, with a count badge in its header.
+      expect(_k('$id-toggle'), findsOneWidget);
+      final comments = t.getRect(_k('comments-card-$uid'));
       final upcoming = t.getRect(_k('overview-upcoming'));
       expect(comments.left, closeTo(upcoming.left, 1));
       expect(comments.top, greaterThanOrEqualTo(upcoming.bottom));

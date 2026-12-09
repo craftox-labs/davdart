@@ -306,7 +306,12 @@ class _OverviewTab extends StatelessWidget {
                 about,
                 byStatus,
                 upcoming,
-                if (uid != null) CommentsCard(state: state, uid: uid),
+                if (uid != null) CommentsSection(
+                    state: state,
+                    uid: uid,
+                    limit: 5,
+                    boxed: true,
+                  ),
               ],
             ),
           ),

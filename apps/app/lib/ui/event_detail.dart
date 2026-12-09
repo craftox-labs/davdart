@@ -350,7 +350,7 @@ ItemHeader(
       body: [
         if (edit || event.description.trim().isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(bottom: t.space.rowGap),
+            padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
             child: SectionLabel('Description'),
           ),
         _description(context, event, draft, edit, bodyTap),

@@ -269,7 +269,6 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                   onChanged: (collapsed) => openMap[name] = !collapsed,
                   leading: StatusDot(dotOf(name)),
                   trailing: widget.headerAction?.call(name),
-                  headerPadding: EdgeInsets.only(bottom: t.space.sm),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

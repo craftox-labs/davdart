@@ -50,7 +50,7 @@ class ChildTasks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: t.space.xs),
+          padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
           child: SectionLabel(
             kids.isEmpty ? 'Tasks' : 'Tasks (${kids.length})',
             textKey: Key('child-tasks-label-$parentUid'),
@@ -393,7 +393,7 @@ ItemHeader(
       body: [
         if (edit || task.description.trim().isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(bottom: t.space.rowGap),
+            padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
             child: SectionLabel('Description'),
           ),
         _description(context, task, draft, edit, bodyTap),
