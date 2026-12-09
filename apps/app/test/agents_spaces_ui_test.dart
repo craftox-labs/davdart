@@ -235,5 +235,32 @@ void main() {
       await t.pumpAndSettle();
       expect(api.agents.single.spaces, [_home, _work]);
     });
+
+    testWidgets('a re-save after a failed wake uses the last saved Spaces',
+        (t) async {
+      final api = FakeAgentsApi([_agent('bot', [_home])]);
+      final s = await _pump(t, api);
+      await _open(t, s);
+      await _edit(t, 'bot');
+      await t.tap(_k('agent-space-$_work'));
+      await t.pumpAndSettle();
+      // a webhook with no saved address makes the wake step fail
+      await t.tap(_k('connect-wake-webhook'));
+      await t.pumpAndSettle();
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(api.agents.single.spaces, [_home, _work]);
+      expect(_k('agent-edit-save'), findsOneWidget, reason: 'wake failed');
+      // revert to the original list: it differs from what the server holds
+      await t.tap(_k('agent-space-$_work'));
+      await t.pumpAndSettle();
+      await t.tap(_k('agent-edit-save'));
+      await t.pumpAndSettle();
+      expect(api.calls.where((c) => c.startsWith('spaces')).toList(), [
+        'spaces bot $_home,$_work',
+        'spaces bot $_home',
+      ]);
+      expect(api.agents.single.spaces, [_home]);
+    });
   });
 }

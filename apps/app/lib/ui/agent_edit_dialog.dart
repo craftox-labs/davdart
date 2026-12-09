@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 
 import '../data/agents_api.dart';
@@ -14,6 +15,7 @@ class AgentEditFlow extends ChangeNotifier {
   AgentEditFlow(this.state, this.agent)
     : role = agent.role,
       _savedRole = agent.role,
+      _savedSpaces = agent.spaces == null ? null : [...agent.spaces!],
       access = SpaceAccess.of(agent) {
     access.addListener(() {
       error = null;
@@ -41,7 +43,9 @@ class AgentEditFlow extends ChangeNotifier {
 
   /// The Spaces the agent may use.
   final SpaceAccess access;
-  bool _spacesSaved = false;
+  /// What the server holds for the Spaces (null: all), updated after each
+  /// successful save so a later Save compares against it.
+  List<String>? _savedSpaces;
 
   AgentRole role;
   AgentRole _savedRole;
@@ -77,12 +81,12 @@ class AgentEditFlow extends ChangeNotifier {
         if (!_disposed) busy.value = false;
       }
     }
-    if (!_spacesSaved && !access.sameAs(agent)) {
+    if (!_sameSpaces(access.spaces, _savedSpaces)) {
       busy.value = true;
       try {
         final sp = access.spaces;
         await state.agents.change((a) => a.setSpaces(agent.name, sp));
-        _spacesSaved = true;
+        _savedSpaces = sp;
       } on AgentsApiException catch (e) {
         error = e.message;
         _redraw();
@@ -95,6 +99,9 @@ class AgentEditFlow extends ChangeNotifier {
     _redraw();
     return ok;
   }
+
+  static bool _sameSpaces(List<String>? a, List<String>? b) =>
+      a == null || b == null ? a == b : setEquals(a.toSet(), b.toSet());
 
   void close() {
     _disposed = true;
