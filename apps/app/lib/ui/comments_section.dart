@@ -77,7 +77,7 @@ class MentionSuggestions extends StatelessWidget {
 }
 
 /// The Comments section of a note, task or event page and of the Inbox
-/// preview: the composer on top, then the thread. A sort button in the header
+/// preview: the composer, then the header and thread. A sort button in the header
 /// flips between oldest first (the default) and newest first; the choice is
 /// kept in the prefs for every item. Own comments can be edited and deleted.
 class CommentsSection extends StatefulWidget {
@@ -308,7 +308,7 @@ class _CommentsThreadState extends State<CommentsThread> {
   }
 }
 
-/// The composer that adds a comment to item [uid], on top of a thread.
+/// The composer that adds a comment to item [uid], above a thread.
 /// Nothing in a read-only Space.
 class ThreadComposer extends StatelessWidget {
   const ThreadComposer({

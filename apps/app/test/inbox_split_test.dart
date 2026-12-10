@@ -142,8 +142,8 @@ void main() {
     // The right pane starts at the top of the page, level with the capture.
     expect(detail.top, closeTo(t.getRect(_k('inbox-capture-card')).top, 1));
     expect(empty.top, greaterThanOrEqualTo(detail.top));
-    // The Calendar's 8:4 split: the list takes 4 of 12 columns, the item pane
-    // 8, so the pane is twice the list plus a gap.
+    // Shared split (Tokens.splitSideSpan/splitMainSpan): list 4 of 12, item pane
+    // 8, so the pane is wider than twice the list.
     expect(detail.width, greaterThan(list.width * 2));
     // With nothing selected the right pane is a card too.
     expect(_k('inbox-detail-empty'), findsOneWidget);
@@ -157,7 +157,7 @@ void main() {
     );
   });
 
-  testWidgets('only the kinds with open items get a tab; all fit at 480', (
+  testWidgets('only the kinds with open items get a tab; all fit in the list column', (
     t,
   ) async {
     await _app(t);

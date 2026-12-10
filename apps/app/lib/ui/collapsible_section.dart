@@ -13,7 +13,7 @@ import 'theme.dart';
 /// the chevron in the glyph slot of the shared [ListLead] column and
 /// [leading] in its check slot, so the label starts at the x of the row
 /// titles under it and the chevron lines up with their icons. The gap between
-/// heading and body is [SpaceTokens.sectionHeadGap], applied here only.
+/// heading and body is [SpaceTokens.sectionHeadGap], applied between heading and body (and under [pinned]).
 ///
 /// The collapsed state is kept in [prefs] under [prefKey] when given. The toggle is keyed `'$id-toggle'`.
 ///
@@ -75,8 +75,8 @@ class CollapsibleSection extends StatefulWidget {
   final bool highlight;
   final Widget? child;
 
-  /// Shown above the heading whatever the collapsed state, a [sectionHeadGap]
-  /// over it (a composer); only [child] collapses, under the heading.
+  /// Shown above the heading whatever the collapsed state, with a [sectionHeadGap]
+  /// under it (a composer); only [child] collapses, under the heading.
   final Widget? pinned;
 
   @override
@@ -151,7 +151,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                         children: [
                           ListLead(
                             // A section with no body keeps the chevron slot
-                            // (dimmed), so the label's x never moves.
+                            // (dimmed): a visual cue that there is nothing to open.
                             glyph: Icon(
                               _isCollapsed || widget.child == null
                                   ? FLucideIcons.chevronRight

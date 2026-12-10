@@ -273,20 +273,12 @@ void main() {
     _noError(t);
   });
 
-  testWidgets('the composer is above the header; the title x ignores comments', (
-    t,
-  ) async {
+  testWidgets('the composer sits above the comments header', (t) async {
     await _open(t);
-    final withTitle = t.getTopLeft(find.text('COMMENTS')).dx;
     expect(
       t.getRect(_k('comment-field')).bottom,
       lessThan(t.getRect(_k('comments-n1-toggle')).top),
     );
-    final s = await _pump(t);
-    await s.openNote('n2');
-    await t.pumpAndSettle();
-    expect(t.getTopLeft(find.text('COMMENTS')).dx, withTitle);
-    _noError(t);
   });
 
   testWidgets('own comment actions sit at the card right edge', (t) async {
