@@ -22,6 +22,7 @@ import 'property/parent_property_picker.dart'
 import 'property/property_defs.dart';
 import 'property/property_picker.dart';
 import 'property/property_row.dart';
+import 'property_value.dart';
 import 'property/property_trigger.dart' show PropertyPopoverGroup;
 import 'property/tag_property_picker.dart';
 import 'repeat_fields.dart';
@@ -68,17 +69,8 @@ class EventDetail extends StatelessWidget {
     void whereTap() => state.startEventEdit(uid, focusLocation: true);
     void bodyTap() => state.startEventEdit(uid, focusBody: true);
 
-    /// A plain value of a row that is not a picker.
-    Widget value(String text, {Key? key}) => Text(
-      text,
-      key: key,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: t.type.bodyStyle,
-    );
-
-    final whenValue = value(eventWhen(event), key: const Key('event-when'));
-    final statusValue = value(
+    final whenValue = PropertyValue(eventWhen(event), key: const Key('event-when'));
+    final statusValue = PropertyValue(
       eventStatusName(status),
       key: const Key('event-status-text'),
     );
@@ -95,10 +87,10 @@ class EventDetail extends StatelessWidget {
           autoBegin: state.eventTextTargets(uid, location: true),
           onBegan: state.clearEventTextIntent,
           onCommit: (_) => state.commitEventText(uid),
-          preview: (text) => value(text, key: const Key('event-location')),
+          preview: (text) => PropertyValue(text, key: const Key('event-location')),
         );
       }
-      if (!edit) return value(event.location, key: const Key('event-location'));
+      if (!edit) return PropertyValue(event.location, key: const Key('event-location'));
       return FTappable(
         key: const Key('event-where-tap'),
         onPress: whereTap,
@@ -110,7 +102,7 @@ class EventDetail extends StatelessWidget {
                   maxLines: 1,
                   style: t.type.bodyStyle.copyWith(color: t.muted),
                 )
-              : value(event.location, key: const Key('event-location')),
+              : PropertyValue(event.location, key: const Key('event-location')),
         ),
       );
     }

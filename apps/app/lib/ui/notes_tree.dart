@@ -8,6 +8,7 @@ import '../state/note_drag.dart';
 import 'dot_badge.dart';
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
+import 'list_page_parts.dart' show ChevronToggle;
 import 'motion.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
@@ -162,19 +163,11 @@ List<Widget> notesTreeRows(
           child: Row(
             children: [
               SizedBox(
-                width: touchWide(context, t.sizes.chevronBox),
+                width: touchWide(context, t.sizes.listGlyph),
                 child: kids
-                    ? FTappable(
-                        semanticsLabel: open ? 'Collapse' : 'Expand',
-                        behavior: HitTestBehavior.opaque,
+                    ? ChevronToggle(
+                        open: open,
                         onPress: () => state.toggle(n.note.uid),
-                        child: Icon(
-                          open
-                              ? FLucideIcons.chevronDown
-                              : FLucideIcons.chevronRight,
-                          size: t.icons.md,
-                          color: t.muted,
-                        ),
                       )
                     : null,
               ),

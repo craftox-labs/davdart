@@ -3,7 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../data/key_value_storage.dart';
 import 'count_badge.dart';
-import 'list_page_parts.dart' show ListLead;
+import 'list_page_parts.dart' show ChevronToggle, ListLead;
 import 'section_label.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -146,34 +146,21 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                             ? t.sizes.touchTarget
                             : 0,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListLead(
-                            // A section with no body keeps the chevron slot
-                            // (dimmed): a visual cue that there is nothing to open.
-                            glyph: Icon(
-                              _isCollapsed || widget.child == null
-                                  ? FLucideIcons.chevronRight
-                                  : FLucideIcons.chevronDown,
-                              size: t.icons.lg,
-                              color: widget.child == null ? t.faint : t.muted,
-                            ),
-                            slot: widget.leading,
-                            reserveCheck: widget.reserveLeadCheck,
+                      child: SectionHeadRow(
+                        lead: ListLead(
+                          // A section with no body keeps the chevron slot
+                          // (dimmed): a visual cue that there is nothing to open.
+                          glyph: ChevronToggle(
+                            open: !_isCollapsed && widget.child != null,
+                            dim: widget.child == null,
                           ),
-                          Flexible(
-                            child: SectionLabel(
-                              widget.title,
-                              upper: widget.upper,
-                              highlight: widget.highlight,
-                            ),
-                          ),
-                          if (widget.count != null) ...[
-                            SizedBox(width: t.space.sm),
-                            CountBadge(widget.count!),
-                          ],
-                        ],
+                          slot: widget.leading,
+                          reserveCheck: widget.reserveLeadCheck,
+                        ),
+                        title: widget.title,
+                        upper: widget.upper,
+                        highlight: widget.highlight,
+                        count: widget.count,
                       ),
                     ),
                   ),
@@ -231,4 +218,42 @@ class _Toggle extends StatelessWidget {
           child: child,
         )
       : KeyedSubtree(key: toggleKey, child: child);
+}
+
+/// The one section header row: an optional [lead] column (a [ListLead] with
+/// the chevron, or a bare status dot), the [SectionLabel] title and a
+/// [CountBadge]. Collapsible sections and board columns both draw it, so the
+/// title and count sit the same way in every header.
+class SectionHeadRow extends StatelessWidget {
+  const SectionHeadRow({
+    super.key,
+    required this.title,
+    this.lead,
+    this.count,
+    this.upper = true,
+    this.highlight = false,
+  });
+  final String title;
+  final Widget? lead;
+  final int? count;
+  final bool upper;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?lead,
+        Flexible(
+          child: SectionLabel(title, upper: upper, highlight: highlight),
+        ),
+        if (count != null) ...[
+          SizedBox(width: t.space.sm),
+          CountBadge(count!),
+        ],
+      ],
+    );
+  }
 }

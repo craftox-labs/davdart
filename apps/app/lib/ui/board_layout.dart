@@ -7,7 +7,6 @@ import 'collapsible_section.dart';
 import 'content_grid.dart';
 import 'key_nav_ui.dart';
 import 'motion.dart';
-import 'section_label.dart';
 import 'page_layout.dart';
 import 'theme.dart';
 
@@ -202,28 +201,24 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Column header: its own tight inset, not a page or card role.
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              t.space.xs,
-              t.space.xs,
-              t.space.xs,
-              t.space.md,
-            ),
+            padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
             child: Row(
               children: [
-                StatusDot(dotOf(name)),
-                SizedBox(width: t.space.md),
-                SectionLabel(name),
-                SizedBox(width: t.space.sm),
-                Text(
-                  '${totals[name]}',
-                  style: t.type.captionStyle.copyWith(color: t.muted),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SectionHeadRow(
+                      lead: Padding(
+                        padding: EdgeInsets.only(right: t.space.md),
+                        child: StatusDot(dotOf(name)),
+                      ),
+                      title: name,
+                      count: totals[name],
+                    ),
+                  ),
                 ),
-                if (widget.headerAction?.call(name) case final action?) ...[
-                  const Spacer(),
-                  action,
-                ],
+                ?widget.headerAction?.call(name),
               ],
             ),
           ),

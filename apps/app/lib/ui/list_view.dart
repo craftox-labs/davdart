@@ -11,6 +11,7 @@ import 'drag_drop.dart';
 import 'chips.dart';
 import 'note_menu.dart';
 import 'empty_state.dart';
+import 'list_page_parts.dart' show ChevronToggle;
 import 'surface.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
@@ -68,21 +69,11 @@ class NoteListView extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: touchWide(context, t.sizes.listChevronBox),
+                  width: touchWide(context, t.sizes.listGlyph),
                   child: kids && !filtering
-                      ? FTappable(
-                          semanticsLabel: state.collapsed.contains(n.uid)
-                              ? 'Expand'
-                              : 'Collapse',
-                          behavior: HitTestBehavior.opaque,
+                      ? ChevronToggle(
+                          open: !state.collapsed.contains(n.uid),
                           onPress: () => state.toggle(n.uid),
-                          child: Icon(
-                            state.collapsed.contains(n.uid)
-                                ? FLucideIcons.chevronRight
-                                : FLucideIcons.chevronDown,
-                            size: t.icons.lg,
-                            color: t.muted,
-                          ),
                         )
                       : null,
                 ),

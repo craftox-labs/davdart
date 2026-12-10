@@ -642,7 +642,7 @@ final _rules = <_Rule>[
     allow: {
       'lib/ui/app.dart': 8,
       'lib/ui/app_actions.dart': 12,
-      'lib/ui/board_layout.dart': 6,
+      'lib/ui/board_layout.dart': 1,
       'lib/ui/board_view.dart': 4,
       // The bulk bar floats over the pane: its own top and bottom edge
       // insets and the gap between the count and the actions, not a page or
@@ -655,7 +655,7 @@ final _rules = <_Rule>[
       'lib/ui/count_badge.dart': 3,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
-      'lib/ui/detail_view.dart': 4,
+      'lib/ui/detail_view.dart': 3,
       'lib/ui/dot_badge.dart': 2,
       'lib/ui/drag_drop.dart': 2,
       'lib/ui/edit_note_dialog.dart': 2,
@@ -685,7 +685,7 @@ final _rules = <_Rule>[
       'lib/ui/side_panel.dart': 2,
       'lib/ui/sidebar.dart': 1,
       'lib/ui/tab_strip.dart': 8,
-      'lib/ui/task_detail.dart': 3,
+      'lib/ui/task_detail.dart': 2,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 11,
       'lib/ui/top_tab.dart': 2,
