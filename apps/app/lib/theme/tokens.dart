@@ -437,6 +437,7 @@ class SizeTokens {
     this.tableColStatus = 116,
     this.tableColProgress = 140,
     this.listRow = 44,
+    this.listRowCompact = 32,
     this.listCheckSlot = 20,
     this.listLead = 24,
     this.listGlyph = 18,
@@ -629,10 +630,14 @@ class SizeTokens {
   /// [Tokens.listLeadCheck]: this column plus the slot and its gap
   /// ([listCheckSlot]), derived rather than written out.
   ///
+  /// [listRowCompact] is the least height of a card or detail-pane row on a
+  /// wide layout (the narrow one keeps [touchTarget]).
+  ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
   /// column is [tableColStatus]).
   final double listRow,
+      listRowCompact,
       listCheckSlot,
       listLead,
       listGlyph,

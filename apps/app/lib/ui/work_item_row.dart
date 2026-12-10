@@ -15,7 +15,7 @@ import 'option_keys.dart' show KeyPopoverMenu;
 import 'parts.dart' show IconAction;
 import 'property/property_defs.dart'
     show priorityBucket, priorityText, statusWordOf;
-import 'surface.dart';
+import 'app_row.dart';
 import 'task_menu.dart';
 import 'task_parts.dart' show TaskCheckbox, dueLabel;
 import 'theme.dart';
@@ -297,29 +297,16 @@ class ListRowShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
-    final row = FTappable(
-      key: rowKey,
+    final row = AppRow(
+      tapKey: rowKey,
+      selected: selected || state.isSelected(uid),
       onPress:
           onPress ??
           () {
             if (state.selectClick(uid)) return;
             state.clickNote(uid);
           },
-      child: Surface(
-        selected: selected || state.isSelected(uid),
-        square: true,
-        constraints: BoxConstraints(
-          minHeight: narrowLayout(context)
-              ? t.sizes.touchTarget
-              : t.sizes.listRow,
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.inlineGapTight,
-          vertical: t.space.rowGap,
-        ),
-        child: Align(alignment: Alignment.centerLeft, child: child),
-      ),
+      child: child,
     );
     return navList == null
         ? row

@@ -667,7 +667,7 @@ final _rules = <_Rule>[
       'lib/ui/home_board.dart': 13,
       'lib/ui/inbox_card.dart': 1,
       'lib/ui/key_nav_ui.dart': 4,
-      'lib/ui/list_view.dart': 2,
+      'lib/ui/list_view.dart': 1,
       'lib/ui/markdown_lite.dart': 4,
       'lib/ui/mobile_item.dart': 2,
       'lib/ui/mobile_nav.dart': 8,
@@ -687,7 +687,7 @@ final _rules = <_Rule>[
       'lib/ui/tab_strip.dart': 8,
       'lib/ui/task_detail.dart': 2,
       'lib/ui/task_menu.dart': 3,
-      'lib/ui/task_parts.dart': 11,
+      'lib/ui/task_parts.dart': 9,
       'lib/ui/top_tab.dart': 2,
       'lib/ui/vim_field.dart': 2,
     },
@@ -837,6 +837,16 @@ void main() {
         isEmpty,
         reason: 'stale _privateWidgets entries: remove them',
       );
+    });
+
+    test('a full-width row fill is AppRow, not a hand-built Surface', () {
+      final bad = [
+        for (final f in _uiFiles())
+          if (!f.path.endsWith('app_row.dart') &&
+              _literal(f).contains(RegExp(r'Surface\(\s*[^)]*square: true')))
+            f.path,
+      ];
+      expect(bad, isEmpty);
     });
 
     test('the private-widget rule catches each shared-piece name', () {

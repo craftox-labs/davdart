@@ -14,7 +14,7 @@ import 'event_menu.dart';
 import 'overflow_tip.dart';
 import 'section_card.dart';
 import 'section_label.dart';
-import 'surface.dart';
+import 'app_row.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -235,13 +235,18 @@ class AgendaRow extends StatelessWidget {
         state.selectedTaskUid == uid;
     final dayText = dayLabel(entry.day).split(' ').take(2).join(' ');
 
-    final row = Surface(
+    void press() {
+      if (entry.isEvent) {
+        state.clickEvent(uid);
+      } else {
+        state.clickTask(uid);
+      }
+      onOpen?.call();
+    }
+
+    final row = AppRow(
       selected: selected,
-      square: true,
-      padding: EdgeInsets.symmetric(
-        horizontal: t.space.inlineGapTight,
-        vertical: t.space.rowGap,
-      ),
+      onPress: press,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -324,16 +329,7 @@ class AgendaRow extends StatelessWidget {
       ),
     );
 
-    void press() {
-      if (entry.isEvent) {
-        state.clickEvent(uid);
-      } else {
-        state.clickTask(uid);
-      }
-      onOpen?.call();
-    }
-
-    if (!entry.isEvent) return FTappable(onPress: press, child: row);
+    if (!entry.isEvent) return row;
     return EventContextMenu(
       state: state,
       uid: uid,
@@ -342,7 +338,7 @@ class AgendaRow extends StatelessWidget {
         uid: uid,
         source: NoteDragSource.list,
         label: entry.title,
-        child: FTappable(onPress: press, child: row),
+        child: row,
       ),
     );
   }
