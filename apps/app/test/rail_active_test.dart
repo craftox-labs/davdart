@@ -81,8 +81,10 @@ void main() {
       final (state, other) = await _app(t, side);
 
       // The personal group starts so that its first item is level with the
-      // page's title row.
+      // page's title row. No personal page is open yet.
       expect(t.getRect(_k('rail-home')).top, Tokens.light.railGroupTop);
+      expect(_k('ws-page-tasks'), findsNothing);
+      expect(_k('ws-page-calendar'), findsNothing);
 
       // Home: reached by the rail's own press, the side panel folded; at
       // startup, with the panel docked.
@@ -117,6 +119,25 @@ void main() {
       expect(state.workspacePage, WorkspacePage.notes);
       expect(state.sidebarCollapsed, isTrue);
       _expectJoinedTab(t, 'notes', side);
+
+      // Tasks and Events take the main area too, with empty tabs and the
+      // docked panel (and its header) folded away.
+      await t.tap(_k('rail-tasks'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-tasks'), findsOneWidget);
+      expect(state.workspacePage, WorkspacePage.tasks);
+      expect(state.tabs, isEmpty);
+      expect(state.sidebarCollapsed, isTrue);
+      expect(_k('home-page'), findsNothing);
+      expect(_k('side-header'), findsNothing);
+      _expectJoinedTab(t, 'tasks', side);
+      await t.tap(_k('rail-events'));
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      expect(state.workspacePage, WorkspacePage.calendar);
+      expect(state.sidebarCollapsed, isTrue);
+      expect(_k('side-header'), findsNothing);
+      _expectJoinedTab(t, 'events', side);
 
       // A workspace avatar, with that workspace's side panel docked.
       await t.tap(_k('rail-ws-$other'));
