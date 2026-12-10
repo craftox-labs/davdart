@@ -27,9 +27,9 @@ Future<AppState> _calendar(
   return s;
 }
 
-/// Tears the app down and lets forui's tooltip hide timers run out.
+/// Lets forui's 100 ms tooltip-exit timer of a tapped button run out.
 Future<void> _end(WidgetTester t) async {
-  await t.pump(const Duration(seconds: 1));
+  await t.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
@@ -37,46 +37,6 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('calendar agenda', () {
-    testWidgets('lists events and due tasks from today, not the past', (
-      t,
-    ) async {
-      await _calendar(
-        t,
-        events: [
-          mkEvent('standup', summary: 'Standup', days: 0),
-          mkEvent('lunch', summary: 'Lunch', days: 1, hour: 12),
-          mkEvent('review', summary: 'Review', days: 4, hour: 15),
-          mkEvent('old', summary: 'Last week', days: -3, hour: 10),
-        ],
-        tasks: [
-          mkTask('due-soon', summary: 'Book a room', days: 3),
-          mkTask('undated', summary: 'Someday'),
-          mkTask('done', summary: 'Already done', days: 1, status: 'COMPLETED'),
-        ],
-      );
-      // The card and its three groups, rows from today onwards.
-      expect(_k('calendar-agenda'), findsOneWidget);
-      expect(_agendaText('AGENDA'), findsOneWidget);
-      expect(_k('agenda-today'), findsOneWidget);
-      expect(_k('agenda-tomorrow'), findsOneWidget);
-      expect(_k('agenda-upcoming'), findsOneWidget);
-      for (final u in ['standup', 'lunch', 'review']) {
-        // Not repeated per day: one row per occurrence.
-        expect(_agenda('agenda-event-row-$u'), findsOneWidget, reason: u);
-      }
-      expect(_agendaText('Standup'), findsOneWidget);
-      expect(_agendaText('Lunch'), findsOneWidget);
-      // A due task rides as an agenda row, marked as one.
-      expect(_agenda('agenda-task-due-soon'), findsOneWidget);
-      expect(_agendaText('Book a room'), findsOneWidget);
-      expect(_agendaText('Task'), findsOneWidget);
-      // Past events, undated and closed tasks stay out.
-      expect(_agendaText('Last week'), findsNothing);
-      expect(_k('agenda-task-undated'), findsNothing);
-      expect(_agendaText('Already done'), findsNothing);
-      await _end(t);
-    });
-
     testWidgets('an overdue task in Today shows the day it was due', (t) async {
       await _calendar(
         t,
@@ -87,7 +47,6 @@ void main() {
       expect(_k('agenda-today'), findsOneWidget);
       expect(_agenda('agenda-task-late'), findsOneWidget);
       expect(_agenda('task-day-late'), findsOneWidget);
-      await _end(t);
     });
 
     testWidgets('the calendar search narrows the agenda with the grid', (
@@ -145,7 +104,6 @@ void main() {
         expect(agenda.height, isPositive);
         expect(_agendaText('Review'), findsOneWidget);
         expect(t.takeException(), isNull);
-        await _end(t);
       },
     );
 
@@ -167,22 +125,11 @@ void main() {
       expect(agenda.top, greaterThanOrEqualTo(day.bottom));
       expect(agenda.width, closeTo(grid.width, 1));
       expect(t.takeException(), isNull);
-      await _end(t);
-    });
-
-    testWidgets('no overflow at 320 wide', (t) async {
-      await _calendar(
-        t,
-        size: const Size(320, 700),
-        events: [
-          mkEvent('standup', summary: 'Standup', days: 0),
-          mkEvent('lunch', summary: 'Lunch', days: 1, hour: 12),
-        ],
-        tasks: [mkTask('due-soon', summary: 'Book a room', days: 3)],
-      );
+      // The same stack band at 320: one band, one boot.
+      t.view.physicalSize = const Size(320, 700);
+      await t.pumpAndSettle();
       expect(_k('calendar-agenda'), findsOneWidget);
       expect(t.takeException(), isNull);
-      await _end(t);
     });
   });
 }

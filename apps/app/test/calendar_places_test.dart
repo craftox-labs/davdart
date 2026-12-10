@@ -59,31 +59,25 @@ void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
-  testWidgets('a chip opens its event in a project Calendar', (t) async {
-    // Wide enough for the calendar's chips (the grid needs 600 px of its own).
-    final s = await _app(t);
-    s.openProjectTab('p');
-    s.setProjectTab('p', ProjectTab.calendar);
-    await t.pumpAndSettle();
-    final day = wallDay(wallNow(DateTime.now()));
-    final id = '${day.year}-${day.month}-${day.day}';
-    // The project's own event's chip opens it.
-    await t.tap(
-      find.descendant(
-        of: find.byKey(Key('calendar-day-$id')),
-        matching: find.text('Project ev'),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(s.peekUid, 'pe');
-  });
-
   testWidgets(
-    'a project Calendar shows that project items only, and adds to it',
+    'a project Calendar shows that project items only, adds to it, and a chip opens its event',
     (t) async {
       final s = await _app(t);
       s.openProjectTab('p');
       s.setProjectTab('p', ProjectTab.calendar);
+      await t.pumpAndSettle();
+      // The project's own event's chip opens it.
+      final day0 = wallDay(wallNow(DateTime.now()));
+      final id = '${day0.year}-${day0.month}-${day0.day}';
+      await t.tap(
+        find.descendant(
+          of: find.byKey(Key('calendar-day-$id')),
+          matching: find.text('Project ev'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(s.peekUid, 'pe');
+      s.select(null);
       await t.pumpAndSettle();
       expect(_k('proj-calendar-tab'), findsOneWidget);
       expect(find.text('Project ev'), findsWidgets);
@@ -105,35 +99,18 @@ void main() {
       expect(made.dtstart!.localDay, day);
       // Added in the project, not Personal.
       expect(made.parentUid, 'p');
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     },
   );
 
-  testWidgets('with no day picked the panel follows its saved prefs', (
-    t,
-  ) async {
-    final storage = MemoryStorage();
-    storage.write('davdart.events.upcoming.collapsed.v1', 'true');
-    final s = await pumpTasksApp(
-      t,
-      prefs: storage,
-      events: [mkEvent('ev-later', summary: 'Later ev', days: 5)],
-    );
-    s.setSection(Section.events);
-    await t.pumpAndSettle();
-    expect(s.homeDay, isNull);
-    expect(_k('calendar-day-pin'), findsNothing);
-    expect(
-      find.descendant(of: _k('events-panel'), matching: find.text('Later ev')),
-      findsNothing,
-    );
-  });
-
   testWidgets(
-    'a project Calendar takes its subfolders, never another project',
+    'with no day picked the panel follows prefs; subfolders stay in their own project',
     (t) async {
+      final storage = MemoryStorage();
+      storage.write('davdart.events.upcoming.collapsed.v1', 'true');
       final s = await pumpTasksApp(
         t,
+        prefs: storage,
         notes: [
           _folder('c', 'Projects', container: true),
           _folder('p', 'Alpha', parent: 'c'),
@@ -141,11 +118,23 @@ void main() {
           _folder('q', 'Beta', parent: 'c'),
         ],
         events: [
+          mkEvent('ev-later', summary: 'Later ev', days: 5),
           mkEvent('p1', summary: 'Alpha ev', days: 0, parent: 'p'),
           mkEvent('p2', summary: 'Alpha sub ev', days: 0, parent: 'ps'),
           mkEvent('q1', summary: 'Beta ev', days: 0, parent: 'q'),
         ],
         tasks: [mkTask('p3', summary: 'Alpha sub task', days: 0, parent: 'ps')],
+      );
+      s.setSection(Section.events);
+      await t.pumpAndSettle();
+      expect(s.homeDay, isNull);
+      expect(_k('calendar-day-pin'), findsNothing);
+      expect(
+        find.descendant(
+          of: _k('events-panel'),
+          matching: find.text('Later ev'),
+        ),
+        findsNothing,
       );
       s.openProjectTab('p');
       s.setProjectTab('p', ProjectTab.calendar);
@@ -171,7 +160,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Beta ev'), findsWidgets);
       expect(find.text('Alpha ev'), findsNothing);
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     },
   );
 }
