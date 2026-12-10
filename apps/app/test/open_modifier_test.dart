@@ -175,6 +175,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(row);
         await t.pumpAndSettle();
+        expect(s.activeTab?.id, uid);
         expect(s.mainItemUid, uid);
         expect(s.peekUid, isNull);
       });

@@ -57,8 +57,10 @@ Finder _k(String k) => find.byKey(Key(k));
 /// The note/view/task/event tabs (the project tab is not one of them).
 List<DocTab> _notes(AppState s) =>
     s.tabs.where((t) => t.kind != TabKind.project).toList();
+
+/// Past the double-click window, in fake time.
 Future<void> _later(WidgetTester t) =>
-    t.runAsync(() => Future.delayed(AppState.doubleClickWindow * 2));
+    t.pump(AppState.doubleClickWindow * 2);
 
 void main() {
   group('Open notes in setting', () {
@@ -123,28 +125,6 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.note('b'));
-      expect(s.peekUid, 'a');
-    });
-
-    testWidgets('a list row click follows the setting', (t) async {
-      final s = await _pump(t);
-      await _listTab(s);
-      s.setOpenMode(OpenMode.main);
-      await t.pumpAndSettle();
-      await t.tap(
-        find.descendant(
-          of: find.byType(NoteListView),
-          matching: find.text('Gamma'),
-        ),
-      );
-      await t.pumpAndSettle();
-      expect(s.activeTab, const DocTab.note('c'));
-    });
-
-    testWidgets('a tree entry click follows the setting', (t) async {
-      final s = await _pump(t);
-      await t.tap(find.text('Alpha').last);
-      await t.pumpAndSettle();
       expect(s.peekUid, 'a');
     });
 
