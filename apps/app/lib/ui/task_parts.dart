@@ -15,7 +15,8 @@ import 'chips.dart' show priorityColorOf;
 import 'task_detail.dart' show priorityBucket;
 import 'task_menu.dart';
 import 'select_box.dart';
-import 'surface.dart';
+import 'app_row.dart';
+import 'list_page_parts.dart' show ListLead;
 import 'theme.dart';
 import 'overflow_tip.dart';
 
@@ -218,76 +219,66 @@ class TaskRow extends StatelessWidget {
         uid: task.uid,
         source: source,
         label: task.summary,
-        child: FTappable(
+        child: AppRow(
+          selected: selected || picked,
           onPress: () {
             if (state.selectClick(task.uid)) return;
             state.clickTask(task.uid);
             onOpen?.call();
           },
-          child: Surface(
-            selected: selected || picked,
-            square: true,
-            constraints: BoxConstraints(
-              minHeight: narrowLayout(context) ? t.sizes.touchTarget : 0,
-            ),
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.xs,
-              vertical: t.space.sm,
-            ),
-            child: Row(
-              children: [
-                if (state.selecting)
-                  SelectBox(
-                    key: Key('select-${task.uid}'),
-                    selected: picked,
-                    label: task.summary,
-                    onToggle: () => state.toggleSelected(task.uid),
-                  )
-                else
-                  TaskCheckbox(state: state, task: task),
-                SizedBox(width: t.space.md),
-                Expanded(
+          child: Row(
+            children: [
+              ListLead(
+                slot: state.selecting
+                    ? SelectBox(
+                        key: Key('select-${task.uid}'),
+                        selected: picked,
+                        label: task.summary,
+                        onToggle: () => state.toggleSelected(task.uid),
+                      )
+                    : TaskCheckbox(state: state, task: task),
+              ),
+              Expanded(
+                child: OverflowTip(
+                  task.summary,
+                  style: task.isClosed
+                      ? t.type.strikethrough.copyWith(color: t.muted)
+                      : null,
+                ),
+              ),
+              UnseenDot(state: state, uid: task.uid),
+              AssigneeLabel(state: state, uid: task.uid),
+              for (final tag in tags.take(2)) ...[
+                SizedBox(width: t.space.sm),
+                Flexible(
                   child: OverflowTip(
-                    task.summary,
-                    style: task.isClosed
-                        ? t.type.strikethrough.copyWith(color: t.muted)
-                        : null,
+                    '#$tag',
+                    style: t.type.captionStyle.copyWith(color: t.muted),
                   ),
                 ),
-                UnseenDot(state: state, uid: task.uid),
-                AssigneeLabel(state: state, uid: task.uid),
-                for (final tag in tags.take(2)) ...[
-                  SizedBox(width: t.space.sm),
-                  Flexible(
-                    child: OverflowTip(
-                      '#$tag',
-                      style: t.type.captionStyle.copyWith(color: t.muted),
-                    ),
-                  ),
-                ],
-                if (priorityLabel(task) != null) ...[
-                  SizedBox(width: t.space.sm),
-                  Flexible(
-                    child: Text(
-                      priorityLabel(task)!,
-                      key: Key('row-priority-${task.uid}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.type.captionStyle.copyWith(color: t.muted),
-                    ),
-                  ),
-                ],
-                if (task.due != null) ...[
-                  SizedBox(width: t.space.md),
-                  DueChip(
-                    task,
-                    key: Key('due-${task.uid}'),
-                    now: now,
-                    overdue: task.isClosed ? false : null,
-                  ),
-                ],
               ],
-            ),
+              if (priorityLabel(task) != null) ...[
+                SizedBox(width: t.space.sm),
+                Flexible(
+                  child: Text(
+                    priorityLabel(task)!,
+                    key: Key('row-priority-${task.uid}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.type.captionStyle.copyWith(color: t.muted),
+                  ),
+                ),
+              ],
+              if (task.due != null) ...[
+                SizedBox(width: t.space.md),
+                DueChip(
+                  task,
+                  key: Key('due-${task.uid}'),
+                  now: now,
+                  overdue: task.isClosed ? false : null,
+                ),
+              ],
+            ],
           ),
         ),
       ),

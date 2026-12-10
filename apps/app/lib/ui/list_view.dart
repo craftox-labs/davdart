@@ -3,7 +3,6 @@ import 'dot_badge.dart';
 
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/note_drag.dart';
@@ -12,7 +11,7 @@ import 'chips.dart';
 import 'note_menu.dart';
 import 'empty_state.dart';
 import 'list_page_parts.dart' show ChevronToggle;
-import 'surface.dart';
+import 'app_row.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
 
@@ -55,17 +54,11 @@ class NoteListView extends StatelessWidget {
         final p = PlanItem.fromNote(n);
         final kids = state.tree.find(n.uid)?.children.isNotEmpty ?? false;
         final folder = AppState.isFolder(n);
-        final body = FTappable(
+        final body = AppRow(
           onPress: () => state.clickNote(n.uid),
-          child: Surface(
-            selected: state.peekUid == n.uid,
-            square: true,
-            padding: EdgeInsets.fromLTRB(
-              t.space.lg + depth * t.sizes.listIndent,
-              t.space.rowInset,
-              t.space.lg,
-              t.space.rowInset,
-            ),
+          selected: state.peekUid == n.uid,
+          child: Padding(
+            padding: EdgeInsets.only(left: depth * t.sizes.listIndent),
             child: Row(
               children: [
                 if (kids && !filtering)

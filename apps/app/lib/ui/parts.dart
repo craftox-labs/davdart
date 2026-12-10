@@ -6,6 +6,8 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../theme/tokens.dart';
+import 'app_row.dart';
+import 'list_page_parts.dart' show ListLead;
 import 'overflow_tip.dart';
 import 'theme.dart';
 
@@ -138,43 +140,36 @@ class ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final note = this.note ?? '';
-    return FTappable(
+    return AppRow(
       onPress: onPress,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.inlineGapTight,
-          vertical: t.space.rowGap,
-        ),
-        // The note keeps its own width (capped at half the row, then cut);
-        // the title takes everything else, so the note ends at the row's
-        // right edge and the title grows with the card.
-        child: LayoutBuilder(
-          builder: (context, c) => Row(
-            children: [
-              Icon(icon, size: t.icons.md, color: t.muted),
-              SizedBox(width: t.space.inlineGap),
-              Expanded(
-                child: OverflowTip(
-                  title.isEmpty ? 'Untitled' : title,
-                  style: t.type.bodyStyle,
-                ),
+      // The note keeps its own width (capped at half the row, then cut);
+      // the title takes everything else, so the note ends at the row's
+      // right edge and the title grows with the card.
+      child: LayoutBuilder(
+        builder: (context, c) => Row(
+          children: [
+            ListLead(glyph: Icon(icon, size: t.icons.md, color: t.muted)),
+            Expanded(
+              child: OverflowTip(
+                title.isEmpty ? 'Untitled' : title,
+                style: t.type.bodyStyle,
               ),
-              if (note.isNotEmpty) ...[
-                SizedBox(width: t.space.inlineGap),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: c.maxWidth / 2),
-                  child: Text(
-                    note,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.type.captionStyle.copyWith(
-                      color: noteError ? t.dangerTone : t.muted,
-                    ),
+            ),
+            if (note.isNotEmpty) ...[
+              SizedBox(width: t.space.inlineGap),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: c.maxWidth / 2),
+                child: Text(
+                  note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.type.captionStyle.copyWith(
+                    color: noteError ? t.dangerTone : t.muted,
                   ),
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
