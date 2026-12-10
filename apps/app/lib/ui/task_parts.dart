@@ -16,7 +16,6 @@ import 'task_detail.dart' show priorityBucket;
 import 'task_menu.dart';
 import 'select_box.dart';
 import 'app_row.dart';
-import 'list_page_parts.dart' show ListLead;
 import 'theme.dart';
 import 'overflow_tip.dart';
 
@@ -220,6 +219,7 @@ class TaskRow extends StatelessWidget {
         source: source,
         label: task.summary,
         child: AppRow(
+          compact: true,
           selected: selected || picked,
           onPress: () {
             if (state.selectClick(task.uid)) return;
@@ -228,16 +228,16 @@ class TaskRow extends StatelessWidget {
           },
           child: Row(
             children: [
-              ListLead(
-                slot: state.selecting
-                    ? SelectBox(
-                        key: Key('select-${task.uid}'),
-                        selected: picked,
-                        label: task.summary,
-                        onToggle: () => state.toggleSelected(task.uid),
-                      )
-                    : TaskCheckbox(state: state, task: task),
-              ),
+              if (state.selecting)
+                SelectBox(
+                  key: Key('select-${task.uid}'),
+                  selected: picked,
+                  label: task.summary,
+                  onToggle: () => state.toggleSelected(task.uid),
+                )
+              else
+                TaskCheckbox(state: state, task: task),
+              SizedBox(width: t.space.md),
               Expanded(
                 child: OverflowTip(
                   task.summary,

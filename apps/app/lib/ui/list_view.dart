@@ -55,6 +55,8 @@ class NoteListView extends StatelessWidget {
         final kids = state.tree.find(n.uid)?.children.isNotEmpty ?? false;
         final folder = AppState.isFolder(n);
         final body = AppRow(
+          compact: true,
+          horizontal: t.space.lg,
           onPress: () => state.clickNote(n.uid),
           selected: state.peekUid == n.uid,
           child: Padding(

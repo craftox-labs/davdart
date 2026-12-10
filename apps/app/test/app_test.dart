@@ -1046,7 +1046,7 @@ void main() {
     });
 
     testWidgets('detail lists earlier versions kept by a merge', (t) async {
-      t.view.physicalSize = const Size(1400, 1100);
+      t.view.physicalSize = const Size(1400, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());

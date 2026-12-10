@@ -141,6 +141,7 @@ class ItemRow extends StatelessWidget {
     final t = tokensOf(context);
     final note = this.note ?? '';
     return AppRow(
+      compact: true,
       onPress: onPress,
       // The note keeps its own width (capped at half the row, then cut);
       // the title takes everything else, so the note ends at the row's
