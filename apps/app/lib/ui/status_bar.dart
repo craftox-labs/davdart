@@ -28,7 +28,7 @@ List<StatusSegment> taskStatusSegments(Tokens t, Map<String, int> by) {
       t.statusDoing,
       (by['doing'] ?? 0) + (by['blocked'] ?? 0),
     ),
-    StatusSegment('review', 'Review', t.muted, by['review'] ?? 0),
+    StatusSegment('review', 'Review', t.statusReview, by['review'] ?? 0),
     StatusSegment('done', 'Done', t.statusDone, by['done'] ?? 0),
   ];
 }

@@ -3,7 +3,6 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart' show dayLabel;
-import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/details_card.dart';
 import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
@@ -148,19 +147,15 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill leads the page header; no title', (t) async {
+    testWidgets('the tab pill is centred in the page header; no title', (t) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));
       expect(_k('page-title'), findsNothing);
-      // The switcher is the first thing in the row, inside it, on the page's
-      // own left inset.
+      // The switcher sits at the centre of the row, inside it.
       expect(pill.top, greaterThanOrEqualTo(header.top));
       expect(pill.bottom, lessThanOrEqualTo(header.bottom));
-      expect(
-        pill.left,
-        closeTo(header.left + Tokens.light.space.pagePaddingH, 1),
-      );
+      expect(pill.center.dx, closeTo(header.center.dx, 1));
       // The actions stay on the right.
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
       expect(sync.left, greaterThan(pill.right));

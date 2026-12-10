@@ -11,8 +11,7 @@ List<String> _none() => const [];
 /// The one text-entry-plus-send box of the app (the comment composer, the
 /// comment editor, the Inbox capture box and the capture dialog). A field that
 /// starts [minLines] tall and grows to [maxLines], then scrolls; the button
-/// sits on the field's row at the right and stays at its bottom edge as the
-/// field grows. Typing `@` offers [mentionNames]. Ctrl/Cmd+Enter sends; with
+/// sits on the field's row at the right, centred on it as the field grows. Typing `@` offers [mentionNames]. Ctrl/Cmd+Enter sends; with
 /// [enterSends] a plain Enter does too (Shift+Enter breaks the line). Nothing
 /// is sent while the text is blank; the field clears once [onSubmit] answers
 /// true (not when [clearOnSend] is off, the editor of an existing comment).
@@ -151,7 +150,7 @@ class _ComposerState extends State<Composer> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           spacing: t.space.inlineGap,
           children: [
             Expanded(
