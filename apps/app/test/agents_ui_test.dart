@@ -66,7 +66,7 @@ void main() {
     );
     expect(t.widget<Text>(_k('agent-meta-claude')).data, contains('Webhook on'));
     expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No wake-up'));
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3d'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3 d ago'));
   });
 
   testWidgets('a row shows when the agent was last seen, if known', (t) async {
