@@ -42,10 +42,11 @@ void main() {
       expect(t.panel, isNot(t.card));
     });
     test('$m: status colours are not confusable with the accent', () {
-      for (final c in [t.statusDone, t.statusDoing, t.statusTodo, t.priorityLow]) {
+      for (final c in [t.statusDone, t.statusDoing, t.statusTodo, t.statusReview, t.priorityLow]) {
         expect(c, isNot(t.accent));
         expect(_hueGap(c, t.accent) > 25 || ratio(c, t.accent) > 1.5, isTrue);
       }
+      expect(t.statusReview, isNot(t.muted));
       expect(t.statusDone, isNot(t.statusDoing));
       expect(_hueGap(t.statusDone, t.accent), greaterThan(60));
       expect(_hueGap(t.statusDoing, t.accent), greaterThan(40));

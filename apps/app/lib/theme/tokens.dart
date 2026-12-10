@@ -509,8 +509,9 @@ class SizeTokens {
   /// pill beside its actions; below it the pill shows icons alone.
   final double headerPill;
 
-  /// Least width that still fits the icon-only switcher beside the actions;
-  /// below it the page header drops the switcher entirely.
+  /// Least width that still fits the icon-only switcher and the actions
+  /// (each side of a centred switcher gets half the rest); below it the page
+  /// header drops the switcher entirely.
   final double headerPillMin;
 
   final double chevronBox, listChevronBox, listMarker;
@@ -930,6 +931,7 @@ class Tokens {
     required this.statusDone,
     required this.statusTodo,
     required this.statusBlocked,
+    required this.statusReview,
     required this.warning,
     required this.priorityLow,
     required this.barrier,
@@ -1006,12 +1008,16 @@ class Tokens {
   final Color onAccent;
 
   /// Status colours: doing is green ([statusDoing]), done is blue ([statusDone]),
-  /// todo is amber, blocked is red-orange; other statuses use [muted]. Done
+  /// todo is amber, blocked is red-orange, review is purple ([statusReview]);
+  /// backlog and other statuses use [muted]. Done
   /// progress (a project bar) uses [statusDone] too.
   final Color statusDoing;
   final Color statusDone;
   final Color statusTodo;
   final Color statusBlocked;
+
+  /// Review: purple, apart from the muted grey of backlog.
+  final Color statusReview;
 
   /// Priority colours on cards: high uses [error], medium [warning], low
   /// [priorityLow]; no priority uses [muted].
@@ -1235,6 +1241,7 @@ class Tokens {
     statusDone: statusDone,
     statusTodo: statusTodo,
     statusBlocked: statusBlocked,
+    statusReview: statusReview,
     warning: warning,
     priorityLow: priorityLow,
     barrier: barrier,
@@ -1280,6 +1287,7 @@ class Tokens {
     statusDone: Color(0xFF2F5FD0),
     statusTodo: Color(0xFFD8A23A),
     statusBlocked: Color(0xFFD9694F),
+    statusReview: Color(0xFF7C3AED),
     warning: Color(0xFFC25A00),
     priorityLow: Color(0xFF56708C),
     barrier: Color(0x33000000),
@@ -1314,6 +1322,7 @@ class Tokens {
     statusDone: Color(0xFF8FB0FF),
     statusTodo: Color(0xFFD8A23A),
     statusBlocked: Color(0xFFD9694F),
+    statusReview: Color(0xFFA78BFA),
     warning: Color(0xFFFF9A4A),
     priorityLow: Color(0xFF9AB0C8),
     barrier: Color(0x7A000000),

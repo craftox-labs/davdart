@@ -973,7 +973,17 @@ class AppState extends ChangeNotifier {
   bool get canDescribe => catalog?.currentInfo != null;
 
   /// The open workspace's description (empty when none).
-  String get currentDescription => catalog?.currentInfo?.description ?? '';
+  String get currentDescription => workspaceDescription(currentSpaceId);
+
+  /// The description of workspace [id]: the one text the Overview's About card
+  /// and the workspace settings dialog both read and write
+  /// ([setWorkspaceDescription]).
+  String workspaceDescription(String? id) {
+    for (final s in catalog?.spaces ?? const <SpaceInfo>[]) {
+      if (s.id == id) return s.description;
+    }
+    return '';
+  }
 
   /// How workspace [id] looks (default colour from its id, no icon unless
   /// chosen).

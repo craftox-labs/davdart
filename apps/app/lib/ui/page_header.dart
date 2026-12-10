@@ -8,8 +8,9 @@ import 'theme.dart';
 /// actions, so every page gives the pill the same place and the content below
 /// starts straight away. The title gives up width first when the row is
 /// tight (it truncates; the pill and the actions do not shrink). With
-/// [switcherFirst] the pill leads the row (a project's tabs), followed by the
-/// [title] when there is one.
+/// [switcherFirst] (a project's tabs, which have no title) the pill is
+/// centred in the row and the actions sit at the right, each side getting
+/// half of what the pill leaves.
 class PageHeaderRow extends StatelessWidget {
   const PageHeaderRow({
     super.key,
@@ -24,7 +25,8 @@ class PageHeaderRow extends StatelessWidget {
   /// The page's title; none when the page's tab already names it.
   final String? title;
 
-  /// The switcher at the start of the row, before the title.
+  /// The switcher is centred in the row (a project's tabs); the title, if
+  /// any, sits at its left.
   final bool switcherFirst;
 
   /// Key for the title text (tests).
@@ -78,11 +80,21 @@ class PageHeaderRow extends StatelessWidget {
                   ),
           );
           if (switcherFirst) {
+            // The switcher sits at the centre of the row, the title (if any)
+            // to its left and the actions at the right.
+            if (!showSwitcher) return Row(children: [label, ...actions]);
             return Row(
               children: [
-                if (showSwitcher) ...[switcher!(compact), gap],
                 label,
-                ...actions,
+                gap,
+                switcher!(compact),
+                gap,
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: actions,
+                  ),
+                ),
               ],
             );
           }

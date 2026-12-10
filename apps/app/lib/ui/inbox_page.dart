@@ -580,7 +580,11 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
             ),
         ]);
         final capture = state.inboxEditable
-            ? InboxCapture(state: state, prefix: 'inbox-page')
+            ? InboxCapture(
+                key: const Key('inbox-capture-card'),
+                state: state,
+                prefix: 'inbox-page',
+              )
             : null;
         // The search and Filter row and the tabs: the head of the list. In
         // the split the Filter sits beside the search (the column is wide
@@ -632,12 +636,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: t.space.cardGap,
                           children: [
-                            if (capture != null)
-                              CardBox(
-                                key: const Key('inbox-capture-card'),
-                                padding: EdgeInsets.all(t.space.cardInset),
-                                child: capture,
-                              ),
+                            ?capture,
                             CardBox(
                               padding: cardPadding(context),
                               child: Column(

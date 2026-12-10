@@ -137,6 +137,7 @@ Future<void> showEntityEditDialog(
                 key: descriptionKey ?? const Key('entity-description'),
                 controller: descCtl,
                 label: 'Description',
+                hint: 'Markdown is supported',
                 minLines: 3,
                 maxLines: 6,
               ),

@@ -24,6 +24,8 @@ Color statusColor(String? status, BuildContext context) {
       return t.statusDoing;
     case 'blocked':
       return t.statusBlocked;
+    case 'review':
+      return t.statusReview;
     case 'todo':
       return t.statusTodo;
     default:

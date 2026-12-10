@@ -90,9 +90,11 @@ Future<void> showEditWorkspaceDialog(
     title: 'Workspace settings',
     id: sid,
     name: name,
+    description: state.workspaceDescription(sid),
     icon: look.icon,
     colour: look.colour,
     nameKey: const Key('space-rename-name'),
+    descriptionKey: const Key('space-rename-description'),
     submitKey: const Key('space-rename'),
     onSubmit: (v) async {
       if (v.name != name.trim()) {
@@ -100,6 +102,9 @@ Future<void> showEditWorkspaceDialog(
         if (err != null) return err;
       }
       await state.setWorkspaceAppearance(sid, colour: v.colour, icon: v.icon);
+      if (v.description != state.workspaceDescription(sid).trim()) {
+        await state.setWorkspaceDescription(v.description, id: sid);
+      }
       return null;
     },
   );

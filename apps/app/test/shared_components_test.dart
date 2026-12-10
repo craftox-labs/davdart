@@ -240,7 +240,7 @@ void main() {
       await pumpHomeApp(t);
       final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
       expect(row.actions, isNotEmpty);
-      // The project page's tab pill shares this row, right-aligned.
+      // The project page's tab pill shares this row, centred.
       expect(row.switcher, isNotNull);
       expect(_k('proj-tabs'), findsOneWidget);
       expect(
