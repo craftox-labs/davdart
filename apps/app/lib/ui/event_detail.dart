@@ -69,10 +69,10 @@ class EventDetail extends StatelessWidget {
     void whereTap() => state.startEventEdit(uid, focusLocation: true);
     void bodyTap() => state.startEventEdit(uid, focusBody: true);
 
-    final whenValue = PropertyValue(eventWhen(event), key: const Key('event-when'));
+    final whenValue = PropertyValue(eventWhen(event), textKey: const Key('event-when'));
     final statusValue = PropertyValue(
       eventStatusName(status),
-      key: const Key('event-status-text'),
+      textKey: const Key('event-status-text'),
     );
 
     Widget whereValue() {
@@ -87,10 +87,10 @@ class EventDetail extends StatelessWidget {
           autoBegin: state.eventTextTargets(uid, location: true),
           onBegan: state.clearEventTextIntent,
           onCommit: (_) => state.commitEventText(uid),
-          preview: (text) => PropertyValue(text, key: const Key('event-location')),
+          preview: (text) => PropertyValue(text, textKey: const Key('event-location')),
         );
       }
-      if (!edit) return PropertyValue(event.location, key: const Key('event-location'));
+      if (!edit) return PropertyValue(event.location, textKey: const Key('event-location'));
       return FTappable(
         key: const Key('event-where-tap'),
         onPress: whereTap,
@@ -102,7 +102,7 @@ class EventDetail extends StatelessWidget {
                   maxLines: 1,
                   style: t.type.bodyStyle.copyWith(color: t.muted),
                 )
-              : PropertyValue(event.location, key: const Key('event-location')),
+              : PropertyValue(event.location, textKey: const Key('event-location')),
         ),
       );
     }

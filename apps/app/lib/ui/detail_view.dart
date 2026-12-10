@@ -100,7 +100,7 @@ class DetailView extends StatelessWidget {
         ? null
         : PropertyValue(
             statusWordOf(status),
-            key: const Key('note-status-text'),
+            textKey: const Key('note-status-text'),
             status: status,
           );
 

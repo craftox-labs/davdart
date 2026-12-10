@@ -162,15 +162,13 @@ List<Widget> notesTreeRows(
           padding: EdgeInsets.only(left: depth * t.sizes.treeIndent),
           child: Row(
             children: [
-              SizedBox(
-                width: touchWide(context, t.sizes.listGlyph),
-                child: kids
-                    ? ChevronToggle(
-                        open: open,
-                        onPress: () => state.toggle(n.note.uid),
-                      )
-                    : null,
-              ),
+              if (kids)
+                ChevronToggle(
+                  open: open,
+                  onPress: () => state.toggle(n.note.uid),
+                )
+              else
+                SizedBox(width: touchWide(context, t.sizes.listGlyph)),
               if (AppState.isFolder(n.note)) ...[
                 Icon(
                   projects.isProject(n.note.uid)

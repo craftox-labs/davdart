@@ -118,13 +118,13 @@ class TaskDetail extends StatelessWidget {
 
     final statusValue = PropertyValue(
       statusWordOf(status),
-      key: const Key('task-status-text'),
+      textKey: const Key('task-status-text'),
       status: status,
     );
     final priority = priorityBucket(task.priority);
     final priorityValue = PropertyValue(
       priority == 'none' ? '—' : priority,
-      key: const Key('task-priority'),
+      textKey: const Key('task-priority'),
       muted: priority == 'none',
     );
     final dueLate = !task.isClosed && isTaskOverdue(task, now);

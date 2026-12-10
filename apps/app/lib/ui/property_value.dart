@@ -10,13 +10,14 @@ import 'theme.dart';
 class PropertyValue extends StatelessWidget {
   const PropertyValue(
     this.text, {
-    Key? key,
+    super.key,
+    this.textKey,
     this.status,
     this.muted = false,
-  }) : textKey = key;
+  });
   final String text;
 
-  /// The key given to the widget lands on its text, so tests find the value.
+  /// Key of the value's text, so tests find the value.
   final Key? textKey;
   final String? status;
   final bool muted;

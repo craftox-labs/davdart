@@ -68,15 +68,13 @@ class NoteListView extends StatelessWidget {
             ),
             child: Row(
               children: [
-                SizedBox(
-                  width: touchWide(context, t.sizes.listGlyph),
-                  child: kids && !filtering
-                      ? ChevronToggle(
-                          open: !state.collapsed.contains(n.uid),
-                          onPress: () => state.toggle(n.uid),
-                        )
-                      : null,
-                ),
+                if (kids && !filtering)
+                  ChevronToggle(
+                    open: !state.collapsed.contains(n.uid),
+                    onPress: () => state.toggle(n.uid),
+                  )
+                else
+                  SizedBox(width: touchWide(context, t.sizes.listGlyph)),
                 StatusDot(p.status),
                 SizedBox(width: t.space.rowInset),
                 Expanded(child: OverflowTip(n.summary)),
