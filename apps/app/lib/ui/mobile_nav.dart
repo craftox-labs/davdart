@@ -312,7 +312,7 @@ String tabPreview(AppState state, DocTab tab) {
   }
 }
 
-/// The open items as a full page of two-column cards. A card opens its item,
+/// The open items as two-column cards filling the shell body (the bars stay). A card opens its item,
 /// its X closes it (the last one leaves for Home), + adds, Done goes back.
 class OpenItemsGrid extends StatefulWidget {
   const OpenItemsGrid({
@@ -351,6 +351,8 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     return FScaffold(
       key: const Key('open-grid'),
       childPad: false,
+      // Inside the shell's scaffold, which already makes room for the keyboard.
+      resizeToAvoidBottomInset: false,
       child: Column(
         children: [
           Padding(

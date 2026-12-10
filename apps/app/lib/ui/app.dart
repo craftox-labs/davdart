@@ -311,13 +311,13 @@ class _ShellState extends State<Shell>
         MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint;
   }
 
-  /// Narrow Back: the grid or the menu first, then an open item or view (to
-  /// Home). False when nothing is left to close (the app may be left).
+  /// Narrow Back: the grid or the menu first, then the Inbox detail (to the
+  /// list), then an open item or view (to Home). False when nothing is left to close (the app may be left).
   bool _back() {
     final state = widget.state;
     if (_gridOpen || _menuOpen) {
       setState(() => _gridOpen = _menuOpen = false);
-    } else if (state.inboxDetailUid != null) {
+    } else if (state.shownInboxDetail != null) {
       state.closeInboxDetail();
     } else if (state.navBack()) {
       // Back to the page this one was opened from.
@@ -332,6 +332,12 @@ class _ShellState extends State<Shell>
   /// Shows [t] (null: Home) and closes the menu and the grid.
   void _show(DocTab? t) {
     setState(() => _gridOpen = _menuOpen = false);
+    // Home from the detail leaves the detail (activateTab(null) is a no-op
+    // on a page).
+    if (t == null && widget.state.shownInboxDetail != null) {
+      widget.state.showHome();
+      return;
+    }
     widget.state.activateTab(t);
   }
 
@@ -434,7 +440,11 @@ class _ShellState extends State<Shell>
     }
     if (wide) {
       _menuOpen = _gridOpen = false;
-      state.inboxDetailUid = null;
+      if (state.inboxDetailUid != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => widget.state.closeInboxDetail(),
+        );
+      }
     }
     final mirror = state.layoutSide == LayoutSide.end;
     state.nav.setLayout(
@@ -494,8 +504,9 @@ class _ShellState extends State<Shell>
                     // Narrow: a tapped item takes the page's place, inside
                     // the chrome; Back returns to the list.
                     WorkspacePage.inbox =>
-                      !wide && state.inboxDetailUid != null
+                      !wide && state.shownInboxDetail != null
                           ? InboxDetailPage(
+                              key: ValueKey('inbox-detail-${state.inboxDetailUid}'),
                               state: state,
                               uid: state.inboxDetailUid!,
                             )
@@ -639,11 +650,15 @@ class _ShellState extends State<Shell>
               canBack:
                   _gridOpen ||
                   _menuOpen ||
-                  state.inboxDetailUid != null ||
+                  state.shownInboxDetail != null ||
                   state.activeTab != null,
               onBack: _back,
               onSearch: () => showCommandPalette(context, state),
-              onGrid: () => setState(() => _gridOpen = true),
+              onGrid: () {
+                // A live selection's bar would float over the grid.
+                state.bulk.clear();
+                setState(() => _gridOpen = true);
+              },
               onHome: () {
                 // Home means start fresh: a leftover search goes, the
                 // deliberate folder scope stays, and a personal page gives
@@ -672,6 +687,7 @@ class _ShellState extends State<Shell>
                   // own actions) and not while the keyboard is up.
                   if (mainNote == null &&
                       !hasDetail &&
+                      state.shownInboxDetail == null &&
                       MediaQuery.viewInsetsOf(context).bottom == 0)
                     Positioned(
                       right: t.space.lg,
@@ -863,7 +879,7 @@ class _ShellState extends State<Shell>
             wide ||
             !(_gridOpen ||
                 _menuOpen ||
-                state.inboxDetailUid != null ||
+                state.shownInboxDetail != null ||
                 state.activeTab != null),
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();

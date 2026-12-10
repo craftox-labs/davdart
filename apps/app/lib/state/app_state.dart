@@ -508,6 +508,16 @@ class AppState extends ChangeNotifier {
   /// (inside the chrome); null shows the list. Cleared by any other page.
   String? inboxDetailUid;
 
+  /// The detail actually on screen: [inboxDetailUid] only while the Inbox
+  /// page is the narrow main view (a Space switch or a tab leaves it stale).
+  String? get shownInboxDetail =>
+      narrow &&
+          !noSpace &&
+          activeTab == null &&
+          workspacePage == WorkspacePage.inbox
+      ? inboxDetailUid
+      : null;
+
   void openInboxDetail(String uid) {
     inboxDetailUid = uid;
     notifyListeners();
@@ -5702,6 +5712,7 @@ class AppState extends ChangeNotifier {
   void _saveTabs() => session.saveTabs(prefs);
 
   void _resetTabs() {
+    inboxDetailUid = null;
     _tabsLoaded = false;
     _tabs.tabs.clear();
     session.activePage = null;

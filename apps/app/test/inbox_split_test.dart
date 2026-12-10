@@ -740,7 +740,7 @@ void main() {
 
     t.view.physicalSize = const Size(390, 800);
     await back();
-    // A tap opens the item on its own page.
+    // A tap opens the item in the shell body.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     expect(_k('inbox-detail'), findsOneWidget);
