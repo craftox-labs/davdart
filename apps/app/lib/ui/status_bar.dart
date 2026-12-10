@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
+import '../state/workspace_stats.dart' show WorkspaceStats;
 import 'chips.dart' show statusToneOf;
 import 'theme.dart';
 
@@ -13,21 +14,14 @@ class StatusSegment {
   final int count;
 }
 
-/// The progress bar's slice of a status word: blocked counts as 'doing' (In
-/// Progress) and an unknown word as 'todo'. The one counting rule; the colour
-/// of each slice is [statusToneOf] of its id.
-String statusBarSliceOf(String status) => switch (status) {
-  'backlog' || 'todo' || 'doing' || 'review' || 'done' => status,
-  'blocked' => 'doing',
-  _ => 'todo',
-};
-
-/// The fixed status set of the progress bars, from per-status counts.
+/// The fixed status set of the progress bars, from per-status counts, folded
+/// by [WorkspaceStats.foldStatus] (the one counting rule); each slice's colour
+/// is [statusToneOf] of its id.
 List<StatusSegment> taskStatusSegments(Tokens t, Map<String, int> by) {
   final counts = <String, int>{};
   for (final e in by.entries) {
     counts.update(
-      statusBarSliceOf(e.key),
+      WorkspaceStats.foldStatus(e.key),
       (n) => n + e.value,
       ifAbsent: () => e.value,
     );

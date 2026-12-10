@@ -245,7 +245,10 @@ final _rules = <_Rule>[
     bad: 'final c = t.card;',
   ),
   _Rule(
-    'relative time comes from state/event_rules.dart only',
+    // Scans lib/ui only: it stops the old `relativeAgo` and a typed
+    // `String relative...(` declaration from returning there; the one
+    // formatter lives in lib/state/event_rules.dart.
+    'lib/ui declares no relative-time formatter of its own',
     RegExp(r'\brelativeAgo\b|\bString relative\w*\('),
     bad: 'String relativeAgo(DateTime at) => "";',
   ),
