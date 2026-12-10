@@ -9,7 +9,7 @@ import '../state/agent_snippets.dart';
 import 'segmented.dart';
 import '../state/app_state.dart';
 import 'agent_dialogs.dart';
-import 'inbox_card.dart' show relativeAgo;
+import '../state/event_rules.dart' show relativeTime;
 import 'parts.dart';
 import 'theme.dart';
 import 'space_access.dart';
@@ -432,7 +432,7 @@ class _DoneStep extends StatelessWidget {
                 seen == null
                     ? 'Waiting for first call…'
                     : 'Connected · last seen '
-                          '${relativeAgo(seen, DateTime.now())}',
+                          '${relativeTime(seen, DateTime.now())}',
                 key: const Key('connect-status'),
                 style: t.type.bodyStyle,
               ),

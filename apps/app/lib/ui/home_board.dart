@@ -681,8 +681,8 @@ class _Card extends StatelessWidget {
         Flexible(
           child: pair(
             FLucideIcons.calendar,
-            txt(due, late ? t.error : t.muted),
-            late ? t.error : t.muted,
+            txt(due, late ? t.dangerTone : t.muted),
+            late ? t.dangerTone : t.muted,
             key: Key('card-due-$uid'),
           ),
         ),

@@ -245,6 +245,11 @@ final _rules = <_Rule>[
     bad: 'final c = t.card;',
   ),
   _Rule(
+    'relative time comes from state/event_rules.dart only',
+    RegExp(r'\brelativeAgo\b|\bString relative\w*\('),
+    bad: 'String relativeAgo(DateTime at) => "";',
+  ),
+  _Rule(
     'empty and error text uses EmptyState',
     RegExp(r"Text\(\s*'(?:No |Nothing)"),
     bad: "Text('No notes'),",

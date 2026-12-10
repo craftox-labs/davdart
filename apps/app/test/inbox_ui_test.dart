@@ -156,7 +156,7 @@ void main() {
     await t.pumpAndSettle();
     // Wide: the source is the row's meta and the age its due column, not both.
     expect(t.widget<Text>(_k('inbox-meta-i1')).data, 'Captured');
-    expect(t.widget<Text>(_k('inbox-ago-i1')).data, '30m ago');
+    expect(t.widget<Text>(find.descendant(of: _k('inbox-ago-i1'), matching: find.byType(Text))).data, '30 min ago');
   });
 
   testWidgets('the page capture box adds an item at the top', (t) async {

@@ -400,7 +400,7 @@ void main() {
       await t.tap(_k('home-inbox-all'));
       await t.pumpAndSettle();
       expect(_k('inbox-item-x1'), findsOneWidget);
-      expect(t.widget<Text>(_k('inbox-meta-x1')).data, '@cod · 10m ago · Craftox');
+      expect(t.widget<Text>(_k('inbox-meta-x1')).data, '@cod · 10 min ago · Craftox');
       expect(s.inboxCount, 1);
       expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 1);
       // Closing from the page does not leave the Space in view.

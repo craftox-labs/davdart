@@ -19,22 +19,6 @@ import 'surface.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
 
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 /// The due chip text: 'Today', 'Tomorrow', 'Yesterday', else 'Mon 24' (with
 /// the month, and the year when not this one, once it is not this month).
 /// Empty without a due date.
@@ -46,9 +30,9 @@ String dueLabel(Task t, DateTime now) {
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Tomorrow';
   if (diff == -1) return 'Yesterday';
-  final base = '${_weekdays[d.weekday - 1]} ${d.day}';
-  if (d.year != today.year) return '$base ${_months[d.month - 1]} ${d.year}';
-  if (d.month != today.month) return '$base ${_months[d.month - 1]}';
+  final base = '${weekdayName(d.weekday)} ${d.day}';
+  if (d.year != today.year) return '$base ${monthName(d.month)} ${d.year}';
+  if (d.month != today.month) return '$base ${monthName(d.month)}';
   return base;
 }
 
@@ -97,12 +81,12 @@ class DueChip extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(t.radii.small),
-        border: Border.all(color: late ? t.error : t.cardBorder),
+        border: Border.all(color: late ? t.dangerTone : t.cardBorder),
       ),
       child: Text(
         label,
         maxLines: 1,
-        style: t.type.captionStyle.copyWith(color: late ? t.error : t.muted),
+        style: t.type.captionStyle.copyWith(color: late ? t.dangerTone : t.muted),
       ),
     );
   }

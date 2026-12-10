@@ -185,7 +185,7 @@ void main() {
           matching: find.text('Overdue'),
         ),
       );
-      expect(overdue.style!.color, tokens.statusBlocked);
+      expect(overdue.style!.color, tokens.dangerTone);
 
       await t.tap(_k('home-tasks-tab-upcoming'));
       await t.pumpAndSettle();

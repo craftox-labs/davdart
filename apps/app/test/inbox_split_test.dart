@@ -103,7 +103,7 @@ void main() {
     expect(_k('inbox-detail-empty'), findsOneWidget);
     await _select(t, 'k');
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the task');
-    expect(t.widget<Text>(_k('inbox-detail-meta')).data, '@claude · 40m ago');
+    expect(t.widget<Text>(_k('inbox-detail-meta')).data, '@claude · 40 min ago');
     expect(t.widget<Text>(_k('inbox-target-title')).data, 'Ship it');
     expect(_k('inbox-target-body'), findsOneWidget);
     expect(find.text('Do the thing'), findsOneWidget);

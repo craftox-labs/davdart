@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show relativeTime;
 import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'composer.dart';
@@ -14,17 +15,6 @@ import 'parts.dart';
 import 'surface.dart';
 import 'theme.dart';
 import 'time_stamp.dart';
-
-/// "just now", "5 min ago", "3 h ago", "2 d ago", then the date.
-String relativeTime(DateTime? at, DateTime now) {
-  if (at == null) return '';
-  final d = now.difference(at);
-  if (d.inMinutes < 1) return 'just now';
-  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-  if (d.inHours < 24) return '${d.inHours} h ago';
-  if (d.inDays < 30) return '${d.inDays} d ago';
-  return at.toLocal().toString().substring(0, 10);
-}
 
 /// The `@partial` the cursor is in at the end of [text] up to [cursor], or
 /// null. Returns the start of the `@` and the partial name.

@@ -4,7 +4,7 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/entity_look.dart';
 import '../state/task_list_rules.dart';
-import 'chips.dart' show StatusWordPill, priorityColorOf, statusColor;
+import 'chips.dart' show StatusWordPill, priorityColorOf, statusToneOf;
 import 'home_board.dart' show kindIcon;
 import 'empty_cell.dart';
 import 'key_nav_ui.dart';
@@ -187,7 +187,7 @@ class _Cells {
 
   Widget _statusPill(BuildContext context) => StatusWordPill(
     statusWordOf(entry.status),
-    statusColor(entry.status, context),
+    statusToneOf(tokensOf(context), entry.status),
     key: Key('wt-status-${entry.uid}'),
   );
 
@@ -231,7 +231,7 @@ class _Cells {
     final task = entry.task;
     if (task == null || entry.due == null) return null;
     final t = tokensOf(context);
-    final c = entry.overdue ? t.error : t.muted;
+    final c = entry.overdue ? t.dangerTone : t.muted;
     return Row(
       key: Key('wt-due-${entry.uid}'),
       mainAxisSize: MainAxisSize.min,

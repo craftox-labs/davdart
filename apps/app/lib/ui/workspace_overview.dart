@@ -206,7 +206,7 @@ class _Portfolio extends StatelessWidget {
             '${r.overdue}',
             key: Key('ws-overdue-${r.uid}'),
             style: t.type.bodyStyle.copyWith(
-              color: r.overdue > 0 ? t.statusBlocked : t.muted,
+              color: r.overdue > 0 ? t.dangerTone : t.muted,
             ),
           ),
         ),

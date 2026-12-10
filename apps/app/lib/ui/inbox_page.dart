@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show relativeTime;
 import '../state/inbox_view.dart';
 import '../state/key_nav.dart';
 import '../theme/tokens.dart';
@@ -26,6 +27,7 @@ import 'property/property_defs.dart';
 import 'property/property_menu.dart';
 import 'segmented.dart';
 import 'theme.dart';
+import 'time_stamp.dart';
 import 'workspace_avatar.dart';
 import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
 
@@ -82,7 +84,7 @@ class InboxRow extends StatelessWidget {
       item.title.isEmpty ? 'Untitled' : item.title,
       textKey: Key('inbox-title-$uid'),
     );
-    final ago = relativeAgo(item.created, now);
+    final ago = relativeTime(item.created, now);
     final source = inboxSourceLabel(item);
     final project = showProject ? state.inboxProjectOf(item) : null;
     final more = SizedBox(
@@ -151,13 +153,7 @@ class InboxRow extends StatelessWidget {
                 t.sizes.listColDue,
                 ago.isEmpty
                     ? null
-                    : Text(
-                        ago,
-                        key: Key('inbox-ago-$uid'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.captionStyle.copyWith(color: t.muted),
-                      ),
+                    : TimeStamp(ago, dense: true, key: Key('inbox-ago-$uid')),
               ),
               more,
             ],

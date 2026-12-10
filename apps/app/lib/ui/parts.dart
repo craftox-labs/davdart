@@ -129,7 +129,7 @@ class ItemRow extends StatelessWidget {
   /// A short right-hand label (a day, "Overdue"); nothing when empty.
   final String? note;
 
-  /// Colours the trailing caption with [Tokens.statusBlocked] (an overdue due
+  /// Colours the trailing caption with [Tokens.dangerTone] (an overdue due
   /// word) instead of the muted tone.
   final bool noteError;
   final VoidCallback onPress;
@@ -168,7 +168,7 @@ class ItemRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.type.captionStyle.copyWith(
-                      color: noteError ? t.statusBlocked : t.muted,
+                      color: noteError ? t.dangerTone : t.muted,
                     ),
                   ),
                 ),

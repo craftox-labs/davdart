@@ -7,7 +7,7 @@ import '../state/tag_rules.dart';
 import '../state/task_list_rules.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
-import 'chips.dart' show StatusDot, statusColor;
+import 'chips.dart' show StatusDot, statusToneOf;
 import 'collapsible_section.dart';
 import 'empty_state.dart';
 import 'hairline.dart';
@@ -164,7 +164,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     );
 
     Widget? leading(TaskGroup g) => switch (_by) {
-      TaskGroupBy.status => StatusDot(null, color: statusColor(g.id, context)),
+      TaskGroupBy.status => StatusDot(null, color: statusToneOf(tokensOf(context), g.id)),
       _ => null,
     };
 

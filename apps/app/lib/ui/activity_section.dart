@@ -4,7 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'collapsible_section.dart';
-import 'comments_section.dart' show relativeTime;
+import '../state/event_rules.dart' show relativeTime;
 import 'time_stamp.dart';
 import 'empty_state.dart';
 import 'item_sections.dart' show ItemSection;

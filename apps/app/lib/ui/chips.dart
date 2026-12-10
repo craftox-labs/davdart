@@ -15,23 +15,17 @@ Color priorityColorOf(Tokens t, String bucket) => switch (bucket) {
   _ => t.muted,
 };
 
-Color statusColor(String? status, BuildContext context) {
-  final t = tokensOf(context);
-  switch (status) {
-    case 'done':
-      return t.statusDone;
-    case 'doing':
-      return t.statusDoing;
-    case 'blocked':
-      return t.statusBlocked;
-    case 'review':
-      return t.statusReview;
-    case 'todo':
-      return t.statusTodo;
-    default:
-      return t.muted;
-  }
-}
+/// The one status word to colour map: chips, dots, groups and the progress
+/// bar all read it. 'backlog', no status and an unknown word are muted;
+/// 'blocked' is the only status in [Tokens.statusBlocked].
+Color statusToneOf(Tokens t, String? status) => switch (status) {
+  'done' => t.statusDone,
+  'doing' => t.statusDoing,
+  'blocked' => t.statusBlocked,
+  'review' => t.statusReview,
+  'todo' => t.statusTodo,
+  _ => t.muted,
+};
 
 /// The one small round marker: a status colour, or any token colour through
 /// [color] (a kind mark rather than a status, as in the calendar's day cells).
@@ -54,7 +48,7 @@ class StatusDot extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final dot = size ?? t.sizes.statusDot;
-    final c = color ?? statusColor(status, context);
+    final c = color ?? statusToneOf(t, status);
     return Container(
       width: dot,
       height: dot,
