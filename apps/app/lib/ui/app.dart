@@ -27,6 +27,7 @@ import 'detail_header.dart';
 import 'detail_view.dart';
 import 'first_run_view.dart';
 import 'home_page.dart';
+import 'inbox_detail.dart' show InboxDetailPage;
 import 'inbox_page.dart' show WorkspaceInboxPage;
 import 'workspace_calendar.dart';
 import 'notes_list_page.dart';
@@ -310,12 +311,14 @@ class _ShellState extends State<Shell>
         MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint;
   }
 
-  /// Narrow Back: the grid or the menu first, then an open item or view (to
-  /// Home). False when nothing is left to close (the app may be left).
+  /// Narrow Back: the grid or the menu first, then the Inbox detail (to the
+  /// list), then an open item or view (to Home). False when nothing is left to close (the app may be left).
   bool _back() {
     final state = widget.state;
     if (_gridOpen || _menuOpen) {
       setState(() => _gridOpen = _menuOpen = false);
+    } else if (state.shownInboxDetail != null) {
+      state.closeInboxDetail();
     } else if (state.navBack()) {
       // Back to the page this one was opened from.
     } else if (state.activeTab != null) {
@@ -329,6 +332,12 @@ class _ShellState extends State<Shell>
   /// Shows [t] (null: Home) and closes the menu and the grid.
   void _show(DocTab? t) {
     setState(() => _gridOpen = _menuOpen = false);
+    // Home from the detail leaves the detail (activateTab(null) is a no-op
+    // on a page).
+    if (t == null && widget.state.shownInboxDetail != null) {
+      widget.state.showHome();
+      return;
+    }
     widget.state.activateTab(t);
   }
 
@@ -429,7 +438,14 @@ class _ShellState extends State<Shell>
         if (mounted && widget.state.narrow) widget.state.promote();
       });
     }
-    if (wide) _menuOpen = _gridOpen = false;
+    if (wide) {
+      _menuOpen = _gridOpen = false;
+      if (state.inboxDetailUid != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => widget.state.closeInboxDetail(),
+        );
+      }
+    }
     final mirror = state.layoutSide == LayoutSide.end;
     state.nav.setLayout(
       // The phone's rail is the drawer's strip: an area only while it is open.
@@ -485,10 +501,19 @@ class _ShellState extends State<Shell>
                         state: state,
                       ),
                     ),
-                    WorkspacePage.inbox => WorkspaceInboxPage(
-                      key: ValueKey('ws-inbox-${state.currentSpaceId}'),
-                      state: state,
-                    ),
+                    // Narrow: a tapped item takes the page's place, inside
+                    // the chrome; Back returns to the list.
+                    WorkspacePage.inbox =>
+                      !wide && state.shownInboxDetail != null
+                          ? InboxDetailPage(
+                              key: ValueKey('inbox-detail-${state.inboxDetailUid}'),
+                              state: state,
+                              uid: state.inboxDetailUid!,
+                            )
+                          : WorkspaceInboxPage(
+                              key: ValueKey('ws-inbox-${state.currentSpaceId}'),
+                              state: state,
+                            ),
                   },
                 )
               else
@@ -622,10 +647,18 @@ class _ShellState extends State<Shell>
                 _gridOpen = false;
                 _menuOpen = !_menuOpen;
               }),
-              canBack: _gridOpen || _menuOpen || state.activeTab != null,
+              canBack:
+                  _gridOpen ||
+                  _menuOpen ||
+                  state.shownInboxDetail != null ||
+                  state.activeTab != null,
               onBack: _back,
               onSearch: () => showCommandPalette(context, state),
-              onGrid: () => setState(() => _gridOpen = true),
+              onGrid: () {
+                // A live selection's bar would float over the grid.
+                state.bulk.clear();
+                setState(() => _gridOpen = true);
+              },
               onHome: () {
                 // Home means start fresh: a leftover search goes, the
                 // deliberate folder scope stays, and a personal page gives
@@ -654,6 +687,7 @@ class _ShellState extends State<Shell>
                   // own actions) and not while the keyboard is up.
                   if (mainNote == null &&
                       !hasDetail &&
+                      state.shownInboxDetail == null &&
                       MediaQuery.viewInsetsOf(context).bottom == 0)
                     Positioned(
                       right: t.space.lg,
@@ -689,6 +723,16 @@ class _ShellState extends State<Shell>
                     ),
                   ),
                 ],
+                // The grid fills the body too: the bars stay.
+                if (_gridOpen)
+                  Positioned.fill(
+                    child: OpenItemsGrid(
+                      state: state,
+                      onDone: () => setState(() => _gridOpen = false),
+                      onOpen: _show,
+                      host: context,
+                    ),
+                  ),
                 if (_menuOpen)
                   Positioned.fill(
                     child: SlideFade(
@@ -703,28 +747,6 @@ class _ShellState extends State<Shell>
             )
           : body,
     );
-    if (narrowBar) {
-      final base = content;
-      content = Stack(
-        children: [
-          Positioned.fill(
-            child: ExcludeFocus(
-              excluding: _gridOpen,
-              child: ExcludeSemantics(excluding: _gridOpen, child: base),
-            ),
-          ),
-          if (_gridOpen)
-            Positioned.fill(
-              child: OpenItemsGrid(
-                state: state,
-                onDone: () => setState(() => _gridOpen = false),
-                onOpen: _show,
-                host: context,
-              ),
-            ),
-        ],
-      );
-    }
     // The bar floats inside the content pane (so beside a docked panel, not
     // over it), with the page's own inset: it lines up with the list under it.
     content = BulkBarHost(state: state, child: content);
@@ -853,7 +875,12 @@ class _ShellState extends State<Shell>
       child: PopScope(
         // Narrow Back: the grid or menu, then an open item or view, then
         // Home; only from Home does it leave the app.
-        canPop: wide || !(_gridOpen || _menuOpen || state.activeTab != null),
+        canPop:
+            wide ||
+            !(_gridOpen ||
+                _menuOpen ||
+                state.shownInboxDetail != null ||
+                state.activeTab != null),
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },

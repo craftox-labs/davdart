@@ -504,6 +504,31 @@ class AppState extends ChangeNotifier {
   /// opening an item always opens it as a main tab.
   bool narrow = false;
 
+  /// Narrow: the inbox item shown in the main body in place of the Inbox page
+  /// (inside the chrome); null shows the list. Cleared by any other page.
+  String? inboxDetailUid;
+
+  /// The detail actually on screen: [inboxDetailUid] only while the Inbox
+  /// page is the narrow main view (a Space switch or a tab leaves it stale).
+  String? get shownInboxDetail =>
+      narrow &&
+          !noSpace &&
+          activeTab == null &&
+          workspacePage == WorkspacePage.inbox
+      ? inboxDetailUid
+      : null;
+
+  void openInboxDetail(String uid) {
+    inboxDetailUid = uid;
+    notifyListeners();
+  }
+
+  void closeInboxDetail() {
+    if (inboxDetailUid == null) return;
+    inboxDetailUid = null;
+    notifyListeners();
+  }
+
   /// Opens task [uid] like [openNote] (peek or main per the setting).
   Future<bool> openTask(String uid, {OpenMode? mode}) =>
       _isTask(uid) ? openNote(uid, mode: mode) : Future.value(false);
@@ -5687,6 +5712,7 @@ class AppState extends ChangeNotifier {
   void _saveTabs() => session.saveTabs(prefs);
 
   void _resetTabs() {
+    inboxDetailUid = null;
     _tabsLoaded = false;
     _tabs.tabs.clear();
     session.activePage = null;
@@ -5978,6 +6004,7 @@ class AppState extends ChangeNotifier {
 
   /// Shows [t] (null: home) in the main pane without asking about edits.
   void _showPage(DocTab? t) {
+    inboxDetailUid = null;
     // The main pane is the open workspace's: a page of another workspace
     // stays in the strip, unshown, until its workspace is opened.
     if (t != null && _foreignPage(t)) return;

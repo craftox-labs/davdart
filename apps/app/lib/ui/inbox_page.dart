@@ -194,10 +194,11 @@ class InboxRow extends StatelessWidget {
       navId: navIdOf(uid),
       onPress:
           onSelect ??
-          // A phone has no split: the item gets a page of its own, with its
-          // actions and comments. A narrow desktop window opens the target.
+          // A phone has no split: the item takes the page's place in the
+          // shell body, with its actions and comments. A narrow
+          // desktop window opens the target.
           (state.narrow
-              ? () => openInboxDetailPage(context, state, uid)
+              ? () => state.openInboxDetail(uid)
               : item.targetUid != null && state.inboxHasTarget(item)
               ? () => state.openInboxTarget(item, mode: state.modifierOpenMode)
               : item.reason == InboxReason.captured &&
@@ -572,7 +573,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                 if (split) {
                   _select(i.uid);
                 } else if (state.narrow) {
-                  await openInboxDetailPage(context, state, i.uid);
+                  state.openInboxDetail(i.uid);
                 } else {
                   await state.openInboxTarget(i, mode: mode);
                 }
