@@ -10,7 +10,6 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
@@ -745,18 +744,22 @@ void main() {
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     expect(_k('inbox-detail'), findsOneWidget);
+    // It sits inside the shell chrome.
+    expect(_k('top-bar'), findsOneWidget);
+    expect(_k('mobile-bar'), findsOneWidget);
     // Open in place leaves the page for the target.
     await t.tap(_k('inbox-detail-open'));
     await t.pumpAndSettle();
     expect(_k('inbox-detail-page'), findsNothing);
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
     await back();
-    // The item page goes back with its header action.
+    // The item page goes back with the bar's Back, to the list.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
-    await t.tap(find.byType(FHeaderAction));
+    await t.tap(_k('bar-back'));
     await t.pumpAndSettle();
     expect(_k('inbox-detail-page'), findsNothing);
+    expect(_k('ws-page-inbox'), findsOneWidget);
     // It leaves when the item is deleted.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);

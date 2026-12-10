@@ -268,9 +268,9 @@ class InboxDetail extends StatelessWidget {
   }
 }
 
-/// The phone's version of the split view's right pane: the item on a page of
-/// its own, with a back button. It leaves by itself (once) when the item is
-/// gone (deleted) or after Open in place.
+/// The phone's version of the split view's right pane: the item in the shell
+/// body, inside the chrome (Back is the bar's). It leaves by itself (once)
+/// when the item is gone (deleted) or after Open in place.
 class InboxDetailPage extends StatefulWidget {
   const InboxDetailPage({super.key, required this.state, required this.uid});
   final AppState state;
@@ -283,59 +283,40 @@ class InboxDetailPage extends StatefulWidget {
 class _InboxDetailPageState extends State<InboxDetailPage> {
   var _left = false;
 
-  /// Removes this page's own route, once: a dialog open above it stays, and
-  /// a second call (a double tap, the item vanishing as the Space switches)
-  /// does nothing.
+  /// Closes the page, once: a second call (a double tap, the item vanishing
+  /// as the Space switches) does nothing.
   void _leave() {
     if (_left || !mounted) return;
     _left = true;
-    final route = ModalRoute.of(context);
-    if (route != null && route.isActive) {
-      Navigator.of(context).removeRoute(route);
+    if (widget.state.inboxDetailUid == widget.uid) {
+      widget.state.closeInboxDetail();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return FScaffold(
+    return ListenableBuilder(
       key: const Key('inbox-detail-page'),
-      header: FHeader.nested(
-        title: const Text('Inbox'),
-        prefixes: [FHeaderAction.back(onPress: _leave)],
-      ),
-      child: ListenableBuilder(
-        listenable: widget.state,
-        builder: (context, _) {
-          // Deleted from here (or elsewhere): nothing left to show.
-          if (widget.state.inboxItemById(widget.uid) == null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
-          }
-          return SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.pagePaddingH,
-              vertical: t.space.pagePaddingTop,
-            ),
-            child: InboxDetail(
-              state: widget.state,
-              uid: widget.uid,
-              now: DateTime.now(),
-              onLeave: _leave,
-            ),
-          );
-        },
-      ),
+      listenable: widget.state,
+      builder: (context, _) {
+        // Deleted from here (or elsewhere): nothing left to show.
+        if (widget.state.inboxItemById(widget.uid) == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
+        }
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: t.space.pagePaddingH,
+            vertical: t.space.pagePaddingTop,
+          ),
+          child: InboxDetail(
+            state: widget.state,
+            uid: widget.uid,
+            now: DateTime.now(),
+            onLeave: _leave,
+          ),
+        );
+      },
     );
   }
 }
-
-/// Shows inbox item [uid] on its own page (the phone's tap on a row).
-Future<void> openInboxDetailPage(
-  BuildContext context,
-  AppState state,
-  String uid,
-) => Navigator.of(context).push(
-  PageRouteBuilder<void>(
-    pageBuilder: (_, _, _) => InboxDetailPage(state: state, uid: uid),
-  ),
-);
