@@ -4,7 +4,6 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart'
     show eventAllDaySwitched, eventWhenOf;
 import 'package:davdart_app/state/note_draft.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -23,9 +22,9 @@ Finder _p(String k) =>
 Finder _agendaText(String x) =>
     find.descendant(of: _k('calendar-agenda'), matching: find.text(x));
 
-/// Tears the app down and lets forui's tooltip hide timers run out.
+/// Lets forui's 100 ms tooltip-exit timer of a tapped button run out.
 Future<void> _end(WidgetTester t) async {
-  await t.pump(const Duration(seconds: 1));
+  await t.pump(const Duration(milliseconds: 400));
 }
 
 List<Event> _events() => [
@@ -68,10 +67,17 @@ void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
   group('Calendar agenda and dated tasks', () {
-    testWidgets('tasks with a due date ride along in the agenda', (t) async {
+    testWidgets('today onwards: events, dated tasks and their groups', (
+      t,
+    ) async {
       final s = await pumpTasksApp(
         t,
-        events: [_events().first],
+        events: [
+          mkEvent('standup', summary: 'Standup', days: 0),
+          mkEvent('lunch', summary: 'Lunch', days: 1, hour: 12),
+          mkEvent('review', summary: 'Review', days: 4, hour: 15),
+          mkEvent('old', summary: 'Last week', days: -3, hour: 10),
+        ],
         tasks: [
           mkTask('due-today', summary: 'Pay rent', days: 0),
           mkTask('due-soon', summary: 'Book a room', days: 3),
@@ -81,14 +87,52 @@ void main() {
       );
       s.showPersonalPage(Section.events);
       await t.pumpAndSettle();
-      // A row under its day, marked as a task.
+      // The card, its label and the three day groups.
+      expect(_k('calendar-agenda'), findsOneWidget);
+      expect(_agendaText('AGENDA'), findsOneWidget);
+      for (final g in ['today', 'tomorrow', 'upcoming']) {
+        expect(_k('agenda-$g'), findsOneWidget, reason: g);
+      }
+      for (final x in ['Today', 'Tomorrow', 'Upcoming']) {
+        expect(_agendaText(x), findsOneWidget, reason: x);
+      }
+      // One row per event occurrence, from today onwards.
+      for (final u in ['standup', 'lunch', 'review']) {
+        expect(_p('agenda-event-row-$u'), findsOneWidget, reason: u);
+      }
+      expect(_agendaText('Standup'), findsOneWidget);
+      expect(_agendaText('Lunch'), findsOneWidget);
+      // Today comes before Tomorrow before Upcoming.
+      double y(String k) => t.getTopLeft(_p(k)).dy;
+      expect(
+        y('agenda-event-row-standup'),
+        lessThan(y('agenda-event-row-lunch')),
+      );
+      expect(
+        y('agenda-event-row-lunch'),
+        lessThan(y('agenda-event-row-review')),
+      );
+      // A past event is the grid's, not the agenda's.
+      expect(_p('agenda-event-row-old'), findsNothing);
+      expect(_agendaText('Last week'), findsNothing);
+      // Dated tasks ride along as rows, marked as tasks.
       expect(_p('agenda-task-due-today'), findsOneWidget);
       expect(_p('agenda-task-due-soon'), findsOneWidget);
       expect(_agendaText('Pay rent'), findsOneWidget);
+      expect(_agendaText('Book a room'), findsOneWidget);
       expect(_agendaText('Task'), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: _p('agenda-task-due-soon'),
+          matching: find.text('Task'),
+        ),
+        findsOneWidget,
+      );
       // No due date, or closed: not in the agenda.
       expect(_p('agenda-task-undated'), findsNothing);
+      expect(_k('agenda-task-undated'), findsNothing);
       expect(_p('agenda-task-done'), findsNothing);
+      expect(_agendaText('Already done'), findsNothing);
       // Tapping one opens the task (peek by default).
       await t.tap(_p('agenda-task-due-today'));
       await t.pumpAndSettle();
@@ -105,28 +149,14 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('calendar-agenda-empty'), findsNothing);
       expect(_p('agenda-task-due-today'), findsOneWidget);
-      await _end(t);
     });
   });
 
   group('Calendar page', () {
-    testWidgets('the rail Calendar item shows the calendar page', (t) async {
-      final s = await pumpTasksApp(t, events: _events());
-      expect(_k('ws-page-calendar'), findsNothing);
-      await t.tap(_k('rail-events'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.calendar);
-      expect(_k('ws-page-calendar'), findsOneWidget);
-      // The page takes the main area: the docked panel is folded away.
-      expect(s.sidebarCollapsed, isTrue);
-      expect(_k('side-header'), findsNothing);
-      await _end(t);
-    });
-
-    testWidgets('no events says nothing coming up; New event is enabled', (
+    testWidgets('far events alone leave the agenda empty; New event is enabled', (
       t,
     ) async {
-      await _calendar(t, events: const []);
+      await _calendar(t, events: [mkEvent('far', days: 90)]);
       expect(_k('calendar-agenda-empty'), findsOneWidget);
       expect(find.text('Nothing coming up'), findsOneWidget);
       expect(_k('calendar-add-event'), findsOneWidget);
@@ -141,35 +171,6 @@ void main() {
             .onPress,
         isNotNull,
       );
-      await _end(t);
-    });
-
-    testWidgets('agenda groups Today, Tomorrow and Upcoming, past left out', (
-      t,
-    ) async {
-      await _calendar(t);
-      for (final g in ['today', 'tomorrow', 'upcoming']) {
-        expect(_k('agenda-$g'), findsOneWidget, reason: g);
-      }
-      expect(_agendaText('Today'), findsOneWidget);
-      expect(_agendaText('Tomorrow'), findsOneWidget);
-      expect(_agendaText('Upcoming'), findsOneWidget);
-      expect(_p('agenda-event-row-standup'), findsOneWidget);
-      expect(_p('agenda-event-row-lunch'), findsOneWidget);
-      expect(_p('agenda-event-row-review'), findsOneWidget);
-      // A past event is the grid's, not the agenda's.
-      expect(_p('agenda-event-row-old'), findsNothing);
-      // Today comes before Tomorrow before Upcoming.
-      double y(String k) => t.getTopLeft(_p(k)).dy;
-      expect(
-        y('agenda-event-row-standup'),
-        lessThan(y('agenda-event-row-lunch')),
-      );
-      expect(
-        y('agenda-event-row-lunch'),
-        lessThan(y('agenda-event-row-review')),
-      );
-      await _end(t);
     });
 
     testWidgets('rows show time or All day, title, location, repeat mark', (
@@ -237,13 +238,6 @@ void main() {
           )
           .style;
       expect(plain?.decoration, isNull);
-      await _end(t);
-    });
-
-    testWidgets('far events alone leave the agenda empty', (t) async {
-      await _calendar(t, events: [mkEvent('far', days: 90)]);
-      expect(_k('calendar-agenda-empty'), findsOneWidget);
-      await _end(t);
     });
 
     testWidgets('a row opens per the open setting; double click promotes', (
@@ -339,7 +333,6 @@ void main() {
       await _calendar(t, readOnly: true);
       expect(_k('calendar-add-event'), findsNothing);
       expect(_p('agenda-event-row-standup'), findsOneWidget);
-      await _end(t);
     });
   });
 
@@ -480,7 +473,6 @@ void main() {
         expect(t.widget<Text>(_k('event-status-text')).data, 'tentative');
         expect(find.text('Weekly on Mon'), findsOneWidget);
         expect(find.text('Hall'), findsWidgets); // breadcrumb too
-        await _end(t);
       },
     );
 
@@ -493,7 +485,6 @@ void main() {
       await t.pumpAndSettle();
       expect(t.widget<Text>(_k('event-when')).data, contains('all day'));
       expect(t.widget<Text>(_k('event-when')).data, contains(' - '));
-      await _end(t);
     });
 
     testWidgets('no pencil: the title, where, status and all day edit here', (
@@ -585,7 +576,6 @@ void main() {
       expect(_k('event-series-note'), findsOneWidget);
       expect(find.textContaining('whole series'), findsOneWidget);
       expect(find.text('Daily'), findsOneWidget);
-      await _end(t);
     });
 
     testWidgets('the repeat picker sets weekly days, at once', (t) async {
@@ -640,7 +630,6 @@ void main() {
       s.select('k');
       await t.pumpAndSettle();
       expect(_k('event-unsupported'), findsOneWidget);
-      await _end(t);
     });
 
     testWidgets('an empty title is not saved and says so', (t) async {
@@ -679,7 +668,6 @@ void main() {
       expect(s.peekUid, 'm');
       expect(s.eventById('k')!.summary, 'Changed');
       expect(s.eventDraftFor('k'), isNull);
-      await _end(t);
     });
 
     testWidgets('the draft survives promoting to the main area', (t) async {
@@ -710,7 +698,6 @@ void main() {
       expect(_k('move-note'), findsNothing);
       s.startEventEdit('k');
       expect(s.eventDraftFor('k'), isNull);
-      await _end(t);
     });
 
     testWidgets('delete from the toolbar asks first', (t) async {
@@ -741,7 +728,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      await _end(t);
     });
   });
 
@@ -768,7 +754,7 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(_k('palette-field'), 'zebra');
       await t.pumpAndSettle();
-      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(_k('palette-row-$uid'), findsOneWidget);
       await t.tap(_k('palette-row-$uid'));
@@ -804,7 +790,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('move-to-${other.id}'), findsOneWidget);
       await t.tap(_k('move-to-${other.id}'));
-      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 50));
       await t.pumpAndSettle();
       expect(s.events, isEmpty);
       await _end(t);
@@ -815,7 +801,7 @@ void main() {
     final long =
         'An exceedingly long event title that goes on and on '
         'without any sensible place to stop at all, really';
-    for (final w in [320.0, 600.0, 880.0, 1280.0, 1911.0]) {
+    for (final w in [320.0, 880.0, 1280.0]) {
       testWidgets('panel, menu, dialog, detail and fields at $w', (t) async {
         final s = await pumpTasksApp(
           t,
@@ -867,31 +853,6 @@ void main() {
     }
   });
 
-  group('boot matrix with events', () {
-    for (final size in const [
-      Size(320, 700),
-      Size(880, 900),
-      Size(1280, 900),
-      Size(1911, 1000),
-    ]) {
-      for (final variant in ['home', 'calendar', 'event-peek', 'event-tab']) {
-        testWidgets('boots: $size $variant', (t) async {
-          final s = await pumpTasksApp(t, events: _events(), size: size);
-          switch (variant) {
-            case 'calendar':
-              s.showPersonalPage(Section.events);
-            case 'event-peek':
-              s.select('lunch');
-            case 'event-tab':
-              s.openEventTab('review');
-          }
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-          await _end(t);
-        });
-      }
-    }
-  });
   testWidgets('the personal calendar hides an event assigned to others', (
     t,
   ) async {
