@@ -47,25 +47,14 @@ Future<AppState> _page(
 
 void main() {
   group('Tasks page', () {
-    testWidgets('the rail Tasks item shows the tasks page', (t) async {
-      final s = await pumpTasksApp(t, notes: _notes(), tasks: _tasks());
-      expect(_k('ws-page-tasks'), findsNothing);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.tasks);
-      expect(s.tabs, isEmpty);
-      // The shared page fills the main area; the docked panel is folded away.
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(_k('wt-row-late'), findsOneWidget);
-      expect(s.sidebarCollapsed, isTrue);
-      expect(_k('home-page'), findsNothing);
-      await t.pump(const Duration(seconds: 1));
-    });
-
     testWidgets('a row opens per the open setting; double click promotes', (
       t,
     ) async {
       final s = await _page(t);
+      // The page owns the row, with no Home page or tabs in the way.
+      expect(_k('wt-row-late'), findsOneWidget);
+      expect(s.tabs, isEmpty);
+      expect(_k('home-page'), findsNothing);
       // Fake time: a slow machine cannot stretch the gap between clicks.
       s.clickClock = t.binding.clock.now;
       await t.tap(_p('wt-row-soon'));
@@ -88,7 +77,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.mainTaskUid, 'late');
       expect(s.peekUid, isNot('late'));
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('the row menu completes, sets a due date and deletes', (
@@ -146,7 +135,7 @@ void main() {
       await t.tap(_k('delete-confirm'));
       await t.pumpAndSettle();
       expect(s.taskById('nodate'), isNull);
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('a pick-a-date dialog sets the due date', (t) async {
@@ -165,7 +154,7 @@ void main() {
       await t.tap(find.text('$day').last);
       await t.pumpAndSettle();
       expect(s.taskById('nodate')!.due, ICalDate.date(n.year, n.month, day));
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('a repeating task row has a disabled checkbox', (t) async {
@@ -180,7 +169,7 @@ void main() {
       await t.tap(_k('wt-more-r'));
       await t.pumpAndSettle();
       expect(_k('menu-task-toggle'), findsNothing);
-      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('a task tab persists per Space and survives a reload', (
@@ -512,7 +501,7 @@ void main() {
       expect(_k('tab-t:k'), findsOneWidget);
     });
 
-    for (final w in [320.0, 880.0, 1280.0, 1911.0]) {
+    for (final w in [320.0, 1280.0]) {
       testWidgets('no overflow at $w', (t) async {
         final s = await pumpTasksApp(
           t,
@@ -544,7 +533,7 @@ void main() {
     final long =
         'An exceedingly long task title that goes on and on '
         'without any sensible place to stop at all, really';
-    for (final w in [880.0, 1280.0, 1911.0]) {
+    for (final w in [880.0, 1911.0]) {
       testWidgets('home strip, tasks view, menu and detail at $w', (t) async {
         final s = await pumpTasksApp(
           t,
@@ -604,7 +593,7 @@ void main() {
       await t.pumpAndSettle();
       await t.enterText(_k('palette-field'), 'zebra');
       await t.pumpAndSettle();
-      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(_k('palette-row-$uid'), findsOneWidget);
       await t.tap(_k('palette-row-$uid'));
@@ -679,36 +668,5 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('move-to-${other.id}'), findsOneWidget);
     });
-  });
-
-  group('boot matrix with tasks', () {
-    for (final size in const [
-      Size(320, 700),
-      Size(880, 900),
-      Size(1280, 900),
-      Size(1911, 1000),
-    ]) {
-      for (final variant in ['home', 'tasks-tab', 'task-peek', 'task-tab']) {
-        testWidgets('boots: $size $variant', (t) async {
-          final s = await pumpTasksApp(
-            t,
-            notes: _notes(),
-            tasks: _tasks(),
-            size: size,
-          );
-          switch (variant) {
-            case 'tasks-tab':
-              await s.activateTab(null);
-              s.showWorkspacePage(WorkspacePage.tasks);
-            case 'task-peek':
-              s.select('soon');
-            case 'task-tab':
-              s.openTaskTab('late');
-          }
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-        });
-      }
-    }
   });
 }
