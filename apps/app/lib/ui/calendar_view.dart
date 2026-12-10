@@ -653,7 +653,7 @@ class _CalendarViewState extends State<CalendarView> {
             final splitWidth = Grid12.columnsWidth(
               contentWidth,
               t.space.cardGap,
-              8,
+              Tokens.splitMainSpan,
             );
             final beside = splitWidth >= Tokens.stackBreakpoint;
             final gridWidth = beside ? splitWidth : contentWidth;
@@ -731,9 +731,9 @@ class _CalendarViewState extends State<CalendarView> {
                     crossAxis: CrossAxisAlignment.start,
                     cells: beside
                         ? [
-                            GridCell(span: 8, child: grid),
+                            GridCell(span: Tokens.splitMainSpan, child: grid),
                             GridCell(
-                              span: 4,
+                              span: Tokens.splitSideSpan,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [

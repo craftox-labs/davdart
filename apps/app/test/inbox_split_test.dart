@@ -142,9 +142,9 @@ void main() {
     // The right pane starts at the top of the page, level with the capture.
     expect(detail.top, closeTo(t.getRect(_k('inbox-capture-card')).top, 1));
     expect(empty.top, greaterThanOrEqualTo(detail.top));
-    // The list column is 480 wide and leaves the item pane its minimum.
-    expect(list.width, 480);
-    expect(detail.width, greaterThanOrEqualTo(400));
+    // Shared split (Tokens.splitSideSpan/splitMainSpan): list 4 of 12, item pane
+    // 8, so the pane is wider than twice the list.
+    expect(detail.width, greaterThan(list.width * 2));
     // With nothing selected the right pane is a card too.
     expect(_k('inbox-detail-empty'), findsOneWidget);
     expect(
@@ -157,7 +157,7 @@ void main() {
     );
   });
 
-  testWidgets('only the kinds with open items get a tab; all fit at 480', (
+  testWidgets('only the kinds with open items get a tab; all fit in the list column', (
     t,
   ) async {
     await _app(t);
@@ -290,12 +290,14 @@ void main() {
     await _select(t, 'n');
     await t.tap(_k('inbox-detail-close'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect([for (final i in s.inboxOpen) i.uid], isNot(contains('n')));
     expect(_k('inbox-item-n'), findsNothing);
     // Still shown on the right, as closed, with Reopen.
     expect(t.widget<Text>(_k('inbox-detail-meta')).data, contains('Closed'));
     await t.tap(_k('inbox-detail-reopen'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect([for (final i in s.inboxOpen) i.uid], contains('n'));
     await t.tap(_k('inbox-detail-open'));
     await t.pumpAndSettle();
@@ -409,7 +411,6 @@ void main() {
     expect(open.right, lessThan(card.right));
     expect(open.right, greaterThan(card.right - 60));
     expect(close.left, greaterThan(title.left));
-    expect(t.getRect(_k('inbox-split-list')).width, 480);
   });
 
   testWidgets('Status Done lists the closed items, newest closed first', (
@@ -690,10 +691,12 @@ void main() {
     await _select(t, 'k');
     await t.tap(_k('inbox-detail-close-next'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     // Never the request, which is in another tab.
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
     await t.tap(_k('inbox-detail-close-next'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the event');
     expect([for (final i in s.inboxOpen) i.uid], ['r', 'e']);
     expect(_k('inbox-detail-close-next'), findsNothing);
@@ -705,15 +708,18 @@ void main() {
     await _select(t, 'e');
     await t.tap(_k('inbox-detail-close-next'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
     // At the end of the list it steps back.
     await _select(t, 'k');
     await t.tap(_k('inbox-detail-close-next'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the note');
     expect([for (final i in s.inboxOpen) i.uid], ['r', 'n']);
     await t.tap(_k('inbox-detail-close-next'));
     await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1)); // tooltip hide timer
     expect(t.widget<Text>(_k('inbox-detail-title')).data, '@crx do the thing');
     // The last open item has no next: only Close.
     expect(_k('inbox-detail-close-next'), findsNothing);
@@ -910,6 +916,7 @@ void main() {
       await _select(t, 'xe');
       await t.tap(_k('inbox-detail-close-next'));
       await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 1)); // tooltip hide timer
       expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Far task');
       expect(s.currentSpaceId, SpaceCatalog.planningId);
       await t.tap(_k('inbox-detail-open'));

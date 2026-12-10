@@ -273,6 +273,14 @@ void main() {
     _noError(t);
   });
 
+  testWidgets('the composer sits above the comments header', (t) async {
+    await _open(t);
+    expect(
+      t.getRect(_k('comment-field')).bottom,
+      lessThan(t.getRect(_k('comments-n1-toggle')).top),
+    );
+  });
+
   testWidgets('own comment actions sit at the card right edge', (t) async {
     await _open(t);
     final card = t.getRect(_k('comment-c1'));

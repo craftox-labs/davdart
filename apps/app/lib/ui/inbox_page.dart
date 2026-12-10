@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'card_box.dart';
 import 'empty_cell.dart';
 import 'empty_state.dart';
+import 'grid.dart';
 import 'hairline.dart';
 import 'inbox_card.dart';
 import 'inbox_detail.dart';
@@ -550,7 +551,13 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     return LayoutBuilder(
       builder: (context, c) {
         // The split needs the list column, a gap and room for the item.
-        final split = c.maxWidth >= t.inboxSplitMin;
+        final split =
+            Grid12.columnsWidth(
+              c.maxWidth - pagePadding(context).horizontal,
+              t.space.cardGap,
+              Tokens.splitSideSpan,
+            ) >=
+            t.sizes.sideColumnMin;
         _split = split;
         // The keyboard rows, in the order they show. In the split view Enter
         // selects the row; otherwise it opens the target.
@@ -612,12 +619,12 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
             spacing: t.space.cardGap,
             children: [
               Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: t.space.cardGap,
-                  children: [
-                    SizedBox(
-                      width: t.sizes.inboxListWidth,
+                child: Grid12(
+                  collapse: false,
+                  fill: true,
+                  cells: [
+                    GridCell(
+                      span: Tokens.splitSideSpan,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-list'),
                         controller: _scroll,
@@ -628,7 +635,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                             if (capture != null)
                               CardBox(
                                 key: const Key('inbox-capture-card'),
-                                padding: cardPadding(context),
+                                padding: EdgeInsets.all(t.space.cardInset),
                                 child: capture,
                               ),
                             CardBox(
@@ -643,7 +650,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                         ),
                       ),
                     ),
-                    Expanded(
+                    GridCell(
+                      span: Tokens.splitMainSpan,
                       child: SingleChildScrollView(
                         key: const Key('inbox-split-detail'),
                         child: sel == null
