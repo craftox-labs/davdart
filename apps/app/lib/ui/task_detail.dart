@@ -154,7 +154,7 @@ class TaskDetail extends StatelessWidget {
             key: const Key('task-due'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: t.type.bodyStyle.copyWith(color: dueLate ? t.error : null),
+            style: t.type.bodyStyle.copyWith(color: dueLate ? t.dangerTone : null),
           );
     final startValue = startDay == null ? null : value(dayLabel(startDay, now));
 

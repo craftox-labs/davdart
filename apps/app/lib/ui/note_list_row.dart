@@ -4,11 +4,12 @@ import '../state/app_state.dart';
 import '../state/note_list_rules.dart';
 import 'empty_cell.dart';
 import 'home_board.dart' show kindIcon;
-import 'inbox_card.dart' show relativeAgo;
+import '../state/event_rules.dart' show relativeTime;
 import 'list_page_parts.dart' show ListLead;
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
+import 'time_stamp.dart';
 import 'work_item_row.dart' show ListRowShell, RowMoreMenu, WorkItemProject;
 import 'workspace_avatar.dart';
 
@@ -73,12 +74,10 @@ class NoteListRow extends StatelessWidget {
     final at = entry.updated;
     final updatedChip = at == null
         ? null
-        : Text(
-            relativeAgo(at, now),
+        : TimeStamp(
+            relativeTime(at, now),
+            dense: true,
             key: Key('wn-updated-$uid'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.captionStyle.copyWith(color: t.muted),
           );
     Widget col(double width, Widget? child) => SizedBox(
       width: width,

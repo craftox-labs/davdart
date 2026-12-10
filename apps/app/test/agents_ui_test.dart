@@ -66,7 +66,7 @@ void main() {
     );
     expect(t.widget<Text>(_k('agent-meta-claude')).data, contains('Webhook on'));
     expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No wake-up'));
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3d'));
+    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3 d ago'));
   });
 
   testWidgets('a row shows when the agent was last seen, if known', (t) async {
@@ -80,7 +80,7 @@ void main() {
     ]);
     final s = await _pump(t, api);
     await _open(t, s);
-    expect(t.widget<Text>(_k('agent-meta-uii')).data, contains('last seen 5m ago'));
+    expect(t.widget<Text>(_k('agent-meta-uii')).data, contains('last seen 5 min ago'));
     expect(t.widget<Text>(_k('agent-meta-bot')).data, isNot(contains('seen')));
   });
 
@@ -245,7 +245,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t.widget<Text>(_k('connect-status')).data,
-      'Connected · last seen 2m ago',
+      'Connected · last seen 2 min ago',
     );
     await t.tap(_k('connect-done'));
     await t.pumpAndSettle();

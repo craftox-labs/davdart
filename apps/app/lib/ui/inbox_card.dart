@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
-import '../state/event_rules.dart';
 import 'composer.dart';
 import 'parts.dart';
 import 'task_menu.dart';
@@ -12,17 +11,6 @@ import 'theme.dart';
 // The Inbox's shared pieces, used by Home's Inbox card (the capture box) and
 // the Inbox page (`inbox_page.dart`, `inbox_detail.dart`): the capture box and
 // the capture dialogs, and the labels they read an item through.
-
-/// `now`, `5m ago`, `3h ago`, `2d ago`, then the date.
-String relativeAgo(DateTime? at, DateTime now) {
-  if (at == null) return '';
-  final d = now.difference(at);
-  if (d.inMinutes < 1) return 'now';
-  if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-  if (d.inHours < 24) return '${d.inHours}h ago';
-  if (d.inDays < 7) return '${d.inDays}d ago';
-  return dayLabel(wallDay(wallNow(at)), now);
-}
 
 /// The icon of an item's reason: what put it in the Inbox.
 IconData inboxReasonIcon(InboxReason r) => switch (r) {

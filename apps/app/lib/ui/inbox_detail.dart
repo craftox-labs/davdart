@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show relativeTime;
 import 'card_box.dart';
 import 'comments_section.dart' show CommentsSection;
 import 'empty_state.dart';
@@ -64,7 +65,7 @@ class InboxDetail extends StatelessWidget {
   Widget _head(BuildContext context, InboxItem item) {
     final t = tokensOf(context);
     final editable = state.inboxItemEditable(item);
-    final ago = relativeAgo(item.created, now);
+    final ago = relativeTime(item.created, now);
     return CardBox(
       key: const Key('inbox-detail'),
       padding: cardPadding(context),

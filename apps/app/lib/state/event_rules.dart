@@ -88,25 +88,44 @@ List<EventOccurrence> pastAgenda(
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
+  'January',
+  'February',
+  'March',
+  'April',
   'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
+
+/// `Mon`..`Sun` for a [DateTime.weekday] (1 = Monday).
+String weekdayName(int weekday) => _weekdays[weekday - 1];
+
+/// `Jan` (or `January` with [full]) for a [DateTime.month] (1 = January).
+String monthName(int month, {bool full = false}) =>
+    full ? _months[month - 1] : _months[month - 1].substring(0, 3);
 
 /// `Fri 21 Nov`, with the year when it is not [now]'s year.
 String dayLabel(DateTime d, [DateTime? now]) {
-  final base = '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
+  final base = '${weekdayName(d.weekday)} ${d.day} ${monthName(d.month)}';
   final year = wallNow(now ?? DateTime.now()).year;
   return d.year == year ? base : '$base ${d.year}';
+}
+
+/// "just now", "5 min ago", "3 h ago", "2 d ago", then [dayLabel] after 30
+/// days. Empty without a time. The one relative-time wording in the app.
+String relativeTime(DateTime? at, DateTime now) {
+  if (at == null) return '';
+  final d = now.difference(at);
+  if (d.inMinutes < 1) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  if (d.inDays < 30) return '${d.inDays} d ago';
+  return dayLabel(wallDay(wallNow(at)), now);
 }
 
 /// `09:05` (24 hour).
@@ -301,7 +320,7 @@ String repeatLabel(String? rrule) {
             )
             .$2;
   final days = rule.freq == 'WEEKLY' && rule.weekdays.isNotEmpty
-      ? ' on ${[for (final d in rule.weekdays) _weekdays[d - 1]].join(', ')}'
+      ? ' on ${[for (final d in rule.weekdays) weekdayName(d)].join(', ')}'
       : '';
   final end = switch ((rule.count, rule.until)) {
     (final int n, _) => ', $n times',

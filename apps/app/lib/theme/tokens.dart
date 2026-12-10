@@ -1042,12 +1042,16 @@ class Tokens {
   /// Colour of pane header titles (the same as the main text).
   Color get paneTitleColor => fg;
 
-  /// Low-alpha fills derived from [accent] and [statusBlocked]: the focus
+  /// Low-alpha fills derived from [accent] and [error]: the focus
   /// ring around a keyboard target, a text selection, and the tint behind a
   /// danger badge. The alphas live only here.
   Color get accentTint => accent.withValues(alpha: .1);
   Color get selectionFill => accent.withValues(alpha: .3);
-  Color get dangerTint => statusBlocked.withValues(alpha: .15);
+  Color get dangerTint => error.withValues(alpha: .15);
+
+  /// The one danger tone (overdue, failed, a danger count): an alias of
+  /// [error]. [statusBlocked] is only for the 'blocked' status.
+  Color get dangerTone => error;
 
   /// The very faint weekend wash behind a calendar day cell (Saturday and
   /// Sunday), and the fills behind a day cell's chips: the event tone, the

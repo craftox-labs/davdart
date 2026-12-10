@@ -9,7 +9,7 @@ import 'agent_edit_dialog.dart';
 import 'connect_flow.dart' show showAddAgentDialog;
 import 'chips.dart';
 import 'empty_state.dart';
-import 'inbox_card.dart' show relativeAgo;
+import '../state/event_rules.dart' show relativeTime;
 import 'note_menu.dart';
 import 'option_keys.dart';
 import 'overflow_tip.dart';
@@ -159,7 +159,7 @@ class AgentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final a = agent;
-    final ago = relativeAgo(a.created, DateTime.now());
+    final ago = relativeTime(a.created, DateTime.now());
     final groups = agentMenuGroups(context, state, a);
     return ActionContextMenu(
       groups: groups,
@@ -190,7 +190,7 @@ class AgentRow extends StatelessWidget {
                             ? 'Webhook on'
                             : 'No wake-up',
                         if (a.lastSeen != null)
-                          'last seen ${relativeAgo(a.lastSeen, DateTime.now())}'
+                          'last seen ${relativeTime(a.lastSeen, DateTime.now())}'
                       ].join(' · '),
                       key: Key('agent-meta-${a.name}'),
                       style: t.type.captionStyle.copyWith(color: t.muted),

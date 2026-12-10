@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
+import '../state/workspace_stats.dart' show WorkspaceStats;
+import 'chips.dart' show statusToneOf;
 import 'theme.dart';
 
 /// One slice of a [SegmentedBar]: a task status with its label, colour and
@@ -12,24 +14,26 @@ class StatusSegment {
   final int count;
 }
 
-/// The fixed status set of the progress bars, from per-status counts: blocked
-/// counts as In Progress and an unknown word as To Do.
+/// The fixed status set of the progress bars, from per-status counts, folded
+/// by [WorkspaceStats.foldStatus] (the one counting rule); each slice's colour
+/// is [statusToneOf] of its id.
 List<StatusSegment> taskStatusSegments(Tokens t, Map<String, int> by) {
-  const known = {'backlog', 'todo', 'doing', 'blocked', 'review', 'done'};
-  final other = by.entries
-      .where((e) => !known.contains(e.key))
-      .fold(0, (a, e) => a + e.value);
+  final counts = <String, int>{};
+  for (final e in by.entries) {
+    counts.update(
+      WorkspaceStats.foldStatus(e.key),
+      (n) => n + e.value,
+      ifAbsent: () => e.value,
+    );
+  }
+  StatusSegment seg(String id, String label) =>
+      StatusSegment(id, label, statusToneOf(t, id), counts[id] ?? 0);
   return [
-    StatusSegment('backlog', 'Backlog', t.muted, by['backlog'] ?? 0),
-    StatusSegment('todo', 'To Do', t.statusTodo, (by['todo'] ?? 0) + other),
-    StatusSegment(
-      'doing',
-      'In Progress',
-      t.statusDoing,
-      (by['doing'] ?? 0) + (by['blocked'] ?? 0),
-    ),
-    StatusSegment('review', 'Review', t.statusReview, by['review'] ?? 0),
-    StatusSegment('done', 'Done', t.statusDone, by['done'] ?? 0),
+    seg('backlog', 'Backlog'),
+    seg('todo', 'To Do'),
+    seg('doing', 'In Progress'),
+    seg('review', 'Review'),
+    seg('done', 'Done'),
   ];
 }
 

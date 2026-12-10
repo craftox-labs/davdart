@@ -245,6 +245,14 @@ final _rules = <_Rule>[
     bad: 'final c = t.card;',
   ),
   _Rule(
+    // Scans lib/ui only: it stops the old `relativeAgo` and a typed
+    // `String relative...(` declaration from returning there; the one
+    // formatter lives in lib/state/event_rules.dart.
+    'lib/ui declares no relative-time formatter of its own',
+    RegExp(r'\brelativeAgo\b|\bString relative\w*\('),
+    bad: 'String relativeAgo(DateTime at) => "";',
+  ),
+  _Rule(
     'empty and error text uses EmptyState',
     RegExp(r"Text\(\s*'(?:No |Nothing)"),
     bad: "Text('No notes'),",

@@ -195,8 +195,7 @@ class WorkspaceStats {
   int percentOf(String status) =>
       taskTotal == 0 ? 0 : ((byStatus[status] ?? 0) * 100 / taskTotal).round();
 
-  /// The fixed status set of the bar: blocked folds into doing, unknown words
-  /// into todo.
+  /// The fixed status set of the bar, in order (see [foldStatus]).
   static const statusOrder = ['backlog', 'todo', 'doing', 'review', 'done'];
 
   static const upcomingLimit = 6;
@@ -298,7 +297,8 @@ class WorkspaceStats {
     );
   }
 
-  /// Folds blocked into doing and unknown words into todo.
+  /// The one counting rule for the bar: folds blocked into doing and unknown
+  /// words into todo.
   static String foldStatus(String s) =>
       s == 'blocked' ? 'doing' : (statusOrder.contains(s) ? s : 'todo');
 }

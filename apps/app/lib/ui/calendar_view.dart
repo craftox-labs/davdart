@@ -39,22 +39,6 @@ import 'motion.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
-const _weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 // Regions whose week starts on Sunday (CLDR firstDay); everywhere else
 // Monday.
 const _sundayFirst = {
@@ -564,13 +548,13 @@ class _CalendarViewState extends State<CalendarView> {
 
   /// The toolbar title for the shown period.
   String _title(CalendarScale scale, DateTime from, DateTime to) {
-    final m = _monthNames[from.month - 1];
+    final m = monthName(from.month, full: true);
     switch (scale) {
       case CalendarScale.day:
-        return '${_weekdayNames[from.weekday - 1]} ${from.day} $m ${from.year}';
+        return '${weekdayName(from.weekday)} ${from.day} $m ${from.year}';
       case CalendarScale.week:
         final last = to.subtract(const Duration(days: 1));
-        final lm = _monthNames[last.month - 1].substring(0, 3);
+        final lm = monthName(last.month);
         final fm = m.substring(0, 3);
         if (from.year != last.year) {
           return '${from.day} $fm ${from.year} - '
@@ -1000,7 +984,7 @@ class _CalendarViewState extends State<CalendarView> {
                     Expanded(
                       child: Center(
                         child: Text(
-                          _weekdayNames[(first - 1 + i) % 7].substring(0, 2),
+                          weekdayName((first - 1 + i) % 7 + 1).substring(0, 2),
                           style: weekday,
                         ),
                       ),
@@ -1167,7 +1151,7 @@ class _CalendarViewState extends State<CalendarView> {
                 SizedBox(
                   height: t.sizes.calendarWeekdayRow,
                   child: Text(
-                    _weekdayNames[day.weekday - 1].substring(0, 2),
+                    weekdayName(day.weekday).substring(0, 2),
                     style: t.type.sectionLabelStyle.copyWith(color: t.muted),
                   ),
                 ),
@@ -1247,7 +1231,7 @@ class _CalendarViewState extends State<CalendarView> {
                         '+${items.length - cap} more',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.type.microStyle.copyWith(color: t.muted),
+                        style: t.type.captionStyle.copyWith(color: t.muted),
                       ),
                     ),
                   ),
@@ -1331,7 +1315,7 @@ class _CalendarViewState extends State<CalendarView> {
                               child: Text(
                                 '+${lanes.hidden} more',
                                 maxLines: 1,
-                                style: t.type.microStyle.copyWith(
+                                style: t.type.captionStyle.copyWith(
                                   color: t.muted,
                                 ),
                               ),
@@ -1424,7 +1408,7 @@ class _CalendarViewState extends State<CalendarView> {
               : o.summary,
     };
 
-    final label = t.type.microStyle.copyWith(color: t.muted);
+    final label = t.type.captionStyle.copyWith(color: t.muted);
     final canCreate = state.eventsEditable;
     return SizedBox(
       key: const Key('calendar-time-area'),
@@ -1443,7 +1427,7 @@ class _CalendarViewState extends State<CalendarView> {
                   children: [
                     for (var h = 1; h < 24; h++)
                       Positioned(
-                        top: yOf(h * 60) - t.type.microStyle.fontSize! / 2,
+                        top: yOf(h * 60) - t.type.captionStyle.fontSize! / 2,
                         left: 0,
                         right: t.space.xs,
                         child: Text(
@@ -1806,7 +1790,7 @@ class _CalendarViewState extends State<CalendarView> {
     final lead = (month.weekday - first + 7) % 7;
     final days = DateTime.utc(month.year, month.month + 1, 0).day;
     final weeks = ((lead + days) / 7).ceil();
-    final name = _monthNames[month.month - 1];
+    final name = monthName(month.month, full: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2022,7 +2006,7 @@ class _CalendarViewState extends State<CalendarView> {
               '+${row.hidden} more',
               key: Key('calendar-lanes-more-$weekId'),
               maxLines: 1,
-              style: t.type.microStyle.copyWith(color: t.muted),
+              style: t.type.captionStyle.copyWith(color: t.muted),
             ),
           ),
       ],
@@ -2210,7 +2194,7 @@ class _CalendarViewState extends State<CalendarView> {
                         key: Key('calendar-more-$id'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.type.microStyle.copyWith(color: t.muted),
+                        style: t.type.captionStyle.copyWith(color: t.muted),
                       ),
                     ),
                 ],

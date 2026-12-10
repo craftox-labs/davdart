@@ -52,7 +52,7 @@ class CountBadge extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: t.type.captionStyle.copyWith(color: t.statusBlocked),
+            style: t.type.captionStyle.copyWith(color: t.dangerTone),
           ),
         );
       case BadgeTone.outline:
