@@ -567,9 +567,21 @@ void main() {
     expect(_k('calendar-year-dot-event-2026-11-18'), findsOneWidget);
   });
 
-  testWidgets('Year at 320 wide: one month per row, no overflow', (t) async {
-    final s = await _state(t, events: [_event('e18', 'Visit', 18)]);
+  testWidgets('at 320 and 360 wide: every scale lays out without overflow', (
+    t,
+  ) async {
+    final s = await _state(
+      t,
+      events: [
+        _event('e18', 'Visit', 18),
+        _event('e1', 'Alpha ev', 20),
+        _range3('trip', 'Trip', 17, 19),
+        _timed('a', 'Standup', 9, 0, 10, 0),
+      ],
+      tasks: [_task('t1', 'Delta task', 20), _task('t2', 'Beta task', 18)],
+    );
     await _pump(t, s, size: const Size(320, 640));
+    // Year: one month per row.
     await t.tap(_k('calendar-scale-year'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
@@ -577,6 +589,36 @@ void main() {
       t.getTopLeft(_k('calendar-year-month-2')).dy,
       greaterThan(t.getTopLeft(_k('calendar-year-month-1')).dy),
     );
+    // Week: header, bars and blocks.
+    await t.tap(_k('calendar-scale-week'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(_k('calendar-head-2026-11-22'), findsOneWidget);
+    expect(_k('calendar-block-a@2026-11-18'), findsOneWidget);
+    // A taller phone, still 320 wide: items on the selected day.
+    t.view.physicalSize = const Size(320, 800);
+    await t.pump();
+    await t.tap(_k('calendar-scale-month'));
+    await t.pumpAndSettle();
+    await t.tap(_k('calendar-day-2026-11-20'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    // 360 wide: the search toolbar stacks and nothing overflows. The
+    // calendar pumps its own MediaQuery, so this width needs a re-pump.
+    await _pump(t, s, size: const Size(360, 800));
+    expect(t.takeException(), isNull);
+    expect(_k('cal-search'), findsOneWidget);
+    expect(_k('cal-filter'), findsOneWidget);
+    // Stacked: the buttons sit in their own row under the search.
+    expect(
+      t.getRect(_k('cal-filter')).top,
+      greaterThanOrEqualTo(t.getRect(_k('cal-search')).bottom),
+    );
+    for (final k in ['cal-search', 'cal-filter']) {
+      final r = t.getRect(_k(k));
+      expect(r.left, greaterThanOrEqualTo(0), reason: k);
+      expect(r.right, lessThanOrEqualTo(360), reason: k);
+    }
   });
 
   testWidgets('Week: header, one column per day, bars and chips in the strip', (
@@ -653,15 +695,6 @@ void main() {
     await t.tap(_k('calendar-strip-lanes-more-2026-11-16'));
     await t.pumpAndSettle();
     expect(_title(t), 'Mon 16 November 2026');
-  });
-
-  testWidgets('Week at 320 wide: no overflow', (t) async {
-    final s = await _state(t, events: [_range3('trip', 'Trip', 17, 19)]);
-    await _pump(t, s, size: const Size(320, 640));
-    await t.tap(_k('calendar-scale-week'));
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
-    expect(_k('calendar-head-2026-11-22'), findsOneWidget);
   });
 
   testWidgets(
@@ -779,15 +812,6 @@ void main() {
     await t.pumpAndSettle();
     final e = s.events.firstWhere((e) => e.summary == 'Call');
     expect(e.startWall, DateTime.utc(2026, 11, 18, 10, 15));
-  });
-
-  testWidgets('Week at 320 wide with blocks: no overflow', (t) async {
-    final s = await _state(t, events: [_timed('a', 'Standup', 9, 0, 10, 0)]);
-    await _pump(t, s, size: const Size(320, 640));
-    await t.tap(_k('calendar-scale-week'));
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
-    expect(_k('calendar-block-a@2026-11-18'), findsOneWidget);
   });
 
   testWidgets('a month arrow moves the selection into the shown month', (
@@ -1146,18 +1170,6 @@ void main() {
       ),
       findsOneWidget,
     );
-  });
-
-  testWidgets('no overflow at 320 with items on the selected day', (t) async {
-    final s = await _state(
-      t,
-      events: [_event('e1', 'Alpha ev', 20)],
-      tasks: [_task('t1', 'Delta task', 20)],
-    );
-    await _pump(t, s, size: const Size(320, 800));
-    await t.tap(_k('calendar-day-2026-11-20'));
-    await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
   });
 
   testWidgets('the selection is a filled circle; today keeps the ring', (
@@ -1987,30 +1999,6 @@ void main() {
       );
       // The grid itself just shows nothing: the day keeps its cell.
       expect(_k('calendar-day-2026-11-18'), findsOneWidget);
-    });
-
-    testWidgets('360 wide: the toolbar stacks and nothing overflows', (
-      t,
-    ) async {
-      final s = await _state(
-        t,
-        events: [_event('e1', 'Alpha ev', 18)],
-        tasks: [_task('t1', 'Beta task', 18)],
-      );
-      await _pump(t, s, size: const Size(360, 800));
-      expect(t.takeException(), isNull);
-      expect(_k('cal-search'), findsOneWidget);
-      expect(_k('cal-filter'), findsOneWidget);
-      // Stacked: the buttons sit in their own row under the search.
-      expect(
-        t.getRect(_k('cal-filter')).top,
-        greaterThanOrEqualTo(t.getRect(_k('cal-search')).bottom),
-      );
-      for (final k in ['cal-search', 'cal-filter']) {
-        final r = t.getRect(_k(k));
-        expect(r.left, greaterThanOrEqualTo(0), reason: k);
-        expect(r.right, lessThanOrEqualTo(360), reason: k);
-      }
     });
   });
 

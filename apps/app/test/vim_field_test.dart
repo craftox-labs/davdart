@@ -189,6 +189,9 @@ void main() {
         expect(_mode(t), 'V-LINE');
         await _esc(t);
         expect(_mode(t), 'NORMAL');
+        // The mode indicator names every mode in one boot.
+        await _keys(t, 'i');
+        expect(_mode(t), 'INSERT');
       });
 
       testWidgets(':wq saves and leaves', (t) async {
@@ -303,20 +306,6 @@ void main() {
       await _keys(t, ':nope');
       await _enter(t);
       expect(_k('vim-message'), findsOneWidget);
-    });
-
-    testWidgets('mode indicator text for every mode', (t) async {
-      await _open(t, k);
-      await _toNormal(t);
-      expect(_mode(t), 'NORMAL');
-      await _keys(t, 'v');
-      expect(_mode(t), 'VISUAL');
-      await _esc(t);
-      await _keys(t, 'V');
-      expect(_mode(t), 'V-LINE');
-      await _esc(t);
-      await _keys(t, 'i');
-      expect(_mode(t), 'INSERT');
     });
 
     testWidgets('block caret: NORMAL selects one character', (t) async {
@@ -494,7 +483,9 @@ void main() {
       expect(s.isEditing('n1'), isFalse);
     });
 
-    testWidgets('setting is off by pref, on by default, persists', (t) async {
+    testWidgets('setting is off by pref, persists; Settings flips it', (
+      t,
+    ) async {
       final prefs = MemoryStorage();
       final s = await _open(t, k, prefs: prefs);
       expect(s.vimEditor, isTrue);
@@ -502,6 +493,12 @@ void main() {
       expect(prefs.read('davdart.vim.editor.v1'), 'false');
       s.setVimEditor(true);
       expect(prefs.read('davdart.vim.editor.v1'), isNull);
+      s.setSection(Section.settings);
+      await t.pumpAndSettle();
+      expect(_k('vim-editor'), findsOneWidget);
+      await t.tap(_k('vim-editor'));
+      await t.pumpAndSettle();
+      expect(s.vimEditor, isFalse);
     });
 
     testWidgets('touch layout: plain field even with the setting on', (
@@ -518,18 +515,6 @@ void main() {
       expect(s.vimEditor, isTrue);
       expect(_k('edit-body'), findsOneWidget);
       expect(_k('vim-mode'), findsNothing);
-    });
-
-    testWidgets('Settings checkbox flips the setting', (t) async {
-      final s = await pumpTasksApp(t);
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      s.setSection(Section.settings);
-      await t.pumpAndSettle();
-      expect(_k('vim-editor'), findsOneWidget);
-      await t.tap(_k('vim-editor'));
-      await t.pumpAndSettle();
-      expect(s.vimEditor, isFalse);
     });
 
     testWidgets('Settings checkbox is disabled on the touch layout', (t) async {

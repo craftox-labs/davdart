@@ -725,18 +725,23 @@ void main() {
     expect(_k('inbox-detail-close-next'), findsNothing);
   });
 
-  testWidgets('narrow: a tap navigates to the target, there is no split', (
-    t,
-  ) async {
+  testWidgets('narrow and phone: a tap navigates, the item page opens, goes '
+      'back and leaves on delete', (t) async {
     final s = await _app(t, size: const Size(900, 900));
     expect(_k('inbox-detail-empty'), findsNothing);
     await _select(t, 'n');
     expect(_k('inbox-detail'), findsNothing);
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
-  });
+    // One boot: return to the Inbox list for the phone states.
+    Future<void> back() async {
+      s.showPersonalPage(Section.inbox);
+      s.peekUid = null;
+      await t.pumpAndSettle();
+    }
 
-  testWidgets('phone: a tap opens the item on its own page', (t) async {
-    final s = await _app(t, size: const Size(390, 800));
+    t.view.physicalSize = const Size(390, 800);
+    await back();
+    // A tap opens the item on its own page.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     expect(_k('inbox-detail'), findsOneWidget);
@@ -745,21 +750,14 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('inbox-detail-page'), findsNothing);
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
-  });
-
-  testWidgets('phone: the item page goes back', (t) async {
-    await _app(t, size: const Size(390, 800));
+    await back();
+    // The item page goes back with its header action.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     await t.tap(find.byType(FHeaderAction));
     await t.pumpAndSettle();
     expect(_k('inbox-detail-page'), findsNothing);
-  });
-
-  testWidgets('phone: the item page leaves when the item is deleted', (
-    t,
-  ) async {
-    final s = await _app(t, size: const Size(390, 800));
+    // It leaves when the item is deleted.
     await _select(t, 'n');
     expect(_k('inbox-detail-page'), findsOneWidget);
     await t.runAsync(() => s.deleteInboxItem('n'));

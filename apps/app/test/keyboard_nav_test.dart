@@ -948,16 +948,23 @@ void main() {
   });
 
   group('help layout', () {
-    Future<void> open(WidgetTester t, Size size) async {
+    Future<void> boot(WidgetTester t, Size size) async {
       final s = await pumpTasksApp(t, size: size);
-      await _shift(t, LogicalKeyboardKey.slash);
-      await t.pumpAndSettle();
-      expect(_k('keyboard-help'), findsOneWidget);
       expect(s.nav, isNotNull);
     }
 
-    testWidgets('wide: three columns, nothing scrolls, no overflow', (t) async {
-      await open(t, const Size(1400, 1400));
+    /// A resize pops the dialog, so each width opens it again on the same app.
+    Future<void> help(WidgetTester t) async {
+      await _shift(t, LogicalKeyboardKey.slash);
+      await t.pumpAndSettle();
+      expect(_k('keyboard-help'), findsOneWidget);
+    }
+
+    testWidgets('wide: three columns, names, minimum width, no overflow', (
+      t,
+    ) async {
+      await boot(t, const Size(1400, 1400));
+      await help(t);
       expect(_k('help-columns-3'), findsOneWidget);
       expect(t.takeException(), isNull);
       expect(t.getSize(_k('help-columns-3')).width, greaterThan(1000));
@@ -968,25 +975,7 @@ void main() {
         ),
       );
       expect(scroll.position.maxScrollExtent, 0);
-      await _press(t, LogicalKeyboardKey.escape);
-    });
-
-    testWidgets('medium: two columns from 800px, three only when wide', (
-      t,
-    ) async {
-      for (final w in [800.0, 960.0, 1040.0]) {
-        await open(t, Size(w, 900));
-        expect(_k('help-columns-2'), findsOneWidget, reason: '$w');
-        expect(t.takeException(), isNull);
-        await _press(t, LogicalKeyboardKey.escape);
-        await t.pumpAndSettle();
-      }
-    });
-
-    testWidgets('wide: App, Navigation, Panes | Open, Go to, Edit | Vim', (
-      t,
-    ) async {
-      await open(t, const Size(1400, 1400));
+      // App, Navigation, Panes | Open, Go to, Edit | Vim.
       Rect r(String g) => t.getRect(find.text(g));
       final app = r('APP'), nav = r('NAVIGATION'), panes = r('PANES');
       final open_ = r('OPEN'), go = r('GO TO'), edit = r('EDIT');
@@ -1027,13 +1016,7 @@ void main() {
         t.widget<Text>(_k('help-typing-note')).data,
         endsWith('shortcuts also work while typing.'),
       );
-      await _press(t, LogicalKeyboardKey.escape);
-    });
-
-    testWidgets('no column is narrower than the minimum; chips stay whole', (
-      t,
-    ) async {
-      await open(t, const Size(1400, 1000));
+      // No column is narrower than the minimum; chips stay whole.
       final tokens = Tokens.light;
       final inner = t.getSize(_k('help-columns-3')).width;
       expect(
@@ -1046,8 +1029,22 @@ void main() {
       await _press(t, LogicalKeyboardKey.escape);
     });
 
-    testWidgets('phone: one scrolling column, no overflow', (t) async {
-      await open(t, const Size(360, 640));
+    testWidgets('medium and phone: two columns, then one scrolling column', (
+      t,
+    ) async {
+      await boot(t, const Size(800, 900));
+      for (final w in [800.0, 960.0, 1040.0]) {
+        t.view.physicalSize = Size(w, 900);
+        await t.pumpAndSettle();
+        await help(t);
+        expect(_k('help-columns-2'), findsOneWidget, reason: '$w');
+        expect(t.takeException(), isNull);
+        await _press(t, LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+      }
+      t.view.physicalSize = const Size(360, 640);
+      await t.pumpAndSettle();
+      await help(t);
       expect(_k('help-columns-1'), findsOneWidget);
       expect(t.takeException(), isNull);
       final scroll = t.state<ScrollableState>(

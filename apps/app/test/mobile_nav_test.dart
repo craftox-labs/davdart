@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
 
+// Both phones are below the 600px stack breakpoint, so the taller one is
+// kept only for the flows whose content can overflow a short screen.
 const _phones = [Size(320, 568), Size(360, 640)];
 
 /// A state whose Space cannot hold tasks.
@@ -81,7 +83,17 @@ Color _border(WidgetTester t, String key) {
 void main() {
   for (final size in _phones) {
     group('narrow at $size', () {
-      testWidgets(
+      final short = size == _phones.first;
+
+      // One phone size is enough for the layout-independent tests; the
+      // taller pass keeps only the flows whose content can overflow.
+      void atShort(String name, Future<void> Function(WidgetTester) body) {
+        if (short) {
+          testWidgets(name, body);
+        }
+      }
+
+      atShort(
         'the bar has Back, Home, Search, counter at 44dp; + floats above',
         (t) async {
           await pumpTasksApp(t, size: size);
@@ -124,7 +136,7 @@ void main() {
         },
       );
 
-      testWidgets(
+      atShort(
         'side menu: button, rail strip beside the panel, gear, logo',
         (t) async {
           final s = await pumpTasksApp(
@@ -190,14 +202,14 @@ void main() {
         },
       );
 
-      testWidgets('a left-edge swipe opens the side menu', (t) async {
+      atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);
         await t.dragFrom(Offset(4, size.height / 2), const Offset(120, 0));
         await t.pumpAndSettle();
         expect(_k('side-menu'), findsOneWidget);
       });
 
-      testWidgets('a short drag from 28dp in opens the menu', (t) async {
+      atShort('a short drag from 28dp in opens the menu', (t) async {
         await pumpTasksApp(t, size: size);
         await t.dragFrom(Offset(28, size.height / 2), const Offset(40, 0));
         await t.pumpAndSettle();
@@ -205,7 +217,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('a vertical drag in the edge strip does not open the menu', (
+      atShort('a vertical drag in the edge strip does not open the menu', (
         t,
       ) async {
         await pumpTasksApp(t, size: size);
@@ -215,7 +227,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the + hides on an open item and while the keyboard is up', (
+      atShort('the + hides on an open item and while the keyboard is up', (
         t,
       ) async {
         final s = await pumpTasksApp(
@@ -237,7 +249,7 @@ void main() {
         expect(_k('bar-add'), findsNothing);
       });
 
-      testWidgets('the closed bar names the page; the menu names the Space', (
+      atShort('the closed bar names the page; the menu names the Space', (
         t,
       ) async {
         final s = await pumpTasksApp(
@@ -261,7 +273,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the Space chip is a joined tab on the top bar edge', (
+      atShort('the Space chip is a joined tab on the top bar edge', (
         t,
       ) async {
         await pumpTasksApp(t, size: size);
@@ -288,7 +300,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the page title is on the logo centre line', (t) async {
+      atShort('the page title is on the logo centre line', (t) async {
         await pumpTasksApp(t, size: size);
         final logo = t.getRect(_k('top-logo'));
         // The same pill as the menu: its Space icon and one label line.
@@ -311,7 +323,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('Home, project and menu pills share one structure', (
+      atShort('Home, project and menu pills share one structure', (
         t,
       ) async {
         final s = await pumpTasksApp(
@@ -363,7 +375,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the top bar, chip and sync show on an open item too', (
+      atShort('the top bar, chip and sync show on an open item too', (
         t,
       ) async {
         final s = await pumpTasksApp(
@@ -389,7 +401,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the strip ends with Settings below a gap', (t) async {
+      atShort('the strip ends with Settings below a gap', (t) async {
         final s = await pumpTasksApp(t, size: size);
         await _openMenu(t);
         // The sections in rail order, then Settings (no sign-in here).
@@ -431,7 +443,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets(
+      atShort(
         'a stored section the Space cannot hold marks the one shown',
         (t) async {
           final s = await _pumpState(t, (src) => _NoNotes(src), size);
@@ -453,7 +465,7 @@ void main() {
         },
       );
 
-      testWidgets('Search on the strip opens the palette', (t) async {
+      atShort('Search on the strip opens the palette', (t) async {
         final s = await pumpTasksApp(t, size: size);
         await _openMenu(t);
         final before = s.section;
@@ -464,7 +476,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('system Back closes the menu', (t) async {
+      atShort('system Back closes the menu', (t) async {
         await pumpTasksApp(t, size: size);
         await _openMenu(t);
         expect(await t.binding.handlePopRoute(), isTrue);
@@ -501,7 +513,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the covered page is out of focus and semantics', (t) async {
+      atShort('the covered page is out of focus and semantics', (t) async {
         await pumpTasksApp(t, size: size);
         await _openMenu(t);
         expect(
@@ -514,7 +526,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('+ menu follows the filter and the Space flags', (t) async {
+      atShort('+ menu follows the filter and the Space flags', (t) async {
         await pumpTasksApp(t, size: size);
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
@@ -547,7 +559,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('read-only tasks and events have no + entries', (t) async {
+      atShort('read-only tasks and events have no + entries', (t) async {
         await pumpTasksApp(t, size: size, readOnly: true);
         await t.tap(_k('bar-add'), warnIfMissed: false);
         await t.pumpAndSettle();
@@ -557,7 +569,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('unsupported sections: no tasks entry or filter', (t) async {
+      atShort('unsupported sections: no tasks entry or filter', (t) async {
         final s = await _pumpState(t, (src) => _NoTasks(src), size);
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
@@ -574,7 +586,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('org-style Space (no notes) shows Tasks and Events', (
+      atShort('org-style Space (no notes) shows Tasks and Events', (
         t,
       ) async {
         final s = await _pumpState(t, (src) => _NoNotes(src), size);
@@ -651,7 +663,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the grid header shares the cards\' left edge', (t) async {
+      atShort('the grid header shares the cards\' left edge', (t) async {
         final s = await pumpTasksApp(
           t,
           notes: [_note('n1', 'Alpha')],
@@ -673,7 +685,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the grid + adds and closes the grid', (t) async {
+      atShort('the grid + adds and closes the grid', (t) async {
         await pumpTasksApp(t, size: size);
         await t.tap(_k('bar-count'));
         await t.pumpAndSettle();
@@ -688,7 +700,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('Back closes grid, sheet, menu, then the item', (t) async {
+      atShort('Back closes grid, sheet, menu, then the item', (t) async {
         final s = await pumpTasksApp(
           t,
           notes: [
