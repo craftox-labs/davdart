@@ -7,7 +7,6 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
-import 'chips.dart';
 import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'markdown_lite.dart';
 import 'parts.dart';
@@ -20,6 +19,7 @@ import 'property/parent_property_picker.dart';
 import 'property/property_defs.dart';
 import 'property/property_picker.dart';
 import 'property/property_row.dart';
+import 'property_value.dart';
 import 'property/tag_property_picker.dart';
 import 'theme.dart';
 import 'move_space_dialog.dart';
@@ -98,21 +98,10 @@ class DetailView extends StatelessWidget {
 
     final statusValue = status == null
         ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              StatusDot(status),
-              SizedBox(width: t.space.sm),
-              Flexible(
-                child: Text(
-                  statusWordOf(status),
-                  key: const Key('note-status-text'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.bodyStyle,
-                ),
-              ),
-            ],
+        : PropertyValue(
+            statusWordOf(status),
+            textKey: const Key('note-status-text'),
+            status: status,
           );
 
     /// The properties, flat rows like a task's: a pick saves at once (with

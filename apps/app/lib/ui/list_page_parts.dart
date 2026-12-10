@@ -79,6 +79,43 @@ class ListLead extends StatelessWidget {
   }
 }
 
+/// The one chevron of a collapsible row: down when [open], right when
+/// closed, [SizeTokens.listGlyph] wide (a touch target on the narrow layout),
+/// same icon size and tone everywhere. With [onPress] it is its own tap
+/// target (tree and list rows); without, it is the glyph of a section header
+/// whose whole row toggles. [dim] fades it for a section with no body.
+class ChevronToggle extends StatelessWidget {
+  const ChevronToggle({
+    super.key,
+    required this.open,
+    this.onPress,
+    this.dim = false,
+  });
+  final bool open;
+  final VoidCallback? onPress;
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final icon = Icon(
+      open ? FLucideIcons.chevronDown : FLucideIcons.chevronRight,
+      size: t.icons.lg,
+      color: dim ? t.faint : t.muted,
+    );
+    if (onPress == null) return icon;
+    return SizedBox(
+      width: touchWide(context, t.sizes.listGlyph),
+      child: FTappable(
+        semanticsLabel: open ? 'Collapse' : 'Expand',
+        behavior: HitTestBehavior.opaque,
+        onPress: onPress,
+        child: icon,
+      ),
+    );
+  }
+}
+
 /// The collapse/expand-all button of a list page: one open group collapses
 /// all, none open expands all.
 class FoldAllButton extends StatelessWidget {

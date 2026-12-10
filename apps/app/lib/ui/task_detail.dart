@@ -8,7 +8,6 @@ import '../state/event_rules.dart' show dayLabel;
 import '../state/key_nav.dart';
 import '../state/task_rules.dart' show isTaskOverdue;
 import '../state/task_draft.dart';
-import 'chips.dart';
 import 'item_page.dart';
 import 'markdown_lite.dart';
 import 'mobile_item.dart';
@@ -23,6 +22,7 @@ import 'property/parent_property_picker.dart'
 import 'property/property_defs.dart';
 import 'property/property_picker.dart';
 import 'property/property_row.dart';
+import 'property_value.dart';
 import 'section_label.dart';
 import 'property/tag_property_picker.dart';
 import 'task_menu.dart';
@@ -116,34 +116,15 @@ class TaskDetail extends StatelessWidget {
     void titleTap() => state.startTaskEdit(uid);
     void bodyTap() => state.startTaskEdit(uid, focusBody: true);
 
-    Widget value(String text, {Key? key, bool muted = false}) => Text(
-      text,
-      key: key,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: t.type.bodyStyle.copyWith(color: muted ? t.muted : null),
-    );
-
-    final statusValue = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        StatusDot(status),
-        SizedBox(width: t.space.sm),
-        Flexible(
-          child: Text(
-            statusWordOf(status),
-            key: const Key('task-status-text'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.bodyStyle,
-          ),
-        ),
-      ],
+    final statusValue = PropertyValue(
+      statusWordOf(status),
+      textKey: const Key('task-status-text'),
+      status: status,
     );
     final priority = priorityBucket(task.priority);
-    final priorityValue = value(
+    final priorityValue = PropertyValue(
       priority == 'none' ? '—' : priority,
-      key: const Key('task-priority'),
+      textKey: const Key('task-priority'),
       muted: priority == 'none',
     );
     final dueLate = !task.isClosed && isTaskOverdue(task, now);
@@ -156,7 +137,7 @@ class TaskDetail extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: t.type.bodyStyle.copyWith(color: dueLate ? t.dangerTone : null),
           );
-    final startValue = startDay == null ? null : value(dayLabel(startDay, now));
+    final startValue = startDay == null ? null : PropertyValue(dayLabel(startDay, now));
 
     final rows = <Widget>[
       if (edit)

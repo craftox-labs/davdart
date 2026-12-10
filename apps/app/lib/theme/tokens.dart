@@ -376,8 +376,6 @@ class SizeTokens {
     this.headerPill = 760,
     this.headerPillMin = 532,
     this.eventTime = 56,
-    this.chevronBox = 20,
-    this.listChevronBox = 24,
     this.listMarker = 22,
     this.treeIndent = 14,
     this.listIndent = 20,
@@ -514,7 +512,7 @@ class SizeTokens {
   /// header drops the switcher entirely.
   final double headerPillMin;
 
-  final double chevronBox, listChevronBox, listMarker;
+  final double listMarker;
   final double treeIndent, listIndent;
   final double dialogSm, dialog, dialogMd, dialogLg, dialogXl;
 

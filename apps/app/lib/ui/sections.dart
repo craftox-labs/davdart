@@ -83,7 +83,7 @@ Widget _label(BuildContext context, String text) {
       t.space.md,
       t.space.xs,
     ),
-    child: Text(text, style: t.type.labelStyle.copyWith(color: t.muted)),
+    child: SectionLabel(text),
   );
 }
 
