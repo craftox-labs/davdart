@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
+// Both sizes are below the 600px stack breakpoint, so the taller one is
+// kept only for flows whose content can overflow a short screen.
 const _sizes = [Size(320, 568), Size(390, 844)];
 
 Finder _k(String k) => find.byKey(Key(k));
@@ -85,7 +87,17 @@ Future<void> _openPicker(WidgetTester t) async {
 void main() {
   for (final size in _sizes) {
     group('narrow scope pill at $size', () {
-      testWidgets('the page title, and no crumb anywhere in the bar', (
+      final short = size == _sizes.first;
+
+      // One phone size is enough for the layout-independent tests; the
+      // taller pass keeps only the flows whose content can overflow.
+      void atShort(String name, Future<void> Function(WidgetTester) body) {
+        if (short) {
+          testWidgets(name, body);
+        }
+      }
+
+      atShort('the page title, and no crumb anywhere in the bar', (
         t,
       ) async {
         await _app(t, size);
@@ -106,7 +118,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets(
+      atShort(
         'a project scope: Space › Project, same bar on every screen',
         (t) async {
           final s = await _app(t, size);
@@ -162,7 +174,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('an item outside the scope keeps it on narrow', (t) async {
+      atShort('an item outside the scope keeps it on narrow', (t) async {
         final s = await _app(t, size);
         s.openFolder('p1');
         await t.pumpAndSettle();
@@ -194,7 +206,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('a project card enters it on Overview', (t) async {
+      atShort('a project card enters it on Overview', (t) async {
         final s = await _app(t, size);
         s.openFolder('p1');
         await t.pumpAndSettle();
@@ -218,7 +230,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the panel keeps title order when a project opens', (
+      atShort('the panel keeps title order when a project opens', (
         t,
       ) async {
         final s = await _app(t, size);
@@ -243,7 +255,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('a loose folder has no row of its own', (t) async {
+      atShort('a loose folder has no row of its own', (t) async {
         final s = await _app(t, size);
         s.openFolder('loose');
         await t.pumpAndSettle();
@@ -371,7 +383,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('the search call can stay inside a project', (t) async {
+      atShort('the search call can stay inside a project', (t) async {
         final s = await _catalogApp(t, size);
         s.openFolder('p1');
         await t.pumpAndSettle();
@@ -391,7 +403,7 @@ void main() {
         _noError(t);
       });
 
-      testWidgets('a saved view keeps its name in the content row', (t) async {
+      atShort('a saved view keeps its name in the content row', (t) async {
         final s = await _app(t, size);
         s.setView(ViewMode.list);
         await t.runAsync(() => s.saveView('My list'));
