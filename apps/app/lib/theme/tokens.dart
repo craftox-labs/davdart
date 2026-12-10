@@ -450,8 +450,6 @@ class SizeTokens {
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
-    this.inboxListWidth = 480,
-    this.inboxDetailMin = 400,
     this.headerTabsMin = 640,
     this.folderIndent = 12,
     this.barButton = 50,
@@ -652,14 +650,6 @@ class SizeTokens {
 
   /// Least width of the secondary column beside a page's main one.
   final double sideColumnMin;
-
-  /// Width of the Inbox split view's list column (it holds the capture box,
-  /// search, tabs and the rows), so row titles truncate less.
-  final double inboxListWidth;
-
-  /// Least width the Inbox split view leaves its item pane; under it the
-  /// page is one column.
-  final double inboxDetailMin;
 
   /// The card width from which a card's tab switcher sits in its header
   /// beside the title and link; narrower, it takes its own full-width row.
@@ -1081,11 +1071,6 @@ class Tokens {
   /// The border of a segmented box, both sides.
   double get segmentBoxBorder => borders.hairline * 2;
 
-  /// The content width from which the Inbox page splits: the list column, a
-  /// gap and the least width of the item pane.
-  double get inboxSplitMin =>
-      sizes.inboxListWidth + space.cardGap + sizes.inboxDetailMin;
-
   /// The header row's height: the frame inset and the tab strip. The content
   /// panel starts right below it, and the rail's personal group is placed
   /// against it ([railGroupTop]).
@@ -1347,6 +1332,12 @@ class Tokens {
   /// Content width at which a [Grid12] lays its cells side by side instead of
   /// stacking them.
   static const double gridBreakpoint = 880;
+
+  /// The two-column split of a page (Calendar: grid and list; Inbox: item
+  /// pane and list), on the [Grid12]: the main column's span and the side
+  /// column's.
+  static const int splitMainSpan = 8;
+  static const int splitSideSpan = 4;
 
   /// Width at which the detail opens beside the list instead of replacing it.
   static const double splitBreakpoint = 1280;

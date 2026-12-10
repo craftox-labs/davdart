@@ -75,9 +75,8 @@ class CollapsibleSection extends StatefulWidget {
   final bool highlight;
   final Widget? child;
 
-  /// Shown under the heading whatever the collapsed state, a [sectionHeadGap]
-  /// below it (a composer); only [child] collapses, a [sectionHeadGap] below
-  /// it.
+  /// Shown above the heading whatever the collapsed state, a [sectionHeadGap]
+  /// over it (a composer); only [child] collapses, under the heading.
   final Widget? pinned;
 
   @override
@@ -123,6 +122,11 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
       mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.pinned != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
+            child: widget.pinned,
+          ),
         Padding(
           padding: widget.headerPadding,
           child: Row(
@@ -146,15 +150,15 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           ListLead(
-                            glyph: widget.child == null
-                                ? const SizedBox.shrink()
-                                : Icon(
-                                    _isCollapsed
-                                        ? FLucideIcons.chevronRight
-                                        : FLucideIcons.chevronDown,
-                                    size: t.icons.lg,
-                                    color: t.muted,
-                                  ),
+                            // A section with no body keeps the chevron slot
+                            // (dimmed), so the label's x never moves.
+                            glyph: Icon(
+                              _isCollapsed || widget.child == null
+                                  ? FLucideIcons.chevronRight
+                                  : FLucideIcons.chevronDown,
+                              size: t.icons.lg,
+                              color: widget.child == null ? t.faint : t.muted,
+                            ),
                             slot: widget.leading,
                             reserveCheck: widget.reserveLeadCheck,
                           ),
@@ -179,11 +183,6 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             ],
           ),
         ),
-        if (widget.pinned != null)
-          Padding(
-            padding: EdgeInsets.only(top: t.space.sectionHeadGap),
-            child: widget.pinned,
-          ),
         if (widget.child == null)
           const SizedBox.shrink()
         else if (fill && !_isCollapsed)
