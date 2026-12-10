@@ -509,8 +509,9 @@ class SizeTokens {
   /// pill beside its actions; below it the pill shows icons alone.
   final double headerPill;
 
-  /// Least width that still fits the icon-only switcher beside the actions;
-  /// below it the page header drops the switcher entirely.
+  /// Least width that still fits the icon-only switcher and the actions
+  /// (each side of a centred switcher gets half the rest); below it the page
+  /// header drops the switcher entirely.
   final double headerPillMin;
 
   final double chevronBox, listChevronBox, listMarker;
@@ -1007,7 +1008,8 @@ class Tokens {
   final Color onAccent;
 
   /// Status colours: doing is green ([statusDoing]), done is blue ([statusDone]),
-  /// todo is amber, blocked is red-orange; other statuses use [muted]. Done
+  /// todo is amber, blocked is red-orange, review is purple ([statusReview]);
+  /// backlog and other statuses use [muted]. Done
   /// progress (a project bar) uses [statusDone] too.
   final Color statusDoing;
   final Color statusDone;

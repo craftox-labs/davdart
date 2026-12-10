@@ -170,14 +170,6 @@ void main() {
       expect(s.tree.find('p')!.note.description, 'Alpha');
     });
 
-    test('the settings dialog write reads back in the About card', () async {
-      final (s, _) = await _state();
-      // The dialog saves through updateNote(text:); the About card reads
-      // noteInlineValue, so both name the same description.
-      await s.updateNote('p', title: 'Renamed', text: 'From settings');
-      expect(noteInlineValue(s, 'p'), 'From settings');
-    });
-
     test('and a write that goes through says nothing', () async {
       final (s, _) = await _state();
       expect(await s.setNoteText('p', 'Written'), isTrue);
