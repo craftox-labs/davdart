@@ -5,6 +5,7 @@ import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/app_row.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -70,14 +71,6 @@ Future<AppState> _pumpState(
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
   return s;
-}
-
-/// The border colour of a grid card.
-Color _border(WidgetTester t, String key) {
-  final c = t.widget<Container>(
-    find.descendant(of: _k(key), matching: find.byType(Container)).first,
-  );
-  return (c.decoration as BoxDecoration).border!.top.color;
 }
 
 /// The chip's own icon: the switcher chevron beside it is not the page icon.
@@ -701,13 +694,17 @@ void main() {
         for (final c in ['n:n1', 'n:n2', 't:k1']) {
           expect(_k('grid-card-$c'), findsOneWidget);
         }
-        // Title and first text line show.
-        expect(find.text('Body of Alpha'), findsOneWidget);
-        // The active card (the task) is highlighted.
-        expect(
-          _border(t, 'grid-card-t:k1'),
-          isNot(_border(t, 'grid-card-n:n1')),
-        );
+        // Compact rows: one line each, no preview.
+        expect(find.text('Body of Alpha'), findsNothing);
+        expect(t.getSize(_k('grid-card-t:k1')).height, lessThan(60));
+        // The active row (the task) is highlighted.
+        bool on(String k) => t
+            .widget<AppRow>(
+              find.ancestor(of: _k(k), matching: find.byType(AppRow)),
+            )
+            .selected;
+        expect(on('grid-card-t:k1'), isTrue);
+        expect(on('grid-card-n:n1'), isFalse);
         // Close one card.
         await t.tap(_k('grid-close-n:n1'));
         await t.pumpAndSettle();

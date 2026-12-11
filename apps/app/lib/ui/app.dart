@@ -680,11 +680,11 @@ class _ShellState extends State<Shell>
                 setState(() => _gridOpen = true);
               },
               onHome: () {
-                // Home means start fresh: a leftover search goes, the
-                // deliberate folder scope stays, and a personal page gives
-                // way to Home.
-                state.clearSearch();
-                state.showHome();
+                // Home means personal Home from anywhere, starting fresh: a
+                // leftover search goes, another Space gives way to the user's
+                // own, and the grid or menu closes with it.
+                setState(() => _gridOpen = _menuOpen = false);
+                unawaited(state.goHome());
               },
             )
           : null,

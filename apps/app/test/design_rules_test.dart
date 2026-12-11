@@ -721,7 +721,7 @@ final _rules = <_Rule>[
       'lib/ui/list_view.dart': 1,
       'lib/ui/markdown_lite.dart': 4,
       'lib/ui/mobile_item.dart': 2,
-      'lib/ui/mobile_nav.dart': 8,
+      'lib/ui/mobile_nav.dart': 5,
       'lib/ui/move_folder_dialog.dart': 1,
       'lib/ui/note_editor.dart': 3,
       'lib/ui/notes_tree.dart': 2,

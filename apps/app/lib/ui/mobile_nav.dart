@@ -1,6 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
@@ -10,13 +13,14 @@ import 'key_nav_ui.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'menu_row.dart' show menuActionItem;
-import 'overflow_tip.dart';
 import 'parts.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
 import 'task_menu.dart';
 import 'tab_strip.dart' show homeTabIconOf, tabStripIcon;
-import 'card_box.dart';
+import 'app_row.dart';
+import 'space_switcher.dart' show switcherSpaces;
+import 'workspace_avatar.dart';
 import 'count_badge.dart';
 import 'page_layout.dart';
 import 'theme.dart';
@@ -367,17 +371,55 @@ class OpenItemsGrid extends StatefulWidget {
 
 class _OpenItemsGridState extends State<OpenItemsGrid>
     with TickerProviderStateMixin {
-  Future<void> _close(DocTab tab) async {
+  @override
+  void initState() {
+    super.initState();
+    // Titles of other Spaces' tabs come from their snapshots: read the ones
+    // not loaded yet.
     final state = widget.state;
-    await state.closeTab(tab);
-    if (state.tabs.isEmpty) widget.onOpen(null);
+    final missing = {
+      for (final sp in state.spaces)
+        if (sp.id != state.currentSpaceId &&
+            state.snapshotOf(sp.id) == null &&
+            state.openTabsOf(sp.id).isNotEmpty)
+          sp.id,
+    };
+    if (missing.isNotEmpty) {
+      unawaited(state.refreshOtherSpaces(only: missing));
+    }
+  }
+
+  Future<void> _close(String? space, DocTab tab) async {
+    final state = widget.state;
+    await state.closeTabIn(space, tab);
+    // The last open item anywhere: nothing is left to look at but Home.
+    if (state.tabs.isEmpty && _groups().every((g) => g.$2.isEmpty)) {
+      widget.onOpen(null);
+    }
+  }
+
+  /// The Spaces the grid lists, each with its open tabs: the user's own
+  /// first, then the other visible Spaces, then any hidden one that still has
+  /// tabs. A tab with no workspace (one fixed source) belongs to the open one.
+  List<(SpaceInfo?, List<DocTab>)> _groups() {
+    final state = widget.state;
+    if (state.catalog == null) return [(null, state.tabs)];
+    final spaces = [...switcherSpaces(state)];
+    for (final sp in state.spaces) {
+      if (!spaces.any((s) => s.id == sp.id) &&
+          state.openTabsOf(sp.id).isNotEmpty) {
+        spaces.add(sp);
+      }
+    }
+    return [for (final sp in spaces) (sp, state.openTabsOf(sp.id))];
   }
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final state = widget.state;
-    final tabs = state.tabs;
+    final groups = _groups();
+    final total = groups.fold<int>(0, (n, g) => n + g.$2.length);
     return FScaffold(
       key: const Key('open-grid'),
       childPad: false,
@@ -396,10 +438,7 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Open items (${tabs.length})',
-                    style: t.type.labelStyle,
-                  ),
+                  child: Text('Open items ($total)', style: t.type.labelStyle),
                 ),
                 IconAction(
                   key: const Key('grid-add'),
@@ -431,13 +470,15 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
             ),
           ),
           Expanded(
-            child: GridView.count(
-              crossAxisCount: 2,
+            child: ListView(
               padding: pagePadding(context),
-              mainAxisSpacing: t.space.cardGap,
-              crossAxisSpacing: t.space.cardGap,
-              childAspectRatio: 1.25,
-              children: [_homeCard(t), for (final tab in tabs) _card(t, tab)],
+              children: [
+                for (final (sp, group) in groups) ...[
+                  _spaceRow(t, sp, group.length),
+                  for (final tab in group) _tabRow(t, sp?.id, tab),
+                  SizedBox(height: t.space.cardGap),
+                ],
+              ],
             ),
           ),
         ],
@@ -445,90 +486,96 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     );
   }
 
-  /// Home is always the first card: it cannot be closed.
-  Widget _homeCard(Tokens t) {
-    final active = widget.state.activeTab == null;
-    return FTappable(
-      key: const Key('grid-card-home'),
-      semanticsLabel: 'Home',
-      onPress: () => widget.onOpen(null),
-      child: CardBox(
-        variant: CardVariant.tile,
-        padding: EdgeInsets.all(t.space.md),
-        selected: active,
-        selectedBorderWidth: t.borders.focus,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(homeTabIconOf(widget.state), size: t.icons.md, color: t.muted),
-            SizedBox(height: t.space.sm),
-            Text(
-              widget.state.homeTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.type.bodyStyle,
-            ),
-          ],
-        ),
+  /// A Space's row: its avatar and name (Home for the user's own), the number
+  /// of its open tabs. A tap opens that Space's Home; it cannot be closed.
+  Widget _spaceRow(Tokens t, SpaceInfo? sp, int count) {
+    final state = widget.state;
+    final isUser = sp == null || sp.id == state.catalog?.userSpaceId;
+    final here = sp == null || sp.id == state.currentSpaceId;
+    final name = sp == null ? state.homeTitle : (isUser ? 'Home' : sp.name);
+    return AppRow(
+      tapKey: Key(isUser ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
+      selected: here && state.activeTab == null,
+      onPress: () {
+        if (sp == null || (isUser && here)) {
+          widget.onOpen(null);
+        } else {
+          widget.onDone();
+          unawaited(state.openSpaceHome(sp.id));
+        }
+      },
+      child: Row(
+        children: [
+          Expanded(
+            child: sp == null
+                ? Row(
+                    children: [
+                      Icon(
+                        homeTabIconOf(state),
+                        size: t.icons.md,
+                        color: t.muted,
+                      ),
+                      SizedBox(width: t.space.inlineGap),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.type.labelStyle,
+                        ),
+                      ),
+                    ],
+                  )
+                : AvatarTitle(
+                    sp.name,
+                    look: state.workspaceLook(sp.id),
+                    text: name,
+                    style: t.type.labelStyle,
+                  ),
+          ),
+          if (count > 0) CountBadge(count),
+        ],
       ),
     );
   }
 
-  Widget _card(Tokens t, DocTab tab) {
+  /// One open tab: a single compact row, indented under its Space, with its
+  /// own close button.
+  Widget _tabRow(Tokens t, String? space, DocTab tab) {
     final state = widget.state;
-    final active = state.activeTab == tab;
-    final title = state.tabTitle(tab);
-    final preview = tabPreview(state, tab);
-    return FTappable(
-      key: Key('grid-card-${tab.code}'),
-      semanticsLabel: title,
+    final title = space == null
+        ? state.tabTitle(tab)
+        : state.tabTitleIn(space, tab);
+    return AppRow(
+      tapKey: Key('grid-card-${tab.code}'),
+      selected: state.activeTab == tab,
+      horizontal: t.space.inlineGapTight,
       onPress: () => widget.onOpen(tab),
-      child: CardBox(
-        variant: CardVariant.tile,
-        padding: EdgeInsets.all(t.space.md),
-        selected: active,
-        selectedBorderWidth: t.borders.focus,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  tabStripIcon(state, tab),
-                  size: t.icons.md,
-                  color: t.muted,
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: t.sizes.touchTarget,
-                  height: t.sizes.touchTarget,
-                  child: FTappable(
-                    key: Key('grid-close-${tab.code}'),
-                    semanticsLabel: 'Close $title',
-                    behavior: HitTestBehavior.opaque,
-                    onPress: () => _close(tab),
-                    child: Center(
-                      child: Icon(FLucideIcons.x, size: t.icons.md),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            OverflowTip(
+      child: Row(
+        children: [
+          SizedBox(width: t.sizes.listIndent),
+          Icon(tabStripIcon(state, tab), size: t.icons.md, color: t.muted),
+          SizedBox(width: t.space.inlineGap),
+          Expanded(
+            child: Text(
               title.isEmpty ? 'Untitled' : title,
-              style: t.type.labelStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.type.bodyStyle,
             ),
-            if (preview.isNotEmpty)
-              Expanded(
-                child: Text(
-                  preview,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.type.captionStyle.copyWith(color: t.muted),
-                ),
-              ),
-          ],
-        ),
+          ),
+          SizedBox(
+            width: t.sizes.touchTarget,
+            height: t.sizes.touchTarget,
+            child: FTappable(
+              key: Key('grid-close-${tab.code}'),
+              semanticsLabel: 'Close $title',
+              behavior: HitTestBehavior.opaque,
+              onPress: () => _close(space, tab),
+              child: Center(child: Icon(FLucideIcons.x, size: t.icons.md)),
+            ),
+          ),
+        ],
       ),
     );
   }

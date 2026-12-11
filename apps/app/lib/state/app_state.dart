@@ -806,6 +806,28 @@ class AppState extends ChangeNotifier {
     navHistory.clear();
   }
 
+  /// Personal Home from anywhere: the user's own Space is opened first when
+  /// another one is mounted (a refused switch, the user keeping unsaved edits,
+  /// leaves everything as it was). A fixed source with no catalog has no
+  /// other Space and just shows its Home.
+  Future<void> goHome() async {
+    if (catalog?.userSpaceId != null &&
+        !isUserSpaceMounted &&
+        !await mountUserSpace()) {
+      return;
+    }
+    clearSearch();
+    showHome();
+  }
+
+  /// The Home (Overview) of Space [id], opened from the phone's tab grid.
+  Future<void> openSpaceHome(String id) async {
+    if (id == catalog?.userSpaceId) return goHome();
+    if (id != currentSpaceId && !await switchSpace(id)) return;
+    clearSearch();
+    showHome();
+  }
+
   void _showHomePlace() {
     // Home is the personal view: any workspace page is left.
     session.workspacePage = null;

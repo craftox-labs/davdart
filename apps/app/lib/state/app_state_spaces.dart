@@ -134,6 +134,56 @@ extension CrossSpace on AppState {
   /// The snapshot of Space [id] (null for the open Space or an unloaded one).
   SpaceSnapshot? snapshotOf(String id) => _others[id];
 
+  /// The tabs open in Space [id]: the live strip for the open one, the saved
+  /// strip for any other (nothing is loaded for it). For the phone's tab grid.
+  List<DocTab> openTabsOf(String id) {
+    if (id == currentSpaceId) return tabs;
+    final saved = prefs?.read(WorkspaceSession.stripKeyFor(id));
+    if (saved == null) return const [];
+    final list = TabList()
+      ..decode(saved)
+      ..adoptWorkspace(id);
+    return List.unmodifiable(list.tabs);
+  }
+
+  /// The title of [t] in Space [id]: read from the open session, or from the
+  /// snapshot of a Space that is not open. Empty when unknown.
+  String tabTitleIn(String id, DocTab t) {
+    if (id == currentSpaceId) return tabTitle(t);
+    final snap = _others[id];
+    if (snap == null) return '';
+    return switch (t.kind) {
+      TabKind.note || TabKind.project =>
+        snap.notes.where((n) => n.uid == t.id).firstOrNull?.summary ?? '',
+      TabKind.task =>
+        snap.tasks.where((k) => k.uid == t.id).firstOrNull?.summary ?? '',
+      TabKind.event =>
+        snap.events.where((e) => e.uid == t.id).firstOrNull?.summary ?? '',
+      TabKind.view => '',
+    };
+  }
+
+  /// Closes tab [t] of Space [id]: through [closeTab] for the open Space, by
+  /// editing the saved strip for another (it has no unsaved edits here).
+  Future<void> closeTabIn(String? id, DocTab t) async {
+    if (id == null || id == currentSpaceId) return closeTab(t);
+    final store = prefs;
+    final key = WorkspaceSession.stripKeyFor(id);
+    final saved = store?.read(key);
+    if (store == null || saved == null) return;
+    final list = TabList()
+      ..decode(saved)
+      ..adoptWorkspace(id);
+    if (!list.tabs.contains(t)) return;
+    list.remove(t);
+    if (list.tabs.isEmpty) {
+      store.remove(key);
+    } else {
+      store.write(key, list.encode(ownWorkspace: id));
+    }
+    notifyListeners();
+  }
+
   /// True when the Spaces on this device are more than one, so a Space label
   /// says something.
   bool get hasManySpaces => spaces.length > 1;
