@@ -139,7 +139,10 @@ class _Card extends StatelessWidget {
             selected: selected,
             onTap: () => state.clickNote(note.uid),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // Narrow: the title and the more button share one centre line.
+              crossAxisAlignment: compact
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: compact

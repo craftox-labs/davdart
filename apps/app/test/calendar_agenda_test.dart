@@ -131,5 +131,19 @@ void main() {
       expect(_k('calendar-agenda'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets('narrow, an event row has time and title on one centre line', (
+      t,
+    ) async {
+      await _calendar(
+        t,
+        size: const Size(360, 800),
+        events: [mkEvent('standup', summary: 'Standup', days: 0)],
+      );
+      final time = t.getCenter(_agenda('event-time-standup'));
+      final title = t.getCenter(_agendaText('Standup'));
+      expect(time.dy, closeTo(title.dy, 1));
+      expect(t.takeException(), isNull);
+    });
   });
 }
