@@ -92,6 +92,13 @@ class TopTabPill extends StatelessWidget {
                           ],
                         ),
                       ),
+                      // The pill opens the Space switcher: the chevron says so.
+                      Icon(
+                        FLucideIcons.chevronDown,
+                        key: const Key('space-chip-chevron'),
+                        size: t.icons.md,
+                        color: t.muted,
+                      ),
                     ],
                   ),
                 ),

@@ -80,6 +80,11 @@ Color _border(WidgetTester t, String key) {
   return (c.decoration as BoxDecoration).border!.top.color;
 }
 
+/// The chip's own icon: the switcher chevron beside it is not the page icon.
+final _noChevron = find.byWidgetPredicate(
+  (w) => w is Icon && w.icon != FLucideIcons.chevronDown,
+);
+
 void main() {
   for (final size in _phones) {
     group('narrow at $size', () {
@@ -136,71 +141,70 @@ void main() {
         },
       );
 
-      atShort(
-        'side menu: button, rail strip beside the panel, gear, logo',
-        (t) async {
-          final s = await pumpTasksApp(
-            t,
-            notes: [_note('n1', 'Alpha')],
-            tasks: [mkTask('k1', summary: 'Pay rent')],
-            size: size,
-          );
-          await _openMenu(t);
-          expect(_k('side-menu'), findsOneWidget);
-          expect(_k('space-chip'), findsWidgets);
-          expect(find.text('Alpha'), findsWidgets);
-          // The rail strip is a column on the left edge, one tap per
-          // section; no Back of its own (the bar's Menu closes it).
-          expect(_k('side-menu-back'), findsNothing);
-          final strip = t.getRect(_k('icon-rail'));
-          expect(strip.left, 0);
-          expect(strip.width, lessThan(60));
-          expect(
-            t.getRect(_k('rail-notes')).left,
-            greaterThanOrEqualTo(strip.left),
-          );
-          expect(
-            t.getRect(_k('rail-notes')).right,
-            lessThanOrEqualTo(strip.right),
-          );
-          // The panel is the workspace navigation, with its own action; no
-          // Space chip heads the menu.
-          expect(_k('projects-view'), findsOneWidget);
-          expect(_k('new-project'), findsOneWidget);
-          expect(
-            find.descendant(of: _k('side-menu'), matching: _k('space-chip')),
-            findsNothing,
-          );
-          await _section(t, 'tasks');
-          expect(s.workspacePage, WorkspacePage.tasks);
-          expect(_k('menu-fold'), findsNothing);
-          // A personal item closes the drawer on its page.
-          expect(_k('side-menu'), findsNothing);
-          expect(_k('ws-page-tasks'), findsOneWidget);
-          await _section(t, 'events');
-          expect(_k('ws-page-calendar'), findsOneWidget);
-          expect(_k('side-menu'), findsNothing);
-          // Account and Settings are on the strip, below the sections (the
-          // strip scrolls on a short screen, so bring Settings into view).
-          await _openMenu(t);
-          await t.ensureVisible(_k('rail-settings'));
-          await t.pumpAndSettle();
-          await t.tap(_k('rail-settings'));
-          await t.pumpAndSettle();
-          expect(s.section, Section.settings);
-          expect(_k('side-menu'), findsOneWidget);
-          // The bar stays; its Menu toggle is still there and closes the
-          // menu; the top bar keeps the plain logo throughout.
-          expect(_k('mobile-bar'), findsOneWidget);
-          expect(_k('menu'), findsOneWidget);
-          expect(_k('top-logo'), findsOneWidget);
-          await t.tap(_k('menu'));
-          await t.pumpAndSettle();
-          expect(_k('side-menu'), findsNothing);
-          expect(_k('menu'), findsOneWidget);
-          _noError(t);
-        },
-      );
+      atShort('side menu: button, rail strip beside the panel, gear, logo', (
+        t,
+      ) async {
+        final s = await pumpTasksApp(
+          t,
+          notes: [_note('n1', 'Alpha')],
+          tasks: [mkTask('k1', summary: 'Pay rent')],
+          size: size,
+        );
+        await _openMenu(t);
+        expect(_k('side-menu'), findsOneWidget);
+        expect(_k('space-chip'), findsWidgets);
+        expect(find.text('Alpha'), findsWidgets);
+        // The rail strip is a column on the left edge, one tap per
+        // section; no Back of its own (the bar's Menu closes it).
+        expect(_k('side-menu-back'), findsNothing);
+        final strip = t.getRect(_k('icon-rail'));
+        expect(strip.left, 0);
+        expect(strip.width, lessThan(60));
+        expect(
+          t.getRect(_k('rail-notes')).left,
+          greaterThanOrEqualTo(strip.left),
+        );
+        expect(
+          t.getRect(_k('rail-notes')).right,
+          lessThanOrEqualTo(strip.right),
+        );
+        // The panel is the workspace navigation, with its own action; no
+        // Space chip heads the menu.
+        expect(_k('projects-view'), findsOneWidget);
+        expect(_k('new-project'), findsOneWidget);
+        expect(
+          find.descendant(of: _k('side-menu'), matching: _k('space-chip')),
+          findsNothing,
+        );
+        await _section(t, 'tasks');
+        expect(s.workspacePage, WorkspacePage.tasks);
+        expect(_k('menu-fold'), findsNothing);
+        // A personal item closes the drawer on its page.
+        expect(_k('side-menu'), findsNothing);
+        expect(_k('ws-page-tasks'), findsOneWidget);
+        await _section(t, 'events');
+        expect(_k('ws-page-calendar'), findsOneWidget);
+        expect(_k('side-menu'), findsNothing);
+        // Account and Settings are on the strip, below the sections (the
+        // strip scrolls on a short screen, so bring Settings into view).
+        await _openMenu(t);
+        await t.ensureVisible(_k('rail-settings'));
+        await t.pumpAndSettle();
+        await t.tap(_k('rail-settings'));
+        await t.pumpAndSettle();
+        expect(s.section, Section.settings);
+        expect(_k('side-menu'), findsOneWidget);
+        // The bar stays; its Menu toggle is still there and closes the
+        // menu; the top bar keeps the plain logo throughout.
+        expect(_k('mobile-bar'), findsOneWidget);
+        expect(_k('menu'), findsOneWidget);
+        expect(_k('top-logo'), findsOneWidget);
+        await t.tap(_k('menu'));
+        await t.pumpAndSettle();
+        expect(_k('side-menu'), findsNothing);
+        expect(_k('menu'), findsOneWidget);
+        _noError(t);
+      });
 
       atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);
@@ -273,9 +277,7 @@ void main() {
         _noError(t);
       });
 
-      atShort('the Space chip is a joined tab on the top bar edge', (
-        t,
-      ) async {
+      atShort('the Space chip is a joined tab on the top bar edge', (t) async {
         await pumpTasksApp(t, size: size);
         final chip = find.descendant(
           of: _k('space-chip'),
@@ -306,7 +308,9 @@ void main() {
         // The same pill as the menu: its Space icon and one label line.
         final icon = find.descendant(
           of: _k('space-chip'),
-          matching: find.byType(Icon),
+          matching: find.byWidgetPredicate(
+            (w) => w is Icon && w.icon != FLucideIcons.chevronDown,
+          ),
         );
         expect(icon, findsOneWidget);
         expect(t.getSize(icon).height, Tokens.light.icons.lg);
@@ -323,9 +327,7 @@ void main() {
         _noError(t);
       });
 
-      atShort('Home, project and menu pills share one structure', (
-        t,
-      ) async {
+      atShort('Home, project and menu pills share one structure', (t) async {
         final s = await pumpTasksApp(
           t,
           notes: [
@@ -345,7 +347,7 @@ void main() {
         );
         Rect box() => t.getRect(_k('space-chip'));
         Finder icon() =>
-            find.descendant(of: _k('space-chip'), matching: find.byType(Icon));
+            find.descendant(of: _k('space-chip'), matching: _noChevron);
         IconData iconOf() => t.widget<Icon>(icon()).icon!;
         final homeBox = box();
         final homeStyle = t.widget<Text>(_k('top-title')).style;
@@ -375,9 +377,7 @@ void main() {
         _noError(t);
       });
 
-      atShort('the top bar, chip and sync show on an open item too', (
-        t,
-      ) async {
+      atShort('the top bar, chip and sync show on an open item too', (t) async {
         final s = await pumpTasksApp(
           t,
           notes: [_note('n1', 'Alpha')],
@@ -443,27 +443,26 @@ void main() {
         _noError(t);
       });
 
-      atShort(
-        'a stored section the Space cannot hold marks the one shown',
-        (t) async {
-          final s = await _pumpState(t, (src) => _NoNotes(src), size);
-          // A restored section the Space cannot hold (Notes here): the
-          // panel shows another, and the strip marks that one. The user-space group's
-          // Notes entry stays, but is not lit for the open Space.
-          s.section = Section.notes;
-          await t.pumpAndSettle();
-          await _openMenu(t);
-          expect(_k('rail-notes'), findsOneWidget);
-          expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
-          // A personal section is a page: the panel falls back to the
-          // workspace navigation, and the strip marks that entry.
-          expect(
-            find.descendant(of: _k('rail-projects'), matching: _k('rail-tab')),
-            findsOneWidget,
-          );
-          _noError(t);
-        },
-      );
+      atShort('a stored section the Space cannot hold marks the one shown', (
+        t,
+      ) async {
+        final s = await _pumpState(t, (src) => _NoNotes(src), size);
+        // A restored section the Space cannot hold (Notes here): the
+        // panel shows another, and the strip marks that one. The user-space group's
+        // Notes entry stays, but is not lit for the open Space.
+        s.section = Section.notes;
+        await t.pumpAndSettle();
+        await _openMenu(t);
+        expect(_k('rail-notes'), findsOneWidget);
+        expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
+        // A personal section is a page: the panel falls back to the
+        // workspace navigation, and the strip marks that entry.
+        expect(
+          find.descendant(of: _k('rail-projects'), matching: _k('rail-tab')),
+          findsOneWidget,
+        );
+        _noError(t);
+      });
 
       atShort('Search on the strip opens the palette', (t) async {
         final s = await pumpTasksApp(t, size: size);
@@ -586,9 +585,7 @@ void main() {
         _noError(t);
       });
 
-      atShort('org-style Space (no notes) shows Tasks and Events', (
-        t,
-      ) async {
+      atShort('org-style Space (no notes) shows Tasks and Events', (t) async {
         final s = await _pumpState(t, (src) => _NoNotes(src), size);
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
