@@ -439,7 +439,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       if (!typed) return 'Type to search all Spaces';
       if (_searching) return 'Searching...';
     }
-    return 'No matches';
+    return EmptyText.noMatches;
   }
 }
 

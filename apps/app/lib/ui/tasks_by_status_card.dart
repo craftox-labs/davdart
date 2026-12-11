@@ -30,7 +30,7 @@ class TasksByStatusCard extends StatelessWidget {
       title: 'Tasks by status',
       children: [
         if (stats.taskTotal == 0)
-          EmptyState('No tasks yet', key: Key('$keyPrefix-by-status-empty'))
+          EmptyState(EmptyText.noTasks, key: Key('$keyPrefix-by-status-empty'))
         else ...[
           SegmentedBar(segments: segments, keyPrefix: '$keyPrefix-bar'),
           SizedBox(height: t.space.rowGap),

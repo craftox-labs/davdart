@@ -2529,7 +2529,9 @@ class _CalendarViewState extends State<CalendarView> {
         bucket: bucket,
         emptyKey: const Key('calendar-empty'),
         // A day a search or Filter emptied says so in the shared caption.
-        emptyText: _viewFilter.narrowing ? noMatchesText : nothingOnThisDayText,
+        emptyText: _viewFilter.narrowing
+            ? EmptyText.noMatches
+            : EmptyText.nothingOnThisDay,
         eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),
         taskRowKey: (k) => Key('calendar-task-${k.task.uid}'),
         action: adds.isEmpty

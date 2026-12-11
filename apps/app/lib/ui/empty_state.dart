@@ -3,9 +3,18 @@ import 'package:flutter/widgets.dart';
 import '../theme/tokens.dart';
 import 'theme.dart';
 
-/// The one "no results" caption shared by every filtered list (the Tasks,
-/// Notes and Inbox pages).
-const noMatchesText = 'No matches';
+/// The wording of the empty states every screen shares, so one state reads
+/// the same everywhere: [noMatches] for any filtered list, the rest for a
+/// list, board or card that holds nothing.
+abstract final class EmptyText {
+  static const noMatches = 'No matches';
+  static const noNotes = 'No notes';
+  static const noTasks = 'No tasks yet';
+  static const nothingComingUp = 'Nothing coming up';
+  static const nothingChanged = 'Nothing changed yet';
+  static const nothingAssigned = 'Nothing assigned to you';
+  static const nothingOnThisDay = 'Nothing on this day';
+}
 
 /// The one empty (and error) message of a list, board or card: [text] in the
 /// muted body colour, centred when it stands in for a whole pane ([centered])

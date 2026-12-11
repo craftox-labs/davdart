@@ -141,7 +141,7 @@ class HomeBoard extends StatelessWidget {
             ? null
             : noMatches
             ? const EmptyState(
-                noMatchesText,
+                EmptyText.noMatches,
                 key: Key('board-no-match'),
                 centered: true,
               )
@@ -150,7 +150,7 @@ class HomeBoard extends StatelessWidget {
                     ? 'Loading…'
                     : hasItems
                     ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
-                    : 'No notes',
+                    : EmptyText.noNotes,
                 key: const Key('board-empty'),
                 centered: true,
               );

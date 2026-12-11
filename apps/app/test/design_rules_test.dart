@@ -279,12 +279,15 @@ final _rules = <_Rule>[
     bad: 'class TaskDueRow extends StatelessWidget {}',
   ),
   _Rule(
-    'the picked-day card is the shared DayCard',
-    // The Calendar page and the Events panel's day pin are one card; its
-    // empty caption belongs to DayCard, so a hand-built copy that spells it
-    // again fails.
-    RegExp(r"'Nothing on this day'"),
-    exempt: {'lib/ui/day_card.dart'},
+    'shared empty-state wording comes from EmptyText',
+    // The shared states (no matches, no notes, nothing on this day...) are
+    // spelled once in EmptyText, so a screen cannot word the same state its
+    // own way; the picked-day card's caption is one of them.
+    RegExp(
+      r"'(?:No matches|No notes(?: yet)?|No tasks yet|Nothing coming up|"
+      r"Nothing changed yet|Nothing assigned to you|Nothing on this day)'",
+    ),
+    exempt: {'lib/ui/empty_state.dart'},
     bad: "EmptyState('Nothing on this day')",
   ),
   _Rule(

@@ -277,7 +277,7 @@ class _NotesListPageState extends State<NotesListPage> {
             ),
           ),
         if (total == 0)
-          const EmptyState('No notes yet', key: Key('wn-empty'))
+          const EmptyState(EmptyText.noNotes, key: Key('wn-empty'))
         else if (_by == NoteGroupBy.tree)
           _tree(context, entries)
         else if (groups.isEmpty)
@@ -303,13 +303,13 @@ class _NotesListPageState extends State<NotesListPage> {
   }
 
   /// Nothing lists while the scope does have notes: a search or a menu Filter
-  /// that keeps none is [noMatchesText]; with neither on, the reason is the
+  /// that keeps none is [EmptyText.noMatches]; with neither on, the reason is the
   /// list's own default, the notes with a status (the Board's cards) hidden.
   Widget _emptyRows() =>
       _filter.query.trim().isNotEmpty ||
           _filter.projects.isNotEmpty ||
           _filter.tags.isNotEmpty
-      ? const EmptyState(noMatchesText, key: Key('wn-no-match'))
+      ? const EmptyState(EmptyText.noMatches, key: Key('wn-no-match'))
       : const EmptyState(
           'No notes. Board items (notes with a status) are hidden: '
           'Include board items in the Filter shows them.',

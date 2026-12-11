@@ -164,7 +164,10 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     );
 
     Widget? leading(TaskGroup g) => switch (_by) {
-      TaskGroupBy.status => StatusDot(null, color: statusToneOf(tokensOf(context), g.id)),
+      TaskGroupBy.status => StatusDot(
+        null,
+        color: statusToneOf(tokensOf(context), g.id),
+      ),
       _ => null,
     };
 
@@ -211,9 +214,9 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             ),
           ),
         if (total == 0)
-          const EmptyState('No tasks yet', key: Key('wt-empty'))
+          const EmptyState(EmptyText.noTasks, key: Key('wt-empty'))
         else if (groups.isEmpty)
-          const EmptyState(noMatchesText, key: Key('wt-no-match'))
+          const EmptyState(EmptyText.noMatches, key: Key('wt-no-match'))
         else if (_by == TaskGroupBy.none)
           rows(groups.single)
         else
