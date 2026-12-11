@@ -75,6 +75,7 @@ class AvatarTitle extends StatelessWidget {
     this.style,
     this.trailing = const [],
     this.avatarKey,
+    this.compact = false,
   }) : assert(text != null || title != null);
 
   /// The name the avatar takes its initial from.
@@ -88,16 +89,27 @@ class AvatarTitle extends StatelessWidget {
   final List<Widget> trailing;
   final Key? avatarKey;
 
+  /// For a meta line under a row title: the pairing is as wide as its content
+  /// (the title ellipsises only when the line is full) and the title is the
+  /// caption size, so a project chip and the time after it share one line.
+  /// The avatar stays the one avatar size.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final label =
+        title ??
+        OverflowTip(
+          text!,
+          style: style ?? (compact ? t.type.captionStyle : t.type.bodyStyle),
+        );
     return Row(
+      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
       children: [
         WorkspaceAvatar(key: avatarKey, name: name, look: look),
         SizedBox(width: t.space.avatarGap),
-        Expanded(
-          child: title ?? OverflowTip(text!, style: style ?? t.type.bodyStyle),
-        ),
+        compact ? Flexible(child: label) : Expanded(child: label),
         ...trailing,
       ],
     );

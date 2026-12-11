@@ -10,7 +10,13 @@ import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
 import 'time_stamp.dart';
-import 'work_item_row.dart' show ListRowShell, RowMoreMenu, WorkItemProject;
+import 'work_item_row.dart'
+    show
+        ListRowShell,
+        RowMetaLine,
+        RowMoreMenu,
+        StackedRowBody,
+        WorkItemProject;
 import 'workspace_avatar.dart';
 
 /// One note as a list row of the workspace Notes page, laid out like a
@@ -50,11 +56,9 @@ class NoteListRow extends StatelessWidget {
     final uid = entry.uid;
     final selected = state.peekUid == uid || state.mainNoteUid == uid;
 
-    final title = Expanded(
-      child: OverflowTip(
-        entry.title.isEmpty ? 'Untitled' : entry.title,
-        textKey: Key('wn-title-$uid'),
-      ),
+    final title = OverflowTip(
+      entry.title.isEmpty ? 'Untitled' : entry.title,
+      textKey: Key('wn-title-$uid'),
     );
     final lead = ListLead(
       glyph: Icon(
@@ -69,7 +73,12 @@ class NoteListRow extends StatelessWidget {
         ? null
         : KeyedSubtree(
             key: Key('wn-project-$uid'),
-            child: AvatarTitle(p.name, look: p.look, text: p.name),
+            child: AvatarTitle(
+              p.name,
+              look: p.look,
+              text: p.name,
+              compact: !wide,
+            ),
           );
     final at = entry.updated;
     final updatedChip = at == null
@@ -95,33 +104,31 @@ class NoteListRow extends StatelessWidget {
         ? Row(
             spacing: t.sizes.tableColGap,
             children: [
-              Expanded(child: Row(children: [lead, title])),
+              Expanded(
+                child: Row(
+                  children: [
+                    lead,
+                    Expanded(child: title),
+                  ],
+                ),
+              ),
               if (showProject) col(t.sizes.listColProject, projectChip),
               col(t.sizes.listColDue, updatedChip),
               more,
             ],
           )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              lead,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: t.space.rowGap,
-                  children: [
-                    Row(children: [title, more]),
-                    if (projectChip != null || updatedChip != null)
-                      Wrap(
-                        spacing: t.space.inlineGap,
-                        runSpacing: t.space.rowGap,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [?projectChip, ?updatedChip],
-                      ),
-                  ],
-                ),
-              ),
-            ],
+        : StackedRowBody(
+            lead: lead,
+            title: title,
+            more: more,
+            meta: projectChip == null && updatedChip == null
+                ? null
+                : RowMetaLine(
+                    children: [
+                      if (projectChip != null) Flexible(child: projectChip),
+                      ?updatedChip,
+                    ],
+                  ),
           );
 
     final row = ListRowShell(

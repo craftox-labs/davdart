@@ -66,29 +66,25 @@ class WorkItemRow extends StatelessWidget {
     final closed = entry.status == 'done' || (task?.isClosed ?? false);
     final selected = state.peekUid == uid || state.mainTaskUid == uid;
 
-    final title = Expanded(
-      child: OverflowTip(
-        entry.title.isEmpty ? 'Untitled' : entry.title,
-        textKey: Key('wt-title-$uid'),
-        style: closed ? t.type.strikethrough.copyWith(color: t.muted) : null,
-      ),
+    final title = OverflowTip(
+      entry.title.isEmpty ? 'Untitled' : entry.title,
+      textKey: Key('wt-title-$uid'),
+      style: closed ? t.type.strikethrough.copyWith(color: t.muted) : null,
     );
     // Kind icon and checkbox in one fixed column, so the title column lines
     // up under the table header.
-    final lead = [
-      ListLead(
-        glyph: Icon(
-          kindIcon(entry.isTask),
-          key: Key('wt-kind-$uid'),
-          size: t.icons.lg,
-          color: t.muted,
-        ),
-        slot: task == null ? null : TaskCheckbox(state: state, task: task),
-        // A note row here has no checkbox, but keeps its room so every title
-        // in the list starts at one x.
-        reserveCheck: true,
+    final lead = ListLead(
+      glyph: Icon(
+        kindIcon(entry.isTask),
+        key: Key('wt-kind-$uid'),
+        size: t.icons.lg,
+        color: t.muted,
       ),
-    ];
+      slot: task == null ? null : TaskCheckbox(state: state, task: task),
+      // A note row here has no checkbox, but keeps its room so every title
+      // in the list starts at one x.
+      reserveCheck: true,
+    );
     final cells = _Cells(
       state: state,
       entry: entry,
@@ -104,7 +100,14 @@ class WorkItemRow extends StatelessWidget {
         ? Row(
             spacing: t.sizes.tableColGap,
             children: [
-              Expanded(child: Row(children: [...lead, title])),
+              Expanded(
+                child: Row(
+                  children: [
+                    lead,
+                    Expanded(child: title),
+                  ],
+                ),
+              ),
               cells.statusCol(context),
               cells.priorityCol(context),
               cells.dueCol(context),
@@ -112,31 +115,19 @@ class WorkItemRow extends StatelessWidget {
               more,
             ],
           )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...lead,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: t.space.rowGap,
-                  children: [
-                    Row(children: [title, more]),
-                    Wrap(
-                      spacing: t.space.inlineGap,
-                      runSpacing: t.space.rowGap,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        cells.statusCol(context, fixed: false),
-                        ?cells.priorityChip(context),
-                        ?cells.dueChip(context),
-                        if (showProject) ?cells.projectChip(context),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        : StackedRowBody(
+            lead: lead,
+            title: title,
+            more: more,
+            meta: RowMetaLine(
+              wrap: true,
+              children: [
+                cells.statusCol(context, fixed: false),
+                ?cells.priorityChip(context),
+                ?cells.dueChip(context),
+                if (showProject) ?cells.projectChip(context, compact: true),
+              ],
+            ),
           );
 
     final row = ListRowShell(
@@ -256,13 +247,75 @@ class _Cells {
     projectCell(context),
   );
 
-  Widget? projectChip(BuildContext context) {
+  Widget? projectChip(BuildContext context, {bool compact = false}) {
     final p = project;
     if (p == null) return null;
     return KeyedSubtree(
       key: Key('wt-project-${entry.uid}'),
-      child: AvatarTitle(p.name, look: p.look, text: p.name),
+      child: AvatarTitle(p.name, look: p.look, text: p.name, compact: compact),
     );
+  }
+}
+
+/// The narrow (phone) body every workspace list row shares: the first line is
+/// [lead] (the kind icon, a checkbox), the [title] (ellipsised, takes the
+/// width) and [more], all centred on one line, so the kind icon and the title
+/// share a centre line whatever the ⋯ button's touch height. The [meta] line
+/// sits under the title, indented by the lead's width.
+class StackedRowBody extends StatelessWidget {
+  const StackedRowBody({
+    super.key,
+    required this.lead,
+    required this.title,
+    required this.more,
+    this.meta,
+  });
+  final ListLead lead;
+  final Widget title, more;
+  final Widget? meta;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          lead,
+          Expanded(child: title),
+          more,
+        ],
+      ),
+      if (meta != null)
+        Padding(
+          padding: EdgeInsets.only(left: lead.widthIn(context)),
+          child: meta,
+        ),
+    ],
+  );
+}
+
+/// The meta line of a stacked row (project, time, status...): chips
+/// [SpaceTokens.inlineGap] apart. One line ([wrap] false): a child wrapped in
+/// [Flexible] (a [AvatarTitle] with `compact`) shrinks and ellipsises when the
+/// line is full, so the rest stay beside it. [wrap] lets a line with many
+/// chips (a task's status, priority, due and project) break into runs.
+class RowMetaLine extends StatelessWidget {
+  const RowMetaLine({super.key, required this.children, this.wrap = false});
+  final List<Widget> children;
+  final bool wrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    if (wrap) {
+      return Wrap(
+        spacing: t.space.inlineGap,
+        runSpacing: t.space.rowGap,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [for (final c in children) c is Flexible ? c.child : c],
+      );
+    }
+    return Row(spacing: t.space.inlineGap, children: children);
   }
 }
 

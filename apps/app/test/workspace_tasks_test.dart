@@ -227,6 +227,18 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('phone: kind icon and title share a centre line, the more '
+      'button ends where the toolbar plus does', (t) async {
+    await _app(t, size: const Size(390, 900));
+    double cy(String k) => t.getCenter(_k(k)).dy;
+    expect(cy('wt-kind-a1'), closeTo(cy('wt-title-a1'), 0.5));
+    expect(
+      t.getRect(_k('wt-more-a1')).right,
+      closeTo(t.getRect(_k('ws-new-task')).right, 0.5),
+    );
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a header row labels the columns, aligned with the cells', (
     t,
   ) async {
