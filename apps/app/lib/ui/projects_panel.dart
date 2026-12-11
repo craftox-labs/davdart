@@ -327,7 +327,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   onPress: () => open(null, p.page),
                   child: Row(
                     children: [
-                      Icon(p.icon, size: t.icons.tree, color: t.muted),
+                      Icon(p.icon, size: t.icons.rail, color: t.muted),
                       SizedBox(width: t.space.sm),
                       Expanded(
                         child: Text(
