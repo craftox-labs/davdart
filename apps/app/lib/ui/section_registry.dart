@@ -211,26 +211,9 @@ List<SectionDef> railEntries(AppState? state) {
   return top;
 }
 
-/// The phone strip's entries: the wide rail's, plus a Projects entry while
-/// the user space is mounted. The wide rail reaches that Space's panel from
-/// Home; the phone's Home shows a page and never docks a panel, so the strip
-/// needs a way in. Another Space's panel is its avatar's.
-List<SectionDef> phoneRailEntries(AppState? state) {
-  final top = railEntries(state);
-  if (state == null || !state.isUserSpaceMounted) return top;
-  final projects = _visibleDefs(state)['projects'];
-  if (projects == null || top.any((d) => d.id == projects.id)) return top;
-  // The plain folder icon, not an avatar: it is the user space's panel.
-  final entry = SectionDef(
-    id: projects.id,
-    label: projects.label,
-    icon: projects.icon,
-    group: projects.group,
-    section: projects.section,
-  );
-  final at = top.indexWhere((d) => !isUserSection(d));
-  return [...top]..insert(at < 0 ? top.length : at, entry);
-}
+/// The phone strip's entries: the wide rail's, the same list in every
+/// context. The user Space has no Projects entry (no personal Projects screen).
+List<SectionDef> phoneRailEntries(AppState? state) => railEntries(state);
 
 /// The rail below the gap: Search, Account and Settings.
 List<SectionDef> railBottomEntries(AppState? state) => [

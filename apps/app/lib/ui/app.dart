@@ -453,7 +453,7 @@ class _ShellState extends State<Shell>
       rail: wide || _menuOpen,
       panel: (wide && _dockOpen) || _menuOpen,
       // Narrow: the page is covered while the menu or grid is open.
-      main: wide ? (split || !hasDetail) : !(_menuOpen || _gridOpen),
+      main: wide ? (split || !hasDetail) : !_gridOpen,
       peek: hasDetail,
       mirror: mirror,
     );

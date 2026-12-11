@@ -255,25 +255,61 @@ class SideMenuPage extends StatelessWidget {
       onHorizontalDragEnd: (d) {
         if ((d.primaryVelocity ?? 0) < -400) onClose();
       },
-      child: FScaffold(
-        childPad: false,
-        // Inside the shell's scaffold, which already makes room for the
-        // keyboard: resizing again would squeeze the panel to nothing.
-        resizeToAvoidBottomInset: false,
-        child: Row(
-          children: [
-            // The desktop rail, without its logo: Spaces, the sections and
-            // Settings, one tap each.
-            IconRail(state: state, strip: true, onPage: onClose),
-            Expanded(
-              child: AreaMark(
-                nav: state.nav,
-                area: NavArea.panel,
-                child: sectionBody(state, visibleSection(state), onClose),
+      // A drawer over the page, not a page of its own: the current page stays
+      // visible (dimmed) beside it and a tap there closes it.
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final t = tokensOf(context);
+          final panel = phoneMenuHasPanel(state);
+          final stripWidth = t.sizes.rail;
+          final width = panel
+              ? (box.maxWidth - 24).clamp(stripWidth, 420.0)
+              : stripWidth;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: FTappable(
+                  key: const Key('side-menu-scrim'),
+                  semanticsLabel: 'Close menu',
+                  behavior: HitTestBehavior.opaque,
+                  onPress: onClose,
+                  child: ColoredBox(color: t.barrier),
+                ),
               ),
-            ),
-          ],
-        ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: width,
+                child: FScaffold(
+                  childPad: false,
+                  // Inside the shell's scaffold, which already makes room for
+                  // the keyboard: resizing again would squeeze the panel.
+                  resizeToAvoidBottomInset: false,
+                  child: Row(
+                    children: [
+                      // The desktop rail, without its logo: Spaces, the
+                      // sections and Settings, one tap each.
+                      IconRail(state: state, strip: true, onPage: onClose),
+                      if (panel)
+                        Expanded(
+                          child: AreaMark(
+                            nav: state.nav,
+                            area: NavArea.panel,
+                            child: sectionBody(
+                              state,
+                              visibleSection(state),
+                              onClose,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

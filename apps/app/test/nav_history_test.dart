@@ -8,6 +8,7 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:davdart_app/ui/section_registry.dart';
+import 'package:davdart_app/ui/sidebar.dart' show phoneMenuHasPanel;
 
 import 'catalog_helper.dart';
 import 'tasks_helper.dart';
@@ -304,12 +305,10 @@ void main() {
       await s.load();
       final wide = [for (final d in railEntries(s)) d.id];
       final phone = [for (final d in phoneRailEntries(s)) d.id];
-      // The only extra is the user Space's own Projects entry.
-      expect(
-        phone.where((id) => !wide.contains(id)).toList(),
-        anyOf(isEmpty, ['projects']),
-      );
-      expect(wide.every(phone.contains), isTrue);
+      // The same list: no personal Projects entry.
+      expect(phone, wide);
+      // The personal Space's menu is the strip alone over the page.
+      if (s.isUserSpaceMounted) expect(phoneMenuHasPanel(s), isFalse);
     },
   );
 }

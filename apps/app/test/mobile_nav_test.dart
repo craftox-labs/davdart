@@ -206,6 +206,20 @@ void main() {
         _noError(t);
       });
 
+      atShort('the menu is a drawer: the page stays, a tap beside it closes', (
+        t,
+      ) async {
+        await pumpTasksApp(t, notes: [_note('n1', 'Alpha')], size: size);
+        await _openMenu(t);
+        expect(_k('side-menu-scrim'), findsOneWidget);
+        // The drawer leaves a sliver of the page on its right.
+        expect(t.getRect(_k('icon-rail')).right, lessThan(size.width - 16));
+        await t.tapAt(Offset(size.width - 6, size.height / 2));
+        await t.pumpAndSettle();
+        expect(_k('side-menu'), findsNothing);
+        _noError(t);
+      });
+
       atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);
         await t.dragFrom(Offset(4, size.height / 2), const Offset(120, 0));
