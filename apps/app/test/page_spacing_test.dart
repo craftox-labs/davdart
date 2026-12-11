@@ -11,6 +11,7 @@ import 'tasks_helper.dart';
 /// The two risks the roles change carried: panel bottom padding dropped from
 /// `huge` to the page role, and board columns now sit `pagePaddingH` in.
 final _t = Tokens.light;
+final _p = Tokens.light.phone;
 
 Finder _k(String k) => find.byKey(Key(k));
 
@@ -75,10 +76,10 @@ void main() {
     expect(
       _scrollPadding(t, 'home-page'),
       EdgeInsets.fromLTRB(
-        _t.space.pagePaddingH,
-        _t.space.pagePaddingTop,
-        _t.space.pagePaddingH,
-        _t.space.pagePaddingBottom + _t.sizes.fabClearance,
+        _p.space.pagePaddingH,
+        _p.space.pagePaddingTop,
+        _p.space.pagePaddingH,
+        _p.space.pagePaddingBottom + _t.sizes.fabClearance,
       ),
     );
     // No fab over a narrow board page, so no extra room under it.
@@ -90,10 +91,10 @@ void main() {
     s.openProjectTab('proj');
     await t.pumpAndSettle();
     final p = _scrollPadding(t, 'overview-page');
-    expect(p.left, _t.space.pagePaddingH);
-    expect(p.right, _t.space.pagePaddingH);
-    expect(p.top, _t.space.pagePaddingTop);
-    expect(p.bottom, _t.space.pagePaddingBottom + _t.sizes.fabClearance);
+    expect(p.left, _p.space.pagePaddingH);
+    expect(p.right, _p.space.pagePaddingH);
+    expect(p.top, _p.space.pagePaddingTop);
+    expect(p.bottom, _p.space.pagePaddingBottom + _t.sizes.fabClearance);
   });
 
   testWidgets('the Inbox page scroll uses the page roles', (t) async {

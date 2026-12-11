@@ -31,6 +31,7 @@ List<Note> _notes(List<String> statuses) => [
 
 const _four = ['backlog', 'todo', 'doing', 'done'];
 final _t = Tokens.light;
+final _p = Tokens.light.phone;
 
 Future<AppState> _pump(
   WidgetTester t,
@@ -154,8 +155,8 @@ void main() {
     await _pump(t, _four, w: 560);
     final list = _r(t, 'board-accordion');
     final acc = _r(t, 'board-drop-todo');
-    expect(acc.left, closeTo(list.left + _t.space.pagePaddingH, 1));
-    expect(acc.right, closeTo(list.right - _t.space.pagePaddingH, 1));
+    expect(acc.left, closeTo(list.left + _p.space.pagePaddingH, 1));
+    expect(acc.right, closeTo(list.right - _p.space.pagePaddingH, 1));
     expect(t.takeException(), isNull);
   });
 

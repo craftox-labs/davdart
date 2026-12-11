@@ -69,7 +69,7 @@ void main() {
     t,
   ) async {
     await _open(t, 800, 1);
-    final sp = Tokens.light.space;
+    final sp = Tokens.light.phone.space;
     final pad = find.byWidgetPredicate(
       (w) =>
           w is Padding &&

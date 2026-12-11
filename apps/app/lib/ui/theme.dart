@@ -15,11 +15,18 @@ class TokensScope extends InheritedWidget {
 }
 
 /// The one accessor: our [Tokens] for the surrounding forui theme.
-Tokens tokensOf(BuildContext context) =>
-    context.dependOnInheritedWidgetOfExactType<TokensScope>()?.tokens ??
-    (context.theme.colors.brightness == Brightness.dark
-        ? Tokens.dark
-        : Tokens.light);
+///
+/// Below [Tokens.wideBreakpoint] it is the [Tokens.phone] variant (tighter
+/// type and spacing); wide layouts get the base tokens unchanged.
+Tokens tokensOf(BuildContext context) {
+  final base =
+      context.dependOnInheritedWidgetOfExactType<TokensScope>()?.tokens ??
+      (context.theme.colors.brightness == Brightness.dark
+          ? Tokens.dark
+          : Tokens.light);
+  final w = MediaQuery.maybeSizeOf(context)?.width;
+  return w != null && w < Tokens.wideBreakpoint ? base.phone : base;
+}
 
 /// The keyboard cursor's look: an accent outline and tint over a row (shared
 /// by key-list rows and the option pickers).
