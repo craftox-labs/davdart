@@ -548,7 +548,6 @@ class SizeTokens {
     this.swatch = 28,
     this.swatchColumns = 12,
     this.swatchGap = 8,
-    this.pickerMaxHeight = 152,
     this.tableRow = 62,
     this.tableHead = 36,
     this.tableColGap = 24,
@@ -723,7 +722,7 @@ class SizeTokens {
 
   /// Gap between swatches, and the tallest the icon grid grows before it
   /// scrolls inside the dialog.
-  final double swatchGap, pickerMaxHeight;
+  final double swatchGap;
 
   /// How many swatches fit a row of [width] (at most [swatchColumns], at
   /// least one).
