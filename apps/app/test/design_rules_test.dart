@@ -416,12 +416,42 @@ final _rules = <_Rule>[
     bad: 'WorkspaceAvatar(name: n, size: 20)',
   ),
   _Rule(
+    'a bare count in a Text is the shared CountBadge',
+    RegExp(r"Text\(\s*'\$\{?[\w.]*(?:count|Count)\w*\}?'"),
+    only: RegExp(r'lib/ui/'),
+    bad: "Text('\${s.count}', style: t.type.bodyStyle)",
+  ),
+  _Rule(
+    'a badge is drawn by the chips family (chips.dart), not FBadge in a screen',
+    RegExp(r'\bFBadge\('),
+    only: RegExp(r'lib/ui/'),
+    exempt: {'lib/ui/chips.dart'},
+    bad: 'FBadge(child: Text(label))',
+  ),
+  _Rule(
+    'an icon button has the one glyph size: no iconSize override',
+    RegExp(r'\biconSize:'),
+    only: RegExp(r'lib/ui/'),
+    bad: 'IconAction(iconSize: 20, icon: i, tooltip: t, onPress: f)',
+  ),
+  _Rule(
+    'who acted is the shared IdentityMark / AuthorLine, not a bare user or bot glyph',
+    RegExp(r'FLucideIcons\.(?:bot|user)\b'),
+    exempt: {'lib/ui/identity.dart'},
+    allow: {
+      // Menu and picker glyphs, not an author mark.
+      'lib/ui/sections.dart': 1, // the Agents settings row
+      'lib/ui/property/assignee_property_picker.dart': 1,
+      'lib/ui/property/property_defs.dart': 1,
+    },
+    bad: 'Icon(agent ? FLucideIcons.bot : FLucideIcons.user)',
+  ),
+  _Rule(
     'the edit pencil is the shared EditAction (menu items are counted)',
     RegExp(r'FLucideIcons\.pencil\b|\bIcons\.edit'),
     exempt: {'lib/ui/parts.dart'}, // EditAction
     allow: {
       // Menu rows and state icons, not edit buttons.
-      'lib/ui/comments_section.dart': 1, // edit-comment button (own tooltip)
       'lib/ui/inbox_card.dart': 1, // the "captured" reason icon
       'lib/ui/mobile_item.dart': 1, // the preview/edit toggle
       'lib/ui/note_menu.dart': 1,
@@ -651,8 +681,8 @@ final _rules = <_Rule>[
       'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 1,
       'lib/ui/command_palette.dart': 15,
-      'lib/ui/comments_section.dart': 8,
-      'lib/ui/count_badge.dart': 3,
+      'lib/ui/comments_section.dart': 6,
+      'lib/ui/count_badge.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
       'lib/ui/detail_view.dart': 3,
@@ -687,7 +717,7 @@ final _rules = <_Rule>[
       'lib/ui/tab_strip.dart': 8,
       'lib/ui/task_detail.dart': 2,
       'lib/ui/task_menu.dart': 3,
-      'lib/ui/task_parts.dart': 9,
+      'lib/ui/task_parts.dart': 7,
       'lib/ui/top_tab.dart': 2,
       'lib/ui/vim_field.dart': 2,
     },

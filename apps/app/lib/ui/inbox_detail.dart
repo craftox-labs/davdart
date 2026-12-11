@@ -50,10 +50,8 @@ class InboxDetail extends StatelessWidget {
           key: Key('inbox-detail-gone'),
         );
       }
-      final t = tokensOf(context);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: t.space.cardGap,
         children: [
           _head(context, item),
           if (item.targetUid != null) ..._target(context, item),
@@ -184,8 +182,9 @@ class InboxDetail extends StatelessWidget {
     final t = tokensOf(context);
     final target = state.inboxTargetOf(item);
     if (target == null) {
-      return const [
-        EmptyState(
+      return [
+        SizedBox(height: t.space.cardGap),
+        const EmptyState(
           'What this points to is gone',
           key: Key('inbox-target-gone'),
         ),
@@ -232,7 +231,11 @@ class InboxDetail extends StatelessWidget {
       ],
     );
     return [
+      SizedBox(height: t.space.cardGap),
       card,
+      // The item page's section-to-section gap, so the comments sit the same
+      // distance below the target as they do below an item's body.
+      SizedBox(height: t.space.sectionStackGap),
       CommentsSection(
         state: state,
         uid: target.uid,

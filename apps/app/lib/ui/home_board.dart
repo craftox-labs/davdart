@@ -28,6 +28,7 @@ import 'task_parts.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'select_box.dart';
+import 'count_badge.dart';
 import 'theme.dart';
 
 /// The glyph of a card's kind: a document for a note, a checklist (the rail icon) for a
@@ -691,7 +692,7 @@ class _Card extends StatelessWidget {
         gap,
         pair(
           FLucideIcons.tag,
-          txt('$tagCount', t.muted, key: Key('card-tag-count-$uid')),
+          CountBadge(tagCount, key: Key('card-tag-count-$uid')),
           t.muted,
         ),
       ],

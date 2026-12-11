@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import 'option_keys.dart';
 import 'surface.dart';
+import 'count_badge.dart';
 import 'theme.dart';
 
 /// One choice of a [Segmented] control: [value], its [label] and widget key.
@@ -116,12 +117,7 @@ class Segmented<T> extends StatelessWidget {
                     children: [
                       mark,
                       SizedBox(width: t.space.inlineGapTight),
-                      Text(
-                        '${s.count}',
-                        style: t.type.captionStyle.copyWith(
-                          color: on ? t.fg : t.muted,
-                        ),
-                      ),
+                      CountBadge(s.count!, color: on ? t.fg : t.muted),
                     ],
                   ),
           );

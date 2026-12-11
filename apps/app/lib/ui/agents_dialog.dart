@@ -15,6 +15,7 @@ import 'option_keys.dart';
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'surface.dart';
+import 'identity.dart';
 import 'theme.dart';
 
 /// Settings > Agents: who may work on the board, with their role and webhook.
@@ -103,9 +104,7 @@ class AgentsPanel extends StatelessWidget {
         key: const Key('agents-list'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: t.space.rowGap,
-        children: [
-          for (final a in r.agents) AgentRow(state: state, agent: a),
-        ],
+        children: [for (final a in r.agents) AgentRow(state: state, agent: a)],
       );
     },
   );
@@ -174,7 +173,7 @@ class AgentRow extends StatelessWidget {
           child: Row(
             spacing: t.space.inlineGap,
             children: [
-              Icon(FLucideIcons.bot, size: t.icons.md, color: t.muted),
+              const IdentityMark(agent: true),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +189,7 @@ class AgentRow extends StatelessWidget {
                             ? 'Webhook on'
                             : 'No wake-up',
                         if (a.lastSeen != null)
-                          'last seen ${relativeTime(a.lastSeen, DateTime.now())}'
+                          'last seen ${relativeTime(a.lastSeen, DateTime.now())}',
                       ].join(' · '),
                       key: Key('agent-meta-${a.name}'),
                       style: t.type.captionStyle.copyWith(color: t.muted),

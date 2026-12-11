@@ -4,6 +4,7 @@ import 'package:davdart_app/ui/tasks_by_status_card.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/ui/upcoming_card.dart';
 import 'package:flutter/material.dart';
+import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 
@@ -46,7 +47,10 @@ void main() {
     ]);
     await _pump(t, TasksByStatusCard(stats: s, keyPrefix: 'x'));
     expect(find.byKey(const Key('x-by-status')), findsOneWidget);
-    expect(t.widget<Text>(find.byKey(const Key('x-count-done'))).data, '3');
+    expect(
+      t.widget<CountBadge>(find.byKey(const Key('x-count-done'))).count,
+      3,
+    );
     expect(t.widget<Text>(find.byKey(const Key('x-share-done'))).data, '75%');
   });
 

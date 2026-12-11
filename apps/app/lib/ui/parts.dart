@@ -21,11 +21,7 @@ class IconAction extends StatelessWidget {
     this.compact = false,
     this.outlined = false,
     this.spinning = false,
-    this.iconSize,
   });
-
-  /// The glyph's size, when it is not the button's own.
-  final double? iconSize;
 
   /// Rotates the icon continuously while true (a refresh in progress).
   final bool spinning;
@@ -55,7 +51,7 @@ class IconAction extends StatelessWidget {
             : FButtonSizeVariant.sm,
         semanticsLabel: tooltip,
         onPress: onPress,
-        child: spinning ? SpinIcon(icon) : Icon(icon, size: iconSize),
+        child: spinning ? SpinIcon(icon) : Icon(icon),
       ),
     ),
   );
@@ -64,14 +60,20 @@ class IconAction extends StatelessWidget {
 /// The one Edit button: a pencil icon button with the "Edit" tooltip. The
 /// item detail header and the About card both use it.
 class EditAction extends StatelessWidget {
-  const EditAction({super.key, required this.onPress, this.compact = false});
+  const EditAction({
+    super.key,
+    required this.onPress,
+    this.compact = false,
+    this.tooltip = 'Edit',
+  });
   final VoidCallback? onPress;
   final bool compact;
+  final String tooltip;
 
   @override
   Widget build(BuildContext context) => IconAction(
     compact: compact,
-    tooltip: 'Edit',
+    tooltip: tooltip,
     icon: FLucideIcons.pencil,
     onPress: onPress,
   );
@@ -149,7 +151,9 @@ class ItemRow extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) => Row(
           children: [
-            ListLead(glyph: Icon(icon, size: t.icons.md, color: t.muted)),
+            ListLead(
+              glyph: Icon(icon, size: t.icons.md, color: t.muted),
+            ),
             Expanded(
               child: OverflowTip(
                 title.isEmpty ? 'Untitled' : title,
@@ -391,7 +395,9 @@ class ItemHeader extends StatelessWidget {
       startPad: back ? t.space.xs : t.space.itemPaddingH,
       // Wide: the title starts where the content column starts and the
       // actions end where it ends (the page below is centred and capped).
-      endPad: back || column || narrowLayout(context) ? null : t.space.itemPaddingH,
+      endPad: back || column || narrowLayout(context)
+          ? null
+          : t.space.itemPaddingH,
       maxContentWidth: back || column || narrowLayout(context)
           ? null
           : t.sizes.pageMax,

@@ -249,10 +249,7 @@ class SectionHeadRow extends StatelessWidget {
         Flexible(
           child: SectionLabel(title, upper: upper, highlight: highlight),
         ),
-        if (count != null) ...[
-          SizedBox(width: t.space.sm),
-          CountBadge(count!),
-        ],
+        if (count != null) ...[SizedBox(width: t.space.sm), CountBadge(count!)],
       ],
     );
   }

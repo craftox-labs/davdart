@@ -13,8 +13,8 @@ import 'empty_state.dart';
 import 'markdown_lite.dart';
 import 'parts.dart';
 import 'surface.dart';
+import 'identity.dart';
 import 'theme.dart';
-import 'time_stamp.dart';
 
 /// The `@partial` the cursor is in at the end of [text] up to [cursor], or
 /// null. Returns the start of the `@` and the partial name.
@@ -200,7 +200,10 @@ class _CommentsSectionState extends State<CommentsSection> {
           child: comments.isEmpty
               ? (writable
                     ? null
-                    : EmptyState('No comments', key: Key('comments-empty-$uid')))
+                    : EmptyState(
+                        'No comments',
+                        key: Key('comments-empty-$uid'),
+                      ))
               : CommentsThread(
                   key: spaceId == null ? null : ValueKey('inbox-thread-$uid'),
                   state: state,
@@ -394,44 +397,19 @@ class _CommentRowState extends State<CommentRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              // The author takes the room left; the time sits at the row's
-              // right end, before the actions (which stay flush with the card's
-              // right edge).
-              Expanded(
-                child: Row(
-                  children: [
-                    Icon(
-                      agent ? FLucideIcons.bot : FLucideIcons.user,
-                      key: Key('comment-mark-${c.uid}'),
-                      size: t.icons.sm,
-                      color: t.muted,
-                    ),
-                    SizedBox(width: t.space.sm),
-                    Flexible(
-                      child: Text(
-                        c.author,
-                        key: Key('comment-author-${c.uid}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.type.semiboldStyle,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: t.space.md),
-              TimeStamp(
-                c.edited ? '$time (edited)' : time,
-                key: Key('comment-time-${c.uid}'),
-              ),
+          AuthorLine(
+            name: c.author,
+            agent: agent,
+            time: c.edited ? '$time (edited)' : time,
+            markKey: Key('comment-mark-${c.uid}'),
+            nameKey: Key('comment-author-${c.uid}'),
+            timeKey: Key('comment-time-${c.uid}'),
+            trailing: [
               if (own && !_editing) ...[
-                IconAction(
+                EditAction(
                   key: Key('comment-edit-${c.uid}'),
                   compact: !narrowLayout(context),
                   tooltip: 'Edit comment',
-                  icon: FLucideIcons.pencil,
                   onPress: () => setState(() => _editing = true),
                 ),
                 IconAction(

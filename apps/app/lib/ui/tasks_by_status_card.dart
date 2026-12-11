@@ -5,6 +5,7 @@ import 'chips.dart';
 import 'empty_state.dart';
 import 'section_card.dart';
 import 'status_bar.dart';
+import 'count_badge.dart';
 import 'theme.dart';
 
 /// A segmented bar of all tasks by status, with a count and share per status.
@@ -41,10 +42,10 @@ class TasksByStatusCard extends StatelessWidget {
                 children: [
                   StatusDot(null, color: s.color),
                   Expanded(child: Text(s.label, style: t.type.bodyStyle)),
-                  Text(
-                    '${s.count}',
+                  CountBadge(
+                    s.count,
                     key: Key('$keyPrefix-count-${s.id}'),
-                    style: t.type.bodyStyle,
+                    tone: BadgeTone.value,
                   ),
                   Text(
                     '${stats.percentOf(s.id)}%',
