@@ -53,10 +53,12 @@ class CardBox extends StatelessWidget {
       margin: margin,
       padding: padding ?? EdgeInsets.all(t.space.lg),
       decoration: BoxDecoration(
-        color: tile ? t.panel : t.card,
+        color: tile ? t.panelSurface.fill : t.cardSurface.fill,
         borderRadius: BorderRadius.circular(t.radii.card),
         border: Border.all(
-          color: selected ? t.accent : (tile ? t.panelBorder : t.cardBorder),
+          color: selected
+              ? t.accent
+              : (tile ? t.panelSurface.border : t.cardSurface.border),
           width: selected
               ? (selectedBorderWidth ?? t.borders.hairline)
               : t.borders.hairline,

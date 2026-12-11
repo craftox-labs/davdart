@@ -331,11 +331,14 @@ class _CommandPaletteState extends State<CommandPalette> {
     final panel = DecoratedBox(
       key: const Key('palette'),
       decoration: BoxDecoration(
-        color: t.panel,
+        color: t.panelSurface.fill,
         borderRadius: narrow ? null : BorderRadius.circular(t.radii.card),
         border: narrow
             ? null
-            : Border.all(color: t.panelBorder, width: t.borders.hairline),
+            : Border.all(
+                color: t.panelSurface.border,
+                width: t.borders.hairline,
+              ),
       ),
       child: Focus(
         onKeyEvent: _onKey,
