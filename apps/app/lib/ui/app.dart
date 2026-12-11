@@ -50,6 +50,7 @@ import 'scope_bar.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
+import 'space_switcher.dart';
 import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
@@ -1014,25 +1015,31 @@ class TopBar extends StatelessWidget {
   /// and name; closed, the page's icon (the tab strip's) and title.
   Widget _title() {
     if (menuOpen) {
-      return TopTabPill(
-        icon: spacesIcon,
-        label: state.currentSpaceName ?? workspacesLabel,
-        labelKey: const Key('scope-pill-space'),
-        onPress: () => state.openPanel(state.resolveSection(Section.projects)),
+      return SpaceChipHost(
+        state: state,
+        builder: (_, open) => TopTabPill(
+          icon: spacesIcon,
+          label: state.currentSpaceName ?? workspacesLabel,
+          labelKey: const Key('scope-pill-space'),
+          onPress: open,
+        ),
       );
     }
     final tab = state.activeTab;
     final page = state.workspacePage;
-    return TopTabPill(
-      icon: tab == null
-          ? (page == null ? homeTabIconOf(state) : workspacePageIcon(page))
-          : tabStripIcon(state, tab),
-      label: tab == null && page != null
-          ? workspacePageLabel(page)
-          : state.mainPageTitle,
-      // Which workspace the page belongs to, once there is more than one.
-      subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,
-      onPress: () => state.openPanel(state.resolveSection(Section.projects)),
+    return SpaceChipHost(
+      state: state,
+      builder: (_, open) => TopTabPill(
+        icon: tab == null
+            ? (page == null ? homeTabIconOf(state) : workspacePageIcon(page))
+            : tabStripIcon(state, tab),
+        label: tab == null && page != null
+            ? workspacePageLabel(page)
+            : state.mainPageTitle,
+        // Which workspace the page belongs to, once there is more than one.
+        subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,
+        onPress: open,
+      ),
     );
   }
 
