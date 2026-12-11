@@ -219,6 +219,27 @@ void main() {
       expect(s.workspacePage, WorkspacePage.inbox);
     });
 
+    testWidgets('a deleted folder scope is not a place to return to', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(uid: 'f', summary: 'Folder', categories: [folderTag]),
+          ...notes,
+        ],
+        tasks: tasks,
+        size: size,
+      );
+      s.showPersonalPage(Section.notes);
+      s.openFolder('f');
+      s.navHistory.push(s.currentPlace);
+      // Same page, scope gone: restoring would change nothing.
+      await t.runAsync(() => s.deleteNote('f'));
+      await t.pumpAndSettle();
+      expect(s.canNavBack, isFalse);
+    });
+
     testWidgets('showing Home starts a fresh stack', (t) async {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
       s.showPersonalPage(Section.tasks);

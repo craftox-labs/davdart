@@ -428,11 +428,15 @@ class AppState extends ChangeNotifier {
   }
 
   bool _placeUsable(NavPlace p) {
-    if (p == currentPlace) return false;
     final t = p.tab;
-    if (t != null) return _tabAlive(t);
+    if (t != null) return p != currentPlace && _tabAlive(t);
     final uid = p.inboxUid;
-    return uid == null || inboxItemById(uid) != null;
+    if (uid != null && inboxItemById(uid) == null) return false;
+    // A deleted folder scope is dropped: the place is what is left of it.
+    final scope = p.scope;
+    final gone = scope != null && tree.find(scope) == null;
+    final effective = gone ? NavPlace(page: p.page, inboxUid: p.inboxUid) : p;
+    return effective != currentPlace;
   }
 
   bool _tabAlive(DocTab t) {
@@ -484,6 +488,7 @@ class AppState extends ChangeNotifier {
     final scope = p.scope;
     if (scope != null && tree.find(scope) != null) _scopeTo(scope);
     inboxDetailUid = p.inboxUid;
+    bulk.clear();
     notifyListeners();
   }
 
@@ -538,7 +543,13 @@ class AppState extends ChangeNotifier {
 
   /// Set by the shell: the narrow layout is showing. It has no peek pane, so
   /// opening an item always opens it as a main tab.
-  bool narrow = false;
+  bool get narrow => _narrow;
+  bool _narrow = false;
+  set narrow(bool v) {
+    // Wide never stacks: entries from a narrower spell must not come back.
+    if (_narrow && !v) navHistory.clear();
+    _narrow = v;
+  }
 
   /// Narrow: the inbox item shown in the main body in place of the Inbox page
   /// (inside the chrome); null shows the list. Cleared by any other page.
