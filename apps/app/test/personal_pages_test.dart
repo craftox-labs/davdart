@@ -116,7 +116,8 @@ void main() {
       await t.tap(_k('menu'));
       await t.pumpAndSettle();
       expect(_activeRail(t), 'events');
-      expect(t.widget<SectionButton>(_k('rail-projects')).active, isFalse);
+      // The user Space has no Projects entry on the phone rail.
+      expect(_k('rail-projects'), findsNothing);
       await t.pump(const Duration(seconds: 1));
     });
 

@@ -353,7 +353,7 @@ void main() {
     );
 
     testWidgets(
-      'the phone strip lights Projects for the user space even when folded',
+      'the phone strip has no Projects entry for the user space',
       (t) async {
         t.view.physicalSize = const Size(500, 900);
         t.view.devicePixelRatio = 1;
@@ -369,10 +369,7 @@ void main() {
         await t.tap(_k('menu'));
         await t.pumpAndSettle();
 
-        expect(_k('rail-projects'), findsOneWidget);
-        final button = t.widget<SectionButton>(_k('rail-projects'));
-        expect(button.active, isTrue);
-        expect(button.avatarName, isNull);
+        expect(_k('rail-projects'), findsNothing);
         await _end(t);
       },
     );
