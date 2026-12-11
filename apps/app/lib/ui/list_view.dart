@@ -43,7 +43,7 @@ class NoteListView extends StatelessWidget {
       walk(state.spaceTreeRoots, 0);
     }
     if (rows.isEmpty && !state.loading) {
-      return const EmptyState('No notes', centered: true);
+      return const EmptyState(EmptyText.noNotes, centered: true);
     }
     final list = ListView.separated(
       padding: EdgeInsets.only(bottom: fabInset(context)),

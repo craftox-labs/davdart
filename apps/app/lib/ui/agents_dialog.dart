@@ -27,7 +27,7 @@ Future<void> showAgentsDialog(BuildContext context, AppState state) {
   return showAppDialog(
     context,
     title: 'Agents',
-    width: tokensOf(context).sizes.dialogXl,
+    width: tokensOf(context).sizes.dialogWide,
     content: AgentsPanel(state: state),
     actions: [
       ListenableBuilder(

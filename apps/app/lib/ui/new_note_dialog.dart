@@ -49,7 +49,7 @@ Future<void> showNewNoteDialog(
   return showAppDialog(
     context,
     title: 'New note',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: StatefulBuilder(
       builder: (ctx, setLocal) {
         return Column(

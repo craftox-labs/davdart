@@ -11,8 +11,8 @@ import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'empty_state.dart';
 import 'markdown_lite.dart';
+import 'menu_row.dart';
 import 'parts.dart';
-import 'surface.dart';
 import 'identity.dart';
 import 'theme.dart';
 
@@ -52,13 +52,7 @@ class MentionSuggestions extends StatelessWidget {
             FTappable(
               key: Key('$keyPrefix-$n'),
               onPress: () => onPick(n),
-              child: Surface(
-                padding: EdgeInsets.symmetric(
-                  horizontal: t.space.md,
-                  vertical: t.space.sm,
-                ),
-                child: Text('@$n', style: t.type.bodyStyle),
-              ),
+              child: MenuRow(kind: MenuRowKind.mention, label: '@$n'),
             ),
         ],
       ),

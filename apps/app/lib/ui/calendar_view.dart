@@ -735,7 +735,7 @@ class _CalendarViewState extends State<CalendarView> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   grid,
-                                  SizedBox(height: t.space.lg),
+                                  SizedBox(height: t.space.cardGap),
                                   list,
                                   SizedBox(height: t.space.cardGap),
                                   agenda,
@@ -899,13 +899,18 @@ class _CalendarViewState extends State<CalendarView> {
       key: const Key('calendar-grid'),
       // No top padding: the header row is centred in its own height, so the
       // switcher has the same room above as below it (down to the rule).
-      padding: EdgeInsets.fromLTRB(t.space.sm, 0, t.space.sm, t.space.sm),
+      padding: EdgeInsets.fromLTRB(
+        t.space.inlineGap,
+        0,
+        t.space.inlineGap,
+        t.space.inlineGap,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           PaneHeaderRow(
-            startPad: t.space.xs,
-            endPad: t.space.xs,
+            startPad: t.space.inlineGapTight,
+            endPad: t.space.inlineGapTight,
             children: [
               Expanded(
                 child: Text(
@@ -917,7 +922,7 @@ class _CalendarViewState extends State<CalendarView> {
                 ),
               ),
               if (wide) switcher,
-              SizedBox(width: t.space.xs),
+              SizedBox(width: t.space.inlineGapTight),
               IconAction(
                 compact: true,
                 key: const Key('calendar-prev'),
@@ -934,7 +939,7 @@ class _CalendarViewState extends State<CalendarView> {
                 onPress: () =>
                     _showPeriod(_stepped(_scale, from, 1), today, first),
               ),
-              SizedBox(width: t.space.xs),
+              SizedBox(width: t.space.inlineGapTight),
               touchBox(
                 context,
                 FButton(
@@ -948,7 +953,7 @@ class _CalendarViewState extends State<CalendarView> {
               ),
             ],
           ),
-          if (!wide) ...[SizedBox(height: t.space.xs), switcher],
+          if (!wide) ...[SizedBox(height: t.space.tileGap), switcher],
           if (_scale == CalendarScale.year)
             _yearBody(
               context,
@@ -973,7 +978,7 @@ class _CalendarViewState extends State<CalendarView> {
               viewport: viewport,
             )
           else ...[
-            SizedBox(height: t.space.xs),
+            SizedBox(height: t.space.tileGap),
             SizedBox(
               // Fixed, so the grid's chrome (and with it the rows' shared
               // height) is the same whatever the label font renders at.
@@ -992,7 +997,7 @@ class _CalendarViewState extends State<CalendarView> {
                 ],
               ),
             ),
-            SizedBox(height: t.space.xs),
+            SizedBox(height: t.space.tileGap),
             const HairlineRule(),
             LayoutBuilder(
               builder: (context, c) {
@@ -1003,7 +1008,7 @@ class _CalendarViewState extends State<CalendarView> {
                   laneTop: t.sizes.calendarNumberRow,
                   pitch: t.sizes.calendarLanePitch,
                   barHeight: t.sizes.calendarChip,
-                  inset: t.space.xxs,
+                  inset: t.space.microGap,
                 );
                 // The lanes a row holds come from its height, so a row
                 // shortened to fit the window shows fewer bars rather than
@@ -1145,7 +1150,7 @@ class _CalendarViewState extends State<CalendarView> {
           semanticsLabel: dayLabel(day, _clock()),
           onPress: () => _select(day),
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: t.space.xs),
+            padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
             child: Column(
               children: [
                 SizedBox(
@@ -1199,10 +1204,10 @@ class _CalendarViewState extends State<CalendarView> {
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              t.space.xxs,
+              t.space.microGap,
               top,
-              t.space.xxs,
-              t.space.xxs,
+              t.space.microGap,
+              t.space.microGap,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1226,7 +1231,7 @@ class _CalendarViewState extends State<CalendarView> {
                     semanticsLabel: 'Open ${dayLabel(day, _clock())}',
                     onPress: () => _openDay(day),
                     child: Padding(
-                      padding: EdgeInsets.only(top: t.space.xxs),
+                      padding: EdgeInsets.only(top: t.space.microGap),
                       child: Text(
                         '+${items.length - cap} more',
                         maxLines: 1,
@@ -1269,7 +1274,7 @@ class _CalendarViewState extends State<CalendarView> {
                     laneTop: 0,
                     pitch: t.sizes.calendarLanePitch,
                     barHeight: t.sizes.calendarChip,
-                    inset: t.space.xxs,
+                    inset: t.space.microGap,
                   );
                   return ConstrainedBox(
                     constraints: BoxConstraints(
@@ -1429,7 +1434,7 @@ class _CalendarViewState extends State<CalendarView> {
                       Positioned(
                         top: yOf(h * 60) - t.type.captionStyle.fontSize! / 2,
                         left: 0,
-                        right: t.space.xs,
+                        right: t.space.inlineGapTight,
                         child: Text(
                           '${h.toString().padLeft(2, '0')}:00',
                           textAlign: TextAlign.right,
@@ -1681,7 +1686,9 @@ class _CalendarViewState extends State<CalendarView> {
                 if (text)
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: t.space.xxs),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: t.space.microGap,
+                      ),
                       child: Text(
                         title,
                         maxLines: 2,
@@ -1746,16 +1753,16 @@ class _CalendarViewState extends State<CalendarView> {
   }) {
     return Padding(
       key: const Key('calendar-year'),
-      padding: EdgeInsets.only(top: t.space.sm),
+      padding: EdgeInsets.only(top: t.space.inlineGap),
       child: Column(
         children: [
           for (var row = 0; row < 12 ~/ across; row++) ...[
-            if (row > 0) SizedBox(height: t.space.lg),
+            if (row > 0) SizedBox(height: t.space.cardGap),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var col = 0; col < across; col++) ...[
-                  if (col > 0) SizedBox(width: t.space.lg),
+                  if (col > 0) SizedBox(width: t.space.cardGap),
                   Expanded(
                     child: _miniMonth(
                       context,
@@ -1805,7 +1812,7 @@ class _CalendarViewState extends State<CalendarView> {
               _showPeriod(month, _wallToday(), first);
             },
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: t.space.xs),
+              padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
               child: Text(
                 name,
                 style: t.type.captionStrong.copyWith(color: t.fg),
@@ -1886,7 +1893,7 @@ class _CalendarViewState extends State<CalendarView> {
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: t.space.xxs),
+                      padding: EdgeInsets.only(bottom: t.space.microGap),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1903,7 +1910,8 @@ class _CalendarViewState extends State<CalendarView> {
                                   t.accent,
                               size: t.sizes.calendarDot,
                             ),
-                          if (hasEvent && hasTask) SizedBox(width: t.space.xxs),
+                          if (hasEvent && hasTask)
+                            SizedBox(width: t.space.microGap),
                           if (hasTask)
                             StatusDot(
                               null,
@@ -2062,7 +2070,7 @@ class _CalendarViewState extends State<CalendarView> {
                   ),
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: t.space.xxs),
+                    padding: EdgeInsets.symmetric(horizontal: t.space.microGap),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -2188,7 +2196,7 @@ class _CalendarViewState extends State<CalendarView> {
                     ),
                   if (items.length > cap)
                     Padding(
-                      padding: EdgeInsets.only(top: t.space.xxs),
+                      padding: EdgeInsets.only(top: t.space.microGap),
                       child: Text(
                         '+${items.length - cap} more',
                         key: Key('calendar-more-$id'),
@@ -2225,7 +2233,7 @@ class _CalendarViewState extends State<CalendarView> {
                 if (bucket != null &&
                     bucket.events.isNotEmpty &&
                     bucket.tasks.isNotEmpty)
-                  SizedBox(width: t.space.xxs),
+                  SizedBox(width: t.space.microGap),
                 if (bucket != null && bucket.tasks.isNotEmpty)
                   StatusDot(
                     null,
@@ -2367,7 +2375,7 @@ class _CalendarViewState extends State<CalendarView> {
       semanticsLabel: other == null ? title : '$title, assigned to $other',
       onPress: () => _openItem(day, uid, event: event),
       child: Padding(
-        padding: EdgeInsets.only(top: t.space.xxs),
+        padding: EdgeInsets.only(top: t.space.microGap),
         child: SizedBox(
           height: t.sizes.calendarChip,
           child: ClipRRect(
@@ -2383,7 +2391,9 @@ class _CalendarViewState extends State<CalendarView> {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: t.space.xxs),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: t.space.microGap,
+                      ),
                       child: Row(
                         children: [
                           if (!event) ...[
@@ -2393,14 +2403,14 @@ class _CalendarViewState extends State<CalendarView> {
                               size: t.sizes.calendarDot,
                               hollow: true,
                             ),
-                            SizedBox(width: t.space.xxs),
+                            SizedBox(width: t.space.microGap),
                           ],
                           if (!allDay) ...[
                             Text(
                               timeLabel(start),
                               style: small(color: t.muted),
                             ),
-                            SizedBox(width: t.space.xxs),
+                            SizedBox(width: t.space.microGap),
                           ],
                           Expanded(
                             child: Text(
@@ -2414,7 +2424,7 @@ class _CalendarViewState extends State<CalendarView> {
                             ),
                           ),
                           if (other != null) ...[
-                            SizedBox(width: t.space.xxs),
+                            SizedBox(width: t.space.microGap),
                             Flexible(
                               child: Text(
                                 '@$other',
@@ -2522,14 +2532,16 @@ class _CalendarViewState extends State<CalendarView> {
     ];
     return CardBox(
       key: const Key('calendar-day-card'),
-      padding: EdgeInsets.all(t.space.md),
+      padding: EdgeInsets.all(t.space.cardPadding),
       child: DayCard(
         state: state,
         label: dayLabel(day, clock),
         bucket: bucket,
         emptyKey: const Key('calendar-empty'),
         // A day a search or Filter emptied says so in the shared caption.
-        emptyText: _viewFilter.narrowing ? noMatchesText : nothingOnThisDayText,
+        emptyText: _viewFilter.narrowing
+            ? EmptyText.noMatches
+            : EmptyText.nothingOnThisDay,
         eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),
         taskRowKey: (k) => Key('calendar-task-${k.task.uid}'),
         action: adds.isEmpty

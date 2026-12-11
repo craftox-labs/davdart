@@ -279,12 +279,15 @@ final _rules = <_Rule>[
     bad: 'class TaskDueRow extends StatelessWidget {}',
   ),
   _Rule(
-    'the picked-day card is the shared DayCard',
-    // The Calendar page and the Events panel's day pin are one card; its
-    // empty caption belongs to DayCard, so a hand-built copy that spells it
-    // again fails.
-    RegExp(r"'Nothing on this day'"),
-    exempt: {'lib/ui/day_card.dart'},
+    'shared empty-state wording comes from EmptyText',
+    // The shared states (no matches, no notes, nothing on this day...) are
+    // spelled once in EmptyText, so a screen cannot word the same state its
+    // own way; the picked-day card's caption is one of them.
+    RegExp(
+      r"'(?:No matches|No notes(?: yet)?|No tasks yet|Nothing coming up|"
+      r"Nothing changed yet|Nothing assigned to you|Nothing on this day)'",
+    ),
+    exempt: {'lib/ui/empty_state.dart'},
     bad: "EmptyState('Nothing on this day')",
   ),
   _Rule(
@@ -310,11 +313,34 @@ final _rules = <_Rule>[
     bad: 'duration: const Duration(milliseconds: 150),',
   ),
   _Rule(
+    'the click cursor comes from the app theme',
+    // One pointer rule: FTappable gets the click cursor from the theme
+    // (lib/ui/theme.dart), so a row never sets it by hand; only markdown
+    // links, which are text spans, name it themselves.
+    RegExp(r'SystemMouseCursors\.click'),
+    exempt: {_theme},
+    allow: {'lib/ui/markdown_lite.dart': 2},
+    bad: 'MouseRegion(cursor: SystemMouseCursors.click, child: row)',
+  ),
+  _Rule(
+    'popup action rows are the one menuActionItem',
+    // note_menu, task_menu and event_menu once each built their own
+    // icon-and-label FItem helper; each now only wraps menuActionItem
+    // (menu_row.dart), so no further local row builder may appear.
+    RegExp(r'FItem\s+row\('),
+    allow: {
+      'lib/ui/note_menu.dart': 1,
+      'lib/ui/task_menu.dart': 1,
+      'lib/ui/event_menu.dart': 1,
+      'lib/ui/scope_bar.dart': 1, // choice rows with a check, not actions
+    },
+    bad: 'FItem row(String label) => FItem(title: Text(label));',
+  ),
+  _Rule(
     'taps go through FTappable',
     RegExp(r'GestureDetector\(|InkWell\('),
     allow: {
       'lib/ui/app.dart': 1, // the edge-swipe drag zone
-      'lib/ui/command_palette.dart': 1, // hover tracking around Surface
       'lib/ui/mobile_nav.dart': 1, // long-press timing on the phone bar
       'lib/ui/note_menu.dart': 1, // long press opens the sheet
       'lib/ui/resize_handle.dart': 1, // drag handle
@@ -678,10 +704,8 @@ final _rules = <_Rule>[
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
-      'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 1,
-      'lib/ui/command_palette.dart': 15,
-      'lib/ui/comments_section.dart': 6,
+      'lib/ui/comments_section.dart': 4,
       'lib/ui/count_badge.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
@@ -694,7 +718,7 @@ final _rules = <_Rule>[
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
       'lib/ui/first_run_view.dart': 4,
-      'lib/ui/home_board.dart': 13,
+      'lib/ui/home_board.dart': 2,
       'lib/ui/inbox_card.dart': 1,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 1,
@@ -705,10 +729,10 @@ final _rules = <_Rule>[
       'lib/ui/note_editor.dart': 3,
       'lib/ui/notes_tree.dart': 2,
       'lib/ui/page_header.dart': 2,
-      'lib/ui/parts.dart': 17,
+      'lib/ui/parts.dart': 6, // dialog frame insets
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
-      'lib/ui/scope_bar.dart': 13,
+      'lib/ui/scope_bar.dart': 1, // tree indent arithmetic
       'lib/ui/sections.dart': 12,
       'lib/ui/segmented.dart': 2,
       'lib/ui/shell_frame.dart': 6,

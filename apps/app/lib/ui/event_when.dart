@@ -84,7 +84,7 @@ class EventWhenFields extends StatelessWidget {
     Widget pair(Widget a, Widget? b) => LayoutBuilder(
       builder: (context, c) {
         if (b == null) return a;
-        if (c.maxWidth < t.sizes.dialogSm) {
+        if (c.maxWidth < t.sizes.dialogCompact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.lg,

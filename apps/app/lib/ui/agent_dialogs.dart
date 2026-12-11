@@ -54,7 +54,8 @@ class MeaningPicker<T> extends StatelessWidget {
           value: value,
           onChanged: onChanged,
           segments: [
-            for (final c in choices) Segment(c.value, c.label, '$pickKey-${c.id}'),
+            for (final c in choices)
+              Segment(c.value, c.label, '$pickKey-${c.id}'),
           ],
         ),
         Column(
@@ -78,7 +79,11 @@ class MeaningPicker<T> extends StatelessWidget {
 
 /// The role selector shared by Add agent and Edit.
 class AgentRolePicker extends StatelessWidget {
-  const AgentRolePicker({super.key, required this.value, required this.onChanged});
+  const AgentRolePicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
   final AgentRole value;
   final ValueChanged<AgentRole> onChanged;
 
@@ -98,7 +103,9 @@ class AgentRolePicker extends StatelessWidget {
 /// Whether [text] is a full http or https address a webhook can use.
 bool isWebhookUrl(String text) {
   final u = Uri.tryParse(text.trim());
-  return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty;
+  return u != null &&
+      (u.scheme == 'https' || u.scheme == 'http') &&
+      u.host.isNotEmpty;
 }
 
 /// Runs the server's wake test and says how it went, one sentence.
@@ -149,7 +156,7 @@ Future<void> showRevokeAgentDialog(
   context,
   destructive: true,
   title: 'Revoke ${agent.name}?',
-  width: tokensOf(context).sizes.dialogMd,
+  width: tokensOf(context).sizes.dialogCompact,
   content: const Text(
     'Its token stops working at once and it leaves the roster. Items already '
     'assigned to it keep the name.',
@@ -235,7 +242,7 @@ Future<void> showConnectAgentDialog(
   return showAppDialog(
     context,
     title: 'Connect ${grant.name}',
-    width: t.sizes.dialogXl,
+    width: t.sizes.dialogWide,
     content: Builder(
       builder: (ctx) {
         final t = tokensOf(ctx);

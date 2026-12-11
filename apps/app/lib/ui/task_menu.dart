@@ -1,4 +1,7 @@
 import 'package:davdart/davdart.dart';
+
+import 'menu_row.dart';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -75,15 +78,14 @@ class TaskContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
-    }) => FItem(
+    }) => menuActionItem(
+      t,
+      c,
+      label,
+      icon,
+      act,
       key: key,
-      prefix: Icon(icon, size: t.icons.md, color: t.muted),
-      title: Text(label),
-      onPress: () {
-        c.hide();
-        act();
-        if (afterOpen) onOpen?.call();
-      },
+      afterOpen: afterOpen ? onOpen : null,
     );
 
     final edit = state.tasksEditable;
@@ -280,7 +282,7 @@ Future<void> showMoveTaskDialog(
   return showAppDialog(
     context,
     title: 'Move "${task.summary}" to…',
-    width: tokensOf(context).sizes.dialogSm,
+    width: tokensOf(context).sizes.dialogCompact,
     content: Builder(
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -289,7 +291,7 @@ Future<void> showMoveTaskDialog(
           Text(
             'The task and the tasks under it go to the top level of the '
             'workspace you pick. Moved tasks get new ids.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.md),
           for (final s in others)
@@ -358,7 +360,7 @@ Future<void> showNewTaskDialog(
   return showAppDialog(
     context,
     title: 'New task',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) {

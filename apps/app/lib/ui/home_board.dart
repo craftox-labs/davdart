@@ -141,7 +141,7 @@ class HomeBoard extends StatelessWidget {
             ? null
             : noMatches
             ? const EmptyState(
-                noMatchesText,
+                EmptyText.noMatches,
                 key: Key('board-no-match'),
                 centered: true,
               )
@@ -150,7 +150,7 @@ class HomeBoard extends StatelessWidget {
                     ? 'Loading…'
                     : hasItems
                     ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
-                    : 'No notes',
+                    : EmptyText.noNotes,
                 key: const Key('board-empty'),
                 centered: true,
               );
@@ -524,12 +524,12 @@ class _Card extends StatelessWidget {
             AssigneeLabel(state: state, uid: item.uid),
           ],
         ),
-        if (bodyItems.isNotEmpty) SizedBox(height: t.space.xs),
+        if (bodyItems.isNotEmpty) SizedBox(height: t.space.tileGap),
         for (var i = 0; i < bodyItems.length; i++) ...[
-          if (i > 0) SizedBox(height: t.space.xs),
+          if (i > 0) SizedBox(height: t.space.tileGap),
           bodyItems[i],
         ],
-        SizedBox(height: t.space.lg),
+        SizedBox(height: t.space.cardGap),
         footer,
       ],
     );
@@ -542,10 +542,10 @@ class _Card extends StatelessWidget {
       },
       padding: compact
           ? EdgeInsets.fromLTRB(
-              t.space.lg,
-              t.space.lg,
+              t.space.cardGap,
+              t.space.cardGap,
               t.space.huge,
-              t.space.lg,
+              t.space.cardGap,
             )
           : null,
       child: body,
@@ -635,7 +635,7 @@ class _Card extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: t.icons.sm, color: color),
-        SizedBox(width: t.space.xs),
+        SizedBox(width: t.space.inlineGapTight),
         Flexible(child: text),
       ],
     );
@@ -646,7 +646,7 @@ class _Card extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: small.copyWith(color: c),
     );
-    final gap = SizedBox(width: t.space.md);
+    final gap = SizedBox(width: t.space.cardPadding);
     final parts = <Widget>[
       Icon(
         kindIcon(item.isTask),
@@ -666,7 +666,7 @@ class _Card extends StatelessWidget {
               color: priorityColorOf(t, bucket),
             ),
             if (!compact) ...[
-              SizedBox(width: t.space.xs),
+              SizedBox(width: t.space.inlineGapTight),
               Flexible(
                 child: txt(
                   '${bucket[0].toUpperCase()}${bucket.substring(1)}',
@@ -735,7 +735,7 @@ class _Card extends StatelessWidget {
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
                       child: Padding(
-                        padding: EdgeInsets.only(left: t.space.md),
+                        padding: EdgeInsets.only(left: t.space.cardPadding),
                         child: pair(
                           FLucideIcons.folder,
                           txt(folder, t.muted),
@@ -752,7 +752,7 @@ class _Card extends StatelessWidget {
         // The card's properties, from the overflow button (no rows added to
         // the card itself).
         if (state.editable) ...[
-          SizedBox(width: t.space.xs),
+          SizedBox(width: t.space.inlineGapTight),
           CardProperties(state: state, uid: item.uid),
         ],
       ],

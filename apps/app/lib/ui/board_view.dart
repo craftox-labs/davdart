@@ -44,7 +44,7 @@ class BoardView extends StatelessWidget {
       return EmptyState(
         hasNotes
             ? 'No work items yet. Give a note a status (backlog, todo, doing...) and it shows up here.'
-            : 'No notes',
+            : EmptyText.noNotes,
         centered: true,
       );
     }

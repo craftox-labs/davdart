@@ -41,7 +41,7 @@ class UpcomingCard extends StatelessWidget {
       action: action,
       children: [
         if (items.isEmpty)
-          EmptyState('Nothing coming up', key: Key('$keyPrefix-empty'))
+          EmptyState(EmptyText.nothingComingUp, key: Key('$keyPrefix-empty'))
         else
           for (final i in items)
             () {

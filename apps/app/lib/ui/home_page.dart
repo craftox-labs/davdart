@@ -256,7 +256,7 @@ class _HomePageState extends State<HomePage> {
             ),
           if (tabTasks.isEmpty)
             EmptyState(switch (_tab) {
-              MyTasksTab.upcoming => 'Nothing coming up',
+              MyTasksTab.upcoming => EmptyText.nothingComingUp,
               MyTasksTab.overdue => 'Nothing overdue',
               MyTasksTab.completed => 'Nothing completed yet',
             }, key: const Key('home-tasks-empty'))
@@ -336,7 +336,10 @@ class _HomePageState extends State<HomePage> {
       title: 'Recently modified',
       children: [
         if (recent.isEmpty)
-          EmptyState('Nothing changed yet', key: const Key('home-recent-empty'))
+          EmptyState(
+            EmptyText.nothingChanged,
+            key: const Key('home-recent-empty'),
+          )
         else
           for (final i in recent.take(preview))
             row(
@@ -411,8 +414,7 @@ class _HomePageState extends State<HomePage> {
 
     // Up to two of each kind first (round-robin), then fill the remaining
     // rows from what is left, so one kind cannot starve the others.
-    final assigned =
-        <_AssignedRow>[];
+    final assigned = <_AssignedRow>[];
     final byKind = [taskRows, eventRows, noteRows];
     final taken = [0, 0, 0];
     while (assigned.length < preview) {
@@ -444,7 +446,7 @@ class _HomePageState extends State<HomePage> {
       children: [
         if (assigned.isEmpty)
           EmptyState(
-            'Nothing assigned to you',
+            EmptyText.nothingAssigned,
             key: const Key('home-assigned-empty'),
           )
         else

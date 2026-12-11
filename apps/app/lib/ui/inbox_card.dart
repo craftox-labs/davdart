@@ -118,7 +118,7 @@ Future<void> showCaptureDialog(BuildContext context, AppState state) {
   return showAppDialog(
     context,
     title: 'Capture',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Composer(
       controller: text,
       fieldKey: const Key('capture-title'),
@@ -158,7 +158,7 @@ Future<void> showEditCaptureDialog(
   return showAppDialog(
     context,
     title: 'Edit capture',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

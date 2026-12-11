@@ -12,10 +12,10 @@ import '../state/palette_model.dart';
 import '../state/palette_recents.dart';
 import 'app_actions.dart';
 import 'chips.dart';
+import 'menu_row.dart';
 import 'parts.dart';
 import 'empty_state.dart';
 import 'section_label.dart';
-import 'surface.dart';
 import 'theme.dart';
 
 bool get _apple =>
@@ -100,11 +100,7 @@ Future<void> showCommandPalette(
   if (picked == null || !context.mounted) return;
   if (picked.id != null) recents.add(picked.id!);
   await picked.run(
-    ActionContext(
-      state,
-      context,
-      openPalette: paletteOpener(context, state),
-    ),
+    ActionContext(state, context, openPalette: paletteOpener(context, state)),
   );
 }
 
@@ -295,10 +291,10 @@ class _CommandPaletteState extends State<CommandPalette> {
         rows.add(
           Padding(
             padding: EdgeInsets.fromLTRB(
-              t.space.lg,
-              t.space.md,
-              t.space.lg,
-              t.space.xs,
+              t.space.menuGroupInset,
+              t.space.menuGroupTop,
+              t.space.menuGroupInset,
+              t.space.menuGroupBottom,
             ),
             child: SectionLabel(e.group),
           ),
@@ -323,13 +319,13 @@ class _CommandPaletteState extends State<CommandPalette> {
             empty,
             key: const Key('palette-empty'),
             large: true,
-            padding: EdgeInsets.all(t.space.xl),
+            padding: EdgeInsets.all(t.space.menuEmptyPad),
           )
         : ListView(
             key: const Key('palette-list'),
             controller: _scroll,
             shrinkWrap: !narrow,
-            padding: EdgeInsets.only(bottom: t.space.sm),
+            padding: EdgeInsets.only(bottom: t.space.menuListBottom),
             children: rows,
           );
     final panel = DecoratedBox(
@@ -348,7 +344,7 @@ class _CommandPaletteState extends State<CommandPalette> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.all(t.space.md),
+              padding: EdgeInsets.all(t.space.menuRowPad),
               child: Row(
                 spacing: t.space.inlineGap,
                 children: [
@@ -423,13 +419,13 @@ class _CommandPaletteState extends State<CommandPalette> {
         alignment: Alignment.topCenter,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            t.space.lg,
-            t.space.huge,
-            t.space.lg,
-            t.space.lg,
+            t.space.overlayInset,
+            t.space.overlayTop,
+            t.space.overlayInset,
+            t.space.overlayInset,
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: t.sizes.dialogXl),
+            constraints: BoxConstraints(maxWidth: t.sizes.dialogWide),
             child: panel,
           ),
         ),
@@ -443,7 +439,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       if (!typed) return 'Type to search all Spaces';
       if (_searching) return 'Searching...';
     }
-    return 'No matches';
+    return EmptyText.noMatches;
   }
 }
 
@@ -463,48 +459,20 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
       onEnter: (_) => onHover(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      child: FTappable(
+        onPress: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: t.space.sm),
-          child: Surface(
+          padding: EdgeInsets.symmetric(horizontal: t.space.menuInset),
+          child: MenuRow(
             key: Key('palette-row-${entry.id ?? entry.uid}'),
+            kind: MenuRowKind.command,
             selected: selected,
-            radius: t.radii.control,
-            padding: EdgeInsets.symmetric(
-              horizontal: t.space.md,
-              vertical: t.space.md,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    entry.title.isEmpty ? 'Untitled' : entry.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.type.bodyStyle.copyWith(color: t.fg),
-                  ),
-                ),
-                if (entry.detail != null) ...[
-                  SizedBox(width: t.space.inlineGap),
-                  Text(
-                    entry.detail!,
-                    key: Key('palette-space-${entry.uid}'),
-                    style: t.type.captionStyle.copyWith(color: t.muted),
-                  ),
-                ],
-                if (entry.hint != null) ...[
-                  SizedBox(width: t.space.md),
-                  Text(
-                    entry.hint!,
-                    style: t.type.captionStyle.copyWith(color: t.muted),
-                  ),
-                ],
-              ],
-            ),
+            label: entry.title.isEmpty ? 'Untitled' : entry.title,
+            labelColor: t.fg,
+            detail: entry.detail,
+            detailKey: Key('palette-space-${entry.uid}'),
+            hint: entry.hint,
           ),
         ),
       ),

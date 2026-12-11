@@ -91,7 +91,7 @@ Future<void> showConnectDialog(BuildContext context, AppState state) {
               child: Text(finding == '' ? 'Looking…' : 'Find Workspaces'),
             ),
             if (finding != null && finding != '')
-              Text(finding!, style: tokensOf(ctx).type.captionStyle),
+              Text(finding!, style: tokensOf(ctx).type.dialogLabelStyle),
             if (found != null)
               found!.isEmpty
                   ? const EmptyState(
@@ -143,7 +143,7 @@ Future<void> showConnectDialog(BuildContext context, AppState state) {
             Text(
               'Otherwise notes here are sent to this workspace and merged with what '
               'it holds. The login is kept in this browser.',
-              style: tokensOf(ctx).type.captionStyle,
+              style: tokensOf(ctx).type.dialogLabelStyle,
             ),
           ],
         );

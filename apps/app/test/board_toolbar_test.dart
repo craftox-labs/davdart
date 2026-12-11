@@ -117,7 +117,7 @@ void main() {
     await t.enterText(_field('board-search'), 'zzz');
     await t.pumpAndSettle();
     expect(_k('board-no-match'), findsOneWidget);
-    expect(find.text(noMatchesText), findsOneWidget);
+    expect(find.text(EmptyText.noMatches), findsOneWidget);
     // The toolbar stays, so the search can be cleared again.
     expect(_k('board-search'), findsOneWidget);
     await t.enterText(_field('board-search'), '');

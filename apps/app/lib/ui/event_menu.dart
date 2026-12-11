@@ -1,4 +1,7 @@
 import 'package:davdart/davdart.dart';
+
+import 'menu_row.dart';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -68,15 +71,14 @@ class EventContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
-    }) => FItem(
+    }) => menuActionItem(
+      t,
+      c,
+      label,
+      icon,
+      act,
       key: key,
-      prefix: Icon(icon, size: t.icons.md, color: t.muted),
-      title: Text(label),
-      onPress: () {
-        c.hide();
-        act();
-        if (afterOpen) onOpen?.call();
-      },
+      afterOpen: afterOpen ? onOpen : null,
     );
 
     final edit = state.eventsEditable;
@@ -218,7 +220,7 @@ Future<void> showMoveEventDialog(
   return showAppDialog(
     context,
     title: 'Move "${event.summary}" to…',
-    width: tokensOf(context).sizes.dialogSm,
+    width: tokensOf(context).sizes.dialogCompact,
     content: Builder(
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -227,7 +229,7 @@ Future<void> showMoveEventDialog(
           Text(
             'The event goes to the workspace you pick. A moved event gets a '
             'new id.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.md),
           for (final s in others)
@@ -373,7 +375,7 @@ Future<String?> showNewEventDialog(
   return showAppDialog<String>(
     context,
     title: 'New event',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) {
         final t = tokensOf(ctx);
