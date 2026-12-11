@@ -86,7 +86,9 @@ class DueChip extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
-        style: t.type.captionStyle.copyWith(color: late ? t.dangerTone : t.muted),
+        style: t.type.captionStyle.copyWith(
+          color: late ? t.dangerTone : t.muted,
+        ),
       ),
     );
   }

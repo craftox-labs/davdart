@@ -443,9 +443,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     // are from, among the items listed (closed ones only under Done or All).
     // A choice that is no longer offered is dropped, so no filter is left
     // that the menu cannot untick.
-    _spaceIds = {
-      for (final i in pool) ?state.inboxSpaceId(i.uid),
-    }.toList()..sort();
+    _spaceIds = {for (final i in pool) ?state.inboxSpaceId(i.uid)}.toList()
+      ..sort();
     _senderNames = {
       for (final i in pool)
         if (i.from.isNotEmpty) i.from,
@@ -589,10 +588,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         Widget head(bool oneRow) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: t.space.cardGap,
-          children: [
-            _toolbar(context, oneRow),
-            _tabs(),
-          ],
+          children: [_toolbar(context, oneRow), _tabs()],
         );
         if (!split) {
           return PageScroll(
@@ -668,8 +664,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                                     shown.any(
                                           (i) => i.uid == sel && !i.closed,
                                         ) &&
-                                        shown.where((i) => !i.closed).length >
-                                            1
+                                        shown.where((i) => !i.closed).length > 1
                                     ? () => _closeAndNext(shown)
                                     : null,
                               ),

@@ -54,10 +54,7 @@ class AppRow extends StatelessWidget {
           horizontal: horizontal ?? t.space.inlineGapTight,
           vertical: t.space.rowGap,
         ),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: child,
-        ),
+        child: Align(alignment: Alignment.centerLeft, child: child),
       ),
     );
   }

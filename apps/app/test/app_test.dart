@@ -26,6 +26,7 @@ import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:davdart_app/ui/sidebar.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/theme/tokens.dart';
+
 import 'palette_helper.dart';
 
 class FakeSource implements NoteSource {
@@ -1219,7 +1220,6 @@ void main() {
       final all = await s.searchAllSpaces('DECISIONS', allSpaces: true);
       expect(all.map((h) => h.space.name).toSet(), {'Planning', 'Inbox'});
     });
-
   });
 
   group('shell frame', () {
@@ -1581,7 +1581,14 @@ void main() {
       }
       // A personal section's surface is its page and the old Overview is
       // gone: both land on the workspace's Projects panel.
-      for (final saved in ['notes', 'tasks', 'events', 'inbox', 'overview', 'search']) {
+      for (final saved in [
+        'notes',
+        'tasks',
+        'events',
+        'inbox',
+        'overview',
+        'search',
+      ]) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(

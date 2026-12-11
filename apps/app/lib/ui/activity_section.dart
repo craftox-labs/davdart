@@ -9,6 +9,7 @@ import 'time_stamp.dart';
 import 'empty_state.dart';
 import 'item_sections.dart' show ItemSection;
 import 'parts.dart';
+import 'identity.dart';
 import 'theme.dart';
 
 /// The Activity section at the bottom of a task, note, event or project
@@ -203,12 +204,9 @@ class ActivityRow extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(top: t.space.xs, right: t.space.inlineGap),
-          child: Icon(
-            agent ? FLucideIcons.bot : FLucideIcons.user,
+          child: IdentityMark(
             key: Key('activity-mark-${entry.id}'),
-            semanticLabel: agent ? 'agent' : 'human',
-            size: t.icons.sm,
-            color: t.muted,
+            agent: agent,
           ),
         ),
         Expanded(

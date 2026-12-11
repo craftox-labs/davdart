@@ -421,7 +421,7 @@ void main() {
       // The workspace page's target is the Space root, not the peeked note.
       final n = s.notes.singleWhere((n) => n.summary == 'Fresh');
       expect(n.parentUid, isNull);
-      },
+    },
   );
 
   testWidgets('New note opens the shared dialog', (t) async {
@@ -732,7 +732,7 @@ void main() {
         await t.pumpAndSettle();
         // The workspace root has no drop target: the note stays in Beta.
         expect(s.tree.find('n3')?.parent?.note.uid, 'b');
-          },
+      },
     );
 
     testWidgets('the row menu moves a note with Move to…', (t) async {

@@ -411,8 +411,7 @@ class _HomePageState extends State<HomePage> {
 
     // Up to two of each kind first (round-robin), then fill the remaining
     // rows from what is left, so one kind cannot starve the others.
-    final assigned =
-        <_AssignedRow>[];
+    final assigned = <_AssignedRow>[];
     final byKind = [taskRows, eventRows, noteRows];
     final taken = [0, 0, 0];
     while (assigned.length < preview) {

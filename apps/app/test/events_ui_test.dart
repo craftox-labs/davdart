@@ -153,25 +153,26 @@ void main() {
   });
 
   group('Calendar page', () {
-    testWidgets('far events alone leave the agenda empty; New event is enabled', (
-      t,
-    ) async {
-      await _calendar(t, events: [mkEvent('far', days: 90)]);
-      expect(_k('calendar-agenda-empty'), findsOneWidget);
-      expect(find.text('Nothing coming up'), findsOneWidget);
-      expect(_k('calendar-add-event'), findsOneWidget);
-      expect(
-        t
-            .widget<FButton>(
-              find.descendant(
-                of: _k('calendar-add-event'),
-                matching: find.byType(FButton),
-              ),
-            )
-            .onPress,
-        isNotNull,
-      );
-    });
+    testWidgets(
+      'far events alone leave the agenda empty; New event is enabled',
+      (t) async {
+        await _calendar(t, events: [mkEvent('far', days: 90)]);
+        expect(_k('calendar-agenda-empty'), findsOneWidget);
+        expect(find.text('Nothing coming up'), findsOneWidget);
+        expect(_k('calendar-add-event'), findsOneWidget);
+        expect(
+          t
+              .widget<FButton>(
+                find.descendant(
+                  of: _k('calendar-add-event'),
+                  matching: find.byType(FButton),
+                ),
+              )
+              .onPress,
+          isNotNull,
+        );
+      },
+    );
 
     testWidgets('rows show time or All day, title, location, repeat mark', (
       t,
@@ -595,7 +596,10 @@ void main() {
       // Two weekdays other than the event's own (it is "tomorrow"), so the
       // test does not depend on the day it runs on.
       final own = DateTime.now().add(const Duration(days: 1)).weekday;
-      final extra = [for (var d = 1; d <= 7; d++) if (d != own) d].take(2);
+      final extra = [
+        for (var d = 1; d <= 7; d++)
+          if (d != own) d,
+      ].take(2);
       for (final d in extra) {
         await t.tap(_k('property-repeat-weekday-$d'));
         await t.pumpAndSettle();

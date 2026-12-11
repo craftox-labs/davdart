@@ -66,12 +66,9 @@ class FakeAgentsApi implements AgentsApi {
     if (agents.any((a) => a.name == name)) {
       throw AgentsApiException('That name is already taken.', status: 409);
     }
-    agents.add(Agent(
-      name: name,
-      role: role,
-      created: DateTime.now(),
-      spaces: spaces,
-    ));
+    agents.add(
+      Agent(name: name, role: role, created: DateTime.now(), spaces: spaces),
+    );
     return AgentGrant(
       name: name,
       token: 'tok-${++_n}',
@@ -130,7 +127,10 @@ class FakeAgentsApi implements AgentsApi {
       lastSeen: a.lastSeen,
       spaces: a.spaces,
     );
-    return AgentUpdate(agents[i], webhookSecret: url == null ? null : 'whsec-1');
+    return AgentUpdate(
+      agents[i],
+      webhookSecret: url == null ? null : 'whsec-1',
+    );
   }
 
   @override
@@ -155,7 +155,10 @@ class FakeAgentsApi implements AgentsApi {
   Future<WakeTest> testWake(String name) async {
     _enter('testwake $name');
     if (agents[_find(name)].wake != 'exec') {
-      throw AgentsApiException('agent does not wake automatically', status: 400);
+      throw AgentsApiException(
+        'agent does not wake automatically',
+        status: 400,
+      );
     }
     await testGate?.future;
     return wakeTestResult;

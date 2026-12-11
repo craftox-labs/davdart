@@ -147,7 +147,9 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill is centred in the page header; no title', (t) async {
+    testWidgets('the tab pill is centred in the page header; no title', (
+      t,
+    ) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));

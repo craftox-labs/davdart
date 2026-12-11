@@ -64,9 +64,15 @@ void main() {
       find.descendant(of: _k('agent-role-claude'), matching: find.text('Lead')),
       findsOneWidget,
     );
-    expect(t.widget<Text>(_k('agent-meta-claude')).data, contains('Webhook on'));
+    expect(
+      t.widget<Text>(_k('agent-meta-claude')).data,
+      contains('Webhook on'),
+    );
     expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('No wake-up'));
-    expect(t.widget<Text>(_k('agent-meta-bot')).data, contains('Added 3 d ago'));
+    expect(
+      t.widget<Text>(_k('agent-meta-bot')).data,
+      contains('Added 3 d ago'),
+    );
   });
 
   testWidgets('a row shows when the agent was last seen, if known', (t) async {
@@ -80,7 +86,10 @@ void main() {
     ]);
     final s = await _pump(t, api);
     await _open(t, s);
-    expect(t.widget<Text>(_k('agent-meta-uii')).data, contains('last seen 5 min ago'));
+    expect(
+      t.widget<Text>(_k('agent-meta-uii')).data,
+      contains('last seen 5 min ago'),
+    );
     expect(t.widget<Text>(_k('agent-meta-bot')).data, isNot(contains('seen')));
   });
 
@@ -90,7 +99,9 @@ void main() {
     expect(_k('agents-empty'), findsOneWidget);
   });
 
-  testWidgets('an unavailable endpoint shows an explanation, no list', (t) async {
+  testWidgets('an unavailable endpoint shows an explanation, no list', (
+    t,
+  ) async {
     final s = await _pump(t, FakeAgentsApi()..unavailable = true);
     await _open(t, s);
     expect(_k('agents-unavailable'), findsOneWidget);
@@ -171,85 +182,87 @@ void main() {
     expect(s.agents.names, {'claude'});
   });
 
-  testWidgets('Connect flow: webhook is saved, shows its secret, can be tested', (
-    t,
-  ) async {
-    final api = FakeAgentsApi();
-    final s = await _pump(t, api);
-    await _open(t, s);
-    await t.tap(_k('agents-add'));
-    await t.pumpAndSettle();
-    await t.enterText(_k('agent-name'), 'uii');
-    await t.tap(_k('agent-create'));
-    await t.pumpAndSettle();
-    await t.tap(_k('connect-next'));
-    await t.pumpAndSettle();
-    await t.tap(_k('connect-wake-webhook'));
-    await t.pumpAndSettle();
-    // Next is refused until the webhook is saved.
-    await t.tap(_k('connect-next'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Save the webhook first'), findsOneWidget);
-    await t.enterText(_k('agent-webhook-url'), 'nope');
-    await t.tap(_k('connect-webhook-save'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('full http or https'), findsOneWidget);
-    await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
-    await t.tap(_k('connect-webhook-save'));
-    await t.pumpAndSettle();
-    expect(api.calls, contains('webhook uii https://h.test/x'));
-    expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
-    await t.tap(_k('connect-webhook-test'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Delivered'), findsOneWidget);
-    await t.tap(_k('connect-next'));
-    await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('connect-summary-wake')).textSpan!.toPlainText(),
-      contains('https://h.test/x'),
-    );
-    await t.tap(_k('connect-done'));
-    await t.pumpAndSettle();
-  });
+  testWidgets(
+    'Connect flow: webhook is saved, shows its secret, can be tested',
+    (t) async {
+      final api = FakeAgentsApi();
+      final s = await _pump(t, api);
+      await _open(t, s);
+      await t.tap(_k('agents-add'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('agent-name'), 'uii');
+      await t.tap(_k('agent-create'));
+      await t.pumpAndSettle();
+      await t.tap(_k('connect-next'));
+      await t.pumpAndSettle();
+      await t.tap(_k('connect-wake-webhook'));
+      await t.pumpAndSettle();
+      // Next is refused until the webhook is saved.
+      await t.tap(_k('connect-next'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Save the webhook first'), findsOneWidget);
+      await t.enterText(_k('agent-webhook-url'), 'nope');
+      await t.tap(_k('connect-webhook-save'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('full http or https'), findsOneWidget);
+      await t.enterText(_k('agent-webhook-url'), 'https://h.test/x');
+      await t.tap(_k('connect-webhook-save'));
+      await t.pumpAndSettle();
+      expect(api.calls, contains('webhook uii https://h.test/x'));
+      expect(t.widget<Text>(_k('copy-secret')).data, 'whsec-1');
+      await t.tap(_k('connect-webhook-test'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Delivered'), findsOneWidget);
+      await t.tap(_k('connect-next'));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(_k('connect-summary-wake')).textSpan!.toPlainText(),
+        contains('https://h.test/x'),
+      );
+      await t.tap(_k('connect-done'));
+      await t.pumpAndSettle();
+    },
+  );
 
-  testWidgets('Connect flow: Done screen turns Connected once lastSeen is set', (
-    t,
-  ) async {
-    final api = FakeAgentsApi();
-    final s = await _pump(t, api);
-    await _open(t, s);
-    unawaited(
-      showAddAgentDialog(
-        t.element(find.byType(Navigator).first),
-        s,
-        pollEvery: const Duration(seconds: 1),
-      ),
-    );
-    await t.pumpAndSettle();
-    await t.enterText(_k('agent-name'), 'uii');
-    await t.tap(_k('agent-create'));
-    await t.pumpAndSettle();
-    await t.tap(_k('connect-next'));
-    await t.pumpAndSettle();
-    await t.tap(_k('connect-next'));
-    await t.pumpAndSettle();
-    expect(t.widget<Text>(_k('connect-status')).data, contains('Waiting'));
-    final i = api.agents.indexWhere((a) => a.name == 'uii');
-    final a = api.agents[i];
-    api.agents[i] = Agent(
-      name: a.name,
-      role: a.role,
-      lastSeen: DateTime.now().subtract(const Duration(minutes: 2)),
-    );
-    await t.pump(const Duration(seconds: 2));
-    await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('connect-status')).data,
-      'Connected · last seen 2 min ago',
-    );
-    await t.tap(_k('connect-done'));
-    await t.pumpAndSettle();
-  });
+  testWidgets(
+    'Connect flow: Done screen turns Connected once lastSeen is set',
+    (t) async {
+      final api = FakeAgentsApi();
+      final s = await _pump(t, api);
+      await _open(t, s);
+      unawaited(
+        showAddAgentDialog(
+          t.element(find.byType(Navigator).first),
+          s,
+          pollEvery: const Duration(seconds: 1),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.enterText(_k('agent-name'), 'uii');
+      await t.tap(_k('agent-create'));
+      await t.pumpAndSettle();
+      await t.tap(_k('connect-next'));
+      await t.pumpAndSettle();
+      await t.tap(_k('connect-next'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('connect-status')).data, contains('Waiting'));
+      final i = api.agents.indexWhere((a) => a.name == 'uii');
+      final a = api.agents[i];
+      api.agents[i] = Agent(
+        name: a.name,
+        role: a.role,
+        lastSeen: DateTime.now().subtract(const Duration(minutes: 2)),
+      );
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(_k('connect-status')).data,
+        'Connected · last seen 2 min ago',
+      );
+      await t.tap(_k('connect-done'));
+      await t.pumpAndSettle();
+    },
+  );
 
   Future<void> toWake(WidgetTester t, FakeAgentsApi api) async {
     final s = await _pump(t, api);
@@ -433,7 +446,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(_k('agent-edit-save'));
       await t.pumpAndSettle();
-      expect(api.calls, containsAllInOrder(['role bot contributor', 'wake bot true']));
+      expect(
+        api.calls,
+        containsAllInOrder(['role bot contributor', 'wake bot true']),
+      );
       expect(_k('agent-edit-save'), findsNothing, reason: 'dialog closed');
       expect(api.agents.single.role, AgentRole.contributor);
       expect(api.agents.single.wake, 'exec');
@@ -444,38 +460,44 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(t.widget<Text>(_k('agent-meta-bot')).data,
-          contains('Wakes automatically'));
-    });
-
-    testWidgets('is prefilled from the agent and saves nothing when unchanged',
-        (t) async {
-      final api = FakeAgentsApi([
-        _agent('hooked', AgentRole.lead, 'https://h.test/x'),
-      ]);
-      final s = await _pump(t, api);
-      await openEdit(t, s, 'hooked');
       expect(
-        t
-            .widget<EditableText>(
-              find.descendant(
-                of: _k('agent-webhook-url'),
-                matching: find.byType(EditableText),
-              ),
-            )
-            .controller
-            .text,
-        'https://h.test/x',
+        t.widget<Text>(_k('agent-meta-bot')).data,
+        contains('Wakes automatically'),
       );
-      expect(_k('copy-secret'), findsNothing);
-      final before = api.calls.length;
-      await t.tap(_k('agent-edit-save'));
-      await t.pumpAndSettle();
-      expect(api.calls.skip(before).where((c) => c != 'list'), isEmpty);
-      expect(_k('agent-edit-save'), findsNothing);
     });
 
-    testWidgets('Wake automatically is hidden when the server cannot', (t) async {
+    testWidgets(
+      'is prefilled from the agent and saves nothing when unchanged',
+      (t) async {
+        final api = FakeAgentsApi([
+          _agent('hooked', AgentRole.lead, 'https://h.test/x'),
+        ]);
+        final s = await _pump(t, api);
+        await openEdit(t, s, 'hooked');
+        expect(
+          t
+              .widget<EditableText>(
+                find.descendant(
+                  of: _k('agent-webhook-url'),
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .controller
+              .text,
+          'https://h.test/x',
+        );
+        expect(_k('copy-secret'), findsNothing);
+        final before = api.calls.length;
+        await t.tap(_k('agent-edit-save'));
+        await t.pumpAndSettle();
+        expect(api.calls.skip(before).where((c) => c != 'list'), isEmpty);
+        expect(_k('agent-edit-save'), findsNothing);
+      },
+    );
+
+    testWidgets('Wake automatically is hidden when the server cannot', (
+      t,
+    ) async {
       final s = await _pump(t, FakeAgentsApi([_agent('bot')]));
       await openEdit(t, s, 'bot');
       expect(_k('connect-wake-auto'), findsNothing);
@@ -484,7 +506,9 @@ void main() {
       expect(_k('connect-wake-none'), findsOneWidget);
     });
 
-    testWidgets('an automatic agent is prefilled and can send a test', (t) async {
+    testWidgets('an automatic agent is prefilled and can send a test', (
+      t,
+    ) async {
       final api = FakeAgentsApi([
         const Agent(name: 'bot', role: AgentRole.reader, wake: 'exec'),
       ])..wakeExec = true;

@@ -112,7 +112,9 @@ class ConnectFlow extends ChangeNotifier {
     }
     busy.value = true;
     try {
-      final g = await state.agents.change((a) => a.create(n!, role, spaces: access.spaces));
+      final g = await state.agents.change(
+        (a) => a.create(n!, role, spaces: access.spaces),
+      );
       grant = g;
       final old = _session;
       _session = WakeSession(
@@ -338,9 +340,7 @@ class _HarnessStep extends StatelessWidget {
           fullWidth: true,
           value: flow.where,
           onChanged: (w) => flow.edit(() => flow.where = w),
-          segments: [
-            for (final w in Where.values) Segment(w, w.label, w.name),
-          ],
+          segments: [for (final w in Where.values) Segment(w, w.label, w.name)],
         ),
         Text(
           flow.where == Where.sameMachine

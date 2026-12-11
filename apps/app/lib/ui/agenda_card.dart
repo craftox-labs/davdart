@@ -270,9 +270,7 @@ class AgendaRow extends StatelessWidget {
                             ? timeLabel(task.due!.localDay ?? entry.day)
                             : 'Due'),
                   textKey: Key('${entry.isEvent ? 'event' : 'task'}-time-$uid'),
-                  style: overdue
-                      ? muted.copyWith(color: t.dangerTone)
-                      : muted,
+                  style: overdue ? muted.copyWith(color: t.dangerTone) : muted,
                 ),
               ],
             ),

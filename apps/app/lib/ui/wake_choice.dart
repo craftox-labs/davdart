@@ -227,7 +227,11 @@ class WakeSession {
 /// The wake-up choice and the panel of the chosen option, one definition for
 /// the Connect flow and the Edit dialog. [recommendAuto] adds the Maus note.
 class WakeChoice extends StatelessWidget {
-  const WakeChoice({super.key, required this.session, this.recommendAuto = false});
+  const WakeChoice({
+    super.key,
+    required this.session,
+    this.recommendAuto = false,
+  });
   final WakeSession session;
   final bool recommendAuto;
 

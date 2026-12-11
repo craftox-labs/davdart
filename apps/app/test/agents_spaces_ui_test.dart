@@ -141,8 +141,9 @@ void main() {
     await finish(t);
   });
 
-  testWidgets('Add: nothing ticked warns and creates an agent with no Spaces',
-      (t) async {
+  testWidgets('Add: nothing ticked warns and creates an agent with no Spaces', (
+    t,
+  ) async {
     final api = FakeAgentsApi();
     final s = await _pump(t, api);
     await openAdd(t, s);
@@ -160,7 +161,12 @@ void main() {
 
   group('Edit dialog access', () {
     testWidgets('is prefilled from the agent', (t) async {
-      final s = await _pump(t, FakeAgentsApi([_agent('bot', [_home])]));
+      final s = await _pump(
+        t,
+        FakeAgentsApi([
+          _agent('bot', [_home]),
+        ]),
+      );
       await _open(t, s);
       await _edit(t, 'bot');
       expect(ticked(t, 'agent-spaces-all'), isFalse);
@@ -177,7 +183,9 @@ void main() {
     });
 
     testWidgets('ticking another Space saves the new list', (t) async {
-      final api = FakeAgentsApi([_agent('bot', [_home])]);
+      final api = FakeAgentsApi([
+        _agent('bot', [_home]),
+      ]);
       final s = await _pump(t, api);
       await _open(t, s);
       await _edit(t, 'bot');
@@ -192,7 +200,9 @@ void main() {
     });
 
     testWidgets('switching to All Spaces saves null', (t) async {
-      final api = FakeAgentsApi([_agent('bot', [_home])]);
+      final api = FakeAgentsApi([
+        _agent('bot', [_home]),
+      ]);
       final s = await _pump(t, api);
       await _open(t, s);
       await _edit(t, 'bot');
@@ -204,9 +214,12 @@ void main() {
       expect(api.agents.single.spaces, isNull);
     });
 
-    testWidgets('no change, no spaces call; unknown Spaces are kept',
-        (t) async {
-      final api = FakeAgentsApi([_agent('bot', ['/tm/elsewhere/'])]);
+    testWidgets('no change, no spaces call; unknown Spaces are kept', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([
+        _agent('bot', ['/tm/elsewhere/']),
+      ]);
       final s = await _pump(t, api);
       await _open(t, s);
       await _edit(t, 'bot');
@@ -217,9 +230,12 @@ void main() {
       expect(api.agents.single.spaces, ['/tm/elsewhere/']);
     });
 
-    testWidgets('an error stays in the dialog and a second Save goes through',
-        (t) async {
-      final api = FakeAgentsApi([_agent('bot', [_home])]);
+    testWidgets('an error stays in the dialog and a second Save goes through', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([
+        _agent('bot', [_home]),
+      ]);
       final s = await _pump(t, api);
       await _open(t, s);
       await _edit(t, 'bot');
@@ -236,9 +252,12 @@ void main() {
       expect(api.agents.single.spaces, [_home, _work]);
     });
 
-    testWidgets('a re-save after a failed wake uses the last saved Spaces',
-        (t) async {
-      final api = FakeAgentsApi([_agent('bot', [_home])]);
+    testWidgets('a re-save after a failed wake uses the last saved Spaces', (
+      t,
+    ) async {
+      final api = FakeAgentsApi([
+        _agent('bot', [_home]),
+      ]);
       final s = await _pump(t, api);
       await _open(t, s);
       await _edit(t, 'bot');
