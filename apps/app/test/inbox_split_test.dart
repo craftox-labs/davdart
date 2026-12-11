@@ -96,6 +96,27 @@ Future<void> _reply(WidgetTester t, String text) async {
 }
 
 void main() {
+  testWidgets('card insets: comment content and body text share one left x; '
+      'a headerless card pads top and bottom alike', (t) async {
+    await _app(t);
+    await _select(t, 'k');
+    await _reply(t, 'a note');
+    final body = t.getTopLeft(find.text('Do the thing')).dx;
+    final mark = find.byWidgetPredicate(
+      (w) => w.key is Key && '${w.key}'.contains('comment-mark-'),
+    );
+    final text = t.getTopLeft(find.text('a note')).dx;
+    expect(t.getTopLeft(mark.first).dx, closeTo(body, 0.5));
+    expect(text, closeTo(body, 0.5));
+    // Body card: no more space under the last line than the card's inset.
+    await _select(t, 'r');
+    final head = t.getRect(_k('inbox-detail'));
+    // The tallest thing in the title row is its action button.
+    final first = t.getRect(_k('inbox-detail-delete'));
+    final last = t.getRect(find.text('Please do it'));
+    expect(first.top - head.top, closeTo(head.bottom - last.bottom, 3));
+  });
+
   testWidgets('wide: selecting an item shows it and its target on the right', (
     t,
   ) async {

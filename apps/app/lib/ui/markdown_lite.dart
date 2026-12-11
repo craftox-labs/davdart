@@ -260,6 +260,17 @@ class _MarkdownLiteState extends State<MarkdownLite> {
       para.add(raw);
     }
     flush();
+    // No trailing margin after the last block: the card's own inset is the
+    // only gap under the text.
+    if (out.isNotEmpty && out.last is Padding) {
+      final last = out.removeLast() as Padding;
+      out.add(
+        Padding(
+          padding: (last.padding as EdgeInsets).copyWith(bottom: 0),
+          child: last.child,
+        ),
+      );
+    }
     return out;
   }
 

@@ -387,7 +387,7 @@ class _CommentRowState extends State<CommentRow> {
     final agent = c.authorKind == 'agent';
     final time = relativeTime(c.created, widget.now);
     return CardBox(
-      padding: EdgeInsets.all(t.space.md),
+      padding: cardPadding(context, headless: true),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -5,12 +5,14 @@ import 'section_label.dart';
 import 'theme.dart';
 
 /// The padding of a dashboard card: [SectionCard] and the stat tiles share it,
-/// so their headers line up side by side.
-EdgeInsets cardPadding(BuildContext context) {
+/// so their headers line up side by side. A [headless] card (no title row to
+/// lend its slack) takes [SpaceTokens.cardInset] on top too: the same inset
+/// on all four sides.
+EdgeInsets cardPadding(BuildContext context, {bool headless = false}) {
   final t = tokensOf(context);
   return EdgeInsets.fromLTRB(
     t.space.cardInset,
-    t.space.cardInsetTop,
+    headless ? t.space.cardInset : t.space.cardInsetTop,
     t.space.cardInset,
     t.space.cardInset,
   );
