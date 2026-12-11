@@ -69,7 +69,7 @@ void main() {
     t,
   ) async {
     await _open(t, 800, 1);
-    final sp = Tokens.light.space;
+    final sp = Tokens.light.phone.space;
     final pad = find.byWidgetPredicate(
       (w) =>
           w is Padding &&
@@ -80,7 +80,7 @@ void main() {
     // The frame's padding starts at the card top inset: the shared token.
     final frame = t.getRect(pad);
     final close = t.getRect(find.byKey(const Key('dialog-close')));
-    final inset = Tokens.light.space.cardInsetTop;
+    final inset = sp.cardInsetTop;
     expect(close.top - frame.top, closeTo(inset, 2));
     // The title is centred in the same row as the close button.
     final title = t.getRect(find.text('Unsaved changes'));

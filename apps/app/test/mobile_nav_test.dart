@@ -682,7 +682,7 @@ void main() {
               .descendant(of: _k('grid-header'), matching: find.byType(Row))
               .first,
         );
-        expect(header.dx, Tokens.light.space.pagePaddingH);
+        expect(header.dx, Tokens.light.phone.space.pagePaddingH);
         // Home is the first card, so it starts on the header's edge.
         expect(t.getTopLeft(_k('grid-card-home')).dx, header.dx);
         _noError(t);

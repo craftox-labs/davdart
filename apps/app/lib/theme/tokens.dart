@@ -84,6 +84,30 @@ class TypeTokens {
   /// Family of code and field names.
   final String monoFamily;
 
+  /// The phone scale, derived from this one: body, title and the larger
+  /// steps shrink a little; micro, caption and the section label stay
+  /// (already the smallest legible sizes). Desktop keeps this scale.
+  TypeTokens get phone => TypeTokens(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    lineHeight: lineHeight,
+    micro: micro,
+    caption: caption,
+    body: body - .5,
+    title: title - 1,
+    heading: heading - 1,
+    display: display - 2,
+    paneTitle: paneTitle - .5,
+    sectionLabel: sectionLabel,
+    regular: regular,
+    medium: medium,
+    semibold: semibold,
+    bold: bold,
+    paneTitleWeight: paneTitleWeight,
+    labelSpacing: labelSpacing,
+    monoFamily: monoFamily,
+  );
+
   TextStyle _s(double size, [FontWeight? weight]) =>
       TextStyle(fontSize: size, fontWeight: weight, height: lineHeight);
 
@@ -177,6 +201,11 @@ class SpaceTokens {
 
   /// Start inset of a pane header (xl + xxs).
   final double paneInset;
+
+  /// The phone scale: the roles that set density (page gutters, card
+  /// padding, stack and section gaps, row gaps) step down one notch on the
+  /// same scale. Desktop keeps this one.
+  SpaceTokens get phone => _PhoneSpace(this);
 
   // Roles: what a screen asks for, aliased onto the scale above. Tune a
   // role's value here and every screen using it follows. A screen with a
@@ -281,6 +310,54 @@ class SpaceTokens {
   /// The nudge that puts a small mark (a repeat icon) on the first line of the
   /// text beside it, rather than above it.
   double get lineNudge => xxs;
+}
+
+/// [SpaceTokens] for the narrow layout: the same scale and fields, the role
+/// getters one step tighter. Built by [SpaceTokens.phone].
+class _PhoneSpace extends SpaceTokens {
+  _PhoneSpace(SpaceTokens b)
+    : super(
+        xxs: b.xxs,
+        xs: b.xs,
+        sm: b.sm,
+        md: b.md,
+        lg: b.lg,
+        xl: b.xl,
+        xxl: b.xxl,
+        xxxl: b.xxxl,
+        huge: b.huge,
+        rowInset: b.rowInset - 2,
+        groupInset: b.groupInset - 2,
+        rowInsetSm: b.rowInsetSm,
+        paneInset: b.paneInset - 4,
+      );
+
+  @override
+  double get pagePaddingH => lg;
+  @override
+  double get pagePaddingTop => md;
+  @override
+  double get pagePaddingBottom => lg;
+  @override
+  double get cardGap => md;
+  @override
+  double get sectionGap => xl;
+  @override
+  double get itemPaddingH => lg;
+  @override
+  double get sectionStackGap => xl;
+  @override
+  double get sectionHeadGap => md;
+  @override
+  double get cardInset => lg;
+  @override
+  double get cardInsetTop => sm;
+  @override
+  double get cardHeadGap => md;
+  @override
+  double get rowGap => xs;
+  @override
+  double get avatarGap => md;
 }
 
 // One home for the values the property tokens alias: the property group keeps
@@ -1258,6 +1335,13 @@ class Tokens {
 
   /// The shared colours of workspaces and projects (this brightness).
   final PaletteTokens palette;
+
+  /// The same tokens for the narrow layout (below [wideBreakpoint]): the
+  /// phone type and space scales, everything else as is. [tokensOf] applies
+  /// it; widgets never pick it by hand.
+  Tokens get phone =>
+      _phone[this] ??= copyWith(type: type.phone, space: space.phone);
+  static final Expando<Tokens> _phone = Expando('phoneTokens');
 
   /// A copy with some colours or groups replaced (used by tests and previews).
   Tokens copyWith({
