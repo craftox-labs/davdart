@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'chips.dart' show LabelChip;
 import 'theme.dart';
 
 /// How a [CountBadge] reads: a filled accent pill (hidden columns), quiet
@@ -47,20 +48,7 @@ class CountBadge extends StatelessWidget {
           ),
         );
       case BadgeTone.danger:
-        return Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space.sm,
-            vertical: t.space.xxs,
-          ),
-          decoration: BoxDecoration(
-            color: t.dangerTint,
-            borderRadius: BorderRadius.circular(t.radii.card),
-          ),
-          child: Text(
-            label,
-            style: t.type.captionStyle.copyWith(color: t.dangerTone),
-          ),
-        );
+        return LabelChip(label, color: t.dangerTone, fill: t.dangerTint);
       case BadgeTone.outline:
         return Container(
           width: t.sizes.countBox,

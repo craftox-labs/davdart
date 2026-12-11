@@ -11,7 +11,7 @@ import '../state/task_rules.dart';
 import '../theme/tokens.dart';
 import 'drag_drop.dart';
 import 'parts.dart';
-import 'chips.dart' show priorityColorOf;
+import 'chips.dart' show LabelChip, priorityColorOf;
 import 'task_detail.dart' show priorityBucket;
 import 'task_menu.dart';
 import 'select_box.dart';
@@ -74,22 +74,10 @@ class DueChip extends StatelessWidget {
     if (label.isEmpty) return const SizedBox.shrink();
     final t = tokensOf(context);
     final late = overdue ?? isTaskOverdue(task, now);
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: t.space.sm,
-        vertical: t.space.xxs,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(t.radii.small),
-        border: Border.all(color: late ? t.dangerTone : t.cardBorder),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: t.type.captionStyle.copyWith(
-          color: late ? t.dangerTone : t.muted,
-        ),
-      ),
+    return LabelChip(
+      label,
+      color: late ? t.dangerTone : t.muted,
+      border: late ? t.dangerTone : t.cardBorder,
     );
   }
 }

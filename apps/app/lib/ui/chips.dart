@@ -106,6 +106,44 @@ class StatusWordPill extends StatelessWidget {
   }
 }
 
+/// The one small caption chip: [label] in [color] inside the chip padding and
+/// corner radius, outlined in [border] and/or filled with [fill]. A due date,
+/// an overdue mark and a danger count all draw it, so they share one shape.
+class LabelChip extends StatelessWidget {
+  const LabelChip(
+    this.label, {
+    super.key,
+    required this.color,
+    this.border,
+    this.fill,
+  });
+  final String label;
+  final Color color;
+  final Color? border;
+  final Color? fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: t.space.chipPaddingH,
+        vertical: t.space.chipPaddingV,
+      ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(t.radii.small),
+        border: border == null ? null : Border.all(color: border!),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: t.type.captionStyle.copyWith(color: color),
+      ),
+    );
+  }
+}
+
 class TagChip extends StatelessWidget {
   const TagChip(this.label, {super.key, this.selected = false});
   final String label;

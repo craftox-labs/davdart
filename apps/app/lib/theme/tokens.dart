@@ -236,6 +236,12 @@ class SpaceTokens {
   /// tighter than [rowGap]).
   double get tileGap => xs;
 
+  /// Horizontal padding inside a small chip (due date, danger count).
+  double get chipPaddingH => sm;
+
+  /// Vertical padding inside a small chip.
+  double get chipPaddingV => xxs;
+
   /// Gap between items in a line (icon and text, chips in a wrap).
   double get inlineGap => sm;
 
