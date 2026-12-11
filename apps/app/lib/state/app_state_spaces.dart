@@ -16,17 +16,18 @@ class SpaceSnapshot {
   });
 
   /// The snapshot of an open [session] (the Space it holds when it is left).
-  factory SpaceSnapshot.of(String spaceId, WorkspaceSession s) => SpaceSnapshot(
-    spaceId,
-    notes: s.notes,
-    tasks: s.tasks,
-    events: s.events,
-    inbox: Map.of(s.inboxNotes),
-    comments: [
-      for (final n in s.threadNotes)
-        if (isCommentNote(n)) n,
-    ],
-  );
+  factory SpaceSnapshot.of(String spaceId, WorkspaceSession s) =>
+      SpaceSnapshot(
+        spaceId,
+        notes: s.notes,
+        tasks: s.tasks,
+        events: s.events,
+        inbox: Map.of(s.inboxNotes),
+        comments: [
+          for (final n in s.threadNotes)
+            if (isCommentNote(n)) n,
+        ],
+      );
 
   /// Splits a note [loaded] list the way a session does: content notes, and
   /// inbox notes by uid.
@@ -112,8 +113,9 @@ typedef AssignedIn<T> = ({String spaceId, T item});
 /// recipient (cleaned), null for a plain capture.
 ({String? to, String text}) parseCapture(String input) {
   final raw = input.trim();
-  final m = RegExp(r'^@([A-Za-z0-9][A-Za-z0-9._-]*)\s+(\S[\s\S]*)$')
-      .firstMatch(raw);
+  final m = RegExp(
+    r'^@([A-Za-z0-9][A-Za-z0-9._-]*)\s+(\S[\s\S]*)$',
+  ).firstMatch(raw);
   if (m == null) return (to: null, text: raw);
   final to = cleanName(m.group(1)!.replaceAll(RegExp(r'[._-]+$'), ''));
   if (to == null || to == reservedRecipient) return (to: null, text: raw);

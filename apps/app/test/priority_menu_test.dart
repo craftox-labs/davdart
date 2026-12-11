@@ -35,7 +35,9 @@ String? _word(AppState s, String uid) =>
 
 void main() {
   group('context menu', () {
-    testWidgets('each priority is set, cleared and marked current', (t) async {
+    testWidgets('each priority is set, cleared and marked current', (
+      t,
+    ) async {
       final s = await pumpHomeApp(
         t,
         notes: [_note('n', 'Alpha', priority: 'medium')],
@@ -43,7 +45,10 @@ void main() {
       );
       Future<void> openSubmenu(String uid, String title) async {
         await t.tap(
-          find.descendant(of: _k('nav-card-$uid'), matching: find.text(title)),
+          find.descendant(
+            of: _k('nav-card-$uid'),
+            matching: find.text(title),
+          ),
           buttons: kSecondaryButton,
         );
         await t.pumpAndSettle();

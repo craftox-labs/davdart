@@ -32,11 +32,8 @@ Future<AppState> _pump(WidgetTester t, FakeAgentsApi api) async {
 
 /// Opens Add agent, creates "uii", picks [harness] (a key suffix) and moves
 /// to the wake-up step.
-Future<AppState> _toWake(
-  WidgetTester t,
-  FakeAgentsApi api, {
-  String harness = 'maus',
-}) async {
+Future<AppState> _toWake(WidgetTester t, FakeAgentsApi api,
+    {String harness = 'maus'}) async {
   final s = await _pump(t, api);
   unawaited(showAgentsDialog(t.element(find.byType(Navigator).first), s));
   await t.pumpAndSettle();
@@ -68,9 +65,8 @@ void main() {
     await _finish(t);
   });
 
-  testWidgets('Maus: automatic is offered, recommended and preselected', (
-    t,
-  ) async {
+  testWidgets('Maus: automatic is offered, recommended and preselected',
+      (t) async {
     final api = FakeAgentsApi()..wakeExec = true;
     await _toWake(t, api);
     expect(_k('connect-wake-auto'), findsOneWidget);
@@ -88,10 +84,8 @@ void main() {
     );
     await t.tap(_k('connect-done'));
     await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('agent-meta-uii')).data,
-      contains('Wakes automatically'),
-    );
+    expect(t.widget<Text>(_k('agent-meta-uii')).data,
+        contains('Wakes automatically'));
   });
 
   testWidgets('other harnesses keep Poll preselected', (t) async {
@@ -107,26 +101,22 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets(
-    'Send test turns it on for the test and keeps it on if it works',
-    (t) async {
-      final api = FakeAgentsApi()..wakeExec = true;
-      await _toWake(t, api);
-      await t.tap(_k('connect-wake-test'));
-      await t.pumpAndSettle();
-      expect(api.calls, containsAllInOrder(['wake uii true', 'testwake uii']));
-      expect(
-        t.widget<Text>(_k('agent-wake-test-result')).data,
-        contains('ran the wake program'),
-      );
-      expect(api.agents.single.wake, 'exec');
-      expect(api.calls, isNot(contains('wake uii false')));
-      await t.tap(_k('connect-wake-test'));
-      await t.pumpAndSettle();
-      expect(api.calls.where((c) => c == 'wake uii true'), hasLength(1));
-      await _finish(t);
-    },
-  );
+  testWidgets('Send test turns it on for the test and keeps it on if it works',
+      (t) async {
+    final api = FakeAgentsApi()..wakeExec = true;
+    await _toWake(t, api);
+    await t.tap(_k('connect-wake-test'));
+    await t.pumpAndSettle();
+    expect(api.calls, containsAllInOrder(['wake uii true', 'testwake uii']));
+    expect(t.widget<Text>(_k('agent-wake-test-result')).data,
+        contains('ran the wake program'));
+    expect(api.agents.single.wake, 'exec');
+    expect(api.calls, isNot(contains('wake uii false')));
+    await t.tap(_k('connect-wake-test'));
+    await t.pumpAndSettle();
+    expect(api.calls.where((c) => c == 'wake uii true'), hasLength(1));
+    await _finish(t);
+  });
 
   testWidgets('a failed Send test turns automatic wake off again', (t) async {
     final api = FakeAgentsApi()..wakeExec = true;
@@ -134,31 +124,24 @@ void main() {
     api.wakeTestResult = const WakeTest(ok: false, error: 'timeout');
     await t.tap(_k('connect-wake-test'));
     await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('agent-wake-test-result')).data,
-      contains('too long'),
-    );
-    expect(
-      api.calls,
-      containsAllInOrder(['wake uii true', 'testwake uii', 'wake uii false']),
-    );
+    expect(t.widget<Text>(_k('agent-wake-test-result')).data,
+        contains('too long'));
+    expect(api.calls, containsAllInOrder(
+        ['wake uii true', 'testwake uii', 'wake uii false']));
     expect(api.agents.single.wake, isNull);
     api.wakeTestResult = const WakeTest(ok: false, error: 'failed');
     await t.tap(_k('connect-wake-test'));
     await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('agent-wake-test-result')).data,
-      contains('failed'),
-    );
+    expect(t.widget<Text>(_k('agent-wake-test-result')).data,
+        contains('failed'));
     expect(api.agents.single.wake, isNull);
     // Next still saves it, since Wake automatically is the chosen option.
     await _finish(t);
     expect(api.agents.single.wake, 'exec');
   });
 
-  testWidgets('choosing Poll after Send test turns automatic wake off', (
-    t,
-  ) async {
+  testWidgets('choosing Poll after Send test turns automatic wake off',
+      (t) async {
     final api = FakeAgentsApi()..wakeExec = true;
     await _toWake(t, api);
     await t.tap(_k('connect-wake-test'));
@@ -192,10 +175,8 @@ void main() {
     final s = await _pump(t, api);
     unawaited(showAgentsDialog(t.element(find.byType(Navigator).first), s));
     await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(_k('agent-meta-auto')).data,
-      contains('Wakes automatically'),
-    );
+    expect(t.widget<Text>(_k('agent-meta-auto')).data,
+        contains('Wakes automatically'));
     await t.tap(_k('agent-more-auto'));
     await t.pumpAndSettle();
     await t.tap(_k('agent-menu-testwake-auto'));

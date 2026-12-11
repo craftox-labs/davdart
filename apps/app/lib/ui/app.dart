@@ -506,9 +506,7 @@ class _ShellState extends State<Shell>
                     WorkspacePage.inbox =>
                       !wide && state.shownInboxDetail != null
                           ? InboxDetailPage(
-                              key: ValueKey(
-                                'inbox-detail-${state.inboxDetailUid}',
-                              ),
+                              key: ValueKey('inbox-detail-${state.inboxDetailUid}'),
                               state: state,
                               uid: state.inboxDetailUid!,
                             )

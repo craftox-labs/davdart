@@ -129,26 +129,25 @@ void main() {
     expect(find.text('2 open'), findsOneWidget);
   });
 
-  testWidgets(
-    'The count link opens the Inbox page, its capture box and toolbar',
-    (t) async {
-      final s = await _app(t);
-      await t.tap(_k('home-inbox-all'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.inbox);
-      expect(_k('ws-page-inbox'), findsOneWidget);
-      // The page takes the main area; the panel folded away.
-      expect(s.sidebarCollapsed, isTrue);
-      expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
-      expect(_k('inbox-item-i1'), findsOneWidget);
-      expect(_k('inbox-item-i2'), findsOneWidget);
-      // The page's way in is the capture box, above the shared toolbar.
-      expect(_k('inbox-page-capture'), findsOneWidget);
-      expect(_k('inbox-page-capture-add'), findsOneWidget);
-      expect(_k('inbox-search'), findsOneWidget);
-      expect(_k('inbox-filter'), findsOneWidget);
-    },
-  );
+  testWidgets('The count link opens the Inbox page, its capture box and toolbar', (
+    t,
+  ) async {
+    final s = await _app(t);
+    await t.tap(_k('home-inbox-all'));
+    await t.pumpAndSettle();
+    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(_k('ws-page-inbox'), findsOneWidget);
+    // The page takes the main area; the panel folded away.
+    expect(s.sidebarCollapsed, isTrue);
+    expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+    expect(_k('inbox-item-i1'), findsOneWidget);
+    expect(_k('inbox-item-i2'), findsOneWidget);
+    // The page's way in is the capture box, above the shared toolbar.
+    expect(_k('inbox-page-capture'), findsOneWidget);
+    expect(_k('inbox-page-capture-add'), findsOneWidget);
+    expect(_k('inbox-search'), findsOneWidget);
+    expect(_k('inbox-filter'), findsOneWidget);
+  });
 
   testWidgets('a wide row shows the age once, in its own column', (t) async {
     // Below the split: the table layout with its own age column.
@@ -157,17 +156,7 @@ void main() {
     await t.pumpAndSettle();
     // Wide: the source is the row's meta and the age its due column, not both.
     expect(t.widget<Text>(_k('inbox-meta-i1')).data, 'Captured');
-    expect(
-      t
-          .widget<Text>(
-            find.descendant(
-              of: _k('inbox-ago-i1'),
-              matching: find.byType(Text),
-            ),
-          )
-          .data,
-      '30 min ago',
-    );
+    expect(t.widget<Text>(find.descendant(of: _k('inbox-ago-i1'), matching: find.byType(Text))).data, '30 min ago');
   });
 
   testWidgets('the page capture box adds an item at the top', (t) async {
@@ -214,10 +203,7 @@ void main() {
     await t.pumpAndSettle();
     String label(String tab) => t
         .widgetList<Text>(
-          find.descendant(
-            of: _k('inbox-tab-$tab'),
-            matching: find.byType(Text),
-          ),
+          find.descendant(of: _k('inbox-tab-$tab'), matching: find.byType(Text)),
         )
         .first
         .data!;
@@ -238,10 +224,7 @@ void main() {
     expect(_k('inbox-item-i2'), findsOneWidget);
     // The search works within the tab; counts do not follow it.
     await t.enterText(
-      find.descendant(
-        of: _k('inbox-search'),
-        matching: find.byType(EditableText),
-      ),
+      find.descendant(of: _k('inbox-search'), matching: find.byType(EditableText)),
       'printer',
     );
     await t.pumpAndSettle();
@@ -452,7 +435,10 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
     await t.pumpAndSettle();
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i1');
-    expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Call the printer');
+    expect(
+      t.widget<Text>(_k('inbox-detail-title')).data,
+      'Call the printer',
+    );
     await t.sendKeyEvent(LogicalKeyboardKey.keyK);
     await t.pumpAndSettle();
     expect(s.nav.cursorId(KeyNav.homeList), 'inbox-i2');
@@ -616,10 +602,7 @@ void projectTests() {
       s.showPersonalPage(Section.inbox);
       await t.pumpAndSettle();
       expect(t.widget<Text>(_k('inbox-meta-a1')).data, contains('Alpha'));
-      expect(
-        t.widget<Text>(_k('inbox-meta-n1')).data,
-        isNot(contains('Alpha')),
-      );
+      expect(t.widget<Text>(_k('inbox-meta-n1')).data, isNot(contains('Alpha')));
     });
 
     testWidgets('a project Overview has no Inbox block (the user space is '

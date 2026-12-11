@@ -97,7 +97,9 @@ void main() {
         }
       }
 
-      atShort('the page title, and no crumb anywhere in the bar', (t) async {
+      atShort('the page title, and no crumb anywhere in the bar', (
+        t,
+      ) async {
         await _app(t, size);
         expect(_text(t, 'top-title'), 'Home');
         expect(_k('scope-pill-project'), findsNothing);
@@ -116,22 +118,23 @@ void main() {
         _noError(t);
       });
 
-      atShort('a project scope: Space › Project, same bar on every screen', (
-        t,
-      ) async {
-        final s = await _app(t, size);
-        s.openFolder('p1');
-        await t.pumpAndSettle();
-        // A project scope is its tab: the bar names the project page.
-        expect(_text(t, 'top-title'), 'Alpha project');
-        // A project is the page's own level: no crumb row.
-        expect(_k('content-crumbs'), findsNothing);
-        expect(
-          find.descendant(of: _k('top-bar'), matching: _k('crumb-folder')),
-          findsNothing,
-        );
-        _noError(t);
-      });
+      atShort(
+        'a project scope: Space › Project, same bar on every screen',
+        (t) async {
+          final s = await _app(t, size);
+          s.openFolder('p1');
+          await t.pumpAndSettle();
+          // A project scope is its tab: the bar names the project page.
+          expect(_text(t, 'top-title'), 'Alpha project');
+          // A project is the page's own level: no crumb row.
+          expect(_k('content-crumbs'), findsNothing);
+          expect(
+            find.descendant(of: _k('top-bar'), matching: _k('crumb-folder')),
+            findsNothing,
+          );
+          _noError(t);
+        },
+      );
 
       testWidgets('the pill opens the Projects panel: Overview, then the '
           'projects', (t) async {
@@ -227,7 +230,9 @@ void main() {
         _noError(t);
       });
 
-      atShort('the panel keeps title order when a project opens', (t) async {
+      atShort('the panel keeps title order when a project opens', (
+        t,
+      ) async {
         final s = await _app(t, size);
         await _openPicker(t);
         // The listed order (by creation) is p1 then p2.

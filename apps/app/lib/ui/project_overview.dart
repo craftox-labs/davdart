@@ -547,7 +547,11 @@ class _Tile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // The same header as every card (CardHeader), then the figure.
-        CardHeader(stat.label, key: Key('$keyPrefix-$id-title'), tall: false),
+        CardHeader(
+          stat.label,
+          key: Key('$keyPrefix-$id-title'),
+          tall: false,
+        ),
         SizedBox(height: t.space.tileGap),
         Text(
           stat.valueText ?? '${stat.value}',

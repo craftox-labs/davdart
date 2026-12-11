@@ -57,9 +57,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the ⋯ menu of a hidden workspace in Account opens it', (
-    t,
-  ) async {
+  testWidgets('the ⋯ menu of a hidden workspace in Account opens it', (t) async {
     t.view.physicalSize = const Size(390, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);

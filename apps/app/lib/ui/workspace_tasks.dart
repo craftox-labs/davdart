@@ -164,10 +164,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
     );
 
     Widget? leading(TaskGroup g) => switch (_by) {
-      TaskGroupBy.status => StatusDot(
-        null,
-        color: statusToneOf(tokensOf(context), g.id),
-      ),
+      TaskGroupBy.status => StatusDot(null, color: statusToneOf(tokensOf(context), g.id)),
       _ => null,
     };
 

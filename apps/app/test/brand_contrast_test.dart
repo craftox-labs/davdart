@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-
 import 'package:flutter/painting.dart';
 
 import 'package:davdart_app/theme/tokens.dart';
@@ -43,13 +42,7 @@ void main() {
       expect(t.panel, isNot(t.card));
     });
     test('$m: status colours are not confusable with the accent', () {
-      for (final c in [
-        t.statusDone,
-        t.statusDoing,
-        t.statusTodo,
-        t.statusReview,
-        t.priorityLow,
-      ]) {
+      for (final c in [t.statusDone, t.statusDoing, t.statusTodo, t.statusReview, t.priorityLow]) {
         expect(c, isNot(t.accent));
         expect(_hueGap(c, t.accent) > 25 || ratio(c, t.accent) > 1.5, isTrue);
       }

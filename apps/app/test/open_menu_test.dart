@@ -59,7 +59,8 @@ List<DocTab> _notes(AppState s) =>
     s.tabs.where((t) => t.kind != TabKind.project).toList();
 
 /// Past the double-click window, in fake time.
-Future<void> _later(WidgetTester t) => t.pump(AppState.doubleClickWindow * 2);
+Future<void> _later(WidgetTester t) =>
+    t.pump(AppState.doubleClickWindow * 2);
 
 void main() {
   group('Open notes in setting', () {

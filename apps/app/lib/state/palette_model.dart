@@ -82,8 +82,7 @@ List<PaletteEntry> paletteEntries(
       if (a.listed && a.enabled(state)) a,
   ];
   final q = query.trim();
-  if (mode == PaletteMode.projects)
-    return _projectEntries(state, {for (final a in on) a.id: a}, q);
+  if (mode == PaletteMode.projects) return _projectEntries(state, {for (final a in on) a.id: a}, q);
   if (mode == PaletteMode.all) {
     return [
       for (final (group, test) in <(String, bool Function(SpaceHit))>[
@@ -202,7 +201,10 @@ List<PaletteEntry> _projectEntries(
   return [
     if (all != null && (q.isEmpty || matchScore(q, 'whole space') != null)) all,
     for (final p in ranked)
-      ?row('project.go.${p.uid}', p.summary.isEmpty ? 'Untitled' : p.summary),
+      ?row(
+        'project.go.${p.uid}',
+        p.summary.isEmpty ? 'Untitled' : p.summary,
+      ),
   ];
 }
 

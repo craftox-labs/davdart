@@ -250,7 +250,11 @@ class _VimFieldState extends State<VimEditor> {
       if (navigatingAction(action.id)) s.nav.node.requestFocus();
       Future.sync(
         () => action.run(
-          ActionContext(s, context, openPalette: paletteOpener(context, s)),
+          ActionContext(
+            s,
+            context,
+            openPalette: paletteOpener(context, s),
+          ),
         ),
       );
     });

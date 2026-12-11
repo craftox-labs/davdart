@@ -63,7 +63,11 @@ enum Section {
 /// The sections that fill the side panel. Every other section's surface is
 /// its page (or, for the retired [Section.overview], nothing), so it can
 /// never be the panel's section.
-const panelSections = {Section.projects, Section.account, Section.settings};
+const panelSections = {
+  Section.projects,
+  Section.account,
+  Section.settings,
+};
 
 /// The tabs of a project's page, in switcher order.
 enum ProjectTab { overview, board, calendar, notes }
@@ -287,7 +291,9 @@ class AppState extends ChangeNotifier {
   /// The agents of the connected server (cached for the session). Built on
   /// first use; the API defaults to `/agents-api/` with the account login.
   AgentsRoster get agents => _agents ??= (AgentsRoster(
-    () => _agentsApi ?? HttpAgentsApi(credentials: () => catalog?.account),
+    () =>
+        _agentsApi ??
+        HttpAgentsApi(credentials: () => catalog?.account),
   )..addListener(notifyListeners));
 
   /// The agent names for the Assignee picker. Starts the one-time load of the
@@ -2495,8 +2501,7 @@ class AppState extends ChangeNotifier {
     // (the same test as [homeItemsIn]).
     final noteNode = tree.find(target)?.note;
     final onBoard =
-        isTask ||
-        (noteNode != null && PlanItem.fromNote(noteNode).status != null);
+        isTask || (noteNode != null && PlanItem.fromNote(noteNode).status != null);
     final project = projectIndex.projectOf(target)?.uid;
     if (!narrow) {
       if (project != null) {

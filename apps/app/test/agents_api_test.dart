@@ -66,56 +66,34 @@ void main() {
     expect(old.wakeExec, isFalse);
   });
 
-  test(
-    'spaces: parsed (null = all), scope label, sent on create and PATCH',
-    () async {
-      final l = [
-        Agent.fromJson({'name': 'a'}),
-        Agent.fromJson({'name': 'b', 'spaces': null}),
-        Agent.fromJson({'name': 'c', 'spaces': []}),
-        Agent.fromJson({
-          'name': 'd',
-          'spaces': ['/u/x/'],
-        }),
-        Agent.fromJson({
-          'name': 'e',
-          'spaces': ['/u/x/', '/u/y/'],
-        }),
-      ];
-      expect(
-        [for (final a in l) a.spaces],
-        [
-          null,
-          null,
-          [],
-          ['/u/x/'],
-          ['/u/x/', '/u/y/'],
-        ],
-      );
-      expect(
-        [for (final a in l) a.scopeLabel],
-        ['All Spaces', 'All Spaces', 'No Spaces', '1 Space', '2 Spaces'],
-      );
-      final seen = <http.Request>[];
-      final api = _api(
-        (r) async => _json({'name': 'a', 'role': 'reader', 'token': 't'}),
-        seen: seen,
-      );
-      await api.create('a', AgentRole.reader);
-      expect(jsonDecode(seen.last.body), {'name': 'a', 'role': 'reader'});
-      await api.create('a', AgentRole.reader, spaces: ['/u/x/']);
-      expect(jsonDecode(seen.last.body)['spaces'], ['/u/x/']);
-      await api.create('a', AgentRole.reader, spaces: []);
-      expect(jsonDecode(seen.last.body)['spaces'], isEmpty);
-      await api.setSpaces('a', ['/u/y/']);
-      expect(seen.last.method, 'PATCH');
-      expect(jsonDecode(seen.last.body), {
-        'spaces': ['/u/y/'],
-      });
-      await api.setSpaces('a', null);
-      expect(jsonDecode(seen.last.body), {'spaces': null});
-    },
-  );
+  test('spaces: parsed (null = all), scope label, sent on create and PATCH',
+      () async {
+    final l = [
+      Agent.fromJson({'name': 'a'}),
+      Agent.fromJson({'name': 'b', 'spaces': null}),
+      Agent.fromJson({'name': 'c', 'spaces': []}),
+      Agent.fromJson({'name': 'd', 'spaces': ['/u/x/']}),
+      Agent.fromJson({'name': 'e', 'spaces': ['/u/x/', '/u/y/']}),
+    ];
+    expect([for (final a in l) a.spaces], [null, null, [], ['/u/x/'], ['/u/x/', '/u/y/']]);
+    expect([for (final a in l) a.scopeLabel], [
+      'All Spaces', 'All Spaces', 'No Spaces', '1 Space', '2 Spaces',
+    ]);
+    final seen = <http.Request>[];
+    final api = _api((r) async => _json({'name': 'a', 'role': 'reader', 'token': 't'}),
+        seen: seen);
+    await api.create('a', AgentRole.reader);
+    expect(jsonDecode(seen.last.body), {'name': 'a', 'role': 'reader'});
+    await api.create('a', AgentRole.reader, spaces: ['/u/x/']);
+    expect(jsonDecode(seen.last.body)['spaces'], ['/u/x/']);
+    await api.create('a', AgentRole.reader, spaces: []);
+    expect(jsonDecode(seen.last.body)['spaces'], isEmpty);
+    await api.setSpaces('a', ['/u/y/']);
+    expect(seen.last.method, 'PATCH');
+    expect(jsonDecode(seen.last.body), {'spaces': ['/u/y/']});
+    await api.setSpaces('a', null);
+    expect(jsonDecode(seen.last.body), {'spaces': null});
+  });
 
   test('wake: setWake and testWake call the right endpoints', () async {
     final seen = <http.Request>[];
@@ -177,27 +155,20 @@ void main() {
     expect(l[1].created, isNull);
   });
 
-  test(
-    'create posts JSON and returns the one-time token and MCP URL',
-    () async {
-      final seen = <http.Request>[];
-      final api = _api(
-        (r) async => _json({
-          'name': 'a',
-          'role': 'reader',
-          'token': 'T',
-          'mcpUrl': 'U',
-        }, 201),
-        seen: seen,
-      );
-      final g = await api.create('a', AgentRole.reader);
-      expect(g.token, 'T');
-      expect(g.mcpUrl, 'U');
-      expect(seen.single.method, 'POST');
-      expect(seen.single.headers['content-type'], contains('application/json'));
-      expect(jsonDecode(seen.single.body), {'name': 'a', 'role': 'reader'});
-    },
-  );
+  test('create posts JSON and returns the one-time token and MCP URL', () async {
+    final seen = <http.Request>[];
+    final api = _api(
+      (r) async =>
+          _json({'name': 'a', 'role': 'reader', 'token': 'T', 'mcpUrl': 'U'}, 201),
+      seen: seen,
+    );
+    final g = await api.create('a', AgentRole.reader);
+    expect(g.token, 'T');
+    expect(g.mcpUrl, 'U');
+    expect(seen.single.method, 'POST');
+    expect(seen.single.headers['content-type'], contains('application/json'));
+    expect(jsonDecode(seen.single.body), {'name': 'a', 'role': 'reader'});
+  });
 
   test('patch sends the role, or the webhook (null removes it)', () async {
     final seen = <http.Request>[];
@@ -250,36 +221,35 @@ void main() {
     final api2 = _api((r) async => http.Response('nope', 403));
     await expectLater(
       api2.revoke('a'),
-      throwsA(isA<AgentsApiException>().having((e) => e.status, 'status', 403)),
+      throwsA(
+        isA<AgentsApiException>().having((e) => e.status, 'status', 403),
+      ),
     );
   });
 
-  test(
-    'no endpoint: 404, a non-JSON page, a dead network, a file base',
-    () async {
-      await expectLater(
-        _api((r) async => http.Response('', 404)).list(),
-        throwsA(isA<AgentsUnavailable>()),
-      );
-      await expectLater(
-        _api((r) async => http.Response('<html></html>', 200)).list(),
-        throwsA(isA<AgentsUnavailable>()),
-      );
-      await expectLater(
-        _api((r) async => throw http.ClientException('down')).list(),
-        throwsA(isA<AgentsUnavailable>()),
-      );
-      var hit = false;
-      await expectLater(
-        _api((r) async {
-          hit = true;
-          return _json({});
-        }, base: Uri.parse('file:///x/agents-api/')).list(),
-        throwsA(isA<AgentsUnavailable>()),
-      );
-      expect(hit, isFalse);
-    },
-  );
+  test('no endpoint: 404, a non-JSON page, a dead network, a file base', () async {
+    await expectLater(
+      _api((r) async => http.Response('', 404)).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    await expectLater(
+      _api((r) async => http.Response('<html></html>', 200)).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    await expectLater(
+      _api((r) async => throw http.ClientException('down')).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    var hit = false;
+    await expectLater(
+      _api((r) async {
+        hit = true;
+        return _json({});
+      }, base: Uri.parse('file:///x/agents-api/')).list(),
+      throwsA(isA<AgentsUnavailable>()),
+    );
+    expect(hit, isFalse);
+  });
 
   test('a known agent that 404s on an action is an ordinary error', () async {
     final api = _api((r) async => _json({'error': 'no such agent'}, 404));
@@ -313,7 +283,10 @@ void main() {
     );
     final j = jsonDecode(mcpClientJson('https://b/mcp', 'T')) as Map;
     expect(j['mcpServers']['davdart']['url'], 'https://b/mcp');
-    expect(j['mcpServers']['davdart']['headers']['Authorization'], 'Bearer T');
+    expect(
+      j['mcpServers']['davdart']['headers']['Authorization'],
+      'Bearer T',
+    );
     final c = curlCheck('https://b/mcp', 'T');
     expect(c, contains('https://b/mcp'));
     expect(c, contains('Authorization: Bearer T'));
@@ -342,10 +315,7 @@ void main() {
         ({'ok': false, 'status': 500, 'error': 'http'}, 'HTTP 500'),
         ({'ok': false, 'status': null, 'error': 'timeout'}, 'timed out'),
         ({'ok': false, 'status': null, 'error': 'blocked'}, 'not allowed'),
-        (
-          {'ok': false, 'status': null, 'error': 'unreachable'},
-          'Could not connect',
-        ),
+        ({'ok': false, 'status': null, 'error': 'unreachable'}, 'Could not connect'),
       ]) {
         final r = await _api((_) async => _json(body)).testWebhook('bot');
         expect(r.ok, isFalse);
@@ -362,10 +332,8 @@ void main() {
         ),
       );
       await expectLater(
-        _api(
-          (_) async =>
-              _json({'error': 'too many webhook tests, try later'}, 429),
-        ).testWebhook('bot'),
+        _api((_) async => _json({'error': 'too many webhook tests, try later'}, 429))
+            .testWebhook('bot'),
         throwsA(
           isA<AgentsApiException>().having(
             (e) => e.message,
@@ -399,13 +367,10 @@ void snippetTests() {
       'header-name=Authorization',
       'header-value=Bearer tok-1',
     ]);
-    expect(harnessSnippets(Harness.other, url, tok).map((s) => s.id), [
-      'url',
-      'header-name',
-      'header-value',
-      'json',
-      'curl',
-    ]);
+    expect(
+      harnessSnippets(Harness.other, url, tok).map((s) => s.id),
+      ['url', 'header-name', 'header-value', 'json', 'curl'],
+    );
   });
 
   test('harness steps name the agent for Maus and avoid unverified menus', () {

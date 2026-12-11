@@ -212,7 +212,10 @@ void main() {
       await pumpTasksApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      expect(t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title, 'Home');
+      expect(
+        t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
+        'Home',
+      );
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
     });
 

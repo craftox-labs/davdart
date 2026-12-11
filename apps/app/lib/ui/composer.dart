@@ -137,10 +137,7 @@ class _ComposerState extends State<Composer> {
     _busy = false;
     // Cleared only when written and not typed over meanwhile: a failed
     // request keeps its text.
-    if (ok &&
-        mounted &&
-        widget.clearOnSend &&
-        _controller.text.trim() == text) {
+    if (ok && mounted && widget.clearOnSend && _controller.text.trim() == text) {
       _controller.clear();
     }
   }

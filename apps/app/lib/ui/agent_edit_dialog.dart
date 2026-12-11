@@ -43,7 +43,6 @@ class AgentEditFlow extends ChangeNotifier {
 
   /// The Spaces the agent may use.
   final SpaceAccess access;
-
   /// What the server holds for the Spaces (null: all), updated after each
   /// successful save so a later Save compares against it.
   List<String>? _savedSpaces;

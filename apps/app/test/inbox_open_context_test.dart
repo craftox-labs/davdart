@@ -18,12 +18,7 @@ Future<AppState> _state() async {
           summary: 'Projects',
           categories: [folderTag, projectsTag],
         ),
-        Note(
-          uid: 'p',
-          summary: 'Alpha',
-          parentUid: 'c',
-          categories: [folderTag],
-        ),
+        Note(uid: 'p', summary: 'Alpha', parentUid: 'c', categories: [folderTag]),
         Note(uid: 'pn', summary: 'Plan', parentUid: 'p'),
         Note(uid: 'a', summary: 'Loose'),
         buildInboxNote(

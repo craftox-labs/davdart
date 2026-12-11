@@ -100,7 +100,11 @@ Future<void> showCommandPalette(
   if (picked == null || !context.mounted) return;
   if (picked.id != null) recents.add(picked.id!);
   await picked.run(
-    ActionContext(state, context, openPalette: paletteOpener(context, state)),
+    ActionContext(
+      state,
+      context,
+      openPalette: paletteOpener(context, state),
+    ),
   );
 }
 

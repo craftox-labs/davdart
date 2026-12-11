@@ -169,7 +169,9 @@ void main() {
   });
 
   group('all Spaces', () {
-    testWidgets('waits for a pause in typing, then shows the Space', (t) async {
+    testWidgets('waits for a pause in typing, then shows the Space', (
+      t,
+    ) async {
       final (s, other) = await _catalogApp(t);
       await t.runAsync(() => s.switchSpace(other.id));
       await t.pumpAndSettle();
@@ -293,11 +295,7 @@ void main() {
 
     test('the legacy Projects and Search actions are gone', () {
       final ids = buildActions(
-        AppState(
-          SpaceNoteSource(
-            Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()),
-          ),
-        ),
+        AppState(SpaceNoteSource(Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore()))),
       ).map((a) => a.id);
       expect(ids, isNot(contains('go.projects')));
       expect(ids, isNot(contains('go.search')));

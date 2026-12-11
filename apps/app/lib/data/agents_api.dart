@@ -12,11 +12,7 @@ enum AgentRole {
     'Contributor',
     'Also creates, updates, comments and moves.',
   ),
-  lead(
-    'lead',
-    'Lead',
-    'Same as contributor, plus whatever the server enables.',
-  );
+  lead('lead', 'Lead', 'Same as contributor, plus whatever the server enables.');
 
   const AgentRole(this.wire, this.label, this.meaning);
 
@@ -137,8 +133,7 @@ class WebhookTest {
 
   /// One sentence for the result, fit to show.
   String get message {
-    if (ok)
-      return 'Delivered: the receiver answered with HTTP ${status ?? 200}.';
+    if (ok) return 'Delivered: the receiver answered with HTTP ${status ?? 200}.';
     return switch (error) {
       'http' => 'The receiver answered with HTTP ${status ?? 'an error'}.',
       'timeout' => 'The test timed out.',
@@ -190,11 +185,7 @@ abstract interface class AgentsApi {
 
   /// Creates an agent. [spaces] limits it to those Spaces (collection hrefs);
   /// null leaves it with every Space.
-  Future<AgentGrant> create(
-    String name,
-    AgentRole role, {
-    List<String>? spaces,
-  });
+  Future<AgentGrant> create(String name, AgentRole role, {List<String>? spaces});
   Future<AgentUpdate> setRole(String name, AgentRole role);
 
   /// Limits the agent to [spaces], or gives it every Space when null.
@@ -218,9 +209,12 @@ abstract interface class AgentsApi {
 /// [AgentsApi] over HTTP: `/agents-api/` on the origin of the web app, with the
 /// connected server login as Basic credentials. No `dart:io`.
 class HttpAgentsApi implements AgentsApi {
-  HttpAgentsApi({Uri? base, http.Client? client, required this._credentials})
-    : _base = base ?? Uri.base.resolve('/agents-api/'),
-      _client = client ?? http.Client();
+  HttpAgentsApi({
+    Uri? base,
+    http.Client? client,
+    required this._credentials,
+  }) : _base = base ?? Uri.base.resolve('/agents-api/'),
+       _client = client ?? http.Client();
 
   final Uri _base;
   final http.Client _client;
@@ -261,9 +255,7 @@ class HttpAgentsApi implements AgentsApi {
     }
     Map<String, dynamic>? json;
     try {
-      final d = r.bodyBytes.isEmpty
-          ? null
-          : jsonDecode(utf8.decode(r.bodyBytes));
+      final d = r.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
       json = d is Map<String, dynamic> ? d : null;
     } on FormatException {
       json = null;
@@ -314,14 +306,11 @@ class HttpAgentsApi implements AgentsApi {
     String name,
     AgentRole role, {
     List<String>? spaces,
-  }) async => _grant(
-    name,
-    await _send(
-      'POST',
-      'agents',
-      body: {'name': name, 'role': role.wire, 'spaces': ?spaces},
-    ),
-  );
+  }) async => _grant(name, await _send('POST', 'agents', body: {
+        'name': name,
+        'role': role.wire,
+        'spaces': ?spaces,
+      }));
 
   AgentUpdate _update(Map<String, dynamic> j) => AgentUpdate(
     Agent.fromJson(j),
@@ -331,35 +320,28 @@ class HttpAgentsApi implements AgentsApi {
   );
 
   @override
-  Future<AgentUpdate> setRole(String name, AgentRole role) async => _update(
-    await _send('PATCH', 'agents/${_seg(name)}', body: {'role': role.wire}),
-  );
+  Future<AgentUpdate> setRole(String name, AgentRole role) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'role': role.wire,
+      }));
 
   @override
   Future<AgentUpdate> setSpaces(String name, List<String>? spaces) async =>
-      _update(
-        await _send('PATCH', 'agents/${_seg(name)}', body: {'spaces': spaces}),
-      );
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'spaces': spaces,
+      }));
 
   @override
-  Future<AgentUpdate> setWebhook(String name, String? url) async => _update(
-    await _send(
-      'PATCH',
-      'agents/${_seg(name)}',
-      body: {
+  Future<AgentUpdate> setWebhook(String name, String? url) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
         'webhook': url == null ? null : {'url': url},
-      },
-    ),
-  );
+      }));
 
   @override
-  Future<AgentUpdate> setWake(String name, bool automatic) async => _update(
-    await _send(
-      'PATCH',
-      'agents/${_seg(name)}',
-      body: {'wake': automatic ? 'exec' : null},
-    ),
-  );
+  Future<AgentUpdate> setWake(String name, bool automatic) async =>
+      _update(await _send('PATCH', 'agents/${_seg(name)}', body: {
+        'wake': automatic ? 'exec' : null,
+      }));
 
   @override
   Future<AgentGrant> rotate(String name) async =>
