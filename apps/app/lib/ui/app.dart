@@ -875,7 +875,9 @@ class _ShellState extends State<Shell>
       child: PopScope(
         // Narrow Back: the grid or menu, then an open item or view, then
         // Home; only from Home does it leave the app.
-        canPop: wide || !(_gridOpen || _menuOpen || !state.atHomePlace),
+        canPop:
+            wide ||
+            !(_gridOpen || _menuOpen || state.canNavBack || !state.atHomePlace),
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },
