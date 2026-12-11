@@ -1,62 +1,71 @@
 import 'package:davdart_app/state/nav_history.dart';
+import 'package:davdart_app/state/app_state.dart' show AppState, Section;
+import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/tab_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:davdart/davdart.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:davdart_app/ui/section_registry.dart';
+
+import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
 const _a = DocTab.task('a');
 const _b = DocTab.task('b');
 const _c = DocTab.note('c');
+const _pa = NavPlace.tab(_a);
+const _pb = NavPlace.tab(_b);
+const _pc = NavPlace.tab(_c);
 
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
   group('NavHistory', () {
     test('push and pop come back newest first', () {
-      final h = NavHistory()..push(_a);
-      h.push(_b);
-      expect(h.pop((_) => true), _b);
-      expect(h.pop((_) => true), _a);
+      final h = NavHistory()..push(_pa);
+      h.push(_pb);
+      expect(h.pop((_) => true), _pb);
+      expect(h.pop((_) => true), _pa);
       expect(h.pop((_) => true), isNull);
     });
 
     test('the same page twice in a row is kept once', () {
       final h = NavHistory()
-        ..push(_a)
-        ..push(_a);
-      expect(h.entries, [_a]);
+        ..push(_pa)
+        ..push(_pa);
+      expect(h.entries, [_pa]);
     });
 
     test('pop skips pages that are gone', () {
       final h = NavHistory()
-        ..push(_a)
-        ..push(_b)
-        ..push(_c);
-      expect(h.pop((t) => t == _a), _a);
+        ..push(_pa)
+        ..push(_pb)
+        ..push(_pc);
+      expect(h.pop((p) => p.tab == _a), _pa);
       expect(h.isEmpty, isTrue);
     });
 
     test('prune, remove and clear', () {
       final h = NavHistory()
-        ..push(_a)
-        ..push(_b)
-        ..push(_c);
-      h.prune((t) => t != _b);
-      expect(h.entries, [_a, _c]);
+        ..push(_pa)
+        ..push(_pb)
+        ..push(_pc);
+      h.prune((p) => p.tab != _b);
+      expect(h.entries, [_pa, _pc]);
       h.remove(_a);
-      expect(h.entries, [_c]);
+      expect(h.entries, [_pc]);
       h.clear();
       expect(h.isEmpty, isTrue);
     });
 
     test('the limit drops the oldest', () {
       final h = NavHistory(limit: 2)
-        ..push(_a)
-        ..push(_b)
-        ..push(_c);
-      expect(h.entries, [_b, _c]);
+        ..push(_pa)
+        ..push(_pb)
+        ..push(_pc);
+      expect(h.entries, [_pb, _pc]);
     });
   });
 
@@ -122,7 +131,7 @@ void main() {
       expect(s.canNavBack, isFalse);
     });
 
-    testWidgets('a project opened from the menu starts fresh', (t) async {
+    testWidgets('a project opened from the menu stacks the item', (t) async {
       final s = await pumpTasksApp(
         t,
         notes: [
@@ -143,12 +152,89 @@ void main() {
         size: size,
       );
       await s.openTask('kid');
-      await s.openParentOf('kid');
-      expect(s.canNavBack, isTrue);
-      s.chromeOpen = true;
       s.openProjectTab('proj');
-      s.chromeOpen = false;
       await t.pumpAndSettle();
+      expect(s.activeTab, const DocTab.project('proj'));
+      await t.tap(_k('nav-back'));
+      await t.pumpAndSettle();
+      expect(s.activeTab, const DocTab.task('kid'));
+    });
+
+    testWidgets('item to list to Home: Back retraces the places', (t) async {
+      final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
+      s.showPersonalPage(Section.tasks);
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.tasks);
+      // Home is the fallback and is never stacked.
+      expect(s.canNavBack, isFalse);
+      await s.openTask('other');
+      await t.pumpAndSettle();
+      expect(s.activeTab, const DocTab.task('other'));
+      expect(_k('nav-back'), findsOneWidget);
+      // Back: the item to the list it was opened from.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.activeTab, isNull);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      // Back: the list to Home.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.activeTab, isNull);
+      expect(s.workspacePage, isNull);
+      expect(s.atHomePlace, isTrue);
+      expect(s.canNavBack, isFalse);
+    });
+
+    testWidgets('a page remembers its folder scope across an item', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(uid: 'f', summary: 'Folder', categories: [folderTag]),
+          ...notes,
+        ],
+        tasks: tasks,
+        size: size,
+      );
+      s.showPersonalPage(Section.notes);
+      s.openFolder('f');
+      await s.openNote('plans');
+      await t.pumpAndSettle();
+      expect(s.navBack(), isTrue);
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.notes);
+      expect(s.scopeUid, 'f');
+    });
+
+    testWidgets('Inbox detail: Back goes to the list, then Home', (t) async {
+      final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
+      s.showPersonalPage(Section.inbox);
+      // Stand in for an open detail: the stack and the stale uid both count.
+      s.navHistory.push(s.currentPlace);
+      s.inboxDetailUid = 'gone';
+      // The detail's item does not exist: it is not a place to return to,
+      // and the detail is not shown.
+      expect(s.shownInboxDetail, 'gone');
+      expect(s.navBack(), isTrue);
+      expect(s.inboxDetailUid, isNull);
+      expect(s.workspacePage, WorkspacePage.inbox);
+    });
+
+    testWidgets('showing Home starts a fresh stack', (t) async {
+      final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
+      s.showPersonalPage(Section.tasks);
+      await s.openTask('other');
+      expect(s.canNavBack, isTrue);
+      s.showHome();
+      expect(s.navHistory.isEmpty, isTrue);
+      expect(s.canNavBack, isFalse);
+    });
+
+    testWidgets('wide never stacks places', (t) async {
+      final s = await pumpTasksApp(t, notes: notes, tasks: tasks);
+      s.showPersonalPage(Section.tasks);
+      await s.openTask('other');
+      await t.pumpAndSettle();
+      expect(s.navHistory.isEmpty, isTrue);
       expect(s.canNavBack, isFalse);
     });
 
@@ -169,4 +255,40 @@ void main() {
       expect(_k('nav-back'), findsNothing);
     });
   });
+
+  test('a Space switch starts a fresh stack', () async {
+    final storage = MemoryStorage();
+    final c = catalogWithPlanning(storage);
+    final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+    await s.load();
+    s.narrow = true;
+    await s.createSpace('Other');
+    await s.switchSpace('planning');
+    await s.addNote('Ship');
+    final uid = s.notes.firstWhere((n) => n.summary == 'Ship').uid;
+    s.showWorkspacePage(WorkspacePage.tasks);
+    await s.openNote(uid);
+    expect(s.canNavBack, isTrue);
+    await s.switchSpace(s.spaces.firstWhere((x) => x.name == 'Other').id);
+    expect(s.navHistory.isEmpty, isTrue);
+    expect(s.canNavBack, isFalse);
+  });
+
+  test(
+    'the phone strip lists the wide rail destinations, from one source',
+    () async {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      final wide = [for (final d in railEntries(s)) d.id];
+      final phone = [for (final d in phoneRailEntries(s)) d.id];
+      // The only extra is the user Space's own Projects entry.
+      expect(
+        phone.where((id) => !wide.contains(id)).toList(),
+        anyOf(isEmpty, ['projects']),
+      );
+      expect(wide.every(phone.contains), isTrue);
+    },
+  );
 }
