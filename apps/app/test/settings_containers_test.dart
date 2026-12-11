@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Account'), findsWidgets);
     expect(find.text('WORKSPACES'), findsOneWidget);
     expect(find.text('New Workspace…'), findsOneWidget);
-    expect(find.text('Workspace settings…'), findsOneWidget);
+    expect(find.text('Home settings…'), findsOneWidget);
     expect(find.byKey(Key('space-${s.spaces.last.id}')), findsOneWidget);
   });
 

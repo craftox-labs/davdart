@@ -72,8 +72,8 @@ Future<void> showNewSpaceDialog(BuildContext context, AppState state) {
   );
 }
 
-/// Workspace settings for Space [id] (default: the open one): name, icon and
-/// colour in the shared dialog. A rename is checked first (a taken name or a
+/// Settings for Space [id] (default: the open one): name, icon and
+/// colour in the shared dialog, titled 'Home settings' for the personal Space. A rename is checked first (a taken name or a
 /// server refusal shows under the name); the colour and icon are kept locally
 /// even when the server write fails.
 Future<void> showEditWorkspaceDialog(
@@ -87,7 +87,9 @@ Future<void> showEditWorkspaceDialog(
   final look = state.workspaceLook(sid);
   return showEntityEditDialog(
     context,
-    title: 'Workspace settings',
+    title: sid == state.catalog?.userSpaceId
+        ? 'Home settings'
+        : 'Workspace settings',
     id: sid,
     name: name,
     description: state.workspaceDescription(sid),

@@ -690,11 +690,22 @@ void main() {
       // (The test font's wide glyphs overflow the 'Save changes' button.)
       final e = t.takeException();
       expect(e == null || '$e'.contains('overflowed'), isTrue);
-      expect(_k('icon-picker-scroll'), findsOneWidget);
-      final grid = t.getSize(_k('icon-picker-scroll'));
+      // The grid has no scrollable of its own: the only one around it is
+      // the dialog's, and the dialog sizes to the grid.
+      expect(_k('icon-picker'), findsOneWidget);
       expect(
-        grid.height,
-        lessThanOrEqualTo(Tokens.light.sizes.pickerMaxHeight),
+        find.descendant(
+          of: _k('icon-picker'),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: _k('icon-picker'),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
       );
       expect(
         t.getSize(_k('colour-pick-red')).width,
@@ -799,6 +810,25 @@ void main() {
       await t.pumpAndSettle();
       return s;
     }
+
+    testWidgets('the personal Space\'s dialog is titled Home settings', (
+      t,
+    ) async {
+      final s = await app(t);
+      s.setSection(Section.projects);
+      await t.pumpAndSettle();
+      unawaited(
+        showEditWorkspaceDialog(
+          t.element(_k('projects-view')),
+          s,
+          id: s.catalog!.userSpaceId,
+          currentName: 'Home',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Home settings'), findsOneWidget);
+      expect(find.text('Workspace settings'), findsNothing);
+    });
 
     testWidgets('sets name, icon and colour; the rail avatar follows', (
       t,

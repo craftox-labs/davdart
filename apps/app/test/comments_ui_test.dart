@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -286,8 +287,8 @@ void main() {
     final card = t.getRect(_k('comment-c1'));
     final del = t.getRect(_k('comment-delete-c1'));
     final time = t.getRect(_k('comment-time-c1'));
-    // Card padding is on the one spacing scale (space.md on every side).
-    expect(card.right - del.right, lessThanOrEqualTo(9));
+    // The shared card inset on the right (the border is a hairline).
+    expect(card.right - del.right, closeTo(Tokens.light.space.cardInset, 2));
     expect(del.right - time.right, greaterThan(40));
     _noError(t);
   });

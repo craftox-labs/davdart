@@ -66,7 +66,7 @@ class InboxDetail extends StatelessWidget {
     final ago = relativeTime(item.created, now);
     return CardBox(
       key: const Key('inbox-detail'),
-      padding: cardPadding(context),
+      padding: cardPadding(context, headless: true),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: t.space.rowGap,

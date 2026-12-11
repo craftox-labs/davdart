@@ -702,7 +702,7 @@ final _rules = <_Rule>[
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
       'lib/ui/collapsible_section.dart': 1,
-      'lib/ui/comments_section.dart': 4,
+      'lib/ui/comments_section.dart': 3,
       'lib/ui/count_badge.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
