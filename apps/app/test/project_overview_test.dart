@@ -3,6 +3,7 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/event_rules.dart' show dayLabel;
+import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:davdart_app/ui/details_card.dart';
 import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
@@ -60,7 +61,11 @@ Future<AppState> _app(
   return s;
 }
 
-String _text(WidgetTester t, String key) => t.widget<Text>(_k(key)).data!;
+String _text(WidgetTester t, String key) {
+  final f = _k(key);
+  final w = t.widget(f);
+  return w is CountBadge ? '${w.count}' : (w as Text).data!;
+}
 
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
@@ -583,7 +588,14 @@ void main() {
       expect(row, findsOneWidget);
       expect(_k('activity-mark-${e.id}'), findsOneWidget);
       expect(
-        t.widget<Icon>(_k('activity-mark-${e.id}')).semanticLabel,
+        t
+            .widget<Icon>(
+              find.descendant(
+                of: _k('activity-mark-${e.id}'),
+                matching: find.byType(Icon),
+              ),
+            )
+            .semanticLabel,
         'human',
       );
       expect(_text(t, 'activity-sentence-${e.id}'), e.namedSentence);

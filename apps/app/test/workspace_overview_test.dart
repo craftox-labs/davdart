@@ -8,6 +8,7 @@ import 'package:davdart_app/ui/surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
@@ -59,7 +60,10 @@ Future<AppState> _app(
   return s;
 }
 
-String _text(WidgetTester t, String key) => t.widget<Text>(_k(key)).data!;
+String _text(WidgetTester t, String key) {
+  final w = t.widget(_k(key));
+  return w is CountBadge ? '${w.count}' : (w as Text).data!;
+}
 
 bool _lit(WidgetTester t, String key) => t
     .widget<Surface>(

@@ -4,6 +4,7 @@ import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/chips.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
@@ -300,7 +301,7 @@ void main() {
       expect(find.text('Sam'), findsNothing);
       expect(_k('card-due-t'), findsOneWidget);
       expect(_k('card-tag-count-n'), findsOneWidget);
-      expect(t.widget<Text>(_k('card-tag-count-n')).data, '3');
+      expect(t.widget<CountBadge>(_k('card-tag-count-n')).count, 3);
     },
   );
 
