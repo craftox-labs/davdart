@@ -357,8 +357,8 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
                     return DecoratedBox(
                       key: const Key('key-pending'),
                       decoration: BoxDecoration(
-                        color: t.card,
-                        border: Border.all(color: t.cardBorder),
+                        color: t.cardSurface.fill,
+                        border: Border.all(color: t.cardSurface.border),
                         borderRadius: BorderRadius.circular(t.radii.small),
                       ),
                       child: Padding(

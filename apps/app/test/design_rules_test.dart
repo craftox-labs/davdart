@@ -233,14 +233,11 @@ final _rules = <_Rule>[
     // Any read of the fill tokens, so `final c = t.card;` is caught too.
     RegExp(r'\b(?:t|tokens|tk|tokensOf\(context\))\.(?:card|selected|hover)\b'),
     exempt: {
-      'lib/ui/card_box.dart', // the card surface
       'lib/ui/surface.dart', // the row surface
       _theme, // forui colour scheme from the tokens
     },
     allow: {
-      'lib/ui/key_nav_ui.dart': 1, // the pending-key chip
       'lib/ui/shell_frame.dart': 1, // the tab hover over the panel join
-      'lib/ui/app_actions.dart': 1, // the help dialog's key badge
     },
     bad: 'final c = t.card;',
   ),

@@ -102,8 +102,10 @@ class TabStrip extends StatelessWidget {
                   t.sizes.tabMax,
                 );
                 final n = math.max(tabs.length, 1);
-                final per = (((c.maxWidth - homeW - 2 * flare) / n))
-                    .clamp(t.sizes.tabMin, t.sizes.tabMax);
+                final per = (((c.maxWidth - homeW - 2 * flare) / n)).clamp(
+                  t.sizes.tabMin,
+                  t.sizes.tabMax,
+                );
                 return Row(
                   // Top-aligned, so tabs share the centreline of every other
                   // header control (tabStrip / 2 below the top).
@@ -326,8 +328,8 @@ class _ReorderableTab extends StatelessWidget {
           alignment: Alignment.centerLeft,
           padding: EdgeInsets.symmetric(horizontal: t.space.md),
           decoration: BoxDecoration(
-            color: t.panel,
-            border: Border.all(color: t.divider),
+            color: t.insetSurface.fill,
+            border: Border.all(color: t.insetSurface.border),
             borderRadius: BorderRadius.circular(t.radii.small),
           ),
           child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),

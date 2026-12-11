@@ -92,8 +92,8 @@ class DetailHeader extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       padding: EdgeInsets.symmetric(horizontal: t.space.md),
                       decoration: BoxDecoration(
-                        color: t.panel,
-                        border: Border.all(color: t.divider),
+                        color: t.insetSurface.fill,
+                        border: Border.all(color: t.insetSurface.border),
                         borderRadius: BorderRadius.circular(t.radii.small),
                       ),
                       child: Text(

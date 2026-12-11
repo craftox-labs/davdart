@@ -84,8 +84,8 @@ class NoteDraggable extends StatelessWidget {
           vertical: t.space.sm,
         ),
         decoration: BoxDecoration(
-          color: t.panel,
-          border: Border.all(color: t.divider),
+          color: t.insetSurface.fill,
+          border: Border.all(color: t.insetSurface.border),
           borderRadius: BorderRadius.circular(t.radii.small),
         ),
         child: Text(

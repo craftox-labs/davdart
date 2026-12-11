@@ -1115,8 +1115,11 @@ class _KeyCap extends StatelessWidget {
     final t = tokensOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: t.card,
-        border: Border.all(color: t.cardBorder, width: t.borders.hairline),
+        color: t.cardSurface.fill,
+        border: Border.all(
+          color: t.cardSurface.border,
+          width: t.borders.hairline,
+        ),
         borderRadius: BorderRadius.circular(t.radii.small),
       ),
       child: Padding(

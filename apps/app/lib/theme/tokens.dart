@@ -38,7 +38,7 @@ import 'package:flutter/painting.dart' show TextDecoration, TextStyle;
 /// Type scale, weights and family.
 class TypeTokens {
   const TypeTokens({
-    this.fontFamily = 'packages/forui/Inter',
+    this.fontFamily = 'Outfit',
     this.fontFamilyFallback = const [],
     this.lineHeight,
     this.micro = 11,
@@ -1063,8 +1063,6 @@ class Tokens {
     required this.warning,
     required this.priorityLow,
     required this.barrier,
-    required this.destructive,
-    required this.onDestructive,
     required this.error,
     required this.onError,
     required this.tooltipBackground,
@@ -1155,10 +1153,6 @@ class Tokens {
   /// Scrim behind dialogs and sheets.
   final Color barrier;
 
-  /// Destructive actions, and the text on them.
-  final Color destructive;
-  final Color onDestructive;
-
   /// Error text and borders, and the text on an error fill.
   final Color error;
   final Color onError;
@@ -1180,6 +1174,23 @@ class Tokens {
   /// The one danger tone (overdue, failed, a danger count): an alias of
   /// [error]. [statusBlocked] is only for the 'blocked' status.
   Color get dangerTone => error;
+
+  /// forui's destructive pair is the error pair (one danger colour).
+  Color get destructive => error;
+  Color get onDestructive => onError;
+
+  /// Named surface roles (fill and edge together), so a box picks a role
+  /// rather than a fill and a border by hand. [cardSurface]: a card or popup
+  /// on the panel. [panelSurface]: the panel, and floating panels such as the
+  /// palette. [insetSurface]: a panel-coloured control or chip with the
+  /// divider as its edge (tab, detail-header chip, drag ghost). Bare rows have
+  /// no surface: they use [selected] and [hover] fills only.
+  ({Color fill, Color border}) get cardSurface =>
+      (fill: card, border: cardBorder);
+  ({Color fill, Color border}) get panelSurface =>
+      (fill: panel, border: panelBorder);
+  ({Color fill, Color border}) get insetSurface =>
+      (fill: panel, border: divider);
 
   /// The very faint weekend wash behind a calendar day cell (Saturday and
   /// Sunday), and the fills behind a day cell's chips: the event tone, the
@@ -1384,8 +1395,6 @@ class Tokens {
     warning: warning,
     priorityLow: priorityLow,
     barrier: barrier,
-    destructive: destructive,
-    onDestructive: onDestructive,
     error: error,
     onError: onError,
     tooltipBackground: tooltipBackground,
@@ -1430,8 +1439,6 @@ class Tokens {
     warning: Color(0xFFC25A00),
     priorityLow: Color(0xFF56708C),
     barrier: Color(0x33000000),
-    destructive: Color(0xFFE7000B),
-    onDestructive: Color(0xFFFAFAFA),
     error: Color(0xFFE7000B),
     onError: Color(0xFFFAFAFA),
     tooltipBackground: Color(0xFF1B1D18),
@@ -1465,8 +1472,6 @@ class Tokens {
     warning: Color(0xFFFF9A4A),
     priorityLow: Color(0xFF9AB0C8),
     barrier: Color(0x7A000000),
-    destructive: Color(0xFFFF6467),
-    onDestructive: Color(0xFFFAFAFA),
     error: Color(0xFFFF6467),
     onError: Color(0xFFFAFAFA),
     tooltipBackground: Color(0xFF222833),
