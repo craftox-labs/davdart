@@ -88,6 +88,19 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('project overview', () {
+    testWidgets('task tiles open the project Board', (t) async {
+      final s = await _app(t);
+      final uid = s.mainProjectUid!;
+      for (final id in ['tasks', 'rate', 'overdue']) {
+        s.setProjectTab(uid, ProjectTab.overview);
+        await t.pumpAndSettle();
+        await t.tap(_k('proj-tile-$id-go'));
+        await t.pumpAndSettle();
+        expect(s.projectTab(uid), ProjectTab.board, reason: id);
+      }
+      await _end(t);
+    });
+
     testWidgets('progress counts the project tasks, not the Space', (t) async {
       await _app(t);
       expect(_k('overview-page'), findsOneWidget);

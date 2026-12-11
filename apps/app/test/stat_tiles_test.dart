@@ -2,6 +2,7 @@ import 'package:davdart_app/ui/project_overview.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 
@@ -265,5 +266,25 @@ void main() {
       ],
     );
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('only a tile with onPress is a button; Enter presses it', (
+    t,
+  ) async {
+    var n = 0;
+    await _pumpStats(
+      t,
+      size: const Size(800, 600),
+      stats: [
+        StatTileData('a', 'A', 1, onPress: () => n++),
+        const StatTileData('b', 'B', 2),
+      ],
+    );
+    expect(find.byKey(const Key('t-a-go')), findsOneWidget);
+    expect(find.byKey(const Key('t-b-go')), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(n, 1);
   });
 }

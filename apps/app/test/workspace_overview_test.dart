@@ -79,6 +79,29 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('workspace overview', () {
+    testWidgets('stat tiles open their page', (t) async {
+      final s = await _app(t);
+      await t.tap(_k('ws-tile-tasks-go'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.tasks);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      await t.tap(_k('ws-tile-rate-go'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.tasks);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      await t.tap(_k('ws-tile-events-go'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.calendar);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      // Projects stays on the page (scrolls to Portfolio).
+      await t.tap(_k('ws-tile-projects-go'));
+      await t.pumpAndSettle();
+      expect(s.workspacePage, WorkspacePage.overview);
+    });
+
     testWidgets('header, stat strip and portfolio rows', (t) async {
       final s = await _app(t);
       expect(s.workspacePage, WorkspacePage.overview);
