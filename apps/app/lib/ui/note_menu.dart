@@ -226,7 +226,7 @@ class SheetPopoverController extends FPopoverController {
 }
 
 /// Shows [groups] (built by [build] under the sheet's context) as a sheet
-/// from the bottom (or [side]), the touch form of a context menu. Picking a row closes it.
+/// from the bottom (or [side]) under an optional [title], the touch form of a context menu. Picking a row closes it.
 Future<void> showMenuSheet(
   BuildContext context,
   TickerProvider vsync,
@@ -236,6 +236,7 @@ Future<void> showMenuSheet(
   )
   build, {
   FLayout side = FLayout.btt,
+  String? title,
 }) async {
   var open = true;
   final navigator = Navigator.of(context);
@@ -273,31 +274,49 @@ Future<void> showMenuSheet(
                   builder: (ctx, _) {
                     final open = nav.current;
                     final tokens = tokensOf(ctx);
+                    final head = open == null ? title : null;
                     return SingleChildScrollView(
                       key: const Key('menu-sheet'),
-                      child: FItemGroup.merge(
-                        children: open == null
-                            ? build(ctx, c)
-                            : [
-                                FItemGroup(
-                                  children: [
-                                    FItem(
-                                      key: const Key('menu-back'),
-                                      prefix: Icon(
-                                        FLucideIcons.chevronLeft,
-                                        size: tokens.icons.md,
-                                        color: tokens.muted,
-                                      ),
-                                      title: Text(
-                                        open.label,
-                                        style: tokens.type.bodyStrong,
-                                      ),
-                                      onPress: nav.back,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (head != null)
+                            Padding(
+                              padding: EdgeInsets.all(tokens.space.cardPadding),
+                              child: Text(
+                                head,
+                                key: const Key('menu-sheet-title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.type.bodyStrong,
+                              ),
+                            ),
+                          FItemGroup.merge(
+                            children: open == null
+                                ? build(ctx, c)
+                                : [
+                                    FItemGroup(
+                                      children: [
+                                        FItem(
+                                          key: const Key('menu-back'),
+                                          prefix: Icon(
+                                            FLucideIcons.chevronLeft,
+                                            size: tokens.icons.md,
+                                            color: tokens.muted,
+                                          ),
+                                          title: Text(
+                                            open.label,
+                                            style: tokens.type.bodyStrong,
+                                          ),
+                                          onPress: nav.back,
+                                        ),
+                                        ...menuRows(ctx, c, open.children),
+                                      ],
                                     ),
-                                    ...menuRows(ctx, c, open.children),
                                   ],
-                                ),
-                              ],
+                          ),
+                        ],
                       ),
                     );
                   },

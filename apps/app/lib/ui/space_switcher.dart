@@ -56,7 +56,7 @@ void showSpaceSwitcher(
   final t = tokensOf(context);
   final userId = state.catalog?.userSpaceId;
   final currentIsUser = state.currentSpaceId == userId;
-  showMenuSheet(context, vsync, (ctx, c) {
+  showMenuSheet(context, vsync, title: state.currentSpaceName, (ctx, c) {
     FItem action(String key, IconData icon, String label, VoidCallback run) =>
         FItem(
           key: Key(key),

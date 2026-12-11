@@ -277,6 +277,38 @@ void main() {
         _noError(t);
       });
 
+      atShort('top bar: one trailing icon, pill centred on the bar', (t) async {
+        for (final scale in [1.0, 1.5]) {
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          final s = await pumpTasksApp(
+            t,
+            notes: [_note('n1', 'A very long note title that must shrink')],
+            size: size,
+          );
+          for (final long in [false, true]) {
+            if (long) {
+              await s.openNote('n1');
+              await t.pumpAndSettle();
+            }
+            expect(_k('top-subtitle'), findsNothing);
+            expect(_k('top-search'), findsNothing);
+            expect(_k('bar-search'), findsOneWidget);
+            expect(find.byIcon(FLucideIcons.refreshCw), findsOneWidget);
+            final bar = t.getRect(_k('top-bar'));
+            final tab = t.getRect(
+              find.descendant(of: _k('space-chip'), matching: _k('joined-tab')),
+            );
+            expect(tab.center.dx, closeTo(bar.center.dx, 1));
+            expect(
+              tab.left,
+              greaterThanOrEqualTo(t.getRect(_k('top-logo')).right),
+            );
+            _noError(t);
+          }
+        }
+      });
+
       atShort('the Space chip is a joined tab on the top bar edge', (t) async {
         await pumpTasksApp(t, size: size);
         final chip = find.descendant(

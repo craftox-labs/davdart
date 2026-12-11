@@ -32,20 +32,20 @@ void main() {
   });
 
   for (final size in _phones) {
-    testWidgets('phone $size: the bar and top search icons open it', (t) async {
-      await pumpTasksApp(t, size: size);
-      await t.tap(_k('bar-search'));
-      await t.pumpAndSettle();
-      expect(_k('palette'), findsOneWidget);
-      // A full-screen sheet: the panel spans the screen width.
-      expect(t.getSize(_k('palette')).width, size.width);
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await t.pumpAndSettle();
-      expect(_k('palette'), findsNothing);
-      await t.tap(_k('top-search'));
-      await t.pumpAndSettle();
-      expect(_k('palette'), findsOneWidget);
-      expect(t.getSize(_k('palette')).height, size.height);
-    });
+    testWidgets(
+      'phone $size: the bottom bar search opens it, the top bar has none',
+      (t) async {
+        await pumpTasksApp(t, size: size);
+        await t.tap(_k('bar-search'));
+        await t.pumpAndSettle();
+        expect(_k('palette'), findsOneWidget);
+        // A full-screen sheet: the panel spans the screen width.
+        expect(t.getSize(_k('palette')).width, size.width);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(_k('palette'), findsNothing);
+        expect(_k('top-search'), findsNothing);
+      },
+    );
   }
 }

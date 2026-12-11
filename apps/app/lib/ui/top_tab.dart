@@ -4,7 +4,7 @@ import 'package:forui/forui.dart';
 import 'shell_frame.dart' show JoinedTab;
 import 'theme.dart';
 
-/// The narrow top bar's one joined pill: an icon and a label, on the bar's
+/// The narrow top bar's one joined pill: an icon, one label line and a chevron, on the bar's
 /// bottom edge. The Space and the current page both use it, so the bar keeps
 /// one look; only the icon and label change. A tap opens the Projects picker.
 class TopTabPill extends StatelessWidget {
@@ -14,11 +14,7 @@ class TopTabPill extends StatelessWidget {
     required this.label,
     required this.onPress,
     this.labelKey,
-    this.subtitle,
   });
-
-  /// A small muted line under the label (the workspace the page belongs to).
-  final String? subtitle;
 
   final IconData icon;
   final String label;
@@ -64,32 +60,12 @@ class TopTabPill extends StatelessWidget {
                       // Same size as the logo.
                       Icon(icon, size: t.icons.lg, color: t.fg),
                       Flexible(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              label,
-                              key: labelKey ?? const Key('top-title'),
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                              style: style,
-                            ),
-                            // Two lines do not fit the fixed tab at a large
-                            // text size: the title alone then.
-                            if (subtitle != null &&
-                                MediaQuery.textScalerOf(context).scale(1) <=
-                                    1.25)
-                              Text(
-                                subtitle!,
-                                key: const Key('top-subtitle'),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                                style: t.type.microStyle.copyWith(
-                                  color: t.muted,
-                                ),
-                              ),
-                          ],
+                        child: Text(
+                          label,
+                          key: labelKey ?? const Key('top-title'),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          style: style,
                         ),
                       ),
                       // The pill opens the Space switcher: the chevron says so.
