@@ -485,10 +485,7 @@ class _ShellState extends State<Shell>
                   state.activeTab != null &&
                   state.mainProjectUid == null)
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: t.space.cardPadding,
-                    vertical: t.space.sm,
-                  ),
+                  padding: EdgeInsets.all(t.space.cardPadding),
                   child: Segmented<ViewMode>(
                     key: const Key('view-switch'),
                     fullWidth: true,
