@@ -519,7 +519,7 @@ class IconRail extends StatelessWidget {
     // main area shows.
     final active = strip ? visibleSection(state) : state.section;
     // Both rails list the personal pages, then an avatar per Space (the strip
-    // scrolls when there are many); the strip adds Projects for the user space.
+    // scrolls when there are many); the phone list is the same one, minus Search.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     // The phone's bottom bar has Search (bar-search): the strip leaves it out.
     final bottom = [
@@ -686,8 +686,8 @@ class IconRail extends StatelessWidget {
       final atPersonalPlace = !state.inWorkspace && state.atHome;
       final personalLit = atPersonalPlace && page == state.personalPageOf(s);
       // The wide rail marks an avatar only for its own mounted Space and
-      // only with the panel open. The phone strip has one fixed Projects
-      // entry: it stays lit for the section it shows, folded or not.
+      // only with the panel open. The phone strip's avatar stays lit for the
+      // Space whose panel it shows, folded or not.
       final avatarLit =
           isAvatar &&
           sectionLit &&

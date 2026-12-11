@@ -452,7 +452,8 @@ class _ShellState extends State<Shell>
       // The phone's rail is the drawer's strip: an area only while it is open.
       rail: wide || _menuOpen,
       panel: (wide && _dockOpen) || _menuOpen,
-      // Narrow: the page is covered while the menu or grid is open.
+      // Narrow: the page is covered by the grid; the menu is a drawer over it
+      // (panels fill the body, so the page is hidden then, but stays mounted).
       main: wide ? (split || !hasDetail) : !_gridOpen,
       peek: hasDetail,
       mirror: mirror,
