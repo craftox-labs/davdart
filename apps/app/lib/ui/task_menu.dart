@@ -1,4 +1,7 @@
 import 'package:davdart/davdart.dart';
+
+import 'menu_row.dart';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -75,15 +78,14 @@ class TaskContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
-    }) => FItem(
+    }) => menuActionItem(
+      t,
+      c,
+      label,
+      icon,
+      act,
       key: key,
-      prefix: Icon(icon, size: t.icons.md, color: t.muted),
-      title: Text(label),
-      onPress: () {
-        c.hide();
-        act();
-        if (afterOpen) onOpen?.call();
-      },
+      afterOpen: afterOpen ? onOpen : null,
     );
 
     final edit = state.tasksEditable;

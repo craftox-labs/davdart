@@ -313,6 +313,30 @@ final _rules = <_Rule>[
     bad: 'duration: const Duration(milliseconds: 150),',
   ),
   _Rule(
+    'the click cursor comes from the app theme',
+    // One pointer rule: FTappable gets the click cursor from the theme
+    // (lib/ui/theme.dart), so a row never sets it by hand; only markdown
+    // links, which are text spans, name it themselves.
+    RegExp(r'SystemMouseCursors\.click'),
+    exempt: {_theme},
+    allow: {'lib/ui/markdown_lite.dart': 2},
+    bad: 'MouseRegion(cursor: SystemMouseCursors.click, child: row)',
+  ),
+  _Rule(
+    'popup action rows are the one menuActionItem',
+    // note_menu, task_menu and event_menu once each built their own
+    // icon-and-label FItem helper; each now only wraps menuActionItem
+    // (menu_row.dart), so no further local row builder may appear.
+    RegExp(r'FItem\s+row\('),
+    allow: {
+      'lib/ui/note_menu.dart': 1,
+      'lib/ui/task_menu.dart': 1,
+      'lib/ui/event_menu.dart': 1,
+      'lib/ui/scope_bar.dart': 1, // choice rows with a check, not actions
+    },
+    bad: 'FItem row(String label) => FItem(title: Text(label));',
+  ),
+  _Rule(
     'taps go through FTappable',
     RegExp(r'GestureDetector\(|InkWell\('),
     allow: {

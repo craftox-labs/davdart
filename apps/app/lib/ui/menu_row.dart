@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../theme/tokens.dart';
 import 'surface.dart';
 import 'theme.dart';
 
@@ -140,3 +141,25 @@ class MenuRow extends StatelessWidget {
     };
   }
 }
+
+/// One action row of a popup menu (note, task and event menus): a muted icon
+/// before the label; pressing it closes the menu through [c], runs [act], then
+/// [afterOpen] (the menu's own follow-up, when it has one).
+FItem menuActionItem(
+  Tokens t,
+  FPopoverController c,
+  String label,
+  IconData icon,
+  VoidCallback act, {
+  Key? key,
+  VoidCallback? afterOpen,
+}) => FItem(
+  key: key,
+  prefix: Icon(icon, size: t.icons.md, color: t.muted),
+  title: Text(label),
+  onPress: () {
+    c.hide();
+    act();
+    afterOpen?.call();
+  },
+);
