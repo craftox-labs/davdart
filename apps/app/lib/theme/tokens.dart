@@ -252,6 +252,29 @@ class SpaceTokens {
   /// Gap between items in a tight line.
   double get inlineGapTight => xs;
 
+  /// Padding round a roomy menu row (the palette result) and the side padding
+  /// of a mention row; also the gap before its hint.
+  double get menuRowPad => md;
+
+  /// Top and bottom padding of a mention row.
+  double get menuRowPadV => sm;
+
+  /// Side margin of the palette's result rows inside their list.
+  double get menuInset => sm;
+
+  /// A menu or palette group heading: side and top padding, gap above its
+  /// rows; the padding round an empty-result message and under the list.
+  double get menuGroupInset => lg;
+  double get menuGroupTop => md;
+  double get menuGroupBottom => xs;
+  double get menuEmptyPad => xl;
+  double get menuListBottom => sm;
+
+  /// The floating overlay (command palette): inset from the screen sides and
+  /// bottom, and from the top.
+  double get overlayInset => lg;
+  double get overlayTop => huge;
+
   /// The nudge that puts a small mark (a repeat icon) on the first line of the
   /// text beside it, rather than above it.
   double get lineNudge => xxs;

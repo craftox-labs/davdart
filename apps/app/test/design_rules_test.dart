@@ -317,7 +317,6 @@ final _rules = <_Rule>[
     RegExp(r'GestureDetector\(|InkWell\('),
     allow: {
       'lib/ui/app.dart': 1, // the edge-swipe drag zone
-      'lib/ui/command_palette.dart': 1, // hover tracking around Surface
       'lib/ui/mobile_nav.dart': 1, // long-press timing on the phone bar
       'lib/ui/note_menu.dart': 1, // long press opens the sheet
       'lib/ui/resize_handle.dart': 1, // drag handle
@@ -683,8 +682,7 @@ final _rules = <_Rule>[
       'lib/ui/bulk_bar.dart': 3,
       'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 1,
-      'lib/ui/command_palette.dart': 15,
-      'lib/ui/comments_section.dart': 6,
+      'lib/ui/comments_section.dart': 4,
       'lib/ui/count_badge.dart': 1,
       'lib/ui/detail_header.dart': 1,
       'lib/ui/activity_section.dart': 1,
