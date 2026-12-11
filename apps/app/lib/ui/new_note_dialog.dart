@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import 'destination_row.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -33,16 +34,19 @@ Future<void> showNewNoteDialog(
       : under;
   final title = TextEditingController();
   var underParent = parent != null;
+  // Phone: a tappable "In:" row replaces the checkbox.
+  final narrow = state.narrow;
+  var dest = Destination(parent?.uid, personal: personal);
   void submit(BuildContext ctx) {
     final text = title.text;
     if (text.trim().isEmpty) return;
     Navigator.of(ctx).pop();
     state.addNote(
       text,
-      parentUid: underParent ? parent?.uid : null,
+      parentUid: narrow ? dest.uid : (underParent ? parent?.uid : null),
       status: status,
       inTab: inTab,
-      personal: personal,
+      personal: narrow ? dest.personal : personal,
     );
   }
 
@@ -64,7 +68,13 @@ Future<void> showNewNoteDialog(
               hint: 'Title',
               onSubmit: (_) => submit(ctx),
             ),
-            if (parent != null)
+            if (narrow)
+              DestinationRow(
+                state: state,
+                value: dest,
+                onChanged: (d) => setLocal(() => dest = d),
+              )
+            else if (parent != null)
               FCheckbox(
                 key: const Key('new-note-under'),
                 value: underParent,

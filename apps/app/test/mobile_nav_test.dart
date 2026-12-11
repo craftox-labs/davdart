@@ -639,15 +639,13 @@ void main() {
         expect(_k('menu'), findsOneWidget);
         _noError(t);
 
-        // With the Tasks filter, task comes first.
+        // On the Tasks page + opens New task at once (no sheet).
         await _openMenu(t);
         await _section(t, 'tasks');
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
-        expect(
-          t.getTopLeft(_k('add-task')).dy,
-          lessThan(t.getTopLeft(_k('add-note')).dy),
-        );
+        expect(_k('add-task'), findsNothing);
+        expect(_k('new-task-title'), findsOneWidget);
         _noError(t);
       });
 

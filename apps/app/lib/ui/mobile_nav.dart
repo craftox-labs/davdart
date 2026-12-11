@@ -10,6 +10,7 @@ import '../state/tab_state.dart';
 import 'event_menu.dart';
 import 'inbox_card.dart';
 import 'key_nav_ui.dart';
+import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'menu_row.dart' show menuActionItem;
@@ -89,8 +90,64 @@ List<AddEntry> addEntries(AppState state) {
   ];
 }
 
+/// What the floating + does where the user is: [direct] runs at once (Tasks,
+/// Calendar, Inbox, or a project's Board/Calendar view); otherwise [sheet]
+/// lists the rows (the two notes rows on Notes, else every [addEntries] one).
+class AddPlan {
+  const AddPlan.direct(AddEntry this.direct) : sheet = const [];
+  const AddPlan.sheet(this.sheet) : direct = null;
+  final AddEntry? direct;
+  final List<AddEntry> sheet;
+}
+
+/// The FAB's plan for [state]'s place: the open project's view first, else
+/// the personal page (Tasks, Calendar, Inbox, Notes), else the full sheet. A
+/// kind the Space cannot add falls back to the full sheet.
+AddPlan addPlan(AppState state) {
+  final all = addEntries(state);
+  final Section? kind;
+  var notes = false;
+  if (state.mainProjectUid != null) {
+    switch (state.mainProjectTab) {
+      case ProjectTab.board:
+        kind = Section.tasks;
+      case ProjectTab.calendar:
+        kind = Section.events;
+      case ProjectTab.notes:
+        kind = null;
+        notes = true;
+      case _:
+        kind = null;
+    }
+  } else {
+    final page = state.personalPageSection;
+    kind = page == Section.notes ? null : page;
+    notes = page == Section.notes;
+  }
+  if (kind != null) {
+    for (final e in all) {
+      if (e.section == kind) return AddPlan.direct(e);
+    }
+  }
+  if (notes && state.editable) {
+    final note = all.firstWhere((e) => e.key == 'add-note');
+    return AddPlan.sheet([
+      note,
+      AddEntry(
+        'add-folder',
+        'New folder',
+        FLucideIcons.folderPlus,
+        (c) => showNewFolderDialog(c, state, personal: createsPersonal(state)),
+        Section.notes,
+      ),
+    ]);
+  }
+  return AddPlan.sheet(all);
+}
+
 /// Shows the + menu (a sheet of [addEntries]); [before] runs first when a
-/// row is picked, [prefix] namespaces the row keys.
+/// row is picked, [prefix] namespaces the row keys. With [scoped] (the FAB)
+/// the place decides ([addPlan]): a direct dialog or a shorter sheet.
 void showAddMenu(
   BuildContext context,
   TickerProvider vsync,
@@ -98,8 +155,16 @@ void showAddMenu(
   String prefix = '',
   VoidCallback? before,
   BuildContext? host,
+  bool scoped = false,
 }) {
-  final entries = addEntries(state);
+  final plan = scoped ? addPlan(state) : null;
+  final direct = plan?.direct;
+  if (direct != null) {
+    before?.call();
+    direct.run(host ?? context);
+    return;
+  }
+  final entries = plan?.sheet ?? addEntries(state);
   if (entries.isEmpty) return;
   final t = tokensOf(context);
   showMenuSheet(context, vsync, (ctx, c) {
@@ -230,7 +295,7 @@ class _AddFabState extends State<AddFab> with TickerProviderStateMixin {
       key: const Key('bar-add'),
       semanticsLabel: 'New',
       behavior: HitTestBehavior.opaque,
-      onPress: () => showAddMenu(context, this, widget.state),
+      onPress: () => showAddMenu(context, this, widget.state, scoped: true),
       child: Container(
         width: size,
         height: size,

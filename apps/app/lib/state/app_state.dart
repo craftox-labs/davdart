@@ -2976,16 +2976,20 @@ class AppState extends ChangeNotifier {
     if (peekUid != null && findItem(peekUid!) == null) _setPeek(null);
   }
 
-  /// Adds a folder (a container note), optionally with text, and opens it.
-  Future<void> addFolder(
+  /// Adds a folder (a container note), optionally with text, and opens it
+  /// unless [open] is off. Returns its uid (null when not saved).
+  Future<String?> addFolder(
     String title, {
     String? parentUid,
     String text = '',
+    bool open = true,
   }) async {
     final n = _newFolder(title, parentUid: parentUid, text: text);
-    if (n == null) return;
+    if (n == null) return null;
     await _save(n);
-    if (error == null) openFolder(n.uid);
+    if (error != null) return null;
+    if (open) openFolder(n.uid);
+    return n.uid;
   }
 
   Note? _newFolder(
