@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import 'destination_row.dart';
 import 'parts.dart';
 import 'theme.dart';
 
@@ -15,19 +16,22 @@ Future<void> showNewFolderDialog(
   AppState state, {
   Note? under,
   bool scopeFallback = true,
+  bool personal = false,
 }) {
   final inside = scopeFallback ? under ?? state.scope : under;
   final title = TextEditingController();
   final text = TextEditingController();
   var underScope = inside != null;
-  void submit(BuildContext ctx) {
+  final narrow = state.narrow;
+  var dest = Destination(inside?.uid, personal: personal && inside == null);
+  Future<void> submit(BuildContext ctx) async {
     if (title.text.trim().isEmpty) return;
     Navigator.of(ctx).pop();
-    state.addFolder(
-      title.text,
-      parentUid: underScope ? inside?.uid : null,
-      text: text.text,
-    );
+    var parent = narrow ? dest.uid : (underScope ? inside?.uid : null);
+    if (narrow && dest.personal && parent == null) {
+      parent = await state.ensurePersonalContainer();
+    }
+    await state.addFolder(title.text, parentUid: parent, text: text.text);
   }
 
   return showAppDialog(
@@ -55,7 +59,13 @@ Future<void> showNewFolderDialog(
             label: 'Text (optional)',
             hint: 'About this folder, or instructions for agents',
           ),
-          if (inside != null)
+          if (narrow)
+            DestinationRow(
+              state: state,
+              value: dest,
+              onChanged: (d) => setLocal(() => dest = d),
+            )
+          else if (inside != null)
             FCheckbox(
               key: const Key('new-folder-inside'),
               value: underScope,
