@@ -248,7 +248,11 @@ class AgendaRow extends StatelessWidget {
       selected: selected,
       onPress: press,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // Phone: the time, mark, title and repeat mark share one centre line
+        // (the rows are touch height), as the other list rows do.
+        crossAxisAlignment: narrowLayout(context)
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: t.sizes.eventTime,
@@ -278,7 +282,9 @@ class AgendaRow extends StatelessWidget {
           SizedBox(width: t.space.cardGap),
           Expanded(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: narrowLayout(context)
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               children: [
                 _ProjectMark(state: state, uid: uid),
                 SizedBox(width: t.space.inlineGapTight),
@@ -314,7 +320,9 @@ class AgendaRow extends StatelessWidget {
           if (o?.event.isRecurring ?? false) ...[
             SizedBox(width: t.space.inlineGap),
             Padding(
-              padding: EdgeInsets.only(top: t.space.lineNudge),
+              padding: EdgeInsets.only(
+                top: narrowLayout(context) ? 0 : t.space.lineNudge,
+              ),
               child: Icon(
                 FLucideIcons.repeat,
                 key: Key('event-repeat-$uid'),
