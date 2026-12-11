@@ -576,12 +576,17 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
             child: sp == null
                 ? Row(
                     children: [
-                      Icon(
-                        homeTabIconOf(state),
-                        size: t.icons.md,
-                        color: t.muted,
+                      // The avatar's width, so Home's name starts where the
+                      // Space names do.
+                      SizedBox(
+                        width: t.icons.avatar,
+                        child: Icon(
+                          homeTabIconOf(state),
+                          size: t.icons.md,
+                          color: t.muted,
+                        ),
                       ),
-                      SizedBox(width: t.space.inlineGap),
+                      SizedBox(width: t.space.avatarGap),
                       Expanded(
                         child: Text(
                           name,
@@ -599,7 +604,13 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
                     style: t.type.labelStyle,
                   ),
           ),
-          if (count > 0) CountBadge(count),
+          // Centred in a touch-target column, so the count sits over the
+          // tab rows' close buttons.
+          if (count > 0)
+            SizedBox(
+              width: t.sizes.touchTarget,
+              child: Center(child: CountBadge(count)),
+            ),
         ],
       ),
     );

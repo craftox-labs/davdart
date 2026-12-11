@@ -62,6 +62,10 @@ class ListLead extends StatelessWidget {
     return check ? t.listLeadCheck : t.sizes.listLead;
   }
 
+  /// This lead's own width (with or without its check slot).
+  double widthIn(BuildContext context) =>
+      widthOf(context, check: slot != null || reserveCheck);
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
@@ -190,12 +194,22 @@ class ListToolbar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
             children: [
-              Row(
-                spacing: t.space.cardGap,
-                children: [
-                  Expanded(child: search),
-                  ?action,
-                ],
+              // The row shell and the group headers pad their ends by
+              // [SpaceTokens.inlineGapTight]: the + takes that inset too, so
+              // it ends at the same x as every row's ⋯ and the group's +.
+              // The left edge stays the page's (search, chips and the rows'
+              // own surface start together).
+              Padding(
+                padding: EdgeInsets.only(
+                  right: action == null ? 0 : t.space.inlineGapTight,
+                ),
+                child: Row(
+                  spacing: t.space.cardGap,
+                  children: [
+                    Expanded(child: search),
+                    ?action,
+                  ],
+                ),
               ),
               Align(alignment: Alignment.centerLeft, child: row),
             ],

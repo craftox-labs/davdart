@@ -421,7 +421,7 @@ void main() {
       // The workspace page's target is the Space root, not the peeked note.
       final n = s.notes.singleWhere((n) => n.summary == 'Fresh');
       expect(n.parentUid, isNull);
-      },
+    },
   );
 
   testWidgets('New note opens the shared dialog', (t) async {
@@ -449,6 +449,24 @@ void main() {
     expect(t.takeException(), isNull);
     await t.tap(_k('wn-row-n1'));
     await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('phone: icon and title share a centre line, meta on one line, '
+      'toolbar plus, group plus and row more end at one x', (t) async {
+    await _app(t, size: const Size(390, 900));
+    double cy(String k) => t.getCenter(_k(k)).dy;
+    expect(cy('wn-kind-n1'), closeTo(cy('wn-title-n1'), 0.5));
+    expect(cy('wn-project-n1'), closeTo(cy('wn-updated-n1'), 0.5));
+    final title = t.getRect(_k('wn-title-n1'));
+    // The meta line is under the title and starts at the title's x.
+    expect(t.getRect(_k('wn-project-n1')).top, greaterThan(title.bottom - 1));
+    expect(t.getTopLeft(_k('wn-project-n1')).dx, closeTo(title.left, 0.5));
+    // The project chip is as wide as its content, not the whole line.
+    expect(t.getSize(_k('wn-project-n1')).width, lessThan(title.width / 2));
+    final right = t.getRect(_k('ws-new-note')).right;
+    expect(t.getRect(_k('wn-group-add-a')).right, closeTo(right, 0.5));
+    expect(t.getRect(_k('wt-more-n1')).right, closeTo(right, 0.5));
     expect(t.takeException(), isNull);
   });
 
@@ -732,7 +750,7 @@ void main() {
         await t.pumpAndSettle();
         // The workspace root has no drop target: the note stays in Beta.
         expect(s.tree.find('n3')?.parent?.note.uid, 'b');
-          },
+      },
     );
 
     testWidgets('the row menu moves a note with Move to…', (t) async {

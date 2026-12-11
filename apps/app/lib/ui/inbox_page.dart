@@ -29,7 +29,7 @@ import 'segmented.dart';
 import 'theme.dart';
 import 'time_stamp.dart';
 import 'workspace_avatar.dart';
-import 'work_item_row.dart' show ListRowShell, RowMoreMenu;
+import 'work_item_row.dart' show ListRowShell, RowMoreMenu, StackedRowBody;
 
 /// One open inbox item as a row of the Inbox page: the shared list row
 /// ([ListRowShell]) with the reason glyph in the lead column, the title and
@@ -158,27 +158,7 @@ class InboxRow extends StatelessWidget {
               more,
             ],
           )
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              lead,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: t.space.rowGap,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: title),
-                        more,
-                      ],
-                    ),
-                    meta,
-                  ],
-                ),
-              ),
-            ],
-          );
+        : StackedRowBody(lead: lead, title: title, more: more, meta: meta);
 
     return ListRowShell(
       rowKey: Key('inbox-item-$uid'),
