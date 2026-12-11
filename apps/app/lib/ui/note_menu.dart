@@ -94,20 +94,17 @@ List<FItemMixin> menuRows(
             onPress: i.enabled ? () => nav.open(i) : null,
           )
         else
-          FItem(
+          menuActionItem(
+            t,
+            c,
+            i.label,
+            i.icon,
+            i.enabled ? i.onPress : null,
             key: i.key,
             enabled: i.enabled,
-            prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
-            title: Text(i.label),
             subtitle: hint(i.hint),
             suffix: i.selected
                 ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
-                : null,
-            onPress: i.enabled
-                ? () {
-                    c.hide();
-                    i.onPress();
-                  }
                 : null,
           ),
     ];
@@ -128,20 +125,17 @@ List<FItemMixin> menuRows(
           submenu: [FItemGroup(children: menuRows(context, c, i.children))],
         )
       else
-        FItem(
+        menuActionItem(
+          t,
+          c,
+          i.label,
+          i.icon,
+          i.enabled ? i.onPress : null,
           key: i.key,
           enabled: i.enabled,
-          prefix: Icon(i.icon, size: t.icons.md, color: t.muted),
-          title: Text(i.label),
           subtitle: hint(i.hint),
           suffix: i.selected
               ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
-              : null,
-          onPress: i.enabled
-              ? () {
-                  c.hide();
-                  i.onPress();
-                }
               : null,
         ),
   ];
