@@ -56,7 +56,7 @@ class InboxDetail extends StatelessWidget {
         spacing: t.space.cardGap,
         children: [
           _head(context, item),
-          if (item.targetUid != null) _target(context, item),
+          if (item.targetUid != null) ..._target(context, item),
         ],
       );
     },
@@ -88,8 +88,7 @@ class InboxDetail extends StatelessWidget {
                   style: t.type.titleStyle,
                 ),
               ),
-              if (editable && !narrowLayout(context))
-                _actions(context, item),
+              if (editable && !narrowLayout(context)) _actions(context, item),
             ],
           ),
           if (editable && narrowLayout(context)) _actions(context, item),
@@ -179,14 +178,18 @@ class InboxDetail extends StatelessWidget {
     );
   }
 
-  Widget _target(BuildContext context, InboxItem item) {
+  /// The target's card, then its comments standing alone beneath it (as on
+  /// the item page: no container around the thread).
+  List<Widget> _target(BuildContext context, InboxItem item) {
     final t = tokensOf(context);
     final target = state.inboxTargetOf(item);
     if (target == null) {
-      return const EmptyState(
-        'What this points to is gone',
-        key: Key('inbox-target-gone'),
-      );
+      return const [
+        EmptyState(
+          'What this points to is gone',
+          key: Key('inbox-target-gone'),
+        ),
+      ];
     }
     final kind = switch (target.kind) {
       InboxTargetKind.note => 'Note',
@@ -198,7 +201,7 @@ class InboxDetail extends StatelessWidget {
       if (target.when.isNotEmpty) target.when,
       if (target.place.isNotEmpty) target.place,
     ].join(' · ');
-    return SectionCard(
+    final card = SectionCard(
       key: Key('inbox-target-${target.uid}'),
       title: kind,
       children: [
@@ -226,17 +229,17 @@ class InboxDetail extends StatelessWidget {
               child: MarkdownLite(target.body),
             ),
           ),
-        Padding(
-          padding: EdgeInsets.only(top: t.space.sectionStackGap),
-          child: CommentsSection(
-            state: state,
-            uid: target.uid,
-            spaceId: target.spaceId,
-            showEmpty: true,
-          ),
-        ),
       ],
     );
+    return [
+      card,
+      CommentsSection(
+        state: state,
+        uid: target.uid,
+        spaceId: target.spaceId,
+        showEmpty: true,
+      ),
+    ];
   }
 
   /// The task's status as the shared menu button: the choice moves the task
