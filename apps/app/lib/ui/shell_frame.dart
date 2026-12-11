@@ -521,7 +521,11 @@ class IconRail extends StatelessWidget {
     // Both rails list the personal pages, then an avatar per Space (the strip
     // scrolls when there are many); the strip adds Projects for the user space.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
-    final bottom = railBottomEntries(state);
+    // The phone's bottom bar has Search (bar-search): the strip leaves it out.
+    final bottom = [
+      for (final d in railBottomEntries(state))
+        if (!(strip && d.section == Section.search)) d,
+    ];
     // Whether the docked panel has an entry of its own on this rail (its
     // section, or the avatar whose Projects panel it shows): that item, not
     // the page behind the panel, is the one current place then.

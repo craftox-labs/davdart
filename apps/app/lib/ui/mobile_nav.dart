@@ -266,20 +266,21 @@ class SideMenuPage extends StatelessWidget {
           final t = tokensOf(context);
           final panel = phoneMenuHasPanel(state);
           final stripWidth = t.sizes.rail;
-          final width = panel
-              ? (box.maxWidth - 24).clamp(stripWidth, 420.0)
-              : stripWidth;
+          // With a panel the menu fills the body (strip plus panel, no page
+          // sliver, no scrim); the strip alone is a narrow drawer over a scrim.
+          final width = panel ? box.maxWidth : stripWidth;
           return Stack(
             children: [
-              Positioned.fill(
-                child: FTappable(
-                  key: const Key('side-menu-scrim'),
-                  semanticsLabel: 'Close menu',
-                  behavior: HitTestBehavior.opaque,
-                  onPress: onClose,
-                  child: ColoredBox(color: t.barrier),
+              if (!panel)
+                Positioned.fill(
+                  child: FTappable(
+                    key: const Key('side-menu-scrim'),
+                    semanticsLabel: 'Close menu',
+                    behavior: HitTestBehavior.opaque,
+                    onPress: onClose,
+                    child: ColoredBox(color: t.barrier),
+                  ),
                 ),
-              ),
               Positioned(
                 left: 0,
                 top: 0,
