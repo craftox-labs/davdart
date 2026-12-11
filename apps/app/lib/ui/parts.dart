@@ -218,8 +218,8 @@ class PaneHeaderRow extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.only(
-            left: startPad ?? t.space.md,
-            right: endPad ?? t.space.md,
+            left: startPad ?? t.space.cardPadding,
+            right: endPad ?? t.space.cardPadding,
           ),
           child: maxContentWidth == null
               ? row
@@ -392,7 +392,7 @@ class ItemHeader extends StatelessWidget {
     return PaneHeaderRow(
       key: const Key('peek-toolbar'),
       // Without a Back arrow the title lines up with the body's own padding.
-      startPad: back ? t.space.xs : t.space.itemPaddingH,
+      startPad: back ? t.space.inlineGapTight : t.space.itemPaddingH,
       // Wide: the title starts where the content column starts and the
       // actions end where it ends (the page below is centred and capped).
       endPad: back || column || narrowLayout(context)
@@ -408,13 +408,13 @@ class ItemHeader extends StatelessWidget {
             icon: FLucideIcons.arrowLeft,
             onPress: onClose,
           ),
-        if (back) SizedBox(width: t.space.sm),
+        if (back) SizedBox(width: t.space.inlineGap),
         if (leading != null && editor == null) ...[
           leading!,
-          SizedBox(width: t.space.md),
+          SizedBox(width: t.space.cardPadding),
         ],
         Expanded(child: editor ?? _title()),
-        SizedBox(width: t.space.md),
+        SizedBox(width: t.space.cardPadding),
         ...actions,
       ],
     );
@@ -535,7 +535,9 @@ Future<T?> showAppDialog<T>(
     // barrier pops the route without asking PopScope.
     barrierDismissible: busy == null,
     builder: (ctx, style, animation) => Padding(
-      padding: EdgeInsets.symmetric(horizontal: tokensOf(ctx).space.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: tokensOf(ctx).space.cardPadding,
+      ),
       child: _Busy(
         busy: busy,
         builder: (isBusy) => PopScope(
@@ -803,10 +805,10 @@ class AppSheetSurface extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          t.space.lg,
-          t.space.lg,
-          t.space.lg,
-          t.space.xl,
+          t.space.cardGap,
+          t.space.cardGap,
+          t.space.cardGap,
+          t.space.cardInset,
         ),
         child: child,
       ),

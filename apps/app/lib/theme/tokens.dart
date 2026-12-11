@@ -275,6 +275,9 @@ class SpaceTokens {
   double get overlayInset => lg;
   double get overlayTop => huge;
 
+  /// The tightest gap or padding inside a dense cell (calendar day cells).
+  double get microGap => xxs;
+
   /// The nudge that puts a small mark (a repeat icon) on the first line of the
   /// text beside it, rather than above it.
   double get lineNudge => xxs;

@@ -704,7 +704,6 @@ final _rules = <_Rule>[
       // insets and the gap between the count and the actions, not a page or
       // card role. Its side inset is the page's ([pagePaddingH]).
       'lib/ui/bulk_bar.dart': 3,
-      'lib/ui/calendar_view.dart': 35,
       'lib/ui/collapsible_section.dart': 1,
       'lib/ui/comments_section.dart': 4,
       'lib/ui/count_badge.dart': 1,
@@ -719,7 +718,7 @@ final _rules = <_Rule>[
       'lib/ui/event_menu.dart': 2,
       'lib/ui/event_when.dart': 3,
       'lib/ui/first_run_view.dart': 4,
-      'lib/ui/home_board.dart': 13,
+      'lib/ui/home_board.dart': 2,
       'lib/ui/inbox_card.dart': 1,
       'lib/ui/key_nav_ui.dart': 4,
       'lib/ui/list_view.dart': 1,
@@ -730,10 +729,10 @@ final _rules = <_Rule>[
       'lib/ui/note_editor.dart': 3,
       'lib/ui/notes_tree.dart': 2,
       'lib/ui/page_header.dart': 2,
-      'lib/ui/parts.dart': 17,
+      'lib/ui/parts.dart': 6, // dialog frame insets
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
-      'lib/ui/scope_bar.dart': 13,
+      'lib/ui/scope_bar.dart': 1, // tree indent arithmetic
       'lib/ui/sections.dart': 12,
       'lib/ui/segmented.dart': 2,
       'lib/ui/shell_frame.dart': 6,

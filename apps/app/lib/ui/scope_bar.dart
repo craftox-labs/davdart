@@ -78,7 +78,7 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
         ? path.sublist(0, path.length - 1)
         : <Note>[];
     Widget sep() => Padding(
-      padding: EdgeInsets.symmetric(horizontal: t.space.xs),
+      padding: EdgeInsets.symmetric(horizontal: t.space.inlineGapTight),
       child: Text('›', style: style.copyWith(color: t.muted)),
     );
     return Row(
@@ -88,7 +88,7 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
           semanticsLabel: 'Back to all projects',
           onPress: () => state.openFolder(null),
           builder: (_, _, _) => Padding(
-            padding: EdgeInsets.all(t.space.xs),
+            padding: EdgeInsets.all(t.space.inlineGapTight),
             child: Icon(FLucideIcons.house, size: t.icons.lg, color: t.accent),
           ),
         ),
@@ -99,7 +99,7 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
             semanticsLabel: 'Parent folders',
             onPress: () => _showAncestors(context, t, path),
             builder: (_, _, _) => Padding(
-              padding: EdgeInsets.symmetric(horizontal: t.space.xs),
+              padding: EdgeInsets.symmetric(horizontal: t.space.inlineGapTight),
               child: Text('…', style: style.copyWith(color: t.muted)),
             ),
           ),
@@ -168,14 +168,14 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
     final space = (!scoped ? widget.label : null) ?? _space;
     final style = paneTitleStyle(t);
     final sep = Padding(
-      padding: EdgeInsets.symmetric(horizontal: t.space.sm),
+      padding: EdgeInsets.symmetric(horizontal: t.space.inlineGap),
       child: Text('›', style: style.copyWith(color: t.muted)),
     );
     final folders = path.map((n) => n.summary).where((e) => e.isNotEmpty);
     return Row(
       children: [
         Icon(FLucideIcons.house, size: t.icons.lg, color: t.accent),
-        SizedBox(width: t.space.md),
+        SizedBox(width: t.space.cardPadding),
         Flexible(
           child: scoped
               ? FTappable(
@@ -227,7 +227,12 @@ class NarrowCrumbs extends StatelessWidget {
       key: const Key('content-crumbs'),
       width: double.infinity,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(t.space.md, t.space.xs, t.space.md, 0),
+        padding: EdgeInsets.fromLTRB(
+          t.space.cardPadding,
+          t.space.inlineGapTight,
+          t.space.cardPadding,
+          0,
+        ),
         child: ScopeCrumbs(state: state, label: view, compact: true),
       ),
     );
@@ -367,10 +372,10 @@ class ScopeText extends StatelessWidget {
     final t = tokensOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        t.space.md,
-        t.space.sm,
-        t.space.md,
-        t.space.sm,
+        t.space.cardPadding,
+        t.space.inlineGap,
+        t.space.cardPadding,
+        t.space.inlineGap,
       ),
       child: SizedBox(
         width: double.infinity,
