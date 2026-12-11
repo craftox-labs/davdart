@@ -28,17 +28,12 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
       // The way into a hidden Space, which has no avatar on the rail (and on a
       // phone the palette is hard to reach).
       if (isHidden && !on)
-        NoteMenuItem(
-          'Open',
-          FLucideIcons.folderOpen,
-          () async {
-            if (!await state.switchSpace(sp.id)) return;
-            state.openPanel(state.resolveSection(Section.projects));
-          },
-          key: Key('ws-menu-open-${sp.id}'),
-        ),
+        NoteMenuItem('Open', FLucideIcons.folderOpen, () async {
+          if (!await state.switchSpace(sp.id)) return;
+          state.openPanel(state.resolveSection(Section.projects));
+        }, key: Key('ws-menu-open-${sp.id}')),
       NoteMenuItem(
-        'Settings…',
+        isUserSpace ? 'Home settings…' : 'Settings…',
         FLucideIcons.settings,
         () => showEditWorkspaceDialog(
           context,

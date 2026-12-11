@@ -387,38 +387,26 @@ class _WorkspacesGroup extends _Section {
             showNewSpaceDialog(context, state);
           }),
           if (state.currentSpaceId != null) ...[
-            _item(FLucideIcons.settings, 'Workspace settings…', () {
-              onPick();
-              showEditWorkspaceDialog(context, state);
-            }),
             _item(
-              FLucideIcons.trash2,
-              'Delete this workspace…',
-              currentIsUserSpace
-                  ? null
-                  : () {
-                      onPick();
-                      showDeleteSpaceDialog(context, state);
-                    },
-              hint: currentIsUserSpace
-                  ? 'Your own workspace stays on this device.'
-                  : null,
+              FLucideIcons.settings,
+              currentIsUserSpace ? 'Home settings…' : 'Workspace settings…',
+              () {
+                onPick();
+                showEditWorkspaceDialog(context, state);
+              },
             ),
-            if (state.currentOnServer)
-              _item(
-                FLucideIcons.cloudOff,
-                'Delete from server…',
-                currentIsUserSpace
-                    ? null
-                    : () {
-                        onPick();
-                        showDeleteFromServerDialog(context, state);
-                      },
-                key: const Key('space-server-delete'),
-                hint: currentIsUserSpace
-                    ? 'Your own workspace cannot be deleted from the server.'
-                    : null,
-              ),
+            // Home is never deleted: nothing to offer.
+            if (!currentIsUserSpace) ...[
+              _item(FLucideIcons.trash2, 'Delete this workspace…', () {
+                onPick();
+                showDeleteSpaceDialog(context, state);
+              }),
+              if (state.currentOnServer)
+                _item(FLucideIcons.cloudOff, 'Delete from server…', () {
+                  onPick();
+                  showDeleteFromServerDialog(context, state);
+                }, key: const Key('space-server-delete')),
+            ],
           ],
         ],
       ],

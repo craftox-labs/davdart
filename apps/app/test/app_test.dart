@@ -26,6 +26,7 @@ import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:davdart_app/ui/sidebar.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/theme/tokens.dart';
+
 import 'palette_helper.dart';
 
 class FakeSource implements NoteSource {
@@ -1145,13 +1146,18 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
-      expect(find.text('Delete this workspace…'), findsOneWidget);
+      // The open Space is the personal one: Home settings, nothing to delete.
+      expect(find.text('Home settings…'), findsOneWidget);
+      expect(find.text('Workspace settings…'), findsNothing);
+      expect(find.text('Delete this workspace…'), findsNothing);
+      expect(find.text('Delete from server…'), findsNothing);
       await t.tap(find.text('New Workspace…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-name')), 'Inbox');
       await t.tap(find.byKey(const Key('space-create')));
       await t.pumpAndSettle();
       // The Spaces panel stays open: no second press (it would fold it).
+      expect(find.text('Delete this workspace…'), findsOneWidget);
       await t.tap(find.text('Workspace settings…'));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('space-rename-name')), 'Later');
@@ -1219,7 +1225,6 @@ void main() {
       final all = await s.searchAllSpaces('DECISIONS', allSpaces: true);
       expect(all.map((h) => h.space.name).toSet(), {'Planning', 'Inbox'});
     });
-
   });
 
   group('shell frame', () {
@@ -1492,7 +1497,7 @@ void main() {
       expect(state.section, Section.account);
       expect(find.text('On this device only'), findsNWidgets(1));
       expect(find.text('New Workspace…'), findsOneWidget);
-      expect(find.text('Workspace settings…'), findsOneWidget);
+      expect(find.text('Home settings…'), findsOneWidget);
       // The user space always exists and is not managed here.
       expect(find.byKey(const Key('space-planning')), findsNothing);
       expect(find.byKey(Key('space-${state.spaces.last.id}')), findsOneWidget);
@@ -1581,7 +1586,14 @@ void main() {
       }
       // A personal section's surface is its page and the old Overview is
       // gone: both land on the workspace's Projects panel.
-      for (final saved in ['notes', 'tasks', 'events', 'inbox', 'overview', 'search']) {
+      for (final saved in [
+        'notes',
+        'tasks',
+        'events',
+        'inbox',
+        'overview',
+        'search',
+      ]) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
