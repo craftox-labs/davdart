@@ -6,6 +6,7 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/inbox_view.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/ui/card_box.dart';
+import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/services.dart';
@@ -102,7 +103,10 @@ void main() {
     expect(_k('inbox-detail-empty'), findsOneWidget);
     await _select(t, 'k');
     expect(t.widget<Text>(_k('inbox-detail-title')).data, 'Look at the task');
-    expect(t.widget<Text>(_k('inbox-detail-meta')).data, '@claude · 40 min ago');
+    expect(
+      t.widget<Text>(_k('inbox-detail-meta')).data,
+      '@claude · 40 min ago',
+    );
     expect(t.widget<Text>(_k('inbox-target-title')).data, 'Ship it');
     expect(_k('inbox-target-body'), findsOneWidget);
     expect(find.text('Do the thing'), findsOneWidget);
@@ -147,7 +151,10 @@ void main() {
     // With nothing selected the right pane is a card too.
     expect(_k('inbox-detail-empty'), findsOneWidget);
     expect(
-      find.ancestor(of: _k('inbox-detail-empty'), matching: find.byType(CardBox)),
+      find.ancestor(
+        of: _k('inbox-detail-empty'),
+        matching: find.byType(CardBox),
+      ),
       findsOneWidget,
     );
     expect(
@@ -156,55 +163,59 @@ void main() {
     );
   });
 
-  testWidgets('only the kinds with open items get a tab; all fit in the list column', (
-    t,
-  ) async {
-    await _app(t);
-    // The fixture holds mentions and a request: no Assigned or Captured.
-    expect(_k('inbox-tab-all'), findsOneWidget);
-    expect(_k('inbox-tab-mentions'), findsOneWidget);
-    expect(_k('inbox-tab-requests'), findsOneWidget);
-    expect(_k('inbox-tab-assignments'), findsNothing);
-    expect(_k('inbox-tab-captured'), findsNothing);
-    // Text tabs with their counts, content-sized, inside the list column.
-    expect(find.text('Mentions 3'), findsOneWidget);
-    expect(find.text('Requests 1'), findsOneWidget);
-    final list = t.getRect(_k('inbox-split-list'));
-    for (final n in ['all', 'mentions', 'requests']) {
-      final r = t.getRect(_k('inbox-tab-$n'));
-      expect(r.left, greaterThanOrEqualTo(list.left), reason: n);
-      expect(r.right, lessThanOrEqualTo(list.right), reason: n);
-    }
-    expect(
-      t.getRect(_k('inbox-tab-all')).width,
-      lessThan(t.getRect(_k('inbox-tab-mentions')).width),
-    );
-    // Never a sideways scroll in the tabs.
-    expect(
-      find.descendant(
-        of: _k('inbox-split-list'),
-        matching: find.byWidgetPredicate(
-          (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+  testWidgets(
+    'only the kinds with open items get a tab; all fit in the list column',
+    (t) async {
+      await _app(t);
+      // The fixture holds mentions and a request: no Assigned or Captured.
+      expect(_k('inbox-tab-all'), findsOneWidget);
+      expect(_k('inbox-tab-mentions'), findsOneWidget);
+      expect(_k('inbox-tab-requests'), findsOneWidget);
+      expect(_k('inbox-tab-assignments'), findsNothing);
+      expect(_k('inbox-tab-captured'), findsNothing);
+      // Text tabs with their counts, content-sized, inside the list column.
+      expect(find.text('Mentions 3'), findsOneWidget);
+      expect(find.text('Requests 1'), findsOneWidget);
+      final list = t.getRect(_k('inbox-split-list'));
+      for (final n in ['all', 'mentions', 'requests']) {
+        final r = t.getRect(_k('inbox-tab-$n'));
+        expect(r.left, greaterThanOrEqualTo(list.left), reason: n);
+        expect(r.right, lessThanOrEqualTo(list.right), reason: n);
+      }
+      expect(
+        t.getRect(_k('inbox-tab-all')).width,
+        lessThan(t.getRect(_k('inbox-tab-mentions')).width),
+      );
+      // Never a sideways scroll in the tabs.
+      expect(
+        find.descendant(
+          of: _k('inbox-split-list'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is SingleChildScrollView &&
+                w.scrollDirection == Axis.horizontal,
+          ),
         ),
-      ),
-      findsNothing,
-    );
-  });
+        findsNothing,
+      );
+    },
+  );
 
-  testWidgets('a kind that empties loses its tab and the selection falls back', (
-    t,
-  ) async {
-    final s = await _app(t);
-    await _tapTab(t, 'requests');
-    await t.pumpAndSettle();
-    expect(_k('inbox-item-r'), findsOneWidget);
-    expect(_k('inbox-item-e'), findsNothing);
-    await s.closeInboxItem('r');
-    await t.pumpAndSettle();
-    expect(_k('inbox-tab-requests'), findsNothing);
-    // Back on All, which lists what is left.
-    expect(_k('inbox-item-e'), findsOneWidget);
-  });
+  testWidgets(
+    'a kind that empties loses its tab and the selection falls back',
+    (t) async {
+      final s = await _app(t);
+      await _tapTab(t, 'requests');
+      await t.pumpAndSettle();
+      expect(_k('inbox-item-r'), findsOneWidget);
+      expect(_k('inbox-item-e'), findsNothing);
+      await s.closeInboxItem('r');
+      await t.pumpAndSettle();
+      expect(_k('inbox-tab-requests'), findsNothing);
+      // Back on All, which lists what is left.
+      expect(_k('inbox-item-e'), findsOneWidget);
+    },
+  );
 
   testWidgets('too narrow for the labels, the kinds become icons with counts', (
     t,
@@ -213,13 +224,16 @@ void main() {
     expect(find.text('All 4'), findsOneWidget);
     expect(find.text('Mentions 3'), findsNothing);
     final mentions = _k('inbox-tab-mentions');
-    expect(find.descendant(of: mentions, matching: find.text('3')), findsOneWidget);
-    expect(find.descendant(of: mentions, matching: find.byType(Icon)), findsOneWidget);
     expect(
-      find.descendant(
-        of: _k('inbox-tab-requests'),
-        matching: find.text('1'),
-      ),
+      find.descendant(of: mentions, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: mentions, matching: find.byType(Icon)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _k('inbox-tab-requests'), matching: find.text('1')),
       findsOneWidget,
     );
     // Still a working tab.
@@ -262,15 +276,16 @@ void main() {
     await t.pumpAndSettle();
     expect(s.taskById('tk')!.boardStatus, 'doing');
     expect(
-      find.descendant(of: _k('inbox-target-status'), matching: find.text('Doing')),
+      find.descendant(
+        of: _k('inbox-target-status'),
+        matching: find.text('Doing'),
+      ),
       findsOneWidget,
     );
     expect(s.workspacePage, WorkspacePage.inbox);
   });
 
-  testWidgets('note and event targets take a reply without leaving', (
-    t,
-  ) async {
+  testWidgets('note and event targets take a reply without leaving', (t) async {
     final s = await _app(t);
     await _select(t, 'n');
     await _reply(t, 'note reply');
@@ -339,7 +354,12 @@ void main() {
           summary: 'Projects',
           categories: [folderTag, projectsTag],
         ),
-        Note(uid: 'p', summary: 'Alpha', parentUid: 'c', categories: [folderTag]),
+        Note(
+          uid: 'p',
+          summary: 'Alpha',
+          parentUid: 'c',
+          categories: [folderTag],
+        ),
         Note(uid: 'pn', summary: 'Plan', parentUid: 'p'),
         Note(
           uid: 'pb',
@@ -571,12 +591,15 @@ void main() {
     expect(s.inboxView.tab, InboxTab.mentions);
     expect(s.inboxView.status, InboxStatus.all);
     expect(
-      t.widget<EditableText>(
-        find.descendant(
-          of: _k('inbox-search'),
-          matching: find.byType(EditableText),
-        ),
-      ).controller.text,
+      t
+          .widget<EditableText>(
+            find.descendant(
+              of: _k('inbox-search'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text,
       'Look at the',
     );
     // Only the mentions listed, the same item in the pane, the filter badge.
@@ -1071,6 +1094,69 @@ void main() {
       expect(_k('inbox-target-status-doing'), findsNothing);
       expect(_k('inbox-detail-close'), findsNothing);
       expect(_k('inbox-detail-close-next'), findsNothing);
+    });
+  });
+
+  group('phone Back through a live Inbox detail', () {
+    const size = Size(390, 800);
+
+    testWidgets('detail to detail to list to Home', (t) async {
+      final s = await _app(t, size: size);
+      await _select(t, 'n');
+      expect(s.shownInboxDetail, 'n');
+      expect(s.canNavBack, isTrue);
+      // Another detail opened from the first (state-level: one chain).
+      s.openInboxDetail('k');
+      await t.pumpAndSettle();
+      expect(s.shownInboxDetail, 'k');
+      expect(s.navHistory.entries.last.inboxUid, 'n');
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.shownInboxDetail, 'n');
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.shownInboxDetail, isNull);
+      expect(s.workspacePage, WorkspacePage.inbox);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.atHomePlace, isTrue);
+    });
+
+    testWidgets('an item opened from a detail returns to that uid', (t) async {
+      final s = await _app(t, size: size);
+      await _select(t, 'n');
+      await t.tap(_k('inbox-detail-open'));
+      await t.pumpAndSettle();
+      expect(s.activeTab, isNotNull);
+      expect(s.navBack(), isTrue);
+      await t.pumpAndSettle();
+      expect(s.activeTab, isNull);
+      expect(s.shownInboxDetail, 'n');
+    });
+
+    testWidgets('system back and canNavBack agree', (t) async {
+      final s = await _app(t, size: size);
+      await s.openNote('doc');
+      await t.pumpAndSettle();
+      // Menu to the Inbox page: the item is stacked, the page is not Home.
+      s.showPersonalPage(Section.inbox);
+      await t.pumpAndSettle();
+      expect(s.canNavBack, isTrue);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(s.activeTab, const DocTab.note('doc'));
+    });
+
+    testWidgets('growing to wide clears the stack', (t) async {
+      final s = await _app(t, size: size);
+      await _select(t, 'n');
+      expect(s.navHistory.isEmpty, isFalse);
+      t.view.physicalSize = const Size(1280, 900);
+      await t.pumpAndSettle();
+      expect(s.navHistory.isEmpty, isTrue);
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+      expect(s.navHistory.isEmpty, isTrue);
     });
   });
 }

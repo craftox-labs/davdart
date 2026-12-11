@@ -63,11 +63,7 @@ enum Section {
 /// The sections that fill the side panel. Every other section's surface is
 /// its page (or, for the retired [Section.overview], nothing), so it can
 /// never be the panel's section.
-const panelSections = {
-  Section.projects,
-  Section.account,
-  Section.settings,
-};
+const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
 enum ProjectTab { overview, board, calendar, notes }
@@ -291,9 +287,7 @@ class AppState extends ChangeNotifier {
   /// The agents of the connected server (cached for the session). Built on
   /// first use; the API defaults to `/agents-api/` with the account login.
   AgentsRoster get agents => _agents ??= (AgentsRoster(
-    () =>
-        _agentsApi ??
-        HttpAgentsApi(credentials: () => catalog?.account),
+    () => _agentsApi ?? HttpAgentsApi(credentials: () => catalog?.account),
   )..addListener(notifyListeners));
 
   /// The agent names for the Assignee picker. Starts the one-time load of the
@@ -404,27 +398,46 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// The phone's Back stack (pages the user came from when opening an item
-  /// from another item). Only fed while [narrow].
+  /// The phone's Back stack: the places the user came through (page, open
+  /// item, Inbox detail, folder scope). Only fed while [narrow].
   final NavHistory navHistory = NavHistory();
 
-  /// Set by the shell: the side menu or the open-items grid is showing, so an
-  /// item opened from there starts fresh instead of stacking.
-  bool chromeOpen = false;
-
-  /// Remembers the page being left when [to] is opened from an item (phone
-  /// only; Home, the menu and the grid start fresh).
-  void _pushHistory(DocTab to) {
-    if (!narrow) return;
-    final from = activeTab;
-    if (chromeOpen || from == null || from == to) {
-      if (chromeOpen || from == null) navHistory.clear();
-      return;
-    }
-    navHistory.push(from);
+  /// Where the user is now, as a stack entry.
+  NavPlace get currentPlace {
+    final tab = activeTab;
+    return NavPlace(
+      tab: tab,
+      page: tab == null ? workspacePage : null,
+      inboxUid: shownInboxDetail,
+      scope: tab == null ? scopeUid : null,
+    );
   }
 
-  bool _tabUsable(DocTab t) => t != activeTab && _tabAlive(t);
+  /// Remembers the current place as the one to return to (phone only; Home
+  /// itself is the fallback, never stacked).
+  void _pushPlace() {
+    if (!narrow) return;
+    final here = currentPlace;
+    if (!here.isRoot) navHistory.push(here);
+  }
+
+  /// Remembers the page being left when [to] is opened (phone only).
+  void _pushHistory(DocTab to) {
+    if (activeTab == to) return;
+    _pushPlace();
+  }
+
+  bool _placeUsable(NavPlace p) {
+    final t = p.tab;
+    if (t != null) return p != currentPlace && _tabAlive(t);
+    final uid = p.inboxUid;
+    if (uid != null && inboxItemById(uid) == null) return false;
+    // A deleted folder scope is dropped: the place is what is left of it.
+    final scope = p.scope;
+    final gone = scope != null && tree.find(scope) == null;
+    final effective = gone ? NavPlace(page: p.page, inboxUid: p.inboxUid) : p;
+    return effective != currentPlace;
+  }
 
   bool _tabAlive(DocTab t) {
     final o = sessionFor(t);
@@ -435,20 +448,48 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  /// Whether Back has a page to return to (the phone's top bar shows it).
+  /// Whether the main area shows Home itself (or the workspace's Overview,
+  /// its Home), whatever its scope.
+  bool get atHomePlace =>
+      activeTab == null &&
+      shownInboxDetail == null &&
+      (workspacePage == null || workspacePage == WorkspacePage.overview);
+
+  /// Whether Back has a place to return to (the phone's top bar shows it).
   bool get canNavBack {
-    if (activeTab == null) navHistory.clear();
-    navHistory.prune(_tabUsable);
-    return narrow && !navHistory.isEmpty;
+    if (!narrow) return false;
+    navHistory.prune(_placeUsable);
+    return !navHistory.isEmpty || shownInboxDetail != null;
   }
 
-  /// Back to the page the current one was opened from. False when none is
-  /// left.
+  /// Back to the previous place. False when none is left.
   bool navBack() {
-    final t = narrow && canNavBack ? navHistory.pop(_tabUsable) : null;
-    if (t == null) return false;
-    _showPage(t);
-    return true;
+    if (!narrow) return false;
+    final p = canNavBack ? navHistory.pop(_placeUsable) : null;
+    if (p != null) {
+      _restorePlace(p);
+      return true;
+    }
+    if (shownInboxDetail != null) {
+      closeInboxDetail();
+      return true;
+    }
+    return false;
+  }
+
+  void _restorePlace(NavPlace p) {
+    final tab = p.tab;
+    if (tab != null) {
+      _show(tab);
+      return;
+    }
+    _show(null);
+    session.workspacePage = p.page;
+    final scope = p.scope;
+    if (scope != null && tree.find(scope) != null) _scopeTo(scope);
+    inboxDetailUid = p.inboxUid;
+    bulk.clear();
+    notifyListeners();
   }
 
   /// The uid and name of the item [uid] sits inside: its parent note, folder,
@@ -502,7 +543,13 @@ class AppState extends ChangeNotifier {
 
   /// Set by the shell: the narrow layout is showing. It has no peek pane, so
   /// opening an item always opens it as a main tab.
-  bool narrow = false;
+  bool get narrow => _narrow;
+  bool _narrow = false;
+  set narrow(bool v) {
+    // Wide never stacks: entries from a narrower spell must not come back.
+    if (_narrow && !v) navHistory.clear();
+    _narrow = v;
+  }
 
   /// Narrow: the inbox item shown in the main body in place of the Inbox page
   /// (inside the chrome); null shows the list. Cleared by any other page.
@@ -519,6 +566,7 @@ class AppState extends ChangeNotifier {
       : null;
 
   void openInboxDetail(String uid) {
+    if (shownInboxDetail != uid) _pushPlace();
     inboxDetailUid = uid;
     notifyListeners();
   }
@@ -753,6 +801,12 @@ class AppState extends ChangeNotifier {
   /// palette entry). Home is personal, so it clears the project scope and the
   /// personal page that was showing.
   void showHome() {
+    _showHomePlace();
+    // Home starts a fresh Back stack.
+    navHistory.clear();
+  }
+
+  void _showHomePlace() {
     // Home is the personal view: any workspace page is left.
     session.workspacePage = null;
     _show(null);
@@ -813,7 +867,8 @@ class AppState extends ChangeNotifier {
   /// user's own Space treats Overview as Home (it has no dashboard page).
   void showWorkspacePage(WorkspacePage p) {
     final was = workspacePage;
-    showHome();
+    final from = currentPlace;
+    _showHomePlace();
     // The user's own Space has no Overview page: that is its Home.
     session.workspacePage = p == WorkspacePage.overview && isUserSpaceMounted
         ? null
@@ -821,6 +876,8 @@ class AppState extends ChangeNotifier {
     // A pick belongs to the view it was made in, as a section or tab change
     // clears it.
     if (workspacePage != was) bulk.clear();
+    // The page being left is where Back returns to (phone only).
+    if (narrow && from != currentPlace && !from.isRoot) navHistory.push(from);
     notifyListeners();
   }
 
@@ -2501,7 +2558,8 @@ class AppState extends ChangeNotifier {
     // (the same test as [homeItemsIn]).
     final noteNode = tree.find(target)?.note;
     final onBoard =
-        isTask || (noteNode != null && PlanItem.fromNote(noteNode).status != null);
+        isTask ||
+        (noteNode != null && PlanItem.fromNote(noteNode).status != null);
     final project = projectIndex.projectOf(target)?.uid;
     if (!narrow) {
       if (project != null) {

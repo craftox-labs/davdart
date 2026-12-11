@@ -311,18 +311,17 @@ class _ShellState extends State<Shell>
         MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint;
   }
 
-  /// Narrow Back: the grid or the menu first, then the Inbox detail (to the
-  /// list), then an open item or view (to Home). False when nothing is left to close (the app may be left).
+  /// Narrow Back: the grid or the menu first, then the previous place on the
+  /// stack (a page, an item, an Inbox detail), then Home. False when nothing
+  /// is left to close (the app may be left).
   bool _back() {
     final state = widget.state;
     if (_gridOpen || _menuOpen) {
       setState(() => _gridOpen = _menuOpen = false);
-    } else if (state.shownInboxDetail != null) {
-      state.closeInboxDetail();
     } else if (state.navBack()) {
-      // Back to the page this one was opened from.
-    } else if (state.activeTab != null) {
-      state.activateTab(null);
+      // Back to the place this one was reached from.
+    } else if (!state.atHomePlace) {
+      state.showHome();
     } else {
       return false;
     }
@@ -506,7 +505,9 @@ class _ShellState extends State<Shell>
                     WorkspacePage.inbox =>
                       !wide && state.shownInboxDetail != null
                           ? InboxDetailPage(
-                              key: ValueKey('inbox-detail-${state.inboxDetailUid}'),
+                              key: ValueKey(
+                                'inbox-detail-${state.inboxDetailUid}',
+                              ),
                               state: state,
                               uid: state.inboxDetailUid!,
                             )
@@ -633,7 +634,6 @@ class _ShellState extends State<Shell>
     }
 
     final narrowBar = !wide && !state.noSpace;
-    state.chromeOpen = _menuOpen || _gridOpen;
     Widget content = FScaffold(
       childPad: false,
       header: split || !showTopBar
@@ -877,10 +877,7 @@ class _ShellState extends State<Shell>
         // Home; only from Home does it leave the app.
         canPop:
             wide ||
-            !(_gridOpen ||
-                _menuOpen ||
-                state.shownInboxDetail != null ||
-                state.activeTab != null),
+            !(_gridOpen || _menuOpen || state.canNavBack || !state.atHomePlace),
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },

@@ -216,7 +216,7 @@ void main() {
     testWidgets('phone: one gap between tiles, cards and columns', (t) async {
       await _app(t, size: const Size(390, 900), viaPanel: false);
       expect(t.takeException(), isNull);
-      final gap = Tokens.light.space.cardGap;
+      final gap = Tokens.light.phone.space.cardGap;
       Rect r(String k) => t.getRect(_k(k));
       final tiles = [
         for (final i in ['projects', 'tasks', 'rate', 'events'])
