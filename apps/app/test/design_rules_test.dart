@@ -416,6 +416,12 @@ final _rules = <_Rule>[
     bad: 'WorkspaceAvatar(name: n, size: 20)',
   ),
   _Rule(
+    'a bare count in a Text is the shared CountBadge',
+    RegExp(r"Text\(\s*'\$\{?[\w.]*(?:count|Count)\w*\}?'"),
+    only: RegExp(r'lib/ui/'),
+    bad: "Text('\${s.count}', style: t.type.bodyStyle)",
+  ),
+  _Rule(
     'who acted is the shared IdentityMark / AuthorLine, not a bare user or bot glyph',
     RegExp(r'FLucideIcons\.(?:bot|user)\b'),
     exempt: {'lib/ui/identity.dart'},

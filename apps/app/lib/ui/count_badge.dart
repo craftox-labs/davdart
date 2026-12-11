@@ -4,8 +4,9 @@ import 'theme.dart';
 
 /// How a [CountBadge] reads: a filled accent pill (hidden columns), quiet
 /// muted text (a section's item count), a tinted danger pill (overdue) or the
-/// outlined square of the narrow top bar.
-enum BadgeTone { accent, muted, danger, outline }
+/// outlined square of the narrow top bar. [value] is a figure in a list of
+/// stats (body text, not quiet).
+enum BadgeTone { accent, muted, danger, outline, value }
 
 /// The one count badge: [count] (or [text]) in the tone's shape and colours,
 /// built from the badge tokens so no site hand-builds its own box.
@@ -15,6 +16,7 @@ class CountBadge extends StatelessWidget {
     super.key,
     this.tone = BadgeTone.muted,
     this.text,
+    this.color,
   });
 
   final int count;
@@ -22,6 +24,10 @@ class CountBadge extends StatelessWidget {
   /// Overrides the label; [count] still sizes the square outline.
   final String? text;
   final BadgeTone tone;
+
+  /// Overrides the colour of the quiet [BadgeTone.muted] count (a selected
+  /// segment's count reads in the foreground colour).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +73,12 @@ class CountBadge extends StatelessWidget {
           child: Text(label, style: t.type.labelStyle),
         );
       case BadgeTone.muted:
-        return Text(label, style: t.type.captionStyle.copyWith(color: t.muted));
+        return Text(
+          label,
+          style: t.type.captionStyle.copyWith(color: color ?? t.muted),
+        );
+      case BadgeTone.value:
+        return Text(label, style: t.type.bodyStyle);
     }
   }
 }
