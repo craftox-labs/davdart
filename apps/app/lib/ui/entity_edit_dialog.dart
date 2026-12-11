@@ -66,7 +66,7 @@ Future<void> showEntityEditDialog(
   return showAppDialog(
     context,
     title: title,
-    width: tokensOf(context).sizes.dialogStandard,
+    width: tokensOf(context).sizes.dialogWide,
     content: StatefulBuilder(
       builder: (ctx, setLocal) {
         final t = tokensOf(ctx);
