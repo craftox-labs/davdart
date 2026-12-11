@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
 // Both phones are below the 600px stack breakpoint, so the taller one is
@@ -56,6 +58,25 @@ Future<void> _section(WidgetTester t, String name) async {
   if (_k('rail-$name').evaluate().isEmpty) await _openMenu(t);
   await t.tap(_k('rail-$name'));
   await t.pumpAndSettle();
+}
+
+/// A phone app with a Space catalog and Home (the user Space) mounted: its side
+/// menu is the icon strip alone (no panel).
+Future<AppState> _pumpHomeStrip(WidgetTester t, Size size) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final prefs = MemoryStorage();
+  final c = catalogWithPlanning(
+    prefs,
+    planningSeed: SeedNotes([_note('a', 'Alpha')]),
+  );
+  final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+  await s.load();
+  if (!s.isUserSpaceMounted) await s.switchSpace(c.userSpaceId!);
+  await t.pumpWidget(DavdartApp(state: s));
+  await t.pumpAndSettle();
+  return s;
 }
 
 Future<AppState> _pumpState(
@@ -153,6 +174,10 @@ void main() {
         final strip = t.getRect(_k('icon-rail'));
         expect(strip.left, 0);
         expect(strip.width, lessThan(60));
+        // With a panel the menu fills the body: no page sliver, no scrim.
+        expect(t.getRect(_k('side-menu')).right, size.width);
+        expect(t.getRect(_k('projects-view')).right, size.width);
+        expect(_k('side-menu-scrim'), findsNothing);
         expect(
           t.getRect(_k('rail-notes')).left,
           greaterThanOrEqualTo(strip.left),
@@ -199,19 +224,21 @@ void main() {
         _noError(t);
       });
 
-      atShort('the menu is a drawer: the page stays, a tap beside it closes', (
-        t,
-      ) async {
-        await pumpTasksApp(t, notes: [_note('n1', 'Alpha')], size: size);
-        await _openMenu(t);
-        expect(_k('side-menu-scrim'), findsOneWidget);
-        // The drawer leaves a sliver of the page on its right.
-        expect(t.getRect(_k('icon-rail')).right, lessThan(size.width - 16));
-        await t.tapAt(Offset(size.width - 6, size.height / 2));
-        await t.pumpAndSettle();
-        expect(_k('side-menu'), findsNothing);
-        _noError(t);
-      });
+      atShort(
+        'strip-only menu is a drawer: the page stays, a tap beside closes',
+        (t) async {
+          await _pumpHomeStrip(t, size);
+          await _openMenu(t);
+          expect(_k('projects-view'), findsNothing);
+          expect(_k('side-menu-scrim'), findsOneWidget);
+          // The drawer leaves a sliver of the page on its right.
+          expect(t.getRect(_k('icon-rail')).right, lessThan(size.width - 16));
+          await t.tapAt(Offset(size.width - 6, size.height / 2));
+          await t.pumpAndSettle();
+          expect(_k('side-menu'), findsNothing);
+          _noError(t);
+        },
+      );
 
       atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);
@@ -467,8 +494,10 @@ void main() {
         _noError(t);
       });
 
-      atShort('the strip ends with Settings below a gap', (t) async {
+      atShort('the strip ends with Settings below a gap, no Search', (t) async {
         final s = await pumpTasksApp(t, size: size);
+        // Search is the bottom bar's, not the strip's.
+        expect(_k('bar-search'), findsOneWidget);
         await _openMenu(t);
         // The sections in rail order, then Settings (no sign-in here).
         final ys = [
@@ -478,7 +507,6 @@ void main() {
             'rail-notes',
             'rail-tasks',
             'rail-events',
-            'rail-search',
             'rail-settings',
           ])
             t.getRect(_k(k)).top,
@@ -488,7 +516,7 @@ void main() {
         // than between two items of one group.
         final step = ys[1] - ys[0];
         expect(ys[5] - ys[4], greaterThan(step)); // lists -> tools
-        expect(ys[6] - ys[5], step); // within the tools
+        expect(_k('rail-search'), findsNothing);
         // The strip is 44dp targets.
         expect(t.getRect(_k('rail-notes')).height, 44);
         // Workspaces are managed in Account, which needs a catalog: with one
@@ -530,11 +558,10 @@ void main() {
         _noError(t);
       });
 
-      atShort('Search on the strip opens the palette', (t) async {
+      atShort('Search is the bottom bar only: it opens the palette', (t) async {
         final s = await pumpTasksApp(t, size: size);
-        await _openMenu(t);
         final before = s.section;
-        await t.tap(_k('rail-search'));
+        await t.tap(_k('bar-search'));
         await t.pumpAndSettle();
         expect(_k('palette'), findsOneWidget);
         expect(s.section, before);
