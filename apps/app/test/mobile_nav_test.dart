@@ -309,6 +309,33 @@ void main() {
         }
       });
 
+      atShort('a view tab has a full-width Board/List switch that switches', (
+        t,
+      ) async {
+        final s = await pumpTasksApp(t, size: size);
+        expect(_k('view-switch'), findsNothing);
+        await t.runAsync(() => s.saveView('V'));
+        s.applyView(s.savedViews.single);
+        await t.pumpAndSettle();
+        expect(_k('view-switch'), findsOneWidget);
+        final bar = t.getRect(_k('top-bar'));
+        expect(
+          t.getRect(_k('view-switch')).top,
+          greaterThanOrEqualTo(bar.bottom),
+        );
+        expect(
+          t.getSize(_k('view-switch')).width,
+          greaterThan(size.width - 40),
+        );
+        await t.tap(_k('view-switch-list'));
+        await t.pumpAndSettle();
+        expect(s.view, ViewMode.list);
+        await t.tap(_k('view-switch-board'));
+        await t.pumpAndSettle();
+        expect(s.view, ViewMode.board);
+        _noError(t);
+      });
+
       atShort('the Space chip is a joined tab on the top bar edge', (t) async {
         await pumpTasksApp(t, size: size);
         final chip = find.descendant(

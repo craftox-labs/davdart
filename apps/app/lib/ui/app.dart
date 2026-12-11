@@ -47,6 +47,7 @@ import 'parts.dart';
 import 'project_overview.dart';
 import 'resize_handle.dart';
 import 'scope_bar.dart';
+import 'segmented.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
@@ -478,6 +479,27 @@ class _ShellState extends State<Shell>
               if (!wide && state.activeTab != null) NarrowCrumbs(state: state),
               if (state.activeTab != null && state.mainProjectUid == null)
                 ScopeText(state: state),
+              // Phone: the Board/List switch is not in the top bar (one
+              // icon there); it sits here, full width, on a view tab.
+              if (!wide &&
+                  state.activeTab != null &&
+                  state.mainProjectUid == null)
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: t.space.cardPadding,
+                    vertical: t.space.sm,
+                  ),
+                  child: Segmented<ViewMode>(
+                    key: const Key('view-switch'),
+                    fullWidth: true,
+                    value: state.view,
+                    onChanged: state.setView,
+                    segments: const [
+                      Segment(ViewMode.board, 'Board', 'view-switch-board'),
+                      Segment(ViewMode.list, 'List', 'view-switch-list'),
+                    ],
+                  ),
+                ),
               if (state.activeTab == null)
                 Expanded(
                   child: switch (state.workspacePage) {
