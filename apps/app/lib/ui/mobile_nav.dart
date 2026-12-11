@@ -385,33 +385,6 @@ class SideMenuPage extends StatelessWidget {
   }
 }
 
-/// The first line of text worth showing on a card of [tab].
-String tabPreview(AppState state, DocTab tab) {
-  String first(String s) {
-    for (final l in s.split('\n')) {
-      final x = l.trim();
-      if (x.isNotEmpty) return x;
-    }
-    return '';
-  }
-
-  switch (tab.kind) {
-    case TabKind.note:
-      return first(state.tree.find(tab.id)?.note.description ?? '');
-    case TabKind.task:
-      return first(state.taskById(tab.id)?.description ?? '');
-    case TabKind.event:
-      final e = state.eventById(tab.id);
-      if (e == null) return '';
-      final d = first(e.description);
-      return d.isNotEmpty ? d : e.location;
-    case TabKind.view:
-      return 'Saved view';
-    case TabKind.project:
-      return 'Project';
-  }
-}
-
 /// The open items as two-column cards filling the shell body (the bars stay). A card opens its item,
 /// its X closes it (the last one leaves for Home), + adds, Done goes back.
 class OpenItemsGrid extends StatefulWidget {
@@ -473,6 +446,7 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     final spaces = [...switcherSpaces(state)];
     for (final sp in state.spaces) {
       if (!spaces.any((s) => s.id == sp.id) &&
+          !(state.catalog?.gone.contains(sp.id) ?? false) &&
           state.openTabsOf(sp.id).isNotEmpty) {
         spaces.add(sp);
       }

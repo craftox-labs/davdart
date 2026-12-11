@@ -72,7 +72,8 @@ Future<void> showFolderDestinationPicker(
             if (name == null) return;
             final uid = await state.addFolder(
               name,
-              parentUid: current,
+              // No folder chosen means Personal's top: its container.
+              parentUid: current ?? await state.ensurePersonalContainer(),
               open: false,
             );
             if (uid != null) {
