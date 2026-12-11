@@ -58,6 +58,11 @@ class WorkspaceOverviewPage extends StatelessWidget {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
+    // A tile opens the page it counts: Tasks and Calendar are workspace
+    // pages; Projects scrolls to the Portfolio card.
+    VoidCallback? toPage(WorkspacePage p, bool held) =>
+        !held ? null : () => state.guarded(() => state.showWorkspacePage(p));
+    final toTasks = toPage(WorkspacePage.tasks, state.supportsTasks);
     final tiles = StatTiles(
       keyPrefix: 'ws-tile',
       spread: true,
@@ -66,22 +71,35 @@ class WorkspaceOverviewPage extends StatelessWidget {
           'projects',
           'Projects',
           s.projects.length,
+          onPress: () {
+            final c = _portfolioKey.currentContext;
+            if (c != null) {
+              Scrollable.ensureVisible(c, duration: t.motion.medium);
+            }
+          },
           caption: '${s.completedProjects} completed',
         ),
         StatTileData(
           'tasks',
           'Tasks',
           s.taskTotal,
+          onPress: toTasks,
           caption: '${s.taskOpen} open',
         ),
         StatTileData(
           'rate',
           'Completion rate',
           s.completionRate,
+          onPress: toTasks,
           valueText: '${s.completionRate}%',
           caption: 'across all projects',
         ),
-        StatTileData('events', 'Events this week', s.eventsThisWeek),
+        StatTileData(
+          'events',
+          'Events this week',
+          s.eventsThisWeek,
+          onPress: toPage(WorkspacePage.calendar, state.supportsEvents),
+        ),
       ],
     );
     final byStatus = TasksByStatusCard(stats: s, keyPrefix: 'ws');
@@ -118,7 +136,12 @@ class WorkspaceOverviewPage extends StatelessWidget {
                     id: state.currentSpaceId,
                   ),
                 ),
-                _Portfolio(state: state, stats: s, now: clock),
+                _Portfolio(
+                  key: _portfolioKey,
+                  state: state,
+                  stats: s,
+                  now: clock,
+                ),
               ],
             ),
           ),
@@ -133,10 +156,13 @@ class WorkspaceOverviewPage extends StatelessWidget {
   }
 }
 
+final _portfolioKey = GlobalKey();
+
 /// One row per project: name, status, progress, open, overdue, next due. A
 /// press opens the project's tab. On a narrow card each row stacks its cells.
 class _Portfolio extends StatelessWidget {
   const _Portfolio({
+    super.key,
     required this.state,
     required this.stats,
     required this.now,

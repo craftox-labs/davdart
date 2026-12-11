@@ -234,6 +234,10 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
+    // The figures about tasks open the project's Board (its tasks).
+    final toBoard = uid == null || !state.supportsTasks
+        ? null
+        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.board));
     final tiles = StatTiles(
       keyPrefix: 'proj-tile',
       spread: true,
@@ -242,6 +246,7 @@ class _OverviewTab extends StatelessWidget {
           'rate',
           'Completion rate',
           s.completionRate,
+          onPress: toBoard,
           valueText: '${s.completionRate}%',
           caption: '${s.taskDone} of ${s.taskTotal} tasks done',
         ),
@@ -249,12 +254,14 @@ class _OverviewTab extends StatelessWidget {
           'tasks',
           'Tasks',
           s.taskTotal,
+          onPress: toBoard,
           caption: '${s.taskOpen} open',
         ),
         StatTileData(
           'overdue',
           'Overdue',
           project == null ? 0 : state.overdueIn(project, clock).length,
+          onPress: toBoard,
         ),
       ],
     );
@@ -506,23 +513,33 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final id = stat.id;
-    final card = CardBox(
+    Widget card({bool lit = false}) => CardBox(
       key: Key('$keyPrefix-$id'),
       constraints: fill ? null : BoxConstraints(minWidth: t.sizes.tileMin),
       padding: tilePadding(context),
+      // Hover or keyboard focus on a pressable tile: the accent border.
+      selected: lit,
       child: _body(context),
     );
     final go = stat.onPress;
-    if (go == null) return card;
+    if (go == null) return card();
     return FTappable(
       key: Key('$keyPrefix-$id-go'),
       behavior: HitTestBehavior.opaque,
-      semanticsLabel: stat.label,
+      semanticsLabel: 'Open ${stat.label}',
       onPress: go,
-      // Expanding: the card takes the row's height (its content stays at the
-      // top). Only where the height is bounded (the phone's equal-height
-      // row), not in a Grid12 cell, which measures without a height.
-      child: expand ? SizedBox.expand(child: card) : card,
+      builder: (context, states, _) {
+        final c = card(
+          lit:
+              states.contains(FTappableVariant.hovered) ||
+              states.contains(FTappableVariant.focused),
+        );
+        // Expanding: the card takes the row's height (its content stays at
+        // the top). Only where the height is bounded (the phone's
+        // equal-height row), not in a Grid12 cell, which measures without a
+        // height.
+        return expand ? SizedBox.expand(child: c) : c;
+      },
     );
   }
 
