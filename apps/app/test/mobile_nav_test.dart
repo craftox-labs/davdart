@@ -277,6 +277,65 @@ void main() {
         _noError(t);
       });
 
+      atShort('top bar: one trailing icon, pill centred on the bar', (t) async {
+        for (final scale in [1.0, 1.5]) {
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          final s = await pumpTasksApp(
+            t,
+            notes: [_note('n1', 'A very long note title that must shrink')],
+            size: size,
+          );
+          for (final long in [false, true]) {
+            if (long) {
+              await s.openNote('n1');
+              await t.pumpAndSettle();
+            }
+            expect(_k('top-subtitle'), findsNothing);
+            expect(_k('top-search'), findsNothing);
+            expect(_k('bar-search'), findsOneWidget);
+            expect(find.byIcon(FLucideIcons.refreshCw), findsOneWidget);
+            final bar = t.getRect(_k('top-bar'));
+            final tab = t.getRect(
+              find.descendant(of: _k('space-chip'), matching: _k('joined-tab')),
+            );
+            expect(tab.center.dx, closeTo(bar.center.dx, 1));
+            expect(
+              tab.left,
+              greaterThanOrEqualTo(t.getRect(_k('top-logo')).right),
+            );
+            _noError(t);
+          }
+        }
+      });
+
+      atShort('a view tab has a full-width Board/List switch that switches', (
+        t,
+      ) async {
+        final s = await pumpTasksApp(t, size: size);
+        expect(_k('view-switch'), findsNothing);
+        await t.runAsync(() => s.saveView('V'));
+        s.applyView(s.savedViews.single);
+        await t.pumpAndSettle();
+        expect(_k('view-switch'), findsOneWidget);
+        final bar = t.getRect(_k('top-bar'));
+        expect(
+          t.getRect(_k('view-switch')).top,
+          greaterThanOrEqualTo(bar.bottom),
+        );
+        expect(
+          t.getSize(_k('view-switch')).width,
+          greaterThan(size.width - 40),
+        );
+        await t.tap(_k('view-switch-list'));
+        await t.pumpAndSettle();
+        expect(s.view, ViewMode.list);
+        await t.tap(_k('view-switch-board'));
+        await t.pumpAndSettle();
+        expect(s.view, ViewMode.board);
+        _noError(t);
+      });
+
       atShort('the Space chip is a joined tab on the top bar edge', (t) async {
         await pumpTasksApp(t, size: size);
         final chip = find.descendant(

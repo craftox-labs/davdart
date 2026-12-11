@@ -47,6 +47,7 @@ import 'parts.dart';
 import 'project_overview.dart';
 import 'resize_handle.dart';
 import 'scope_bar.dart';
+import 'segmented.dart';
 import 'section_registry.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
@@ -478,6 +479,24 @@ class _ShellState extends State<Shell>
               if (!wide && state.activeTab != null) NarrowCrumbs(state: state),
               if (state.activeTab != null && state.mainProjectUid == null)
                 ScopeText(state: state),
+              // Phone: the Board/List switch is not in the top bar (one
+              // icon there); it sits here, full width, on a view tab.
+              if (!wide &&
+                  state.activeTab != null &&
+                  state.mainProjectUid == null)
+                Padding(
+                  padding: EdgeInsets.all(t.space.cardPadding),
+                  child: Segmented<ViewMode>(
+                    key: const Key('view-switch'),
+                    fullWidth: true,
+                    value: state.view,
+                    onChanged: state.setView,
+                    segments: const [
+                      Segment(ViewMode.board, 'Board', 'view-switch-board'),
+                      Segment(ViewMode.list, 'List', 'view-switch-list'),
+                    ],
+                  ),
+                ),
               if (state.activeTab == null)
                 Expanded(
                   child: switch (state.workspacePage) {
@@ -1036,8 +1055,6 @@ class TopBar extends StatelessWidget {
         label: tab == null && page != null
             ? workspacePageLabel(page)
             : state.mainPageTitle,
-        // Which workspace the page belongs to, once there is more than one.
-        subtitle: state.spaces.length > 1 ? state.currentSpaceName : null,
         onPress: open,
       ),
     );
@@ -1171,14 +1188,9 @@ class TopBar extends StatelessWidget {
             ),
           ),
           Expanded(child: _title()),
-          viewControl,
-          IconAction(
-            key: const Key('top-search'),
-            compact: true,
-            tooltip: 'Search',
-            icon: FLucideIcons.search,
-            onPress: () => showCommandPalette(context, state),
-          ),
+          // One icon on the right: the Space is named by the switcher sheet
+          // and search is in the bottom bar. The slots at both ends are the
+          // same width, so the pill is centred on the bar itself.
           Container(
             width: t.sizes.rail,
             height: t.sizes.paneHeader,

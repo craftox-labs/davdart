@@ -203,19 +203,15 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('the phone bar names the workspace under the title', (t) async {
+    testWidgets('the phone bar has no subtitle; the switcher names the Space', (
+      t,
+    ) async {
       final o = await _open();
       await _pump(t, o.app, size: const Size(360, 640));
-      expect(find.text('Planning'), findsWidgets);
-      expect(_k('top-subtitle'), findsOneWidget);
-      expect(t.widget<Text>(_k('top-subtitle')).data, 'Planning');
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('the phone bar has no subtitle with one workspace', (t) async {
-      final o = await _open(two: false);
-      await _pump(t, o.app, size: const Size(360, 640));
       expect(_k('top-subtitle'), findsNothing);
+      await t.tap(_k('space-chip'));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(_k('menu-sheet-title')).data, 'Planning');
       await t.pump(const Duration(seconds: 1));
     });
   });
