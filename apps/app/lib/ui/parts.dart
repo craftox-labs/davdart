@@ -551,7 +551,7 @@ Future<T?> showAppDialog<T>(
               child: FDialog(
                 animation: animation,
                 constraints: BoxConstraints(
-                  maxWidth: width ?? tokensOf(ctx).sizes.dialog,
+                  maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
                 ),
                 builder: (ctx, style) {
                   final t = tokensOf(ctx);

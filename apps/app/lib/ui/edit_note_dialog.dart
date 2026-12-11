@@ -77,7 +77,7 @@ Future<void> showEditNoteDialog(
   return showAppDialog(
     context,
     title: 'Edit ${editKindOf(note)}',
-    width: tokensOf(context).sizes.dialogXl,
+    width: tokensOf(context).sizes.dialogWide,
     content: StatefulBuilder(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,

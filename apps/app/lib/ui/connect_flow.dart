@@ -183,7 +183,7 @@ Future<void> showAddAgentDialog(
   return showAppDialog<void>(
     context,
     title: 'Connect an agent',
-    width: t.sizes.dialogXl,
+    width: t.sizes.dialogWide,
     busy: flow.busy,
     content: ListenableBuilder(
       listenable: Listenable.merge([flow, state.agents]),

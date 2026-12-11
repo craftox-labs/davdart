@@ -100,11 +100,7 @@ Future<void> showCommandPalette(
   if (picked == null || !context.mounted) return;
   if (picked.id != null) recents.add(picked.id!);
   await picked.run(
-    ActionContext(
-      state,
-      context,
-      openPalette: paletteOpener(context, state),
-    ),
+    ActionContext(state, context, openPalette: paletteOpener(context, state)),
   );
 }
 
@@ -429,7 +425,7 @@ class _CommandPaletteState extends State<CommandPalette> {
             t.space.lg,
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: t.sizes.dialogXl),
+            constraints: BoxConstraints(maxWidth: t.sizes.dialogWide),
             child: panel,
           ),
         ),

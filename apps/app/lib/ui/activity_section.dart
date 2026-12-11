@@ -129,7 +129,7 @@ Future<void> showHistoryDialog(
 ) => showAppDialog(
   context,
   title: 'History',
-  width: tokensOf(context).sizes.dialogLg,
+  width: tokensOf(context).sizes.dialogStandard,
   content: ListenableBuilder(
     listenable: state,
     builder: (context, _) => ActivityFeed(

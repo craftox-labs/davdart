@@ -280,7 +280,7 @@ Future<void> showMoveTaskDialog(
   return showAppDialog(
     context,
     title: 'Move "${task.summary}" to…',
-    width: tokensOf(context).sizes.dialogSm,
+    width: tokensOf(context).sizes.dialogCompact,
     content: Builder(
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -358,7 +358,7 @@ Future<void> showNewTaskDialog(
   return showAppDialog(
     context,
     title: 'New task',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) {

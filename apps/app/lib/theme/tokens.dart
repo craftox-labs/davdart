@@ -253,10 +253,20 @@ class SpaceTokens {
   double get lineNudge => xxs;
 }
 
+// One home for the values the property tokens alias: the property group keeps
+// its own names (the design guard reads them) but starts from the same
+// numbers as the shared roles, so tuning a role moves both.
+const double _radiusSmall = 6;
+const double _iconSm = 14;
+const double _rowHeight = 32;
+const double _touchTarget = 44;
+const double _dialogCompact = 360;
+const double _dialogStandard = 420;
+
 /// Corner radii.
 class RadiusTokens {
   const RadiusTokens({
-    this.small = 6,
+    this.small = _radiusSmall,
     this.control = 8,
     this.card = 8,
     this.panel = 12,
@@ -339,7 +349,7 @@ class BorderTokens {
 /// Icon sizes.
 class IconTokens {
   const IconTokens({
-    this.sm = 14,
+    this.sm = _iconSm,
     this.md = 16,
     this.lg = 18,
     this.rail = 20,
@@ -378,18 +388,16 @@ class SizeTokens {
     this.spinner = 14,
     this.statusField = 160,
     this.metaLabel = 108,
-    this.propertyRow = 32,
+    this.propertyRow = _rowHeight,
     this.headerPill = 760,
     this.headerPillMin = 532,
     this.eventTime = 56,
     this.listMarker = 22,
     this.treeIndent = 14,
     this.listIndent = 20,
-    this.dialogSm = 360,
-    this.dialog = 420,
-    this.dialogMd = 380,
-    this.dialogLg = 480,
-    this.dialogXl = 560,
+    this.dialogCompact = _dialogCompact,
+    this.dialogStandard = _dialogStandard,
+    this.dialogWide = 560,
     this.dialogHelp = 1100,
     this.helpKeys = 124,
     this.helpColumn = 320,
@@ -403,7 +411,7 @@ class SizeTokens {
     this.tabMin = 88,
     this.tabMax = 180,
     this.tabClose = 16,
-    this.touchTarget = 44,
+    this.touchTarget = _touchTarget,
     this.toolbarRow = 44,
     this.countBox = 36,
     this.spaceChipMax = 140,
@@ -521,7 +529,10 @@ class SizeTokens {
 
   final double listMarker;
   final double treeIndent, listIndent;
-  final double dialogSm, dialog, dialogMd, dialogLg, dialogXl;
+
+  /// The three dialog width roles: small prompts and property pickers,
+  /// forms, and wide editors (the palette's max width too).
+  final double dialogCompact, dialogStandard, dialogWide;
 
   /// The keyboard help dialog's widest size, the width of its key column
   /// and the least height of one binding row.
@@ -696,26 +707,26 @@ class SizeTokens {
 /// to the matching steps of the shared scales and can be tuned apart.
 class PropertyTokens {
   const PropertyTokens({
-    this.rowHeight = 32,
-    this.rowHeightTouch = 44,
-    this.rowRadius = 6,
+    this.rowHeight = _rowHeight,
+    this.rowHeightTouch = _touchTarget,
+    this.rowRadius = _radiusSmall,
     this.labelWidth = 108,
-    this.labelIcon = 14,
+    this.labelIcon = _iconSm,
     this.labelValueGap = 8,
     this.chevronGap = 6,
-    this.chevronIcon = 14,
+    this.chevronIcon = _iconSm,
     this.dividerThickness = 1,
     this.debounce = const Duration(milliseconds: 800),
-    this.popoverMinWidth = 360,
-    this.popoverMaxWidth = 420,
-    this.dialogWidth = 360,
+    this.popoverMinWidth = _dialogCompact,
+    this.popoverMaxWidth = _dialogStandard,
+    this.dialogWidth = _dialogCompact,
     this.sheetMaxRatio = 0.8,
     this.pickerPadding = 4,
-    this.pickerRowHeight = 44,
+    this.pickerRowHeight = _touchTarget,
     this.pickerRowPadding = 8,
     this.pickerRowGap = 8,
     this.pickerHintGap = 6,
-    this.pickerIcon = 14,
+    this.pickerIcon = _iconSm,
     this.pickerIndent = 12,
     this.pickerListMaxHeight = 480,
     this.pickerDividerMargin = 4,
@@ -729,7 +740,7 @@ class PropertyTokens {
     this.cardLabelTop = 6,
     this.cardLabelBottom = 2,
     this.crumbInset = 20,
-    this.crumbIcon = 14,
+    this.crumbIcon = _iconSm,
     this.crumbGap = 4,
   });
 
@@ -753,7 +764,8 @@ class PropertyTokens {
   /// Width range of a picker popover on the wide layout.
   final double popoverMinWidth, popoverMaxWidth;
 
-  /// Width of the dialogs that host a shared property picker (Set due, Move).
+  /// Width of the dialogs that host a shared property picker (Set due,
+  /// Move): the compact dialog role.
   final double dialogWidth;
 
   /// Tallest a picker sheet gets on the narrow layout, as a share of the

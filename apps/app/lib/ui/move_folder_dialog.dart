@@ -55,7 +55,7 @@ Future<void> showMoveFolderDialog(
   return showAppDialog(
     context,
     title: 'Move "${note.summary}" to…',
-    width: tokensOf(context).sizes.dialogSm,
+    width: tokensOf(context).sizes.dialogCompact,
     content: Builder(
       builder: (ctx) {
         final t = tokensOf(ctx);

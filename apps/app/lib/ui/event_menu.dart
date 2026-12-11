@@ -218,7 +218,7 @@ Future<void> showMoveEventDialog(
   return showAppDialog(
     context,
     title: 'Move "${event.summary}" to…',
-    width: tokensOf(context).sizes.dialogSm,
+    width: tokensOf(context).sizes.dialogCompact,
     content: Builder(
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -373,7 +373,7 @@ Future<String?> showNewEventDialog(
   return showAppDialog<String>(
     context,
     title: 'New event',
-    width: tokensOf(context).sizes.dialog,
+    width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) {
         final t = tokensOf(ctx);

@@ -26,7 +26,7 @@ Future<void> showAccountDialog(BuildContext context, AppState state) {
   return showAppDialog(
     context,
     title: 'Sign in',
-    width: tokensOf(context).sizes.dialogMd,
+    width: tokensOf(context).sizes.dialogCompact,
     content: StatefulBuilder(
       builder: (ctx, setState) {
         setError = setState;

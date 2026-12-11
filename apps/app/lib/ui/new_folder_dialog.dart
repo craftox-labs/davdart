@@ -33,7 +33,7 @@ Future<void> showNewFolderDialog(
   return showAppDialog(
     context,
     title: 'New folder',
-    width: tokensOf(context).sizes.dialogLg,
+    width: tokensOf(context).sizes.dialogStandard,
     content: StatefulBuilder(
       builder: (ctx, setLocal) => Column(
         mainAxisSize: MainAxisSize.min,

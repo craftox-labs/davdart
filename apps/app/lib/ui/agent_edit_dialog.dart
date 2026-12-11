@@ -43,6 +43,7 @@ class AgentEditFlow extends ChangeNotifier {
 
   /// The Spaces the agent may use.
   final SpaceAccess access;
+
   /// What the server holds for the Spaces (null: all), updated after each
   /// successful save so a later Save compares against it.
   List<String>? _savedSpaces;
@@ -120,7 +121,7 @@ Future<void> showEditAgentDialog(
   return showAppDialog<void>(
     context,
     title: 'Edit ${agent.name}',
-    width: tokensOf(context).sizes.dialogXl,
+    width: tokensOf(context).sizes.dialogWide,
     busy: flow.busy,
     content: ListenableBuilder(
       listenable: Listenable.merge([flow, state.agents]),

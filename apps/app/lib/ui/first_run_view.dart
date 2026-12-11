@@ -21,7 +21,7 @@ class FirstRunView extends StatelessWidget {
       child: SingleChildScrollView(
         padding: EdgeInsets.all(t.space.lg),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: t.sizes.dialogMd),
+          constraints: BoxConstraints(maxWidth: t.sizes.dialogCompact),
           child: Column(
             key: const Key('first-run'),
             mainAxisSize: MainAxisSize.min,
