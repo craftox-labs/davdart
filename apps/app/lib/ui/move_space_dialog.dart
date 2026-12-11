@@ -31,13 +31,13 @@ Future<void> showMoveSpaceDialog(
                 ? 'The note goes to the top level of the workspace you pick.'
                 : 'The note and the $count under it go to the top level of '
                       'the workspace you pick.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.rowGap),
           Text(
             'Moved notes get new ids and leave their earlier versions '
             'behind. A server workspace syncs them when you open it.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.cardGap),
           for (final s in others)

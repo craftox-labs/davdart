@@ -227,7 +227,7 @@ Future<void> showMoveEventDialog(
           Text(
             'The event goes to the workspace you pick. A moved event gets a '
             'new id.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.md),
           for (final s in others)

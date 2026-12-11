@@ -94,6 +94,10 @@ class TypeTokens {
   TextStyle get headingStyle => _s(heading, bold);
   TextStyle get displayStyle => _s(display, bold);
 
+  /// The one style of the helper text, notes and findings inside a dialog
+  /// (under a field or above its buttons).
+  TextStyle get dialogLabelStyle => captionStyle;
+
   /// The one title style of all pane header rows (colour comes from the
   /// caller via [Tokens.paneTitleColor]).
   TextStyle get paneTitleStyle => _s(paneTitle, paneTitleWeight);

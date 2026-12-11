@@ -289,7 +289,7 @@ Future<void> showMoveTaskDialog(
           Text(
             'The task and the tasks under it go to the top level of the '
             'workspace you pick. Moved tasks get new ids.',
-            style: tokensOf(ctx).type.captionStyle,
+            style: tokensOf(ctx).type.dialogLabelStyle,
           ),
           SizedBox(height: tokensOf(ctx).space.md),
           for (final s in others)

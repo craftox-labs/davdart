@@ -306,13 +306,13 @@ Future<void> showDeleteFromServerDialog(
               Text(
                 SpaceCatalog.backupNote,
                 key: const Key('server-delete-backup-note'),
-                style: tokensOf(ctx).type.captionStyle,
+                style: tokensOf(ctx).type.dialogLabelStyle,
               ),
             if (info.items > 0 && !backup)
               Text(
                 'Warning: without a backup the items are gone for good.',
                 key: const Key('server-delete-nobackup'),
-                style: tokensOf(ctx).type.captionStyle,
+                style: tokensOf(ctx).type.dialogLabelStyle,
               ),
             field(
               key: const Key('server-delete-name'),
