@@ -261,9 +261,13 @@ class _ItemPageBodyState extends State<ItemPageBody> {
         Expanded(
           child: SelectableBody(
             enabled: widget.selectable,
-            child: Center(
+            // Two columns run the full width like the Home grid, capped at
+            // the same `contentMax` and left-aligned beyond it; only the
+            // single-column text keeps the narrower readable `pageMax`.
+            child: Align(
+              alignment: Alignment.topLeft,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: t.sizes.pageMax),
+                constraints: BoxConstraints(maxWidth: t.sizes.contentMax),
                 child: Grid12(
                   collapse: false,
                   fill: true,
