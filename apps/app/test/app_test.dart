@@ -1354,7 +1354,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('side-header')), findsOneWidget);
+      // The personal Space's menu is the rail alone (no panel to show).
+      expect(find.byKey(const Key('side-menu')), findsOneWidget);
+      expect(find.byKey(const Key('icon-rail')), findsOneWidget);
     });
 
     testWidgets('dragging the edge resizes within limits and persists', (
