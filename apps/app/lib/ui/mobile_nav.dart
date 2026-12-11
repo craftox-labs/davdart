@@ -1,4 +1,3 @@
-
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -10,6 +9,7 @@ import 'inbox_card.dart';
 import 'key_nav_ui.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
+import 'menu_row.dart' show menuActionItem;
 import 'overflow_tip.dart';
 import 'parts.dart';
 import 'shell_frame.dart';
@@ -103,19 +103,13 @@ void showAddMenu(
       FItemGroup(
         children: [
           for (final e in entries)
-            FItem(
-              key: Key('$prefix${e.key}'),
-              prefix: Icon(e.icon, size: t.icons.md, color: t.muted),
-              title: Text(e.label),
-              onPress: () {
-                c.hide();
-                before?.call();
-                // The caller may be gone by now (the grid closes): run in
-                // a stable context when given.
-                final run = host ?? context;
-                if (run.mounted) e.run(run);
-              },
-            ),
+            menuActionItem(t, c, e.label, e.icon, () {
+              before?.call();
+              // The caller may be gone by now (the grid closes): run in
+              // a stable context when given.
+              final run = host ?? context;
+              if (run.mounted) e.run(run);
+            }, key: Key('$prefix${e.key}')),
         ],
       ),
     ];

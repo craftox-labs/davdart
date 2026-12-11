@@ -150,16 +150,24 @@ FItem menuActionItem(
   FPopoverController c,
   String label,
   IconData icon,
-  VoidCallback act, {
+  VoidCallback? act, {
   Key? key,
   VoidCallback? afterOpen,
+  bool enabled = true,
+  Widget? subtitle,
+  Widget? suffix,
 }) => FItem(
   key: key,
+  enabled: enabled,
   prefix: Icon(icon, size: t.icons.md, color: t.muted),
   title: Text(label),
-  onPress: () {
-    c.hide();
-    act();
-    afterOpen?.call();
-  },
+  subtitle: subtitle,
+  suffix: suffix,
+  onPress: act == null
+      ? null
+      : () {
+          c.hide();
+          act();
+          afterOpen?.call();
+        },
 );
