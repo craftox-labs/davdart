@@ -130,7 +130,6 @@ class FoldAllButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconAction(
     compact: true,
-    iconSize: tokensOf(context).icons.lg,
     tooltip: anyOpen ? 'Collapse all' : 'Expand all',
     icon: anyOpen ? FLucideIcons.chevronsDownUp : FLucideIcons.chevronsUpDown,
     onPress: onPress,

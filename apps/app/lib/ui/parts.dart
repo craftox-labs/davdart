@@ -21,11 +21,7 @@ class IconAction extends StatelessWidget {
     this.compact = false,
     this.outlined = false,
     this.spinning = false,
-    this.iconSize,
   });
-
-  /// The glyph's size, when it is not the button's own.
-  final double? iconSize;
 
   /// Rotates the icon continuously while true (a refresh in progress).
   final bool spinning;
@@ -55,7 +51,7 @@ class IconAction extends StatelessWidget {
             : FButtonSizeVariant.sm,
         semanticsLabel: tooltip,
         onPress: onPress,
-        child: spinning ? SpinIcon(icon) : Icon(icon, size: iconSize),
+        child: spinning ? SpinIcon(icon) : Icon(icon),
       ),
     ),
   );

@@ -429,6 +429,12 @@ final _rules = <_Rule>[
     bad: 'FBadge(child: Text(label))',
   ),
   _Rule(
+    'an icon button has the one glyph size: no iconSize override',
+    RegExp(r'\biconSize:'),
+    only: RegExp(r'lib/ui/'),
+    bad: 'IconAction(iconSize: 20, icon: i, tooltip: t, onPress: f)',
+  ),
+  _Rule(
     'who acted is the shared IdentityMark / AuthorLine, not a bare user or bot glyph',
     RegExp(r'FLucideIcons\.(?:bot|user)\b'),
     exempt: {'lib/ui/identity.dart'},
