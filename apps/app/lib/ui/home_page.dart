@@ -212,18 +212,21 @@ class _HomePageState extends State<HomePage> {
       segments: [
         Segment(
           MyTasksTab.upcoming,
-          'Upcoming ${upcomingTasks.length}',
+          'Upcoming',
           'home-tasks-tab-upcoming',
+          count: upcomingTasks.length,
         ),
         Segment(
           MyTasksTab.overdue,
-          'Overdue ${overdueTasks.length}',
+          'Overdue',
           'home-tasks-tab-overdue',
+          count: overdueTasks.length,
         ),
         Segment(
           MyTasksTab.completed,
-          'Completed ${completedTasks.length}',
+          'Completed',
           'home-tasks-tab-completed',
+          count: completedTasks.length,
         ),
       ],
     );
