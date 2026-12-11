@@ -25,12 +25,11 @@ void main() {
       final check = t.getRect(
         find.descendant(of: _k('main-note'), matching: _k('task-check-k1')),
       );
-      final cap = Tokens.light.sizes.pageMax;
-      expect(cap, greaterThanOrEqualTo(1100));
-      // Two columns on the grid: the text column is 7 of 12 of the capped
-      // page, never wider than it.
+      // Two columns run like the Home grid: the whole width up to the
+      // content cap, the text column 7 of 12 of it.
+      final cap = Tokens.light.sizes.contentMax;
       expect(column.width, lessThanOrEqualTo(cap * 7 / 12 + 0.5));
-      if (w > 2000) expect(column.width, greaterThan(cap / 2));
+      if (w > cap) expect(column.width, greaterThan(cap / 2));
       // The header's first element lines up with the content column.
       expect(check.left, closeTo(column.left, 0.5));
       expect(t.takeException(), isNull);
