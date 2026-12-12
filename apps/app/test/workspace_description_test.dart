@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/about_card.dart';
 import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/new_space_dialog.dart';
 import 'package:davdart_app/ui/parts.dart' show EditAction;
 import 'package:davdart_app/ui/workspace_avatar.dart';
 import 'package:davdart_app/ui/theme.dart';
@@ -381,6 +384,44 @@ void main() {
       expect(
         t.getRect(_k('ws-tile-projects')).bottom,
         lessThan(t.getRect(_k('ws-about')).top),
+      );
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('the settings dialog edits it and the About card shows it', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(1280, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final other = c.add('Other');
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      await s.switchSpace(other.id);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await s.activateTab(null);
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      expect(_k('ws-about-placeholder'), findsOneWidget);
+      unawaited(showEditWorkspaceDialog(t.element(_k('ws-about')), s));
+      await t.pumpAndSettle();
+      await t.enterText(_k('space-rename-description'), '  From settings ');
+      await t.tap(_k('space-rename'));
+      await t.pumpAndSettle();
+      expect(s.currentDescription, 'From settings');
+      expect(
+        c.spaces.firstWhere((x) => x.id == other.id).description,
+        'From settings',
+      );
+      expect(
+        find.descendant(
+          of: _k('ws-about-text'),
+          matching: find.text('From settings'),
+        ),
+        findsOneWidget,
       );
       await t.pump(const Duration(seconds: 1));
     });
