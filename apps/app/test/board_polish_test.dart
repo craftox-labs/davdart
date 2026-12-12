@@ -411,6 +411,47 @@ void main() {
       expect(PlanItem.fromNote(s.tree.find('n1')!.note).status, 'doing');
     });
 
+    testWidgets('phone: the card editor is a full-width sheet on screen', (
+      t,
+    ) async {
+      final s = await pumpHomeApp(
+        t,
+        notes: [
+          Note(
+            uid: 'n1',
+            summary: 'One',
+            description: 'status: todo\n\nbody',
+            categories: const ['status-todo'],
+          ),
+        ],
+        size: const Size(360, 780),
+      );
+      s.setView(ViewMode.board);
+      await t.pumpAndSettle();
+      if (_k('card-more-n1').evaluate().isEmpty) {
+        await t.tap(_k('board-acc-todo-toggle'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(_k('card-more-n1'));
+      await t.pumpAndSettle();
+      final sheet = _k('card-properties-sheet');
+      expect(sheet, findsOneWidget);
+      final r = t.getRect(sheet);
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(360));
+      expect(r.width, greaterThanOrEqualTo(360 - 32));
+      expect(r.top, greaterThanOrEqualTo(0));
+      expect(r.bottom, lessThanOrEqualTo(780));
+      expect(find.text('Unassigned'), findsOneWidget);
+      final label = t.getRect(find.text('Unassigned'));
+      expect(label.left, greaterThanOrEqualTo(0));
+      expect(label.right, lessThanOrEqualTo(360));
+      await t.tap(_k('property-option-card-priority-high'));
+      await t.pumpAndSettle();
+      expect(PlanItem.fromNote(s.tree.find('n1')!.note).priorityWord, 'high');
+      expect(sheet, findsNothing);
+    });
+
     testWidgets('a saved-view board (applyView) keeps the card popover', (
       t,
     ) async {

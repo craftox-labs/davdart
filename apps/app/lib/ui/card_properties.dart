@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import 'note_menu.dart' show SheetPopoverController;
 import 'parts.dart';
 import 'popover_track.dart';
 import 'property/assignee_property_picker.dart';
@@ -73,6 +74,138 @@ class _CardPropertiesState extends State<CardProperties>
     final priority = task != null
         ? priorityBucket(task.priority)
         : (plan?.priorityWord ?? 'none');
+    Widget panel(
+      BuildContext context,
+      FPopoverController c,
+    ) => SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: t.property.cardPopoverPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _label(context, Props.status.label),
+            OptionPicker<String>(
+              id: 'card-status',
+              value: status,
+              onPick: (v) {
+                if (v == null) return;
+                _apply(
+                  c,
+                  () => task != null
+                      ? _state.setTaskStatus(task.uid, v)
+                      : _note(() => _state.setStatus(note!.uid, v)),
+                );
+              },
+              options: [
+                for (final o in noteStatusOptions())
+                  PickerOption(
+                    o.value,
+                    o.label,
+                    dot: o.dot,
+                    enabled:
+                        !(o.value == 'done' &&
+                            task != null &&
+                            _state.taskCompletionBlockerFor(task.uid) != null),
+                  ),
+              ],
+            ),
+            _label(context, Props.priority.label),
+            OptionPicker<String>(
+              id: 'card-priority',
+              value: priority,
+              clearable: true,
+              clearLabel: Props.noPriority,
+              onPick: (v) {
+                if (v == null) {
+                  _apply(
+                    c,
+                    () => task != null
+                        ? _state.setTaskPriority(task.uid, null)
+                        : _note(() => _state.setNotePriority(note!.uid, null)),
+                  );
+                  return;
+                }
+                _apply(
+                  c,
+                  () => task != null
+                      ? _state.setTaskPriority(task.uid, priorityOfBucket(v))
+                      : _note(() => _state.setNotePriority(note!.uid, v)),
+                );
+              },
+              options: priorityOptions<String>((b) => b),
+            ),
+            if (task != null) ...[
+              _label(context, Props.due.label),
+              DatePropertyPicker(
+                id: 'card-due',
+                value: dueDate(task),
+                clearable: true,
+                onPick: (d) => _apply(
+                  c,
+                  () => _state.setTaskDue(
+                    task.uid,
+                    d == null ? null : dueOfDay(d, task.due),
+                  ),
+                ),
+              ),
+            ],
+            _label(context, Props.assignee.label),
+            AssigneePropertyPicker(
+              id: 'card-assignee',
+              me: _state.meName,
+              names: _state.assigneeNames,
+              agents: _state.agentNames,
+              value: _state.assigneeOfItem((task ?? note)!),
+              onPick: (v) async {
+                c.hide();
+                final ok = await _state.setAssignee(uid, v);
+                if (!ok && mounted) {
+                  _state.reportNotSaved(_state.error ?? 'could not save');
+                }
+                return ok;
+              },
+            ),
+            _label(context, Props.labels.label),
+            TagPropertyPicker(
+              id: 'card-labels',
+              value: tags,
+              suggestions: task != null
+                  ? _state.taskTags
+                  : ({for (final n in _state.notes) ..._state.noteTagsOf(n)}
+                        .toList()
+                      ..sort()),
+              onPick: (next) async {
+                final ok = await (task != null
+                    ? _state.setTaskTags(task.uid, next)
+                    : _state.updateNoteTags(note!.uid, next));
+                if (!ok && mounted) {
+                  _state.reportNotSaved(_state.error ?? 'could not save');
+                }
+                return ok;
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final more = IconAction(
+      key: Key('card-more-$uid'),
+      tooltip: 'Edit properties',
+      icon: FLucideIcons.ellipsis,
+      onPress: null,
+    );
+    // A phone gets the same panel as a bottom sheet at full width: a popover
+    // anchored on the small button at the card's right edge is pushed off
+    // the screen.
+    if (narrowLayout(context)) {
+      return FTappable(
+        semanticsLabel: 'Edit properties',
+        onPress: () => _openSheet(panel),
+        child: more,
+      );
+    }
     return TrackPopover(
       builder: (context, pc) => FPopover(
         control: pc,
@@ -84,146 +217,52 @@ class _CardPropertiesState extends State<CardProperties>
               minWidth: t.property.popoverMinWidth,
               maxWidth: t.property.popoverMaxWidth,
             ),
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  vertical: t.property.cardPopoverPadding,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _label(context, Props.status.label),
-                    OptionPicker<String>(
-                      id: 'card-status',
-                      value: status,
-                      onPick: (v) {
-                        if (v == null) return;
-                        _apply(
-                          c,
-                          () => task != null
-                              ? _state.setTaskStatus(task.uid, v)
-                              : _note(() => _state.setStatus(note!.uid, v)),
-                        );
-                      },
-                      options: [
-                        for (final o in noteStatusOptions())
-                          PickerOption(
-                            o.value,
-                            o.label,
-                            dot: o.dot,
-                            enabled:
-                                !(o.value == 'done' &&
-                                    task != null &&
-                                    _state.taskCompletionBlockerFor(task.uid) !=
-                                        null),
-                          ),
-                      ],
-                    ),
-                    _label(context, Props.priority.label),
-                    OptionPicker<String>(
-                      id: 'card-priority',
-                      value: priority,
-                      clearable: true,
-                      clearLabel: Props.noPriority,
-                      onPick: (v) {
-                        if (v == null) {
-                          _apply(
-                            c,
-                            () => task != null
-                                ? _state.setTaskPriority(task.uid, null)
-                                : _note(
-                                    () =>
-                                        _state.setNotePriority(note!.uid, null),
-                                  ),
-                          );
-                          return;
-                        }
-                        _apply(
-                          c,
-                          () => task != null
-                              ? _state.setTaskPriority(
-                                  task.uid,
-                                  priorityOfBucket(v),
-                                )
-                              : _note(
-                                  () => _state.setNotePriority(note!.uid, v),
-                                ),
-                        );
-                      },
-                      options: priorityOptions<String>((b) => b),
-                    ),
-                    if (task != null) ...[
-                      _label(context, Props.due.label),
-                      DatePropertyPicker(
-                        id: 'card-due',
-                        value: dueDate(task),
-                        clearable: true,
-                        onPick: (d) => _apply(
-                          c,
-                          () => _state.setTaskDue(
-                            task.uid,
-                            d == null ? null : dueOfDay(d, task.due),
-                          ),
-                        ),
-                      ),
-                    ],
-                    _label(context, Props.assignee.label),
-                    AssigneePropertyPicker(
-                      id: 'card-assignee',
-                      me: _state.meName,
-                      names: _state.assigneeNames,
-                      agents: _state.agentNames,
-                      value: _state.assigneeOfItem((task ?? note)!),
-                      onPick: (v) async {
-                        c.hide();
-                        final ok = await _state.setAssignee(uid, v);
-                        if (!ok && mounted) {
-                          _state.reportNotSaved(
-                            _state.error ?? 'could not save',
-                          );
-                        }
-                        return ok;
-                      },
-                    ),
-                    _label(context, Props.labels.label),
-                    TagPropertyPicker(
-                      id: 'card-labels',
-                      value: tags,
-                      suggestions: task != null
-                          ? _state.taskTags
-                          : ({
-                              for (final n in _state.notes)
-                                ..._state.noteTagsOf(n),
-                            }.toList()..sort()),
-                      onPick: (next) async {
-                        final ok = await (task != null
-                            ? _state.setTaskTags(task.uid, next)
-                            : _state.updateNoteTags(note!.uid, next));
-                        if (!ok && mounted) {
-                          _state.reportNotSaved(
-                            _state.error ?? 'could not save',
-                          );
-                        }
-                        return ok;
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: panel(context, c),
           ),
         ),
         builder: (context, c, child) =>
             FTappable(onPress: c.toggle, child: child!),
-        child: IconAction(
-          key: Key('card-more-$uid'),
-          tooltip: 'Edit properties',
-          icon: FLucideIcons.ellipsis,
-          onPress: null,
-        ),
+        child: more,
       ),
     );
+  }
+
+  var _sheetOpen = false;
+
+  Future<void> _openSheet(
+    Widget Function(BuildContext, FPopoverController) panel,
+  ) async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    final navigator = Navigator.of(context);
+    var open = true;
+    final c = SheetPopoverController(
+      vsync: this,
+      close: () {
+        if (!open) return;
+        open = false;
+        navigator.pop();
+      },
+    );
+    try {
+      await showFSheet<void>(
+        context: context,
+        side: FLayout.btt,
+        mainAxisMaxRatio: tokensOf(context).property.sheetMaxRatio,
+        useSafeArea: true,
+        builder: (ctx) => AppSheetSurface(
+          child: SizedBox(
+            key: const Key('card-properties-sheet'),
+            width: double.infinity,
+            child: panel(ctx, c),
+          ),
+        ),
+      );
+    } finally {
+      open = false;
+      _sheetOpen = false;
+      c.dispose();
+    }
   }
 
   Widget _label(BuildContext context, String text) {

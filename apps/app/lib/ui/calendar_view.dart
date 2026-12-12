@@ -2261,7 +2261,9 @@ class _CalendarViewState extends State<CalendarView> {
     // where the Space takes neither.
     final canEvent = state.eventsEditable;
     final canTask = state.tasksEditable;
-    if (wide && (canEvent || canTask)) {
+    // Not on the phone layout (< 880): a day press only picks the day there,
+    // and the add buttons sit in the day's own list below.
+    if (wide && !narrowLayout(context) && (canEvent || canTask)) {
       final showAdd =
           _hoverDay == day || isToday || isSelected || _addOpenDay == id;
       content = MouseRegion(
