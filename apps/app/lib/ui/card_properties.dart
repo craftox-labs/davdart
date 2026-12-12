@@ -63,132 +63,141 @@ class _CardPropertiesState extends State<CardProperties>
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final uid = widget.uid;
-    final task = _state.taskById(uid);
-    final note = task == null ? _state.tree.find(uid)?.note : null;
-    if (task == null && note == null) return const SizedBox.shrink();
-    final tags = task != null
-        ? _state.taskTagsOf(task)
-        : _state.noteTagsOf(note!);
-    final plan = note == null ? null : PlanItem.fromNote(note);
-    final status = task != null ? task.boardStatus : plan?.status ?? 'todo';
-    final priority = task != null
-        ? priorityBucket(task.priority)
-        : (plan?.priorityWord ?? 'none');
-    Widget panel(
-      BuildContext context,
-      FPopoverController c,
-    ) => SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.property.cardPopoverPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _label(context, Props.status.label),
-            OptionPicker<String>(
-              id: 'card-status',
-              value: status,
-              onPick: (v) {
-                if (v == null) return;
-                _apply(
-                  c,
-                  () => task != null
-                      ? _state.setTaskStatus(task.uid, v)
-                      : _note(() => _state.setStatus(note!.uid, v)),
-                );
-              },
-              options: [
-                for (final o in noteStatusOptions())
-                  PickerOption(
-                    o.value,
-                    o.label,
-                    dot: o.dot,
-                    enabled:
-                        !(o.value == 'done' &&
-                            task != null &&
-                            _state.taskCompletionBlockerFor(task.uid) != null),
-                  ),
-              ],
-            ),
-            _label(context, Props.priority.label),
-            OptionPicker<String>(
-              id: 'card-priority',
-              value: priority,
-              clearable: true,
-              clearLabel: Props.noPriority,
-              onPick: (v) {
-                if (v == null) {
+    if (_state.taskById(uid) == null && _state.tree.find(uid)?.note == null) {
+      return const SizedBox.shrink();
+    }
+    // Reads the item's current state on every call, so a sheet that stays
+    // open after a pick (labels) rebuilds with fresh values.
+    Widget panel(BuildContext context, FPopoverController c) {
+      final task = _state.taskById(uid);
+      final note = task == null ? _state.tree.find(uid)?.note : null;
+      if (task == null && note == null) return const SizedBox.shrink();
+      final tags = task != null
+          ? _state.taskTagsOf(task)
+          : _state.noteTagsOf(note!);
+      final plan = note == null ? null : PlanItem.fromNote(note);
+      final status = task != null ? task.boardStatus : plan?.status ?? 'todo';
+      final priority = task != null
+          ? priorityBucket(task.priority)
+          : (plan?.priorityWord ?? 'none');
+      return SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: t.property.cardPopoverPadding,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _label(context, Props.status.label),
+              OptionPicker<String>(
+                id: 'card-status',
+                value: status,
+                onPick: (v) {
+                  if (v == null) return;
                   _apply(
                     c,
                     () => task != null
-                        ? _state.setTaskPriority(task.uid, null)
-                        : _note(() => _state.setNotePriority(note!.uid, null)),
+                        ? _state.setTaskStatus(task.uid, v)
+                        : _note(() => _state.setStatus(note!.uid, v)),
                   );
-                  return;
-                }
-                _apply(
-                  c,
-                  () => task != null
-                      ? _state.setTaskPriority(task.uid, priorityOfBucket(v))
-                      : _note(() => _state.setNotePriority(note!.uid, v)),
-                );
-              },
-              options: priorityOptions<String>((b) => b),
-            ),
-            if (task != null) ...[
-              _label(context, Props.due.label),
-              DatePropertyPicker(
-                id: 'card-due',
-                value: dueDate(task),
+                },
+                options: [
+                  for (final o in noteStatusOptions())
+                    PickerOption(
+                      o.value,
+                      o.label,
+                      dot: o.dot,
+                      enabled:
+                          !(o.value == 'done' &&
+                              task != null &&
+                              _state.taskCompletionBlockerFor(task.uid) !=
+                                  null),
+                    ),
+                ],
+              ),
+              _label(context, Props.priority.label),
+              OptionPicker<String>(
+                id: 'card-priority',
+                value: priority,
                 clearable: true,
-                onPick: (d) => _apply(
-                  c,
-                  () => _state.setTaskDue(
-                    task.uid,
-                    d == null ? null : dueOfDay(d, task.due),
+                clearLabel: Props.noPriority,
+                onPick: (v) {
+                  if (v == null) {
+                    _apply(
+                      c,
+                      () => task != null
+                          ? _state.setTaskPriority(task.uid, null)
+                          : _note(
+                              () => _state.setNotePriority(note!.uid, null),
+                            ),
+                    );
+                    return;
+                  }
+                  _apply(
+                    c,
+                    () => task != null
+                        ? _state.setTaskPriority(task.uid, priorityOfBucket(v))
+                        : _note(() => _state.setNotePriority(note!.uid, v)),
+                  );
+                },
+                options: priorityOptions<String>((b) => b),
+              ),
+              if (task != null) ...[
+                _label(context, Props.due.label),
+                DatePropertyPicker(
+                  id: 'card-due',
+                  value: dueDate(task),
+                  clearable: true,
+                  onPick: (d) => _apply(
+                    c,
+                    () => _state.setTaskDue(
+                      task.uid,
+                      d == null ? null : dueOfDay(d, task.due),
+                    ),
                   ),
                 ),
+              ],
+              _label(context, Props.assignee.label),
+              AssigneePropertyPicker(
+                id: 'card-assignee',
+                me: _state.meName,
+                names: _state.assigneeNames,
+                agents: _state.agentNames,
+                value: _state.assigneeOfItem((task ?? note)!),
+                onPick: (v) async {
+                  c.hide();
+                  final ok = await _state.setAssignee(uid, v);
+                  if (!ok && mounted) {
+                    _state.reportNotSaved(_state.error ?? 'could not save');
+                  }
+                  return ok;
+                },
+              ),
+              _label(context, Props.labels.label),
+              TagPropertyPicker(
+                id: 'card-labels',
+                value: tags,
+                suggestions: task != null
+                    ? _state.taskTags
+                    : ({for (final n in _state.notes) ..._state.noteTagsOf(n)}
+                          .toList()
+                        ..sort()),
+                onPick: (next) async {
+                  final ok = await (task != null
+                      ? _state.setTaskTags(task.uid, next)
+                      : _state.updateNoteTags(note!.uid, next));
+                  if (!ok && mounted) {
+                    _state.reportNotSaved(_state.error ?? 'could not save');
+                  }
+                  return ok;
+                },
               ),
             ],
-            _label(context, Props.assignee.label),
-            AssigneePropertyPicker(
-              id: 'card-assignee',
-              me: _state.meName,
-              names: _state.assigneeNames,
-              agents: _state.agentNames,
-              value: _state.assigneeOfItem((task ?? note)!),
-              onPick: (v) async {
-                c.hide();
-                final ok = await _state.setAssignee(uid, v);
-                if (!ok && mounted) {
-                  _state.reportNotSaved(_state.error ?? 'could not save');
-                }
-                return ok;
-              },
-            ),
-            _label(context, Props.labels.label),
-            TagPropertyPicker(
-              id: 'card-labels',
-              value: tags,
-              suggestions: task != null
-                  ? _state.taskTags
-                  : ({for (final n in _state.notes) ..._state.noteTagsOf(n)}
-                        .toList()
-                      ..sort()),
-              onPick: (next) async {
-                final ok = await (task != null
-                    ? _state.setTaskTags(task.uid, next)
-                    : _state.updateNoteTags(note!.uid, next));
-                if (!ok && mounted) {
-                  _state.reportNotSaved(_state.error ?? 'could not save');
-                }
-                return ok;
-              },
-            ),
-          ],
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     final more = IconAction(
       key: Key('card-more-$uid'),
@@ -254,7 +263,10 @@ class _CardPropertiesState extends State<CardProperties>
           child: SizedBox(
             key: const Key('card-properties-sheet'),
             width: double.infinity,
-            child: panel(ctx, c),
+            child: ListenableBuilder(
+              listenable: _state,
+              builder: (_, _) => panel(ctx, c),
+            ),
           ),
         ),
       );
