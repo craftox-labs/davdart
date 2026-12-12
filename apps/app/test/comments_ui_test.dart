@@ -300,4 +300,16 @@ void main() {
     final narrow = t.getSize(_k('comment-edit-c1'));
     expect(narrow.height, greaterThan(wide.height));
   });
+
+  testWidgets('the comments header row fits at 360px and text scale 2', (
+    t,
+  ) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    await _open(t, size: const Size(360, 780));
+    expect(_k('comments-n1'), findsOneWidget);
+    expect(_k('comments-sort-n1'), findsOneWidget);
+    expect(find.text('COMMENTS'), findsWidgets);
+    _noError(t);
+  });
 }
