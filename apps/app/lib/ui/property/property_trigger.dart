@@ -22,6 +22,7 @@ class PropertyTrigger extends StatefulWidget {
     this.onOpenChanged,
     this.popoverWidth,
     this.hint,
+    this.label,
   });
 
   final Widget Function(BuildContext context, FPopoverController control)
@@ -31,6 +32,10 @@ class PropertyTrigger extends StatefulWidget {
 
   /// Read out with the row's tap node.
   final String? hint;
+
+  /// The tap node's name, for a trigger whose child shows no text (an icon
+  /// button drawn inert beside it).
+  final String? label;
 
   /// Runs before the picker shows: text that is still typing is committed
   /// first, so the pick carries everything the field holds (a pick made while
@@ -85,6 +90,7 @@ class _PropertyTriggerState extends State<PropertyTrigger>
     final t = tokensOf(context);
     if (narrowLayout(context)) {
       return FTappable(
+        semanticsLabel: widget.label,
         semanticsHint: widget.hint,
         onPress: () => _open(_openSheet),
         child: widget.child,
@@ -115,6 +121,7 @@ class _PropertyTriggerState extends State<PropertyTrigger>
           );
         },
         builder: (context, c, child) => FTappable(
+          semanticsLabel: widget.label,
           semanticsHint: widget.hint,
           onPress: () => _open(c.toggle),
           child: child!,

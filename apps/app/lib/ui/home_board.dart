@@ -301,6 +301,7 @@ class HomeBoard extends StatelessWidget {
     }
     return PropertyTrigger(
       sheetKey: Key('board-add-sheet-$name'),
+      label: 'New note or task in $name',
       picker: (context, control) => OptionPicker<String>(
         id: 'board-add',
         onPick: (v) {
