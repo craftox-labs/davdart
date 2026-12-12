@@ -333,6 +333,20 @@ void main() {
     expect(_k('calendar-add-2026-11-17'), findsNothing);
   });
 
+  testWidgets('phone width: a day press only picks the day, no add menu', (
+    t,
+  ) async {
+    final s = await _state(t);
+    await _pump(t, s, size: const Size(700, 900));
+    expect(_k('calendar-add-2026-11-18'), findsNothing);
+    await t.tap(_k('calendar-number-2026-11-20'));
+    await t.pumpAndSettle();
+    expect(s.homeDay!.day, 20);
+    expect(_k('calendar-add-2026-11-20'), findsNothing);
+    expect(_k('property-option-calendar-add-event'), findsNothing);
+    expect(_k('calendar-add-sheet-2026-11-20'), findsNothing);
+  });
+
   testWidgets('a chip opens its event; empty cell space picks the day', (
     t,
   ) async {

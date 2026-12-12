@@ -603,7 +603,7 @@ class _Card extends StatelessWidget {
       label: item.title,
       child: SizedBox(
         key: Key('card-grip-${item.uid}'),
-        width: t.space.huge,
+        width: t.sizes.touchTarget,
         child: Center(
           child: Icon(
             FLucideIcons.gripVertical,

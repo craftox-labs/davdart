@@ -315,6 +315,7 @@ void main() {
       await t.tap(_k('board-acc-todo-toggle'));
       await t.pumpAndSettle();
     }
+    expect(t.getSize(_k('card-grip-n')).width, Tokens.light.sizes.touchTarget);
     final from = t.getCenter(_k('card-grip-n'));
     final to = t.getCenter(_k('board-acc-doing-toggle'));
     final g = await t.startGesture(from);
