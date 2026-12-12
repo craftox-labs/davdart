@@ -150,6 +150,63 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    Widget header() => PageHeaderRow(
+      switcherFirst: true,
+      switcher: (c) => const SizedBox(key: Key('sw'), width: 160, height: 20),
+      actions: const [
+        SizedBox(key: Key('a1'), width: 32, height: 20),
+        SizedBox(key: Key('a2'), width: 170, height: 20),
+      ],
+    );
+
+    testWidgets('a centred pill leaves the actions their full width '
+        'from 530 to 760', (t) async {
+      // Widths that centre the pill beside the 202dp of actions.
+      final centred = {640.0, 760.0};
+      for (final width in [530.0, 560.0, 580.0, 640.0, 760.0]) {
+        await _pumpWidget(t, header(), width: width);
+        expect(t.takeException(), isNull, reason: '$width');
+        final a1 = t.getRect(_k('a1'));
+        final a2 = t.getRect(_k('a2'));
+        expect(a2.right, width - tokens.space.md, reason: '$width');
+        if (width == 530) {
+          // Too narrow for the pill: it is dropped, the actions stay.
+          expect(find.byKey(const Key('sw')), findsNothing);
+          continue;
+        }
+        final sw = t.getRect(_k('sw'));
+        expect(a1.left, greaterThanOrEqualTo(sw.right), reason: '$width');
+        expect(sw.left, greaterThanOrEqualTo(0), reason: '$width');
+        if (centred.contains(width)) {
+          expect(sw.center.dx, closeTo(width / 2, 1), reason: '$width');
+        } else {
+          expect(sw.center.dx, lessThan(width / 2), reason: '$width');
+        }
+      }
+    });
+
+    testWidgets('the compact layout mirrors in RTL', (t) async {
+      for (final width in [580.0, 640.0]) {
+        await _pumpWidget(
+          t,
+          Directionality(textDirection: TextDirection.rtl, child: header()),
+          width: width,
+        );
+        expect(t.takeException(), isNull, reason: '$width');
+        final a1 = t.getRect(_k('a1'));
+        final a2 = t.getRect(_k('a2'));
+        final sw = t.getRect(_k('sw'));
+        expect(a2.left, tokens.space.md, reason: '$width');
+        expect(sw.left, greaterThanOrEqualTo(a1.right), reason: '$width');
+        expect(sw.right, lessThanOrEqualTo(width), reason: '$width');
+        if (width == 640) {
+          expect(sw.center.dx, closeTo(width / 2, 1));
+        } else {
+          expect(sw.center.dx, greaterThan(width / 2));
+        }
+      }
+    });
+
     testWidgets('a long title does not push the actions out', (t) async {
       await _pumpWidget(
         t,
@@ -212,10 +269,7 @@ void main() {
       await pumpTasksApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      expect(
-        t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
-        'Home',
-      );
+      expect(t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title, 'Home');
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
     });
 

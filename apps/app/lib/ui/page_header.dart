@@ -83,6 +83,39 @@ class PageHeaderRow extends StatelessWidget {
             // The switcher sits at the centre of the row, the title (if any)
             // to its left and the actions at the right.
             if (!showSwitcher) return Row(children: [label, ...actions]);
+            if (compact) {
+              // The icon-only pill range: the actions take what they need
+              // and the pill stays centred only while both fit, so a wide
+              // action set is never clipped by a fixed half of the row.
+              return CustomMultiChildLayout(
+                delegate: _CentredSwitcherLayout(
+                  gap: gap.width!,
+                  rtl: Directionality.of(context) == TextDirection.rtl,
+                ),
+                children: [
+                  LayoutId(
+                    id: _Slot.label,
+                    child: title == null
+                        ? const SizedBox.shrink()
+                        : OverflowTip(
+                            title!,
+                            textKey: textKey,
+                            style: t.type.titleStyle.copyWith(
+                              color: t.paneTitleColor,
+                            ),
+                          ),
+                  ),
+                  LayoutId(id: _Slot.pill, child: switcher!(compact)),
+                  LayoutId(
+                    id: _Slot.actions,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ),
+                ],
+              );
+            }
             return Row(
               children: [
                 label,
@@ -109,4 +142,54 @@ class PageHeaderRow extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _Slot { label, pill, actions }
+
+/// Lays out a centred pill with the title at its left and the actions at the
+/// right edge: the actions get their natural width, and the pill is centred
+/// unless they need the room (then it moves left, never under them).
+class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
+  _CentredSwitcherLayout({required this.gap, required this.rtl});
+  final double gap;
+  final bool rtl;
+
+  @override
+  void performLayout(Size size) {
+    final h = size.height;
+    final loose = BoxConstraints(maxWidth: size.width, maxHeight: h);
+    final actions = layoutChild(_Slot.actions, loose);
+    final pill = layoutChild(_Slot.pill, loose);
+    final room = size.width - actions.width - gap - pill.width;
+    final pillX = ((size.width - pill.width) / 2).clamp(
+      0.0,
+      room < 0 ? 0.0 : room,
+    );
+    // Positions are worked out start-aligned and mirrored for RTL.
+    double x(double left, double w) => rtl ? size.width - left - w : left;
+    positionChild(
+      _Slot.actions,
+      Offset(
+        x(size.width - actions.width, actions.width),
+        (h - actions.height) / 2,
+      ),
+    );
+    positionChild(
+      _Slot.pill,
+      Offset(x(pillX, pill.width), (h - pill.height) / 2),
+    );
+    final labelW = (pillX - gap).clamp(0.0, size.width);
+    final label = layoutChild(
+      _Slot.label,
+      BoxConstraints.loose(Size(labelW, h)),
+    );
+    positionChild(
+      _Slot.label,
+      Offset(x(0, label.width), (h - label.height) / 2),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_CentredSwitcherLayout old) =>
+      old.gap != gap || old.rtl != rtl;
 }
