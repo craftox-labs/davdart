@@ -2474,6 +2474,7 @@ class _CalendarViewState extends State<CalendarView> {
     }
     return PropertyTrigger(
       sheetKey: Key('calendar-add-sheet-$id'),
+      label: 'New event or task',
       onOpenChanged: onOpenChanged,
       popoverWidth: popoverWidth,
       picker: (context, control) => OptionPicker<String>(
