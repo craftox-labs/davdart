@@ -171,3 +171,24 @@ FItem menuActionItem(
           afterOpen?.call();
         },
 );
+
+/// A sheet's menu rows at a full touch target: forui's touch item is a 16px
+/// line between 12.5px of padding (41px), so the shortfall is split over the
+/// padding. The visual rows only grow by that few pixels; taller rows (an
+/// avatar title) just gain the same.
+FItemGroupStyleDelta sheetRowStyle(Tokens t) {
+  const padded = 16.0 + 2 * 12.5;
+  final extra = ((t.sizes.touchTarget - padded) / 2).clamp(0.0, 8.0);
+  final pad = EdgeInsetsGeometryDelta.add(
+    EdgeInsets.symmetric(vertical: extra),
+  );
+  return FItemGroupStyleDelta.delta(
+    itemStyles: .delta([
+      .all(
+        .delta(
+          contentStyle: .delta(suffixedPadding: pad, unsuffixedPadding: pad),
+        ),
+      ),
+    ]),
+  );
+}

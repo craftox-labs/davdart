@@ -106,12 +106,15 @@ class EventWhenFields extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.lg,
       children: [
-        FCheckbox(
-          key: Key('$keys-allday'),
-          label: const Text('All day'),
-          semanticsLabel: 'All day',
-          value: allDay,
-          onChange: onAllDay,
+        touchBox(
+          context,
+          FCheckbox(
+            key: Key('$keys-allday'),
+            label: const Text('All day'),
+            semanticsLabel: 'All day',
+            value: allDay,
+            onChange: onAllDay,
+          ),
         ),
         pair(
           date('start', 'Start', start, (d) => onStart(d, null)),

@@ -70,15 +70,27 @@ class ListLead extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final check = slot != null || reserveCheck;
+    // Narrow: the checkbox's touch-sized hit box is laid over the lead's right
+    // end (it only covers the glyph column's edge), so the row's geometry and
+    // the checkbox's look stay as on desktop.
+    final overlay = slot != null && narrowLayout(context);
+    final row = Row(
+      children: [
+        SizedBox(width: t.sizes.listGlyph, child: glyph),
+        SizedBox(width: t.space.inlineGap),
+        if (check)
+          SizedBox(width: t.sizes.listCheckSlot, child: overlay ? null : slot),
+      ],
+    );
     return SizedBox(
       width: widthOf(context, check: check),
-      child: Row(
-        children: [
-          SizedBox(width: t.sizes.listGlyph, child: glyph),
-          SizedBox(width: t.space.inlineGap),
-          if (check) SizedBox(width: t.sizes.listCheckSlot, child: slot),
-        ],
-      ),
+      child: overlay
+          ? Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.centerRight,
+              children: [row, slot!],
+            )
+          : row,
     );
   }
 }

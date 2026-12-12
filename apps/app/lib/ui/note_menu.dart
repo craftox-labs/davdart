@@ -287,6 +287,7 @@ Future<void> showMenuSheet(
                               ),
                             ),
                           FItemGroup.merge(
+                            style: sheetRowStyle(tokens),
                             children: open == null
                                 ? build(ctx, c)
                                 : [
