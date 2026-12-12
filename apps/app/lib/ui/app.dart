@@ -1169,9 +1169,10 @@ class TopBar extends StatelessWidget {
             key: const Key('top-logo'),
             width: t.sizes.rail,
             height: t.sizes.paneHeader,
-            // The rule under the bar runs on under the slot.
-            decoration: BoxDecoration(
-              color: t.frame,
+            // The rule under the bar runs on under the slot. It is drawn over
+            // the slot, not inside it, so the button keeps its full 44dp box.
+            decoration: BoxDecoration(color: t.frame),
+            foregroundDecoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: t.divider, width: t.borders.hairline),
               ),
@@ -1195,9 +1196,10 @@ class TopBar extends StatelessWidget {
           Container(
             width: t.sizes.rail,
             height: t.sizes.paneHeader,
-            // The rule under the bar runs on under the slot.
-            decoration: BoxDecoration(
-              color: t.frame,
+            // The rule under the bar runs on under the slot. It is drawn over
+            // the slot, not inside it, so the button keeps its full 44dp box.
+            decoration: BoxDecoration(color: t.frame),
+            foregroundDecoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: t.divider, width: t.borders.hairline),
               ),
