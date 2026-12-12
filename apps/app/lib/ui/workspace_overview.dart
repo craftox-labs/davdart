@@ -255,13 +255,19 @@ class _Portfolio extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.rowGap,
       children: [
-        Row(
-          spacing: t.space.inlineGap,
-          children: [
-            Expanded(child: nameCell(r)),
-            chip(r),
-          ],
-        ),
+        // At large text the status wraps under the name rather than
+        // squeezing it to nothing.
+        if (MediaQuery.textScalerOf(context).scale(1) > _largeText) ...[
+          nameCell(r),
+          Align(alignment: Alignment.centerLeft, child: chip(r)),
+        ] else
+          Row(
+            spacing: t.space.inlineGap,
+            children: [
+              Expanded(child: nameCell(r)),
+              chip(r),
+            ],
+          ),
         progress(r),
         Text(
           [
@@ -328,6 +334,9 @@ class _Portfolio extends StatelessWidget {
     );
   }
 }
+
+/// The text scale from which a row stacks what sits beside its name.
+const _largeText = 1.3;
 
 /// The panel and header name of workspace page [p]: 'Tasks', 'Calendar',
 /// 'Notes', 'Inbox' or 'Overview'.

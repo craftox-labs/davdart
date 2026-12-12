@@ -99,11 +99,16 @@ class ToolbarMenuButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           prefix: Icon(icon),
           onPress: controller.toggle,
+          // Flexible, so a long label ellipsises at large text instead of
+          // overflowing the button.
+          builder: (_, _, _, _, _, child) => Flexible(child: child!),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: t.space.inlineGap,
             children: [
-              _StableLabel(label: label, labels: stableLabels),
+              Flexible(
+                child: _StableLabel(label: label, labels: stableLabels),
+              ),
               if (badge > 0)
                 CountBadge(
                   badge,
