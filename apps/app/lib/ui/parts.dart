@@ -674,7 +674,11 @@ class ActionButton extends StatelessWidget {
   Widget build(BuildContext context) => FButton(
     mainAxisSize: MainAxisSize.min,
     onPress: () => onPress(context),
-    child: Text(label),
+    // Flexible and clipped, so a large text scale shortens the label instead
+    // of overflowing a narrow column.
+    child: Flexible(
+      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
   );
 }
 
