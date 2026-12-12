@@ -193,7 +193,9 @@ class _CompactHeader extends StatelessWidget {
               key: const Key('property-date-calendar-month'),
               onPress: controller.cycle,
               builder: (context, _, _) => ConstrainedBox(
-                constraints: BoxConstraints(minHeight: t.sizes.touchTarget),
+                constraints: BoxConstraints(
+                  minHeight: t.property.pickerRowHeight,
+                ),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
