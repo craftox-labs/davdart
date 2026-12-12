@@ -10,6 +10,7 @@ Finder _k(String k) => find.byKey(Key(k));
 List<String> tags(AppState s) => s.noteTagsOf(s.tree.find('a')!.note);
 
 void main() {
+  dueSheetTests();
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -73,4 +74,33 @@ void main() {
     await t.pumpAndSettle();
     expect(tags(s), isEmpty);
   });
+}
+
+void _dueSheetNoOverflow(double scale) {
+  testWidgets('phone: task card sheet due calendar does not overflow '
+      '(text scale $scale)', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final s = await pumpHomeApp(
+      t,
+      size: const Size(360, 780),
+      tasks: [mkTask('a', summary: 'One', days: 2)],
+    );
+    s.setView(ViewMode.board);
+    await t.pumpAndSettle();
+    if (_k('card-more-a').evaluate().isEmpty) {
+      await t.tap(_k('board-acc-todo-toggle'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(_k('card-more-a'));
+    await t.pumpAndSettle();
+    expect(_k('card-properties-sheet'), findsOneWidget);
+    expect(_k('property-date-card-due-calendar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+}
+
+void dueSheetTests() {
+  _dueSheetNoOverflow(1);
+  _dueSheetNoOverflow(1.5);
 }

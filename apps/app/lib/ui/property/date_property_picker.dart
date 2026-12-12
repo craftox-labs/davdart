@@ -1,9 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import '../../state/event_rules.dart' show dayLabel;
+import '../../state/event_rules.dart' show dayLabel, monthName;
 import '../task_parts.dart' show dayFromToday;
 import '../option_keys.dart';
+import '../../theme/tokens.dart';
 import '../theme.dart';
 import 'option_picker.dart';
 
@@ -59,6 +60,7 @@ class DatePropertyPicker extends StatelessWidget {
       ('tomorrow', 'Tomorrow', dayFromToday(1, clock), null),
       ('next-week', 'Next week', nextWeekDay(clock), true),
     ];
+    final narrow = MediaQuery.sizeOf(context).width < Tokens.stackBreakpoint;
     final hasClear = value != null || clearable;
     // The keyboard cursor runs over the shortcuts, then Clear.
     final current = picked == null
@@ -110,6 +112,14 @@ class DatePropertyPicker extends StatelessWidget {
                   builder: (context, c) => GridKeys(
                     child: FCalendar.grid(
                       key: Key('property-date-$id-calendar'),
+                      // The stock header cannot shrink its month label, so on
+                      // a phone (or large text) it overflows: use one whose
+                      // label gives way to the arrows.
+                      headerBuilder: (context, controller, _, child) =>
+                          narrow &&
+                              controller.type == FCalendarPickerGridType.day
+                          ? _CompactHeader(controller: controller)
+                          : child,
                       // Seven columns across the width given, a comfortable
                       // day size, and no box or border around it.
                       style: FCalendarStyleDelta.delta(
@@ -157,6 +167,61 @@ class DatePropertyPicker extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The calendar's day-picker header for a narrow screen: the month label
+/// takes what the arrows leave and ends in an ellipsis; tapping it still
+/// cycles to the month and year pickers.
+class _CompactHeader extends StatelessWidget {
+  const _CompactHeader({required this.controller});
+
+  final FGridCalendarController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final day = controller.day;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Row(
+        children: [
+          Expanded(
+            child: FTappable.static(
+              key: const Key('property-date-calendar-month'),
+              onPress: controller.cycle,
+              builder: (context, _, _) => ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: t.property.pickerRowHeight,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '${monthName(controller.currentMonth.month, full: true)} '
+                    '${controller.currentMonth.year}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.type.bodyStyle,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          FButton.icon(
+            variant: FButtonVariant.ghost,
+            semanticsLabel: 'Previous month',
+            onPress: day.hasPrevious ? day.previous : null,
+            child: const Icon(FLucideIcons.chevronLeft),
+          ),
+          FButton.icon(
+            variant: FButtonVariant.ghost,
+            semanticsLabel: 'Next month',
+            onPress: day.hasNext ? day.next : null,
+            child: const Icon(FLucideIcons.chevronRight),
+          ),
+        ],
       ),
     );
   }
