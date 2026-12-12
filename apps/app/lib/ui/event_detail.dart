@@ -395,14 +395,20 @@ ItemHeader(
     }
     if (event.description.trim().isEmpty) {
       if (!edit) return const SizedBox.shrink();
-      return FTappable(
-        key: const Key('event-description-tap'),
-        onPress: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: t.space.xs),
-          child: Text(
-            'Description',
-            style: t.type.bodyStyle.copyWith(color: t.muted),
+      return touchBox(
+        context,
+        FTappable(
+          key: const Key('event-description-tap'),
+          onPress: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: t.space.xs),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Description',
+                style: t.type.bodyStyle.copyWith(color: t.muted),
+              ),
+            ),
           ),
         ),
       );
