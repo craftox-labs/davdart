@@ -833,6 +833,21 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         ]),
       ],
     );
-    return ListToolbar(search: search, buttons: [filter], wide: wide);
+    // The phone captures through this + (the capture box is wide only).
+    final add = state.inboxEditable && narrowLayout(context)
+        ? IconAction(
+            key: const Key('inbox-add'),
+            outlined: true,
+            tooltip: AddKind.inbox.label,
+            icon: FLucideIcons.plus,
+            onPress: () => showCaptureDialog(context, state),
+          )
+        : null;
+    return ListToolbar(
+      search: search,
+      buttons: [filter],
+      wide: wide,
+      action: add,
+    );
   }
 }

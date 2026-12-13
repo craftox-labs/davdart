@@ -587,6 +587,18 @@ void main() {
     await t.pumpAndSettle();
     expect(s.inboxOpen.first.title, 'From the phone');
   });
+
+  testWidgets('phone Inbox page has a + that opens the capture dialog', (
+    t,
+  ) async {
+    final s = await _app(t, size: const Size(390, 800));
+    s.showPersonalPage(Section.inbox);
+    await t.pumpAndSettle();
+    expect(_k('inbox-capture-card'), findsNothing);
+    await t.tap(_k('inbox-add'));
+    await t.pumpAndSettle();
+    expect(_k('capture-title'), findsOneWidget);
+  });
 }
 
 Note _folder(

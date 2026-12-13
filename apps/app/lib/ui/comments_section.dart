@@ -75,9 +75,14 @@ class CommentsSection extends StatefulWidget {
     this.showEmpty = false,
     this.limit,
     this.boxed = false,
+    this.title,
   });
   final AppState state;
   final String uid;
+
+  /// The item's title for the phone's Comment dialog when the item is in
+  /// another Space (the open Space's own item is found from the place).
+  final String? title;
 
   /// Caps the thread to the latest [limit] comments with a Show all row (a
   /// project page, where Comments is one block among many).
@@ -148,13 +153,20 @@ class _CommentsSectionState extends State<CommentsSection> {
     }
   }
 
+  /// The item's title when the phone comments through the header's + (the
+  /// inline field is hidden there), else null.
+  String? _phoneAddTitle(BuildContext context, bool writable) {
+    if (!writable || !narrowLayout(context)) return null;
+    if (widget.spaceId != null) return widget.title;
+    final target = commentTarget(widget.state);
+    return target != null && target.uid == widget.uid ? target.title : null;
+  }
+
   /// The header's actions: the sort flip (with comments) and, on the phone,
   /// the + that opens the Comment dialog (the inline field is hidden there).
   Widget? _trailing(BuildContext context, bool hasComments, bool writable) {
-    final target = writable && widget.spaceId == null && narrowLayout(context)
-        ? commentTarget(widget.state)
-        : null;
-    final add = target != null && target.uid == widget.uid;
+    final addTitle = _phoneAddTitle(context, writable);
+    final add = addTitle != null;
     if (!hasComments && !add) return null;
     final t = tokensOf(context);
     return Row(
@@ -181,7 +193,8 @@ class _CommentsSectionState extends State<CommentsSection> {
               context,
               widget.state,
               widget.uid,
-              target.title,
+              addTitle,
+              spaceId: widget.spaceId,
             ),
           ),
         ],
@@ -212,10 +225,10 @@ class _CommentsSectionState extends State<CommentsSection> {
           collapsed: _collapsed,
           onChanged: _setCollapsed,
           trailing: _trailing(context, comments.isNotEmpty, writable),
-          // The phone comments through the + menu's Comment dialog
-          // ([showCommentDialog]); the inline field is for wide layouts and
-          // for another Space's preview (no + entry reaches that).
-          pinned: writable && !(spaceId == null && narrowLayout(context))
+          // The phone comments through the header's + (and the FAB's Comment)
+          // dialog ([showCommentDialog]); the inline field is for wide
+          // layouts.
+          pinned: writable && _phoneAddTitle(context, writable) == null
               ? ThreadComposer(
                   state: state,
                   uid: uid,
@@ -226,7 +239,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                 )
               : null,
           child: comments.isEmpty
-              ? (writable && !(spaceId == null && narrowLayout(context))
+              ? (writable && _phoneAddTitle(context, writable) == null
                     ? null
                     : EmptyState(
                         'No comments',
@@ -376,14 +389,17 @@ Future<void> showCommentDialog(
   BuildContext context,
   AppState state,
   String uid,
-  String title,
-) {
+  String title, {
+  String? spaceId,
+}) {
   final text = TextEditingController(text: state.commentDraft(uid));
   Future<void> submit(BuildContext ctx) async {
     final v = text.text;
     if (v.trim().isEmpty) return;
     // Closes only once it was saved: a failure keeps the text.
-    if (await state.addComment(uid, v) && ctx.mounted) Navigator.of(ctx).pop();
+    if (await state.addComment(uid, v, spaceId: spaceId) && ctx.mounted) {
+      Navigator.of(ctx).pop();
+    }
   }
 
   return showAppDialog(
