@@ -1,5 +1,7 @@
 import 'dart:async' show unawaited;
 
+import 'package:davdart/davdart.dart' show Note;
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -7,7 +9,9 @@ import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
+import 'add_type_button.dart';
 import 'event_menu.dart';
+import 'comments_section.dart' show showCommentDialog;
 import 'inbox_card.dart';
 import 'key_nav_ui.dart';
 import 'new_folder_dialog.dart';
@@ -18,6 +22,7 @@ import 'parts.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
 import 'task_menu.dart';
+import 'task_parts.dart' show dueOfDay;
 import 'tab_strip.dart' show homeTabIconOf, tabStripIcon;
 import 'app_row.dart';
 import 'space_switcher.dart' show switcherSpaces;
@@ -38,51 +43,110 @@ class AddEntry {
   final String key, label;
   final IconData icon;
   final Future<void> Function(BuildContext) run;
-  final Section section;
+  final Section? section;
 }
 
-/// What + can add in [state]'s Space (a type the Space cannot hold, or a
-/// read-only one, is left out), the type of the side menu's current filter
-/// first.
+/// The item the phone's Comment entry targets: the note, task, event or
+/// project page that is the current place, in preview or in edit mode, when
+/// it shows Comments (not a folder; a project only on its Overview) and the
+/// Space accepts comments.
+({String uid, String title})? commentTarget(AppState state) {
+  if (!state.spaceWritable(null)) return null;
+  final note = state.mainNoteUid;
+  final task = state.mainTaskUid;
+  final event = state.mainEventUid;
+  final project = state.mainProjectUid;
+  if (note != null) {
+    final n = state.tree.find(note)?.note;
+    return n == null || AppState.isFolder(n)
+        ? null
+        : (uid: note, title: n.summary);
+  }
+  if (task != null) {
+    final k = state.taskById(task);
+    return k == null ? null : (uid: task, title: k.summary);
+  }
+  if (event != null) {
+    final e = state.eventById(event);
+    return e == null ? null : (uid: event, title: e.summary);
+  }
+  if (project != null && state.mainProjectTab == ProjectTab.overview) {
+    final p = state.tree.find(project)?.note;
+    return p == null ? null : (uid: project, title: p.summary);
+  }
+  return null;
+}
+
+AddEntry _noteEntry(AppState state, {Note? under}) => AddEntry(
+  'add-note',
+  AddKind.note.label,
+  AddKind.note.icon,
+  (c) => showNewNoteDialog(
+    c,
+    state,
+    under: under,
+    personal: createsPersonal(state),
+  ),
+  Section.notes,
+);
+
+AddEntry _folderEntry(AppState state, {Note? under}) => AddEntry(
+  'add-folder',
+  'New folder',
+  FLucideIcons.folderPlus,
+  (c) => showNewFolderDialog(
+    c,
+    state,
+    under: under,
+    personal: createsPersonal(state),
+  ),
+  Section.notes,
+);
+
+AddEntry _taskEntry(AppState state, {DateTime? day, String? parentUid}) =>
+    AddEntry(
+      'add-task',
+      AddKind.task.label,
+      AddKind.task.icon,
+      (c) => showNewTaskDialog(
+        c,
+        state,
+        personal: createsPersonal(state),
+        due: day == null ? null : dueOfDay(day),
+        parentUid: parentUid,
+      ),
+      Section.tasks,
+    );
+
+AddEntry _eventEntry(AppState state, {DateTime? day}) =>
+    AddEntry('add-event', AddKind.event.label, AddKind.event.icon, (c) async {
+      final uid = await showNewEventDialog(
+        c,
+        state,
+        day: day,
+        personal: createsPersonal(state),
+      );
+      if (uid != null) await state.clickEvent(uid);
+    }, Section.events);
+
+AddEntry _captureEntry(AppState state) => AddEntry(
+  'add-capture',
+  AddKind.inbox.label,
+  AddKind.inbox.icon,
+  (c) => showCaptureDialog(c, state),
+  Section.inbox,
+);
+
+/// Every kind the Space can add (a type it cannot hold, or a read-only one,
+/// is left out), the current section's first. The open-items grid's "+".
 List<AddEntry> addEntries(AppState state) {
   final all = [
-    if (state.editable)
-      AddEntry(
-        'add-note',
-        'New note',
-        FLucideIcons.filePlus,
-        (c) => showNewNoteDialog(c, state, personal: createsPersonal(state)),
-        Section.notes,
-      ),
-    if (state.tasksEditable)
-      AddEntry(
-        'add-task',
-        'New task',
-        FLucideIcons.listPlus,
-        (c) => showNewTaskDialog(c, state, personal: createsPersonal(state)),
-        Section.tasks,
-      ),
-    if (state.eventsEditable)
-      AddEntry('add-event', 'New event', FLucideIcons.calendarPlus, (c) async {
-        final uid = await showNewEventDialog(
-          c,
-          state,
-          personal: createsPersonal(state),
-        );
-        if (uid != null) await state.clickEvent(uid);
-      }, Section.events),
+    if (state.editable) _noteEntry(state),
+    if (state.tasksEditable) _taskEntry(state),
+    if (state.eventsEditable) _eventEntry(state),
     // Quick capture: a line into the Inbox.
-    if (state.inboxEditable)
-      AddEntry(
-        'add-capture',
-        'Capture',
-        FLucideIcons.inbox,
-        (c) => showCaptureDialog(c, state),
-        Section.inbox,
-      ),
+    if (state.inboxEditable) _captureEntry(state),
   ];
-  // The kind the current place is: the page showing in the main area, else
-  // the panel's section. Its entry comes first.
   final first = state.personalPageSection ?? visibleSection(state);
   return [
     ...all.where((e) => e.section == first),
@@ -90,59 +154,94 @@ List<AddEntry> addEntries(AppState state) {
   ];
 }
 
-/// What the floating + does where the user is: [direct] runs at once (Tasks,
-/// Calendar, Inbox, or a project's Board/Calendar view); otherwise [sheet]
-/// lists the rows (the two notes rows on Notes, else every [addEntries] one).
+/// What the floating + does where the user is: [direct] runs at once when the
+/// place has exactly one relevant entry; otherwise [sheet] lists them. Empty
+/// means the place offers nothing (a read-only Space): no +.
 class AddPlan {
-  const AddPlan.direct(AddEntry this.direct) : sheet = const [];
-  const AddPlan.sheet(this.sheet) : direct = null;
+  AddPlan(List<AddEntry> entries)
+    : direct = entries.length == 1 ? entries.single : null,
+      sheet = entries.length == 1 ? const [] : entries;
   final AddEntry? direct;
   final List<AddEntry> sheet;
+  bool get isEmpty => direct == null && sheet.isEmpty;
 }
 
-/// The FAB's plan for [state]'s place: the open project's view first, else
-/// the personal page (Tasks, Calendar, Inbox, Notes), else the full sheet. A
-/// kind the Space cannot add falls back to the full sheet.
+/// The FAB's entries for [state]'s place, only those valid there:
+/// - a note, task or event page: Comment;
+/// - a folder: note, folder and task inside it;
+/// - a project's Overview: Comment, then note, task, event; its Board a task,
+///   Calendar an event, Notes a note and folder;
+/// - the Inbox: Capture; Tasks a task; Notes a note and folder; Calendar an
+///   event then a task, on the picked day;
+/// - Home and other places: every kind the Space holds, current one first.
+/// A kind the Space cannot add is left out of all of these.
 AddPlan addPlan(AppState state) {
-  final all = addEntries(state);
-  final Section? kind;
-  var notes = false;
-  if (state.mainProjectUid != null) {
-    switch (state.mainProjectTab) {
-      case ProjectTab.board:
-        kind = Section.tasks;
-      case ProjectTab.calendar:
-        kind = Section.events;
-      case ProjectTab.notes:
-        kind = null;
-        notes = true;
-      case _:
-        kind = null;
-    }
-  } else {
-    final page = state.personalPageSection;
-    kind = page == Section.notes ? null : page;
-    notes = page == Section.notes;
+  final comment = commentTarget(state);
+  final commentEntry = comment == null
+      ? null
+      : AddEntry(
+          'add-comment',
+          'Comment',
+          FLucideIcons.messageSquare,
+          (c) => showCommentDialog(c, state, comment.uid, comment.title),
+          null,
+        );
+  final notes = [
+    if (state.editable) _noteEntry(state),
+    if (state.editable) _folderEntry(state),
+  ];
+  final project = state.mainProjectUid;
+  if (project != null) {
+    return AddPlan(switch (state.mainProjectTab) {
+      ProjectTab.board => [if (state.tasksEditable) _taskEntry(state)],
+      ProjectTab.calendar => [if (state.eventsEditable) _eventEntry(state)],
+      ProjectTab.notes => notes,
+      _ => [
+        ?commentEntry,
+        if (state.editable) _noteEntry(state),
+        if (state.tasksEditable) _taskEntry(state),
+        if (state.eventsEditable) _eventEntry(state),
+      ],
+    });
   }
-  if (kind != null) {
-    for (final e in all) {
-      if (e.section == kind) return AddPlan.direct(e);
-    }
-  }
-  if (notes && state.editable) {
-    final note = all.firstWhere((e) => e.key == 'add-note');
-    return AddPlan.sheet([
-      note,
-      AddEntry(
-        'add-folder',
-        'New folder',
-        FLucideIcons.folderPlus,
-        (c) => showNewFolderDialog(c, state, personal: createsPersonal(state)),
-        Section.notes,
-      ),
+  if (commentEntry != null) return AddPlan([commentEntry]);
+  final note = state.mainNoteUid == null
+      ? null
+      : state.tree.find(state.mainNoteUid!)?.note;
+  if (note != null) {
+    // A folder (the other items showed Comment above).
+    return AddPlan([
+      if (state.editable) _noteEntry(state, under: note),
+      if (state.editable) _folderEntry(state, under: note),
+      if (state.tasksEditable) _taskEntry(state, parentUid: note.uid),
     ]);
   }
-  return AddPlan.sheet(all);
+  if (state.mainTaskUid != null ||
+      state.mainEventUid != null ||
+      state.activeTab != null) {
+    // A task or event of a read-only Space, a saved view or another tab.
+    return AddPlan(
+      state.mainTaskUid != null || state.mainEventUid != null
+          ? const []
+          : addEntries(state),
+    );
+  }
+  switch (state.personalPageSection) {
+    case Section.inbox:
+      return AddPlan([if (state.inboxEditable) _captureEntry(state)]);
+    case Section.tasks:
+      return AddPlan([if (state.tasksEditable) _taskEntry(state)]);
+    case Section.notes:
+      return AddPlan(notes);
+    case Section.events:
+      final day = state.homeDay;
+      return AddPlan([
+        if (state.eventsEditable) _eventEntry(state, day: day),
+        if (state.tasksEditable) _taskEntry(state, day: day),
+      ]);
+    case _:
+      return AddPlan(addEntries(state));
+  }
 }
 
 /// Shows the + menu (a sheet of [addEntries]); [before] runs first when a
@@ -289,7 +388,7 @@ class _AddFabState extends State<AddFab> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    if (addEntries(widget.state).isEmpty) return const SizedBox.shrink();
+    if (addPlan(widget.state).isEmpty) return const SizedBox.shrink();
     final size = t.sizes.barButton;
     return FTappable(
       key: const Key('bar-add'),

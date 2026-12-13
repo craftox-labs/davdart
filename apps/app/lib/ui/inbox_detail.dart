@@ -10,6 +10,8 @@ import 'empty_state.dart';
 import 'inbox_card.dart';
 import 'markdown_lite.dart';
 import 'menu_button.dart';
+import 'add_type_button.dart';
+import 'page_layout.dart' show pagePadding;
 import 'parts.dart';
 import 'property/property_defs.dart';
 import 'section_card.dart';
@@ -156,13 +158,13 @@ class InboxDetail extends StatelessWidget {
           IconAction(
             key: const Key('inbox-detail-task'),
             tooltip: 'File as task',
-            icon: FLucideIcons.listPlus,
+            icon: AddKind.task.icon,
             onPress: () => fileInboxAsTaskDialog(context, state, item),
           ),
           IconAction(
             key: const Key('inbox-detail-note'),
             tooltip: 'File as note',
-            icon: FLucideIcons.filePlus,
+            icon: AddKind.note.icon,
             onPress: () => state.fileInboxAsNote(item.uid),
           ),
         ],
@@ -240,6 +242,7 @@ class InboxDetail extends StatelessWidget {
         state: state,
         uid: target.uid,
         spaceId: target.spaceId,
+        title: target.title,
         showEmpty: true,
       ),
     ];
@@ -302,7 +305,6 @@ class _InboxDetailPageState extends State<InboxDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     return ListenableBuilder(
       key: const Key('inbox-detail-page'),
       listenable: widget.state,
@@ -312,10 +314,7 @@ class _InboxDetailPageState extends State<InboxDetailPage> {
           WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
         }
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space.pagePaddingH,
-            vertical: t.space.pagePaddingTop,
-          ),
+          padding: pagePadding(context, fab: true),
           child: InboxDetail(
             state: widget.state,
             uid: widget.uid,

@@ -17,6 +17,7 @@ import 'inbox_detail.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'motion.dart';
+import 'add_type_button.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'page_layout.dart';
@@ -221,14 +222,14 @@ List<FItemGroupMixin> inboxMenuGroups(
       if (captured && (state.tasksEditable || !state.inboxInOpenSpace(item)))
         NoteMenuItem(
           'File as task…',
-          FLucideIcons.listPlus,
+          AddKind.task.icon,
           () => fileInboxAsTaskDialog(context, state, item),
           key: const Key('inbox-menu-task'),
         ),
       if (captured)
         NoteMenuItem(
           'File as note',
-          FLucideIcons.filePlus,
+          AddKind.note.icon,
           () => state.fileInboxAsNote(uid),
           key: const Key('inbox-menu-note'),
         ),
@@ -558,7 +559,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
               },
             ),
         ]);
-        final capture = state.inboxEditable
+        // The phone captures through the FAB's dialog ([showCaptureDialog]).
+        final capture = state.inboxEditable && !narrowLayout(context)
             ? InboxCapture(
                 key: const Key('inbox-capture-card'),
                 state: state,
@@ -831,6 +833,21 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
         ]),
       ],
     );
-    return ListToolbar(search: search, buttons: [filter], wide: wide);
+    // The phone captures through this + (the capture box is wide only).
+    final add = state.inboxEditable && narrowLayout(context)
+        ? IconAction(
+            key: const Key('inbox-add'),
+            outlined: true,
+            tooltip: AddKind.inbox.label,
+            icon: FLucideIcons.plus,
+            onPress: () => showCaptureDialog(context, state),
+          )
+        : null;
+    return ListToolbar(
+      search: search,
+      buttons: [filter],
+      wide: wide,
+      action: add,
+    );
   }
 }

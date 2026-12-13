@@ -42,6 +42,13 @@ void _noError(WidgetTester t) {
   expect(ex, isNull, reason: '$ex');
 }
 
+/// The phone's +: on an item page (and a project's Overview) its one entry is
+/// Comment, so it opens the dialog at once.
+Future<void> _openCommentDialog(WidgetTester t) async {
+  await t.tap(_k('bar-add'));
+  await t.pumpAndSettle();
+}
+
 void main() {
   for (final wide in [true, false]) {
     testWidgets('project overview thread (${wide ? 'wide' : 'phone'})', (
@@ -51,13 +58,26 @@ void main() {
         t,
         size: wide ? const Size(1280, 900) : const Size(320, 640),
       );
-      await t.ensureVisible(_k('comment-field'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('comment-field'), 'plan @tm');
-      await t.tap(_k('comment-send'));
+      if (wide) {
+        expect(_k('comments-add-p'), findsNothing);
+        await t.ensureVisible(_k('comment-field'));
+        await t.pumpAndSettle();
+        await t.enterText(_k('comment-field'), 'plan @tm');
+        await t.tap(_k('comment-send'));
+      } else {
+        expect(_k('comment-field'), findsNothing);
+        // The section header's + opens the same dialog as the FAB's Comment.
+        await t.ensureVisible(_k('comments-add-p'));
+        await t.tap(_k('comments-add-p'));
+        await t.pumpAndSettle();
+        expect(_k('comment-dialog-target'), findsOneWidget);
+        await t.enterText(_k('comment-dialog-field'), 'plan @tm');
+        await t.tap(_k('comment-dialog-send'));
+      }
       await t.pumpAndSettle();
       final c = s.commentsFor('p');
       expect(c, hasLength(1));
+      expect(s.commentDraft('p'), isEmpty, reason: 'a sent text is no draft');
       expect(find.text('plan @tm'), findsWidgets);
       expect(s.inboxOpen.single.targetUid, 'p');
       expect(s.inboxOpen.single.title, contains('Alpha'));
@@ -98,8 +118,9 @@ void main() {
     );
     await s.openEvent('ev');
     await t.pumpAndSettle();
-    await t.ensureVisible(_k('comment-field'));
-    await t.enterText(_k('comment-field'), 'x @c');
+    expect(_k('comment-field'), findsNothing);
+    await _openCommentDialog(t);
+    await t.enterText(_k('comment-dialog-field'), 'x @c');
     await t.pumpAndSettle();
     _noError(t);
   });

@@ -135,9 +135,13 @@ class TaskDetail extends StatelessWidget {
             key: const Key('task-due'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: t.type.bodyStyle.copyWith(color: dueLate ? t.dangerTone : null),
+            style: t.type.bodyStyle.copyWith(
+              color: dueLate ? t.dangerTone : null,
+            ),
           );
-    final startValue = startDay == null ? null : PropertyValue(dayLabel(startDay, now));
+    final startValue = startDay == null
+        ? null
+        : PropertyValue(dayLabel(startDay, now));
 
     final rows = <Widget>[
       if (edit)
@@ -299,70 +303,67 @@ class TaskDetail extends StatelessWidget {
       selectable: draft == null,
       bodyKey: const Key('task-detail'),
       crumb: parentCrumb(state, uid),
-      header: (column) =>
-ItemHeader(
-          title: task.summary,
-          column: column,
-          strike: task.isClosed,
-          leading: TaskCheckbox(state: state, task: task),
-          full: full,
-          inHeader: inHeader,
-          onClose: onClose,
-          onTitleTap: edit && draft == null ? titleTap : null,
-          editor: draft == null
-              ? null
-              : InlineText(
-                  key: const Key('edit-title'),
-                  controller: draft.titleController,
-                  focusNode: draft.titleFocus,
-                  commitSignal: draft.commitSignal,
-                  style: paneTitleStyle(t, muted: task.isClosed).copyWith(
-                    decoration: task.isClosed
-                        ? TextDecoration.lineThrough
-                        : null,
-                  ),
-                  autoBegin: state.taskTextTargets(uid, body: false),
-                  onBegan: state.clearTaskTextIntent,
-                  onCommit: (_) => state.commitTaskText(uid),
-                  preview: (text) => PaneTitle(
-                    text,
-                    textKey: const Key('pane-title'),
-                    muted: task.isClosed,
-                    strike: task.isClosed,
-                  ),
+      header: (column) => ItemHeader(
+        title: task.summary,
+        column: column,
+        strike: task.isClosed,
+        leading: TaskCheckbox(state: state, task: task),
+        full: full,
+        inHeader: inHeader,
+        onClose: onClose,
+        onTitleTap: edit && draft == null ? titleTap : null,
+        editor: draft == null
+            ? null
+            : InlineText(
+                key: const Key('edit-title'),
+                controller: draft.titleController,
+                focusNode: draft.titleFocus,
+                commitSignal: draft.commitSignal,
+                style: paneTitleStyle(t, muted: task.isClosed).copyWith(
+                  decoration: task.isClosed ? TextDecoration.lineThrough : null,
                 ),
-          actions: [
-            if (mobile)
-              MobileItemActions(
+                autoBegin: state.taskTextTargets(uid, body: false),
+                onBegan: state.clearTaskTextIntent,
+                onCommit: (_) => state.commitTaskText(uid),
+                preview: (text) => PaneTitle(
+                  text,
+                  textKey: const Key('pane-title'),
+                  muted: task.isClosed,
+                  strike: task.isClosed,
+                ),
+              ),
+        actions: [
+          if (mobile)
+            MobileItemActions(
+              state: state,
+              uid: uid,
+              editing: false,
+              canEdit: false,
+              onEdit: titleTap,
+              draft: draft,
+              groups: TaskContextMenu(
                 state: state,
                 uid: uid,
-                editing: false,
-                canEdit: false,
-                onEdit: titleTap,
-                draft: draft,
-                groups: TaskContextMenu(
-                  state: state,
-                  uid: uid,
-                  child: const SizedBox.shrink(),
-                ).pageGroups,
-              )
-            else if (edit) ...[
-              if (state.spaces.length > 1)
-                IconAction(
-                  key: const Key('move-note'),
-                  tooltip: 'Move to Workspace…',
-                  icon: FLucideIcons.folderInput,
-                  onPress: () => showMoveTaskDialog(context, state, task),
-                ),
+                child: const SizedBox.shrink(),
+              ).pageGroups,
+            )
+          else if (edit) ...[
+            if (state.spaces.length > 1)
               IconAction(
-                key: const Key('delete-note'),
-                tooltip: 'Delete',
-                icon: FLucideIcons.trash2,
-                onPress: () => confirmDeleteTask(context, state, task),
+                key: const Key('move-note'),
+                tooltip: 'Move to Workspace…',
+                icon: FLucideIcons.folderInput,
+                onPress: () => showMoveTaskDialog(context, state, task),
               ),
-            ],
+            IconAction(
+              key: const Key('delete-note'),
+              tooltip: 'Delete',
+              icon: FLucideIcons.trash2,
+              onPress: () => confirmDeleteTask(context, state, task),
+            ),
           ],
-        ),
+        ],
+      ),
       properties: (wide) => PropertiesSection(
         state: state,
         rows: rows,

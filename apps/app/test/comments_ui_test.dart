@@ -68,6 +68,13 @@ void _noError(WidgetTester t) {
   expect(ex, isNull, reason: '$ex');
 }
 
+/// The phone's +: on an item page (and a project's Overview) its one entry is
+/// Comment, so it opens the dialog at once.
+Future<void> _openCommentDialog(WidgetTester t) async {
+  await t.tap(_k('bar-add'));
+  await t.pumpAndSettle();
+}
+
 void main() {
   testWidgets('thread renders oldest first with marks and own actions', (
     t,
@@ -188,9 +195,9 @@ void main() {
 
   testWidgets('phone width 320 does not overflow', (t) async {
     await _open(t, size: const Size(320, 640));
-    await t.ensureVisible(_k('comment-send'));
-    await t.pumpAndSettle();
-    await t.enterText(_k('comment-field'), 'x @c');
+    expect(_k('comment-field'), findsNothing);
+    await _openCommentDialog(t);
+    await t.enterText(_k('comment-dialog-field'), 'x @c');
     await t.pumpAndSettle();
     _noError(t);
   });

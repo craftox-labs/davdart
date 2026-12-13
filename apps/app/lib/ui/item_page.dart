@@ -174,7 +174,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
                 t.space.itemPaddingH,
                 t.space.itemPaddingTop,
                 t.space.itemPaddingH,
-                t.space.itemPaddingBottom,
+                t.space.itemPaddingBottom + fabInset(context),
               ),
               child: Align(
                 alignment: Alignment.topCenter,
@@ -217,7 +217,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
               t.space.itemPaddingH,
               t.space.itemPaddingTop,
               0,
-              t.space.itemPaddingBottom,
+              t.space.itemPaddingBottom + fabInset(context),
             ),
             child: Column(
               key: widget.bodyKey,
@@ -245,7 +245,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
         0,
         t.space.itemPaddingTop,
         t.space.itemPaddingH,
-        t.space.itemPaddingBottom,
+        t.space.itemPaddingBottom + fabInset(context),
       ),
       child: Column(
         key: const Key('item-rail'),

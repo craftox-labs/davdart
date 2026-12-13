@@ -594,6 +594,14 @@ final _rules = <_Rule>[
     bad: 'actions: [const CancelButton(), ActionButton("Save")]',
   ),
   _Rule(
+    'a dialog is showAppDialog: no hand-built FDialog or phone padding of its own',
+    // The phone gutter, edge and full width live in showAppDialog (tokens
+    // phoneDialogGutter / phoneDialogEdge); a dialog never sets its own.
+    RegExp(r'\bFDialog\('),
+    exempt: {'lib/ui/parts.dart'},
+    bad: 'FDialog(builder: ...) instead of showAppDialog',
+  ),
+  _Rule(
     'a file with a CancelButton also marks its dialog destructive',
     // The shared frame drops Cancel unless the dialog says `destructive:
     // true`; a file that names a CancelButton without that flag anywhere

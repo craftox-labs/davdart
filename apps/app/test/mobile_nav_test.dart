@@ -265,7 +265,7 @@ void main() {
         _noError(t);
       });
 
-      atShort('the + hides on an open item and while the keyboard is up', (
+      atShort('the + shows on an open item, hides while the keyboard is up', (
         t,
       ) async {
         final s = await pumpTasksApp(
@@ -277,7 +277,17 @@ void main() {
         await s.openNote('n1');
         await t.pumpAndSettle();
         expect(_k('main-note'), findsOneWidget);
-        expect(_k('bar-add'), findsNothing);
+        expect(_k('bar-add'), findsOneWidget);
+        await t.tap(_k('bar-add'));
+        await t.pumpAndSettle();
+        // The page's own action: Comment, at once.
+        expect(_k('comment-dialog-field'), findsOneWidget);
+        await t.tap(_k('dialog-close'));
+        await t.pumpAndSettle();
+        // Edit mode keeps the + (and Comment).
+        s.startEdit('n1');
+        await t.pumpAndSettle();
+        expect(_k('bar-add'), findsOneWidget);
         await s.activateTab(null);
         await t.pumpAndSettle();
         expect(_k('bar-add'), findsOneWidget);

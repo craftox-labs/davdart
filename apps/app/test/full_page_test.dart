@@ -265,9 +265,7 @@ void main() {
     final s = await _pump(t, select: false);
     final ys = <Section, double>{};
     final xs = <Section, double>{};
-    for (final (sec, label) in [
-      (Section.settings, 'Settings'),
-    ]) {
+    for (final (sec, label) in [(Section.settings, 'Settings')]) {
       s.setSection(sec);
       await _settle(t);
       final o = t.getTopLeft(find.text(label).first);

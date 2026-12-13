@@ -69,7 +69,10 @@ class EventDetail extends StatelessWidget {
     void whereTap() => state.startEventEdit(uid, focusLocation: true);
     void bodyTap() => state.startEventEdit(uid, focusBody: true);
 
-    final whenValue = PropertyValue(eventWhen(event), textKey: const Key('event-when'));
+    final whenValue = PropertyValue(
+      eventWhen(event),
+      textKey: const Key('event-when'),
+    );
     final statusValue = PropertyValue(
       eventStatusName(status),
       textKey: const Key('event-status-text'),
@@ -87,10 +90,15 @@ class EventDetail extends StatelessWidget {
           autoBegin: state.eventTextTargets(uid, location: true),
           onBegan: state.clearEventTextIntent,
           onCommit: (_) => state.commitEventText(uid),
-          preview: (text) => PropertyValue(text, textKey: const Key('event-location')),
+          preview: (text) =>
+              PropertyValue(text, textKey: const Key('event-location')),
         );
       }
-      if (!edit) return PropertyValue(event.location, textKey: const Key('event-location'));
+      if (!edit)
+        return PropertyValue(
+          event.location,
+          textKey: const Key('event-location'),
+        );
       return FTappable(
         key: const Key('event-where-tap'),
         onPress: whereTap,
@@ -102,7 +110,10 @@ class EventDetail extends StatelessWidget {
                   maxLines: 1,
                   style: t.type.bodyStyle.copyWith(color: t.muted),
                 )
-              : PropertyValue(event.location, textKey: const Key('event-location')),
+              : PropertyValue(
+                  event.location,
+                  textKey: const Key('event-location'),
+                ),
         ),
       );
     }
@@ -247,69 +258,68 @@ class EventDetail extends StatelessWidget {
       discussion: draft == null,
       bodyKey: const Key('event-detail'),
       crumb: parentCrumb(state, uid),
-      header: (column) =>
-ItemHeader(
-          column: column,
-          title: event.summary,
-          strike: event.isCancelled,
-          full: full,
-          inHeader: inHeader,
-          onClose: onClose,
-          onTitleTap: edit && draft == null ? titleTap : null,
-          editor: draft == null
-              ? null
-              : InlineText(
-                  key: const Key('edit-title'),
-                  controller: draft.titleController,
-                  focusNode: draft.titleFocus,
-                  commitSignal: draft.commitSignal,
-                  style: paneTitleStyle(t, muted: event.isCancelled).copyWith(
-                    decoration: event.isCancelled
-                        ? TextDecoration.lineThrough
-                        : null,
-                  ),
-                  autoBegin: state.eventTextTargets(uid),
-                  onBegan: state.clearEventTextIntent,
-                  onCommit: (_) => state.commitEventText(uid),
-                  preview: (text) => PaneTitle(
-                    text,
-                    textKey: const Key('pane-title'),
-                    muted: event.isCancelled,
-                    strike: event.isCancelled,
-                  ),
+      header: (column) => ItemHeader(
+        column: column,
+        title: event.summary,
+        strike: event.isCancelled,
+        full: full,
+        inHeader: inHeader,
+        onClose: onClose,
+        onTitleTap: edit && draft == null ? titleTap : null,
+        editor: draft == null
+            ? null
+            : InlineText(
+                key: const Key('edit-title'),
+                controller: draft.titleController,
+                focusNode: draft.titleFocus,
+                commitSignal: draft.commitSignal,
+                style: paneTitleStyle(t, muted: event.isCancelled).copyWith(
+                  decoration: event.isCancelled
+                      ? TextDecoration.lineThrough
+                      : null,
                 ),
-          actions: [
-            if (mobile)
-              MobileItemActions(
+                autoBegin: state.eventTextTargets(uid),
+                onBegan: state.clearEventTextIntent,
+                onCommit: (_) => state.commitEventText(uid),
+                preview: (text) => PaneTitle(
+                  text,
+                  textKey: const Key('pane-title'),
+                  muted: event.isCancelled,
+                  strike: event.isCancelled,
+                ),
+              ),
+        actions: [
+          if (mobile)
+            MobileItemActions(
+              state: state,
+              uid: uid,
+              editing: false,
+              canEdit: false,
+              onEdit: titleTap,
+              draft: draft,
+              groups: EventContextMenu(
                 state: state,
                 uid: uid,
-                editing: false,
-                canEdit: false,
-                onEdit: titleTap,
-                draft: draft,
-                groups: EventContextMenu(
-                  state: state,
-                  uid: uid,
-                  child: const SizedBox.shrink(),
-                ).pageGroups,
-              )
-            else if (edit) ...[
-              if (state.spaces.length > 1)
-                IconAction(
-                  key: const Key('move-note'),
-                  tooltip: 'Move to Workspace…',
-                  icon: FLucideIcons.folderInput,
-                  onPress: () => showMoveEventDialog(context, state, event),
-                ),
+                child: const SizedBox.shrink(),
+              ).pageGroups,
+            )
+          else if (edit) ...[
+            if (state.spaces.length > 1)
               IconAction(
-                key: const Key('delete-note'),
-                tooltip: 'Delete',
-                icon: FLucideIcons.trash2,
-                onPress: () => confirmDeleteEvent(context, state, event),
+                key: const Key('move-note'),
+                tooltip: 'Move to Workspace…',
+                icon: FLucideIcons.folderInput,
+                onPress: () => showMoveEventDialog(context, state, event),
               ),
-            ],
+            IconAction(
+              key: const Key('delete-note'),
+              tooltip: 'Delete',
+              icon: FLucideIcons.trash2,
+              onPress: () => confirmDeleteEvent(context, state, event),
+            ),
           ],
-        ),
+        ],
+      ),
       properties: (wide) => PropertiesSection(
         state: state,
         rows: rows,

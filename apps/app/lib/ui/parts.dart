@@ -536,7 +536,7 @@ Future<T?> showAppDialog<T>(
     barrierDismissible: busy == null,
     builder: (ctx, style, animation) => Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: tokensOf(ctx).space.cardPadding,
+        horizontal: narrowLayout(ctx) ? 0 : tokensOf(ctx).space.cardPadding,
       ),
       child: _Busy(
         busy: busy,
@@ -552,13 +552,33 @@ Future<T?> showAppDialog<T>(
               skipTraversal: true,
               child: FDialog(
                 animation: animation,
-                constraints: BoxConstraints(
-                  maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
-                ),
+                // forui insets every dialog by 40 px a side
+                // (FDialogStyle.insetPadding): on a phone that inset is the
+                // gutter itself.
+                style: narrowLayout(ctx)
+                    ? FDialogStyleDelta.delta(
+                        insetPadding: EdgeInsetsGeometryDelta.value(
+                          EdgeInsets.symmetric(
+                            horizontal: tokensOf(ctx).space.phoneDialogGutter,
+                            vertical: tokensOf(ctx).space.phoneDialogInsetV,
+                          ),
+                        ),
+                      )
+                    : const FDialogStyleDelta.context(),
+                // On a phone the dialog fills the width the gutters leave; a
+                // dialog's own [width] cap is a desktop matter.
+                constraints: narrowLayout(ctx)
+                    ? const BoxConstraints(
+                        minWidth: double.infinity,
+                        maxWidth: double.infinity,
+                      )
+                    : BoxConstraints(
+                        maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
+                      ),
                 builder: (ctx, style) {
                   final t = tokensOf(ctx);
                   final narrow = narrowLayout(ctx);
-                  final edge = t.space.xxl;
+                  final edge = narrow ? t.space.phoneDialogEdge : t.space.xxl;
                   return Padding(
                     // The title row starts the card's top inset below the edge
                     // (the dashboard cards' [SpaceTokens.cardInsetTop]).

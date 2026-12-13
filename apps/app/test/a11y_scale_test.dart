@@ -53,12 +53,12 @@ void main() {
     await t.pumpAndSettle();
     await s.openParentOf('kid');
     await t.pumpAndSettle();
-    expect(_k('nav-back'), findsOneWidget);
-    final r = t.getRect(_k('nav-back'));
+    expect(_k('bar-back'), findsOneWidget);
+    final r = t.getRect(_k('bar-back'));
     expect(r.width, greaterThanOrEqualTo(44));
     expect(r.height, greaterThanOrEqualTo(44));
     final label = find.descendant(
-      of: _k('nav-back'),
+      of: _k('bar-back'),
       matching: find.bySemanticsLabel('Back'),
     );
     expect(label, findsOneWidget);

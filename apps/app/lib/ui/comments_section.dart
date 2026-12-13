@@ -7,6 +7,7 @@ import '../state/event_rules.dart' show relativeTime;
 import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'composer.dart';
+import 'mobile_nav.dart' show commentTarget;
 import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'empty_state.dart';
@@ -74,9 +75,14 @@ class CommentsSection extends StatefulWidget {
     this.showEmpty = false,
     this.limit,
     this.boxed = false,
+    this.title,
   });
   final AppState state;
   final String uid;
+
+  /// The item's title for the phone's Comment dialog when the item is in
+  /// another Space (the open Space's own item is found from the place).
+  final String? title;
 
   /// Caps the thread to the latest [limit] comments with a Show all row (a
   /// project page, where Comments is one block among many).
@@ -147,6 +153,55 @@ class _CommentsSectionState extends State<CommentsSection> {
     }
   }
 
+  /// The item's title when the phone comments through the header's + (the
+  /// inline field is hidden there), else null.
+  String? _phoneAddTitle(BuildContext context, bool writable) {
+    if (!writable || !narrowLayout(context)) return null;
+    if (widget.spaceId != null) return widget.title;
+    final target = commentTarget(widget.state);
+    return target != null && target.uid == widget.uid ? target.title : null;
+  }
+
+  /// The header's actions: the sort flip (with comments) and, on the phone,
+  /// the + that opens the Comment dialog (the inline field is hidden there).
+  Widget? _trailing(BuildContext context, bool hasComments, bool writable) {
+    final addTitle = _phoneAddTitle(context, writable);
+    final add = addTitle != null;
+    if (!hasComments && !add) return null;
+    final t = tokensOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasComments)
+          IconAction(
+            key: Key('comments-sort-${widget.uid}'),
+            tooltip: _newest
+                ? 'Newest first (tap for oldest first)'
+                : 'Oldest first (tap for newest first)',
+            icon: _newest
+                ? FLucideIcons.arrowDownWideNarrow
+                : FLucideIcons.arrowUpNarrowWide,
+            onPress: _flip,
+          ),
+        if (add) ...[
+          if (hasComments) SizedBox(width: t.space.inlineGap),
+          IconAction(
+            key: Key('comments-add-${widget.uid}'),
+            tooltip: 'Add comment',
+            icon: FLucideIcons.plus,
+            onPress: () => showCommentDialog(
+              context,
+              widget.state,
+              widget.uid,
+              addTitle,
+              spaceId: widget.spaceId,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -169,19 +224,11 @@ class _CommentsSectionState extends State<CommentsSection> {
           count: comments.isEmpty ? null : comments.length,
           collapsed: _collapsed,
           onChanged: _setCollapsed,
-          trailing: comments.isEmpty
-              ? null
-              : IconAction(
-                  key: Key('comments-sort-$uid'),
-                  tooltip: _newest
-                      ? 'Newest first (tap for oldest first)'
-                      : 'Oldest first (tap for newest first)',
-                  icon: _newest
-                      ? FLucideIcons.arrowDownWideNarrow
-                      : FLucideIcons.arrowUpNarrowWide,
-                  onPress: _flip,
-                ),
-          pinned: writable
+          trailing: _trailing(context, comments.isNotEmpty, writable),
+          // The phone comments through the header's + (and the FAB's Comment)
+          // dialog ([showCommentDialog]); the inline field is for wide
+          // layouts.
+          pinned: writable && _phoneAddTitle(context, writable) == null
               ? ThreadComposer(
                   state: state,
                   uid: uid,
@@ -192,7 +239,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                 )
               : null,
           child: comments.isEmpty
-              ? (writable
+              ? (writable && _phoneAddTitle(context, writable) == null
                     ? null
                     : EmptyState(
                         'No comments',
@@ -332,6 +379,69 @@ class ThreadComposer extends StatelessWidget {
               return ok;
             },
           ),
+  );
+}
+
+/// A dialog with a comment field for item [uid] titled [title] (the phone's
+/// + menu entry): the same [Composer] and mentions as [ThreadComposer], the
+/// same draft and the same [AppState.addComment].
+Future<void> showCommentDialog(
+  BuildContext context,
+  AppState state,
+  String uid,
+  String title, {
+  String? spaceId,
+}) {
+  final text = TextEditingController(text: state.commentDraft(uid));
+  Future<void> submit(BuildContext ctx) async {
+    final v = text.text;
+    if (v.trim().isEmpty) return;
+    // Closes only once it was saved: a failure keeps the text.
+    if (await state.addComment(uid, v, spaceId: spaceId)) {
+      // The sent text is no longer a draft (the inline composer clears it the
+      // same way when it sends).
+      state.setCommentDraft(uid, '');
+      if (ctx.mounted) Navigator.of(ctx).pop();
+    }
+  }
+
+  return showAppDialog(
+    context,
+    title: 'Comment',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: tokensOf(context).space.rowGap,
+      children: [
+        Text(
+          title,
+          key: const Key('comment-dialog-target'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: paneTitleStyle(tokensOf(context), muted: true),
+        ),
+        Composer(
+          controller: text,
+          fieldKey: const Key('comment-dialog-field'),
+          hint: 'Write a comment, @ to mention',
+          onChanged: (v) => state.setCommentDraft(uid, v),
+          maxLines: 6,
+          autofocus: true,
+          mentionNames: () => state.mentionNames,
+          onSubmit: (_) async {
+            await submit(context);
+            return false;
+          },
+        ),
+      ],
+    ),
+    actions: [
+      ActionButton(
+        'Send',
+        key: const Key('comment-dialog-send'),
+        onPress: submit,
+      ),
+    ],
   );
 }
 

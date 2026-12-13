@@ -27,11 +27,10 @@ import 'empty_state.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
-import 'property/option_picker.dart';
-import 'property/property_trigger.dart';
 import 'segmented.dart';
 import 'event_menu.dart';
 import 'grid.dart';
+import 'add_type_button.dart';
 import 'parts.dart';
 import 'task_menu.dart';
 import 'task_parts.dart';
@@ -2461,44 +2460,15 @@ class _CalendarViewState extends State<CalendarView> {
     required double popoverWidth,
     required ValueChanged<bool> onOpenChanged,
   }) {
-    Widget button(VoidCallback onPress, IconData icon, String tip) =>
-        IconAction(
-          compact: true,
-          key: Key('calendar-add-$id'),
-          tooltip: tip,
-          icon: icon,
-          onPress: onPress,
-        );
-    if (!(canEvent && canTask)) {
-      return canEvent
-          ? button(() => _newEvent(day), FLucideIcons.plus, 'New event')
-          : button(() => _newTask(day), FLucideIcons.plus, 'New task');
-    }
-    return PropertyTrigger(
+    return AddTypeButton(
+      id: 'calendar-add',
+      buttonKey: Key('calendar-add-$id'),
       sheetKey: Key('calendar-add-sheet-$id'),
-      label: 'New event or task',
+      kinds: [if (canEvent) AddKind.event, if (canTask) AddKind.task],
       onOpenChanged: onOpenChanged,
       popoverWidth: popoverWidth,
-      picker: (context, control) => OptionPicker<String>(
-        id: 'calendar-add',
-        onPick: (v) {
-          control.hide();
-          if (v == 'event') {
-            unawaited(_newEvent(day));
-          } else if (v == 'task') {
-            unawaited(_newTask(day));
-          }
-        },
-        options: const [
-          PickerOption('event', 'New event', icon: FLucideIcons.calendarPlus),
-          PickerOption('task', 'New task', icon: FLucideIcons.listPlus),
-        ],
-      ),
-      // The trigger's own tap target takes the press; the button is what it
-      // looks like (a disabled button would swallow the press instead).
-      child: IgnorePointer(
-        child: button(() {}, FLucideIcons.plus, 'New event or task'),
-      ),
+      onPick: (k) =>
+          unawaited(k == AddKind.event ? _newEvent(day) : _newTask(day)),
     );
   }
 
@@ -2510,28 +2480,9 @@ class _CalendarViewState extends State<CalendarView> {
     required DateTime day,
     required DayBucket? bucket,
   }) {
-    final adds = <Widget>[
-      if (state.eventsEditable)
-        IconAction(
-          compact: true,
-          key: const Key('calendar-add-event'),
-          tooltip: 'New event',
-          icon: FLucideIcons.calendarPlus,
-          onPress: () => _newEvent(day),
-        ),
-      if (state.tasksEditable)
-        IconAction(
-          compact: true,
-          key: const Key('calendar-add-task'),
-          tooltip: 'New task',
-          icon: FLucideIcons.listPlus,
-          onPress: () => showNewTaskDialog(
-            context,
-            state,
-            due: dueOfDay(day),
-            personal: !_own,
-          ),
-        ),
+    final kinds = [
+      if (state.eventsEditable) AddKind.event,
+      if (state.tasksEditable) AddKind.task,
     ];
     return CardBox(
       key: const Key('calendar-day-card'),
@@ -2547,9 +2498,17 @@ class _CalendarViewState extends State<CalendarView> {
             : EmptyText.nothingOnThisDay,
         eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),
         taskRowKey: (k) => Key('calendar-task-${k.task.uid}'),
-        action: adds.isEmpty
+        action: kinds.isEmpty
             ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: adds),
+            : AddTypeButton(
+                id: 'calendar-day-add',
+                buttonKey: const Key('calendar-add-day'),
+                sheetKey: const Key('calendar-add-day-sheet'),
+                kinds: kinds,
+                onPick: (k) => unawaited(
+                  k == AddKind.event ? _newEvent(day) : _newTask(day),
+                ),
+              ),
       ),
     );
   }

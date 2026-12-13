@@ -84,15 +84,15 @@ void main() {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
       await s.openTask('kid');
       await t.pumpAndSettle();
-      expect(_k('nav-back'), findsNothing);
+      expect(s.canNavBack, isFalse);
       await s.openParentOf('kid');
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.note('plans'));
-      expect(_k('nav-back'), findsOneWidget);
-      await t.tap(_k('nav-back'));
+      expect(s.canNavBack, isTrue);
+      await t.tap(_k('bar-back'));
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.task('kid'));
-      expect(_k('nav-back'), findsNothing);
+      expect(s.canNavBack, isFalse);
     });
 
     testWidgets('the system back pops the stack before leaving the tab', (
@@ -118,7 +118,7 @@ void main() {
       await t.runAsync(() => s.deleteTask('kid'));
       await t.pumpAndSettle();
       expect(s.canNavBack, isFalse);
-      expect(_k('nav-back'), findsNothing);
+      expect(s.canNavBack, isFalse);
     });
 
     testWidgets('switching tab clears the stack', (t) async {
@@ -156,7 +156,7 @@ void main() {
       s.openProjectTab('proj');
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.project('proj'));
-      await t.tap(_k('nav-back'));
+      await t.tap(_k('bar-back'));
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.task('kid'));
     });
@@ -171,7 +171,7 @@ void main() {
       await s.openTask('other');
       await t.pumpAndSettle();
       expect(s.activeTab, const DocTab.task('other'));
-      expect(_k('nav-back'), findsOneWidget);
+      expect(s.canNavBack, isTrue);
       // Back: the item to the list it was opened from.
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
@@ -274,7 +274,8 @@ void main() {
       expect(s.canNavBack, isFalse);
       s.showHome();
       expect(s.canNavBack, isFalse);
-      expect(_k('nav-back'), findsNothing);
+      // The top bar never shows a back arrow (the bottom bar owns Back).
+      expect(find.byKey(const Key('nav-back')), findsNothing);
     });
   });
 
