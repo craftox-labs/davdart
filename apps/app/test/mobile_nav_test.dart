@@ -265,27 +265,34 @@ void main() {
         _noError(t);
       });
 
-      atShort('the + hides on an open item and while the keyboard is up', (
-        t,
-      ) async {
-        final s = await pumpTasksApp(
-          t,
-          notes: [_note('n1', 'Alpha')],
-          size: size,
-        );
-        expect(_k('bar-add'), findsOneWidget);
-        await s.openNote('n1');
-        await t.pumpAndSettle();
-        expect(_k('main-note'), findsOneWidget);
-        expect(_k('bar-add'), findsNothing);
-        await s.activateTab(null);
-        await t.pumpAndSettle();
-        expect(_k('bar-add'), findsOneWidget);
-        t.view.viewInsets = const FakeViewPadding(bottom: 250);
-        addTearDown(t.view.resetViewInsets);
-        await t.pumpAndSettle();
-        expect(_k('bar-add'), findsNothing);
-      });
+      atShort(
+        'the + shows on an open item, hides while editing and while the keyboard is up',
+        (t) async {
+          final s = await pumpTasksApp(
+            t,
+            notes: [_note('n1', 'Alpha')],
+            size: size,
+          );
+          expect(_k('bar-add'), findsOneWidget);
+          await s.openNote('n1');
+          await t.pumpAndSettle();
+          expect(_k('main-note'), findsOneWidget);
+          expect(_k('bar-add'), findsOneWidget);
+          await t.tap(_k('bar-add'));
+          await t.pumpAndSettle();
+          // The page's own action leads the menu.
+          expect(_k('add-comment'), findsOneWidget);
+          await t.tapAt(const Offset(2, 2));
+          await t.pumpAndSettle();
+          await s.activateTab(null);
+          await t.pumpAndSettle();
+          expect(_k('bar-add'), findsOneWidget);
+          t.view.viewInsets = const FakeViewPadding(bottom: 250);
+          addTearDown(t.view.resetViewInsets);
+          await t.pumpAndSettle();
+          expect(_k('bar-add'), findsNothing);
+        },
+      );
 
       atShort('the closed bar names the page; the menu names the Space', (
         t,

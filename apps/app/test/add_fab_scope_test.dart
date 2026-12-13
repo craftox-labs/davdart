@@ -29,12 +29,19 @@ void main() {
     expect(_k('new-task-title'), findsOneWidget);
   });
 
-  testWidgets('Calendar page: + opens New event at once', (t) async {
+  testWidgets('Calendar page: + lists New event first, then New task', (
+    t,
+  ) async {
     final s = await pumpTasksApp(t, size: _phone);
     s.showPersonalPage(Section.events);
     await t.pumpAndSettle();
     await _fab(t);
-    expect(_k('add-event'), findsNothing);
+    expect(
+      t.getTopLeft(_k('add-event')).dy,
+      lessThan(t.getTopLeft(_k('add-task')).dy),
+    );
+    await t.tap(_k('add-event'));
+    await t.pumpAndSettle();
     expect(_k('new-event-title'), findsOneWidget);
   });
 

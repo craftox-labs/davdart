@@ -20,6 +20,7 @@ import 'parts.dart';
 import 'shell_frame.dart';
 import 'sidebar.dart';
 import 'task_menu.dart';
+import 'task_parts.dart' show dueOfDay;
 import 'tab_strip.dart' show homeTabIconOf, tabStripIcon;
 import 'app_row.dart';
 import 'space_switcher.dart' show switcherSpaces;
@@ -79,6 +80,10 @@ class AddEntry {
 /// read-only one, is left out), the type of the side menu's current filter
 /// first.
 List<AddEntry> addEntries(AppState state) {
+  // On the Calendar page the picked day is the default date of what is added.
+  final day = state.personalPageSection == Section.events
+      ? state.homeDay
+      : null;
   final all = [
     if (state.editable)
       AddEntry(
@@ -93,7 +98,12 @@ List<AddEntry> addEntries(AppState state) {
         'add-task',
         AddKind.task.label,
         AddKind.task.icon,
-        (c) => showNewTaskDialog(c, state, personal: createsPersonal(state)),
+        (c) => showNewTaskDialog(
+          c,
+          state,
+          personal: createsPersonal(state),
+          due: day == null ? null : dueOfDay(day),
+        ),
         Section.tasks,
       ),
     if (state.eventsEditable)
@@ -101,6 +111,7 @@ List<AddEntry> addEntries(AppState state) {
         final uid = await showNewEventDialog(
           c,
           state,
+          day: day,
           personal: createsPersonal(state),
         );
         if (uid != null) await state.clickEvent(uid);
@@ -168,7 +179,12 @@ AddPlan addPlan(AppState state) {
     kind = page == Section.notes ? null : page;
     notes = page == Section.notes;
   }
-  if (kind != null) {
+  // The personal Calendar page lists both kinds (the event first, on the picked day).
+  final both =
+      kind == Section.events &&
+      state.mainProjectUid == null &&
+      state.tasksEditable;
+  if (kind != null && !both) {
     for (final e in all) {
       if (e.section == kind) return AddPlan.direct(e);
     }

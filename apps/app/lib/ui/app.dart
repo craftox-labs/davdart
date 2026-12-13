@@ -704,11 +704,10 @@ class _ShellState extends State<Shell>
                   ),
                 ),
                 if (!_menuOpen && !_gridOpen) ...[
-                  // Not over an open item (full screen on narrow, it has its
-                  // own actions) and not while the keyboard is up.
-                  if (mainNote == null &&
+                  // On every screen, except while an item is being edited and
+                  // while the keyboard is up.
+                  if (!(mainNote != null && state.isEditing(mainNote)) &&
                       !hasDetail &&
-                      state.shownInboxDetail == null &&
                       MediaQuery.viewInsetsOf(context).bottom == 0)
                     Positioned(
                       right: t.space.lg,

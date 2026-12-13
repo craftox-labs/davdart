@@ -11,6 +11,7 @@ import 'inbox_card.dart';
 import 'markdown_lite.dart';
 import 'menu_button.dart';
 import 'add_type_button.dart';
+import 'page_layout.dart' show pagePadding;
 import 'parts.dart';
 import 'property/property_defs.dart';
 import 'section_card.dart';
@@ -303,7 +304,6 @@ class _InboxDetailPageState extends State<InboxDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     return ListenableBuilder(
       key: const Key('inbox-detail-page'),
       listenable: widget.state,
@@ -313,10 +313,7 @@ class _InboxDetailPageState extends State<InboxDetailPage> {
           WidgetsBinding.instance.addPostFrameCallback((_) => _leave());
         }
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space.pagePaddingH,
-            vertical: t.space.pagePaddingTop,
-          ),
+          padding: pagePadding(context, fab: true),
           child: InboxDetail(
             state: widget.state,
             uid: widget.uid,
