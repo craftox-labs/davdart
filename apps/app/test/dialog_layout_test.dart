@@ -73,9 +73,11 @@ void main() {
     // The card: the frame's padded column fills it edge to edge.
     final edge = Tokens.light.phone.space.phoneDialogEdge;
     final box = t.getRect(
-      find.byWidgetPredicate(
-        (w) => w is Padding && w.padding.horizontal == 2 * edge,
-      ),
+      find
+          .byWidgetPredicate(
+            (w) => w is Padding && w.padding.horizontal == 2 * edge,
+          )
+          .last, // the inner frame; an outer gutter padding may match too
     );
     expect(box.width, closeTo(390 - 2 * gutter, 0.5));
     expect(box.left, closeTo(gutter, 0.5));

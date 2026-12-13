@@ -247,8 +247,9 @@ class SpaceTokens {
   /// Padding inside a card.
   double get cardPadding => md;
 
-  /// Screen margin around a dialog on the phone layout (showAppDialog only).
-  double get phoneDialogGutter => sm;
+  /// Screen margin around a dialog on the phone layout (showAppDialog only):
+  /// the page content's own side margin, so a dialog lines up with the page.
+  double get phoneDialogGutter => pagePaddingH;
 
   /// Room above and below a dialog on the phone layout (forui's own 24).
   double get phoneDialogInsetV => xxxl;
