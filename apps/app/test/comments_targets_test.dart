@@ -42,20 +42,10 @@ void _noError(WidgetTester t) {
   expect(ex, isNull, reason: '$ex');
 }
 
-/// The phone's + menu, then its Comment entry. An open item hides the FAB, so
-/// its + is the one in the open-items grid.
+/// The phone's +: on an item page (and a project's Overview) its one entry is
+/// Comment, so it opens the dialog at once.
 Future<void> _openCommentDialog(WidgetTester t) async {
-  var prefix = '';
-  if (_k('bar-add').evaluate().isEmpty) {
-    await t.tap(_k('bar-count'));
-    await t.pumpAndSettle();
-    await t.tap(_k('grid-add'));
-    prefix = 'grid-';
-  } else {
-    await t.tap(_k('bar-add'));
-  }
-  await t.pumpAndSettle();
-  await t.tap(_k('${prefix}add-comment'));
+  await t.tap(_k('bar-add'));
   await t.pumpAndSettle();
 }
 
@@ -76,6 +66,9 @@ void main() {
       } else {
         expect(_k('comment-field'), findsNothing);
         await _openCommentDialog(t);
+        // A project's Overview also adds items: Comment is the first row.
+        await t.tap(_k('add-comment'));
+        await t.pumpAndSettle();
         expect(_k('comment-dialog-target'), findsOneWidget);
         await t.enterText(_k('comment-dialog-field'), 'plan @tm');
         await t.tap(_k('comment-dialog-send'));

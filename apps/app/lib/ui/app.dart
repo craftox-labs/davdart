@@ -704,10 +704,9 @@ class _ShellState extends State<Shell>
                   ),
                 ),
                 if (!_menuOpen && !_gridOpen) ...[
-                  // On every screen, except while an item is being edited and
-                  // while the keyboard is up.
-                  if (!(mainNote != null && state.isEditing(mainNote)) &&
-                      !hasDetail &&
+                  // On every screen (an item in edit mode too), except while
+                  // the keyboard is up.
+                  if (!hasDetail &&
                       MediaQuery.viewInsetsOf(context).bottom == 0)
                     Positioned(
                       right: t.space.lg,
