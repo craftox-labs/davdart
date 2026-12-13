@@ -7,6 +7,7 @@ import '../state/event_rules.dart' show relativeTime;
 import 'card_box.dart';
 import 'collapsible_section.dart';
 import 'composer.dart';
+import 'mobile_nav.dart' show commentTarget;
 import 'item_sections.dart' show ItemSection;
 import 'section_card.dart';
 import 'empty_state.dart';
@@ -147,6 +148,47 @@ class _CommentsSectionState extends State<CommentsSection> {
     }
   }
 
+  /// The header's actions: the sort flip (with comments) and, on the phone,
+  /// the + that opens the Comment dialog (the inline field is hidden there).
+  Widget? _trailing(BuildContext context, bool hasComments, bool writable) {
+    final target = writable && widget.spaceId == null && narrowLayout(context)
+        ? commentTarget(widget.state)
+        : null;
+    final add = target != null && target.uid == widget.uid;
+    if (!hasComments && !add) return null;
+    final t = tokensOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasComments)
+          IconAction(
+            key: Key('comments-sort-${widget.uid}'),
+            tooltip: _newest
+                ? 'Newest first (tap for oldest first)'
+                : 'Oldest first (tap for newest first)',
+            icon: _newest
+                ? FLucideIcons.arrowDownWideNarrow
+                : FLucideIcons.arrowUpNarrowWide,
+            onPress: _flip,
+          ),
+        if (add) ...[
+          if (hasComments) SizedBox(width: t.space.inlineGap),
+          IconAction(
+            key: Key('comments-add-${widget.uid}'),
+            tooltip: 'Add comment',
+            icon: FLucideIcons.plus,
+            onPress: () => showCommentDialog(
+              context,
+              widget.state,
+              widget.uid,
+              target.title,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -169,18 +211,7 @@ class _CommentsSectionState extends State<CommentsSection> {
           count: comments.isEmpty ? null : comments.length,
           collapsed: _collapsed,
           onChanged: _setCollapsed,
-          trailing: comments.isEmpty
-              ? null
-              : IconAction(
-                  key: Key('comments-sort-$uid'),
-                  tooltip: _newest
-                      ? 'Newest first (tap for oldest first)'
-                      : 'Oldest first (tap for newest first)',
-                  icon: _newest
-                      ? FLucideIcons.arrowDownWideNarrow
-                      : FLucideIcons.arrowUpNarrowWide,
-                  onPress: _flip,
-                ),
+          trailing: _trailing(context, comments.isNotEmpty, writable),
           // The phone comments through the + menu's Comment dialog
           // ([showCommentDialog]); the inline field is for wide layouts and
           // for another Space's preview (no + entry reaches that).

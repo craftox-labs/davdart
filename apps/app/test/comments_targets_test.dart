@@ -59,15 +59,16 @@ void main() {
         size: wide ? const Size(1280, 900) : const Size(320, 640),
       );
       if (wide) {
+        expect(_k('comments-add-p'), findsNothing);
         await t.ensureVisible(_k('comment-field'));
         await t.pumpAndSettle();
         await t.enterText(_k('comment-field'), 'plan @tm');
         await t.tap(_k('comment-send'));
       } else {
         expect(_k('comment-field'), findsNothing);
-        await _openCommentDialog(t);
-        // A project's Overview also adds items: Comment is the first row.
-        await t.tap(_k('add-comment'));
+        // The section header's + opens the same dialog as the FAB's Comment.
+        await t.ensureVisible(_k('comments-add-p'));
+        await t.tap(_k('comments-add-p'));
         await t.pumpAndSettle();
         expect(_k('comment-dialog-target'), findsOneWidget);
         await t.enterText(_k('comment-dialog-field'), 'plan @tm');
