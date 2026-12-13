@@ -250,6 +250,9 @@ class SpaceTokens {
   /// Screen margin around a dialog on the phone layout (showAppDialog only).
   double get phoneDialogGutter => sm;
 
+  /// Room above and below a dialog on the phone layout (forui's own 24).
+  double get phoneDialogInsetV => xxxl;
+
   /// A dialog's inner edge on the phone layout (showAppDialog only; wide
   /// dialogs use [xxl]).
   double get phoneDialogEdge => lg;

@@ -536,9 +536,7 @@ Future<T?> showAppDialog<T>(
     barrierDismissible: busy == null,
     builder: (ctx, style, animation) => Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: narrowLayout(ctx)
-            ? tokensOf(ctx).space.phoneDialogGutter
-            : tokensOf(ctx).space.cardPadding,
+        horizontal: narrowLayout(ctx) ? 0 : tokensOf(ctx).space.cardPadding,
       ),
       child: _Busy(
         busy: busy,
@@ -554,6 +552,19 @@ Future<T?> showAppDialog<T>(
               skipTraversal: true,
               child: FDialog(
                 animation: animation,
+                // forui insets every dialog by 40 px a side
+                // (FDialogStyle.insetPadding): on a phone that inset is the
+                // gutter itself.
+                style: narrowLayout(ctx)
+                    ? FDialogStyleDelta.delta(
+                        insetPadding: EdgeInsetsGeometryDelta.value(
+                          EdgeInsets.symmetric(
+                            horizontal: tokensOf(ctx).space.phoneDialogGutter,
+                            vertical: tokensOf(ctx).space.phoneDialogInsetV,
+                          ),
+                        ),
+                      )
+                    : const FDialogStyleDelta.context(),
                 // On a phone the dialog fills the width the gutters leave; a
                 // dialog's own [width] cap is a desktop matter.
                 constraints: narrowLayout(ctx)

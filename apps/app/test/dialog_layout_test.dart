@@ -65,6 +65,22 @@ void main() {
     );
   });
 
+  testWidgets('phone: the dialog is the screen width minus two gutters', (
+    t,
+  ) async {
+    await _open(t, 390, 1);
+    final gutter = Tokens.light.phone.space.phoneDialogGutter;
+    // The card: the frame's padded column fills it edge to edge.
+    final edge = Tokens.light.phone.space.phoneDialogEdge;
+    final box = t.getRect(
+      find.byWidgetPredicate(
+        (w) => w is Padding && w.padding.horizontal == 2 * edge,
+      ),
+    );
+    expect(box.width, closeTo(390 - 2 * gutter, 0.5));
+    expect(box.left, closeTo(gutter, 0.5));
+  });
+
   testWidgets('the title row sits the card top inset below the frame', (
     t,
   ) async {
