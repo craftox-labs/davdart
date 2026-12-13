@@ -536,7 +536,9 @@ Future<T?> showAppDialog<T>(
     barrierDismissible: busy == null,
     builder: (ctx, style, animation) => Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: tokensOf(ctx).space.cardPadding,
+        horizontal: narrowLayout(ctx)
+            ? tokensOf(ctx).space.phoneDialogGutter
+            : tokensOf(ctx).space.cardPadding,
       ),
       child: _Busy(
         busy: busy,
@@ -552,13 +554,20 @@ Future<T?> showAppDialog<T>(
               skipTraversal: true,
               child: FDialog(
                 animation: animation,
-                constraints: BoxConstraints(
-                  maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
-                ),
+                // On a phone the dialog fills the width the gutters leave; a
+                // dialog's own [width] cap is a desktop matter.
+                constraints: narrowLayout(ctx)
+                    ? const BoxConstraints(
+                        minWidth: double.infinity,
+                        maxWidth: double.infinity,
+                      )
+                    : BoxConstraints(
+                        maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
+                      ),
                 builder: (ctx, style) {
                   final t = tokensOf(ctx);
                   final narrow = narrowLayout(ctx);
-                  final edge = t.space.xxl;
+                  final edge = narrow ? t.space.phoneDialogEdge : t.space.xxl;
                   return Padding(
                     // The title row starts the card's top inset below the edge
                     // (the dashboard cards' [SpaceTokens.cardInsetTop]).

@@ -247,6 +247,13 @@ class SpaceTokens {
   /// Padding inside a card.
   double get cardPadding => md;
 
+  /// Screen margin around a dialog on the phone layout (showAppDialog only).
+  double get phoneDialogGutter => sm;
+
+  /// A dialog's inner edge on the phone layout (showAppDialog only; wide
+  /// dialogs use [xxl]).
+  double get phoneDialogEdge => lg;
+
   /// Padding inside every dashboard card and stat tile, on all four sides
   /// (SectionCard and StatTiles; the one card padding).
   double get cardInset => xl;

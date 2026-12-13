@@ -74,7 +74,12 @@ void main() {
       (w) =>
           w is Padding &&
           w.padding ==
-              EdgeInsets.fromLTRB(sp.xxl, sp.cardInsetTop, sp.xxl, sp.xxl),
+              EdgeInsets.fromLTRB(
+                sp.phoneDialogEdge,
+                sp.cardInsetTop,
+                sp.phoneDialogEdge,
+                sp.phoneDialogEdge,
+              ),
     );
     expect(pad, findsOneWidget);
     // The frame's padding starts at the card top inset: the shared token.
