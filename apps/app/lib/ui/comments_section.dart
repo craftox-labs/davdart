@@ -181,7 +181,10 @@ class _CommentsSectionState extends State<CommentsSection> {
                       : FLucideIcons.arrowUpNarrowWide,
                   onPress: _flip,
                 ),
-          pinned: writable
+          // The phone comments through the + menu's Comment dialog
+          // ([showCommentDialog]); the inline field is for wide layouts and
+          // for another Space's preview (no + entry reaches that).
+          pinned: writable && !(spaceId == null && narrowLayout(context))
               ? ThreadComposer(
                   state: state,
                   uid: uid,
@@ -192,7 +195,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                 )
               : null,
           child: comments.isEmpty
-              ? (writable
+              ? (writable && !(spaceId == null && narrowLayout(context))
                     ? null
                     : EmptyState(
                         'No comments',
@@ -332,6 +335,64 @@ class ThreadComposer extends StatelessWidget {
               return ok;
             },
           ),
+  );
+}
+
+/// A dialog with a comment field for item [uid] titled [title] (the phone's
+/// + menu entry): the same [Composer] and mentions as [ThreadComposer], the
+/// same draft and the same [AppState.addComment].
+Future<void> showCommentDialog(
+  BuildContext context,
+  AppState state,
+  String uid,
+  String title,
+) {
+  final text = TextEditingController(text: state.commentDraft(uid));
+  Future<void> submit(BuildContext ctx) async {
+    final v = text.text;
+    if (v.trim().isEmpty) return;
+    // Closes only once it was saved: a failure keeps the text.
+    if (await state.addComment(uid, v) && ctx.mounted) Navigator.of(ctx).pop();
+  }
+
+  return showAppDialog(
+    context,
+    title: 'Comment',
+    width: tokensOf(context).sizes.dialogStandard,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: tokensOf(context).space.rowGap,
+      children: [
+        Text(
+          title,
+          key: const Key('comment-dialog-target'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: paneTitleStyle(tokensOf(context), muted: true),
+        ),
+        Composer(
+          controller: text,
+          fieldKey: const Key('comment-dialog-field'),
+          hint: 'Write a comment, @ to mention',
+          onChanged: (v) => state.setCommentDraft(uid, v),
+          maxLines: 6,
+          autofocus: true,
+          mentionNames: () => state.mentionNames,
+          onSubmit: (_) async {
+            await submit(context);
+            return false;
+          },
+        ),
+      ],
+    ),
+    actions: [
+      ActionButton(
+        'Send',
+        key: const Key('comment-dialog-send'),
+        onPress: submit,
+      ),
+    ],
   );
 }
 

@@ -535,19 +535,24 @@ void main() {
       s.showPersonalPage(Section.inbox);
       await t.pumpAndSettle();
       final header = t.getRect(_k('top-bar'));
-      final capture = t.getRect(_k('inbox-page-capture'));
       final search = t.getRect(_k('inbox-search'));
       final filter = t.getRect(_k('inbox-filter'));
       final row = t.getRect(_k('inbox-item-i1'));
-      // Under its header, the capture box comes first, then the search and
-      // filter, then the rows.
-      expect(capture.top, greaterThan(header.bottom));
-      expect(search.top, greaterThan(capture.bottom));
+      // Under its header, the capture box comes first (wide only: the phone
+      // captures through the + dialog), then the search and filter, then the
+      // rows.
+      if (w >= Tokens.wideBreakpoint) {
+        final capture = t.getRect(_k('inbox-page-capture'));
+        expect(capture.top, greaterThan(header.bottom));
+        expect(search.top, greaterThan(capture.bottom));
+      } else {
+        expect(_k('inbox-page-capture'), findsNothing);
+        expect(search.top, greaterThan(header.bottom));
+      }
       expect(filter.top, greaterThanOrEqualTo(search.top));
       expect(row.top, greaterThan(search.bottom));
       // One left edge for the page's content.
       if (w < 900) {
-        expect(capture.left, closeTo(search.left, 1));
         expect(row.left, closeTo(search.left, 1));
       }
       if (w >= Tokens.tableBreakpoint) {

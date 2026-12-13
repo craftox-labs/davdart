@@ -42,6 +42,23 @@ void _noError(WidgetTester t) {
   expect(ex, isNull, reason: '$ex');
 }
 
+/// The phone's + menu, then its Comment entry. An open item hides the FAB, so
+/// its + is the one in the open-items grid.
+Future<void> _openCommentDialog(WidgetTester t) async {
+  var prefix = '';
+  if (_k('bar-add').evaluate().isEmpty) {
+    await t.tap(_k('bar-count'));
+    await t.pumpAndSettle();
+    await t.tap(_k('grid-add'));
+    prefix = 'grid-';
+  } else {
+    await t.tap(_k('bar-add'));
+  }
+  await t.pumpAndSettle();
+  await t.tap(_k('${prefix}add-comment'));
+  await t.pumpAndSettle();
+}
+
 void main() {
   for (final wide in [true, false]) {
     testWidgets('project overview thread (${wide ? 'wide' : 'phone'})', (
@@ -51,10 +68,18 @@ void main() {
         t,
         size: wide ? const Size(1280, 900) : const Size(320, 640),
       );
-      await t.ensureVisible(_k('comment-field'));
-      await t.pumpAndSettle();
-      await t.enterText(_k('comment-field'), 'plan @tm');
-      await t.tap(_k('comment-send'));
+      if (wide) {
+        await t.ensureVisible(_k('comment-field'));
+        await t.pumpAndSettle();
+        await t.enterText(_k('comment-field'), 'plan @tm');
+        await t.tap(_k('comment-send'));
+      } else {
+        expect(_k('comment-field'), findsNothing);
+        await _openCommentDialog(t);
+        expect(_k('comment-dialog-target'), findsOneWidget);
+        await t.enterText(_k('comment-dialog-field'), 'plan @tm');
+        await t.tap(_k('comment-dialog-send'));
+      }
       await t.pumpAndSettle();
       final c = s.commentsFor('p');
       expect(c, hasLength(1));
@@ -98,8 +123,9 @@ void main() {
     );
     await s.openEvent('ev');
     await t.pumpAndSettle();
-    await t.ensureVisible(_k('comment-field'));
-    await t.enterText(_k('comment-field'), 'x @c');
+    expect(_k('comment-field'), findsNothing);
+    await _openCommentDialog(t);
+    await t.enterText(_k('comment-dialog-field'), 'x @c');
     await t.pumpAndSettle();
     _noError(t);
   });

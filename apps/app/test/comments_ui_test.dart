@@ -68,6 +68,23 @@ void _noError(WidgetTester t) {
   expect(ex, isNull, reason: '$ex');
 }
 
+/// The phone's + menu, then its Comment entry. An open item hides the FAB, so
+/// its + is the one in the open-items grid.
+Future<void> _openCommentDialog(WidgetTester t) async {
+  var prefix = '';
+  if (_k('bar-add').evaluate().isEmpty) {
+    await t.tap(_k('bar-count'));
+    await t.pumpAndSettle();
+    await t.tap(_k('grid-add'));
+    prefix = 'grid-';
+  } else {
+    await t.tap(_k('bar-add'));
+  }
+  await t.pumpAndSettle();
+  await t.tap(_k('${prefix}add-comment'));
+  await t.pumpAndSettle();
+}
+
 void main() {
   testWidgets('thread renders oldest first with marks and own actions', (
     t,
@@ -188,9 +205,9 @@ void main() {
 
   testWidgets('phone width 320 does not overflow', (t) async {
     await _open(t, size: const Size(320, 640));
-    await t.ensureVisible(_k('comment-send'));
-    await t.pumpAndSettle();
-    await t.enterText(_k('comment-field'), 'x @c');
+    expect(_k('comment-field'), findsNothing);
+    await _openCommentDialog(t);
+    await t.enterText(_k('comment-dialog-field'), 'x @c');
     await t.pumpAndSettle();
     _noError(t);
   });

@@ -559,7 +559,8 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
               },
             ),
         ]);
-        final capture = state.inboxEditable
+        // The phone captures through the FAB's dialog ([showCaptureDialog]).
+        final capture = state.inboxEditable && !narrowLayout(context)
             ? InboxCapture(
                 key: const Key('inbox-capture-card'),
                 state: state,

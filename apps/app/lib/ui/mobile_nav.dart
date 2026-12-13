@@ -9,6 +9,7 @@ import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'add_type_button.dart';
 import 'event_menu.dart';
+import 'comments_section.dart' show showCommentDialog;
 import 'inbox_card.dart';
 import 'key_nav_ui.dart';
 import 'new_folder_dialog.dart';
@@ -39,7 +40,39 @@ class AddEntry {
   final String key, label;
   final IconData icon;
   final Future<void> Function(BuildContext) run;
-  final Section section;
+  final Section? section;
+}
+
+/// The item the phone's Comment entry targets: the note, task, event or
+/// project page that is the current place, when it shows Comments (not a
+/// folder, not an open edit draft) and the Space accepts comments.
+({String uid, String title})? commentTarget(AppState state) {
+  if (!state.spaceWritable(null)) return null;
+  final note = state.mainNoteUid;
+  final task = state.mainTaskUid;
+  final event = state.mainEventUid;
+  final project = state.mainProjectUid;
+  if (note != null) {
+    final n = state.tree.find(note)?.note;
+    if (n == null || AppState.isFolder(n) || state.draftFor(note) != null) {
+      return null;
+    }
+    return (uid: note, title: n.summary);
+  }
+  if (task != null) {
+    final k = state.taskById(task);
+    return k == null ? null : (uid: task, title: k.summary);
+  }
+  if (event != null) {
+    final e = state.eventById(event);
+    if (e == null || state.eventDraftFor(event) != null) return null;
+    return (uid: event, title: e.summary);
+  }
+  if (project != null) {
+    final p = state.tree.find(project)?.note;
+    return p == null ? null : (uid: project, title: p.summary);
+  }
+  return null;
 }
 
 /// What + can add in [state]'s Space (a type the Space cannot hold, or a
@@ -85,7 +118,17 @@ List<AddEntry> addEntries(AppState state) {
   // The kind the current place is: the page showing in the main area, else
   // the panel's section. Its entry comes first.
   final first = state.personalPageSection ?? visibleSection(state);
+  final target = commentTarget(state);
   return [
+    // Comment on the page that is open: first, as it is the place's own kind.
+    if (target != null)
+      AddEntry(
+        'add-comment',
+        'Comment',
+        FLucideIcons.messageSquare,
+        (c) => showCommentDialog(c, state, target.uid, target.title),
+        null,
+      ),
     ...all.where((e) => e.section == first),
     ...all.where((e) => e.section != first),
   ];
