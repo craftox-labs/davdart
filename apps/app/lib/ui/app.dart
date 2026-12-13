@@ -668,11 +668,14 @@ class _ShellState extends State<Shell>
                 _gridOpen = false;
                 _menuOpen = !_menuOpen;
               }),
+              // Enabled wherever [_back] has somewhere to go (the same test as
+              // the system Back's PopScope below).
               canBack:
                   _gridOpen ||
                   _menuOpen ||
-                  state.shownInboxDetail != null ||
-                  state.activeTab != null,
+                  state.canNavBack ||
+                  state.activeTab != null ||
+                  !state.atHomePlace,
               onBack: _back,
               onSearch: () => showCommandPalette(context, state),
               onGrid: () {
@@ -1177,14 +1180,8 @@ class TopBar extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Center(
-              child: state.canNavBack && !menuOpen
-                  ? IconAction(
-                      key: const Key('nav-back'),
-                      icon: FLucideIcons.arrowLeft,
-                      tooltip: 'Back',
-                      onPress: state.navBack,
-                    )
-                  : LogoMark(extent: t.icons.lg),
+              // Always the logo: Back is the bottom bar's alone.
+              child: LogoMark(extent: t.icons.lg),
             ),
           ),
           Expanded(child: _title()),
