@@ -7,6 +7,7 @@ import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
+import 'add_type_button.dart';
 import 'event_menu.dart';
 import 'inbox_card.dart';
 import 'key_nav_ui.dart';
@@ -49,21 +50,21 @@ List<AddEntry> addEntries(AppState state) {
     if (state.editable)
       AddEntry(
         'add-note',
-        'New note',
-        FLucideIcons.filePlus,
+        AddKind.note.label,
+        AddKind.note.icon,
         (c) => showNewNoteDialog(c, state, personal: createsPersonal(state)),
         Section.notes,
       ),
     if (state.tasksEditable)
       AddEntry(
         'add-task',
-        'New task',
-        FLucideIcons.listPlus,
+        AddKind.task.label,
+        AddKind.task.icon,
         (c) => showNewTaskDialog(c, state, personal: createsPersonal(state)),
         Section.tasks,
       ),
     if (state.eventsEditable)
-      AddEntry('add-event', 'New event', FLucideIcons.calendarPlus, (c) async {
+      AddEntry('add-event', AddKind.event.label, AddKind.event.icon, (c) async {
         final uid = await showNewEventDialog(
           c,
           state,
@@ -75,8 +76,8 @@ List<AddEntry> addEntries(AppState state) {
     if (state.inboxEditable)
       AddEntry(
         'add-capture',
-        'Capture',
-        FLucideIcons.inbox,
+        AddKind.inbox.label,
+        AddKind.inbox.icon,
         (c) => showCaptureDialog(c, state),
         Section.inbox,
       ),

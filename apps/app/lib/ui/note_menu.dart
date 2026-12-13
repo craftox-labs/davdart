@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 
+import 'add_type_button.dart';
 import 'menu_row.dart';
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
@@ -593,7 +594,7 @@ class NoteContextMenu extends StatelessWidget {
       if (edit && folder)
         NoteMenuItem(
           'New note inside…',
-          FLucideIcons.filePlus,
+          AddKind.note.icon,
           () => showNewNoteDialog(context, state, under: note),
           key: const Key('menu-new-note-inside'),
         ),
@@ -607,7 +608,7 @@ class NoteContextMenu extends StatelessWidget {
       if (state.tasksEditable && !isViewNote(note))
         NoteMenuItem(
           'New task inside…',
-          FLucideIcons.listPlus,
+          AddKind.task.icon,
           () => showNewTaskDialog(context, state, parentUid: note.uid),
           key: const Key('menu-new-task-inside'),
         ),

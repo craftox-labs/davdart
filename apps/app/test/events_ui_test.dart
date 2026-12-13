@@ -63,6 +63,14 @@ Future<AppState> _calendar(
   return s;
 }
 
+/// The day card's one "+": a single kind taps through, several open the picker.
+Future<void> _tapAddEvent(WidgetTester t) async {
+  await t.tap(_k('calendar-add-day'));
+  await t.pumpAndSettle();
+  final row = _k('property-option-calendar-day-add-event');
+  if (row.evaluate().isNotEmpty) await t.tap(row);
+}
+
 void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
@@ -153,25 +161,26 @@ void main() {
   });
 
   group('Calendar page', () {
-    testWidgets('far events alone leave the agenda empty; New event is enabled', (
-      t,
-    ) async {
-      await _calendar(t, events: [mkEvent('far', days: 90)]);
-      expect(_k('calendar-agenda-empty'), findsOneWidget);
-      expect(find.text('Nothing coming up'), findsOneWidget);
-      expect(_k('calendar-add-event'), findsOneWidget);
-      expect(
-        t
-            .widget<FButton>(
-              find.descendant(
-                of: _k('calendar-add-event'),
-                matching: find.byType(FButton),
-              ),
-            )
-            .onPress,
-        isNotNull,
-      );
-    });
+    testWidgets(
+      'far events alone leave the agenda empty; New event is enabled',
+      (t) async {
+        await _calendar(t, events: [mkEvent('far', days: 90)]);
+        expect(_k('calendar-agenda-empty'), findsOneWidget);
+        expect(find.text('Nothing coming up'), findsOneWidget);
+        expect(_k('calendar-add-day'), findsOneWidget);
+        expect(
+          t
+              .widget<FButton>(
+                find.descendant(
+                  of: _k('calendar-add-day'),
+                  matching: find.byType(FButton),
+                ),
+              )
+              .onPress,
+          isNotNull,
+        );
+      },
+    );
 
     testWidgets('rows show time or All day, title, location, repeat mark', (
       t,
@@ -277,7 +286,7 @@ void main() {
 
     testWidgets('New event dialog adds a timed event and opens it', (t) async {
       final s = await _calendar(t, events: const []);
-      await t.tap(_k('calendar-add-event'));
+      await _tapAddEvent(t);
       await t.pumpAndSettle();
       expect(_k('new-event-title'), findsOneWidget);
       expect(_k('new-event-start-time'), findsOneWidget);
@@ -306,7 +315,7 @@ void main() {
 
     testWidgets('New event dialog: all day hides the times', (t) async {
       final s = await _calendar(t, events: const []);
-      await t.tap(_k('calendar-add-event'));
+      await _tapAddEvent(t);
       await t.pumpAndSettle();
       await t.tap(_k('new-event-allday'));
       await t.pumpAndSettle();
@@ -331,7 +340,7 @@ void main() {
 
     testWidgets('read-only Space has no New event', (t) async {
       await _calendar(t, readOnly: true);
-      expect(_k('calendar-add-event'), findsNothing);
+      expect(_k('calendar-add-day'), findsNothing);
       expect(_p('agenda-event-row-standup'), findsOneWidget);
     });
   });
@@ -595,7 +604,10 @@ void main() {
       // Two weekdays other than the event's own (it is "tomorrow"), so the
       // test does not depend on the day it runs on.
       final own = DateTime.now().add(const Duration(days: 1)).weekday;
-      final extra = [for (var d = 1; d <= 7; d++) if (d != own) d].take(2);
+      final extra = [
+        for (var d = 1; d <= 7; d++)
+          if (d != own) d,
+      ].take(2);
       for (final d in extra) {
         await t.tap(_k('property-repeat-weekday-$d'));
         await t.pumpAndSettle();
@@ -822,9 +834,9 @@ void main() {
         s.showPersonalPage(Section.events);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'page at $w');
-        await t.ensureVisible(_k('calendar-add-event'));
+        await t.ensureVisible(_k('calendar-add-day'));
         await t.pumpAndSettle();
-        await t.tap(_k('calendar-add-event'));
+        await _tapAddEvent(t);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'dialog at $w');
         await t.tap(_k('new-event-allday'));

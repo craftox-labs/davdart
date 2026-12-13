@@ -55,6 +55,14 @@ DateTime _otherDay() {
 Future<void> _pressDay(WidgetTester t, DateTime d) =>
     t.tap(find.byKey(Key('calendar-number-${d.year}-${d.month}-${d.day}')));
 
+/// The day card's one "+": a single kind taps through, several open the picker.
+Future<void> _tapAddEvent(WidgetTester t) async {
+  await t.tap(_k('calendar-add-day'));
+  await t.pumpAndSettle();
+  final row = _k('property-option-calendar-day-add-event');
+  if (row.evaluate().isNotEmpty) await t.tap(row);
+}
+
 void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
@@ -87,9 +95,9 @@ void main() {
       await t.pumpAndSettle();
       // The project's day card sits under the full-width grid (Home's shape),
       // so on a wide window it is below the fold.
-      await t.ensureVisible(_k('calendar-add-event'));
+      await t.ensureVisible(_k('calendar-add-day'));
       await t.pumpAndSettle();
-      await t.tap(_k('calendar-add-event'));
+      await _tapAddEvent(t);
       await t.pumpAndSettle();
       await t.enterText(_k('new-event-title'), 'Site visit');
       await t.pump();

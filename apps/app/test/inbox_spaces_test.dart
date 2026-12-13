@@ -70,8 +70,7 @@ class _FailingCapture extends AppState {
 
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
-Future<List<Note>> _stored(SpaceCatalog c, String id) =>
-    c.sourceFor(id).load();
+Future<List<Note>> _stored(SpaceCatalog c, String id) => c.sourceFor(id).load();
 
 void main() {
   group('parseCapture', () {
@@ -146,9 +145,10 @@ void main() {
       await s.closeInboxItem('x1');
       expect(_ids(s), isEmpty);
       expect(s.currentSpaceId, SpaceCatalog.planningId);
-      final stored = (await _stored(r.c, r.other)).firstWhere(
-        (n) => n.uid == 'x1',
-      );
+      final stored = (await _stored(
+        r.c,
+        r.other,
+      )).firstWhere((n) => n.uid == 'x1');
       expect(InboxItem.fromNote(stored).closed, isTrue);
       await s.reopenInboxItem('x1');
       expect(_ids(s), ['x1']);
@@ -163,9 +163,10 @@ void main() {
         },
       );
       expect(await r.s.editInboxItem('x1', 'New title', 'More'), isTrue);
-      final stored = (await _stored(r.c, r.other)).firstWhere(
-        (n) => n.uid == 'x1',
-      );
+      final stored = (await _stored(
+        r.c,
+        r.other,
+      )).firstWhere((n) => n.uid == 'x1');
       expect(stored.summary, 'New title');
       expect(stored.description, 'More');
     });
@@ -271,9 +272,10 @@ void main() {
       expect([for (final x in tasks) x.item.uid], ['xt']);
       expect(tasks.single.spaceId, r.other);
       expect([for (final x in s.assignedToMeNotesAll) x.item.uid], ['xn']);
-      expect([
-        for (final x in s.assignedToMeEventsAll()) x.item.event.uid,
-      ], ['xe']);
+      expect(
+        [for (final x in s.assignedToMeEventsAll()) x.item.event.uid],
+        ['xe'],
+      );
     });
   });
 
@@ -400,7 +402,10 @@ void main() {
       await t.tap(_k('home-inbox-all'));
       await t.pumpAndSettle();
       expect(_k('inbox-item-x1'), findsOneWidget);
-      expect(t.widget<Text>(_k('inbox-meta-x1')).data, '@cod · 10 min ago · Craftox');
+      expect(
+        t.widget<Text>(_k('inbox-meta-x1')).data,
+        '@cod · 10 min ago · Craftox',
+      );
       expect(s.inboxCount, 1);
       expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 1);
       // Closing from the page does not leave the Space in view.

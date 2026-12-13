@@ -352,27 +352,26 @@ void main() {
       },
     );
 
-    testWidgets(
-      'the phone strip has no Projects entry for the user space',
-      (t) async {
-        t.view.physicalSize = const Size(500, 900);
-        t.view.devicePixelRatio = 1;
-        addTearDown(t.view.reset);
-        final storage = MemoryStorage();
-        final c = catalogWithPlanning(storage);
-        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-        await s.load();
-        s.setSection(Section.projects);
-        s.setSidebarCollapsed(true);
-        await t.pumpWidget(DavdartApp(state: s));
-        await t.pumpAndSettle();
-        await t.tap(_k('menu'));
-        await t.pumpAndSettle();
+    testWidgets('the phone strip has no Projects entry for the user space', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(500, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      await s.load();
+      s.setSection(Section.projects);
+      s.setSidebarCollapsed(true);
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await t.tap(_k('menu'));
+      await t.pumpAndSettle();
 
-        expect(_k('rail-projects'), findsNothing);
-        await _end(t);
-      },
-    );
+      expect(_k('rail-projects'), findsNothing);
+      await _end(t);
+    });
   });
 
   group('User-space rail with another workspace mounted', () {

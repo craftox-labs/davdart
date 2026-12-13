@@ -857,9 +857,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('a view without a search opens the command palette', (
-      t,
-    ) async {
+    testWidgets('a view without a search opens the command palette', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
       // Home's overview has no toolbar search.
       expect(s.nav.viewSearchNode, isNull);

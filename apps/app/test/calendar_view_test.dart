@@ -1681,7 +1681,7 @@ void main() {
         find.descendant(of: card, matching: find.text('Review')),
         findsOneWidget,
       );
-      expect(_k('calendar-add-event'), findsOneWidget);
+      expect(_k('calendar-add-day'), findsOneWidget);
       // The project's card keeps its own selection; Home's day is untouched.
       expect(s.homeDay, isNull);
     },
@@ -1707,7 +1707,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(_k('calendar-add-event'), findsNothing);
+    expect(find.byTooltip('New event'), findsNothing);
   });
 
   group('search and Filter', () {

@@ -4,16 +4,15 @@ import 'dart:convert';
 /// snippet carries the real [url] and [token], so one paste is enough.
 
 /// The JSON a generic MCP client takes: the URL and a bearer header.
-String mcpClientJson(String url, String token) => const JsonEncoder.withIndent(
-  '  ',
-).convert({
-  'mcpServers': {
-    'davdart': {
-      'url': url,
-      'headers': {'Authorization': 'Bearer $token'},
-    },
-  },
-});
+String mcpClientJson(String url, String token) =>
+    const JsonEncoder.withIndent('  ').convert({
+      'mcpServers': {
+        'davdart': {
+          'url': url,
+          'headers': {'Authorization': 'Bearer $token'},
+        },
+      },
+    });
 
 /// The one line that adds the server to Claude Code.
 String claudeCodeCommand(String url, String token) =>

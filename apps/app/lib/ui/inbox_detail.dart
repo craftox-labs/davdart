@@ -10,6 +10,7 @@ import 'empty_state.dart';
 import 'inbox_card.dart';
 import 'markdown_lite.dart';
 import 'menu_button.dart';
+import 'add_type_button.dart';
 import 'parts.dart';
 import 'property/property_defs.dart';
 import 'section_card.dart';
@@ -156,13 +157,13 @@ class InboxDetail extends StatelessWidget {
           IconAction(
             key: const Key('inbox-detail-task'),
             tooltip: 'File as task',
-            icon: FLucideIcons.listPlus,
+            icon: AddKind.task.icon,
             onPress: () => fileInboxAsTaskDialog(context, state, item),
           ),
           IconAction(
             key: const Key('inbox-detail-note'),
             tooltip: 'File as note',
-            icon: FLucideIcons.filePlus,
+            icon: AddKind.note.icon,
             onPress: () => state.fileInboxAsNote(item.uid),
           ),
         ],

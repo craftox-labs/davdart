@@ -17,6 +17,7 @@ import 'inbox_detail.dart';
 import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'motion.dart';
+import 'add_type_button.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'page_layout.dart';
@@ -221,14 +222,14 @@ List<FItemGroupMixin> inboxMenuGroups(
       if (captured && (state.tasksEditable || !state.inboxInOpenSpace(item)))
         NoteMenuItem(
           'File as task…',
-          FLucideIcons.listPlus,
+          AddKind.task.icon,
           () => fileInboxAsTaskDialog(context, state, item),
           key: const Key('inbox-menu-task'),
         ),
       if (captured)
         NoteMenuItem(
           'File as note',
-          FLucideIcons.filePlus,
+          AddKind.note.icon,
           () => state.fileInboxAsNote(uid),
           key: const Key('inbox-menu-note'),
         ),

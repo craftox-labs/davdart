@@ -20,9 +20,8 @@ import 'menu_button.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
 import 'overflow_tip.dart';
-import 'parts.dart' show IconAction, field;
-import 'property/option_picker.dart';
-import 'property/property_trigger.dart';
+import 'add_type_button.dart';
+import 'parts.dart' show field;
 import 'task_menu.dart';
 import 'task_parts.dart';
 import 'empty_state.dart';
@@ -285,35 +284,15 @@ class HomeBoard extends StatelessWidget {
         state.tasksEditable &&
         state.homeKind != HomeKind.notes;
     if (!canNote && !canTask) return null;
-    void addNote() => showNewNoteDialog(context, state, status: name);
-    void addTask() => showNewTaskDialog(context, state, status: name);
-    Widget button(VoidCallback onPress, String tip) => IconAction(
-      compact: true,
-      key: Key('board-add-$name'),
-      tooltip: tip,
-      icon: FLucideIcons.plus,
-      onPress: onPress,
-    );
-    if (!(canNote && canTask)) {
-      return canNote
-          ? button(addNote, 'New note in $name')
-          : button(addTask, 'New task in $name');
-    }
-    return PropertyTrigger(
+    return AddTypeButton(
+      id: 'board-add',
+      buttonKey: Key('board-add-$name'),
       sheetKey: Key('board-add-sheet-$name'),
-      label: 'New note or task in $name',
-      picker: (context, control) => OptionPicker<String>(
-        id: 'board-add',
-        onPick: (v) {
-          control.hide();
-          v == 'note' ? addNote() : addTask();
-        },
-        options: const [
-          PickerOption('note', 'New note', icon: FLucideIcons.filePlus),
-          PickerOption('task', 'New task', icon: FLucideIcons.listPlus),
-        ],
-      ),
-      child: IgnorePointer(child: button(() {}, 'New note or task in $name')),
+      suffix: ' in $name',
+      kinds: [if (canNote) AddKind.note, if (canTask) AddKind.task],
+      onPick: (k) => k == AddKind.note
+          ? showNewNoteDialog(context, state, status: name)
+          : showNewTaskDialog(context, state, status: name),
     );
   }
 
