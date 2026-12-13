@@ -397,15 +397,17 @@ Future<void> showCommentDialog(
     final v = text.text;
     if (v.trim().isEmpty) return;
     // Closes only once it was saved: a failure keeps the text.
-    if (await state.addComment(uid, v, spaceId: spaceId) && ctx.mounted) {
-      Navigator.of(ctx).pop();
+    if (await state.addComment(uid, v, spaceId: spaceId)) {
+      // The sent text is no longer a draft (the inline composer clears it the
+      // same way when it sends).
+      state.setCommentDraft(uid, '');
+      if (ctx.mounted) Navigator.of(ctx).pop();
     }
   }
 
   return showAppDialog(
     context,
     title: 'Comment',
-    width: tokensOf(context).sizes.dialogStandard,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -274,7 +274,8 @@ void main() {
       expect(s.canNavBack, isFalse);
       s.showHome();
       expect(s.canNavBack, isFalse);
-      expect(s.canNavBack, isFalse);
+      // The top bar never shows a back arrow (the bottom bar owns Back).
+      expect(find.byKey(const Key('nav-back')), findsNothing);
     });
   });
 

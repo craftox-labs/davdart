@@ -77,6 +77,7 @@ void main() {
       await t.pumpAndSettle();
       final c = s.commentsFor('p');
       expect(c, hasLength(1));
+      expect(s.commentDraft('p'), isEmpty, reason: 'a sent text is no draft');
       expect(find.text('plan @tm'), findsWidgets);
       expect(s.inboxOpen.single.targetUid, 'p');
       expect(s.inboxOpen.single.title, contains('Alpha'));
