@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
@@ -60,6 +61,8 @@ List<String> _railKeys(WidgetTester t) {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   testWidgets(
     'the rail has the same children in the user space and a workspace',
     (t) async {

@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
@@ -49,6 +50,8 @@ Future<AppState> _app(WidgetTester t) => pumpTasksApp(
 );
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   testWidgets('Home new items go under a Personal container, created lazily', (
     t,
   ) async {
@@ -69,41 +72,6 @@ void main() {
     );
     // The container is an ordinary folder; only one is made.
     expect(s.notes.where((n) => n.categories.contains(personalTag)).length, 1);
-  });
-
-  testWidgets('Home See all opens the personal Tasks page, not the project', (
-    t,
-  ) async {
-    final s = await _app(t);
-    s.openProjectTab('p');
-    await t.pumpAndSettle();
-    // Back Home: scope cleared.
-    s.showHome();
-    await t.pumpAndSettle();
-    await t.ensureVisible(_k('home-tasks-all'));
-    await t.tap(_k('home-tasks-all'));
-    await t.pumpAndSettle();
-    // The shared Tasks page of the Space, not the project's: the link leaves
-    // the project scope behind.
-    expect(s.workspacePage, WorkspacePage.tasks);
-    expect(s.scopeUid, isNull);
-    expect(_k('ws-page-tasks'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: _k('ws-page-tasks'),
-        matching: find.text('Loose task'),
-      ),
-      findsOneWidget,
-    );
-    // The page is the whole Space's list (as a workspace's is), so a task in
-    // a project shows too; only the project's scope is gone.
-    expect(
-      find.descendant(
-        of: _k('ws-page-tasks'),
-        matching: find.text('Project task'),
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('a Personal container is never an item or a tree row', (t) async {

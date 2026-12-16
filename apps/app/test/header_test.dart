@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -51,6 +52,8 @@ final _z = Tokens.light.sizes;
 final _hair = Tokens.light.borders.hairline;
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('header row and panel', () {
     testWidgets('margin on all four sides, header above the panel', (t) async {
       await _pump(t);
@@ -97,7 +100,7 @@ void main() {
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
       // Home's heading names the page, as a workspace page's does; the tab
       // strip still says the Space's name.
-      expect(t.widget<Text>(_k('page-title')).data, 'Home');
+      expect(t.widget<Text>(_k('page-title')).data, 'My work');
       expect(t.widget<Text>(_k('page-title')).style?.color, Tokens.light.fg);
       expect(title.width, greaterThan(0));
       expect(row.height, _z.paneHeader);

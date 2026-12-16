@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 
@@ -101,6 +102,8 @@ Future<void> _drag(WidgetTester t, Offset from, Offset to) async {
 String? _parent(AppState s, String uid) => s.tree.find(uid)?.parent?.note.uid;
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('moveNote', () {
     late AppState s;
     setUp(() async {

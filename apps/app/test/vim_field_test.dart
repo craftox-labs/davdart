@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -112,6 +113,8 @@ Future<void> _chord(
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   for (final k in _kinds) {

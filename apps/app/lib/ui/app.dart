@@ -1116,7 +1116,7 @@ class TopBar extends StatelessWidget {
         // tab already names it, so its header has no title.
         title: state.activeTab == null
             ? (state.workspacePage == null
-                  ? 'Home'
+                  ? homeLabel
                   : workspacePageLabel(state.workspacePage!))
             : projectUid != null
             ? null

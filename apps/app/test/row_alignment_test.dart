@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -45,6 +46,8 @@ void _same(WidgetTester t, Finder a, Finder b, {bool box = true}) {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   for (final side in LayoutSide.values) {
     for (final width in [880.0, 1280.0]) {
       final tag = '$width ${side.name}';

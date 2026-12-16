@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -104,6 +105,8 @@ Future<AppState> _twoSpaceApp(
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('rail and panel', () {
     testWidgets(
       'rail item opens the Projects panel with one line per project',

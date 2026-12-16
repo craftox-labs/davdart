@@ -11,6 +11,7 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
+import '../ui/section_registry.dart' show personalSectionHidden;
 import 'entity_look.dart';
 import 'agents_roster.dart';
 import 'board_item.dart';
@@ -874,8 +875,17 @@ class AppState extends ChangeNotifier {
     // The user's own Space's Overview is Home, never the dashboard. A fixed
     // source with no catalog is one plain workspace and keeps its Overview.
     if (page == WorkspacePage.overview && isUserSpaceMounted) return null;
+    // A remembered personal page that is switched off shows Home.
+    if (isUserSpaceMounted && _personalPageHidden(page)) return null;
     return page;
   }
+
+  static bool _personalPageHidden(WorkspacePage? p) => switch (p) {
+    WorkspacePage.notes => personalSectionHidden(Section.notes),
+    WorkspacePage.tasks => personalSectionHidden(Section.tasks),
+    WorkspacePage.calendar => personalSectionHidden(Section.events),
+    _ => false,
+  };
 
   /// True when the open workspace is not the user's own (its first tab and
   /// Home place show the workspace Overview, not personal Home).
@@ -929,6 +939,12 @@ class AppState extends ChangeNotifier {
   void showPersonalPage(Section s) {
     final page = personalPageOf(s);
     if (page == null) return;
+    // A personal page switched off (personalSections) lands on Home.
+    if (personalSectionHidden(s)) {
+      showHome();
+      if (!narrow) setSidebarCollapsed(true);
+      return;
+    }
     showWorkspacePage(page);
     // The phone has no docked panel: nothing to fold, and no fold to write.
     if (!narrow) setSidebarCollapsed(true);

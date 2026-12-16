@@ -1,12 +1,10 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/event_rules.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/task_rules.dart';
 import 'package:davdart_app/ui/app.dart';
-import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,41 +83,35 @@ Future<AppState> _app(
   return s;
 }
 
-String _value(WidgetTester t, String id) =>
-    t.widget<Text>(_k('home-tile-$id-value')).data!;
-
 Set<String> _uids(AppState s, String block) => {
   for (final e in s.nav.rowsOf(KeyNav.homeList))
     if (e.block == block) e.uid ?? e.id,
 };
 
 void main() {
-  testWidgets('header, tiles and the Home page itself', (t) async {
+  testWidgets('header and the My work page itself', (t) async {
     final s = await _app(t);
     expect(_k('home-page'), findsOneWidget);
-    // The shared page header row names the page, as a workspace page does.
-    expect(t.widget<Text>(_k('page-title')).data, 'Home');
+    // The shared page header row names the page by the rail's label.
+    expect(t.widget<Text>(_k('page-title')).data, 'My work');
     // Creation lives in the panel, the palette and the phone + button.
     expect(_k('home-new-task'), findsNothing);
     expect(_k('home-new-note'), findsNothing);
     expect(_k('home-new-project'), findsNothing);
-    expect(_k('home-tiles'), findsOneWidget);
-    // Personal tasks only, whatever the open project scope.
+    // No personal tiles and no personal task card: the page is views.
+    expect(_k('home-tiles'), findsNothing);
+    expect(_k('home-personal-tasks'), findsNothing);
+    expect(_k('home-inbox'), findsOneWidget);
+    expect(_k('home-assigned'), findsOneWidget);
+    expect(_k('home-upcoming'), findsOneWidget);
+    expect(_k('home-recent'), findsOneWidget);
     s.openFolder('a'); // opens the project's tab; Home resets the scope
     s.showHome();
     await t.pumpAndSettle();
     expect(_k('home-page'), findsOneWidget);
-    expect(_value(t, 'open'), '2'); // lt, late (pt is a project task)
-    expect(_value(t, 'overdue'), '1');
-    expect(_value(t, 'events'), '1'); // e1 (pe1 is a project event)
-    expect(_value(t, 'assigned'), '0');
-    // The tiles are the personal four; no projects or done tile.
-    expect(_k('home-tile-projects'), findsNothing);
-    expect(_k('home-tile-done'), findsNothing);
-    expect(s.isMine(_tasks.first), isTrue);
   });
 
-  testWidgets('Home has no projects card and no About card', (t) async {
+  testWidgets('My work has no projects card and no About card', (t) async {
     await _app(t);
     expect(_k('home-projects'), findsNothing);
     expect(_k('home-about'), findsNothing);
@@ -127,138 +119,31 @@ void main() {
     expect(_k('home-upcoming'), findsOneWidget);
   });
 
-  testWidgets('personal tasks: loose items only, five rows, See all', (
-    t,
-  ) async {
-    final s = await _app(t);
-    expect(_k('home-personal-tasks'), findsOneWidget);
-    // Upcoming is the first tab: the late task is on Overdue, no project task.
-    expect(_uids(s, 'tasks'), {'lt'});
-    expect(_k('home-task-pt'), findsNothing);
-    await t.tap(_k('home-tasks-tab-overdue'));
-    await t.pumpAndSettle();
-    expect(_uids(s, 'tasks'), {'late'});
-    expect(_k('home-task-late'), findsOneWidget);
-    await t.tap(_k('home-tasks-tab-completed'));
-    await t.pumpAndSettle();
-    expect(_uids(s, 'tasks'), {'done'});
-    expect(find.text('Upcoming 1'), findsOneWidget);
-    expect(find.text('Overdue 1'), findsOneWidget);
-    expect(find.text('Completed 1'), findsOneWidget);
-    // See all lists the whole workspace: the list matches the heading.
-    s.openFolder('a');
-    s.showHome();
-    await t.pumpAndSettle();
-    await t.ensureVisible(_k('home-tasks-all'));
-    await t.tap(_k('home-tasks-all'));
-    await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.tasks);
-    expect(s.scopeUid, isNull);
-  });
-
-  testWidgets(
-    'My tasks: the tabs sit in the header wide, in a row below narrow',
-    (t) async {
-      await _app(t, size: const Size(1900, 1000));
-      final link = t.getCenter(_k('home-tasks-all')).dy;
-      expect((t.getCenter(_k('home-tasks-tabs')).dy - link).abs(), lessThan(4));
-      await t.pumpWidget(const SizedBox());
-      await _app(t, size: const Size(600, 900));
-      expect(
-        t.getCenter(_k('home-tasks-tabs')).dy,
-        greaterThan(t.getCenter(_k('home-tasks-all')).dy + 10),
-      );
-      expect(t.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'an overdue personal task due word is blocked, a normal one muted',
-    (t) async {
-      await _app(t);
-      await t.tap(_k('home-tasks-tab-overdue'));
-      await t.pumpAndSettle();
-      final tokens = tokensOf(t.element(_k('home-task-late')));
-      final overdue = t.widget<Text>(
-        find.descendant(
-          of: _k('home-task-late'),
-          matching: find.text('Overdue'),
-        ),
-      );
-      expect(overdue.style!.color, tokens.dangerTone);
-
-      await t.tap(_k('home-tasks-tab-upcoming'));
-      await t.pumpAndSettle();
-      final lt = t.widgetList<Text>(
-        find.descendant(of: _k('home-task-lt'), matching: find.byType(Text)),
-      );
-      final note = lt.firstWhere((w) => w.data != 'lt');
-      expect(note.style!.color, tokens.muted);
-    },
-  );
-
-  testWidgets('upcoming: loose events and dated loose tasks', (t) async {
-    final s = await _app(t);
-    expect(_k('home-upcoming'), findsOneWidget);
-    expect(_uids(s, 'calendar'), {
-      'e1',
-      'lt',
-    }); // no project event, no past task
-    await t.tap(_k('home-tile-events-go'));
-    await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.calendar);
-    expect(s.scopeUid, isNull);
-  });
-
-  testWidgets('recently modified: loose notes and tasks only', (t) async {
-    final s = await _app(t);
-    expect(_k('home-recent'), findsOneWidget);
-    final uids = _uids(s, 'recent');
-    expect(uids, containsAll(['n1', 'lt']));
-    expect(uids, isNot(contains('pn'))); // project note
-    expect(uids, isNot(contains('pt'))); // project task
-  });
-
-  testWidgets('items under the Projects container or a project never leak', (
+  testWidgets('upcoming: only items assigned to me, due today or later', (
     t,
   ) async {
     final s = await _app(
       t,
-      notes: [
-        _folder('c', 'Projects', container: true),
-        _folder('a', 'Alpha', parent: 'c'),
-        _note('under', 'c'), // directly under the container
-        _note('deep', 'a'), // inside the project
-        _folder('loose', 'Loose'),
-        _note('loose-note', 'loose'), // a plain folder is personal
-      ],
       tasks: [
-        mkTask('under-task', parent: 'c'),
-        mkTask('deep-task', parent: 'a'),
-        mkTask('loose-task', days: 1, parent: 'loose'),
+        mkTask('mine', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        mkTask('past', days: -2)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        mkTask('loose', days: 1), // unassigned: not mine
+        mkTask('theirs', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:claude'),
       ],
       events: [
-        mkEvent('under-event', parent: 'c'),
-        mkEvent('deep-event', parent: 'a'),
-        mkEvent('loose-event', parent: 'loose'),
+        mkEvent('ev', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        mkEvent('unassigned', days: 0),
       ],
     );
-    final tasks = _uids(s, 'tasks');
-    final calendar = _uids(s, 'calendar');
-    final recent = _uids(s, 'recent');
-    expect(tasks, {'loose-task'});
-    expect(calendar, {'loose-task', 'loose-event'});
-    expect(recent, containsAll(['loose-note', 'loose-task']));
-    for (final leak in [
-      'under',
-      'deep',
-      'under-task',
-      'deep-task',
-      'under-event',
-      'deep-event',
-    ]) {
-      expect(find.byKey(Key('home-recent-$leak')), findsNothing);
-    }
+    expect(_uids(s, 'calendar'), {'mine', 'ev'});
+  });
+
+  testWidgets('recently modified: notes and tasks, project items included', (
+    t,
+  ) async {
+    final s = await _app(t);
+    expect(_k('home-recent'), findsOneWidget);
+    expect(_uids(s, 'recent'), containsAll(['n1', 'pn']));
   });
 
   testWidgets('switching Space on Home keeps Home', (t) async {
@@ -285,9 +170,12 @@ void main() {
   });
 
   testWidgets('previews stop at five rows', (t) async {
-    final many = [for (var i = 0; i < 8; i++) mkTask('t$i', days: i)];
+    final many = [
+      for (var i = 0; i < 8; i++)
+        mkTask('t$i', days: i)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+    ];
     final s = await _app(t, tasks: many);
-    expect(_uids(s, 'tasks').length, 5);
+    expect(_uids(s, 'recent').length, 5);
     expect(_uids(s, 'calendar').length, 6); // the shared Upcoming limit
     expect(s.workspacePage, isNull); // Home is not a page
   });
@@ -301,10 +189,9 @@ void main() {
 
   testWidgets('an empty Space hides Projects and shows empty lists', (t) async {
     final s = await _app(t, notes: [], tasks: [], events: []);
-    expect(_k('home-tasks-empty'), findsOneWidget);
+    expect(_k('home-assigned-empty'), findsOneWidget);
     expect(_k('home-upcoming-empty'), findsOneWidget);
     expect(_k('home-recent-empty'), findsOneWidget);
-    expect(_value(t, 'open'), '0');
     expect(s.nav.rowsOf(KeyNav.homeList), isEmpty);
   });
 
@@ -343,7 +230,6 @@ void main() {
     for (final size in [const Size(1280, 900), const Size(360, 800)]) {
       await _app(t, size: size);
       expect(_k('home-tabs'), findsNothing, reason: '$size');
-      expect(_k('home-tiles'), findsOneWidget, reason: '$size');
       expect(_k('home-page'), findsOneWidget, reason: '$size');
       expect(t.takeException(), isNull, reason: '$size');
     }
@@ -357,23 +243,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('phone: the tiles sit two by two at the same height', (t) async {
-    await _app(t, size: const Size(360, 800));
-    double h(String id) => t.getSize(_k('home-tile-$id')).height;
-    double y(String id) => t.getTopLeft(_k('home-tile-$id')).dy;
-    expect(h('open'), h('events'));
-    expect(h('assigned'), h('overdue'));
-    expect(y('open'), y('events'));
-    expect(y('assigned'), y('overdue'));
-    expect(y('assigned'), greaterThan(y('open')));
-    expect(t.takeException(), isNull);
-  });
-
-  for (final (key, page) in [
-    ('home-tasks-all', 'ws-page-tasks'),
-    ('home-tile-events-go', 'ws-page-calendar'),
-    ('home-inbox-all', 'ws-page-inbox'),
-  ]) {
+  for (final (key, page) in [('home-inbox-all', 'ws-page-inbox')]) {
     testWidgets('phone: $key opens the page', (t) async {
       await _app(t, size: const Size(360, 800));
       await t.ensureVisible(_k(key));
@@ -385,22 +255,6 @@ void main() {
       expect(_k('side-menu'), findsNothing);
     });
   }
-
-  testWidgets('the Open and Overdue tiles open the Tasks page', (t) async {
-    final s = await _app(t);
-    await t.tap(_k('home-tile-overdue-go'));
-    await t.pumpAndSettle();
-    expect(_k('ws-page-tasks'), findsOneWidget);
-    expect(s.sidebarCollapsed, isTrue);
-    expect(s.workspacePage, WorkspacePage.tasks);
-    // Back Home for the other tile: the page had replaced it.
-    await t.tap(_k('rail-home'));
-    await t.pumpAndSettle();
-    expect(_k('home-page'), findsOneWidget);
-    await t.tap(_k('home-tile-open-go'));
-    await t.pumpAndSettle();
-    expect(_k('ws-page-tasks'), findsOneWidget);
-  });
 
   testWidgets('the Home tab is named after the Space', (t) async {
     final storage = MemoryStorage();
@@ -743,7 +597,7 @@ void main() {
   testWidgets('wide: lists left (7), Upcoming and Recent right (5)', (t) async {
     await _app(t);
     expect(_k('home-columns'), findsOneWidget);
-    final left = t.getTopLeft(_k('home-tiles')).dx;
+    final left = t.getTopLeft(_k('home-inbox')).dx;
     final right = t.getTopLeft(_k('home-upcoming')).dx;
     expect(right, greaterThan(left));
     expect(t.getTopLeft(_k('home-recent')).dx, right);
@@ -751,9 +605,7 @@ void main() {
       t.getTopLeft(_k('home-recent')).dy,
       greaterThan(t.getTopLeft(_k('home-upcoming')).dy),
     );
-    expect(t.getTopLeft(_k('home-personal-tasks')).dx, left);
     expect(t.getTopLeft(_k('home-assigned')).dx, left);
-    expect(t.getTopLeft(_k('home-tiles')).dx, left);
     expect(t.takeException(), isNull);
   });
 
@@ -765,8 +617,10 @@ void main() {
       notes: const [],
       tasks: const [],
       events: [
-        mkEvent('late', summary: 'Archive', days: 1, hour: 17),
-        mkEvent('early', summary: 'Standup', days: 1, hour: 9),
+        mkEvent('late', summary: 'Archive', days: 1, hour: 17)
+          ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        mkEvent('early', summary: 'Standup', days: 1, hour: 9)
+          ..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
       ],
     );
     final early = t.getTopLeft(_upcoming('early')).dy;
@@ -788,23 +642,19 @@ void main() {
     );
   });
 
-  testWidgets('Upcoming has a See all that opens Events', (t) async {
-    final s = await _app(t);
-    await t.tap(_k('home-upcoming-all'));
-    await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.calendar);
-  });
-
-  testWidgets('wide: l crosses from Tasks to Upcoming and h returns', (
+  testWidgets('wide: l crosses from Assigned to Upcoming and h returns', (
     t,
   ) async {
-    final s = await _app(t);
+    final s = await _app(
+      t,
+      tasks: [mkTask('lt', days: 1)..extraLines.add('X-DAVDART-ASSIGNEE:tm')],
+    );
     s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
     await t.pump();
     String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
-    s.nav.setCursor(KeyNav.homeList, 'home-task-lt');
+    s.nav.setCursor(KeyNav.homeList, 'home-assigned-task-lt');
     await t.pump();
-    expect(block(), 'tasks');
+    expect(block(), 'assigned');
     await t.sendKeyEvent(LogicalKeyboardKey.keyL);
     await t.pump();
     expect(block(), 'calendar');

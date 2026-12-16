@@ -100,6 +100,8 @@ final _noChevron = find.byWidgetPredicate(
 );
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   for (final size in _phones) {
     group('narrow at $size', () {
       final short = size == _phones.first;

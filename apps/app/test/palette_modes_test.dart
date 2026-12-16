@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -72,6 +73,8 @@ Future<(AppState, SpaceInfo)> _catalogApp(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('modes', () {
     test('prefixes pick a mode and Tab cycles three of them', () {
       expect(PaletteMode.forPrefix('/'), PaletteMode.all);

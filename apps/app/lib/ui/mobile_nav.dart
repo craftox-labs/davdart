@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
+import 'section_registry.dart';
 import '../state/event_rules.dart' show wallDay, wallNow;
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
@@ -255,6 +256,11 @@ AddPlan addPlan(AppState state) {
         _calendarEntries(state, state.ownCalendarDay ?? state.homeDay),
       );
     case _:
+      // My work (the user space's Home): Inbox capture only, no personal
+      // note, task or event creation from the Me layer.
+      if (!personalSections && state.isUserSpaceMounted) {
+        return AddPlan([if (state.inboxEditable) _captureEntry(state)]);
+      }
       return AddPlan(addEntries(state));
   }
 }
@@ -353,7 +359,7 @@ class MobileBar extends StatelessWidget {
             ),
             IconAction(
               key: const Key('bar-home'),
-              tooltip: 'Home',
+              tooltip: homeLabel,
               icon: FLucideIcons.house,
               onPress: onHome,
             ),
@@ -646,7 +652,7 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     final state = widget.state;
     final isUser = sp == null || sp.id == state.catalog?.userSpaceId;
     final here = sp == null || sp.id == state.currentSpaceId;
-    final name = sp == null ? state.homeTitle : (isUser ? 'Home' : sp.name);
+    final name = sp == null ? state.homeTitle : (isUser ? homeLabel : sp.name);
     return AppRow(
       tapKey: Key(isUser ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
       selected: here && state.activeTab == null,

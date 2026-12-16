@@ -60,6 +60,23 @@ class SectionDef {
   final String? workspaceId;
 }
 
+/// The one switch for the personal Notes, Tasks and Calendar entries. False
+/// (the workspace-first direction) hides them everywhere they surface: the
+/// rail and phone strip, the palette's `go.*` actions and their chords, and
+/// any route to a personal page, which falls back to Home. The pages and
+/// their code stay; true restores the old behaviour (a plain variable so
+/// tests of the kept code can flip it). Workspace and project
+/// pages are never affected.
+bool personalSections = false;
+
+/// The user-facing label of the Home place (its id stays `home`).
+const homeLabel = 'My work';
+
+/// Whether personal section [s] is switched off by [personalSections].
+bool personalSectionHidden(Section? s) =>
+    !personalSections &&
+    (s == Section.notes || s == Section.tasks || s == Section.events);
+
 const spacesIcon = FLucideIcons.layoutGrid;
 
 /// The one glyph of a workspace Overview (the panel's Overview entry, the
@@ -73,7 +90,7 @@ const workspacesLabel = 'Workspaces';
 const List<SectionDef> sectionDefs = [
   SectionDef(
     id: 'home',
-    label: 'Home',
+    label: homeLabel,
     icon: FLucideIcons.house,
     group: SectionGroup.personal,
   ),
@@ -167,7 +184,7 @@ projectViews = [
 bool showsInRail(SectionDef d, AppState? state) {
   // The user-space group belongs to the user's own Space, which always holds all
   // five kinds. Which other Space is mounted cannot remove an entry from it.
-  if (isUserSection(d)) return true;
+  if (isUserSection(d)) return !personalSectionHidden(d.section);
   if (state == null) return d.id != 'account';
   return switch (d.id) {
     'account' => state.canSignIn,

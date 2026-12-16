@@ -23,6 +23,8 @@ Future<void> _end(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('rail sections', () {
     testWidgets('each personal item shows its page in the main area', (
       t,

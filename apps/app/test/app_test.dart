@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/space_actions.dart';
 import 'package:davdart/davdart.dart';
 
@@ -109,6 +110,8 @@ String textOfKey(WidgetTester t, String key) =>
     t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('AppState', () {
     test('groups the board by status and filters by query and tag', () async {
       final s = AppState(FakeSource(sample));

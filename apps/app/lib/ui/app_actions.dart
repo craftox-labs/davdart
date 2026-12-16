@@ -20,6 +20,7 @@ import 'move_space_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'scope_bar.dart';
+import 'section_registry.dart' show personalSectionHidden, homeLabel;
 import 'new_space_dialog.dart';
 import 'projects_panel.dart';
 import 'parts.dart';
@@ -241,7 +242,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     AppAction(
       id: 'go.home',
-      title: 'Go to Home',
+      title: 'Go to $homeLabel',
       group: 'Go to',
       keywords: const ['open', 'today', 'dashboard', 'overview'],
       shortcuts: const ['g h'],
@@ -265,7 +266,9 @@ List<AppAction> buildActions(AppState state) {
       Section.notes,
       const ['files', 'tree'],
       'n',
-      enabled: (s) => !s.inWorkspace || s.supportsNotes,
+      enabled: (s) => s.inWorkspace
+          ? s.supportsNotes
+          : !personalSectionHidden(Section.notes),
     ),
     go(
       'go.tasks',
@@ -273,7 +276,9 @@ List<AppAction> buildActions(AppState state) {
       Section.tasks,
       const ['todo', 'list'],
       't',
-      enabled: (s) => !s.inWorkspace || s.supportsTasks,
+      enabled: (s) => s.inWorkspace
+          ? s.supportsTasks
+          : !personalSectionHidden(Section.tasks),
     ),
     go(
       'go.events',
@@ -281,7 +286,9 @@ List<AppAction> buildActions(AppState state) {
       Section.events,
       const ['agenda', 'calendar', 'events'],
       'e',
-      enabled: (s) => !s.inWorkspace || s.supportsEvents,
+      enabled: (s) => s.inWorkspace
+          ? s.supportsEvents
+          : !personalSectionHidden(Section.events),
     ),
     go(
       'go.inbox',
@@ -300,7 +307,7 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'files'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace,
+      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.notes),
     ),
     go(
       'go.my.tasks',
@@ -309,7 +316,7 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'todo'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace,
+      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.tasks),
     ),
     go(
       'go.my.events',
@@ -318,7 +325,7 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'agenda', 'events'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace,
+      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.events),
     ),
     AppAction(
       id: 'go.project',

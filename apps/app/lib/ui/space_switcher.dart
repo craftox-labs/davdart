@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart';
+import 'section_registry.dart';
 import '../state/app_state.dart';
 import 'new_space_dialog.dart';
 import 'note_menu.dart';
@@ -76,7 +77,7 @@ void showSpaceSwitcher(
               title: AvatarTitle(
                 sp.name,
                 look: state.workspaceLook(sp.id),
-                text: sp.id == userId ? 'Home' : sp.name,
+                text: sp.id == userId ? homeLabel : sp.name,
               ),
               suffix: sp.id == state.currentSpaceId
                   ? Icon(

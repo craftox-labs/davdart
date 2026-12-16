@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -51,6 +52,8 @@ Future<bool> _chord(WidgetTester t, Chord c) async {
 Chord _c(String s) => Chord.parse(s)!;
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
@@ -192,7 +195,7 @@ void main() {
           .$2
           .firstWhere((r) => r.$2 == what)
           .$1;
-      expect(rowOf('Go to Home', 'Go to'), 'g h / Ctrl+Shift+G');
+      expect(rowOf('Go to My work', 'Go to'), 'g h / Ctrl+Shift+G');
       expect(
         rowOf('Command palette', 'App'),
         'Ctrl+K / Cmd+K / : / Ctrl+Shift+K',

@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -74,6 +75,8 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   for (final side in LayoutSide.values) {
     testWidgets('every active rail item joins the content, ${side.name}', (
       t,

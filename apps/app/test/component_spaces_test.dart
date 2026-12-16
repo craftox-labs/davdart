@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -52,6 +53,8 @@ AppState _app(SpaceCatalog c, MemoryStorage m) =>
     AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   test('a VEVENT,VTODO collection is listed and supports no notes', () async {
     final seen = <String>[];
     final m = MemoryStorage();

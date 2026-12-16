@@ -315,6 +315,43 @@ extension CrossSpace on AppState {
     return out..sort((a, b) => at(b.item).compareTo(at(a.item)));
   }
 
+  /// Notes and tasks of every Space, newest change first (My work's Recent
+  /// card). Folders and the hidden Personal container are left out.
+  List<({String spaceId, String uid, String title, DateTime at, bool isTask})>
+  get recentItemsAll {
+    final out =
+        <
+          ({String spaceId, String uid, String title, DateTime at, bool isTask})
+        >[];
+    void add(String space, Iterable<Note> ns, Iterable<Task> ts) {
+      for (final n in ns) {
+        if (AppState.isFolder(n) || isPersonalContainer(n)) continue;
+        out.add((
+          spaceId: space,
+          uid: n.uid,
+          title: n.summary,
+          at: n.lastModified ?? n.dtstamp,
+          isTask: false,
+        ));
+      }
+      for (final k in ts) {
+        out.add((
+          spaceId: space,
+          uid: k.uid,
+          title: k.summary,
+          at: k.lastModified ?? k.dtstamp,
+          isTask: true,
+        ));
+      }
+    }
+
+    add(currentSpaceId ?? '', notes, tasks);
+    for (final s in _others.values) {
+      add(s.spaceId, s.notes, s.tasks);
+    }
+    return out..sort((a, b) => b.at.compareTo(a.at));
+  }
+
   /// The next occurrence of each event assigned to [meName] in every Space,
   /// soonest first (see [AppState.assignedToMeEvents]).
   List<AssignedIn<EventOccurrence>> assignedToMeEventsAll([DateTime? now]) {

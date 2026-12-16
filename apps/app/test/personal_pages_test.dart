@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/note_draft.dart';
@@ -51,6 +52,8 @@ String? _activeRail(WidgetTester t) {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('personal pages in the user space', () {
     testWidgets('each personal rail item shows its page, folded', (t) async {
       final (s, _) = await _app(t);
