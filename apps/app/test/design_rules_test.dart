@@ -730,7 +730,7 @@ final _rules = <_Rule>[
       'lib/ui/move_folder_dialog.dart': 1,
       'lib/ui/note_editor.dart': 3,
       'lib/ui/notes_tree.dart': 2,
-      'lib/ui/page_header.dart': 1,
+      'lib/ui/page_header.dart': 2,
       'lib/ui/parts.dart': 6, // dialog frame insets
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,

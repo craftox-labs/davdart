@@ -100,13 +100,20 @@ void main() {
   });
 
   group('PageHeaderRow alone', () {
-    testWidgets('is pane-header tall, with title and actions', (t) async {
+    testWidgets('is pane-header tall, with title, switcher and actions', (
+      t,
+    ) async {
+      var compact = false;
       await _pumpWidget(
         t,
-        const PageHeaderRow(
+        PageHeaderRow(
           title: 'Page',
-          textKey: Key('t'),
-          actions: [
+          textKey: const Key('t'),
+          switcher: (c) {
+            compact = c;
+            return const SizedBox(key: Key('sw'), width: 40, height: 20);
+          },
+          actions: const [
             SizedBox(key: Key('a1'), width: 30, height: 20),
             SizedBox(key: Key('a2'), width: 30, height: 20),
           ],
@@ -116,12 +123,91 @@ void main() {
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
       expect(t.getSize(_k('page-header')).width, 800);
       final title = t.getRect(_k('t'));
+      final sw = t.getRect(_k('sw'));
       final a1 = t.getRect(_k('a1'));
       final a2 = t.getRect(_k('a2'));
-      expect(title.right, lessThanOrEqualTo(a1.left));
+      expect(title.right, lessThanOrEqualTo(sw.left));
+      expect(sw.right, lessThanOrEqualTo(a1.left));
       expect(a1.right, lessThanOrEqualTo(a2.left));
       // Actions sit at the right edge, inside the horizontal padding.
       expect(a2.right, 800 - tokens.space.md);
+      // 800 fits the full pill, so the switcher is built with labels.
+      expect(compact, isFalse);
+    });
+
+    testWidgets('a narrow row builds the switcher compact', (t) async {
+      var compact = false;
+      await _pumpWidget(
+        t,
+        PageHeaderRow(
+          title: 'Page',
+          switcher: (c) {
+            compact = c;
+            return const SizedBox(key: Key('sw'), width: 40, height: 20);
+          },
+          actions: const [SizedBox(key: Key('a1'), width: 30, height: 20)],
+        ),
+        width: 600,
+      );
+      expect(compact, isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    Widget header() => PageHeaderRow(
+      switcherFirst: true,
+      switcher: (c) => const SizedBox(key: Key('sw'), width: 160, height: 20),
+      actions: const [
+        SizedBox(key: Key('a1'), width: 32, height: 20),
+        SizedBox(key: Key('a2'), width: 170, height: 20),
+      ],
+    );
+
+    testWidgets('a centred pill leaves the actions their full width '
+        'from 530 to 760', (t) async {
+      // Widths that centre the pill beside the 202dp of actions.
+      final centred = {640.0, 760.0};
+      for (final width in [530.0, 560.0, 580.0, 640.0, 760.0]) {
+        await _pumpWidget(t, header(), width: width);
+        expect(t.takeException(), isNull, reason: '$width');
+        final a1 = t.getRect(_k('a1'));
+        final a2 = t.getRect(_k('a2'));
+        expect(a2.right, width - tokens.space.md, reason: '$width');
+        if (width == 530) {
+          // Too narrow for the pill: it is dropped, the actions stay.
+          expect(find.byKey(const Key('sw')), findsNothing);
+          continue;
+        }
+        final sw = t.getRect(_k('sw'));
+        expect(a1.left, greaterThanOrEqualTo(sw.right), reason: '$width');
+        expect(sw.left, greaterThanOrEqualTo(0), reason: '$width');
+        if (centred.contains(width)) {
+          expect(sw.center.dx, closeTo(width / 2, 1), reason: '$width');
+        } else {
+          expect(sw.center.dx, lessThan(width / 2), reason: '$width');
+        }
+      }
+    });
+
+    testWidgets('the compact layout mirrors in RTL', (t) async {
+      for (final width in [580.0, 640.0]) {
+        await _pumpWidget(
+          t,
+          Directionality(textDirection: TextDirection.rtl, child: header()),
+          width: width,
+        );
+        expect(t.takeException(), isNull, reason: '$width');
+        final a1 = t.getRect(_k('a1'));
+        final a2 = t.getRect(_k('a2'));
+        final sw = t.getRect(_k('sw'));
+        expect(a2.left, tokens.space.md, reason: '$width');
+        expect(sw.left, greaterThanOrEqualTo(a1.right), reason: '$width');
+        expect(sw.right, lessThanOrEqualTo(width), reason: '$width');
+        if (width == 640) {
+          expect(sw.center.dx, closeTo(width / 2, 1));
+        } else {
+          expect(sw.center.dx, greaterThan(width / 2));
+        }
+      }
     });
 
     testWidgets('a long title does not push the actions out', (t) async {
@@ -196,30 +282,28 @@ void main() {
       final s = await pumpHomeApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      // The project's tab names it, so the header row has no title; the
-      // switcher is the page's own row under it.
+      // The project's tab names it, so the header row has no title and the
+      // switcher leads.
       final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
       expect(row.title, isNull);
-      expect(find.byType(PageSwitcherRow), findsOneWidget);
+      expect(row.switcherFirst, isTrue);
+      expect(find.byType(PageSwitcherRow), findsNothing);
       expect(s.mainPageTitle, isNotEmpty);
       expect(_k('page-title'), findsNothing);
     });
 
-    testWidgets(
-      'desktop header carries the page actions; the switcher sits under it',
-      (t) async {
-        await pumpHomeApp(t);
-        final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
-        expect(row.actions, isNotEmpty);
-        // The project page's tab pill is the shared switcher row under it.
-        expect(
-          find.descendant(
-            of: find.byType(PageSwitcherRow),
-            matching: _k('proj-tabs'),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+    testWidgets('desktop header carries the page switcher and its actions', (
+      t,
+    ) async {
+      await pumpHomeApp(t);
+      final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
+      expect(row.actions, isNotEmpty);
+      // The project page's tab pill shares this row, centred.
+      expect(row.switcher, isNotNull);
+      expect(
+        find.descendant(of: _k('top-bar'), matching: _k('proj-tabs')),
+        findsOneWidget,
+      );
+    });
   });
 }

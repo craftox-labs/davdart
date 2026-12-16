@@ -1,5 +1,5 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/theme/tokens.dart';
+import 'package:forui/forui.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -175,22 +175,24 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill sits under the header, left-aligned; no title', (
+    testWidgets('the tab pill is centred in the page header; no title', (
       t,
     ) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));
       expect(_k('page-title'), findsNothing);
-      // The switcher is in the page, under the header row, at the page inset.
-      expect(pill.top, greaterThanOrEqualTo(header.bottom));
-      expect(
-        pill.left - t.getRect(_k('proj-page')).left,
-        Tokens.light.space.pagePaddingH,
-      );
+      // The switcher sits at the centre of the row, inside it.
+      expect(pill.top, greaterThanOrEqualTo(header.top));
+      expect(pill.bottom, lessThanOrEqualTo(header.bottom));
+      expect(pill.center.dx, closeTo(header.center.dx, 1));
+      // The actions stay on the right.
+      final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
+      expect(sync.left, greaterThan(pill.right));
+      // No separate switcher row under the header.
       expect(
         find.descendant(of: _k('proj-page'), matching: _k('proj-tabs')),
-        findsOneWidget,
+        findsNothing,
       );
       await _end(t);
     });

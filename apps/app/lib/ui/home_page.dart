@@ -414,9 +414,10 @@ class MyWorkSwitcher extends StatelessWidget {
     super.key,
     required this.state,
     this.fullWidth = false,
+    this.iconsOnly = false,
   });
   final AppState state;
-  final bool fullWidth;
+  final bool fullWidth, iconsOnly;
 
   @override
   Widget build(BuildContext context) => Segmented<MyWorkTab>(
@@ -424,6 +425,7 @@ class MyWorkSwitcher extends StatelessWidget {
     value: state.myWorkTab,
     onChanged: state.setMyWorkTab,
     fullWidth: fullWidth,
+    iconsOnly: iconsOnly,
     segments: [
       const Segment(
         MyWorkTab.today,

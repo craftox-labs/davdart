@@ -140,9 +140,11 @@ class ProjectOverviewPage extends StatelessWidget {
             label: scopeParentTitle!,
             onOpen: () => state.openFolder(scopeParent.uid),
           ),
-        PageSwitcherRow(
-          child: ProjectTabSwitcher(state: state, projectUid: projectUid),
-        ),
+        // Phone: the pill under the title; wide: centred in the header row.
+        if (narrowLayout(context))
+          PageSwitcherRow(
+            child: ProjectTabSwitcher(state: state, projectUid: projectUid),
+          ),
         Expanded(child: tabBody()),
       ],
     );

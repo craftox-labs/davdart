@@ -499,15 +499,15 @@ class _ShellState extends State<Shell>
                     ],
                   ),
                 ),
-              // Home's and a workspace page's view switcher sits under the
-              // title, left-aligned (full width on the phone).
-              if (state.showsMyWork)
+              // Phone: Home's and a workspace page's view switcher sits under
+              // the title, full width (wide: centred in the header row).
+              if (!wide && state.showsMyWork)
                 PageSwitcherRow(
-                  child: MyWorkSwitcher(state: state, fullWidth: !wide),
+                  child: MyWorkSwitcher(state: state, fullWidth: true),
                 )
-              else if (state.showsWorkspaceSwitcher)
+              else if (!wide && state.showsWorkspaceSwitcher)
                 PageSwitcherRow(
-                  child: WorkspacePageSwitcher(state: state, fullWidth: !wide),
+                  child: WorkspacePageSwitcher(state: state, fullWidth: true),
                 ),
               if (state.activeTab == null)
                 Expanded(
@@ -1143,7 +1143,21 @@ class TopBar extends StatelessWidget {
             ? null
             : state.mainPageTitle,
         alignToPage: state.activeTab == null || projectUid != null,
+        // The page's view switcher is centred in the row.
+        switcherFirst: true,
         textKey: const Key('page-title'),
+        switcher: state.activeTab != null && projectUid != null
+            ? (compact) => ProjectTabSwitcher(
+                state: state,
+                projectUid: projectUid,
+                iconsOnly: compact,
+              )
+            : state.showsMyWork
+            ? (compact) => MyWorkSwitcher(state: state, iconsOnly: compact)
+            : state.showsWorkspaceSwitcher
+            ? (compact) =>
+                  WorkspacePageSwitcher(state: state, iconsOnly: compact)
+            : null,
         actions: [
           viewControl,
           // A workspace page's ⋯ is the workspace's menu, as in the panel

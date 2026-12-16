@@ -397,9 +397,10 @@ class WorkspacePageSwitcher extends StatelessWidget {
     super.key,
     required this.state,
     this.fullWidth = false,
+    this.iconsOnly = false,
   });
   final AppState state;
-  final bool fullWidth;
+  final bool fullWidth, iconsOnly;
 
   /// The pages offered, in order.
   static List<WorkspacePage> pagesOf(AppState state) => [
@@ -418,6 +419,7 @@ class WorkspacePageSwitcher extends StatelessWidget {
       state.showWorkspacePage(p);
     }),
     fullWidth: fullWidth,
+    iconsOnly: iconsOnly,
     segments: [
       for (final p in pagesOf(state))
         Segment(
