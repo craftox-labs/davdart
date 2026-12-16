@@ -111,7 +111,7 @@ void main() {
 
       // The second item's tab flares up onto the rule under the page's title
       // row, so no gap is left between the curve and the rule.
-      await t.tap(_k('rail-inbox'));
+      await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
       final z = Tokens.light;
       expect(

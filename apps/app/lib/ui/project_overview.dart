@@ -1,5 +1,8 @@
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
+
+import 'page_header.dart' show PageSwitcherRow;
+
 import 'package:forui/forui.dart';
 
 import 'about_card.dart';
@@ -59,7 +62,6 @@ class ProjectOverviewPage extends StatelessWidget {
   );
 
   Widget _build(BuildContext context) {
-    final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final ix = state.projectIndex;
     final scopeUid = state.scopeUid;
@@ -128,10 +130,6 @@ class ProjectOverviewPage extends StatelessWidget {
       ),
     };
 
-    // Wide: the tab pill sits in the page header row (beside the page
-    // actions), so the page starts straight with its content; the phone keeps
-    // the pill under the title.
-    final narrow = narrowLayout(context);
     return Column(
       key: const Key('proj-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,18 +140,9 @@ class ProjectOverviewPage extends StatelessWidget {
             label: scopeParentTitle!,
             onOpen: () => state.openFolder(scopeParent.uid),
           ),
-        if (narrow) ...[
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              t.space.pagePaddingH,
-              t.space.pagePaddingTop,
-              t.space.pagePaddingH,
-              0,
-            ),
-            child: ProjectTabSwitcher(state: state, projectUid: projectUid),
-          ),
-          SizedBox(height: t.space.rowGap),
-        ],
+        PageSwitcherRow(
+          child: ProjectTabSwitcher(state: state, projectUid: projectUid),
+        ),
         Expanded(child: tabBody()),
       ],
     );

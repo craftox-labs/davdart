@@ -370,14 +370,16 @@ void main() {
   });
 
   group('workspace pages', () {
-    testWidgets('panel lists the pages and lights the current one', (t) async {
+    testWidgets('the header switcher moves between the pages', (t) async {
       final s = await _app(t);
       expect(_lit(t, 'projects-all'), isTrue);
-      expect(_lit(t, 'ws-nav-tasks'), isFalse);
-      await t.tap(_k('ws-nav-tasks'));
+      // The panel keeps only the Overview row and the projects.
+      expect(_k('ws-nav-tasks'), findsNothing);
+      expect(_k('ws-tab-overview'), findsOneWidget);
+      await t.tap(_k('ws-tab-tasks'));
       await t.pumpAndSettle();
       expect(s.workspacePage, WorkspacePage.tasks);
-      expect(_lit(t, 'ws-nav-tasks'), isTrue);
+      expect(_k('ws-tab-tasks'), findsOneWidget);
       expect(_lit(t, 'projects-all'), isFalse);
       await t.pump(const Duration(seconds: 1));
     });
@@ -386,7 +388,7 @@ void main() {
       final s = await _app(t);
       final tabs = s.tabs.length;
       for (final p in ['calendar', 'notes']) {
-        await t.tap(_k('ws-nav-$p'));
+        await t.tap(_k('ws-tab-$p'));
         await t.pumpAndSettle();
         expect(_k('ws-page-$p'), findsOneWidget);
         expect(_k('placeholder-ws-$p'), findsNothing);
@@ -558,7 +560,7 @@ void homeTab() {
 
 void userSpaceAndRecurring() {
   group('user space and recurring events', () {
-    testWidgets('the user space panel lists the workspace pages like any', (
+    testWidgets('the user space workspace page has the header switcher', (
       t,
     ) async {
       t.view.physicalSize = const Size(1280, 900);
@@ -572,12 +574,14 @@ void userSpaceAndRecurring() {
       expect(s.isUserSpaceMounted, isTrue);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
-      expect(_k('ws-nav-tasks'), findsOneWidget);
-      expect(_k('ws-nav-calendar'), findsOneWidget);
-      expect(_k('ws-nav-notes'), findsOneWidget);
+      expect(_k('ws-nav-tasks'), findsNothing);
+      expect(_k('projects-all'), findsOneWidget);
       await t.tap(_k('projects-all'));
       await t.pumpAndSettle();
       expect(s.workspacePage, WorkspacePage.overview);
+      expect(_k('ws-tab-tasks'), findsOneWidget);
+      expect(_k('ws-tab-calendar'), findsOneWidget);
+      expect(_k('ws-tab-notes'), findsOneWidget);
       expect(_k('ws-overview'), findsOneWidget);
       expect(_lit(t, 'projects-all'), isTrue);
       await t.pump(const Duration(seconds: 1));

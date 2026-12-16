@@ -220,7 +220,6 @@ void main() {
         await _twoSpaceApp(t);
         final keys = [
           'rail-home',
-          'rail-inbox',
           'rail-notes',
           'rail-tasks',
           'rail-events',
@@ -231,11 +230,11 @@ void main() {
         expect(ys, [...ys]..sort());
         // The user-space items sit together; the avatars and tools are set apart.
         final step = ys[1] - ys[0];
-        for (var i = 2; i < 5; i++) {
+        for (var i = 2; i < 4; i++) {
           expect(ys[i] - ys[i - 1], closeTo(step, 1));
         }
+        expect(ys[4] - ys[3], greaterThan(step));
         expect(ys[5] - ys[4], greaterThan(step));
-        expect(ys[6] - ys[5], greaterThan(step));
         await _end(t);
       },
     );

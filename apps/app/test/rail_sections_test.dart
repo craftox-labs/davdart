@@ -42,7 +42,6 @@ void main() {
         ('rail-tasks', 'ws-page-tasks', 'tasks'),
         ('rail-notes', 'notes-list', 'notes'),
         ('rail-events', 'ws-page-calendar', 'calendar'),
-        ('rail-inbox', 'ws-page-inbox', 'inbox'),
       ]) {
         await t.tap(_k(key));
         await t.pumpAndSettle();
@@ -389,7 +388,7 @@ void main() {
   });
 
   group('User-space rail with another workspace mounted', () {
-    const ids = ['home', 'inbox', 'notes', 'tasks', 'events'];
+    const ids = ['home', 'notes', 'tasks', 'events'];
 
     testWidgets('all five entries stay and borrow no counts', (t) async {
       t.view.physicalSize = const Size(1400, 900);
@@ -447,7 +446,7 @@ void main() {
       for (final id in ids) {
         expect(_k('rail-$id'), findsOneWidget, reason: id);
       }
-      expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 0);
+      expect(t.widget<SectionButton>(_k('rail-home')).badge, 0);
       expect(t.widget<SectionButton>(_k('rail-tasks')).dot, isFalse);
       await _end(t);
     });

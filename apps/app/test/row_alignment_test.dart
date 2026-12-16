@@ -72,7 +72,6 @@ void main() {
       await _pump(t, 1280, LayoutSide.start);
       final logo = t.getRect(_k('logo-slot'));
       final home = t.getRect(_k('rail-home'));
-      final inbox = t.getRect(_k('rail-inbox'));
       final notes = t.getRect(_k('rail-notes'));
       final tasks = t.getRect(_k('rail-tasks'));
       final events = t.getRect(_k('rail-events'));
@@ -81,8 +80,7 @@ void main() {
       expect(home.top, greaterThanOrEqualTo(logo.bottom));
       // One step inside the user-space group; wider gaps before the workspace entry
       // and where the tools start.
-      final step = inbox.top - home.top;
-      expect(notes.top - inbox.top, closeTo(step, 1));
+      final step = notes.top - home.top;
       expect(tasks.top - notes.top, closeTo(step, 1));
       expect(events.top - tasks.top, closeTo(step, 1));
       expect(projects.top - events.top, greaterThan(step));

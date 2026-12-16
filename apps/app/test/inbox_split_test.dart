@@ -143,7 +143,7 @@ void main() {
     expect(find.text('Do the thing'), findsOneWidget);
     expect(_k('inbox-target-status'), findsOneWidget);
     // Selecting did not navigate.
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
     await _select(t, 'e');
     expect(t.widget<Text>(_k('inbox-target-title')).data, 'Standup');
     expect(t.widget<Text>(_k('inbox-target-facts')).data, contains('Room 4'));
@@ -313,7 +313,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('note and event targets take a reply without leaving', (t) async {
@@ -325,7 +325,7 @@ void main() {
     await _reply(t, 'event reply');
     expect(s.commentsFor('ev').map((c) => c.body), ['event reply']);
     expect(find.text('event reply'), findsOneWidget);
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('Close then Reopen from the pane; Open in place navigates', (
@@ -616,7 +616,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await _select(t, 'n');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     expect(_k('ws-page-inbox'), findsNothing);
     s.showPersonalPage(Section.inbox);
@@ -689,7 +689,7 @@ void main() {
     await _tapTab(t, 'mentions');
     await t.pumpAndSettle();
     expect(_k('inbox-item-n'), findsOneWidget);
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
@@ -701,7 +701,7 @@ void main() {
   testWidgets('a selection purged while away gives way on return', (t) async {
     final s = await _app(t);
     await _select(t, 'n');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.deleteInboxItem('n');
     s.showPersonalPage(Section.inbox);
@@ -716,7 +716,7 @@ void main() {
   ) async {
     final s = await _app(t);
     await _tapTab(t, 'requests');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.closeInboxItem('r');
     s.showPersonalPage(Section.inbox);
@@ -1150,7 +1150,7 @@ void main() {
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(s.shownInboxDetail, isNull);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(s.atHomePlace, isTrue);

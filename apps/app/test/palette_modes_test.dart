@@ -321,8 +321,9 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyI);
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      // The Inbox is Home's tab: global, no Space is switched.
+      expect(s.currentSpaceId, other.id);
+      expect(s.onInboxTab, isTrue);
       await t.runAsync(() => s.switchSpace(other.id));
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.keyG);

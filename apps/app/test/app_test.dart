@@ -1680,7 +1680,6 @@ void main() {
         final keys = [
           'logo-slot',
           'rail-home',
-          'rail-inbox',
           'rail-notes',
           'rail-tasks',
           'rail-events',
@@ -1795,9 +1794,14 @@ void main() {
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('side-menu')), findsOneWidget);
-      // The menu's panel is the Projects navigation: its Notes row shows the
-      // page and closes the menu.
-      await t.tap(find.byKey(const Key('ws-nav-notes')));
+      // The menu's panel is the Projects navigation: its Overview row closes
+      // the menu; the Notes page then shows in the main area.
+      await t.tap(find.byKey(const Key('projects-all')));
+      await t.pumpAndSettle();
+      t
+          .widget<DavdartApp>(find.byType(DavdartApp))
+          .state
+          .showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
       expect(find.byKey(const Key('side-menu')), findsNothing);
       expect(find.byKey(const Key('notes-list')), findsOneWidget);

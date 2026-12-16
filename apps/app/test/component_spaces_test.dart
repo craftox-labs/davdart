@@ -113,10 +113,11 @@ void main() {
       expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
       expect(find.byKey(const Key('rail-events')), findsOneWidget);
       // The mounted workspace's panel is its navigation, whatever the
-      // fixed user-space rail shows: its own Tasks page is one row of it.
+      // fixed user-space rail shows: its pages are in the page's header switcher.
       expect(s.resolveSection(Section.notes), Section.projects);
       expect(find.byKey(const Key('projects-view')), findsOneWidget);
-      expect(find.byKey(const Key('ws-nav-tasks')), findsOneWidget);
+      expect(find.byKey(const Key('projects-all')), findsOneWidget);
+      expect(find.byKey(const Key('ws-nav-tasks')), findsNothing);
       expect(find.byKey(const Key('ws-nav-notes')), findsNothing);
       expect(find.byKey(const Key('new-note')), findsNothing);
       expect(t.takeException(), isNull);

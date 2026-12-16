@@ -499,28 +499,44 @@ class _ShellState extends State<Shell>
                     ],
                   ),
                 ),
-              // Phone: My work's Today | Tasks switch sits under the title.
-              if (!wide && state.showsMyWork)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    t.space.pagePaddingH,
-                    t.space.pagePaddingTop,
-                    t.space.pagePaddingH,
-                    t.space.rowGap,
-                  ),
-                  child: MyWorkSwitcher(state: state, fullWidth: true),
+              // Home's and a workspace page's view switcher sits under the
+              // title, left-aligned (full width on the phone).
+              if (state.showsMyWork)
+                PageSwitcherRow(
+                  child: MyWorkSwitcher(state: state, fullWidth: !wide),
+                )
+              else if (state.showsWorkspaceSwitcher)
+                PageSwitcherRow(
+                  child: WorkspacePageSwitcher(state: state, fullWidth: !wide),
                 ),
               if (state.activeTab == null)
                 Expanded(
                   child: switch (state.workspacePage) {
-                    null || WorkspacePage.myWork =>
-                      state.myWorkTab == MyWorkTab.tasks
-                          ? TasksView(
-                              key: const ValueKey('me-tasks'),
-                              state: state,
-                              scope: TasksScope.me,
-                            )
-                          : HomePage(state: state),
+                    null || WorkspacePage.myWork => switch (state.myWorkTab) {
+                      MyWorkTab.tasks => TasksView(
+                        key: const ValueKey('me-tasks'),
+                        state: state,
+                        scope: TasksScope.me,
+                      ),
+                      // Narrow: a tapped item takes the page's place, inside
+                      // the chrome; Back returns to the list.
+                      MyWorkTab.inbox =>
+                        !wide && state.shownInboxDetail != null
+                            ? InboxDetailPage(
+                                key: ValueKey(
+                                  'inbox-detail-${state.inboxDetailUid}',
+                                ),
+                                state: state,
+                                uid: state.inboxDetailUid!,
+                              )
+                            : WorkspaceInboxPage(
+                                key: ValueKey(
+                                  'ws-inbox-${state.currentSpaceId}',
+                                ),
+                                state: state,
+                              ),
+                      MyWorkTab.today => HomePage(state: state),
+                    },
                     WorkspacePage.overview => WorkspaceOverviewPage(
                       state: state,
                     ),
@@ -541,21 +557,6 @@ class _ShellState extends State<Shell>
                         state: state,
                       ),
                     ),
-                    // Narrow: a tapped item takes the page's place, inside
-                    // the chrome; Back returns to the list.
-                    WorkspacePage.inbox =>
-                      !wide && state.shownInboxDetail != null
-                          ? InboxDetailPage(
-                              key: ValueKey(
-                                'inbox-detail-${state.inboxDetailUid}',
-                              ),
-                              state: state,
-                              uid: state.inboxDetailUid!,
-                            )
-                          : WorkspaceInboxPage(
-                              key: ValueKey('ws-inbox-${state.currentSpaceId}'),
-                              state: state,
-                            ),
                   },
                 )
               else
@@ -1142,20 +1143,7 @@ class TopBar extends StatelessWidget {
             ? null
             : state.mainPageTitle,
         alignToPage: state.activeTab == null || projectUid != null,
-        // A project's view switcher leads the row.
-        switcherFirst: projectUid != null,
         textKey: const Key('page-title'),
-        // The open project's tabs are the only page-level switcher: Home and
-        // workspace pages show their page and nothing else.
-        switcher: state.activeTab != null && projectUid != null
-            ? (compact) => ProjectTabSwitcher(
-                state: state,
-                projectUid: projectUid,
-                iconsOnly: compact,
-              )
-            : state.showsMyWork
-            ? (compact) => MyWorkSwitcher(state: state, iconsOnly: compact)
-            : null,
         actions: [
           viewControl,
           // A workspace page's ⋯ is the workspace's menu, as in the panel

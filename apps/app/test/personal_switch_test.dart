@@ -1,6 +1,5 @@
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app_actions.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,20 +11,19 @@ Finder _k(String k) => find.byKey(Key(k));
 void main() {
   tearDown(() => personalSections = false);
 
-  testWidgets('switch off: no personal rail entries, Home is My work', (
+  testWidgets('switch off: no personal rail entries, Home is the one entry', (
     t,
   ) async {
     final s = await pumpTasksApp(t);
     expect(_k('rail-home'), findsOneWidget);
-    expect(_k('rail-inbox'), findsOneWidget);
+    expect(_k('rail-inbox'), findsNothing);
     for (final id in ['notes', 'tasks', 'events']) {
       expect(_k('rail-$id'), findsNothing, reason: id);
     }
     expect(railEntries(s).where((d) => isUserSection(d)).map((d) => d.id), [
       'home',
-      'inbox',
     ]);
-    expect(sectionDefs.firstWhere((d) => d.id == 'home').label, 'My work');
+    expect(sectionDefs.firstWhere((d) => d.id == 'home').label, 'Home');
   });
 
   testWidgets('switch off: routes to personal pages land on Home', (t) async {
@@ -39,7 +37,7 @@ void main() {
     // Inbox still opens.
     await s.openPersonalPage(Section.inbox);
     await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('switch off: palette go.notes/tasks/events are disabled', (

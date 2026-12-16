@@ -71,8 +71,8 @@ enum Section {
 const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
-/// The parts of the My work page, in the header switcher.
-enum MyWorkTab { today, tasks }
+/// The parts of the Home page, in the header switcher.
+enum MyWorkTab { today, tasks, inbox }
 
 enum ProjectTab { overview, board, tasks, calendar, notes }
 
@@ -419,6 +419,7 @@ class AppState extends ChangeNotifier {
       page: tab == null ? workspacePage : null,
       inboxUid: shownInboxDetail,
       scope: tab == null ? scopeUid : null,
+      myTab: tab == null && showsMyWork ? myWorkTab : null,
     );
   }
 
@@ -444,7 +445,9 @@ class AppState extends ChangeNotifier {
     // A deleted folder scope is dropped: the place is what is left of it.
     final scope = p.scope;
     final gone = scope != null && tree.find(scope) == null;
-    final effective = gone ? NavPlace(page: p.page, inboxUid: p.inboxUid) : p;
+    final effective = gone
+        ? NavPlace(page: p.page, inboxUid: p.inboxUid, myTab: p.myTab)
+        : p;
     return effective != currentPlace;
   }
 
@@ -496,6 +499,9 @@ class AppState extends ChangeNotifier {
     }
     _show(null);
     session.workspacePage = p.page;
+    // A Home place shows over the open Space again, on its own tab.
+    _myWorkOver = inWorkspace && p.myTab != null;
+    if (p.myTab != null) _myWorkTab = p.myTab!;
     final scope = p.scope;
     if (scope != null && tree.find(scope) != null) _scopeTo(scope);
     inboxDetailUid = p.inboxUid;
@@ -568,13 +574,10 @@ class AppState extends ChangeNotifier {
 
   /// The detail actually on screen: [inboxDetailUid] only while the Inbox
   /// page is the narrow main view (a Space switch or a tab leaves it stale).
-  String? get shownInboxDetail =>
-      narrow &&
-          !noSpace &&
-          activeTab == null &&
-          workspacePage == WorkspacePage.inbox
-      ? inboxDetailUid
-      : null;
+  String? get shownInboxDetail => narrow && onInboxTab ? inboxDetailUid : null;
+
+  /// Whether the main pane shows Home's Inbox tab.
+  bool get onInboxTab => showsMyWork && _myWorkTab == MyWorkTab.inbox;
 
   void openInboxDetail(String uid) {
     if (shownInboxDetail != uid) _pushPlace();
@@ -835,6 +838,19 @@ class AppState extends ChangeNotifier {
 
   bool _myWorkOver = false;
 
+  /// Home on its Inbox tab, from anywhere (palette, notifications, Today's
+  /// Inbox card, deep links). No Space is switched.
+  void showInbox() {
+    final from = currentPlace;
+    _myWorkTab = MyWorkTab.inbox;
+    _showHomePlace();
+    _myWorkOver = inWorkspace;
+    // The page being left is where Back returns to (phone only).
+    if (narrow && from != currentPlace && !from.isRoot) navHistory.push(from);
+    if (!narrow) setSidebarCollapsed(true);
+    notifyListeners();
+  }
+
   /// The Home (Overview) of Space [id], opened from the phone's tab grid.
   Future<void> openSpaceHome(String id) async {
     if (id != currentSpaceId && !await switchSpace(id)) return;
@@ -853,19 +869,20 @@ class AppState extends ChangeNotifier {
   /// The personal section whose page fills the main area (Inbox, Notes,
   /// Tasks, Calendar); null on Home, a tab and a panel-only section. The
   /// create action and the + menu follow it.
-  Section? get personalPageSection => switch (workspacePage) {
-    WorkspacePage.inbox => Section.inbox,
-    WorkspacePage.notes => Section.notes,
-    WorkspacePage.tasks => Section.tasks,
-    WorkspacePage.calendar => Section.events,
-    WorkspacePage.overview || WorkspacePage.myWork || null => null,
-  };
+  Section? get personalPageSection => onInboxTab
+      ? Section.inbox
+      : switch (workspacePage) {
+          WorkspacePage.notes => Section.notes,
+          WorkspacePage.tasks => Section.tasks,
+          WorkspacePage.calendar => Section.events,
+          WorkspacePage.overview || WorkspacePage.myWork || null => null,
+        };
 
   /// The main-area page of personal section [s] ([Section.notes], Tasks,
   /// Events -> Calendar, Inbox); null for Home and for the sections that only
   /// have a side panel (Search, Account, Settings, Projects).
   WorkspacePage? personalPageOf(Section? s) => switch (s) {
-    Section.inbox => WorkspacePage.inbox,
+    Section.inbox => WorkspacePage.myWork,
     Section.notes => WorkspacePage.notes,
     Section.tasks => WorkspacePage.tasks,
     Section.events => WorkspacePage.calendar,
@@ -943,6 +960,11 @@ class AppState extends ChangeNotifier {
   /// section is left as it is. The user space must be mounted;
   /// [openPersonalPage] mounts it first.
   void showPersonalPage(Section s) {
+    // The Inbox is Home's third tab, a view over the open Space.
+    if (s == Section.inbox) {
+      showInbox();
+      return;
+    }
     final page = personalPageOf(s);
     if (page == null) return;
     // A personal page switched off (personalSections) lands on Home.
@@ -981,6 +1003,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> _openPersonalPageNow(Section s) async {
+    if (s == Section.inbox) {
+      showInbox();
+      return true;
+    }
     final c = catalog;
     final id = c?.userSpaceId;
     if (id != null && !isUserSpaceMounted) {
@@ -4964,8 +4990,8 @@ class AppState extends ChangeNotifier {
     return findItem(l.uid) == null ? null : l.uid;
   }
 
-  /// Whether the main pane shows My work (Today or Tasks), the page the header
-  /// switcher belongs to.
+  /// Whether the main pane shows Home (Today, My tasks or Inbox), the page the
+  /// header switcher belongs to.
   bool get showsMyWork =>
       !noSpace &&
       !mainIsPage &&
@@ -4973,12 +4999,23 @@ class AppState extends ChangeNotifier {
       mainProjectUid == null &&
       (workspacePage == null || workspacePage == WorkspacePage.myWork);
 
-  /// Which part of My work shows: the Today page or the Tasks view.
+  /// Whether the main pane shows a workspace page (Overview, Tasks, Calendar,
+  /// Notes), the page its header switcher belongs to.
+  bool get showsWorkspaceSwitcher =>
+      !noSpace &&
+      !mainIsPage &&
+      activeTab == null &&
+      mainProjectUid == null &&
+      workspacePage != null &&
+      workspacePage != WorkspacePage.myWork;
+
+  /// Which part of Home shows: the Today page or the Tasks view.
   MyWorkTab get myWorkTab => _myWorkTab;
   MyWorkTab _myWorkTab = MyWorkTab.today;
   void setMyWorkTab(MyWorkTab tab) {
     if (_myWorkTab == tab) return;
     _myWorkTab = tab;
+    inboxDetailUid = null;
     notifyListeners();
   }
 

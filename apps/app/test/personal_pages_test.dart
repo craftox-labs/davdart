@@ -74,7 +74,6 @@ void main() {
         ('rail-tasks', 'ws-page-tasks', WorkspacePage.tasks),
         ('rail-notes', 'notes-list', WorkspacePage.notes),
         ('rail-events', 'ws-page-calendar', WorkspacePage.calendar),
-        ('rail-inbox', 'ws-page-inbox', WorkspacePage.inbox),
       ]) {
         await t.tap(_k(id));
         await t.pumpAndSettle();
@@ -266,7 +265,7 @@ void main() {
       t,
     ) async {
       final (s, _) = await _app(t);
-      await t.tap(_k('rail-inbox'));
+      s.showInbox();
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
@@ -280,8 +279,8 @@ void main() {
         find.descendant(of: _k('side-header'), matching: find.text('Planning')),
         findsOneWidget,
       );
-      // The docked panel is the user space's, so its avatar is lit.
-      expect(_activeRail(t), 'ws-${s.catalog!.userSpaceId}');
+      // The Inbox is Home's tab: Home is the lit place.
+      expect(_activeRail(t), 'home');
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -427,7 +426,7 @@ void main() {
   group('the Inbox page', () {
     testWidgets('shows the open items and captures', (t) async {
       final (s, _) = await _app(t);
-      await t.tap(_k('rail-inbox'));
+      s.showInbox();
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(_k('inbox-page-capture'), findsOneWidget);

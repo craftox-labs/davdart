@@ -407,7 +407,7 @@ void main() {
         '@cod · 10 min ago · Craftox',
       );
       expect(s.inboxCount, 1);
-      expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 1);
+      expect(t.widget<SectionButton>(_k('rail-home')).badge, 1);
       // Closing from the page does not leave the Space in view.
       await s.closeInboxItem('x1');
       await t.pumpAndSettle();

@@ -488,7 +488,6 @@ void main() {
         final ys = [
           for (final k in [
             'rail-home',
-            'rail-inbox',
             'rail-notes',
             'rail-tasks',
             'rail-events',
@@ -500,7 +499,7 @@ void main() {
         // Set apart: bigger gaps between the groups (the lists, the tools)
         // than between two items of one group.
         final step = ys[1] - ys[0];
-        expect(ys[5] - ys[4], greaterThan(step)); // lists -> tools
+        expect(ys[4] - ys[3], greaterThan(step)); // lists -> tools
         expect(_k('rail-search'), findsNothing);
         // The strip is 44dp targets.
         expect(t.getRect(_k('rail-notes')).height, 44);

@@ -88,7 +88,9 @@ void _large() {
     await t.tap(find.byKey(const Key('menu')));
     await t.pumpAndSettle();
     t.takeException(); // the side menu at 1.5x overflows on main too
-    await t.tap(find.byKey(const Key('rail-inbox')));
+    await t.tap(find.byKey(const Key('rail-home')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('mywork-tab-inbox')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('inbox-item-i1')));
     await t.pumpAndSettle();

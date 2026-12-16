@@ -93,7 +93,7 @@ void main() {
     final s = await _app(t);
     expect(_k('home-page'), findsOneWidget);
     // The shared page header row names the page by the rail's label.
-    expect(t.widget<Text>(_k('page-title')).data, 'My work');
+    expect(t.widget<Text>(_k('page-title')).data, 'Home');
     // Creation lives in the panel, the palette and the phone + button.
     expect(_k('home-new-task'), findsNothing);
     expect(_k('home-new-note'), findsNothing);

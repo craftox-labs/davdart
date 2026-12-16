@@ -272,10 +272,7 @@ void main() {
       await pumpTasksApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      expect(
-        t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title,
-        'My work',
-      );
+      expect(t.widget<PageHeaderRow>(find.byType(PageHeaderRow)).title, 'Home');
       expect(t.getSize(_k('page-header')).height, tokens.sizes.paneHeader);
     });
 
@@ -285,28 +282,30 @@ void main() {
       final s = await pumpHomeApp(t);
       expect(find.byType(PageHeaderRow), findsOneWidget);
       expect(find.byType(TopTabPill), findsNothing);
-      // The project's tab names it, so the header row has no title and the
-      // switcher leads.
+      // The project's tab names it, so the header row has no title; the
+      // switcher is the page's own row under it.
       final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
       expect(row.title, isNull);
-      expect(row.switcherFirst, isTrue);
+      expect(find.byType(PageSwitcherRow), findsOneWidget);
       expect(s.mainPageTitle, isNotEmpty);
       expect(_k('page-title'), findsNothing);
     });
 
-    testWidgets('desktop header carries the page switcher and its actions', (
-      t,
-    ) async {
-      await pumpHomeApp(t);
-      final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
-      expect(row.actions, isNotEmpty);
-      // The project page's tab pill shares this row, centred.
-      expect(row.switcher, isNotNull);
-      expect(_k('proj-tabs'), findsOneWidget);
-      expect(
-        find.descendant(of: _k('top-bar'), matching: _k('proj-tabs')),
-        findsOneWidget,
-      );
-    });
+    testWidgets(
+      'desktop header carries the page actions; the switcher sits under it',
+      (t) async {
+        await pumpHomeApp(t);
+        final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
+        expect(row.actions, isNotEmpty);
+        // The project page's tab pill is the shared switcher row under it.
+        expect(
+          find.descendant(
+            of: find.byType(PageSwitcherRow),
+            matching: _k('proj-tabs'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

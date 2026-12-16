@@ -77,7 +77,7 @@ void main() {
   testWidgets('the done column is capped, Show all expands it', (t) async {
     await pumpHomeApp(
       t,
-      size: const Size(1280, 1600),
+      size: const Size(1280, 1800),
       notes: [
         for (var i = 0; i < 13; i++)
           _card('d$i', 'done', modified: DateTime.utc(2026, 1, 1 + i)),

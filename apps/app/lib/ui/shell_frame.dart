@@ -682,7 +682,6 @@ class IconRail extends StatelessWidget {
       final atMePlace =
           state.atHome &&
           (page == WorkspacePage.myWork ||
-              page == WorkspacePage.inbox ||
               (personalSections &&
                   state.isUserSpaceMounted &&
                   (page == WorkspacePage.notes ||
@@ -754,9 +753,8 @@ class IconRail extends StatelessWidget {
           size: item,
           tipRight: !strip,
           mirror: mirror,
-          // The Inbox covers every Space, so its count is not the mounted
-          // Space's alone.
-          badge: s == Section.inbox ? state.inboxCount : 0,
+          // Home carries the Inbox's unread count, which covers every Space.
+          badge: d.id == 'home' ? state.inboxCount : 0,
           dot: isAvatar
               // A workspace avatar carries a dot while that workspace has
               // tabs open (its own strip is not empty).

@@ -2,7 +2,6 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -138,11 +137,11 @@ void main() {
       final s = await _app(t);
       await t.tap(_k('home-inbox-all'));
       await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
       expect(_k('ws-page-inbox'), findsOneWidget);
       // The page takes the main area; the panel folded away.
       expect(s.sidebarCollapsed, isTrue);
-      expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+      expect(t.widget<Text>(_k('page-title')).data, 'Home');
       expect(_k('inbox-item-i1'), findsOneWidget);
       expect(_k('inbox-item-i2'), findsOneWidget);
       // The page's way in is the capture box, above the shared toolbar.
@@ -463,7 +462,7 @@ void main() {
     // Enter selects too; it does not leave the Inbox.
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('narrow page keyboard: Enter opens the target', (t) async {
@@ -562,7 +561,7 @@ void main() {
       if (w >= Tokens.tableBreakpoint) {
         // Wide: the page names itself in the header row, and the search and
         // the menus share the toolbar's row.
-        expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+        expect(t.widget<Text>(_k('page-title')).data, 'Home');
         expect(filter.top, closeTo(search.top, 1));
       } else {
         // Narrow: the toolbar stacks, the buttons under the search.

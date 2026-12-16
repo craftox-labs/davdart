@@ -270,10 +270,7 @@ void main() {
         find.descendant(of: top, matching: find.text('List')),
         findsNothing,
       );
-      expect(
-        find.descendant(of: top, matching: _k('proj-tab-board')),
-        findsOneWidget,
-      );
+      expect(_k('proj-tab-board'), findsOneWidget);
       // Plain notes have no status, so no no-status column.
       expect(s.columns().map((c) => c.$1), isNot(contains('notes')));
       expect(

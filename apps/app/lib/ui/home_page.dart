@@ -20,7 +20,7 @@ import 'section_card.dart';
 import 'segmented.dart';
 import 'theme.dart';
 
-/// My work: the individual's page, across every Space. The Inbox, what is
+/// Home: the individual's page, across every Space. The Inbox, what is
 /// assigned to the user, the assigned items coming due, and what changed
 /// recently. It has no storage or personal lists of its own; project content
 /// stays in the project's own views.
@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> {
             label: inboxCount == 0 ? 'Nothing to sort' : '$inboxCount open',
             onPress: () => state.guarded(() {
               state.openFolder(null);
-              state.showPersonalPage(Section.inbox);
+              state.showInbox();
             }),
           ),
         ),
@@ -407,17 +407,16 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// My work's Today | Tasks switcher: the pill in the page header on the wide
-/// layout, under the title (full width) on the phone.
+/// Home's Today | My tasks | Inbox switcher, placed by [PageSwitcherRow]. The
+/// Inbox tab carries the open-item count.
 class MyWorkSwitcher extends StatelessWidget {
   const MyWorkSwitcher({
     super.key,
     required this.state,
     this.fullWidth = false,
-    this.iconsOnly = false,
   });
   final AppState state;
-  final bool fullWidth, iconsOnly;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context) => Segmented<MyWorkTab>(
@@ -425,19 +424,25 @@ class MyWorkSwitcher extends StatelessWidget {
     value: state.myWorkTab,
     onChanged: state.setMyWorkTab,
     fullWidth: fullWidth,
-    iconsOnly: iconsOnly,
-    segments: const [
-      Segment(
+    segments: [
+      const Segment(
         MyWorkTab.today,
         'Today',
         'mywork-tab-today',
         icon: FLucideIcons.house,
       ),
-      Segment(
+      const Segment(
         MyWorkTab.tasks,
-        'Tasks',
+        'My tasks',
         'mywork-tab-tasks',
         icon: FLucideIcons.listChecks,
+      ),
+      Segment(
+        MyWorkTab.inbox,
+        'Inbox',
+        'mywork-tab-inbox',
+        icon: FLucideIcons.inbox,
+        count: state.inboxCount == 0 ? null : state.inboxCount,
       ),
     ],
   );

@@ -17,7 +17,9 @@ import 'parts.dart' show ActionButton;
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
-import 'section_registry.dart' show workspaceOverviewIcon, workspaceTasksPage;
+import 'section_registry.dart'
+    show workspaceListPages, workspaceOverviewIcon, workspaceTasksPage;
+import 'segmented.dart';
 import 'table_head.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -374,9 +376,8 @@ String workspacePageLabel(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => 'Tasks',
   WorkspacePage.calendar => 'Calendar',
   WorkspacePage.notes => 'Notes',
-  WorkspacePage.inbox => 'Inbox',
   WorkspacePage.overview => 'Overview',
-  WorkspacePage.myWork => 'My work',
+  WorkspacePage.myWork => 'Home',
 };
 
 /// The glyph of workspace page [p], the one the rail entries use too.
@@ -384,7 +385,47 @@ IconData workspacePageIcon(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => FLucideIcons.listChecks,
   WorkspacePage.calendar => FLucideIcons.calendar,
   WorkspacePage.notes => FLucideIcons.fileText,
-  WorkspacePage.inbox => FLucideIcons.inbox,
   WorkspacePage.overview => workspaceOverviewIcon,
   WorkspacePage.myWork => FLucideIcons.house,
 };
+
+/// A workspace page's Overview | Tasks | Calendar switcher (Notes while its
+/// page is on), placed by [PageSwitcherRow]. A page its switch or the Space's
+/// collection hides is not offered.
+class WorkspacePageSwitcher extends StatelessWidget {
+  const WorkspacePageSwitcher({
+    super.key,
+    required this.state,
+    this.fullWidth = false,
+  });
+  final AppState state;
+  final bool fullWidth;
+
+  /// The pages offered, in order.
+  static List<WorkspacePage> pagesOf(AppState state) => [
+    WorkspacePage.overview,
+    if (workspaceListPages && state.supportsNotes) WorkspacePage.notes,
+    if (workspaceTasksPage && state.supportsTasks) WorkspacePage.tasks,
+    if (state.supportsEvents) WorkspacePage.calendar,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Segmented<WorkspacePage>(
+    key: const Key('ws-tabs'),
+    value: state.workspacePage ?? WorkspacePage.overview,
+    onChanged: (p) => state.guarded(() {
+      state.openFolder(null);
+      state.showWorkspacePage(p);
+    }),
+    fullWidth: fullWidth,
+    segments: [
+      for (final p in pagesOf(state))
+        Segment(
+          p,
+          workspacePageLabel(p),
+          'ws-tab-${p.name}',
+          icon: workspacePageIcon(p),
+        ),
+    ],
+  );
+}

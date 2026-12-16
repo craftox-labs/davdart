@@ -90,7 +90,7 @@ bool workspaceTasksPage = true;
 bool projectCalendarTab = false;
 
 /// The user-facing label of the Home place (its id stays `home`).
-const homeLabel = 'My work';
+const homeLabel = 'Home';
 
 /// Whether personal section [s] is switched off by [personalSections].
 bool personalSectionHidden(Section? s) =>
@@ -113,13 +113,6 @@ const List<SectionDef> sectionDefs = [
     label: homeLabel,
     icon: FLucideIcons.house,
     group: SectionGroup.personal,
-  ),
-  SectionDef(
-    id: 'inbox',
-    label: 'Inbox',
-    icon: FLucideIcons.inbox,
-    group: SectionGroup.personal,
-    section: Section.inbox,
   ),
   SectionDef(
     id: 'notes',
@@ -221,7 +214,6 @@ bool showsInRail(SectionDef d, AppState? state) {
   return switch (d.id) {
     'account' => state.canSignIn,
     'notes' => state.supportsNotes,
-    'inbox' => state.supportsNotes,
     'tasks' => state.supportsTasks,
     'events' => state.supportsEvents,
     // The panel is the workspace navigation and lives behind the Projects
@@ -239,7 +231,7 @@ Map<String, SectionDef> _visibleDefs(AppState? state) => {
 
 /// The rail's user-space entries: their section lives in the user's own Space,
 /// whichever workspace is mounted.
-const userSectionIds = {'home', 'inbox', 'notes', 'tasks', 'events'};
+const userSectionIds = {'home', 'notes', 'tasks', 'events'};
 
 bool isUserSection(SectionDef d) => userSectionIds.contains(d.id);
 

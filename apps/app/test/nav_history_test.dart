@@ -227,7 +227,7 @@ void main() {
       expect(s.shownInboxDetail, 'gone');
       expect(s.navBack(), isTrue);
       expect(s.inboxDetailUid, isNull);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
     });
 
     testWidgets('a deleted folder scope is not a place to return to', (

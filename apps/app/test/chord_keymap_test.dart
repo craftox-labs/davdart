@@ -203,7 +203,7 @@ void main() {
           .$2
           .firstWhere((r) => r.$2 == what)
           .$1;
-      expect(rowOf('Go to My work', 'Go to'), 'g h / Ctrl+Shift+G');
+      expect(rowOf('Go to Home', 'Go to'), 'g h / Ctrl+Shift+G');
       expect(
         rowOf('Command palette', 'App'),
         'Ctrl+K / Cmd+K / : / Ctrl+Shift+K',

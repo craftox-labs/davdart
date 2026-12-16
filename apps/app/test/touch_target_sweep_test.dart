@@ -192,7 +192,6 @@ void main() {
       WorkspacePage.notes,
       WorkspacePage.tasks,
       WorkspacePage.calendar,
-      WorkspacePage.inbox,
       WorkspacePage.overview,
     ]) {
       await _scene(t, 'page ${p.name}', () async {

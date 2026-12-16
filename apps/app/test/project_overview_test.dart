@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -8,7 +9,6 @@ import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:davdart_app/ui/details_card.dart';
 import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
-import 'package:forui/forui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,24 +175,22 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill is centred in the page header; no title', (
+    testWidgets('the tab pill sits under the header, left-aligned; no title', (
       t,
     ) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));
       expect(_k('page-title'), findsNothing);
-      // The switcher sits at the centre of the row, inside it.
-      expect(pill.top, greaterThanOrEqualTo(header.top));
-      expect(pill.bottom, lessThanOrEqualTo(header.bottom));
-      expect(pill.center.dx, closeTo(header.center.dx, 1));
-      // The actions stay on the right.
-      final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
-      expect(sync.left, greaterThan(pill.right));
-      // No separate switcher row under the header.
+      // The switcher is in the page, under the header row, at the page inset.
+      expect(pill.top, greaterThanOrEqualTo(header.bottom));
+      expect(
+        pill.left - t.getRect(_k('proj-page')).left,
+        Tokens.light.space.pagePaddingH,
+      );
       expect(
         find.descendant(of: _k('proj-page'), matching: _k('proj-tabs')),
-        findsNothing,
+        findsOneWidget,
       );
       await _end(t);
     });

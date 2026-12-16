@@ -436,10 +436,8 @@ void main() {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // The user-space section leads: Home, Inbox, Notes, Tasks, Events.
+      // The user-space section leads: Home, Notes, Tasks, Events.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'inbox');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'notes');
       await _press(t, _j);
@@ -1010,7 +1008,7 @@ void main() {
         of: find.text(what),
         matching: find.byType(ConstrainedBox),
       );
-      final home = row('Go to My work').first;
+      final home = row('Go to Home').first;
       expect(
         find.descendant(of: home, matching: find.text('g h')),
         findsOneWidget,
@@ -1280,7 +1278,6 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'tasks');

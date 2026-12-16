@@ -138,7 +138,7 @@ class TabStrip extends StatelessWidget {
                             state.inWorkspace &&
                                 state.workspacePage != WorkspacePage.myWork
                             ? 'Overview: this workspace'
-                            : 'My work',
+                            : 'Home',
                         active: active == null,
                         onPress: () => state.activateTab(null),
                       ),

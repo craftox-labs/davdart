@@ -179,7 +179,7 @@ void main() {
         });
       }
       page('inbox detail', (t, s) async {
-        s.showWorkspacePage(WorkspacePage.inbox);
+        s.showInbox();
         await t.pumpAndSettle();
         await t.tap(_k('inbox-item-i1'));
       });

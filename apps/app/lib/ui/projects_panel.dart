@@ -18,8 +18,7 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart'
-    show workspaceOverviewIcon, workspaceListPages, workspaceTasksPage;
+import 'section_registry.dart' show workspaceOverviewIcon;
 import 'section_label.dart';
 import 'parts.dart';
 import 'side_panel.dart';
@@ -60,20 +59,14 @@ Future<void> showNewProjectDialog(BuildContext context, AppState state) {
 /// The first row's label in the Projects panel (one place to rename it).
 const projectsOverviewLabel = 'Overview';
 
-/// The workspace pages above the projects, in order (Notes, Tasks, Calendar, as the personal rail). They open in the main
-/// pane and are never tabs.
+/// The workspace pages above the projects: only the Overview, the way back
+/// from a project. Tasks, Calendar (and Notes) are in the page's header
+/// switcher. Pages open in the main pane and are never tabs.
 const _pageEntries = [
   (
     page: WorkspacePage.overview,
     label: projectsOverviewLabel,
     icon: workspaceOverviewIcon,
-  ),
-  (page: WorkspacePage.notes, label: 'Notes', icon: FLucideIcons.fileText),
-  (page: WorkspacePage.tasks, label: 'Tasks', icon: FLucideIcons.listChecks),
-  (
-    page: WorkspacePage.calendar,
-    label: 'Calendar',
-    icon: FLucideIcons.calendar,
   ),
 ];
 
@@ -134,19 +127,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           if (picked) onPick?.call();
         }
 
-        // Overview, Calendar (Tasks, and Notes while workspaceListPages), minus the pages the Space's
-        // collection cannot hold.
-        bool holds(WorkspacePage p) => switch (p) {
-          WorkspacePage.tasks => workspaceTasksPage && state.supportsTasks,
-          WorkspacePage.calendar => state.supportsEvents,
-          WorkspacePage.notes => workspaceListPages && state.supportsNotes,
-          WorkspacePage.inbox => state.supportsNotes,
-          WorkspacePage.overview || WorkspacePage.myWork => true,
-        };
-        final entries = [
-          for (final p in _pageEntries)
-            if (holds(p.page)) p,
-        ];
+        final entries = [for (final p in _pageEntries) p];
         final rows = <NavEntry>[
           NavEntry('all', open: (_) => open(null)),
           for (final p in entries)
