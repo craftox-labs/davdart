@@ -316,40 +316,8 @@ class TaskRow extends StatelessWidget {
         child: Icon(FLucideIcons.check, color: t.onAccent),
       ),
       confirmDismiss: (_) async {
-        // The row may leave the list (a filter) before the toast shows.
-        final host = Navigator.of(context, rootNavigator: true).context;
-        final ok = await state.toggleTask(task.uid);
-        if (ok && host.mounted) {
-          showFToast(
-            context: host,
-            title: Text(
-              'Completed "${task.summary}"',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            suffixBuilder: (_, entry) => FButton(
-              key: const Key('swipe-undo'),
-              variant: FButtonVariant.outline,
-              size: FButtonSizeVariant.xs,
-              mainAxisSize: MainAxisSize.min,
-              onPress: () async {
-                entry.dismiss();
-                // Only the task this swipe completed, and only if it is
-                // still completed (not reopened or cancelled meanwhile).
-                final now = state.taskById(task.uid);
-                if (now == null || !now.isCompleted) return;
-                final ok = await state.setTaskDone(task.uid, false);
-                if (!ok && host.mounted) {
-                  showFToast(
-                    context: host,
-                    title: Text(state.error ?? 'Could not reopen the task'),
-                  );
-                }
-              },
-              child: const Text('Undo'),
-            ),
-          );
-        }
+        // Completing posts the app's Undo toast.
+        await state.toggleTask(task.uid);
         // The row stays; its state redraws it struck through.
         return false;
       },

@@ -3958,6 +3958,8 @@ class AppState extends ChangeNotifier {
     bool setLook = false,
     String? colour,
     String? icon,
+    Map<String, String>? headerFields,
+    String? headerStatus,
   }) async {
     final n = tree.find(uid)?.note;
     if (n == null) return;
@@ -3973,6 +3975,22 @@ class AppState extends ChangeNotifier {
     );
     final p = PlanItem.fromNote(copy);
     if (text != null) p.text = text;
+    if (headerFields != null) p.fields.addAll(headerFields);
+    // A status typed in the body header, applied in this one write like the
+    // menu's [setStatus]: a plain note becomes a card (with its Undo).
+    final beforeStatus = PlanItem.fromNote(n).status;
+    final beforeCats = List.of(n.categories);
+    final becomesCard =
+        headerStatus != null &&
+        !isCard(n) &&
+        !isStructuralNote(n) &&
+        !isFolder(n);
+    final statusChanged =
+        headerStatus != null && (becomesCard || beforeStatus != headerStatus);
+    if (statusChanged) {
+      if (becomesCard) copy.categories = [...copy.categories, cardTag];
+      p.setStatus(headerStatus);
+    }
     if (setLook) {
       // Only a changed value is written (in place), so a rename-only save
       // leaves every extra line as it was.
@@ -3995,6 +4013,28 @@ class AppState extends ChangeNotifier {
       ];
     }
     await _save(p.apply());
+    if (statusChanged && error == null) {
+      if (becomesCard) {
+        _postUndo('Made "${n.summary}" a card ($headerStatus)', () async {
+          final cur = tree.find(uid)?.note;
+          if (cur == null) return;
+          final back = cur.copyWith(categories: beforeCats);
+          final bp = PlanItem.fromNote(back);
+          if (beforeStatus == null) {
+            bp.clearStatus();
+          } else {
+            bp.setStatus(beforeStatus);
+          }
+          back.categories = beforeCats;
+          await _save(bp.apply());
+        });
+      } else {
+        _postUndo(
+          'Moved "${n.summary}" to $headerStatus',
+          () => _restoreItem(uid, setStatus: true, status: beforeStatus),
+        );
+      }
+    }
   }
 
   /// Sets the note body text of [uid] (its header fields stay), for the inline
@@ -5090,20 +5130,47 @@ class AppState extends ChangeNotifier {
   /// Completes ([done] true) or reopens task [uid]. A repeating task cannot
   /// be completed yet ([taskCompletionBlockerFor] says why): this returns
   /// false and changes nothing. Reopening is always allowed.
-  Future<bool> setTaskDone(String uid, bool done) async {
+  /// Posts an Undo that restores the previous status and completion stamp
+  /// unless [undoable] is false. (A repeating task is never completed here,
+  /// so no recurrence is advanced and there is nothing more to restore.)
+  Future<bool> setTaskDone(
+    String uid,
+    bool done, {
+    bool undoable = true,
+  }) async {
     final t = _taskById(uid);
     if (t == null) return false;
     if (done && taskCompletionBlocker(t) != null) return false;
     // Reopening also applies to a cancelled task.
     if (done ? t.isCompleted : !t.isClosed) return false;
+    final beforeState = _TaskStatusState(t);
+    final title = t.summary;
     final copy = t.copyWith();
     if (done) {
       copy.complete(DateTime.now());
     } else {
       copy.reopen();
     }
-    return _taskEdit((src) => src.saveTask(copy));
+    final setState = _TaskStatusState(copy);
+    final ok = await _taskEdit((src) => src.saveTask(copy));
+    if (ok && undoable) {
+      _postUndo(done ? 'Completed "$title"' : 'Reopened "$title"', () async {
+        final cur = _taskById(uid);
+        if (cur == null) {
+          reportNotSaved('Undo skipped: "$title" no longer exists');
+        } else if (!_sameStatusState(cur, setState)) {
+          reportNotSaved('Undo skipped: "$title" changed since');
+        } else {
+          await _restoreItem(uid, setStatus: true, taskState: beforeState);
+        }
+      });
+    }
+    return ok;
   }
+
+  /// Whether [t] still has the status and completion stamp [s] recorded.
+  static bool _sameStatusState(Task t, _TaskStatusState s) =>
+      t.status == s.status && t.completed == s.completed;
 
   /// Flips completion: complete an open task, reopen a closed one.
   Future<bool> toggleTask(String uid) async {
@@ -6717,7 +6784,21 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    await updateNote(d.uid, title: title, text: body);
+    // A header typed at the top of the body (`status: doing`, a blank line,
+    // the text) is read like the header the service parses: the status goes
+    // through [setStatus] (a plain note becomes a card, with its Undo), the
+    // other standard keys are kept as header fields, and the lines leave the
+    // body text so a stale status is never written back by a later save.
+    final typed = body == null
+        ? null
+        : _typedHeader(tree.find(d.uid)!.note, body);
+    await updateNote(
+      d.uid,
+      title: title,
+      text: typed == null ? body : typed.text,
+      headerFields: typed?.others,
+      headerStatus: typed?.status,
+    );
     if (error != null) return false;
     // Deleted while this save ran: updateNote did nothing. Keep the draft.
     if (tree.find(d.uid) == null) {
@@ -6728,13 +6809,48 @@ class AppState extends ChangeNotifier {
     }
     if (error == _goneNote) error = null;
     if (_drafts[key] == d) {
-      d.markSaved(title: title, body: body);
+      if (typed != null && d.bodyController.text == body) {
+        setText(d.bodyController, typed.text);
+        d.markSaved(title: title, body: typed.text);
+      } else {
+        d.markSaved(title: title, body: body);
+      }
       // Nothing typed meanwhile: the edit is done. Otherwise the newer text
       // stays as the draft, still dirty.
       if (!d.dirty && !stay) _drafts.remove(key);
     }
     notifyListeners();
     return true;
+  }
+
+  /// The status header typed at the top of [body] of note [n], or null: there
+  /// is none, a key is not a standard header key, or [n] is a folder or system
+  /// note. Only the status word is acted on; the rest of the header is
+  /// returned as [others] and the text after it as [text].
+  ({String status, Map<String, String> others, String text})? _typedHeader(
+    Note n,
+    String body,
+  ) {
+    if (isStructuralNote(n) || isFolder(n)) return null;
+    try {
+      checkHeaderKeys(body);
+    } on FormatException {
+      return null;
+    }
+    final p = PlanItem.fromNote(n.copyWith(description: body));
+    final line = p.fields['status'];
+    if (line == null || line.trim().isEmpty) return null;
+    final word = canonicalStatus(line.trim().split(RegExp(r'[\s(;,]')).first);
+    // Only a known Board status converts; anything else stays body text.
+    if (word == null) return null;
+    return (
+      status: word,
+      others: {
+        for (final e in p.fields.entries)
+          if (e.key != 'status') e.key: e.value,
+      },
+      text: p.text,
+    );
   }
 
   // --- Autosave (narrow) ---

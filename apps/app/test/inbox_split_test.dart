@@ -1099,6 +1099,12 @@ void main() {
       await t.runAsync(() => s.closeInboxItem('xk'));
       final task = (await t.runAsync(() => src().loadTasks()))!.single;
       expect(task.boardStatus, 'doing');
+      // The write posted an Undo that restores the other Space's task.
+      await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+      final back = (await t.runAsync(() => src().loadTasks()))!.single;
+      expect(back.boardStatus, isNot('doing'));
+      expect(back.description, 'edited elsewhere');
+      await t.runAsync(() => s.setTaskStatusIn(r.other, 'xtk', 'doing'));
       expect(task.description, 'edited elsewhere');
       final item = (await t.runAsync(() => src().load()))!
           .firstWhere((n) => n.uid == 'xk');
