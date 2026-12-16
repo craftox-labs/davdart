@@ -348,30 +348,35 @@ class _CommandPaletteState extends State<CommandPalette> {
           children: [
             Padding(
               padding: EdgeInsets.all(t.space.menuRowPad),
-              child: Row(
-                spacing: t.space.inlineGap,
-                children: [
-                  Expanded(
-                    child: field(
-                      key: const Key('palette-field'),
-                      controller: _text,
-                      autofocus: true,
-                      hint: switch (_mode) {
-                        PaletteMode.scope => 'Type a command or search',
-                        PaletteMode.all => 'Search all Spaces',
-                        PaletteMode.commands => 'Run a command',
-                        PaletteMode.projects => 'Go to a project',
-                      },
-                      onChange: _typed,
+              // Stretch inside an intrinsic height: the mode pill is as tall
+              // as the input beside it.
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: t.space.inlineGap,
+                  children: [
+                    Expanded(
+                      child: field(
+                        key: const Key('palette-field'),
+                        controller: _text,
+                        autofocus: true,
+                        hint: switch (_mode) {
+                          PaletteMode.scope => 'Type a command or search',
+                          PaletteMode.all => 'Search all Spaces',
+                          PaletteMode.commands => 'Run a command',
+                          PaletteMode.projects => 'Go to a project',
+                        },
+                        onChange: _typed,
+                      ),
                     ),
-                  ),
-                  FTappable(
-                    key: const Key('palette-mode'),
-                    semanticsLabel: 'Search mode: ${_mode.label}. Switch.',
-                    onPress: () => _setMode(_mode.next),
-                    child: TagChip(_mode.label),
-                  ),
-                ],
+                    FTappable(
+                      key: const Key('palette-mode'),
+                      semanticsLabel: 'Search mode: ${_mode.label}. Switch.',
+                      onPress: () => _setMode(_mode.next),
+                      child: TagChip(_mode.label, fieldCorners: true),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (narrow)

@@ -92,8 +92,9 @@ void main() {
       expect(b.width, greaterThanOrEqualTo(72));
       // Short labels keep their segmentMin width; the padding does not widen
       // them, and the icon+label variant has room for the icon and text.
-      expect(a.width, Tokens.light.sizes.segmentMin);
-      if (width < 600) expect(b.width, a.width);
+      // Letterspacing can push a short label a fraction past the minimum.
+      expect(a.width, closeTo(Tokens.light.sizes.segmentMin, 1));
+      if (width < 600) expect(b.width, closeTo(a.width, 1));
     });
   }
 

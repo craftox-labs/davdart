@@ -164,4 +164,24 @@ void main() {
     await t.pumpAndSettle();
     expect(s.notes.firstWhere((n) => n.summary == 'Leaf').parentUid, fresh.uid);
   });
+
+  testWidgets('project Calendar: the + prefills the picked day', (t) async {
+    final s = await pumpHomeApp(t, size: _phone);
+    s.setProjectTab(testProjectUid, ProjectTab.calendar);
+    await t.pumpAndSettle();
+    final n = DateTime.now();
+    final pick = n.day == 1
+        ? n.add(const Duration(days: 1))
+        : n.add(const Duration(days: -1));
+    final day = DateTime.utc(pick.year, pick.month, pick.day);
+    await t.tap(_k('calendar-number-${day.year}-${day.month}-${day.day}'));
+    await t.pumpAndSettle();
+    await _fab(t);
+    await t.enterText(_k('new-event-title'), 'Picked day');
+    await t.pump();
+    await t.tap(_k('new-event-add'));
+    await t.pumpAndSettle();
+    final made = s.events.firstWhere((e) => e.summary == 'Picked day');
+    expect(made.dtstart!.localDay, day);
+  });
 }

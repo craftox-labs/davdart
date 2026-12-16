@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show wallDay, wallNow;
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
 import 'add_type_button.dart';
@@ -154,6 +155,17 @@ List<AddEntry> addEntries(AppState state) {
   ];
 }
 
+/// An event then a task on the [picked] day (none: today). A kind the Space cannot add is left out.
+DateTime _today() => wallDay(wallNow(DateTime.now()));
+
+List<AddEntry> _calendarEntries(AppState state, DateTime? picked) {
+  final day = picked ?? _today();
+  return [
+    if (state.eventsEditable) _eventEntry(state, day: day),
+    if (state.tasksEditable) _taskEntry(state, day: day),
+  ];
+}
+
 /// What the floating + does where the user is: [direct] runs at once when the
 /// place has exactly one relevant entry; otherwise [sheet] lists them. Empty
 /// means the place offers nothing (a read-only Space): no +.
@@ -194,7 +206,10 @@ AddPlan addPlan(AppState state) {
   if (project != null) {
     return AddPlan(switch (state.mainProjectTab) {
       ProjectTab.board => [if (state.tasksEditable) _taskEntry(state)],
-      ProjectTab.calendar => [if (state.eventsEditable) _eventEntry(state)],
+      ProjectTab.calendar => [
+        if (state.eventsEditable)
+          _eventEntry(state, day: state.ownCalendarDay ?? _today()),
+      ],
       ProjectTab.notes => notes,
       _ => [
         ?commentEntry,
@@ -234,11 +249,11 @@ AddPlan addPlan(AppState state) {
     case Section.notes:
       return AddPlan(notes);
     case Section.events:
-      final day = state.homeDay;
-      return AddPlan([
-        if (state.eventsEditable) _eventEntry(state, day: day),
-        if (state.tasksEditable) _taskEntry(state, day: day),
-      ]);
+      // The workspace's own Calendar page picks its day itself; Home's is
+      // the shared one.
+      return AddPlan(
+        _calendarEntries(state, state.ownCalendarDay ?? state.homeDay),
+      );
     case _:
       return AddPlan(addEntries(state));
   }

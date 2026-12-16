@@ -55,6 +55,7 @@ class TypeTokens {
     this.bold = FontWeight.w700,
     this.paneTitleWeight = FontWeight.w600,
     this.labelSpacing = .8,
+    this.bodySpacing = .15,
     this.monoFamily = 'monospace',
   });
 
@@ -81,6 +82,10 @@ class TypeTokens {
   /// Letter spacing of small uppercase section labels.
   final double labelSpacing;
 
+  /// Letter spacing of Outfit body, title and UI text (a touch of air; applied
+  /// to the theme's whole typeface and to the body-scale styles below).
+  final double bodySpacing;
+
   /// Family of code and field names.
   final String monoFamily;
 
@@ -105,17 +110,22 @@ class TypeTokens {
     bold: bold,
     paneTitleWeight: paneTitleWeight,
     labelSpacing: labelSpacing,
+    bodySpacing: bodySpacing,
     monoFamily: monoFamily,
   );
 
-  TextStyle _s(double size, [FontWeight? weight]) =>
-      TextStyle(fontSize: size, fontWeight: weight, height: lineHeight);
+  TextStyle _s(double size, [FontWeight? weight, double? spacing]) => TextStyle(
+    fontSize: size,
+    fontWeight: weight,
+    height: lineHeight,
+    letterSpacing: spacing,
+  );
 
   TextStyle get microStyle => _s(micro);
   TextStyle get captionStyle => _s(caption);
-  TextStyle get bodyStyle => _s(body);
-  TextStyle get titleStyle => _s(title, semibold);
-  TextStyle get headingStyle => _s(heading, bold);
+  TextStyle get bodyStyle => _s(body, null, bodySpacing);
+  TextStyle get titleStyle => _s(title, semibold, bodySpacing);
+  TextStyle get headingStyle => _s(heading, bold, bodySpacing);
   TextStyle get displayStyle => _s(display, bold);
 
   /// The one style of the helper text, notes and findings inside a dialog
@@ -124,7 +134,7 @@ class TypeTokens {
 
   /// The one title style of all pane header rows (colour comes from the
   /// caller via [Tokens.paneTitleColor]).
-  TextStyle get paneTitleStyle => _s(paneTitle, paneTitleWeight);
+  TextStyle get paneTitleStyle => _s(paneTitle, paneTitleWeight, bodySpacing);
 
   /// Small uppercase section label (the shared SectionLabel component).
   TextStyle get sectionLabelStyle => TextStyle(
@@ -148,7 +158,7 @@ class TypeTokens {
 
   /// Caption-size and body-size text with emphasis.
   TextStyle get captionStrong => _s(caption, semibold);
-  TextStyle get bodyStrong => _s(body, semibold);
+  TextStyle get bodyStrong => _s(body, semibold, bodySpacing);
 
   /// Struck-through text of a closed item (colour from the caller).
   TextStyle get strikethrough => TextStyle(
@@ -361,8 +371,10 @@ class _PhoneSpace extends SpaceTokens {
   double get sectionHeadGap => md;
   @override
   double get cardInset => lg;
+  // Zero: the touch-height title row already lends the label about
+  // [cardInset] of slack, so the card's top matches its side inset.
   @override
-  double get cardInsetTop => sm;
+  double get cardInsetTop => 0;
   @override
   double get cardHeadGap => md;
   @override

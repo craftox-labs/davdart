@@ -112,11 +112,29 @@ FThemeData buildTheme(Brightness b, {required bool touch, Tokens? tokens}) {
       t,
       dark ? FColors.neutralDark : FColors.neutralLight,
     );
-    final typeface = FTypeface.inherit(
+    final base = FTypeface.inherit(
       colors: colors,
       touch: touch,
       fontFamily: t.type.fontFamily,
       fontFamilyFallback: t.type.fontFamilyFallback,
+    );
+    // One letter spacing for all UI text, set on every step of the typeface.
+    TextStyle sp(TextStyle s) => s.copyWith(letterSpacing: t.type.bodySpacing);
+    final typeface = base.copyWith(
+      xs3: sp(base.xs3),
+      xs2: sp(base.xs2),
+      xs: sp(base.xs),
+      sm: sp(base.sm),
+      md: sp(base.md),
+      lg: sp(base.lg),
+      xl: sp(base.xl),
+      xl2: sp(base.xl2),
+      xl3: sp(base.xl3),
+      xl4: sp(base.xl4),
+      xl5: sp(base.xl5),
+      xl6: sp(base.xl6),
+      xl7: sp(base.xl7),
+      xl8: sp(base.xl8),
     );
     final typography = FTypography(display: typeface, body: typeface);
     return FThemeData(
