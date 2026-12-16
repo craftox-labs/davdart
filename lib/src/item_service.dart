@@ -1171,8 +1171,9 @@ class ItemService {
   Future<ItemData> get(String id, {ItemKind? kind}) async =>
       _find(await _load(kind), id, kind: kind).toData();
 
-  /// The board columns of the open collection's notes, the same as the app's
-  /// board: the fixed statuses in use ([allowedStatuses] order, aliases
+  /// The board columns of the open collection's cards (notes tagged
+  /// [cardTag]; plain status notes need `migrate-cards`), the same as the
+  /// app's board: the fixed statuses in use ([allowedStatuses] order, aliases
   /// resolved), then one [otherStatusColumn] column for words outside the
   /// set, then the notes with no status at all. Each column is in board order
   /// ([compareBoardItems]), so the manual rank decides before priority and
@@ -1184,6 +1185,7 @@ class ItemService {
       final page = await list(
         kind: ItemKind.note,
         includeFolders: false,
+        card: true,
         limit: limit,
         offset: off,
       );
@@ -1303,6 +1305,7 @@ class ItemService {
     ]);
     final uid = _newUid();
     final _Ref ref;
+    var autoCard = false;
     switch (kind) {
       case ItemKind.note:
         final n = Note(
@@ -1318,6 +1321,11 @@ class ItemService {
         final st = status ?? (card ? cardDefaultStatus : null);
         if (st != null) _setStatus(ref, st, now);
         if (priority != null) _setNotePriority(n, priority);
+        // Notes have no lifecycle: a status makes a note a card.
+        if (!card && !folder && PlanItem.fromNote(n).status != null) {
+          n.categories.add(cardTag);
+          autoCard = true;
+        }
       case ItemKind.task:
         final t = Task(
           uid: uid,
@@ -1361,6 +1369,7 @@ class ItemService {
     if (who != null) setAssigneeLine(ref._extra, who);
     final desc = [
       'create ${folder ? 'folder' : card ? 'card' : kind.name} "$title"',
+      if (autoCard) 'a note with a status is a card: created as a card',
       if (who != null) 'assignee: - -> $who',
     ];
     final by = cleanName(creator ?? writer) ?? 'tm';
@@ -1977,6 +1986,13 @@ class ItemService {
           }
         } else {
           e.tags = [...e.tags.where((x) => x != cardTag)];
+          // Notes have no lifecycle: the status goes, so migrate-cards never
+          // makes it a card again.
+          final before = e.status;
+          if (before != null) {
+            _setStatus(e, null, _now());
+            ch.add('status: $before -> -');
+          }
         }
         return ch;
       }, writer);
@@ -2025,11 +2041,28 @@ class ItemService {
   }) =>
       _edit(id, 'status', kind, dryRun, (e, _) {
         final before = e.status;
+        final ch = <String>[];
+        final raw = e.raw;
+        if (raw is Note && !isStructuralNote(raw) && !isFolderNote(raw)) {
+          final clearing = status == null || status.trim().isEmpty;
+          if (isCard(raw) && clearing) {
+            throw ItemServiceException(
+              'a card always has a status: use convert --to note to make it a '
+              'note without one',
+            );
+          }
+          if (!isCard(raw) && !clearing) {
+            // Notes have no lifecycle: a status makes a note a card.
+            e.tags = [...e.tags, cardTag];
+            ch.add('kind: note -> card');
+          }
+        }
         _setStatus(e, status, _now());
         final after = e.status;
-        return before == after
-            ? []
-            : ['status: ${before ?? '-'} -> ${after ?? '-'}'];
+        if (before != after) {
+          ch.add('status: ${before ?? '-'} -> ${after ?? '-'}');
+        }
+        return ch;
       }, writer);
 
   /// Sets the due date of a task ([due] null clears it).

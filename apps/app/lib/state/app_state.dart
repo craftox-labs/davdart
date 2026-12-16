@@ -2594,9 +2594,7 @@ class AppState extends ChangeNotifier {
     // Board card (like a task), only a note without one is in Notes alone
     // (the same test as [homeItemsIn]).
     final noteNode = tree.find(target)?.note;
-    final onBoard =
-        isTask ||
-        (noteNode != null && PlanItem.fromNote(noteNode).status != null);
+    final onBoard = isTask || (noteNode != null && isCard(noteNode));
     final project = projectIndex.projectOf(target)?.uid;
     if (!narrow) {
       if (project != null) {
@@ -3669,8 +3667,16 @@ class AppState extends ChangeNotifier {
   }) async {
     final n = tree.find(uid)?.note;
     if (n == null) return;
+    // Notes have no lifecycle: a card's status cannot be cleared, and
+    // giving a plain note a status makes it a card (Undo reverts both).
+    if (status == null && isCard(n)) return;
+    final becomesCard =
+        status != null && !isCard(n) && !isStructuralNote(n) && !isFolder(n);
     final before = PlanItem.fromNote(n).status;
+    final beforeCats = List.of(n.categories);
+    final beforeDesc = n.description;
     final copy = n.copyWith();
+    if (becomesCard) copy.categories = [...copy.categories, cardTag];
     final p = PlanItem.fromNote(copy);
     if (status == null) {
       p.clearStatus();
@@ -3678,7 +3684,15 @@ class AppState extends ChangeNotifier {
       p.setStatus(status);
     }
     await _save(p.apply());
-    if (undoable && error == null && before != status) {
+    if (becomesCard && undoable && error == null) {
+      _postUndo('Made "${n.summary}" a card ($status)', () async {
+        final cur = tree.find(uid)?.note;
+        if (cur == null) return;
+        await _save(
+          cur.copyWith(categories: beforeCats, description: beforeDesc),
+        );
+      });
+    } else if (undoable && error == null && before != status) {
       _postUndo(
         status == null
             ? 'Cleared status of "${n.summary}"'
@@ -3713,6 +3727,9 @@ class AppState extends ChangeNotifier {
         for (final c in copy.categories)
           if (c != cardTag) c,
       ];
+      // Notes have no lifecycle: the status goes with the card.
+      final p = PlanItem.fromNote(copy)..clearStatus();
+      p.apply();
     }
     await _save(copy);
     if (undoable && error == null) {

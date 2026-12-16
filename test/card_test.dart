@@ -64,22 +64,40 @@ void main() {
       expect(c.item.status, cardDefaultStatus);
       expect(c.item.toJson()['kind'], 'card');
       final plain = await svc.create(ItemKind.note, 'Plain');
-      final work = await svc.create(ItemKind.note, 'Work', status: 'doing');
+      // A status makes a note a card.
+      final auto = await svc.create(ItemKind.note, 'Auto', status: 'doing');
+      expect(auto.item.isCard, isTrue);
+      final set = await svc.setStatus(plain.item.uid, 'todo');
+      expect(set.changes, contains('kind: note -> card'));
+      expect((await svc.get(plain.item.uid)).isCard, isTrue);
+      // A card's status cannot be cleared; convert to note clears it.
+      await expectLater(
+        svc.setStatus(plain.item.uid, null),
+        throwsA(isA<ItemServiceException>()),
+      );
+      final down0 = await svc.convert(plain.item.uid, toCard: false);
+      expect(down0.item.status, isNull);
+      expect(down0.item.isCard, isFalse);
+      expect((await svc.cardCandidates()), isEmpty);
+      expect((await svc.list(card: true)).items.length, 2);
       expect(
-          (await svc.list(card: true)).items.map((i) => i.uid), [c.item.uid]);
-      final notes = await svc.list(kind: ItemKind.note, card: false);
-      expect(notes.items.map((i) => i.uid).toSet(),
-          {plain.item.uid, work.item.uid});
+          (await svc.list(kind: ItemKind.note, card: false))
+              .items
+              .map((i) => i.uid),
+          [plain.item.uid]);
       await expectLater(
         svc.create(ItemKind.task, 'T', card: true),
         throwsA(isA<ItemServiceException>()),
       );
 
+      // A legacy status note (no tag) is a migration candidate.
+      await svc.client.putNote(
+          Note(uid: 'old', summary: 'Old', description: 'status: doing\n\nx'));
       final dry = await svc.migrateCards(dryRun: true);
-      expect(dry.map((i) => i.uid), [work.item.uid]);
-      expect((await svc.get(work.item.uid)).isCard, isFalse);
+      expect(dry.map((i) => i.uid), ['old']);
+      expect((await svc.get('old')).isCard, isFalse);
       await svc.migrateCards();
-      expect((await svc.get(work.item.uid)).isCard, isTrue);
+      expect((await svc.get('old')).isCard, isTrue);
 
       final up = await svc.convert(plain.item.uid, toCard: true);
       expect(up.item.isCard, isTrue);

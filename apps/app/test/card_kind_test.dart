@@ -40,7 +40,7 @@ void main() {
       await s.convertNote('n', toCard: false);
       n = s.tree.find('n')!.note;
       expect(isCard(n), isFalse);
-      expect(PlanItem.fromNote(n).status, 'backlog');
+      expect(PlanItem.fromNote(n).status, isNull);
     },
   );
 
@@ -74,5 +74,27 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('child-tasks-c'), findsOneWidget);
     expect(find.text('Linked one'), findsWidgets);
+  });
+
+  testWidgets('status rules: a status makes a note a card; a card keeps one', (
+    t,
+  ) async {
+    final s = await pumpHomeApp(
+      t,
+      notes: [Note(uid: 'n', summary: 'Idea')],
+    );
+    await s.setStatus('n', 'todo');
+    expect(isCard(s.tree.find('n')!.note), isTrue);
+    await s.undoBoard(s.pendingUndo!);
+    expect(isCard(s.tree.find('n')!.note), isFalse);
+    await s.setStatus('n', 'todo');
+    await s.setStatus('n', null); // ignored on a card
+    expect(PlanItem.fromNote(s.tree.find('n')!.note).status, 'todo');
+    await s.convertNote('n', toCard: false);
+    final n = s.tree.find('n')!.note;
+    expect(PlanItem.fromNote(n).status, isNull);
+    expect(cardMigrationCandidates([n]), isEmpty);
+    // The Board's onBoard test is isCard: a status-only note is not a card.
+    expect(s.homeItems, isEmpty);
   });
 }

@@ -13,7 +13,7 @@ Note _note(String uid, {String status = 'todo', String? parent}) => Note(
   summary: 'Note $uid',
   parentUid: parent,
   description: 'status: $status\n\nbody',
-  categories: ['status-$status'],
+  categories: [cardTag, 'status-$status'],
   lastModified: DateTime.utc(2026, 1, 1),
 );
 

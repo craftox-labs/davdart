@@ -120,7 +120,7 @@ class DetailView extends StatelessWidget {
             picker: (context, control, apply) => OptionPicker<String>(
               id: Props.status.id,
               value: status,
-              clearable: true,
+              clearable: !isCard(note),
               clearLabel: 'none',
               onPick: (v) {
                 control.hide();

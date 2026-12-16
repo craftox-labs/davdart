@@ -640,7 +640,8 @@ class NoteContextMenu extends StatelessWidget {
           optionPrefix: 'menu-status',
           options: noteStatusOptions(),
           value: status,
-          noneLabel: Props.noStatus,
+          // A card always has a status (Convert to note drops it).
+          noneLabel: isCard(note) ? null : Props.noStatus,
           onPick: (v) => state.setStatus(note.uid, v),
         ),
       if (edit && !folder)

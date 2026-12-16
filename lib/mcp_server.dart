@@ -647,7 +647,8 @@ McpServer buildMcpServer({
     tool(
       'list',
       'Page through items (without bodies), oldest first. Filter by kind '
-          '(kind note leaves cards out; kind card lists only cards), '
+          '(kind note leaves cards out; kind card lists only cards; an item\'s JSON '
+          'kind reads card for a card), '
           'tag, status ($_statusNote), assignee (a name, or "none" for the '
           'unassigned) or subtree. Use get for the body.'
           '$_collNote',
@@ -780,8 +781,8 @@ McpServer buildMcpServer({
           'work item on the Board: it has a status (default backlog), body, '
           'comments and an assignee. Use a task for an action item (due '
           'date, done or not; parent a card to link it). Use a note for '
-          'reference with no lifecycle (a note created with a status still '
-          'works but is hinted to be a card). Folders are notes with '
+          'reference with no lifecycle: a note given a status becomes a card, and '
+          'the result says so. Folders are notes with '
           'folder=true. '
           'due is for tasks; priority for tasks and notes (1-4 high, 5 medium, '
           '6-9 low); start, end and location for events (an event needs '

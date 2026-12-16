@@ -56,7 +56,7 @@ actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or
 options: --collection HREF|NAME (item commands: another collection under the home; default the configured one),
   --json (machine output), --dry-run (preview a write), --read-only (refuse item writes;
   also DAVDART_READ_ONLY=1), --allow-admin (needed for collections create, rename, delete, migrate-cards)
-aliases (old output kept): list, board, show TEXT, add TITLE [BODY], new TITLE [--id I --status S
+aliases (old output kept): list, board (cards only: plain status notes need migrate-cards), show TEXT, add TITLE [BODY], new TITLE [--id I --status S
   --owner O --decided-by D --github-ref R --tags a,b --under ID] (body on stdin), set-status MATCH STATUS,
   append MATCH (text on stdin), task TITLE [--tags a,b --status S] (description on stdin),
   folder TITLE [--under MATCH] (text on stdin), export DIR [--no-threads] (backup: includes comment/inbox notes), rm UID
@@ -918,15 +918,10 @@ class _Ctx {
             assignee: p.opt('assignee'),
             card: cardKind,
             dryRun: dry);
-        if (k == ItemKind.note &&
-            !cardKind &&
-            !p.flag('folder') &&
-            p.opt('status') != null) {
-          e.writeln('hint: a note with a status is work; --kind card is the '
-              'work kind (the note was created as a note)');
-        }
-        done(c,
-            'created ${c.item.isCard ? 'card' : c.item.kind.name} ${c.item.uid}');
+        done(
+            c,
+            'created ${c.item.isCard ? 'card' : c.item.kind.name} ${c.item.uid}'
+            '${c.item.isCard && !cardKind ? ' (a note with a status is a card)' : ''}');
       case 'convert':
         final to = p.opt('to')?.toLowerCase().trim();
         if (to != 'card' && to != 'note') {
@@ -1046,7 +1041,10 @@ class _Ctx {
         final w = _need(rest, 1, 'a STATUS (or "none")');
         final c = await svc.setStatus(it.uid, w == 'none' ? null : w,
             kind: it.kind, dryRun: dry);
-        done(c, '${it.title}: status ${c.item.status ?? '-'}');
+        done(
+            c,
+            '${it.title}: status ${c.item.status ?? '-'}'
+            '${c.changes.contains('kind: note -> card') ? ' (a note with a status is a card: now a card)' : ''}');
       case 'set-status':
         final it = await resolve(_need(rest, 0, 'MATCH'));
         final w = _need(rest, 1, 'STATUS');

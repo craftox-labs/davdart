@@ -364,27 +364,6 @@ void main() {
       expect(PlanItem.fromNote(s.tree.find('a')!.note).status, 'doing');
     });
 
-    testWidgets('a card clears its status from the menu', (t) async {
-      final s = await _pumpBoard(t);
-      await t.tap(
-        find.descendant(
-          of: _k('board-drop-backlog'),
-          matching: find.text('Alpha'),
-        ),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-status'));
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-status-none'));
-      await t.pumpAndSettle();
-      expect(PlanItem.fromNote(s.tree.find('a')!.note).status, isNull);
-      expect(
-        s.tree.find('a')!.note.categories,
-        isNot(contains('status-backlog')),
-      );
-    });
-
     testWidgets('the peek tab still promotes onto the strip', (t) async {
       final s = await _pump(t);
       s.select('c');

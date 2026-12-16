@@ -397,6 +397,7 @@ void main() {
           summary: 'Release',
           parentUid: 'p',
           description: 'status: doing\n\nx',
+          categories: [cardTag],
         ),
         _item('ib', 'Board note in project', target: 'pb'),
         _item('ik', 'Task in project', target: 'pk'),
@@ -437,6 +438,7 @@ void main() {
           uid: 'lb',
           summary: 'Loose card',
           description: 'status: todo\n\nx',
+          categories: [cardTag],
         ),
         _item('il', 'Loose card', target: 'lb'),
       ],
@@ -1022,6 +1024,7 @@ void main() {
             uid: 'xb',
             summary: 'Far card',
             description: 'status: doing\n\nx',
+            categories: [cardTag],
             lastModified: DateTime.now().toUtc(),
           ),
         );

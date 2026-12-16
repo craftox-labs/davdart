@@ -32,7 +32,7 @@ date; link it to a card with `--under CARD`); a **note** is reference with no li
 for work items and tasks for action items; a note created with `--status` still works but prints a hint.
 `convert ID --to card|note` switches a note (a card gets status `backlog` if it has none).
 `migrate-cards [--dry-run]` lists, or with `--allow-admin` applies, the card tag to every note that has a
-status and is not a folder or system note; ask before a real run. `get` reports `kind: card`.
+status and is not a folder or system note; ask before a real run. `get` reports `kind: card`. Notes have no lifecycle: a status on a note makes it a card (create with `--status` creates a card; `status ID WORD` on a plain note converts it, and says so); a card's status cannot be cleared (`convert --to note` clears it and makes a note). `list --kind note` never lists cards; use `list --kind card`; JSON `kind` reads `card`.
 
 - `create TITLE --kind card|note|task|event [--body T | --stdin] [--tags a,b] [--status S]
   [--under FOLDER] [--folder] [--due D] [--priority 0-9] [--start W --end W --location L] [--assignee NAME]`
