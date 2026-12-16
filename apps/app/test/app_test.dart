@@ -64,7 +64,7 @@ final sample = [
     description:
         'item_id: davdart-decisions\nstatus: todo\nowner: tm\n\n'
         '## Confirmed\n- first slice is the core\n- **public** repo',
-    categories: ['davdart', 'planning', 'status-todo'],
+    categories: [cardTag, 'davdart', 'planning', 'status-todo'],
     created: DateTime.utc(2026, 11, 19),
   ),
   Note(
@@ -72,7 +72,7 @@ final sample = [
     summary: 'Core slice',
     parentUid: 'a',
     description: 'item_id: davdart-slice-1\nstatus: backlog\n\nBody text',
-    categories: ['davdart', 'status-backlog'],
+    categories: [cardTag, 'davdart', 'status-backlog'],
     created: DateTime.utc(2026, 11, 20),
   ),
   Note(uid: 'c', summary: 'Loose note', description: 'just text'),
@@ -124,12 +124,12 @@ void main() {
     test('groups the board by status and filters by query and tag', () async {
       final s = AppState(filesLooseIntoGeneral: false, FakeSource(sample));
       await s.load();
-      expect(s.columns().map((c) => c.$1), ['backlog', 'todo', 'notes']);
+      expect(s.columns().map((c) => c.$1), ['backlog', 'todo']);
       s.setQuery('body text');
-      expect(s.filtered.map((n) => n.uid), ['b']);
+      expect(s.filteredIn(s.scopeUid, cards: true).map((n) => n.uid), ['b']);
       s.setQuery('');
       s.setTag('planning');
-      expect(s.filtered.map((n) => n.uid), ['a']);
+      expect(s.filteredIn(s.scopeUid, cards: true).map((n) => n.uid), ['a']);
       s.setTag('planning');
       expect(s.tag, isNull);
     });
@@ -582,7 +582,11 @@ void main() {
         'item_id: davdart-slice-1\nstatus: backlog\n\nNew text',
       );
       await s.updateNote('b', tags: ['x', 'status-done', '']);
-      expect(s.tree.find('b')!.note.categories, ['status-backlog', 'x']);
+      expect(s.tree.find('b')!.note.categories, [
+        cardTag,
+        'status-backlog',
+        'x',
+      ]);
       await s.updateNote('b', title: '   ');
       expect(s.tree.find('b')!.note.summary, 'Core slice 2');
       s.select('a');

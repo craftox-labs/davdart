@@ -274,20 +274,12 @@ void main() {
         find.descendant(of: top, matching: _k('proj-tab-board')),
         findsOneWidget,
       );
-      expect(s.columns().map((c) => c.$1), contains('notes'));
+      // Plain notes have no status, so no no-status column.
+      expect(s.columns().map((c) => c.$1), isNot(contains('notes')));
       expect(
         s.columns(includeNoStatus: false).map((c) => c.$1),
         isNot(contains('notes')),
       );
-    });
-
-    testWidgets('a saved board view keeps the no-status column', (t) async {
-      final s = await _pump(t);
-      s.setView(ViewMode.board);
-      await t.runAsync(() => s.saveView('Board'));
-      s.applyView(s.savedViews.single);
-      await t.pumpAndSettle();
-      expect(_k('board-drop-notes'), findsOneWidget);
     });
 
     testWidgets('Home with only plain notes shows the empty state', (t) async {

@@ -7211,8 +7211,9 @@ class AppState extends ChangeNotifier {
   /// creation.
   List<(String, List<Note>)> columns({bool includeNoStatus = true}) {
     final by = <String, List<Note>>{};
-    // The notes board (View > Board) keeps showing every note with a status.
+    // The notes board (View > Board) shows cards only, like the Board.
     for (final n in filteredIn(scopeUid, cards: true)) {
+      if (!isCard(n)) continue;
       final s = PlanItem.fromNote(n).status;
       if (s == null && !includeNoStatus) continue;
       (by[s == null ? 'notes' : statusColumn(s)] ??= []).add(n);
