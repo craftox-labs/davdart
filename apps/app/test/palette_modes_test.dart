@@ -10,6 +10,7 @@ import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
@@ -90,6 +91,18 @@ void main() {
       expect(_chip(t), 'Space');
       expect(find.textContaining('/ all Spaces'), findsOneWidget);
       expect(find.textContaining('> commands'), findsOneWidget);
+      // The mode pill is as tall as the input beside it.
+      expect(
+        t
+            .getSize(
+              find.descendant(
+                of: _k('palette-mode'),
+                matching: find.byType(FBadge),
+              ),
+            )
+            .height,
+        closeTo(t.getSize(_k('palette-field')).height, .5),
+      );
       await _press(t, LogicalKeyboardKey.tab);
       expect(_chip(t), 'All Spaces');
       await _press(t, LogicalKeyboardKey.tab);
