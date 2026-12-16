@@ -15,6 +15,10 @@ void main() {
       final p = base.phone;
       expect(p.space.cardInset, lessThan(base.space.cardInset));
       expect(p.space.cardInsetTop, lessThan(base.space.cardInsetTop));
+      // Phone cards: no extra top padding, the title row's touch height
+      // supplies the slack, so the top reads as the 12 side inset.
+      expect(p.space.cardInsetTop, 0);
+      expect(p.space.cardInset, p.space.lg);
       expect(p.space.pagePaddingH, lessThan(base.space.pagePaddingH));
       expect(p.space.sectionGap, lessThan(base.space.sectionGap));
       expect(p.space.sectionStackGap, lessThan(base.space.sectionStackGap));

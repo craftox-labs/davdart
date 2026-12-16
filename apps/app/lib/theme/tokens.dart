@@ -371,8 +371,10 @@ class _PhoneSpace extends SpaceTokens {
   double get sectionHeadGap => md;
   @override
   double get cardInset => lg;
+  // Zero: the touch-height title row already lends the label about
+  // [cardInset] of slack, so the card's top matches its side inset.
   @override
-  double get cardInsetTop => sm;
+  double get cardInsetTop => 0;
   @override
   double get cardHeadGap => md;
   @override
