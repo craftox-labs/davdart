@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -72,6 +73,16 @@ Future<(AppState, SpaceInfo)> _catalogApp(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('modes', () {
     test('prefixes pick a mode and Tab cycles three of them', () {
       expect(PaletteMode.forPrefix('/'), PaletteMode.all);
@@ -310,14 +321,17 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyI);
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      // The Inbox is Home's tab: global, no Space is switched.
+      expect(s.currentSpaceId, other.id);
+      expect(s.onInboxTab, isTrue);
       await t.runAsync(() => s.switchSpace(other.id));
       await t.pumpAndSettle();
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyH);
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
+      // My work is global: it shows over the open workspace, no switch.
+      expect(s.currentSpaceId, other.id);
+      expect(s.workspacePage, WorkspacePage.myWork);
       expect(s.atHome, isTrue);
       await t.pump(const Duration(seconds: 1));
     });

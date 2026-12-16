@@ -39,7 +39,9 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       // The Inbox page, then an item on its page.
-      await t.tap(_k('rail-inbox'));
+      await t.tap(_k('rail-home'));
+      await t.pumpAndSettle();
+      await t.tap(_k('mywork-tab-inbox'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       await t.tap(_k('inbox-item-i1'));

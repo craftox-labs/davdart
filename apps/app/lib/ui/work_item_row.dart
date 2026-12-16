@@ -80,7 +80,9 @@ class WorkItemRow extends StatelessWidget {
         size: t.icons.lg,
         color: t.muted,
       ),
-      slot: task == null ? null : TaskCheckbox(state: state, task: task),
+      slot: task == null
+          ? null
+          : TaskCheckbox(state: state, task: task, spaceId: entry.spaceId),
       // A note row here has no checkbox, but keeps its room so every title
       // in the list starts at one x.
       reserveCheck: true,
@@ -91,9 +93,13 @@ class WorkItemRow extends StatelessWidget {
       now: now,
       project: project,
     );
+    // A task of another Space (My work) opens in that Space and has no menu.
+    final foreign = entry.spaceId;
     final more = SizedBox(
       width: listMoreWidth(context),
-      child: RowMoreMenu(state: state, uid: uid, isTask: entry.isTask),
+      child: foreign != null
+          ? null
+          : RowMoreMenu(state: state, uid: uid, isTask: entry.isTask),
     );
 
     final body = wide
@@ -105,6 +111,7 @@ class WorkItemRow extends StatelessWidget {
                   children: [
                     lead,
                     Expanded(child: title),
+                    ?cells.cardChip(context),
                   ],
                 ),
               ),
@@ -125,6 +132,7 @@ class WorkItemRow extends StatelessWidget {
                 cells.statusCol(context, fixed: false),
                 ?cells.priorityChip(context),
                 ?cells.dueChip(context),
+                ?cells.cardChip(context),
                 if (showProject) ?cells.projectChip(context, compact: true),
               ],
             ),
@@ -138,8 +146,10 @@ class WorkItemRow extends StatelessWidget {
       navList: navList,
       navKey: ValueKey('nav-wt-$uid'),
       navId: navIdOf(uid),
+      onPress: foreign == null ? null : () => state.openItemIn(foreign, uid),
       child: body,
     );
+    if (foreign != null) return row;
     return task != null
         ? TaskContextMenu(state: state, uid: uid, child: row)
         : NoteContextMenu(state: state, uid: uid, child: row);
@@ -235,6 +245,29 @@ class _Cells {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: t.type.captionStyle.copyWith(color: c),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The card a task hangs under (its title), or null.
+  Widget? cardChip(BuildContext context) {
+    final title = entry.cardTitle;
+    if (title == null) return null;
+    final t = tokensOf(context);
+    return Row(
+      key: Key('wt-card-${entry.uid}'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: t.space.inlineGap,
+      children: [
+        Icon(FLucideIcons.squareKanban, size: t.icons.sm, color: t.muted),
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: t.muted),
           ),
         ),
       ],

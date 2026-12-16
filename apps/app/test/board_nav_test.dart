@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:flutter/services.dart';
@@ -26,17 +27,23 @@ final _l = LogicalKeyboardKey.keyL;
 
 String? _cur(AppState s) => s.nav.cursorId(KeyNav.homeList);
 
-/// The project's Board tab, narrowed to tasks, focused on the keyboard.
+Note _card(String uid, String status) => Note(
+  uid: uid,
+  summary: uid.toUpperCase(),
+  description: 'status: $status\n\nx',
+  categories: [cardTag, 'status-$status'],
+  created: DateTime.utc(2026, 1, 1),
+  lastModified: DateTime.now().toUtc(),
+);
+
+/// The project's Board tab (cards only), focused on the keyboard.
 Future<AppState> _board(WidgetTester t) async {
   final s = await pumpHomeApp(
     t,
-    tasks: [
-      mkTask('a', summary: 'A', days: 0),
-      mkTask('b', summary: 'B', days: 0),
-      mkTask('c', summary: 'C', days: 0, status: 'IN-PROCESS'),
-    ],
+    notes: [_card('a', 'todo'), _card('b', 'todo'), _card('c', 'doing')],
   );
-  await showTasksBoard(t);
+  await t.tap(find.byKey(const Key('proj-tab-board')));
+  await t.pumpAndSettle();
   s.nav.focusArea(NavArea.main, list: KeyNav.homeList, byKey: true);
   await t.pump();
   return s;
@@ -71,17 +78,6 @@ void main() {
     await _press(t, LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(s.peekUid, 'a');
-  });
-
-  testWidgets('x completes the cursor task', (t) async {
-    final s = await _board(t);
-    await _press(t, _j);
-    expect(_cur(s), 'card-b');
-    await _press(t, LogicalKeyboardKey.keyX);
-    await t.pumpAndSettle();
-    expect(s.taskById('b')!.isClosed, isTrue);
-    // It moves to Done; the cursor keeps it.
-    expect(_cur(s), 'card-b');
   });
 
   testWidgets('focus modality shows after a key and hides on a click', (

@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -21,6 +22,15 @@ SpaceCatalog pairedCatalog(MemoryStorage storage, [Account? account]) {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   test('sourceFor passes the calendar path and sign-out clears it', () {
     final storage = MemoryStorage();
     storage.write(
@@ -69,7 +79,12 @@ void main() {
         dtstart: ICalDate('20261201T100000Z', ''),
       ),
     );
-    final s = AppState(src, prefs: storage, catalog: c);
+    final s = AppState(
+      filesLooseIntoGeneral: false,
+      src,
+      prefs: storage,
+      catalog: c,
+    );
     await s.load();
 
     for (final section in [
@@ -109,7 +124,12 @@ void main() {
         calendar: 'journal-cal/',
       );
       c.spaces.add(target);
-      final s = AppState(c.sourceFor(from.id), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(from.id),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.addNote('Root');
       final root = s.notes.single.uid;

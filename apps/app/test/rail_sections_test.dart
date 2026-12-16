@@ -23,6 +23,16 @@ Future<void> _end(WidgetTester t) async {
 }
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('rail sections', () {
     testWidgets('each personal item shows its page in the main area', (
       t,
@@ -32,7 +42,6 @@ void main() {
         ('rail-tasks', 'ws-page-tasks', 'tasks'),
         ('rail-notes', 'notes-list', 'notes'),
         ('rail-events', 'ws-page-calendar', 'calendar'),
-        ('rail-inbox', 'ws-page-inbox', 'inbox'),
       ]) {
         await t.tap(_k(key));
         await t.pumpAndSettle();
@@ -338,7 +347,7 @@ void main() {
     });
 
     test(
-      'The user space mounted adds no Projects entry: the rail is constant',
+      'The user space is a workspace avatar, with no extra Projects entry',
       () {
         final storage = MemoryStorage();
         final c = catalogWithPlanning(storage);
@@ -346,9 +355,13 @@ void main() {
         expect(s.isUserSpaceMounted, isTrue);
 
         final projects = railEntries(s)
-            .where((d) => d.section == Section.projects);
+            .where((d) => d.section == Section.projects && !d.workspaceAvatar);
 
         expect(projects, isEmpty);
+        expect(
+          railEntries(s).map((d) => d.workspaceId),
+          contains(c.userSpaceId),
+        );
       },
     );
 
@@ -375,7 +388,7 @@ void main() {
   });
 
   group('User-space rail with another workspace mounted', () {
-    const ids = ['home', 'inbox', 'notes', 'tasks', 'events'];
+    const ids = ['home', 'notes', 'tasks', 'events'];
 
     testWidgets('all five entries stay and borrow no counts', (t) async {
       t.view.physicalSize = const Size(1400, 900);
@@ -433,7 +446,7 @@ void main() {
       for (final id in ids) {
         expect(_k('rail-$id'), findsOneWidget, reason: id);
       }
-      expect(t.widget<SectionButton>(_k('rail-inbox')).badge, 0);
+      expect(t.widget<SectionButton>(_k('rail-home')).badge, 0);
       expect(t.widget<SectionButton>(_k('rail-tasks')).dot, isFalse);
       await _end(t);
     });

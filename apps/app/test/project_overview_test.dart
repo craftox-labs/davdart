@@ -1,4 +1,6 @@
 import 'package:davdart/davdart.dart';
+import 'package:forui/forui.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -7,7 +9,6 @@ import 'package:davdart_app/ui/count_badge.dart' show CountBadge;
 import 'package:davdart_app/ui/details_card.dart';
 import 'package:davdart_app/ui/workspace_avatar.dart' show AvatarTitle;
 import 'package:davdart_app/ui/task_parts.dart' show dayFromToday;
-import 'package:forui/forui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,11 +85,20 @@ Future<AppState> _stateWith(WidgetTester t, List<Task> tasks) async {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
   group('project overview', () {
-    testWidgets('task tiles open the project Board', (t) async {
+    testWidgets('task tiles open the project Tasks view', (t) async {
       final s = await _app(t);
       final uid = s.mainProjectUid!;
       for (final id in ['tasks', 'rate', 'overdue']) {
@@ -96,7 +106,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(_k('proj-tile-$id-go'));
         await t.pumpAndSettle();
-        expect(s.projectTab(uid), ProjectTab.board, reason: id);
+        expect(s.projectTab(uid), ProjectTab.tasks, reason: id);
       }
       await _end(t);
     });
@@ -454,7 +464,8 @@ void main() {
         expect(s.mainProjectUid, 'p');
         expect(_k('proj-board-tab'), findsOneWidget);
         expect(_k('overview-page'), findsNothing);
-        expect(_k('board-drop-todo'), findsOneWidget);
+        // The Board holds cards only; this project has none yet.
+        expect(_k('board-empty'), findsOneWidget);
         await t.tap(_k('proj-tab-notes'));
         await t.pumpAndSettle();
         expect(_k('proj-notes-tab'), findsOneWidget);

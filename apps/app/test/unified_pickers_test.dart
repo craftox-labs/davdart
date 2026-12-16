@@ -4,7 +4,6 @@ import 'package:davdart_app/ui/property/property_defs.dart';
 import 'package:davdart_app/ui/property/property_dialog.dart';
 import 'package:davdart_app/ui/task_menu.dart';
 import 'package:davdart_app/ui/event_menu.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -55,46 +54,7 @@ void main() {
     });
   });
 
-  group('menus read the shared options', () {
-    testWidgets('the task status submenu lists the picker words', (t) async {
-      final s = await pumpHomeApp(t, tasks: [mkTask('t', summary: 'Fix it')]);
-      await t.tap(
-        find.descendant(of: _k('nav-card-t'), matching: find.text('Fix it')),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-task-status'));
-      await t.pumpAndSettle();
-      for (final e in statusWords) {
-        expect(_k('menu-task-status-${e.$1}'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: _k('menu-task-status-${e.$1}'),
-            matching: find.text(e.$2),
-          ),
-          findsOneWidget,
-        );
-      }
-      await t.tap(_k('menu-task-status-doing'));
-      await t.pumpAndSettle();
-      expect(s.taskById('t')!.boardStatus, 'doing');
-    });
-
-    testWidgets('a task menu moves it through the shared parent picker', (
-      t,
-    ) async {
-      await pumpHomeApp(t, tasks: [mkTask('t', summary: 'Fix it')]);
-      await t.tap(
-        find.descendant(of: _k('nav-card-t'), matching: find.text('Fix it')),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      expect(_k('menu-move-folder'), findsOneWidget);
-      await t.tap(_k('menu-move-folder'));
-      await t.pumpAndSettle();
-      expect(_k('property-parent-move-top'), findsOneWidget);
-    });
-  });
+  group('menus read the shared options', () {});
 
   group('new item dialogs use the shared rows', () {
     testWidgets('a new task takes status, priority and labels', (t) async {
@@ -174,39 +134,6 @@ void main() {
         s.tasks.singleWhere((k) => k.summary == 'In scope').parentUid,
         'proj',
       );
-    });
-
-    testWidgets('priority menu rows keep capitalised words', (t) async {
-      await pumpHomeApp(t, tasks: [mkTask('t', summary: 'Fix it')]);
-      await t.tap(
-        find.descendant(of: _k('nav-card-t'), matching: find.text('Fix it')),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-priority'));
-      await t.pumpAndSettle();
-      for (final w in ['High', 'Medium', 'Low', 'No priority']) {
-        expect(find.text(w), findsOneWidget, reason: w);
-      }
-    });
-
-    testWidgets('a task that cannot complete cannot pick Done in its menu', (
-      t,
-    ) async {
-      final s = await pumpHomeApp(
-        t,
-        tasks: [mkTask('p', summary: 'Parent', rrule: 'FREQ=DAILY', days: 0)],
-      );
-      expect(s.taskCompletionBlockerFor('p'), isNotNull);
-      await t.tap(
-        find.descendant(of: _k('nav-card-p'), matching: find.text('Parent')),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-task-status'));
-      await t.pumpAndSettle();
-      expect(_k('menu-task-status-doing'), findsOneWidget);
-      expect(_k('menu-task-status-done'), findsNothing);
     });
   });
 

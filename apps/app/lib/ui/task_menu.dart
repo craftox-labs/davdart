@@ -325,6 +325,7 @@ Future<void> showNewTaskDialog(
   bool personal = false,
   String status = 'todo',
   String? initialTitle,
+  String? spaceLabel,
   void Function(String uid)? onCreated,
 }) {
   final title = TextEditingController(text: initialTitle);
@@ -332,7 +333,8 @@ Future<void> showNewTaskDialog(
   var dueDay = due?.localDay;
   DateTime? startDay;
   var tags = <String>[];
-  String? assignee;
+  // A new task is the creator's own unless changed here.
+  String? assignee = state.meName;
   var parent = parentUid;
   Future<void> submit(BuildContext ctx) async {
     final text = title.text;
@@ -345,13 +347,16 @@ Future<void> showNewTaskDialog(
       priority: priority,
       tags: tags,
       personal: personal,
+      // Me is written with the task; another name goes through the assign
+      // flow below (it tells that person); cleared leaves it unassigned.
+      assignToMe: assignee == state.meName,
     );
     if (uid == null) return;
     if (status != 'todo') {
       await state.setTaskStatus(uid, status, undoable: false);
     }
     if (startDay != null) await state.setTaskStart(uid, dueOfDay(startDay!));
-    if (assignee != null) {
+    if (assignee != null && assignee != state.meName) {
       await state.setAssignee(uid, assignee, undoable: false);
     }
     onCreated?.call(uid);
@@ -359,7 +364,7 @@ Future<void> showNewTaskDialog(
 
   return showAppDialog(
     context,
-    title: 'New task',
+    title: spaceLabel == null ? 'New task' : 'New task in $spaceLabel',
     width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) => StatefulBuilder(

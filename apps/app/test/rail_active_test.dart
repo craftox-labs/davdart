@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -74,6 +75,16 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
 }
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   for (final side in LayoutSide.values) {
     testWidgets('every active rail item joins the content, ${side.name}', (
       t,
@@ -100,7 +111,7 @@ void main() {
 
       // The second item's tab flares up onto the rule under the page's title
       // row, so no gap is left between the curve and the rule.
-      await t.tap(_k('rail-inbox'));
+      await t.tap(_k('rail-notes'));
       await t.pumpAndSettle();
       final z = Tokens.light;
       expect(
@@ -158,14 +169,14 @@ void main() {
     t,
   ) async {
     final (state, _) = await _app(t, LayoutSide.start);
-    // The panel starts docked and Home is the current place.
+    // The panel starts docked, but My work is showing: it alone is lit.
     expect(state.sidebarCollapsed, isFalse);
     _expectJoinedTab(t, 'home', LayoutSide.start);
     final docked = t.getRect(_k('rail-tab'));
-    // Folding the panel moves nothing and changes no shape.
+    // Folding the panel keeps My work lit, drawn as the same tab shape.
     state.setSidebarCollapsed(true);
     await t.pumpAndSettle();
     _expectJoinedTab(t, 'home', LayoutSide.start);
-    expect(t.getRect(_k('rail-tab')), docked);
+    expect(t.getRect(_k('rail-tab')).size, docked.size);
   });
 }

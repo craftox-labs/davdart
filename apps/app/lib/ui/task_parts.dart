@@ -132,21 +132,40 @@ class TaskCardMeta extends StatelessWidget {
 /// The completion checkbox of a task. A repeating open task is disabled and
 /// its tooltip says why; so is every task of a read-only Space.
 class TaskCheckbox extends StatelessWidget {
-  const TaskCheckbox({super.key, required this.state, required this.task});
+  const TaskCheckbox({
+    super.key,
+    required this.state,
+    required this.task,
+    this.spaceId,
+  });
   final AppState state;
   final Task task;
 
+  /// The Space the task lives in when it is not the open one (My work's Tasks
+  /// view): the box then writes the status there.
+  final String? spaceId;
+
   @override
   Widget build(BuildContext context) {
-    final blocker = task.isClosed
-        ? null
-        : state.taskCompletionBlockerFor(task.uid);
+    final other = spaceId;
+    // The same rule in any Space: a task that cannot be completed yet says why.
+    final blocker = task.isClosed ? null : taskCompletionBlocker(task);
+    final editable = other == null
+        ? state.tasksEditable
+        : state.spaceWritable(other, tasks: true);
+    void toggle() => other == null
+        ? state.toggleTask(task.uid)
+        : state.setTaskStatusIn(
+            other,
+            task.uid,
+            task.isClosed ? 'todo' : 'done',
+          );
     final box = FCheckbox(
       key: Key('task-check-${task.uid}'),
       semanticsLabel: task.isClosed ? 'Reopen task' : 'Complete task',
       value: task.isClosed,
-      enabled: state.tasksEditable && blocker == null,
-      onChange: (_) => state.toggleTask(task.uid),
+      enabled: editable && blocker == null,
+      onChange: (_) => toggle(),
     );
     Widget target = box;
     // Narrow: the box sits in a touch-sized hit area.
@@ -155,9 +174,7 @@ class TaskCheckbox extends StatelessWidget {
       target = GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
-        onTap: state.tasksEditable && blocker == null
-            ? () => state.toggleTask(task.uid)
-            : null,
+        onTap: editable && blocker == null ? toggle : null,
         child: SizedBox(
           width: m,
           height: m,

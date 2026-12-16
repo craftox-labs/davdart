@@ -1,7 +1,7 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -70,6 +70,8 @@ Future<AppState> _app(
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   projectTests();
   testWidgets('Home card shows only the capture box and the open count', (
     t,
@@ -135,11 +137,11 @@ void main() {
       final s = await _app(t);
       await t.tap(_k('home-inbox-all'));
       await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
       expect(_k('ws-page-inbox'), findsOneWidget);
       // The page takes the main area; the panel folded away.
       expect(s.sidebarCollapsed, isTrue);
-      expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+      expect(t.widget<Text>(_k('page-title')).data, 'Home');
       expect(_k('inbox-item-i1'), findsOneWidget);
       expect(_k('inbox-item-i2'), findsOneWidget);
       // The page's way in is the capture box, above the shared toolbar.
@@ -460,7 +462,7 @@ void main() {
     // Enter selects too; it does not leave the Inbox.
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('narrow page keyboard: Enter opens the target', (t) async {
@@ -476,27 +478,28 @@ void main() {
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
   });
 
-  testWidgets('Home keyboard: Inbox has no rows; Assigned and Tasks lead', (
-    t,
-  ) async {
-    final s = await pumpTasksApp(
-      t,
-      size: const Size(1700, 900),
-      notes: _notes,
-      tasks: [mkTask('a', days: 0)],
-    );
-    await s.activateTab(null);
-    await t.pumpAndSettle();
-    expect(s.nav.homeColumns, [
-      ['inbox', 'assigned', 'tasks'],
-      ['calendar', 'recent'],
-    ]);
-    final rows = s.nav.rowsOf(KeyNav.homeList);
-    expect(rows.where((e) => e.block == 'inbox'), isEmpty);
-    s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
-    await t.pump();
-    expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'tasks');
-  });
+  testWidgets(
+    'Home keyboard: Inbox has no rows; the first card with rows leads',
+    (t) async {
+      final s = await pumpTasksApp(
+        t,
+        size: const Size(1700, 900),
+        notes: _notes,
+        tasks: [mkTask('a', days: 0)],
+      );
+      await s.activateTab(null);
+      await t.pumpAndSettle();
+      expect(s.nav.homeColumns, [
+        ['inbox', 'assigned'],
+        ['calendar', 'recent'],
+      ]);
+      final rows = s.nav.rowsOf(KeyNav.homeList);
+      expect(rows.where((e) => e.block == 'inbox'), isEmpty);
+      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
+      await t.pump();
+      expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'recent');
+    },
+  );
 
   for (final w in [320.0, 1280.0]) {
     testWidgets('no overflow at ${w.toInt()} px (Home and the Inbox page)', (
@@ -558,7 +561,7 @@ void main() {
       if (w >= Tokens.tableBreakpoint) {
         // Wide: the page names itself in the header row, and the search and
         // the menus share the toolbar's row.
-        expect(t.widget<Text>(_k('page-title')).data, 'Inbox');
+        expect(t.widget<Text>(_k('page-title')).data, 'Home');
         expect(filter.top, closeTo(search.top, 1));
       } else {
         // Narrow: the toolbar stacks, the buttons under the search.

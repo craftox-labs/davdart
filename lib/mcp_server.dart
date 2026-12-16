@@ -52,7 +52,7 @@ enum ToolGroup {
   }
 }
 
-const _kinds = ['note', 'task', 'event'];
+const _kinds = ['card', 'note', 'task', 'event'];
 
 const _collNote = ' Pass collection (href or exact name from the collections '
     'tool, action list; call it first) to work in another collection.';
@@ -447,7 +447,11 @@ McpServer buildMcpServer({
     return [for (final c in mine) await serviceFor(svc, c)];
   }
 
-  final kindS = JsonSchema.string(enumValues: _kinds, description: 'Item kind');
+  final kindS = JsonSchema.string(
+    enumValues: _kinds,
+    description: 'Item kind: card (work on the Board, a note with a '
+        'status), note (reference), task (action item), event',
+  );
   final collS = JsonSchema.string(
     description: 'Collection href or exact name from the collections list '
         'action; default is the configured collection',
@@ -642,7 +646,9 @@ McpServer buildMcpServer({
     );
     tool(
       'list',
-      'Page through items (without bodies), oldest first. Filter by kind, '
+      'Page through items (without bodies), oldest first. Filter by kind '
+          '(kind note leaves cards out; kind card lists only cards; an item\'s JSON '
+          'kind reads card for a card), '
           'tag, status ($_statusNote), assignee (a name, or "none" for the '
           'unassigned) or subtree. Use get for the body.'
           '$_collNote',
@@ -674,6 +680,7 @@ McpServer buildMcpServer({
         under: a.string('under'),
         assignee: a.string('assignee'),
         includeFolders: a.boolean('folders') ?? false,
+        card: a.cardFilter('kind'),
         limit: a.integer('limit') ?? 50,
         offset: a.integer('offset') ?? 0,
       ))
@@ -770,7 +777,13 @@ McpServer buildMcpServer({
   if (write) {
     tool(
       'create',
-      'Create a note, task or event. Folders are notes with folder=true. '
+      'Create a card, task, note or event. Use a card (kind card) for a '
+          'work item on the Board: it has a status (default backlog), body, '
+          'comments and an assignee. Use a task for an action item (due '
+          'date, done or not; parent a card to link it). Use a note for '
+          'reference with no lifecycle: a note given a status becomes a card, and '
+          'the result says so. Folders are notes with '
+          'folder=true. '
           'due is for tasks; priority for tasks and notes (1-4 high, 5 medium, '
           '6-9 low); start, end and location for events (an event needs '
           'start). status: $_statusNote. assignee: a name the item is for '
@@ -826,6 +839,7 @@ McpServer buildMcpServer({
             creator: cleanName(a.string('actor')) ?? cleanName(w),
             creatorKind: 'agent',
             assignee: a.string('assignee'),
+            card: a.isCard('kind'),
             dryRun: a.boolean('dry_run') ?? false,
           ))
               .toJson(),
@@ -833,10 +847,43 @@ McpServer buildMcpServer({
       },
     );
     tool(
+      'convert',
+      'Turn a note into a card (work on the Board; gets status backlog if it '
+          'has none) or a card back into a note (the status stays). Notes '
+          'and cards only.$_collNote',
+      {
+        'collection': collS,
+        'id': idS,
+        'to': JsonSchema.string(enumValues: ['card', 'note']),
+        'writer': writerS,
+        'dry_run': dryS,
+      },
+      ['id', 'to'],
+      false,
+      (a) async {
+        final svc = await svcFor(a, ItemKind.note);
+        return logged(
+          'convert',
+          a,
+          svc,
+          (w) async => (await svc.convert(
+            a.req('id'),
+            toCard: a.req('to') == 'card',
+            writer: w,
+            dryRun: a.boolean('dry_run') ?? false,
+          ))
+              .toJson(),
+          id: a.req('id'),
+          kind: ItemKind.note,
+        );
+      },
+    );
+    tool(
       'update',
       'Change fields of one item; only the fields you pass change. Tags: '
-          'tags_add, tags_remove or tags_set (kind-projects and kind-folder '
-          'cannot be added or removed; create folders with create). status ($_statusNote; empty '
+          'tags_add, tags_remove or tags_set (kind-* tags such as kind-card, '
+          'kind-projects and kind-folder cannot be added or removed; create '
+          'folders and cards with create, switch with convert). status ($_statusNote; empty '
           'string clears it on notes and events). due is for tasks (empty '
           'clears); priority for tasks and notes (1-4 high, 5 medium, 6-9 '
           'low; -1 clears; a note keeps it as a "priority: high|medium|low" '
@@ -1689,10 +1736,23 @@ class _A {
     return v.cast<String>();
   }
 
+  /// The stored kind for [k]; a card is a note marked with the card tag.
   ItemKind? kind(String k) {
     final s = string(k);
-    return s == null ? null : ItemKind.parse(s);
+    if (s == null) return null;
+    return isCard(k) ? ItemKind.note : ItemKind.parse(s);
   }
+
+  /// True when [k] is `card`.
+  bool isCard(String k) => string(k)?.toLowerCase().trim() == 'card';
+
+  /// For list: true for kind card, false for kind note (cards left out),
+  /// else null.
+  bool? cardFilter(String k) => isCard(k)
+      ? true
+      : string(k)?.toLowerCase().trim() == 'note'
+          ? false
+          : null;
 }
 
 /// Builds the services from the shared config loader (`loadConfig`), or

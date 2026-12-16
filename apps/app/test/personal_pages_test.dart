@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/note_draft.dart';
-import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -32,7 +32,12 @@ Future<(AppState, SpaceInfo)> _app(
   final storage = MemoryStorage();
   final c = catalogWithPlanning(storage);
   final other = c.add('Other');
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await s.load();
   await t.runAsync(() => s.addTask('Loose task'));
   await t.pumpWidget(DavdartApp(state: s));
@@ -51,6 +56,16 @@ String? _activeRail(WidgetTester t) {
 }
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('personal pages in the user space', () {
     testWidgets('each personal rail item shows its page, folded', (t) async {
       final (s, _) = await _app(t);
@@ -59,7 +74,6 @@ void main() {
         ('rail-tasks', 'ws-page-tasks', WorkspacePage.tasks),
         ('rail-notes', 'notes-list', WorkspacePage.notes),
         ('rail-events', 'ws-page-calendar', WorkspacePage.calendar),
-        ('rail-inbox', 'ws-page-inbox', WorkspacePage.inbox),
       ]) {
         await t.tap(_k(id));
         await t.pumpAndSettle();
@@ -80,7 +94,7 @@ void main() {
       await t.tap(_k('rail-home'));
       await t.pumpAndSettle();
       expect(_k('home-page'), findsOneWidget);
-      expect(s.workspacePage, isNull);
+      expect(s.workspacePage, WorkspacePage.myWork);
       expect(s.sidebarCollapsed, isTrue);
       expect(_activeRail(t), 'home');
       await t.pump(const Duration(seconds: 1));
@@ -143,39 +157,21 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Home press mounts the user space', (t) async {
+    testWidgets('My work press shows over another workspace, no switch', (
+      t,
+    ) async {
       final (s, other) = await _app(t);
       await t.tap(_k('rail-ws-${other.id}'));
       await t.pumpAndSettle();
       expect(s.currentSpaceId, other.id);
       await t.tap(_k('rail-home'));
       await t.pumpAndSettle();
-      // Home is the user space's place: the press mounts it first.
-      expect(s.isUserSpaceMounted, isTrue);
+      // My work is global: the press switches nothing.
+      expect(s.currentSpaceId, other.id);
+      expect(s.workspacePage, WorkspacePage.myWork);
       expect(_k('home-page'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
       expect(_activeRail(t), 'home');
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('a refused Home mount stays in the workspace', (t) async {
-      final (s, other) = await _app(t);
-      await t.tap(_k('rail-ws-${other.id}'));
-      await t.pumpAndSettle();
-      await t.runAsync(() => s.addNote('Other draft'));
-      final uid = s.notes.firstWhere((n) => n.summary == 'Other draft').uid;
-      s.openNoteTab(uid);
-      s.startEdit(uid);
-      s.draftFor(uid)!.titleController.text = 'Changed';
-      s.leaveGuard = () async => DraftChoice.keep;
-      await t.pumpAndSettle();
-      await t.tap(_k('rail-home'));
-      await t.pumpAndSettle();
-      // The user kept editing: the mount is refused and nothing moves.
-      expect(s.currentSpaceId, other.id);
-      expect(s.isUserSpaceMounted, isFalse);
-      expect(s.activeTab, DocTab.note(uid));
-      expect(_k('home-page'), findsNothing);
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -269,7 +265,7 @@ void main() {
       t,
     ) async {
       final (s, _) = await _app(t);
-      await t.tap(_k('rail-inbox'));
+      s.showInbox();
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(s.sidebarCollapsed, isTrue);
@@ -283,7 +279,8 @@ void main() {
         find.descendant(of: _k('side-header'), matching: find.text('Planning')),
         findsOneWidget,
       );
-      expect(_activeRail(t), 'inbox');
+      // The Inbox is Home's tab: Home is the lit place.
+      expect(_activeRail(t), 'home');
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -307,7 +304,12 @@ void main() {
     final storage = MemoryStorage();
     final c = catalogWithPlanning(storage);
     c.add('Other');
-    final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+    final s = AppState(
+      filesLooseIntoGeneral: false,
+      c.sourceFor(c.current!),
+      prefs: storage,
+      catalog: c,
+    );
     await s.load();
     final other = s.spaces.firstWhere((x) => x.id != c.userSpaceId).id;
     await s.switchSpace(other);
@@ -377,57 +379,54 @@ void main() {
     });
   });
 
-  group('the personal calendar is mine only', () {
-    testWidgets(
-      'another person\'s items stay off my Calendar, not a workspace\'s',
-      (t) async {
-        final (s, other) = await _app(t);
-        final now = DateTime.now();
-        final due = ICalDate.date(now.year, now.month, now.day);
-        final mine = (await t.runAsync(() => s.addTask('Mine', due: due)))!;
-        final theirs = (await t.runAsync(() => s.addTask('Theirs', due: due)))!;
-        await t.runAsync(() => s.setAssignee(theirs, 'claude'));
-        final myEvent = (await t.runAsync(
-          () => s.addEvent('My event', start: now),
-        ))!;
-        final theirEvent = (await t.runAsync(
-          () => s.addEvent('Their event', start: now),
-        ))!;
-        await t.runAsync(() => s.setAssignee(theirEvent, 'claude'));
-        Finder inAgenda(String x) =>
-            find.descendant(of: _k('calendar-agenda'), matching: find.text(x));
-        s.showPersonalPage(Section.events);
-        await t.pumpAndSettle();
-        expect(_k('ws-page-calendar'), findsOneWidget);
-        // The user space's Calendar is the user's: another person's task and
-        // event are not on it.
-        expect(_k('agenda-task-$mine'), findsOneWidget);
-        expect(_k('agenda-event-row-$myEvent'), findsOneWidget);
-        expect(inAgenda('Mine'), findsOneWidget);
-        expect(inAgenda('My event'), findsOneWidget);
-        expect(inAgenda('Theirs'), findsNothing);
-        expect(inAgenda('Their event'), findsNothing);
-        expect(_k('calendar-task-$theirs'), findsNothing);
-        expect(_k('calendar-event-$theirEvent'), findsNothing);
-        // A workspace's Calendar is the whole workspace, mine or not.
-        await t.runAsync(() => s.switchSpace(other.id));
-        final otherTheirs = (await t.runAsync(
-          () => s.addTask('Their chore', due: due),
-        ))!;
-        await t.runAsync(() => s.setAssignee(otherTheirs, 'claude'));
-        s.showWorkspacePage(WorkspacePage.calendar);
-        await t.pumpAndSettle();
-        expect(_k('ws-page-calendar'), findsOneWidget);
-        expect(inAgenda('Their chore'), findsOneWidget);
-        await t.pump(const Duration(seconds: 1));
-      },
-    );
+  group('the user space calendar is an ordinary workspace calendar', () {
+    testWidgets('it keeps another person\'s items, like any workspace', (
+      t,
+    ) async {
+      final (s, other) = await _app(t);
+      final now = DateTime.now();
+      final due = ICalDate.date(now.year, now.month, now.day);
+      final mine = (await t.runAsync(() => s.addTask('Mine', due: due)))!;
+      final theirs = (await t.runAsync(() => s.addTask('Theirs', due: due)))!;
+      await t.runAsync(() => s.setAssignee(theirs, 'claude'));
+      final myEvent = (await t.runAsync(
+        () => s.addEvent('My event', start: now),
+      ))!;
+      final theirEvent = (await t.runAsync(
+        () => s.addEvent('Their event', start: now),
+      ))!;
+      await t.runAsync(() => s.setAssignee(theirEvent, 'claude'));
+      Finder inAgenda(String x) =>
+          find.descendant(of: _k('calendar-agenda'), matching: find.text(x));
+      s.showPersonalPage(Section.events);
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      // The user space's Calendar is an ordinary workspace Calendar: it
+      // does not filter by who an item is assigned to.
+      expect(_k('agenda-task-$mine'), findsOneWidget);
+      expect(_k('agenda-event-row-$myEvent'), findsOneWidget);
+      expect(inAgenda('Mine'), findsOneWidget);
+      expect(inAgenda('My event'), findsOneWidget);
+      expect(inAgenda('Theirs'), findsOneWidget);
+      expect(inAgenda('Their event'), findsOneWidget);
+      // A workspace's Calendar is the whole workspace, mine or not.
+      await t.runAsync(() => s.switchSpace(other.id));
+      final otherTheirs = (await t.runAsync(
+        () => s.addTask('Their chore', due: due),
+      ))!;
+      await t.runAsync(() => s.setAssignee(otherTheirs, 'claude'));
+      s.showWorkspacePage(WorkspacePage.calendar);
+      await t.pumpAndSettle();
+      expect(_k('ws-page-calendar'), findsOneWidget);
+      expect(inAgenda('Their chore'), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+    });
   });
 
   group('the Inbox page', () {
     testWidgets('shows the open items and captures', (t) async {
       final (s, _) = await _app(t);
-      await t.tap(_k('rail-inbox'));
+      s.showInbox();
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(_k('inbox-page-capture'), findsOneWidget);

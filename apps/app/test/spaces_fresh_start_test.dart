@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -19,12 +20,22 @@ class _Seed implements NoteSource {
 }
 
 AppState _app(SpaceCatalog c, MemoryStorage m) => AppState(
+  filesLooseIntoGeneral: false,
   c.current == null ? const EmptyNoteSource() : c.sourceFor(c.current!),
   prefs: m,
   catalog: c,
 );
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   group('catalog', () {
     test('a new install has no Space and no current one', () {
       final c = SpaceCatalog(MemoryStorage(), planningSeed: _Seed());
@@ -369,8 +380,8 @@ void main() {
       await t.pumpAndSettle();
 
       expect(s.currentSpaceName, 'tm');
-      // The user space is named in the rail, not listed in Account.
-      expect(find.byKey(Key('space-${own.id}')), findsNothing);
+      // The user space is named in the rail and listed in Account.
+      expect(find.byKey(Key('space-${own.id}')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

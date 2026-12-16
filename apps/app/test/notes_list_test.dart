@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -55,7 +56,12 @@ Future<dynamic> _app(
   Size size = const Size(1700, 900),
   List<Note>? notes,
 }) async {
-  final s = await pumpTasksApp(t, notes: notes ?? _notes, size: size);
+  final s = await pumpTasksApp(
+    general: false,
+    t,
+    notes: notes ?? _notes,
+    size: size,
+  );
   await s.activateTab(null);
   s.showWorkspacePage(WorkspacePage.notes);
   await t.pumpAndSettle();
@@ -66,6 +72,15 @@ Finder _field(String key) =>
     find.descendant(of: _k(key), matching: find.byType(EditableText));
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('lists every note grouped by project, folders are not rows', (
     t,
   ) async {
@@ -223,7 +238,7 @@ void main() {
         summary: 'Card note',
         parentUid: 'a',
         description: 'status: todo\n\nDoes the work',
-        categories: const ['status-todo'],
+        categories: [cardTag, 'status-todo'],
       ),
     ];
 
@@ -259,6 +274,7 @@ void main() {
 
     testWidgets('a project Notes view hides them too', (t) async {
       final s = await pumpTasksApp(
+        general: false,
         t,
         notes: notes,
         size: const Size(1700, 900),
@@ -277,6 +293,7 @@ void main() {
 
   testWidgets('the Tree keeps a folder with nothing to show in it', (t) async {
     final s = await pumpTasksApp(
+      general: false,
       t,
       notes: [
         _f('c', 'Projects', container: true),
@@ -288,7 +305,7 @@ void main() {
           uid: 'w1',
           summary: 'Card note',
           parentUid: 'cards',
-          categories: const ['status-todo'],
+          categories: [cardTag, 'status-todo'],
         ),
       ],
       size: const Size(1700, 900),
@@ -333,12 +350,13 @@ void main() {
 
   testWidgets('a list of only board items says why it is empty', (t) async {
     final s = await pumpTasksApp(
+      general: false,
       t,
       notes: [
         Note(
           uid: 'w1',
           summary: 'Card note',
-          categories: const ['status-todo'],
+          categories: [cardTag, 'status-todo'],
         ),
       ],
       size: const Size(1700, 900),
@@ -483,6 +501,7 @@ void main() {
     testWidgets('a project Notes view lists only that project, no Project '
         'controls', (t) async {
       final s = await pumpTasksApp(
+        general: false,
         t,
         notes: _notes,
         size: const Size(1700, 900),

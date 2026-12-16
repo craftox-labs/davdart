@@ -73,7 +73,12 @@ void main() {
       final s = await _pump(
         t,
         notes: [
-          _note('n1', 'Alpha', description: 'status: todo\n\nBody of Alpha'),
+          Note(
+            uid: 'n1',
+            summary: 'Alpha',
+            description: 'status: todo\n\nBody of Alpha',
+            categories: [cardTag],
+          ),
         ],
       );
       expect(PlanItem.fromNote(s.tree.find('n1')!.note).status, 'todo');

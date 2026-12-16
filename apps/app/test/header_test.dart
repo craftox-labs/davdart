@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -51,6 +52,8 @@ final _z = Tokens.light.sizes;
 final _hair = Tokens.light.borders.hairline;
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('header row and panel', () {
     testWidgets('margin on all four sides, header above the panel', (t) async {
       await _pump(t);

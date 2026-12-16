@@ -120,7 +120,7 @@ class DetailView extends StatelessWidget {
             picker: (context, control, apply) => OptionPicker<String>(
               id: Props.status.id,
               value: status,
-              clearable: true,
+              clearable: !isCard(note),
               clearLabel: 'none',
               onPick: (v) {
                 control.hide();
@@ -330,7 +330,8 @@ class DetailView extends StatelessWidget {
           MarkdownLite(p.text),
       ],
       bodyAfter: [
-        if (draft == null && state.tasksByParent(note.uid).isNotEmpty)
+        if (draft == null &&
+            (isCard(note) || state.tasksByParent(note.uid).isNotEmpty))
           ChildTasks(state: state, parentUid: note.uid),
       ],
       footer: [

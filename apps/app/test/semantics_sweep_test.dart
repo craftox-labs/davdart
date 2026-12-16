@@ -20,6 +20,17 @@ Finder _k(String k) => find.byKey(Key(k));
 
 List<Note> _notes() => [
   Note(
+    uid: 'pc',
+    summary: 'Projects',
+    categories: const [folderTag, projectsTag],
+  ),
+  Note(
+    uid: 'p1',
+    summary: 'Project one',
+    parentUid: 'pc',
+    categories: const [folderTag],
+  ),
+  Note(
     uid: 'f1',
     summary: 'Folder one',
     categories: const ['kind-folder'],
@@ -119,7 +130,7 @@ void main() {
     page('notes', (t, s) async => s.showPersonalPage(Section.notes));
     page('tasks', (t, s) async => s.showPersonalPage(Section.tasks));
     page('calendar', (t, s) async => s.showPersonalPage(Section.events));
-    page('inbox', (t, s) async => s.showWorkspacePage(WorkspacePage.inbox));
+    page('inbox', (t, s) async => s.showInbox());
     page('overview', (t, s) async {
       s.showWorkspacePage(WorkspacePage.overview);
     });
@@ -155,7 +166,8 @@ void main() {
         }
         // On Notes the sheet also offers a folder.
         final s = await _pump(t, size);
-        s.showPersonalPage(Section.notes);
+        s.openProjectTab('p1');
+        s.setProjectTab('p1', ProjectTab.notes);
         await _settle(t);
         await t.tap(_k('bar-add'));
         await _settle(t);
@@ -186,12 +198,12 @@ void main() {
     testWidgets('row menus and sheets @$at', (t) async {
       final h = t.ensureSemantics();
       final s = await _pump(t, size);
-      s.showPersonalPage(Section.tasks);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await _settle(t);
       await overlay(t, s, 'task row more', 'wt-more-t1');
-      s.showPersonalPage(Section.notes);
+      s.openProjectTab('p1');
+      s.setProjectTab('p1', ProjectTab.notes);
       await _settle(t);
-      await overlay(t, s, 'notes toolbar', 'ws-new-note');
       await s.openNote('n1');
       await _settle(t);
       if (phone) {

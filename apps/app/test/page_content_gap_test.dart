@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:flutter/widgets.dart';
@@ -55,6 +56,15 @@ double _gap(WidgetTester t, Finder from, Finder to) =>
     t.getRect(to).top - t.getRect(from).bottom;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('workspace pages start their content at the same gap', (t) async {
     final s = await _app(t);
     // The title inside the shared page header row; the same text style on
@@ -65,7 +75,6 @@ void main() {
       (WorkspacePage.tasks, _k('wt-search')),
       (WorkspacePage.notes, _k('wn-search')),
       (WorkspacePage.calendar, _k('cal-search')),
-      (WorkspacePage.inbox, _k('inbox-capture-card')),
     ];
     final gaps = <WorkspacePage, double>{};
     for (final (page, content) in pages) {

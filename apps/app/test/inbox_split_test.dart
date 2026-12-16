@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -96,6 +97,15 @@ Future<void> _reply(WidgetTester t, String text) async {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('card insets: comment content and body text share one left x; '
       'a headerless card pads top and bottom alike', (t) async {
     await _app(t);
@@ -133,7 +143,7 @@ void main() {
     expect(find.text('Do the thing'), findsOneWidget);
     expect(_k('inbox-target-status'), findsOneWidget);
     // Selecting did not navigate.
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
     await _select(t, 'e');
     expect(t.widget<Text>(_k('inbox-target-title')).data, 'Standup');
     expect(t.widget<Text>(_k('inbox-target-facts')).data, contains('Room 4'));
@@ -303,7 +313,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('note and event targets take a reply without leaving', (t) async {
@@ -315,7 +325,7 @@ void main() {
     await _reply(t, 'event reply');
     expect(s.commentsFor('ev').map((c) => c.body), ['event reply']);
     expect(find.text('event reply'), findsOneWidget);
-    expect(s.workspacePage, WorkspacePage.inbox);
+    expect(s.onInboxTab, isTrue);
   });
 
   testWidgets('Close then Reopen from the pane; Open in place navigates', (
@@ -387,6 +397,7 @@ void main() {
           summary: 'Release',
           parentUid: 'p',
           description: 'status: doing\n\nx',
+          categories: [cardTag],
         ),
         _item('ib', 'Board note in project', target: 'pb'),
         _item('ik', 'Task in project', target: 'pk'),
@@ -399,7 +410,7 @@ void main() {
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
     for (final (inbox, uid, tab) in [
-      ('ik', 'pk', ProjectTab.board),
+      ('ik', 'pk', ProjectTab.tasks),
       ('in', 'pn', ProjectTab.notes),
       // A note with a board status is a Board card, not just a note.
       ('ib', 'pb', ProjectTab.board),
@@ -427,6 +438,7 @@ void main() {
           uid: 'lb',
           summary: 'Loose card',
           description: 'status: todo\n\nx',
+          categories: [cardTag],
         ),
         _item('il', 'Loose card', target: 'lb'),
       ],
@@ -604,7 +616,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await _select(t, 'n');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     expect(_k('ws-page-inbox'), findsNothing);
     s.showPersonalPage(Section.inbox);
@@ -677,7 +689,7 @@ void main() {
     await _tapTab(t, 'mentions');
     await t.pumpAndSettle();
     expect(_k('inbox-item-n'), findsOneWidget);
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
@@ -689,7 +701,7 @@ void main() {
   testWidgets('a selection purged while away gives way on return', (t) async {
     final s = await _app(t);
     await _select(t, 'n');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.deleteInboxItem('n');
     s.showPersonalPage(Section.inbox);
@@ -704,7 +716,7 @@ void main() {
   ) async {
     final s = await _app(t);
     await _tapTab(t, 'requests');
-    s.showPersonalPage(Section.tasks);
+    s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.closeInboxItem('r');
     s.showPersonalPage(Section.inbox);
@@ -1012,6 +1024,7 @@ void main() {
             uid: 'xb',
             summary: 'Far card',
             description: 'status: doing\n\nx',
+            categories: [cardTag],
             lastModified: DateTime.now().toUtc(),
           ),
         );
@@ -1137,7 +1150,7 @@ void main() {
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(s.shownInboxDetail, isNull);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(s.atHomePlace, isTrue);

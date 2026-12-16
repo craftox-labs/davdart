@@ -13,10 +13,13 @@ import 'grid.dart';
 import 'chips.dart';
 import 'empty_state.dart';
 import 'page_layout.dart';
+import 'parts.dart' show ActionButton;
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
-import 'section_registry.dart' show workspaceOverviewIcon;
+import 'section_registry.dart'
+    show workspaceListPages, workspaceOverviewIcon, workspaceTasksPage;
+import 'segmented.dart';
 import 'table_head.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -54,15 +57,42 @@ class WorkspaceOverviewPage extends StatelessWidget {
     );
   }
 
+  /// Shown while the workspace has notes, tasks or events outside every
+  /// project: one press files them all into General (one Undo).
+  Widget _looseCard() {
+    final n = state.looseItemUids.length;
+    return SectionCard(
+      key: const Key('ws-loose'),
+      title: 'Outside projects',
+      children: [
+        Text(
+          '$n item${n == 1 ? '' : 's'} not in a project',
+          key: const Key('ws-loose-count'),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionButton(
+            'Move to General',
+            key: const Key('ws-loose-move'),
+            onPress: (_) => state.moveLooseToGeneral(),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
-    // A tile opens the page it counts: Tasks and Calendar are workspace
-    // pages; Projects scrolls to the Portfolio card.
+    // A tile opens the page it counts: Calendar and Tasks are workspace pages;
+    // Projects scrolls to the Portfolio card.
     VoidCallback? toPage(WorkspacePage p, bool held) =>
         !held ? null : () => state.guarded(() => state.showWorkspacePage(p));
-    final toTasks = toPage(WorkspacePage.tasks, state.supportsTasks);
+    final VoidCallback? toTasks = toPage(
+      WorkspacePage.tasks,
+      state.supportsTasks && workspaceTasksPage,
+    );
     final tiles = StatTiles(
       keyPrefix: 'ws-tile',
       spread: true,
@@ -123,6 +153,8 @@ class WorkspaceOverviewPage extends StatelessWidget {
             child: CardStack(
               children: [
                 tiles,
+                if (state.editable && state.looseItemUids.isNotEmpty)
+                  _looseCard(),
                 AboutCard(
                   // One card per workspace: a switch drops an open edit
                   // (its draft is cancelled), and Save writes to the
@@ -344,8 +376,8 @@ String workspacePageLabel(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => 'Tasks',
   WorkspacePage.calendar => 'Calendar',
   WorkspacePage.notes => 'Notes',
-  WorkspacePage.inbox => 'Inbox',
   WorkspacePage.overview => 'Overview',
+  WorkspacePage.myWork => 'Home',
 };
 
 /// The glyph of workspace page [p], the one the rail entries use too.
@@ -353,6 +385,49 @@ IconData workspacePageIcon(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => FLucideIcons.listChecks,
   WorkspacePage.calendar => FLucideIcons.calendar,
   WorkspacePage.notes => FLucideIcons.fileText,
-  WorkspacePage.inbox => FLucideIcons.inbox,
   WorkspacePage.overview => workspaceOverviewIcon,
+  WorkspacePage.myWork => FLucideIcons.house,
 };
+
+/// A workspace page's Overview | Tasks | Calendar switcher (Notes while its
+/// page is on), placed by [PageSwitcherRow]. A page its switch or the Space's
+/// collection hides is not offered.
+class WorkspacePageSwitcher extends StatelessWidget {
+  const WorkspacePageSwitcher({
+    super.key,
+    required this.state,
+    this.fullWidth = false,
+    this.iconsOnly = false,
+  });
+  final AppState state;
+  final bool fullWidth, iconsOnly;
+
+  /// The pages offered, in order.
+  static List<WorkspacePage> pagesOf(AppState state) => [
+    WorkspacePage.overview,
+    if (workspaceListPages && state.supportsNotes) WorkspacePage.notes,
+    if (workspaceTasksPage && state.supportsTasks) WorkspacePage.tasks,
+    if (state.supportsEvents) WorkspacePage.calendar,
+  ];
+
+  @override
+  Widget build(BuildContext context) => Segmented<WorkspacePage>(
+    key: const Key('ws-tabs'),
+    value: state.workspacePage ?? WorkspacePage.overview,
+    onChanged: (p) => state.guarded(() {
+      state.openFolder(null);
+      state.showWorkspacePage(p);
+    }),
+    fullWidth: fullWidth,
+    iconsOnly: iconsOnly,
+    segments: [
+      for (final p in pagesOf(state))
+        Segment(
+          p,
+          workspacePageLabel(p),
+          'ws-tab-${p.name}',
+          icon: workspacePageIcon(p),
+        ),
+    ],
+  );
+}

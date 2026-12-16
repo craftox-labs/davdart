@@ -60,6 +60,43 @@ class SectionDef {
   final String? workspaceId;
 }
 
+/// The one switch for the personal Notes, Tasks and Calendar entries. False
+/// (the workspace-first direction) hides them everywhere they surface: the
+/// rail and phone strip, the palette's `go.*` actions and their chords, and
+/// any route to a personal page, which falls back to Home. The pages and
+/// their code stay; true restores the old behaviour (a plain variable so
+/// tests of the kept code can flip it). Workspace and project
+/// pages are never affected.
+bool personalSections = false;
+
+/// The switch for the workspace-level Notes page (workspace-first F:
+/// everything lives in a project, the workspace keeps Overview, Tasks,
+/// Calendar and Projects). False hides its panel entry, `go.*` action and
+/// chord, the Overview link to it, the phone menu row and the move dialogs'
+/// "Top level" target; a route to it lands on the Overview. The page and its
+/// code stay; true restores it. A plain variable so tests of the kept code can
+/// flip it. The workspace Tasks page is not behind this switch: it is shown
+/// (see [workspaceTasksPage]).
+bool workspaceListPages = false;
+
+/// The switch for the workspace Tasks page (the Tasks view at workspace
+/// scope, between Overview and Calendar). True: shown. A plain variable so a
+/// test can hide it.
+bool workspaceTasksPage = true;
+
+/// The switch for a project's Calendar tab (its views are Overview, Board and
+/// Notes while false). The tab and its code stay; true restores it. A stored
+/// Calendar tab opens on the Overview while false.
+bool projectCalendarTab = false;
+
+/// The user-facing label of the Home place (its id stays `home`).
+const homeLabel = 'Home';
+
+/// Whether personal section [s] is switched off by [personalSections].
+bool personalSectionHidden(Section? s) =>
+    !personalSections &&
+    (s == Section.notes || s == Section.tasks || s == Section.events);
+
 const spacesIcon = FLucideIcons.layoutGrid;
 
 /// The one glyph of a workspace Overview (the panel's Overview entry, the
@@ -73,16 +110,9 @@ const workspacesLabel = 'Workspaces';
 const List<SectionDef> sectionDefs = [
   SectionDef(
     id: 'home',
-    label: 'Home',
+    label: homeLabel,
     icon: FLucideIcons.house,
     group: SectionGroup.personal,
-  ),
-  SectionDef(
-    id: 'inbox',
-    label: 'Inbox',
-    icon: FLucideIcons.inbox,
-    group: SectionGroup.personal,
-    section: Section.inbox,
   ),
   SectionDef(
     id: 'notes',
@@ -138,41 +168,52 @@ const List<SectionDef> sectionDefs = [
   ),
 ];
 
-/// The project views, in the order a project expands to: Overview, then the
-/// three kinds in the personal rail's own order (read from [sectionDefs], so
-/// the two cannot drift): Notes, Board, Calendar. Board has no panel of its
-/// own yet and opens the scoped Tasks list.
-final List<({String id, String label, IconData icon, Section section})>
-projectViews = [
+/// The project views, in the order a project expands to: Overview, Board
+/// (cards), Tasks (action items), Notes, then Calendar while it is shown.
+List<({String id, String label, IconData icon, Section section})>
+get projectViews => [
   (
     id: 'overview',
     label: 'Overview',
     icon: workspaceOverviewIcon,
     section: Section.overview,
   ),
-  for (final d in sectionDefs)
-    if (const {'notes', 'tasks', 'events'}.contains(d.id))
-      if (d.id == 'tasks')
-        (
-          id: 'board',
-          label: 'Board',
-          icon: FLucideIcons.kanban,
-          section: Section.tasks,
-        )
-      else
-        (id: d.id, label: d.label, icon: d.icon, section: d.section!),
+  (
+    id: 'board',
+    label: 'Board',
+    icon: FLucideIcons.kanban,
+    section: Section.tasks,
+  ),
+  (
+    id: 'tasks',
+    label: 'Tasks',
+    icon: FLucideIcons.listChecks,
+    section: Section.tasks,
+  ),
+  (
+    id: 'notes',
+    label: 'Notes',
+    icon: FLucideIcons.fileText,
+    section: Section.notes,
+  ),
+  if (projectCalendarTab)
+    (
+      id: 'events',
+      label: 'Calendar',
+      icon: FLucideIcons.calendar,
+      section: Section.events,
+    ),
 ];
 
 /// Whether the rail shows [d] in this Space.
 bool showsInRail(SectionDef d, AppState? state) {
   // The user-space group belongs to the user's own Space, which always holds all
   // five kinds. Which other Space is mounted cannot remove an entry from it.
-  if (isUserSection(d)) return true;
+  if (isUserSection(d)) return !personalSectionHidden(d.section);
   if (state == null) return d.id != 'account';
   return switch (d.id) {
     'account' => state.canSignIn,
     'notes' => state.supportsNotes,
-    'inbox' => state.supportsNotes,
     'tasks' => state.supportsTasks,
     'events' => state.supportsEvents,
     // The panel is the workspace navigation and lives behind the Projects
@@ -190,7 +231,7 @@ Map<String, SectionDef> _visibleDefs(AppState? state) => {
 
 /// The rail's user-space entries: their section lives in the user's own Space,
 /// whichever workspace is mounted.
-const userSectionIds = {'home', 'inbox', 'notes', 'tasks', 'events'};
+const userSectionIds = {'home', 'notes', 'tasks', 'events'};
 
 bool isUserSection(SectionDef d) => userSectionIds.contains(d.id);
 
@@ -222,8 +263,9 @@ List<SectionDef> railBottomEntries(AppState? state) => [
 ];
 
 /// The wide rail's workspace avatars, one `ws-<id>` entry per workspace in
-/// catalog order. The user space has its own section and no avatar, and no
-/// Projects entry stands in for it: the rail is the same in every context.
+/// catalog order, the user space included (it is an ordinary workspace; My
+/// work and Inbox are the global Me entries above). The rail is the same in
+/// every context.
 /// Hidden Spaces are left out unless they are open. A fixed source with no
 /// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
@@ -232,7 +274,6 @@ List<SectionDef> workspaceRailEntries(AppState state) {
   if (c == null || c.userSpaceId == null) return [active];
   final out = <SectionDef>[];
   for (final sp in state.spaces) {
-    if (sp.id == c.userSpaceId) continue;
     if (sp.hidden && sp.id != state.currentSpaceId) continue;
     // Every avatar has the same key whichever workspace is open, so the
     // rail is identical in every context; only its highlight moves.

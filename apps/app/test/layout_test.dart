@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -50,6 +51,8 @@ Future<void> _doubleTap(WidgetTester t, Finder f) async {
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('detail pane resize', () {
     testWidgets('defaults to the token, drags within limits, persists', (
       t,

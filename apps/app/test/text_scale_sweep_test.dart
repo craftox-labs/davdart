@@ -179,7 +179,7 @@ void main() {
         });
       }
       page('inbox detail', (t, s) async {
-        s.showWorkspacePage(WorkspacePage.inbox);
+        s.showInbox();
         await t.pumpAndSettle();
         await t.tap(_k('inbox-item-i1'));
       });
@@ -213,12 +213,14 @@ void main() {
         });
       }
       page('notes add sheet', (t, s) async {
-        s.showWorkspacePage(WorkspacePage.notes);
+        s.openProjectTab('a');
+        s.setProjectTab('a', ProjectTab.notes);
         await t.pumpAndSettle();
         await t.tap(_k('bar-add'));
       });
       page('new folder dialog', (t, s) async {
-        s.showWorkspacePage(WorkspacePage.notes);
+        s.openProjectTab('a');
+        s.setProjectTab('a', ProjectTab.notes);
         await t.pumpAndSettle();
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();

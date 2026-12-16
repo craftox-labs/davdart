@@ -49,6 +49,7 @@ Future<AppState> _openBoard(WidgetTester t, String uid) async {
         uid: 'n1',
         summary: 'Write the brief',
         parentUid: _project,
+        categories: [cardTag],
         description: 'status: doing\n\nA first line',
       ),
     ],
@@ -86,6 +87,7 @@ void main() {
         Note(
           uid: 'n1',
           summary: 'Write the brief',
+          categories: [cardTag],
           description: 'status: doing',
         ),
       ],
@@ -97,12 +99,10 @@ void main() {
     // One column per status in use, each with its cards inside it.
     final todo = _k('board-drop-todo');
     final doing = _k('board-drop-doing');
-    expect(todo, findsOneWidget);
+    expect(todo, findsNothing);
     expect(doing, findsOneWidget);
-    expect(
-      find.descendant(of: todo, matching: find.text('Ship the build')),
-      findsOneWidget,
-    );
+    // Tasks are not on the Board.
+    expect(find.text('Ship the build'), findsNothing);
     expect(
       find.descendant(of: doing, matching: find.text('Write the brief')),
       findsOneWidget,
@@ -127,15 +127,10 @@ void main() {
         addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
         await _openBoard(t, _project);
         expect(_k('proj-board-tab'), findsOneWidget);
-        final page = t.getRect(_k('proj-page'));
-        // The columns are on the page and the task's card is inside its
-        // column, not squeezed above or below it.
-        expect(_k('board-drop-todo'), findsOneWidget);
+        // The column is on the page and the card is inside it, not squeezed
+        // above or below it.
         expect(_k('board-drop-doing'), findsOneWidget);
-        final card = t.getRect(_k('task-card-t1'));
-        _fits(card, t.getRect(_k('board-drop-todo')), reason: 'task card');
-        _fits(card, page, reason: 'task card on the page');
-        expect(find.text('Ship the build'), findsOneWidget);
+        expect(find.text('Ship the build'), findsNothing);
         final noteCard = t.getRect(_k('card-snippet-n1'));
         _fits(noteCard, t.getRect(_k('board-drop-doing')), reason: 'note');
         expect(_k('board-empty'), findsNothing);
@@ -153,7 +148,7 @@ void main() {
           find.descendant(of: _k('board-empty'), matching: find.byType(Text)),
         );
         _fits(line, t.getRect(_k('proj-page')), reason: 'empty state');
-        expect(find.textContaining('No work items yet'), findsOneWidget);
+        expect(find.textContaining('No cards yet'), findsOneWidget);
         expect(_k('board-drop-todo'), findsNothing);
       },
     );

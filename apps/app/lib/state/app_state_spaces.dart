@@ -299,6 +299,31 @@ extension CrossSpace on AppState {
     return out..sort((a, b) => compareTasks(a.item, b.item, now));
   }
 
+  /// Every task of every Space (the open one's own, then the others'
+  /// snapshots), each with its Space id: the My work Tasks view's source.
+  List<AssignedIn<Task>> get allTasksAll => [
+    for (final t in tasks) (spaceId: currentSpaceId ?? '', item: t),
+    for (final s in _others.values)
+      for (final t in s.tasks) (spaceId: s.spaceId, item: t),
+  ];
+
+  /// The project index of each Space other than the open one, from its
+  /// snapshot, by Space id.
+  Map<String, ProjectIndex> get otherProjectIndexes => {
+    for (final s in _others.values)
+      s.spaceId: ProjectIndex(s.notes, s.tasks, s.events),
+  };
+
+  /// The title of every card note of every Space, by uid (a task's parent
+  /// shows its card's title).
+  Map<String, String> get cardTitlesAll => {
+    for (final n in notes)
+      if (isCard(n)) n.uid: n.summary,
+    for (final s in _others.values)
+      for (final n in s.notes)
+        if (isCard(n)) n.uid: n.summary,
+  };
+
   /// Notes assigned to [meName] in every Space, newest change first.
   List<AssignedIn<Note>> get assignedToMeNotesAll {
     final out = <AssignedIn<Note>>[
@@ -306,13 +331,48 @@ extension CrossSpace on AppState {
         (spaceId: currentSpaceId ?? '', item: n),
       for (final s in _others.values)
         for (final n in s.notes)
-          if (!AppState.isFolder(n) &&
-              !isPersonalContainer(n) &&
-              assigneeOf(n.extraLines) == meName)
+          if (!AppState.isFolder(n) && assigneeOf(n.extraLines) == meName)
             (spaceId: s.spaceId, item: n),
     ];
     DateTime at(Note n) => n.lastModified ?? n.dtstamp;
     return out..sort((a, b) => at(b.item).compareTo(at(a.item)));
+  }
+
+  /// Notes and tasks of every Space, newest change first (My work's Recent
+  /// card). Folders are left out.
+  List<({String spaceId, String uid, String title, DateTime at, bool isTask})>
+  get recentItemsAll {
+    final out =
+        <
+          ({String spaceId, String uid, String title, DateTime at, bool isTask})
+        >[];
+    void add(String space, Iterable<Note> ns, Iterable<Task> ts) {
+      for (final n in ns) {
+        if (AppState.isFolder(n)) continue;
+        out.add((
+          spaceId: space,
+          uid: n.uid,
+          title: n.summary,
+          at: n.lastModified ?? n.dtstamp,
+          isTask: false,
+        ));
+      }
+      for (final k in ts) {
+        out.add((
+          spaceId: space,
+          uid: k.uid,
+          title: k.summary,
+          at: k.lastModified ?? k.dtstamp,
+          isTask: true,
+        ));
+      }
+    }
+
+    add(currentSpaceId ?? '', notes, tasks);
+    for (final s in _others.values) {
+      add(s.spaceId, s.notes, s.tasks);
+    }
+    return out..sort((a, b) => b.at.compareTo(a.at));
   }
 
   /// The next occurrence of each event assigned to [meName] in every Space,
@@ -469,12 +529,17 @@ extension CrossSpace on AppState {
     if (spaceId == null) return setTaskStatus(uid, word);
     if (!spaceWritable(spaceId, tasks: true)) return false;
     error = null;
-    return _writeInOther(spaceId, (src) async {
+    var blocked = false;
+    final ok = await _writeInOther(spaceId, (src) async {
       final t = (await src.loadTasks()).where((k) => k.uid == uid).firstOrNull;
       if (t == null) throw StateError('the task is gone');
-      if (word == 'done' && taskCompletionBlocker(t) != null) return;
+      if (word == 'done' && taskCompletionBlocker(t) != null) {
+        blocked = true;
+        return;
+      }
       await src.saveTask(t.copyWith()..setBoardStatus(word, DateTime.now()));
     });
+    return ok && !blocked;
   }
 
   /// Applies [change] to inbox note [snap] and saves it: in the open Space to

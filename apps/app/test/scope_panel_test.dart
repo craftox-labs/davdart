@@ -497,7 +497,7 @@ void main() {
     await t.pumpAndSettle();
     // The open Space is marked; a tap on the other manages nothing.
     expect(_k('space-$inbox'), findsOneWidget);
-    expect(_k('space-${SpaceCatalog.planningId}'), findsNothing);
+    expect(_k('space-${SpaceCatalog.planningId}'), findsOneWidget);
     await t.tap(_k('space-$side'));
     await t.pumpAndSettle();
     expect(s.currentSpaceId, inbox);

@@ -1,8 +1,10 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
+import 'package:davdart_app/ui/property/property_defs.dart' show statusWordOf;
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +39,7 @@ Future<dynamic> _app(
   WidgetTester t, {
   Size size = const Size(1700, 900),
   List<Task>? tasks,
+  bool byStatus = true,
 }) async {
   final s = await pumpTasksApp(
     t,
@@ -49,59 +52,65 @@ Future<dynamic> _app(
           mkTask('a2', summary: 'Soon', parent: 'a', days: 2),
           mkTask('b1', summary: 'Finished', parent: 'b', status: 'COMPLETED'),
           mkTask('loose', summary: 'Loose end', days: 4),
+          mkTask('b2', summary: 'Beta open', parent: 'b'),
         ],
   );
   await s.activateTab(null);
   s.showWorkspacePage(WorkspacePage.tasks);
   await t.pumpAndSettle();
+  // The view opens grouped by due; these tests drive the status groups.
+  if (byStatus) {
+    await t.tap(_k('wt-group'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-group-by-status'));
+    await t.pumpAndSettle();
+  }
   return s;
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
-  testWidgets('lists every board item grouped by status, counts match', (
+  testWidgets('lists the tasks only (no notes), done hidden, by status', (
     t,
   ) async {
     await _app(t);
     expect(_k('ws-page-tasks'), findsOneWidget);
-    // No page byline: the list starts with its toolbar.
-    expect(find.text('Every task across 2 projects'), findsNothing);
-    expect(_k('ws-subtitle'), findsNothing);
     expect(_k('placeholder-ws-tasks'), findsNothing);
-    for (final u in ['a1', 'a2', 'b1', 'loose', 'n1']) {
+    for (final u in ['a1', 'a2', 'loose']) {
       expect(_k('wt-row-$u'), findsOneWidget, reason: u);
     }
-    expect(_k('wt-row-plain'), findsNothing);
-    // 3 todo (a1, a2, loose), 1 doing (note), 1 done.
+    // A status note and a plain note are not tasks; a done task is hidden.
+    for (final u in ['n1', 'plain', 'b1']) {
+      expect(_k('wt-row-$u'), findsNothing, reason: u);
+    }
     expect(_k('wt-group-status-todo'), findsOneWidget);
     expect(
-      find.descendant(of: _k('wt-group-status-todo'), matching: find.text('3')),
+      find.descendant(of: _k('wt-group-status-todo'), matching: find.text('4')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: _k('wt-group-status-doing'),
-        matching: find.text('In Progress'),
-      ),
-      findsOneWidget,
-    );
-    // Kind marker: a checkbox for a task only.
+    // Show done lists it, in a folded group.
+    await t.tap(_k('wt-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('wt-filter-show-done'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(_k('wt-group-status-done'), findsOneWidget);
+    expect(_k('wt-row-b1'), findsNothing);
     expect(_k('task-check-a1'), findsOneWidget);
-    expect(_k('task-check-n1'), findsNothing);
-    expect(
-      find.descendant(
-        of: _k('wt-kind-a1'),
-        matching: find.byIcon(FLucideIcons.listChecks),
-      ),
-      findsNothing,
-    );
-    expect(find.byIcon(FLucideIcons.fileText), findsWidgets);
     expect(_k('wt-priority-a1'), findsOneWidget);
-    expect(_k('wt-priority-n1'), findsOneWidget);
     expect(_k('wt-due-a1'), findsOneWidget);
-    expect(_k('wt-due-n1'), findsNothing);
     expect(_k('wt-project-a1'), findsOneWidget);
     expect(_k('wt-project-loose'), findsNothing);
     expect(t.takeException(), isNull);
@@ -179,7 +188,7 @@ void main() {
     expect(_k('wt-filter-badge'), findsOneWidget);
     await t.tapAt(const Offset(5, 5));
     await t.pumpAndSettle();
-    expect(_k('wt-row-b1'), findsOneWidget);
+    expect(_k('wt-row-b2'), findsOneWidget);
     expect(_k('wt-row-a1'), findsNothing);
 
     // Group by project: one group for Beta.
@@ -267,17 +276,17 @@ void main() {
     t,
   ) async {
     await _app(t);
-    // 'loose' has a due date but no priority and no project; the note has
-    // no due date.
+    // 'loose' has a due date but no priority and no project; 'a2' lacks only
+    // a priority.
     Finder dash(String uid) => find.descendant(
       of: _k('wt-row-$uid'),
       matching: find.byType(EmptyCell),
     );
     expect(dash('loose'), findsNWidgets(2));
-    expect(dash('n1'), findsOneWidget);
+    expect(dash('a2'), findsOneWidget);
     expect(dash('a1'), findsNothing);
     expect(
-      find.descendant(of: dash('n1'), matching: find.text('—')),
+      find.descendant(of: dash('a2'), matching: find.text('—')),
       findsOneWidget,
     );
     await t.pump(const Duration(seconds: 1));
@@ -307,7 +316,7 @@ void main() {
     expect(find.bySemanticsLabel('Collapse all'), findsOneWidget);
     await t.tap(_k('wt-fold-all'));
     await t.pumpAndSettle();
-    for (final u in ['a1', 'b1', 'n1']) {
+    for (final u in ['a1', 'a2', 'loose']) {
       expect(_k('wt-row-$u'), findsNothing, reason: u);
     }
     expect(find.byIcon(FLucideIcons.chevronsUpDown), findsOneWidget);
@@ -322,7 +331,7 @@ void main() {
     expect(_k('wt-row-a1'), findsNothing);
     await t.tap(_k('wt-fold-all'));
     await t.pumpAndSettle();
-    for (final u in ['a1', 'b1', 'n1']) {
+    for (final u in ['a1', 'a2', 'loose']) {
       expect(_k('wt-row-$u'), findsOneWidget, reason: u);
     }
     // New groups follow the all state: collapse all, then group by project.
@@ -370,10 +379,8 @@ void main() {
       ),
     );
     final kind = cx(_k('wt-kind-a1'));
-    final kindNote = cx(_k('wt-kind-n1'));
     expect(chevron, closeTo(fold, 0.5));
     expect(kind, closeTo(fold, 0.5));
-    expect(kindNote, closeTo(fold, 0.5));
     await t.pump(const Duration(seconds: 1));
   });
 
@@ -402,16 +409,18 @@ void main() {
   ) async {
     await _app(t);
     double left(Finder f) => t.getTopLeft(f).dx;
-    final label = find.descendant(
-      of: _k('wt-group-status-doing'),
-      matching: find.text('In Progress'),
-    );
+    final label = find
+        .descendant(
+          of: _k('wt-group-status-todo'),
+          matching: find.text(statusWordOf('todo')),
+        )
+        .first;
     final chevron = find.descendant(
-      of: _k('wt-group-status-doing'),
+      of: _k('wt-group-status-todo'),
       matching: find.byIcon(FLucideIcons.chevronDown),
     );
-    expect(left(label), closeTo(left(_k('wt-title-n1')), 1));
-    expect(left(chevron), closeTo(left(_k('wt-kind-n1')), 1));
+    expect(left(label), closeTo(left(_k('wt-title-a1')), 1));
+    expect(left(chevron), closeTo(left(_k('wt-kind-a1')), 1));
     await t.pump(const Duration(seconds: 1));
   });
 
@@ -419,16 +428,18 @@ void main() {
       'icon', (t) async {
     await _app(t, size: const Size(390, 900));
     double left(Finder f) => t.getTopLeft(f).dx;
-    final label = find.descendant(
-      of: _k('wt-group-status-doing'),
-      matching: find.text('In Progress'),
-    );
+    final label = find
+        .descendant(
+          of: _k('wt-group-status-todo'),
+          matching: find.text(statusWordOf('todo')),
+        )
+        .first;
     final chevron = find.descendant(
-      of: _k('wt-group-status-doing'),
+      of: _k('wt-group-status-todo'),
       matching: find.byIcon(FLucideIcons.chevronDown),
     );
-    expect(left(label), closeTo(left(_k('wt-title-n1')), 1));
-    expect(left(chevron), closeTo(left(_k('wt-kind-n1')), 1));
+    expect(left(label), closeTo(left(_k('wt-title-a1')), 1));
+    expect(left(chevron), closeTo(left(_k('wt-kind-a1')), 1));
     await t.pump(const Duration(seconds: 1));
   });
   testWidgets('the Group selector never shifts its neighbours', (t) async {

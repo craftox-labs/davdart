@@ -147,17 +147,17 @@ void main() {
         summary: uid,
         parentUid: 'fz',
         description: 'status: $word\n\nbody',
+        categories: [cardTag],
       ),
       projectUid: null,
     );
 
-    test('a note with a status is a board item; a plain note is not', () {
+    test('a card is a board item; a note with a status only is not', () {
       expect(isBoardItem(status('w').note), isTrue);
       expect(isBoardItem(_e('plain').note), isFalse);
-      // A status line among body text is body text, not a header.
       expect(
         isBoardItem(
-          Note(uid: 'x', summary: 'x', description: 'text\nstatus: todo'),
+          Note(uid: 'x', summary: 'x', description: 'status: todo\n\nbody'),
         ),
         isFalse,
       );

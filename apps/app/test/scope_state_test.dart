@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -8,7 +9,12 @@ import 'catalog_helper.dart';
 /// The app's state over [prefs]: one catalog Space (Planning) open.
 Future<AppState> _open(KeyValueStorage prefs) async {
   final c = catalogWithPlanning(prefs);
-  final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: prefs,
+    catalog: c,
+  );
   await s.load();
   return s;
 }
@@ -23,6 +29,15 @@ String _folderUid(AppState s, String name) =>
     s.notes.firstWhere((n) => n.summary == name).uid;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   test('the folder scope comes back after a Space switch', () async {
     final prefs = MemoryStorage();
     final s = await _open(prefs);

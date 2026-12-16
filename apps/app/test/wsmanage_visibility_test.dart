@@ -81,23 +81,26 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('the user space is not listed in Account Workspaces', (t) async {
-    t.view.physicalSize = const Size(1400, 900);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    final s = await _state();
-    final me = s.catalog!.userSpaceId!;
-    await t.pumpWidget(DavdartApp(state: s));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('rail-account')));
-    await t.pumpAndSettle();
-    expect(find.byKey(Key('space-$me')), findsNothing);
-    expect(find.byKey(Key('space-toggle-$me')), findsNothing);
-    expect(find.byKey(Key('space-more-$me')), findsNothing);
-    // Other workspaces are listed.
-    expect(find.byKey(const Key('workspaces-label')), findsOneWidget);
-    expect(s.currentSpaceId, me); // and the user space still works
-  });
+  testWidgets(
+    'the user space is listed in Account Workspaces but cannot be hidden',
+    (t) async {
+      t.view.physicalSize = const Size(1400, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final s = await _state();
+      final me = s.catalog!.userSpaceId!;
+      await t.pumpWidget(DavdartApp(state: s));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('rail-account')));
+      await t.pumpAndSettle();
+      // The user space is listed like any other, but cannot be hidden.
+      expect(find.byKey(Key('space-$me')), findsOneWidget);
+      expect(find.byKey(Key('space-toggle-$me')), findsNothing);
+      expect(find.byKey(Key('space-more-$me')), findsOneWidget);
+      expect(find.byKey(const Key('workspaces-label')), findsOneWidget);
+      expect(s.currentSpaceId, me); // and the user space still works
+    },
+  );
 
   testWidgets('tapping a row does not switch or leave Account', (t) async {
     t.view.physicalSize = const Size(1400, 900);

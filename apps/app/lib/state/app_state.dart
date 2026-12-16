@@ -11,9 +11,14 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
+import '../ui/section_registry.dart'
+    show
+        personalSectionHidden,
+        projectCalendarTab,
+        workspaceListPages,
+        workspaceTasksPage;
 import 'entity_look.dart';
 import 'agents_roster.dart';
-import 'board_item.dart';
 import 'calendar_list_rules.dart';
 import 'chord_keymap.dart';
 import 'inbox_view.dart';
@@ -34,7 +39,7 @@ import 'uid.dart';
 import 'workspace_session.dart';
 import 'bulk_selection.dart';
 
-export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
+export 'package:davdart/davdart.dart' show BoardItem, compareBoardItems;
 
 part 'app_state_bulk.dart';
 part 'app_state_spaces.dart';
@@ -66,7 +71,10 @@ enum Section {
 const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
-enum ProjectTab { overview, board, calendar, notes }
+/// The parts of the Home page, in the header switcher.
+enum MyWorkTab { today, tasks, inbox }
+
+enum ProjectTab { overview, board, tasks, calendar, notes }
 
 /// How much time the calendar shows at once.
 enum CalendarScale { day, week, month, year }
@@ -248,6 +256,7 @@ class AppState extends ChangeNotifier {
     DateTime Function()? clock,
     SyncTimerFactory? timer,
     this._agentsApi,
+    this.filesLooseIntoGeneral = true,
   }) : session = WorkspaceSession(source),
        _schedulerClock = clock ?? DateTime.now,
        _schedulerTimer = timer ?? Timer.new {
@@ -410,6 +419,7 @@ class AppState extends ChangeNotifier {
       page: tab == null ? workspacePage : null,
       inboxUid: shownInboxDetail,
       scope: tab == null ? scopeUid : null,
+      myTab: tab == null && showsMyWork ? myWorkTab : null,
     );
   }
 
@@ -435,7 +445,9 @@ class AppState extends ChangeNotifier {
     // A deleted folder scope is dropped: the place is what is left of it.
     final scope = p.scope;
     final gone = scope != null && tree.find(scope) == null;
-    final effective = gone ? NavPlace(page: p.page, inboxUid: p.inboxUid) : p;
+    final effective = gone
+        ? NavPlace(page: p.page, inboxUid: p.inboxUid, myTab: p.myTab)
+        : p;
     return effective != currentPlace;
   }
 
@@ -453,7 +465,9 @@ class AppState extends ChangeNotifier {
   bool get atHomePlace =>
       activeTab == null &&
       shownInboxDetail == null &&
-      (workspacePage == null || workspacePage == WorkspacePage.overview);
+      (workspacePage == null ||
+          workspacePage == WorkspacePage.overview ||
+          workspacePage == WorkspacePage.myWork);
 
   /// Whether Back has a place to return to (the phone's top bar shows it).
   bool get canNavBack {
@@ -484,7 +498,11 @@ class AppState extends ChangeNotifier {
       return;
     }
     _show(null);
-    session.workspacePage = p.page;
+    // Home (myWork) is a view, never a remembered page.
+    session.workspacePage = p.page == WorkspacePage.myWork ? null : p.page;
+    // A Home place shows over the open Space again, on its own tab.
+    _myWorkOver = inWorkspace && p.myTab != null;
+    if (p.myTab != null) _myWorkTab = p.myTab!;
     final scope = p.scope;
     if (scope != null && tree.find(scope) != null) _scopeTo(scope);
     inboxDetailUid = p.inboxUid;
@@ -506,7 +524,7 @@ class AppState extends ChangeNotifier {
     if (parentUid == null) return null;
     final parent = findItem(parentUid);
     final label = switch (parent) {
-      Note n => isPersonalContainer(n) ? null : n.summary,
+      Note n => n.summary,
       Task t => t.summary,
       Event e => e.summary,
       _ => null,
@@ -557,13 +575,10 @@ class AppState extends ChangeNotifier {
 
   /// The detail actually on screen: [inboxDetailUid] only while the Inbox
   /// page is the narrow main view (a Space switch or a tab leaves it stale).
-  String? get shownInboxDetail =>
-      narrow &&
-          !noSpace &&
-          activeTab == null &&
-          workspacePage == WorkspacePage.inbox
-      ? inboxDetailUid
-      : null;
+  String? get shownInboxDetail => narrow && onInboxTab ? inboxDetailUid : null;
+
+  /// Whether the main pane shows Home's Inbox tab.
+  bool get onInboxTab => showsMyWork && _myWorkTab == MyWorkTab.inbox;
 
   void openInboxDetail(String uid) {
     if (shownInboxDetail != uid) _pushPlace();
@@ -806,55 +821,69 @@ class AppState extends ChangeNotifier {
     navHistory.clear();
   }
 
-  /// Personal Home from anywhere: the user's own Space is opened first when
-  /// another one is mounted (a refused switch, the user keeping unsaved edits,
-  /// leaves everything as it was). A fixed source with no catalog has no
-  /// other Space and just shows its Home.
+  /// My work from anywhere. It is a global view, so no Space is switched.
   Future<void> goHome() async {
-    if (catalog?.userSpaceId != null &&
-        !isUserSpaceMounted &&
-        !await mountUserSpace()) {
-      return;
-    }
     clearSearch();
-    showHome();
+    showMyWork();
+  }
+
+  /// Shows My work over the open Space and starts a fresh Back stack.
+  void showMyWork() {
+    _showHomePlace();
+    // A view over the open Space, not a page of it: never saved in the
+    // session, so coming back to the Space restores its own page.
+    _myWorkOver = inWorkspace;
+    navHistory.clear();
+    notifyListeners();
+  }
+
+  bool _myWorkOver = false;
+
+  /// Home on its Inbox tab, from anywhere (palette, notifications, Today's
+  /// Inbox card, deep links). No Space is switched.
+  void showInbox() {
+    final from = currentPlace;
+    _myWorkTab = MyWorkTab.inbox;
+    _showHomePlace();
+    _myWorkOver = inWorkspace;
+    // The page being left is where Back returns to (phone only).
+    if (narrow && from != currentPlace && !from.isRoot) navHistory.push(from);
+    if (!narrow) setSidebarCollapsed(true);
+    notifyListeners();
   }
 
   /// The Home (Overview) of Space [id], opened from the phone's tab grid.
   Future<void> openSpaceHome(String id) async {
-    if (id == catalog?.userSpaceId) return goHome();
     if (id != currentSpaceId && !await switchSpace(id)) return;
     clearSearch();
     showHome();
+    if (isUserSpaceMounted) showWorkspacePage(WorkspacePage.overview);
   }
 
   void _showHomePlace() {
     // Home is the personal view: any workspace page is left.
     session.workspacePage = null;
+    _myWorkOver = false;
     _show(null);
   }
-
-  /// Whether the Projects panel lists the workspace pages (Overview, Tasks,
-  /// Calendar, Notes) above the projects: every workspace but the user's own,
-  /// whose pages are its rail items and whose Overview is Home.
-  bool get hasWorkspacePages => !isUserSpaceMounted;
 
   /// The personal section whose page fills the main area (Inbox, Notes,
   /// Tasks, Calendar); null on Home, a tab and a panel-only section. The
   /// create action and the + menu follow it.
-  Section? get personalPageSection => switch (workspacePage) {
-    WorkspacePage.inbox => Section.inbox,
-    WorkspacePage.notes => Section.notes,
-    WorkspacePage.tasks => Section.tasks,
-    WorkspacePage.calendar => Section.events,
-    WorkspacePage.overview || null => null,
-  };
+  Section? get personalPageSection => onInboxTab
+      ? Section.inbox
+      : switch (workspacePage) {
+          WorkspacePage.notes => Section.notes,
+          WorkspacePage.tasks => Section.tasks,
+          WorkspacePage.calendar => Section.events,
+          WorkspacePage.overview || WorkspacePage.myWork || null => null,
+        };
 
   /// The main-area page of personal section [s] ([Section.notes], Tasks,
   /// Events -> Calendar, Inbox); null for Home and for the sections that only
   /// have a side panel (Search, Account, Settings, Projects).
   WorkspacePage? personalPageOf(Section? s) => switch (s) {
-    Section.inbox => WorkspacePage.inbox,
+    Section.inbox => WorkspacePage.myWork,
     Section.notes => WorkspacePage.notes,
     Section.tasks => WorkspacePage.tasks,
     Section.events => WorkspacePage.calendar,
@@ -867,34 +896,39 @@ class AppState extends ChangeNotifier {
   /// Overview page: its pages are Home and the pages of its rail items.
   WorkspacePage? get workspacePage {
     if (activeTab != null) return null;
-    // A workspace other than the user's own: its Home tab shows the page its
-    // session last had, the workspace Overview until one is chosen.
-    if (inWorkspace) return session.workspacePage ?? WorkspacePage.overview;
-    final page = session.workspacePage;
-    // The user's own Space's Overview is Home, never the dashboard. A fixed
-    // source with no catalog is one plain workspace and keeps its Overview.
-    if (page == WorkspacePage.overview && isUserSpaceMounted) return null;
-    return page;
+    // Every workspace, the user's own included: its Home tab shows the page
+    // its session last had. Until one is chosen that is the Overview, except
+    // in the user space, which lands on My work.
+    if (inWorkspace) {
+      if (_myWorkOver) return WorkspacePage.myWork;
+      return session.workspacePage ??
+          (isUserSpaceMounted ? WorkspacePage.myWork : WorkspacePage.overview);
+    }
+    // A fixed source with no catalog is one plain workspace.
+    return session.workspacePage;
   }
 
-  /// True when the open workspace is not the user's own (its first tab and
-  /// Home place show the workspace Overview, not personal Home).
+  /// True when a catalog with a user space is open: every Space, the user's
+  /// own included, is an ordinary workspace (its first tab and Home place show
+  /// the workspace Overview). My work is the global Me view, [showMyWork].
   bool get inWorkspace {
     final c = catalog;
-    return c != null && c.userSpaceId != null && !isUserSpaceMounted;
+    return c != null && c.userSpaceId != null;
   }
 
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
-  /// place (clearing the scope) and puts the page there. No tab is made. The
-  /// user's own Space treats Overview as Home (it has no dashboard page).
+  /// place (clearing the scope) and puts the page there. No tab is made.
   void showWorkspacePage(WorkspacePage p) {
+    // The Notes page is switched off (workspaceListPages) and the Tasks page
+    // can be (workspaceTasksPage): their routes land on the Overview.
+    if ((!workspaceListPages && p == WorkspacePage.notes) ||
+        (!workspaceTasksPage && p == WorkspacePage.tasks)) {
+      p = WorkspacePage.overview;
+    }
     final was = workspacePage;
     final from = currentPlace;
     _showHomePlace();
-    // The user's own Space has no Overview page: that is its Home.
-    session.workspacePage = p == WorkspacePage.overview && isUserSpaceMounted
-        ? null
-        : p;
+    session.workspacePage = p;
     // A pick belongs to the view it was made in, as a section or tab change
     // clears it.
     if (workspacePage != was) bulk.clear();
@@ -927,8 +961,19 @@ class AppState extends ChangeNotifier {
   /// section is left as it is. The user space must be mounted;
   /// [openPersonalPage] mounts it first.
   void showPersonalPage(Section s) {
+    // The Inbox is Home's third tab, a view over the open Space.
+    if (s == Section.inbox) {
+      showInbox();
+      return;
+    }
     final page = personalPageOf(s);
     if (page == null) return;
+    // A personal page switched off (personalSections) lands on Home.
+    if (personalSectionHidden(s)) {
+      showHome();
+      if (!narrow) setSidebarCollapsed(true);
+      return;
+    }
     showWorkspacePage(page);
     // The phone has no docked panel: nothing to fold, and no fold to write.
     if (!narrow) setSidebarCollapsed(true);
@@ -959,6 +1004,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> _openPersonalPageNow(Section s) async {
+    if (s == Section.inbox) {
+      showInbox();
+      return true;
+    }
     final c = catalog;
     final id = c?.userSpaceId;
     if (id != null && !isUserSpaceMounted) {
@@ -977,7 +1026,7 @@ class AppState extends ChangeNotifier {
   /// (the tab strip, the palette, a 'Go to' action, a keyboard shortcut)
   /// leaves the panel exactly as it is.
   void pressRailHome() {
-    showHome();
+    showMyWork();
     setSidebarCollapsed(true);
   }
 
@@ -2579,16 +2628,16 @@ class AppState extends ChangeNotifier {
     // Board card (like a task), only a note without one is in Notes alone
     // (the same test as [homeItemsIn]).
     final noteNode = tree.find(target)?.note;
-    final onBoard =
-        isTask ||
-        (noteNode != null && PlanItem.fromNote(noteNode).status != null);
+    final onBoard = isTask || (noteNode != null && isCard(noteNode));
     final project = projectIndex.projectOf(target)?.uid;
     if (!narrow) {
       if (project != null) {
         openProjectTab(project);
         setProjectTab(
           project,
-          onBoard
+          isTask
+              ? ProjectTab.tasks
+              : onBoard
               ? ProjectTab.board
               : isEvent
               ? ProjectTab.calendar
@@ -2638,56 +2687,9 @@ class AppState extends ChangeNotifier {
   // Personal sections (Notes, Tasks, Calendar) read only this layer; the
   // project scope belongs to project pages and does not narrow them.
 
-  Note? get personalContainer {
-    Note? oldest;
-    for (final n in notes) {
-      if (!isPersonalContainer(n)) continue;
-      if (oldest == null || NoteTree.byCreated(n, oldest) < 0) oldest = n;
-    }
-    return oldest;
-  }
-
-  /// The Personal container's uid, created when the Space has none. Null in
-  /// a read-only Space or when the save fails (the item then stays top
-  /// level); concurrent calls share one save, and the oldest container wins.
-  Future<String?> ensurePersonalContainer() async {
-    if (!editable) return null;
-    final src = source;
-    while (_personalBusy != null) {
-      await _personalBusy;
-    }
-    if (session.stale(src)) return null;
-    final existing = personalContainer;
-    if (existing != null) return existing.uid;
-    final done = Completer<void>();
-    _personalBusy = done.future;
-    try {
-      final n = _newFolder(personalTitle, tags: const [personalTag]);
-      if (n == null) return null;
-      await _save(n);
-      if (session.stale(src) || error != null) return null;
-      // A sync may have landed a container meanwhile: the oldest wins.
-      return personalContainer?.uid ?? tree.find(n.uid)?.note.uid;
-    } finally {
-      _personalBusy = null;
-      done.complete();
-    }
-  }
-
-  Future<void>? get _personalBusy => session.personalBusy;
-  set _personalBusy(Future<void>? v) => session.personalBusy = v;
-
-  /// The whole-Space tree's top rows: the Personal container is hidden and
-  /// its children take its place (the Projects layer stays visible here).
-  List<NoteNode> get spaceTreeRoots {
-    final container = personalContainer;
-    final node = container == null ? null : tree.find(container.uid);
-    if (container == null || node == null) return tree.roots;
-    return [
-      for (final r in tree.roots)
-        if (r.note.uid == container.uid) ...node.children else r,
-    ];
-  }
+  /// The whole-Space tree's top rows. A legacy Personal container is an
+  /// ordinary folder here.
+  List<NoteNode> get spaceTreeRoots => tree.roots;
 
   /// Open personal tasks (outside the projects layer), in task order.
   List<Task> personalOpenTasks([DateTime? now]) {
@@ -2775,12 +2777,16 @@ class AppState extends ChangeNotifier {
   ProjectTab projectTab(String uid) =>
       switch (prefs?.read('davdart.proj.tab.v1.$_spaceKey.$uid')) {
         'board' => ProjectTab.board,
+        'tasks' => ProjectTab.tasks,
         'notes' => ProjectTab.notes,
-        'calendar' => ProjectTab.calendar,
+        'calendar' when projectCalendarTab => ProjectTab.calendar,
         _ => ProjectTab.overview,
       };
 
   void setProjectTab(String uid, ProjectTab tab) {
+    if (tab == ProjectTab.calendar && !projectCalendarTab) {
+      tab = ProjectTab.overview;
+    }
     if (projectTab(uid) == tab) return;
     prefs?.write('davdart.proj.tab.v1.$_spaceKey.$uid', tab.name);
     notifyListeners();
@@ -3005,7 +3011,14 @@ class AppState extends ChangeNotifier {
     String text = '',
     bool open = true,
   }) async {
-    final n = _newFolder(title, parentUid: parentUid, text: text);
+    // No folder chosen: it goes into General like any other loose item.
+    var parent = parentUid;
+    if (parent == null) {
+      final (ok, general) = await _looseParent();
+      if (!ok) return null;
+      parent = general;
+    }
+    final n = _newFolder(title, parentUid: parent, text: text);
     if (n == null) return null;
     await _save(n);
     if (error != null) return null;
@@ -3188,6 +3201,8 @@ class AppState extends ChangeNotifier {
     String text = '',
     String? colour,
     String? icon,
+    bool open = true,
+    List<String> tags = const [],
   }) async {
     if (title.trim().isEmpty || !editable) return null;
     final src = source;
@@ -3210,12 +3225,17 @@ class AppState extends ChangeNotifier {
             projectIndex.containers().firstOrNull ?? tree.find(c.uid)?.note;
         if (container == null) return null;
       }
-      final n = _newFolder(title, parentUid: container.uid, text: text)!;
+      final n = _newFolder(
+        title,
+        parentUid: container.uid,
+        text: text,
+        tags: tags,
+      )!;
       n.color = colour;
       n.icon = icon;
       await _save(n);
       if (session.stale(src) || error != null) return null;
-      openFolder(n.uid);
+      if (open) openFolder(n.uid);
       return n.uid;
     } finally {
       _projectsBusy = null;
@@ -3225,6 +3245,170 @@ class AppState extends ChangeNotifier {
 
   Future<void>? get _projectsBusy => session.projectsBusy;
   set _projectsBusy(Future<void>? v) => session.projectsBusy = v;
+
+  /// The name of the default project every workspace takes loose items into.
+  static const generalTitle = 'General';
+
+  /// The tag that makes a project the workspace's General one, so renaming
+  /// it keeps it General.
+  static const generalTag = 'kind-general';
+
+  /// Whether a note, task, event or folder made with no parent is filed into
+  /// General. True in the app; tests of unrelated mechanics pass false so
+  /// their fixtures stay flat.
+  final bool filesLooseIntoGeneral;
+
+  /// The workspace's General project: the oldest tagged one when two devices
+  /// each made one (no merge), or null.
+  Note? get generalProject {
+    for (final p in projectIndex.projects()) {
+      if (p.categories.contains(generalTag)) return p;
+    }
+    return null;
+  }
+
+  /// What a create with no parent files under: `(true, General's uid)`; or
+  /// `(true, null)` when it stays loose (the switch is off, or the workspace
+  /// cannot hold folders); or `(false, null)` to abort (the workspace changed
+  /// meanwhile, or General could not be made).
+  Future<(bool, String?)> _looseParent() async {
+    if (!filesLooseIntoGeneral || !editable) return (true, null);
+    final src = source;
+    final uid = await ensureGeneralProject();
+    if (uid == null || session.stale(src)) return (false, null);
+    return (true, uid);
+  }
+
+  /// The General project's uid, created (without opening it) when the
+  /// workspace has none. Null in a read-only workspace or when the save
+  /// fails. Concurrent calls share one create: a second waits, then finds it.
+  Future<String?> ensureGeneralProject() async {
+    if (!editable) return null;
+    final src = source;
+    // Not while the workspace is still loading: its own General may be in
+    // the data that has not arrived yet.
+    for (var i = 0; loading && i < 500; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    if (loading || session.stale(src)) return null;
+    while (session.generalBusy != null) {
+      await session.generalBusy;
+    }
+    if (session.stale(src)) return null;
+    final existing = generalProject;
+    if (existing != null) return existing.uid;
+    final done = Completer<void>();
+    session.generalBusy = done.future;
+    try {
+      final uid = await addProject(
+        generalTitle,
+        open: false,
+        tags: const [generalTag],
+      );
+      if (uid == null || session.stale(src)) return null;
+      // A sync may have landed one meanwhile: the oldest wins.
+      return generalProject?.uid ?? uid;
+    } finally {
+      session.generalBusy = null;
+      done.complete();
+    }
+  }
+
+  /// Whether [uid] (a note, task or event) has no project above it.
+  bool _isLoose(String uid) => projectIndex.projectOf(uid) == null;
+
+  /// The items outside every project, for the Overview's "not in a project"
+  /// card: notes, tasks and events; folders and containers are not counted.
+  List<String> get looseItemUids => [
+    for (final n in notes)
+      if (!isFolderNote(n) && _isLoose(n.uid)) n.uid,
+    for (final t in tasks)
+      if (_isLoose(t.uid)) t.uid,
+    for (final e in events)
+      if (_isLoose(e.uid)) e.uid,
+  ];
+
+  /// What moves to reach every loose item: the loose items and the folders
+  /// holding some, sitting at the top (no parent, a parent that is gone, or
+  /// directly under a Projects container). Subtrees come along.
+  List<String> get _looseRoots {
+    final ix = projectIndex;
+    bool top(String? parent) {
+      if (parent == null) return true;
+      final p = tree.find(parent)?.note;
+      return p == null ? findItem(parent) == null : isProjectsContainer(p);
+    }
+
+    final loose = looseItemUids;
+    return [
+      for (final n in notes)
+        if (!isProjectsContainer(n) &&
+            !ix.isProject(n.uid) &&
+            top(n.parentUid) &&
+            (!isFolderNote(n) || loose.any((u) => ix.isUnder(u, n.uid))))
+          n.uid,
+      for (final t in tasks)
+        if (top(t.parentUid) && _isLoose(t.uid)) t.uid,
+      for (final e in events)
+        if (top(e.parentUid) && _isLoose(e.uid)) e.uid,
+    ];
+  }
+
+  /// Moves every item outside a project into General (created when needed),
+  /// as one change with one Undo. Returns how many items moved; nothing is
+  /// created when there is nothing to move. Undo also removes a General this
+  /// call made, if it is empty again.
+  Future<int> moveLooseToGeneral() async {
+    if (!editable || _undoBatch != null || looseItemUids.isEmpty) return 0;
+    final made = generalProject == null;
+    final general = await ensureGeneralProject();
+    if (general == null) return 0;
+    final loose = looseItemUids;
+    final batch = _undoBatch = [];
+    var moved = 0;
+    try {
+      for (final uid in _looseRoots) {
+        error = null;
+        final mark = batch.length;
+        final item = findItem(uid);
+        final ok = switch (item) {
+          Task _ => await setTaskParent(uid, general),
+          Event _ => await setEventParent(uid, general),
+          Note _ => await setNoteParent(uid, general),
+          _ => false,
+        };
+        if (!ok || error != null) {
+          if (batch.length > mark) batch.removeRange(mark, batch.length);
+        } else if (batch.length > mark) {
+          // A folder takes the loose items under it along.
+          moved += item is Note && isFolderNote(item)
+              ? loose.where((u) => projectIndex.isUnder(u, uid)).length
+              : 1;
+        }
+      }
+    } finally {
+      _undoBatch = null;
+    }
+    if (batch.isNotEmpty) {
+      _postUndo(
+        'Moved $moved item${moved == 1 ? '' : 's'} to General',
+        () async {
+          await _undoAll(batch);
+          final g = tree.find(general);
+          final empty =
+              g != null &&
+              g.children.isEmpty &&
+              !tasks.any((t) => t.parentUid == general) &&
+              !events.any((e) => e.parentUid == general);
+          if (made && empty) await deleteNote(general);
+        },
+      );
+    } else if (made) {
+      final g = tree.find(general);
+      if (g != null && g.children.isEmpty) await deleteNote(general);
+    }
+    return moved;
+  }
 
   bool get loading => session.loading;
   set loading(bool v) => session.loading = v;
@@ -3520,8 +3704,16 @@ class AppState extends ChangeNotifier {
   }) async {
     final n = tree.find(uid)?.note;
     if (n == null) return;
+    // Notes have no lifecycle: a card's status cannot be cleared, and
+    // giving a plain note a status makes it a card (Undo reverts both).
+    if (status == null && isCard(n)) return;
+    final becomesCard =
+        status != null && !isCard(n) && !isStructuralNote(n) && !isFolder(n);
     final before = PlanItem.fromNote(n).status;
+    final beforeCats = List.of(n.categories);
+    final beforeDesc = n.description;
     final copy = n.copyWith();
+    if (becomesCard) copy.categories = [...copy.categories, cardTag];
     final p = PlanItem.fromNote(copy);
     if (status == null) {
       p.clearStatus();
@@ -3529,7 +3721,15 @@ class AppState extends ChangeNotifier {
       p.setStatus(status);
     }
     await _save(p.apply());
-    if (undoable && error == null && before != status) {
+    if (becomesCard && undoable && error == null) {
+      _postUndo('Made "${n.summary}" a card ($status)', () async {
+        final cur = tree.find(uid)?.note;
+        if (cur == null) return;
+        await _save(
+          cur.copyWith(categories: beforeCats, description: beforeDesc),
+        );
+      });
+    } else if (undoable && error == null && before != status) {
       _postUndo(
         status == null
             ? 'Cleared status of "${n.summary}"'
@@ -3538,6 +3738,53 @@ class AppState extends ChangeNotifier {
       );
     }
   }
+
+  /// Makes note [uid] a card ([toCard]: adds the card tag, and status
+  /// backlog when it has none) or a plain note again (removes the tag; the
+  /// status stays). Folders and system notes are left alone. Undo restores
+  /// the tags and body as they were.
+  Future<void> convertNote(
+    String uid, {
+    required bool toCard,
+    bool undoable = true,
+  }) async {
+    final n = tree.find(uid)?.note;
+    if (n == null || !editable || isStructuralNote(n) || isFolder(n)) return;
+    if (isCard(n) == toCard) return;
+    final beforeCats = List.of(n.categories);
+    final beforeDesc = n.description;
+    final copy = n.copyWith();
+    if (toCard) {
+      copy.categories = [...copy.categories, cardTag];
+      final p = PlanItem.fromNote(copy);
+      if (p.status == null) p.setStatus(cardDefaultStatus);
+      p.apply();
+    } else {
+      copy.categories = [
+        for (final c in copy.categories)
+          if (c != cardTag) c,
+      ];
+      // Notes have no lifecycle: the status goes with the card.
+      final p = PlanItem.fromNote(copy)..clearStatus();
+      p.apply();
+    }
+    await _save(copy);
+    if (undoable && error == null) {
+      _postUndo(
+        toCard ? 'Made "${n.summary}" a card' : 'Made "${n.summary}" a note',
+        () async {
+          final cur = tree.find(uid)?.note;
+          if (cur == null) return;
+          await _save(
+            cur.copyWith(categories: beforeCats, description: beforeDesc),
+          );
+        },
+      );
+    }
+  }
+
+  /// Done and total of the tasks linked to card [uid] (its child tasks).
+  CardTaskProgress cardProgress(String uid) => cardTaskProgress(uid, tasks);
 
   /// Sets a note's priority (`high`, `medium`, `low`; null clears it) in its
   /// body header; the other header lines stay.
@@ -3871,30 +4118,57 @@ class AppState extends ChangeNotifier {
     if (!projectIndex.isProject(uid)) return deleteNote(uid);
     final project = tree.find(uid)?.note.copyWith();
     if (project == null) return;
-    final home = await ensurePersonalContainer();
-    // No Personal container (e.g. the Space changed under us): keep the
-    // project and its children rather than orphan them.
-    if (home == null) return;
+    // The children go to the workspace's top level.
+    const String? home = null;
     error = null;
     final kidNotes = [
       for (final n in notes)
-        if (n.parentUid == uid) n.copyWith(parentUid: home),
+        if (n.parentUid == uid) n.copyWith(clearParent: true),
     ];
     final kidTasks = [
       for (final k in tasks)
-        if (k.parentUid == uid) k.copyWith(parentUid: home),
+        if (k.parentUid == uid) k.copyWith(clearParent: true),
     ];
     final kidEvents = [
       for (final k in events)
-        if (k.parentUid == uid) k.copyWith(parentUid: home),
+        if (k.parentUid == uid) k.copyWith(clearParent: true),
     ];
+    // The originals, to put back when a later save fails.
+    final origNotes = [
+      for (final n in notes)
+        if (n.parentUid == uid) n.copyWith(),
+    ];
+    final origTasks = [
+      for (final k in tasks)
+        if (k.parentUid == uid) k.copyWith(),
+    ];
+    Future<void> rollback(String message) async {
+      await _edit((src) async {
+        for (final k in origNotes) {
+          await src.save(k);
+        }
+      });
+      await _taskEdit((src) async {
+        for (final k in origTasks) {
+          await src.saveTask(k);
+        }
+      });
+      error = message;
+      notifyListeners();
+    }
+
     if (kidNotes.isNotEmpty) {
       await _edit((src) async {
         for (final k in kidNotes) {
           await src.save(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     if (kidTasks.isNotEmpty) {
       await _taskEdit((src) async {
@@ -3902,7 +4176,12 @@ class AppState extends ChangeNotifier {
           await src.saveTask(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     if (kidEvents.isNotEmpty) {
       await _eventEdit((src) async {
@@ -3910,7 +4189,12 @@ class AppState extends ChangeNotifier {
           await src.saveEvent(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     // Items filed under the project are unassigned by the delete; Undo files
     // them again.
@@ -3927,9 +4211,9 @@ class AppState extends ChangeNotifier {
     await deleteNote(uid);
     if (error != null) return;
     // One Undo puts the folder and everything that was under it back. The
-    // children went to Personal, so they are saved again under the project
-    // rather than left there.
-    // Only children still sitting under Personal come back, and as they are
+    // children went to the top level, so they are saved again under the
+    // project rather than left there.
+    // Only children still sitting at the top level come back, and as they are
     // now: a later edit, delete or move is left alone.
     final noteIds = {for (final k in kidNotes) k.uid};
     final taskIds = {for (final k in kidTasks) k.uid};
@@ -3999,25 +4283,31 @@ class AppState extends ChangeNotifier {
     String? status,
     bool inTab = false,
     bool personal = false,
+    bool card = false,
   }) async {
     final t = title.trim();
     if (t.isEmpty) return;
-    final now = DateTime.now().toUtc();
-    // Personal items go under the Personal container (created on demand).
-    if (personal && parentUid == null) {
-      parentUid = await ensurePersonalContainer();
-    }
-    // Nothing loose under a Projects container (same rule as tasks/events).
+    // Nothing loose under a Projects container (same rule as tasks/events),
+    // and nothing at the top level: it goes into General.
     final pn = parentUid == null ? null : tree.find(parentUid)?.note;
+    var parent = pn != null && isProjectsContainer(pn) ? null : parentUid;
+    if (parent == null) {
+      final (ok, general) = await _looseParent();
+      if (!ok) return;
+      parent = general;
+    }
+    final now = DateTime.now().toUtc();
     final n = Note(
       uid: newUid(),
       summary: t,
-      parentUid: pn != null && isProjectsContainer(pn) ? null : parentUid,
+      parentUid: parent,
+      categories: [if (card) cardTag],
       created: now,
       lastModified: now,
     );
-    if (status != null) {
-      final p = PlanItem.fromNote(n)..setStatus(status);
+    final st = status ?? (card ? cardDefaultStatus : null);
+    if (st != null) {
+      final p = PlanItem.fromNote(n)..setStatus(st);
       p.apply();
     }
     await _save(n);
@@ -4227,7 +4517,6 @@ class AppState extends ChangeNotifier {
           if (!isFolder(n) &&
               !isViewNote(n) &&
               !isThreadNote(n) &&
-              !isPersonalContainer(n) &&
               assigneeOfItem(n) == meName)
             n,
       ]..sort(
@@ -4649,13 +4938,22 @@ class AppState extends ChangeNotifier {
     int? priority,
     List<String> tags = const [],
     bool personal = false,
+    String? assignee,
+    bool assignToMe = true,
   }) async {
     final t = title.trim();
     if (t.isEmpty) return null;
-    final now = DateTime.now().toUtc();
-    final parent = personal && parentUid == null
-        ? await ensurePersonalContainer()
+    // [personal] (a global create, the Inbox's File as) skips the open scope
+    // and files into General.
+    var parent = personal && parentUid == null
+        ? null
         : _parentOrScope(parentUid);
+    if (parent == null) {
+      final (ok, general) = await _looseParent();
+      if (!ok) return null;
+      parent = general;
+    }
+    final now = DateTime.now().toUtc();
     final task = Task(
       uid: newUid(),
       summary: t,
@@ -4668,7 +4966,58 @@ class AppState extends ChangeNotifier {
       created: now,
       lastModified: now,
     );
-    return await _taskEdit((src) => src.saveTask(task)) ? task.uid : null;
+    // A task made in the app is assigned to its creator unless [assignee] says
+    // otherwise (or [assignToMe] is off: left unassigned). The line is written
+    // with the task, so no inbox reminder is opened for the creator's own task.
+    final who = assignee ?? (assignToMe ? meName : null);
+    if (who != null) setAssigneeLine(task.extraLines, who);
+    final saved = await _taskEdit((src) => src.saveTask(task));
+    if (saved && parent != null) {
+      _lastTaskParent = (space: currentSpaceId ?? '', uid: parent);
+    }
+    return saved ? task.uid : null;
+  }
+
+  /// The parent (a project, folder, card or note) the last task made in the
+  /// app was filed under: the default destination of "New task" in the My work
+  /// Tasks view. Kept for the session only.
+  ({String space, String uid})? _lastTaskParent;
+
+  /// The last task parent when it was in Space [spaceId] (and still exists
+  /// there), else null: a parent never carries over to another Space.
+  String? lastTaskParentIn(String? spaceId) {
+    final l = _lastTaskParent;
+    if (l == null || l.space != (spaceId ?? '')) return null;
+    return findItem(l.uid) == null ? null : l.uid;
+  }
+
+  /// Whether the main pane shows Home (Today, My tasks or Inbox), the page the
+  /// header switcher belongs to.
+  bool get showsMyWork =>
+      !noSpace &&
+      !mainIsPage &&
+      activeTab == null &&
+      mainProjectUid == null &&
+      (workspacePage == null || workspacePage == WorkspacePage.myWork);
+
+  /// Whether the main pane shows a workspace page (Overview, Tasks, Calendar,
+  /// Notes), the page its header switcher belongs to.
+  bool get showsWorkspaceSwitcher =>
+      !noSpace &&
+      !mainIsPage &&
+      activeTab == null &&
+      mainProjectUid == null &&
+      workspacePage != null &&
+      workspacePage != WorkspacePage.myWork;
+
+  /// Which part of Home shows: the Today page or the Tasks view.
+  MyWorkTab get myWorkTab => _myWorkTab;
+  MyWorkTab _myWorkTab = MyWorkTab.today;
+  void setMyWorkTab(MyWorkTab tab) {
+    if (_myWorkTab == tab) return;
+    _myWorkTab = tab;
+    inboxDetailUid = null;
+    notifyListeners();
   }
 
   /// [parentUid] when it exists, else the open scope folder (new items go
@@ -4678,7 +5027,11 @@ class AppState extends ChangeNotifier {
   String? parentOrScope(String? parentUid) => _parentOrScope(parentUid);
 
   String? _parentOrScope(String? parentUid) {
-    if (parentUid != null && findItem(parentUid) != null) return parentUid;
+    if (parentUid != null && findItem(parentUid) != null) {
+      // A Projects container takes no loose items (they would be invisible).
+      final pn = tree.find(parentUid)?.note;
+      return pn != null && isProjectsContainer(pn) ? null : parentUid;
+    }
     if (parentUid == null && scopeUid != null) {
       final sc = tree.find(scopeUid!)?.note;
       // A Projects container is no place for loose items: they would be
@@ -5281,6 +5634,16 @@ class AppState extends ChangeNotifier {
   }) async {
     final t = title.trim();
     if (t.isEmpty) return null;
+    // [personal] (a global create, the Inbox's File as) skips the open scope
+    // and files into General.
+    var parent = personal && parentUid == null
+        ? null
+        : _parentOrScope(parentUid);
+    if (parent == null) {
+      final (ok, general) = await _looseParent();
+      if (!ok) return null;
+      parent = general;
+    }
     final now = DateTime.now().toUtc();
     final first = allDay ? wallDay(start) : start;
     ICalDate? last;
@@ -5299,9 +5662,7 @@ class AppState extends ChangeNotifier {
       description: description ?? '',
       location: location.trim(),
       categories: plainTags(tags),
-      parentUid: personal && parentUid == null
-          ? await ensurePersonalContainer()
-          : _parentOrScope(parentUid),
+      parentUid: parent,
       dtstart: eventDate(first, allDay: allDay),
       dtend: last,
       created: now,
@@ -5817,6 +6178,7 @@ class AppState extends ChangeNotifier {
   void _saveTabs() => session.saveTabs(prefs);
 
   void _resetTabs() {
+    _myWorkOver = false;
     inboxDetailUid = null;
     _tabsLoaded = false;
     _tabs.tabs.clear();
@@ -6758,53 +7120,13 @@ class AppState extends ChangeNotifier {
 
   // ---- The selected day and the Home Board's kinds ----
 
-  /// The old Home focus pref (Day | Board). Nothing sets it any more; a saved
-  /// 'tasks' still means the Tasks kind until a kind is chosen.
-  String get _legacyFocusKey => 'davdart.home.focus.v1.$_spaceKey';
   String get _homeCalKey => 'davdart.home.cal.open.v1.$_spaceKey';
 
-  String get _homeKindKey => 'davdart.home.kind.v1.$_spaceKey';
-
-  /// Which kinds the Home Board shows, remembered per Space; All by default.
-  /// Tasks fall back to All in a Space without tasks, Notes in one without notes. A legacy 'tasks' focus
-  /// pref with no kind pref loads as Tasks.
-  HomeKind get homeKind {
-    final saved = prefs?.read(_homeKindKey);
-    final kind = switch (saved) {
-      'notes' => HomeKind.notes,
-      'tasks' => HomeKind.tasks,
-      'all' => HomeKind.all,
-      _ =>
-        prefs?.read(_legacyFocusKey) == 'tasks' ? HomeKind.tasks : HomeKind.all,
-    };
-    if (kind == HomeKind.tasks && !supportsTasks) return HomeKind.all;
-    if (kind == HomeKind.notes && !supportsNotes) return HomeKind.all;
-    return kind;
-  }
-
-  void setHomeKind(HomeKind k) {
-    if (k == homeKind) return;
-    // All is the default, but a legacy 'tasks' focus pref needs it written.
-    if (k == HomeKind.all && prefs?.read(_legacyFocusKey) != 'tasks') {
-      prefs?.remove(_homeKindKey);
-    } else {
-      prefs?.write(_homeKindKey, k.name);
-    }
-    nav.boardOpen.remove('done#all');
-    notifyListeners();
-  }
-
   String get _homeHiddenKey => 'davdart.home.hidden.v1.board.$_spaceKey';
-  String get _legacyTasksHiddenKey => 'davdart.home.hidden.v1.tasks.$_spaceKey';
 
-  /// Status columns hidden on the Home Board (per Space, saved). The old
-  /// Tasks view's hidden set is used until the first change when the board
-  /// has none and the Tasks kind is chosen.
+  /// Status columns hidden on the Home Board (per Space, saved).
   Set<String> homeHiddenCols() {
-    var raw = prefs?.read(_homeHiddenKey);
-    if (raw == null && homeKind == HomeKind.tasks) {
-      raw = prefs?.read(_legacyTasksHiddenKey);
-    }
+    final raw = prefs?.read(_homeHiddenKey);
     return {...?raw?.split(',').where((c) => c.isNotEmpty)};
   }
 
@@ -6842,9 +7164,7 @@ class AppState extends ChangeNotifier {
       saved.add(name);
     }
     if (saved.isEmpty) {
-      // Explicit empty so a legacy tasks set does not come back.
       prefs?.remove(_homeHiddenKey);
-      prefs?.remove(_legacyTasksHiddenKey);
     } else {
       prefs?.write(_homeHiddenKey, (saved.toList()..sort()).join(','));
     }
@@ -6898,52 +7218,50 @@ class AppState extends ChangeNotifier {
   bool matches(Note n) => _matchesQuery(n, query);
 
   /// The notes under [scope] (null: the whole Space, including the projects
-  /// layer), before any search or Filter.
-  List<Note> notesIn(String? scope) {
+  /// layer), before any search or Filter. Cards are left out unless [cards]
+  /// (the Board's source); the Notes lists never show them.
+  List<Note> notesIn(String? scope, {bool cards = false}) {
     final inScope = scope == null
         ? null
         : {for (final n in tree.descendants(scope)) n.uid};
     return [
       for (final n in notes)
-        if (!isFolder(n) && (inScope == null || inScope.contains(n.uid))) n,
+        if (!isFolder(n) &&
+            (cards || !isCard(n)) &&
+            (inScope == null || inScope.contains(n.uid)))
+          n,
     ]..sort(NoteTree.byCreated);
   }
 
   /// Notes after search and tag filters, under [scope] (null: the whole
   /// Space, including the projects layer).
-  List<Note> filteredIn(String? scope) => [
-    for (final n in notesIn(scope))
+  List<Note> filteredIn(String? scope, {bool cards = false}) => [
+    for (final n in notesIn(scope, cards: cards))
       if (matches(n)) n,
   ];
 
   /// Notes after search and tag filters, in the open scope.
   List<Note> get filtered => filteredIn(scopeUid);
 
-  /// The Board's cards: notes and tasks that have a status, under the folder
-  /// scope, the tag filters and the search, narrowed by [homeKind].
-  /// [wholeSpace] drops the scope: Home's workspace Board shows the whole
-  /// Space, projects included.
+  /// The Board's cards: notes marked as cards ([isCard]) under the folder
+  /// scope, the tag filters and the search. Tasks and plain notes are not on
+  /// the Board. [wholeSpace] drops the scope: Home's workspace Board shows
+  /// the whole Space, projects included.
   List<BoardItem> get homeItems => homeItemsIn();
 
   List<BoardItem> homeItemsIn({bool wholeSpace = false}) {
-    final kind = homeKind;
     final q = boardQuery;
     return [
-      if (kind != HomeKind.tasks)
-        for (final n in notesIn(wholeSpace ? null : scopeUid))
-          if (_matchesQuery(n, q) && PlanItem.fromNote(n).status != null)
-            BoardItem.note(n),
-      if (kind != HomeKind.notes && supportsTasks)
-        for (final t
-            in wholeSpace ? filteredTasksIn(wholeSpace: true) : filteredTasks)
-          if ((tag == null || t.categories.contains(tag)) &&
-              matchesSearch(q, title: t.summary, description: t.description))
-            BoardItem.task(t),
+      for (final n in notesIn(wholeSpace ? null : scopeUid, cards: true))
+        if (isCard(n) &&
+            _matchesQuery(n, q) &&
+            PlanItem.fromNote(n).status != null)
+          BoardItem.note(n),
     ];
   }
 
   /// Board columns in board order: the fixed statuses in use, then Other.
-  /// With the Tasks kind todo, doing and done always show. Canceled has its
+  /// Canceled has its
   /// own column (its cards are dimmed). Each column is sorted by
   /// [compareBoardItems]; the hidden columns are applied, [all] keeps them
   /// (the toggle's list). [wholeSpace] is Home's unscoped Board.
@@ -6951,25 +7269,18 @@ class AppState extends ChangeNotifier {
     bool all = false,
     bool wholeSpace = false,
   }) {
-    final by = <String, List<BoardItem>>{
-      if (homeKind == HomeKind.tasks) ...{'todo': [], 'doing': [], 'done': []},
-    };
+    final by = <String, List<BoardItem>>{};
     for (final i in homeItemsIn(wholeSpace: wholeSpace)) {
-      final raw = i.isTask
-          ? i.task!.boardStatus
-          : PlanItem.fromNote(i.note!).status!;
+      final raw = PlanItem.fromNote(i.note!).status!;
       (by[statusColumn(canonicalStatus(raw) ?? raw)] ??= []).add(i);
     }
-    const always = ['todo', 'doing', 'done'];
     final keys = [
       ...boardOrder.where(by.containsKey),
       if (by.containsKey(otherColumn)) otherColumn,
     ];
     final cols = [
       for (final k in keys)
-        if (by[k]!.isNotEmpty ||
-            (homeKind == HomeKind.tasks && always.contains(k)))
-          (k, by[k]!..sort(compareBoardItems)),
+        if (by[k]!.isNotEmpty) (k, by[k]!..sort(compareBoardItems)),
     ];
     return all ? cols : _visibleCols(cols);
   }
@@ -6990,7 +7301,9 @@ class AppState extends ChangeNotifier {
   /// creation.
   List<(String, List<Note>)> columns({bool includeNoStatus = true}) {
     final by = <String, List<Note>>{};
-    for (final n in filtered) {
+    // The notes board (View > Board) shows cards only, like the Board.
+    for (final n in filteredIn(scopeUid, cards: true)) {
+      if (!isCard(n)) continue;
       final s = PlanItem.fromNote(n).status;
       if (s == null && !includeNoStatus) continue;
       (by[s == null ? 'notes' : statusColumn(s)] ??= []).add(n);

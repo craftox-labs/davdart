@@ -22,8 +22,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The user space (the open one here) is not managed in Account at all.
-    expect(find.byKey(Key('space-$active')), findsNothing);
+    // The user space (the open one here) is listed, with no remove entry.
+    expect(find.byKey(Key('space-$active')), findsOneWidget);
     await t.tap(
       find.byKey(Key('space-${other.id}')),
       buttons: kSecondaryButton,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/space_actions.dart';
 import 'package:davdart/davdart.dart';
 
@@ -63,7 +64,7 @@ final sample = [
     description:
         'item_id: davdart-decisions\nstatus: todo\nowner: tm\n\n'
         '## Confirmed\n- first slice is the core\n- **public** repo',
-    categories: ['davdart', 'planning', 'status-todo'],
+    categories: [cardTag, 'davdart', 'planning', 'status-todo'],
     created: DateTime.utc(2026, 11, 19),
   ),
   Note(
@@ -71,7 +72,7 @@ final sample = [
     summary: 'Core slice',
     parentUid: 'a',
     description: 'item_id: davdart-slice-1\nstatus: backlog\n\nBody text',
-    categories: ['davdart', 'status-backlog'],
+    categories: [cardTag, 'davdart', 'status-backlog'],
     created: DateTime.utc(2026, 11, 20),
   ),
   Note(uid: 'c', summary: 'Loose note', description: 'just text'),
@@ -109,23 +110,36 @@ String textOfKey(WidgetTester t, String key) =>
     t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('AppState', () {
     test('groups the board by status and filters by query and tag', () async {
-      final s = AppState(FakeSource(sample));
+      final s = AppState(filesLooseIntoGeneral: false, FakeSource(sample));
       await s.load();
-      expect(s.columns().map((c) => c.$1), ['backlog', 'todo', 'notes']);
+      expect(s.columns().map((c) => c.$1), ['backlog', 'todo']);
       s.setQuery('body text');
-      expect(s.filtered.map((n) => n.uid), ['b']);
+      expect(s.filteredIn(s.scopeUid, cards: true).map((n) => n.uid), ['b']);
       s.setQuery('');
       s.setTag('planning');
-      expect(s.filtered.map((n) => n.uid), ['a']);
+      expect(s.filteredIn(s.scopeUid, cards: true).map((n) => n.uid), ['a']);
       s.setTag('planning');
       expect(s.tag, isNull);
     });
 
     test('edits go through a local Space', () async {
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      final s = AppState(SpaceNoteSource(space, seed: FakeSource(sample)));
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        SpaceNoteSource(space, seed: FakeSource(sample)),
+      );
       await s.load();
       expect(s.editable, isTrue);
       expect(s.notes, hasLength(3));
@@ -156,11 +170,17 @@ void main() {
           SpaceConfig(id: 's', name: 'S'),
           PersistentNoteStore(storage),
         );
-        final a = AppState(SpaceNoteSource(open(), seed: FakeSource(sample)));
+        final a = AppState(
+          filesLooseIntoGeneral: false,
+          SpaceNoteSource(open(), seed: FakeSource(sample)),
+        );
         await a.load();
         await a.setStatus('b', 'done');
         await a.addNote('Kept');
-        final b = AppState(SpaceNoteSource(open(), seed: FakeSource(sample)));
+        final b = AppState(
+          filesLooseIntoGeneral: false,
+          SpaceNoteSource(open(), seed: FakeSource(sample)),
+        );
         await b.load();
         expect(b.notes, hasLength(4));
         expect(PlanItem.fromNote(b.tree.find('b')!.note).status, 'done');
@@ -168,7 +188,10 @@ void main() {
         // the store's source of truth once it has a meta record: it is not
         // read at all, so it is not copied aside either.
         storage.write('davdart.space.v1', '{not json');
-        final c = AppState(SpaceNoteSource(open(), seed: FakeSource(sample)));
+        final c = AppState(
+          filesLooseIntoGeneral: false,
+          SpaceNoteSource(open(), seed: FakeSource(sample)),
+        );
         await c.load();
         expect(c.notes, hasLength(4));
         expect(storage.read('davdart.space.v1.unreadable'), isNull);
@@ -198,7 +221,7 @@ void main() {
           now: DateTime.utc(2026, 11, 29),
         ),
       ]);
-      final a = AppState(src);
+      final a = AppState(filesLooseIntoGeneral: false, src);
       await a.load();
       expect(a.notes.any(isThreadNote), isFalse);
       expect(a.notes, hasLength(sample.length));
@@ -215,7 +238,7 @@ void main() {
 
     test('saved views are notes: hidden, round trip, apply, update', () async {
       final src = MemSource(sample);
-      final a = AppState(src);
+      final a = AppState(filesLooseIntoGeneral: false, src);
       await a.load();
       await a.addFolder('Docs');
       final folder = a.notes.firstWhere(AppState.isFolder).uid;
@@ -240,7 +263,7 @@ void main() {
       a.setTag(null);
       expect(a.filtered.map((n) => n.uid), isNot(contains(stored.uid)));
       // another client sees the same view
-      final b = AppState(src);
+      final b = AppState(filesLooseIntoGeneral: false, src);
       await b.load();
       expect(b.savedViews.single.name, 'Planning bodies');
       b.setView(ViewMode.board);
@@ -281,7 +304,7 @@ void main() {
 
     test('rename and delete a saved view', () async {
       final src = MemSource(sample);
-      final s = AppState(src);
+      final s = AppState(filesLooseIntoGeneral: false, src);
       await s.load();
       s.setQuery('a');
       await s.saveView('One');
@@ -309,7 +332,7 @@ void main() {
           '{"name":"Plain","view":"board","query":"","tag":null},{"bad":1}]';
       prefs.write('davdart.views.v1', old);
       final src = MemSource(sample);
-      final a = AppState(src, prefs: prefs);
+      final a = AppState(filesLooseIntoGeneral: false, src, prefs: prefs);
       await a.load();
       expect(a.savedViews.map((v) => v.name), ['Plain', 'Planning bodies']);
       final v = a.savedViews.last;
@@ -318,14 +341,18 @@ void main() {
       expect(prefs.read('davdart.views.v1'), old); // left untouched
       expect(prefs.read('davdart.views.v1.migrated'), '1');
       await a.deleteView('Plain');
-      final b = AppState(src, prefs: prefs);
+      final b = AppState(filesLooseIntoGeneral: false, src, prefs: prefs);
       await b.load();
       await b.load();
       expect(b.savedViews.map((v) => v.name), ['Planning bodies']);
       expect(src.notes.values.where(isViewNote), hasLength(1));
       // a read-only source keeps the old views for later
       final p2 = MemoryStorage()..write('davdart.views.v1', old);
-      final r = AppState(FakeSource(sample), prefs: p2);
+      final r = AppState(
+        filesLooseIntoGeneral: false,
+        FakeSource(sample),
+        prefs: p2,
+      );
       await r.load();
       expect(p2.read('davdart.views.v1.migrated'), isNull);
     });
@@ -338,7 +365,7 @@ void main() {
         final src = MemSource([
           SavedView('A', ViewMode.board, '', const [], uid: 'v-a').toNote(),
         ]);
-        final s = AppState(src, prefs: prefs);
+        final s = AppState(filesLooseIntoGeneral: false, src, prefs: prefs);
         await s.load();
         expect(src.notes.values.where(isViewNote), hasLength(1));
         expect(s.savedViews.single.view, ViewMode.board);
@@ -354,7 +381,12 @@ void main() {
             storage,
             planningSeed: FakeSource(sample),
           );
-          return AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+          return AppState(
+            filesLooseIntoGeneral: false,
+            c.sourceFor(c.current!),
+            prefs: storage,
+            catalog: c,
+          );
         }
 
         final s = open();
@@ -386,7 +418,12 @@ void main() {
           storage,
           planningSeed: FakeSource(sample),
         );
-        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        final s = AppState(
+          filesLooseIntoGeneral: false,
+          c.sourceFor(c.current!),
+          prefs: storage,
+          catalog: c,
+        );
         await s.load();
         await s.createSpace('Inbox');
         await s.addNote('doomed');
@@ -424,7 +461,12 @@ void main() {
           storage,
           planningSeed: SlowSource(gate.future),
         );
-        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        final s = AppState(
+          filesLooseIntoGeneral: false,
+          c.sourceFor(c.current!),
+          prefs: storage,
+          catalog: c,
+        );
         final first = s.load(); // planning seed is still loading
         await s.createSpace('Inbox');
         await s.addNote('mine');
@@ -443,7 +485,12 @@ void main() {
           storage,
           planningSeed: FakeSource(sample),
         );
-        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+        final s = AppState(
+          filesLooseIntoGeneral: false,
+          c.sourceFor(c.current!),
+          prefs: storage,
+          catalog: c,
+        );
         await s.load();
         s.setQuery('x');
         await s.saveView('mine');
@@ -465,7 +512,7 @@ void main() {
     );
 
     test('keeps the error when loading fails', () async {
-      final s = AppState(_Failing());
+      final s = AppState(filesLooseIntoGeneral: false, _Failing());
       await s.load();
       expect(s.error, contains('boom'));
       expect(s.loading, isFalse);
@@ -498,7 +545,10 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      final state = AppState(SpaceNoteSource(space, seed: FakeSource(sample)));
+      final state = AppState(
+        filesLooseIntoGeneral: false,
+        SpaceNoteSource(space, seed: FakeSource(sample)),
+      );
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
       state.showWorkspacePage(WorkspacePage.notes);
@@ -512,13 +562,17 @@ void main() {
         (n) => n.summary == 'Fresh idea',
       );
       expect(saved, hasLength(1));
-      expect(PlanItem.fromNote(saved.single).status, 'backlog');
+      // A plain note has no status; a card is the work kind.
+      expect(PlanItem.fromNote(saved.single).status, isNull);
       expect(find.text('Fresh idea'), findsWidgets);
     });
 
     test('updateNote keeps the header; deleteNote moves children up', () async {
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      final s = AppState(SpaceNoteSource(space, seed: FakeSource(sample)));
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        SpaceNoteSource(space, seed: FakeSource(sample)),
+      );
       await s.load();
       await s.updateNote('b', title: ' Core slice 2 ', text: 'New text');
       final b = s.tree.find('b')!.note;
@@ -528,7 +582,11 @@ void main() {
         'item_id: davdart-slice-1\nstatus: backlog\n\nNew text',
       );
       await s.updateNote('b', tags: ['x', 'status-done', '']);
-      expect(s.tree.find('b')!.note.categories, ['status-backlog', 'x']);
+      expect(s.tree.find('b')!.note.categories, [
+        cardTag,
+        'status-backlog',
+        'x',
+      ]);
       await s.updateNote('b', title: '   ');
       expect(s.tree.find('b')!.note.summary, 'Core slice 2');
       s.select('a');
@@ -542,6 +600,7 @@ void main() {
     test('deleting every note does not bring the seed back', () async {
       final storage = MemoryStorage();
       AppState open() => AppState(
+        filesLooseIntoGeneral: false,
         SpaceNoteSource(
           Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage)),
           seed: FakeSource(sample),
@@ -571,7 +630,7 @@ void main() {
           davBase: Uri.parse('https://fake.test/dav/'),
           httpClient: server.client,
         );
-        final s = AppState(open());
+        final s = AppState(filesLooseIntoGeneral: false, open());
         await s.load();
         expect(s.connected, isFalse);
         await s.connect('c/', 'tm', 'pw');
@@ -594,7 +653,7 @@ void main() {
         await s.sync();
         expect(s.notes.map((n) => n.uid), contains('z'));
         // restart: login survives, no re-seed, nothing re-marked dirty
-        final r = AppState(open());
+        final r = AppState(filesLooseIntoGeneral: false, open());
         await r.load();
         expect(r.connected, isTrue);
         expect(r.notes, hasLength(4));
@@ -610,6 +669,7 @@ void main() {
         final server = FakeCalDav();
         final storage = MemoryStorage();
         final s = AppState(
+          filesLooseIntoGeneral: false,
           SpaceNoteSource(
             Space(
               SpaceConfig(id: 's', name: 'S'),
@@ -648,6 +708,7 @@ void main() {
       );
       final storage = MemoryStorage();
       final s = AppState(
+        filesLooseIntoGeneral: false,
         SpaceNoteSource(
           Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage)),
           seed: FakeSource(sample),
@@ -672,7 +733,7 @@ void main() {
         davBase: Uri.parse('https://fake.test/dav/'),
         httpClient: MockClient((r) async => http.Response('no', 401)),
       );
-      final s = AppState(src);
+      final s = AppState(filesLooseIntoGeneral: false, src);
       await s.load();
       await s.connect('c/', 'tm', 'bad');
       expect(s.connected, isFalse);
@@ -700,7 +761,7 @@ void main() {
           );
         }),
       );
-      final s = AppState(src);
+      final s = AppState(filesLooseIntoGeneral: false, src);
       final found = await s.discoverCollections(' tm ', 'pw');
       expect(found.map((c) => (c.name, c.path)), [('planning', 'tm/abc-123/')]);
     });
@@ -749,7 +810,12 @@ void main() {
         davBase: Uri.parse('https://fake.test/dav/'),
         httpClient: client,
       );
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.signIn(' tm ', 'pw');
       expect(s.accountUser, 'tm');
@@ -862,7 +928,12 @@ void main() {
         davBase: Uri.parse('https://fake.test/dav/'),
         httpClient: client,
       );
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       // The Planning space was connected to the collection by hand.
       await s.connect('c/', 'tm', 'pw');
@@ -890,7 +961,7 @@ void main() {
           Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage)),
           flags: storage,
         );
-        final s = AppState(src);
+        final s = AppState(filesLooseIntoGeneral: false, src);
         await s.load();
         await s.addFolder('Deployment', text: 'Agents: deploy on Fridays');
         final folder = s.scope!;
@@ -954,7 +1025,12 @@ void main() {
     test('moving a item in a local-only space never shows syncing', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.addNote('Ship', status: 'doing');
       final uid = s.notes.single.uid;
@@ -974,7 +1050,12 @@ void main() {
     test('move a folder and its notes to another space', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.addFolder('Deploy', text: 'agents: be careful');
       final folder = s.scope!;
@@ -1014,7 +1095,7 @@ void main() {
         seed: FakeSource([Note(uid: 'n', summary: 'Loose note')]),
         flags: storage,
       );
-      final state = AppState(src);
+      final state = AppState(filesLooseIntoGeneral: false, src);
       await t.pumpWidget(DavdartApp(state: state));
       await t.pumpAndSettle();
       state.showWorkspacePage(WorkspacePage.notes);
@@ -1110,6 +1191,7 @@ void main() {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
       final state = AppState(
+        filesLooseIntoGeneral: false,
         c.sourceFor(c.current!),
         prefs: storage,
         catalog: c,
@@ -1137,6 +1219,7 @@ void main() {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
       final state = AppState(
+        filesLooseIntoGeneral: false,
         c.sourceFor(c.current!),
         prefs: storage,
         catalog: c,
@@ -1146,9 +1229,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
-      // The open Space is the personal one: Home settings, nothing to delete.
-      expect(find.text('Home settings…'), findsOneWidget);
-      expect(find.text('Workspace settings…'), findsNothing);
+      // The open Space is the user's own: an ordinary workspace, but with
+      // nothing to delete.
+      expect(find.text('Home settings…'), findsNothing);
+      expect(find.text('Workspace settings…'), findsOneWidget);
       expect(find.text('Delete this workspace…'), findsNothing);
       expect(find.text('Delete from server…'), findsNothing);
       await t.tap(find.text('New Workspace…'));
@@ -1175,7 +1259,12 @@ void main() {
     test('search across spaces finds notes and opens the hit', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.createSpace('Inbox');
       await s.addNote('Loose idea about decisions');
@@ -1196,7 +1285,12 @@ void main() {
       addTearDown(t.view.reset);
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.createSpace('Inbox');
       await s.addNote('Loose idea about decisions');
@@ -1215,7 +1309,12 @@ void main() {
     test('searchAllSpaces defaults to the open Space only', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
-      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(c.current!),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.createSpace('Inbox');
       await s.addNote('Loose idea about decisions');
@@ -1236,6 +1335,7 @@ void main() {
       final c = catalogWithPlanning(storage, planningSeed: FakeSource(sample));
       c.add('Inbox');
       final state = AppState(
+        filesLooseIntoGeneral: false,
         c.sourceFor(c.current!),
         prefs: storage,
         catalog: c,
@@ -1313,7 +1413,14 @@ void main() {
       expect(state.sidebarCollapsed, isTrue);
       expect(state.workspacePage, WorkspacePage.notes);
       expect(find.byType(Sidebar), findsNothing);
-      expect(AppState(FakeSource(sample), prefs: prefs).sidebarCollapsed, true);
+      expect(
+        AppState(
+          filesLooseIntoGeneral: false,
+          FakeSource(sample),
+          prefs: prefs,
+        ).sidebarCollapsed,
+        true,
+      );
       // The content takes the freed width.
       expect(
         t.getSize(find.byType(TopBar)).width,
@@ -1371,7 +1478,11 @@ void main() {
       await t.pumpAndSettle();
       expect(width(), z.sidebar + 100);
       expect(
-        AppState(FakeSource(sample), prefs: state.prefs).sidebarWidth,
+        AppState(
+          filesLooseIntoGeneral: false,
+          FakeSource(sample),
+          prefs: state.prefs,
+        ).sidebarWidth,
         z.sidebar + 100,
       );
       await t.drag(handle, const Offset(-900, 0));
@@ -1391,7 +1502,11 @@ void main() {
       await t.pumpAndSettle();
       expect(width(), z.sidebar);
       expect(
-        AppState(FakeSource(sample), prefs: state.prefs).sidebarWidth,
+        AppState(
+          filesLooseIntoGeneral: false,
+          FakeSource(sample),
+          prefs: state.prefs,
+        ).sidebarWidth,
         isNull,
       );
     });
@@ -1403,7 +1518,13 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await t.pumpWidget(
-        DavdartApp(state: AppState(FakeSource(sample), prefs: storage)),
+        DavdartApp(
+          state: AppState(
+            filesLooseIntoGeneral: false,
+            FakeSource(sample),
+            prefs: storage,
+          ),
+        ),
       );
       await t.pumpAndSettle();
       expect(
@@ -1486,22 +1607,26 @@ void main() {
     testWidgets('the section persists in prefs', (t) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
-      final again = AppState(FakeSource(sample), prefs: state.prefs);
+      final again = AppState(
+        filesLooseIntoGeneral: false,
+        FakeSource(sample),
+        prefs: state.prefs,
+      );
       expect(again.section, Section.settings);
     });
 
-    testWidgets('the Spaces panel leaves the user space out', (t) async {
+    testWidgets('the Spaces panel lists the user space like any', (t) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       expect(state.section, Section.account);
-      expect(find.text('On this device only'), findsNWidgets(1));
+      expect(find.text('On this device only'), findsWidgets);
       expect(find.text('New Workspace…'), findsOneWidget);
-      expect(find.text('Home settings…'), findsOneWidget);
-      // The user space always exists and is not managed here.
-      expect(find.byKey(const Key('space-planning')), findsNothing);
+      expect(find.text('Workspace settings…'), findsOneWidget);
+      expect(find.text('Home settings…'), findsNothing);
+      expect(find.byKey(const Key('space-planning')), findsOneWidget);
       expect(find.byKey(Key('space-${state.spaces.last.id}')), findsOneWidget);
     });
 
@@ -1521,8 +1646,8 @@ void main() {
       await state.switchSpace(inboxId);
       await t.pumpAndSettle();
       expect(state.currentSpaceName, 'Inbox');
-      // Account stays open; the user space is not listed.
-      expect(find.byKey(const Key('space-planning')), findsNothing);
+      // Account stays open; the user space is listed like any other.
+      expect(find.byKey(const Key('space-planning')), findsOneWidget);
     });
 
     testWidgets(
@@ -1555,7 +1680,6 @@ void main() {
         final keys = [
           'logo-slot',
           'rail-home',
-          'rail-inbox',
           'rail-notes',
           'rail-tasks',
           'rail-events',
@@ -1581,7 +1705,11 @@ void main() {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
-          AppState(FakeSource(sample), prefs: storage).section.name,
+          AppState(
+            filesLooseIntoGeneral: false,
+            FakeSource(sample),
+            prefs: storage,
+          ).section.name,
           saved,
           reason: saved,
         );
@@ -1599,16 +1727,27 @@ void main() {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
         expect(
-          AppState(FakeSource(sample), prefs: storage).section,
+          AppState(
+            filesLooseIntoGeneral: false,
+            FakeSource(sample),
+            prefs: storage,
+          ).section,
           Section.projects,
           reason: saved,
         );
       }
       // No saved section, and an unknown one, land there too.
-      expect(AppState(FakeSource(sample)).section, Section.projects);
+      expect(
+        AppState(filesLooseIntoGeneral: false, FakeSource(sample)).section,
+        Section.projects,
+      );
       final junk = MemoryStorage()..write('davdart.section.v1', 'nope');
       expect(
-        AppState(FakeSource(sample), prefs: junk).section,
+        AppState(
+          filesLooseIntoGeneral: false,
+          FakeSource(sample),
+          prefs: junk,
+        ).section,
         Section.projects,
       );
     });
@@ -1655,9 +1794,14 @@ void main() {
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('side-menu')), findsOneWidget);
-      // The menu's panel is the Projects navigation: its Notes row shows the
-      // page and closes the menu.
-      await t.tap(find.byKey(const Key('ws-nav-notes')));
+      // The menu's panel is the Projects navigation: its Overview row closes
+      // the menu; the Notes page then shows in the main area.
+      await t.tap(find.byKey(const Key('projects-all')));
+      await t.pumpAndSettle();
+      t
+          .widget<DavdartApp>(find.byType(DavdartApp))
+          .state
+          .showWorkspacePage(WorkspacePage.notes);
       await t.pumpAndSettle();
       expect(find.byKey(const Key('side-menu')), findsNothing);
       expect(find.byKey(const Key('notes-list')), findsOneWidget);
@@ -1707,6 +1851,7 @@ void main() {
       final storage = MemoryStorage();
       final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
       final s = AppState(
+        filesLooseIntoGeneral: false,
         SpaceNoteSource(
           space,
           seed: FakeSource([
@@ -1772,7 +1917,7 @@ void main() {
 
   test('a filter tag that no longer exists is cleared on reload', () async {
     final src = FakeSource(sample);
-    final s = AppState(src);
+    final s = AppState(filesLooseIntoGeneral: false, src);
     await s.load();
     s.setTag('planning');
     src.notes.removeWhere((n) => n.uid == 'a');

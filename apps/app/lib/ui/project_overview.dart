@@ -1,5 +1,8 @@
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
+
+import 'page_header.dart' show PageSwitcherRow;
+
 import 'package:forui/forui.dart';
 
 import 'about_card.dart';
@@ -23,6 +26,8 @@ import 'property/property_defs.dart';
 import 'section_card.dart' show CardHeader, SectionCard, tilePadding;
 import 'page_layout.dart';
 import 'tasks_by_status_card.dart';
+import 'tasks_view.dart';
+import '../state/task_list_rules.dart' show TasksScope;
 import 'upcoming_card.dart';
 import 'theme.dart';
 import 'view_switcher.dart';
@@ -44,6 +49,7 @@ class ProjectOverviewPage extends StatelessWidget {
 
   static ProjectTab tabOf(String viewId) => switch (viewId) {
     'board' => ProjectTab.board,
+    'tasks' => ProjectTab.tasks,
     'notes' => ProjectTab.notes,
     'events' => ProjectTab.calendar,
     _ => ProjectTab.overview,
@@ -56,7 +62,6 @@ class ProjectOverviewPage extends StatelessWidget {
   );
 
   Widget _build(BuildContext context) {
-    final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final ix = state.projectIndex;
     final scopeUid = state.scopeUid;
@@ -97,6 +102,18 @@ class ProjectOverviewPage extends StatelessWidget {
           child: BoardViewBody(state: state),
         ),
       ),
+      ProjectTab.tasks => KeyedSubtree(
+        key: ValueKey('proj-tasks-$projectUid'),
+        child: KeyedSubtree(
+          key: const Key('proj-tasks-tab'),
+          child: TasksView(
+            state: state,
+            scope: TasksScope.project,
+            projectUid: projectUid!,
+            now: now,
+          ),
+        ),
+      ),
       ProjectTab.notes => KeyedSubtree(
         key: ValueKey('proj-notes-$projectUid'),
         child: KeyedSubtree(
@@ -113,10 +130,6 @@ class ProjectOverviewPage extends StatelessWidget {
       ),
     };
 
-    // Wide: the tab pill sits in the page header row (beside the page
-    // actions), so the page starts straight with its content; the phone keeps
-    // the pill under the title.
-    final narrow = narrowLayout(context);
     return Column(
       key: const Key('proj-page'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,18 +140,11 @@ class ProjectOverviewPage extends StatelessWidget {
             label: scopeParentTitle!,
             onOpen: () => state.openFolder(scopeParent.uid),
           ),
-        if (narrow) ...[
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              t.space.pagePaddingH,
-              t.space.pagePaddingTop,
-              t.space.pagePaddingH,
-              0,
-            ),
+        // Phone: the pill under the title; wide: centred in the header row.
+        if (narrowLayout(context))
+          PageSwitcherRow(
             child: ProjectTabSwitcher(state: state, projectUid: projectUid),
           ),
-          SizedBox(height: t.space.rowGap),
-        ],
         Expanded(child: tabBody()),
       ],
     );
@@ -234,10 +240,10 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
-    // The figures about tasks open the project's Board (its tasks).
+    // The figures about tasks open the project's Tasks view.
     final toBoard = uid == null || !state.supportsTasks
         ? null
-        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.board));
+        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.tasks));
     final tiles = StatTiles(
       keyPrefix: 'proj-tile',
       spread: true,

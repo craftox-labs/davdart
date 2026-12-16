@@ -1,12 +1,8 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
-
-Finder _k(String k) => find.byKey(Key(k));
 
 Note _note(
   String uid, {
@@ -23,7 +19,9 @@ Note _note(
     if (status != null || priority != null) '',
     'body',
   ].join('\n'),
-  categories: [if (status != null) 'status-$status'],
+  categories: [
+    if (status != null) ...[cardTag, 'status-$status'],
+  ],
   created: created,
   lastModified: DateTime.now().toUtc(),
 );
@@ -113,136 +111,26 @@ void main() {
     });
   });
 
-  group('merged board', () {
-    testWidgets('notes and tasks with a status, grouped by status', (t) async {
+  group('cards only', () {
+    testWidgets('only cards with a status, grouped by status', (t) async {
+      final plain = _note('plain', status: 'todo')..categories.remove(cardTag);
       final s = await pumpHomeApp(
         t,
         notes: [
           _note('n1', status: 'todo'),
           _note('n2', status: 'doing'),
-          _note('plain', status: null),
+          _note('nostatus', status: null),
+          plain,
         ],
-        tasks: [
-          mkTask('t1', summary: 'Bug'),
-          mkTask('t2', status: 'COMPLETED'),
-        ],
+        tasks: [mkTask('t1', summary: 'Bug')],
       );
       final cols = {for (final c in s.homeColumns()) c.$1: c.$2};
-      expect(cols.keys, ['todo', 'doing', 'done']);
-      // Neither item has CREATED, so their relative order is by title (stable).
-      expect(_titles(s, 'todo'), unorderedEquals(['Note n1', 'Bug']));
-      expect([
-        for (final i in cols['todo']!) i.isTask,
-      ], unorderedEquals([false, true]));
-      // A note without a status never appears.
-      expect([
-        for (final c in cols.values)
-          for (final i in c) i.uid,
-      ], isNot(contains('plain')));
-    });
-
-    testWidgets('Done: newest modified first; canceled has its own column', (
-      t,
-    ) async {
-      final s = await pumpHomeApp(
-        t,
-        tasks: [
-          Task(
-            uid: 'old',
-            summary: 'Old',
-            status: 'COMPLETED',
-            lastModified: DateTime.utc(2026, 1, 1),
-          ),
-          Task(
-            uid: 'new',
-            summary: 'New',
-            status: 'COMPLETED',
-            lastModified: DateTime.utc(2026, 2, 1),
-          ),
-          mkTask('c', status: 'CANCELLED'),
-        ],
-      );
-      expect(s.homeColumns().map((c) => c.$1), ['done', 'canceled']);
-    });
-  });
-
-  group('kind filter', () {
-    testWidgets('narrows the board; Tasks keeps the core columns', (t) async {
-      final s = await pumpHomeApp(
-        t,
-        notes: [_note('n1', status: 'review')],
-        tasks: [mkTask('t1', summary: 'Bug')],
-      );
-      expect(s.homeKind, HomeKind.all);
-      expect(s.homeColumns().map((c) => c.$1), ['todo', 'review']);
-      s.setHomeKind(HomeKind.notes);
-      expect(s.homeColumns().map((c) => c.$1), ['review']);
-      s.setHomeKind(HomeKind.tasks);
-      expect(s.homeColumns().map((c) => c.$1), ['todo', 'doing', 'done']);
-      expect([for (final i in s.homeItems) i.isTask], [true]);
-    });
-
-    testWidgets('the project Board draws only the kinds it keeps', (t) async {
-      final s = await pumpHomeApp(
-        t,
-        notes: [_note('n1', status: 'review')],
-        tasks: [mkTask('t1', summary: 'Bug')],
-      );
-      s.setHomeKind(HomeKind.notes);
-      await t.pumpAndSettle();
-      expect(_k('board-drop-review'), findsOneWidget);
-      expect(_k('board-drop-todo'), findsNothing);
-      s.setHomeKind(HomeKind.tasks);
-      await t.pumpAndSettle();
-      expect(_k('board-drop-todo'), findsOneWidget);
-      expect(_k('board-drop-review'), findsNothing);
-    });
-
-    testWidgets('kind is remembered per Space; All clears it', (t) async {
-      final prefs = MemoryStorage();
-      final s = await pumpHomeApp(t, prefs: prefs);
-      s.setHomeKind(HomeKind.notes);
-      await t.pumpWidget(const SizedBox());
-      final again = await pumpHomeApp(t, prefs: prefs);
-      expect(again.homeKind, HomeKind.notes);
-      again.setHomeKind(HomeKind.all);
-      expect(
-        prefs.read('davdart.home.kind.v1.default') ??
-            prefs.read('davdart.home.kind.v1.s'),
-        isNull,
-      );
-    });
-  });
-
-  group('pref migration', () {
-    MemoryStorage legacy() => MemoryStorage()
-      ..write('davdart.home.focus.v1.default', 'tasks')
-      ..write('davdart.home.focus.v1.s', 'tasks')
-      ..write('davdart.home.hidden.v1.tasks.default', 'doing')
-      ..write('davdart.home.hidden.v1.tasks.s', 'doing');
-
-    testWidgets("a saved 'tasks' focus loads as Board with Tasks", (t) async {
-      final s = await pumpHomeApp(t, prefs: legacy(), tasks: [mkTask('a')]);
-      expect(s.homeKind, HomeKind.tasks);
-      // The old Tasks view's hidden columns still apply.
-      expect(s.homeHiddenCols(), {'doing'});
-      expect(_k('board-drop-doing'), findsNothing);
-      expect(_k('board-drop-todo'), findsOneWidget);
-    });
-
-    testWidgets('choosing a kind replaces the kind the old pref implied', (
-      t,
-    ) async {
-      final s = await pumpHomeApp(t, prefs: legacy());
-      expect(s.homeKind, HomeKind.tasks);
-      s.setHomeKind(HomeKind.all);
-      expect(s.homeKind, HomeKind.all);
-    });
-
-    testWidgets('choosing All on a legacy pref sticks', (t) async {
-      final s = await pumpHomeApp(t, prefs: legacy());
-      s.setHomeKind(HomeKind.all);
-      expect(s.homeKind, HomeKind.all);
+      expect(cols.keys, ['todo', 'doing']);
+      expect(_titles(s, 'todo'), ['Note n1']);
+      expect([for (final i in s.homeItems) i.isTask], everyElement(isFalse));
+      // The plain note stays in the Notes list, the card does not.
+      expect([for (final n in s.notesIn(null)) n.uid], contains('plain'));
+      expect([for (final n in s.notesIn(null)) n.uid], isNot(contains('n1')));
     });
   });
 }

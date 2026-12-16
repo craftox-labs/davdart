@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -37,7 +38,12 @@ Future<AppState> _open(
     davBase: Uri.parse('https://fake.test/dav/'),
     httpClient: client,
   );
-  final s = AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: m,
+    catalog: c,
+  );
   await s.load();
   return s;
 }
@@ -80,6 +86,15 @@ const _recurringWithOverride =
     'END:VCALENDAR\r\n';
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
   group('empty', () {
@@ -97,13 +112,13 @@ void main() {
     });
 
     test('no Space and a read-only feed reject event writes', () async {
-      final s = AppState(_ReadOnly());
+      final s = AppState(filesLooseIntoGeneral: false, _ReadOnly());
       await s.load();
       expect(s.eventsEditable, isFalse);
       expect(await s.addEvent('x', start: _day), isNull);
       expect(s.error, contains('read-only'));
       expect(s.events, isEmpty);
-      final e = AppState(const EmptyNoteSource());
+      final e = AppState(filesLooseIntoGeneral: false, const EmptyNoteSource());
       await e.load();
       expect(await e.addEvent('x', start: _day), isNull);
     });
@@ -654,7 +669,7 @@ void main() {
     });
 
     test('a read-only feed gives no draft', () async {
-      final s = AppState(_ReadOnly());
+      final s = AppState(filesLooseIntoGeneral: false, _ReadOnly());
       await s.load();
       s.startEventEdit('x');
       expect(s.eventDraftFor('x'), isNull);

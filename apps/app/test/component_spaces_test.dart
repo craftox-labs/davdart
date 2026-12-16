@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -52,6 +53,16 @@ AppState _app(SpaceCatalog c, MemoryStorage m) =>
     AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   test('a VEVENT,VTODO collection is listed and supports no notes', () async {
     final seen = <String>[];
     final m = MemoryStorage();
@@ -102,10 +113,11 @@ void main() {
       expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
       expect(find.byKey(const Key('rail-events')), findsOneWidget);
       // The mounted workspace's panel is its navigation, whatever the
-      // fixed user-space rail shows: its own Tasks page is one row of it.
+      // fixed user-space rail shows: its pages are in the page's header switcher.
       expect(s.resolveSection(Section.notes), Section.projects);
       expect(find.byKey(const Key('projects-view')), findsOneWidget);
-      expect(find.byKey(const Key('ws-nav-tasks')), findsOneWidget);
+      expect(find.byKey(const Key('projects-all')), findsOneWidget);
+      expect(find.byKey(const Key('ws-nav-tasks')), findsNothing);
       expect(find.byKey(const Key('ws-nav-notes')), findsNothing);
       expect(find.byKey(const Key('new-note')), findsNothing);
       expect(t.takeException(), isNull);

@@ -193,3 +193,25 @@ class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_CentredSwitcherLayout old) =>
       old.gap != gap || old.rtl != rtl;
 }
+
+/// The phone's placement of a page's view switcher (Home, a workspace page, a
+/// project page): in the page, under its title, full width. On wide layouts
+/// the switcher is centred in [PageHeaderRow] instead.
+class PageSwitcherRow extends StatelessWidget {
+  const PageSwitcherRow({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        t.space.pagePaddingH,
+        t.space.pagePaddingTop,
+        t.space.pagePaddingH,
+        t.space.rowGap,
+      ),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: child),
+    );
+  }
+}

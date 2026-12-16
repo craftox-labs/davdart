@@ -148,7 +148,9 @@ void main() {
 
   test('board pages past the 500 list cap', () async {
     for (var i = 0; i < 503; i++) {
-      await client.putNote(Note(uid: 'n$i', summary: 'N$i'));
+      await client.putNote(
+        Note(uid: 'n$i', summary: 'N$i', categories: [cardTag]),
+      );
     }
     final cols = await svc.board();
     expect(cols.fold<int>(0, (a, c) => a + c.$2.length), 503);
@@ -245,9 +247,17 @@ void main() {
     expect(g.tags, isNot(contains('keep')));
     await svc.setTags(n, set: ['only']);
     g = await svc.get(n);
-    expect(g.tags.toSet(), {'only', 'status-done'});
-    await svc.setStatus(n, null);
+    expect(g.tags.toSet(), {'only', 'status-done', cardTag});
+    // A status made it a card; a card's status cannot be cleared.
+    expect((await svc.get(n)).isCard, isTrue);
+    await expectLater(
+      svc.setStatus(n, null),
+      throwsA(isA<ItemServiceException>()),
+    );
+    // Converting to a note clears it, so migration never re-cards it.
+    await svc.convert(n, toCard: false);
     expect((await svc.get(n)).status, isNull);
+    expect((await svc.cardCandidates()), isEmpty);
   });
 
   test(
@@ -563,9 +573,9 @@ void main() {
         await raw('Someday', 'someday');
         await svc.create(ItemKind.note, 'Plain one');
         final cols = await svc.board();
-        expect([for (final c in cols) c.$1], ['todo', 'other', 'no status']);
+        // Only cards are on the board (a status makes a note a card).
+        expect([for (final c in cols) c.$1], ['todo', 'other']);
         expect({for (final p in cols[1].$2) p.title}, {'Waiter', 'Someday'});
-        expect(cols[2].$2.single.title, 'Plain one');
       },
     );
 

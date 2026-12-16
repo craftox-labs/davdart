@@ -89,8 +89,16 @@ void main() {
     });
     test('write group', () async {
       final c = await connect(env.server({ToolGroup.write}));
-      expect(await toolNames(c),
-          ['comment', 'create', 'inbox', 'move', 'rank', 'revert', 'update']);
+      expect(await toolNames(c), [
+        'comment',
+        'convert',
+        'create',
+        'inbox',
+        'move',
+        'rank',
+        'revert',
+        'update'
+      ]);
     });
     test('delete group is only delete', () async {
       final c = await connect(env.server({ToolGroup.delete}));
@@ -101,6 +109,7 @@ void main() {
       expect(await toolNames(c), [
         'collections',
         'comment',
+        'convert',
         'create',
         'get',
         'history',
@@ -152,6 +161,7 @@ void main() {
       expect(await toolNames(c), [
         'collections',
         'comment',
+        'convert',
         'create',
         'delete',
         'get',
@@ -244,6 +254,22 @@ void main() {
       (e, r) = await call(c, 'delete', {'collection': 'Other', 'id': 'B'});
       expect(e, isFalse, reason: '$r');
       expect(other.ics, isEmpty);
+    });
+
+    test('cards: create, list kinds and convert', () async {
+      final c = await connect(env.server({ToolGroup.read, ToolGroup.write}));
+      var (e, r) = await call(c, 'create', {'kind': 'card', 'title': 'K'});
+      expect(e, isFalse, reason: '$r');
+      expect(r['item']['kind'], 'card');
+      expect(r['item']['status'], 'backlog');
+      (e, r) = await call(c, 'create', {'kind': 'note', 'title': 'N'});
+      (e, r) = await call(c, 'list', {'kind': 'card'});
+      expect(r['items'].map((i) => i['title']), ['K']);
+      (e, r) = await call(c, 'list', {'kind': 'note'});
+      expect(r['items'].map((i) => i['title']), ['N']);
+      (e, r) = await call(c, 'convert', {'id': 'N', 'to': 'card'});
+      expect(e, isFalse, reason: '$r');
+      expect(r['item']['kind'], 'card');
     });
 
     test('update refuses kind-projects in tags_add and tags_remove', () async {

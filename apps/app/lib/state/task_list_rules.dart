@@ -44,6 +44,11 @@ class TaskListEntry {
     required this.bucket,
     required this.priority,
     this.note,
+    this.assignee,
+    this.mine = true,
+    this.createdByMe = true,
+    this.cardTitle,
+    this.spaceId,
   });
   final WorkItem item;
   final Note? note;
@@ -59,6 +64,45 @@ class TaskListEntry {
 
   /// The RFC 5545 priority (1 is highest), or null.
   final int? priority;
+
+  /// Who the task is assigned to, or null. Set by [tasksViewEntries].
+  final String? assignee;
+
+  /// Whether the task is assigned to the viewer (unassigned is not mine here).
+  final bool mine;
+
+  /// Whether the viewer made the task (a task with no recorded creator counts
+  /// as the viewer's own).
+  final bool createdByMe;
+
+  /// The title of the card the task hangs under, or null.
+  final String? cardTitle;
+
+  /// The Space the task lives in (the My work view lists every Space's), or
+  /// null for the open one.
+  final String? spaceId;
+
+  TaskListEntry withView({
+    String? assignee,
+    required bool mine,
+    required bool createdByMe,
+    String? cardTitle,
+    String? spaceId,
+  }) => TaskListEntry(
+    item: item,
+    status: status,
+    projectUid: projectUid,
+    due: due,
+    overdue: overdue,
+    bucket: bucket,
+    priority: priority,
+    note: note,
+    assignee: assignee,
+    mine: mine,
+    createdByMe: createdByMe,
+    cardTitle: cardTitle,
+    spaceId: spaceId,
+  );
 
   String get uid => item.uid;
   String get title => item.title;
@@ -80,8 +124,18 @@ class TaskListFilter {
     this.projects = const {},
     this.tags = const {},
     this.due = const {},
+    this.assignee,
+    this.createdByMe = false,
+    this.showDone = true,
   });
   static const noProject = '';
+
+  /// [assignee] value for "assigned to me" (the app's mine rule); a name
+  /// cannot start with `@`, so it never clashes with one.
+  static const mine = '@mine';
+
+  /// [assignee] value for tasks with no assignee.
+  static const unassigned = '@none';
 
   final String query;
   final Set<String> statuses;
@@ -89,8 +143,19 @@ class TaskListFilter {
   final Set<String> tags;
   final Set<DueBucket> due;
 
-  /// How many of the four menu filters are on (the search is not one).
+  /// Whose tasks: null for everyone's, [mine], or an assignee name.
+  final String? assignee;
+
+  /// Keep only what the viewer created.
+  final bool createdByMe;
+
+  /// Whether finished tasks are listed.
+  final bool showDone;
+
+  /// How many of the menu filters are on (the search and Show done are not).
   int get active =>
+      (assignee == null ? 0 : 1) +
+      (createdByMe ? 1 : 0) +
       (statuses.isEmpty ? 0 : 1) +
       (projects.isEmpty ? 0 : 1) +
       (tags.isEmpty ? 0 : 1) +
@@ -102,16 +167,34 @@ class TaskListFilter {
     Set<String>? projects,
     Set<String>? tags,
     Set<DueBucket>? due,
+    String? assignee,
+    bool clearAssignee = false,
+    bool? createdByMe,
+    bool? showDone,
   }) => TaskListFilter(
     query: query ?? this.query,
     statuses: statuses ?? this.statuses,
     projects: projects ?? this.projects,
     tags: tags ?? this.tags,
     due: due ?? this.due,
+    assignee: clearAssignee ? null : assignee ?? this.assignee,
+    createdByMe: createdByMe ?? this.createdByMe,
+    showDone: showDone ?? this.showDone,
   );
 
   bool matches(TaskListEntry e) {
     if (!matchesSearch(query, title: e.title)) return false;
+    if (!showDone && e.bucket == DueBucket.done) return false;
+    if (createdByMe && !e.createdByMe) return false;
+    final who = assignee;
+    if (who != null &&
+        (who == mine
+            ? !e.mine
+            : who == unassigned
+            ? e.assignee != null
+            : e.assignee != who)) {
+      return false;
+    }
     if (statuses.isNotEmpty && !statuses.contains(e.status)) return false;
     if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
       return false;
@@ -194,6 +277,7 @@ List<TaskGroup> groupTaskEntries(
   required TaskListFilter filter,
   required List<({String uid, String name})> projects,
   required String Function(String status) statusLabel,
+  bool mergeUpcoming = false,
 }) {
   final rows = entries.where(filter.matches).toList()..sort(compareTaskEntries);
   if (by == TaskGroupBy.none) {
@@ -208,13 +292,24 @@ List<TaskGroup> groupTaskEntries(
         for (final p in projects) (p.uid, p.name),
         (TaskListFilter.noProject, 'No project'),
       ],
-      _ => [for (final b in DueBucket.values) (b.name, b.label)],
+      _ => [
+        for (final b in DueBucket.values)
+          if (!mergeUpcoming || b != DueBucket.later)
+            if (mergeUpcoming && b == DueBucket.week)
+              (upcomingId, 'Upcoming')
+            else
+              (b.name, b.label),
+      ],
     },
   ];
   String idOf(TaskListEntry e) => switch (by) {
     TaskGroupBy.status => e.status,
     TaskGroupBy.project => e.projectUid ?? TaskListFilter.noProject,
-    _ => e.bucket.name,
+    _ =>
+      mergeUpcoming &&
+              (e.bucket == DueBucket.later || e.bucket == DueBucket.week)
+          ? upcomingId
+          : e.bucket.name,
   };
   return [
     for (final (id, label) in keyed)
@@ -223,5 +318,48 @@ List<TaskGroup> groupTaskEntries(
           for (final e in rows)
             if (idOf(e) == id) e,
         ]),
+  ];
+}
+
+/// The id of the merged week and later group of a due grouping.
+const upcomingId = 'upcoming';
+
+/// The Tasks view's scope: the tasks of every Space, of the open workspace, or
+/// of one project.
+enum TasksScope { me, workspace, project }
+
+/// The rows of the Tasks view: tasks only (never cards or notes), each with
+/// who it is assigned to, whether the viewer made it, its card's title and its
+/// Space. [tasks] come with their Space id; [projectOf] gives the project of
+/// a task of Space `spaceId`; [cardTitles] maps
+/// a card's uid to its title. [project] (project scope) keeps that project's
+/// tasks only. [me] is the viewer's name.
+List<TaskListEntry> tasksViewEntries({
+  required Iterable<({String spaceId, Task item})> tasks,
+  required String openSpaceId,
+  required String? Function(String spaceId, String uid) projectOf,
+  required Map<String, String> cardTitles,
+  required String me,
+  required DateTime now,
+  String? project,
+}) {
+  final spaceOf = {for (final t in tasks) t.item.uid: t.spaceId};
+  final byUid = {for (final t in tasks) t.item.uid: t.item};
+  final base = taskListEntries(
+    tasks: [for (final t in tasks) t.item],
+    notes: const [],
+    projectOf: (uid) => projectOf(spaceOf[uid] ?? openSpaceId, uid),
+    now: now,
+  );
+  return [
+    for (final e in base)
+      if (project == null || e.projectUid == project)
+        e.withView(
+          assignee: assigneeOf(byUid[e.uid]!.extraLines),
+          mine: assigneeOf(byUid[e.uid]!.extraLines) == me,
+          createdByMe: !createdByOther(byUid[e.uid]!.extraLines, me),
+          cardTitle: cardTitles[byUid[e.uid]!.parentUid],
+          spaceId: spaceOf[e.uid] == openSpaceId ? null : spaceOf[e.uid],
+        ),
   ];
 }

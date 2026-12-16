@@ -87,9 +87,7 @@ Future<void> showEditWorkspaceDialog(
   final look = state.workspaceLook(sid);
   return showEntityEditDialog(
     context,
-    title: sid == state.catalog?.userSpaceId
-        ? 'Home settings'
-        : 'Workspace settings',
+    title: 'Workspace settings',
     id: sid,
     name: name,
     description: state.workspaceDescription(sid),

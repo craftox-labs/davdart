@@ -8,13 +8,12 @@ import '../state/app_state.dart';
 import 'entity_edit_dialog.dart';
 import 'parts.dart';
 import 'scope_bar.dart';
+import 'section_registry.dart' show workspaceListPages;
 import 'theme.dart';
 
-/// What [showEditNoteDialog] edits, as its title names it: a container is
-/// called by its own name (Personal, Projects), a plain folder a folder.
-String editKindOf(Note note) => isPersonalContainer(note)
-    ? personalTitle
-    : isProjectsContainer(note)
+/// What [showEditNoteDialog] edits, as its title names it: the Projects
+/// container is called by its own name, a plain folder a folder.
+String editKindOf(Note note) => isProjectsContainer(note)
     ? projectsTitle
     : AppState.isFolder(note)
     ? 'folder'
@@ -37,11 +36,15 @@ Future<void> showEditNoteDialog(
   );
   // Where the note can move: top level, or under any note that is not it or
   // one of its own descendants. Indented like the sidebar tree.
-  final targets = <(String?, String, bool)>[(null, 'Top level', false)];
+  // The top level is offered only while the workspace list pages are on, or
+  // when the note already sits there (the menu needs its current value).
+  final atTop = state.tree.find(note.uid)?.parent == null;
+  final targets = <(String?, String, bool)>[
+    if (workspaceListPages || atTop) (null, 'Top level', false),
+  ];
   void collect(List<NoteNode> nodes, int depth) {
     for (final n in nodes) {
-      if (!isPersonalContainer(n.note) &&
-          state.tree.canMove(note.uid, n.note.uid)) {
+      if (state.tree.canMove(note.uid, n.note.uid)) {
         targets.add((
           n.note.uid,
           '${'    ' * depth}${n.note.summary}',

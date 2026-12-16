@@ -23,6 +23,16 @@ const _pc = NavPlace.tab(_c);
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('NavHistory', () {
     test('push and pop come back newest first', () {
       final h = NavHistory()..push(_pa);
@@ -217,7 +227,7 @@ void main() {
       expect(s.shownInboxDetail, 'gone');
       expect(s.navBack(), isTrue);
       expect(s.inboxDetailUid, isNull);
-      expect(s.workspacePage, WorkspacePage.inbox);
+      expect(s.onInboxTab, isTrue);
     });
 
     testWidgets('a deleted folder scope is not a place to return to', (
@@ -308,8 +318,8 @@ void main() {
       final phone = [for (final d in phoneRailEntries(s)) d.id];
       // The same list: no personal Projects entry.
       expect(phone, wide);
-      // The personal Space's menu is the strip alone over the page.
-      if (s.isUserSpaceMounted) expect(phoneMenuHasPanel(s), isFalse);
+      // The user space has a Projects panel like any workspace.
+      expect(phoneMenuHasPanel(s), isTrue);
     },
   );
 }

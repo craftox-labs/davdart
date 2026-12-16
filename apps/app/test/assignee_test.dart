@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/inbox_card.dart';
 import 'package:flutter/widgets.dart';
@@ -13,10 +14,9 @@ Future<List<InboxItem>> _inboxOf(AppState s, {bool closed = true}) async => [
     if (isInboxNote(n)) InboxItem.fromNote(n),
 ].where((i) => closed || !i.closed).toList();
 
-String _value(WidgetTester t, String id) =>
-    t.widget<Text>(_k('home-tile-$id-value')).data!;
-
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   group('isMine', () {
     testWidgets('unassigned and mine count, others do not', (t) async {
       final s = await pumpTasksApp(
@@ -54,27 +54,18 @@ void main() {
       expect(s.isMine(s.taskById('mine')!), isFalse);
     });
 
-    testWidgets('Home tiles and the Personal list drop what is for others', (
-      t,
-    ) async {
+    testWidgets('the Personal list drops what is for others', (t) async {
       final s = await pumpTasksApp(
         t,
         tasks: [mkTask('a', days: 1), mkTask('b', days: -2), mkTask('c')],
       );
-      await s.activateTab(null);
-      await t.pumpAndSettle();
-      expect(_value(t, 'open'), '3');
-      expect(_value(t, 'overdue'), '1');
       expect(s.taskInScope(s.taskById('b')!), isTrue);
       await t.runAsync(() => s.setAssignee('b', 'claude'));
       await t.pumpAndSettle();
-      expect(_value(t, 'open'), '2');
-      expect(_value(t, 'overdue'), '0');
       expect(s.taskInScope(s.taskById('b')!), isFalse);
       // Assigned to me again: it is back.
       await t.runAsync(() => s.setAssignee('b', 'tm'));
       await t.pumpAndSettle();
-      expect(_value(t, 'open'), '3');
       expect(s.taskInScope(s.taskById('b')!), isTrue);
     });
   });
@@ -414,21 +405,16 @@ void main() {
     });
 
     testWidgets('board cards label items assigned to others only', (t) async {
+      Note card(String uid, String who) => Note(
+        uid: uid,
+        summary: uid,
+        description: 'status: todo\n\nx',
+        categories: [cardTag, 'status-todo'],
+        extraLines: [if (who.isNotEmpty) 'X-DAVDART-ASSIGNEE:$who'],
+      );
       await pumpHomeApp(
         t,
-        tasks: [
-          Task(
-            uid: 'o',
-            summary: 'Other',
-            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
-          ),
-          Task(
-            uid: 'm',
-            summary: 'Mine',
-            extraLines: ['X-DAVDART-ASSIGNEE:tm'],
-          ),
-          Task(uid: 'f', summary: 'Free'),
-        ],
+        notes: [card('o', 'claude'), card('m', 'tm'), card('f', '')],
       );
       expect(_k('assignee-o'), findsOneWidget);
       expect(t.widget<Text>(_k('assignee-o')).data, '@claude');
@@ -452,23 +438,6 @@ void main() {
       s.setQuery('findable');
       expect(s.filtered.map((n) => n.uid), ['n1']);
       expect(s.isMine(s.tree.find('n1')!.note), isFalse);
-    });
-
-    testWidgets('Home tiles do not count tasks assigned to others', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        tasks: [
-          mkTask('a', days: 1),
-          Task(
-            uid: 'o',
-            summary: 'Theirs',
-            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
-          ),
-        ],
-      );
-      await s.activateTab(null);
-      await t.pumpAndSettle();
-      expect(_value(t, 'open'), '1');
     });
   });
 

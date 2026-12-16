@@ -7,33 +7,31 @@ import 'package:forui/forui.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
-import '../state/task_rules.dart';
 import '../theme/tokens.dart';
 import 'board_layout.dart';
 import 'card_properties.dart';
 import 'chips.dart' show priorityColorOf;
-import 'task_detail.dart' show priorityBucket;
 import 'drag_drop.dart';
 import 'key_nav_ui.dart';
 import 'list_page_parts.dart' show ListToolbar, ViewSearch;
 import 'menu_button.dart';
 import 'new_note_dialog.dart';
 import 'note_menu.dart';
-import 'overflow_tip.dart';
 import 'add_type_button.dart';
 import 'parts.dart' show field;
-import 'task_menu.dart';
-import 'task_parts.dart';
 import 'empty_state.dart';
 import 'card_box.dart';
 import 'select_box.dart';
 import 'count_badge.dart';
 import 'theme.dart';
 
-/// The glyph of a card's kind: a document for a note, a checklist (the rail icon) for a
-/// task (also the kind-filter menu's icons).
-IconData kindIcon(bool isTask) =>
-    isTask ? FLucideIcons.listChecks : FLucideIcons.fileText;
+/// The glyph of an item's kind: a document for a note, a checklist (the rail icon) for a
+/// task, the board glyph for a card.
+IconData kindIcon(bool isTask, {bool card = false}) => card
+    ? FLucideIcons.squareKanban
+    : isTask
+    ? FLucideIcons.listChecks
+    : FLucideIcons.fileText;
 
 /// The glyph of an event.
 const IconData eventKindIcon = FLucideIcons.calendar;
@@ -87,9 +85,9 @@ void publishBoardNav(AppState state, {bool wholeSpace = false}) {
   ]);
 }
 
-/// The unified Board: notes and tasks that have a status, grouped by the
-/// fixed status set, in the shared [BoardLayout]. The cards are rows of the
-/// keyboard grid. Which kinds show is [AppState.homeKind]; [wholeSpace] is
+/// The Board: the cards (notes marked as cards) that have a status, grouped
+/// by the fixed status set, in the shared [BoardLayout]. Tasks and plain notes
+/// are not on it. The cards are rows of the keyboard grid; [wholeSpace] is
 /// Home's workspace view (no project or folder scope).
 class HomeBoard extends StatelessWidget {
   const HomeBoard({
@@ -121,12 +119,9 @@ class HomeBoard extends StatelessWidget {
         // No columns is never a blank board: it is either a Space still
         // loading (say a project page restored with its Board tab while the
         // server is reached), work items with nothing in a status yet, or a
-        // search and Filter that keep nothing (the Tasks kind keeps its core
-        // columns, so ask the items, not the columns).
+        // search and Filter that keep nothing.
         final filtering =
-            state.boardQuery.trim().isNotEmpty ||
-            state.tag != null ||
-            state.homeKind != HomeKind.all;
+            state.boardQuery.trim().isNotEmpty || state.tag != null;
         final noMatches =
             filtering && state.homeItemsIn(wholeSpace: wholeSpace).isEmpty;
         final hasItems =
@@ -148,7 +143,7 @@ class HomeBoard extends StatelessWidget {
                 state.loading
                     ? 'Loading…'
                     : hasItems
-                    ? 'No work items yet. Give a note or task a status (backlog, todo, doing...) and it shows up here.'
+                    ? 'No cards yet. Add one with +, or convert a note to a card.'
                     : EmptyText.noNotes,
                 key: const Key('board-empty'),
                 centered: true,
@@ -179,16 +174,15 @@ class HomeBoard extends StatelessWidget {
     );
   }
 
-  /// How many Filter choices narrow the board (Kind and Tags; the search is
-  /// not one).
-  int get _filterCount =>
-      (state.homeKind == HomeKind.all ? 0 : 1) + (state.tag == null ? 0 : 1);
+  /// How many Filter choices narrow the board (the tag; the search is not
+  /// one).
+  int get _filterCount => state.tag == null ? 0 : 1;
 
   /// The board's toolbar: the shared ListToolbar with the scope's search (the
   /// one matcher, AppState.matches) and a Filter over what the board already
-  /// filters by: the kind of item and its tags.
+  /// filters by: its tags.
   Widget _toolbar(BuildContext context, {required bool wide}) {
-    final tags = {...state.tags, ...state.taskTags}.toList()..sort();
+    final tags = {...state.tags}.toList()..sort();
     final search = ViewSearch(
       key: const Key('board-search'),
       nav: state.nav,
@@ -206,15 +200,6 @@ class HomeBoard extends StatelessWidget {
       label: 'Filter',
       badge: _filterCount,
       sections: [
-        MenuSection('Kind', [
-          for (final k in HomeKind.values)
-            MenuChoice(
-              'kind-${k.name}',
-              k.label,
-              checked: state.homeKind == k,
-              onPress: () => state.setHomeKind(k),
-            ),
-        ]),
         if (tags.isNotEmpty)
           MenuSection('Tag', [
             for (final tag in tags)
@@ -232,7 +217,6 @@ class HomeBoard extends StatelessWidget {
               'Clear filters',
               checked: false,
               onPress: () {
-                state.setHomeKind(HomeKind.all);
                 if (state.tag != null) state.setTag(state.tag);
               },
             ),
@@ -247,8 +231,7 @@ class HomeBoard extends StatelessWidget {
   bool _canDropOn(NoteDrag d, BoardItem target, String column) {
     if (d.uid == target.uid) return false;
     final item = state.findItem(d.uid);
-    if (item is Task) return state.tasksEditable;
-    return item is Note && state.editable && !AppState.isFolder(item);
+    return item is Note && state.editable && isCard(item);
   }
 
   /// Places the dragged card before or after the card [targetUid] of
@@ -273,26 +256,18 @@ class HomeBoard extends StatelessWidget {
     );
   }
 
-  /// The plus at the right of a column's header: add a note or a task in that
-  /// status. One kind that can be added adds directly; both open a small
-  /// picker. Other is not a status, so it has none.
+  /// The plus at the right of a column's header: add a card in that status.
+  /// Other is not a status, so it has none.
   Widget? _addButton(BuildContext context, String name) {
-    if (name == otherColumn) return null;
-    final canNote = state.editable && state.homeKind != HomeKind.tasks;
-    final canTask =
-        state.supportsTasks &&
-        state.tasksEditable &&
-        state.homeKind != HomeKind.notes;
-    if (!canNote && !canTask) return null;
+    if (name == otherColumn || !state.editable) return null;
     return AddTypeButton(
       id: 'board-add',
       buttonKey: Key('board-add-$name'),
       sheetKey: Key('board-add-sheet-$name'),
       suffix: ' in $name',
-      kinds: [if (canNote) AddKind.note, if (canTask) AddKind.task],
-      onPick: (k) => k == AddKind.note
-          ? showNewNoteDialog(context, state, status: name)
-          : showNewTaskDialog(context, state, status: name),
+      kinds: const [AddKind.card],
+      onPick: (_) =>
+          showNewNoteDialog(context, state, card: true, status: name),
     );
   }
 
@@ -306,17 +281,9 @@ class HomeBoard extends StatelessWidget {
       key: Key('board-drop-$name'),
       accepts: (d) {
         final item = state.findItem(d.uid);
-        if (item is Task) {
-          if (!state.tasksEditable) return false;
-          if (name == 'done' && taskCompletionBlocker(item) != null) {
-            return false;
-          }
-          final s = item.boardStatus;
-          return statusColumn(canonicalStatus(s) ?? s) != name;
-        }
         return item is Note &&
             state.editable &&
-            !AppState.isFolder(item) &&
+            isCard(item) &&
             PlanItem.fromNote(item).status != name;
       },
       onDrop: (d) => state.placeBoardItem(d.uid, name, wholeSpace: wholeSpace),
@@ -325,24 +292,14 @@ class HomeBoard extends StatelessWidget {
         // to the column behind them.
         touchMenu: !state.narrow,
         groups: [
-          if (state.editable && state.homeKind != HomeKind.tasks)
+          if (state.editable)
             [
               NoteMenuItem(
-                'New note in $name…',
-                FLucideIcons.filePlus,
-                () => showNewNoteDialog(context, state, status: name),
+                'New card in $name…',
+                AddKind.card.icon,
+                () =>
+                    showNewNoteDialog(context, state, card: true, status: name),
                 key: Key('menu-board-new-$name'),
-              ),
-            ],
-          if (state.supportsTasks &&
-              state.tasksEditable &&
-              state.homeKind != HomeKind.notes)
-            [
-              NoteMenuItem(
-                'New task in $name…',
-                FLucideIcons.listPlus,
-                () => showNewTaskDialog(context, state, status: name),
-                key: Key('menu-board-new-task-$name'),
               ),
             ],
         ],
@@ -432,16 +389,11 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final task = item.task;
-    final note = item.note;
-    final selected = task != null
-        ? state.peekUid == task.uid || state.mainTaskUid == task.uid
-        : state.peekUid == note!.uid;
+    final note = item.note!;
+    final selected = state.peekUid == note.uid;
     final picked = state.isSelected(item.uid);
-    final plan = note == null ? null : PlanItem.fromNote(note);
-    final allTags = task != null
-        ? state.taskTagsOf(task)
-        : state.noteTagsOf(note!);
+    final plan = PlanItem.fromNote(note);
+    final allTags = state.noteTagsOf(note);
     final shownTags = compact
         ? const <String>[]
         : allTags.take(boardCardMaxTags).toList();
@@ -449,24 +401,16 @@ class _Card extends StatelessWidget {
     // A card's folder is the one it sits in, relative to the scope (the
     // project on its Board tab); the scope folder itself is not shown.
     final folder = compact ? null : state.folderNameOf(item.uid);
-    final snippet = note == null || compact ? '' : noteSnippet(plan!.text);
+    final snippet = compact ? '' : noteSnippet(plan.text);
     // Phone and desktop share one title size (one step under the old desktop
     // title).
     final titleStyle = t.type.bodyStrong;
-    final title = task != null
-        ? OverflowTip(task.summary, maxLines: 3, style: titleStyle)
-        : Text(_cardTitle(note!, plan!), style: titleStyle);
-    final bucket = task != null
-        ? priorityBucket(task.priority)
-        : (plan!.priorityWord ?? 'none');
-    final now = DateTime.now();
-    final due = task == null ? '' : dueLabel(task, now);
-    final late = task != null && !task.isClosed && isTaskOverdue(task, now);
+    final title = Text(_cardTitle(note, plan), style: titleStyle);
+    final bucket = plan.priorityWord;
     final footer = _footer(
       t,
-      bucket: bucket == 'none' ? null : bucket,
-      due: due,
-      late: late,
+      bucket: bucket,
+      progress: state.cardProgress(note.uid),
       tags: shownTags,
       moreTags: moreTags,
       tagCount: allTags.length,
@@ -515,7 +459,6 @@ class _Card extends StatelessWidget {
     );
     final card = CardBox(
       selected: selected || picked,
-      tapKey: task == null ? null : Key('task-card-${task.uid}'),
       onTap: () {
         if (state.selectClick(item.uid)) return;
         state.clickNote(item.uid);
@@ -539,23 +482,21 @@ class _Card extends StatelessWidget {
       // press opens the menu); the grip does.
       child: _keyRow(t, card),
     );
-    final menu = task != null
-        ? TaskContextMenu(state: state, uid: task.uid, child: draggable)
-        : NoteContextMenu(
-            pickable: true,
-            state: state,
-            uid: item.uid,
-            items: [
-              if (state.editable && column != otherColumn)
-                NoteMenuItem(
-                  'New note in $column…',
-                  FLucideIcons.filePlus,
-                  () => showNewNoteDialog(context, state, status: column),
-                  key: Key('menu-card-new-$column'),
-                ),
-            ],
-            child: draggable,
-          );
+    final menu = NoteContextMenu(
+      pickable: true,
+      state: state,
+      uid: item.uid,
+      items: [
+        if (state.editable && column != otherColumn)
+          NoteMenuItem(
+            'New card in $column…',
+            AddKind.card.icon,
+            () => showNewNoteDialog(context, state, card: true, status: column),
+            key: Key('menu-card-new-$column'),
+          ),
+      ],
+      child: draggable,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: t.space.cardGap),
       child: Opacity(
@@ -600,8 +541,7 @@ class _Card extends StatelessWidget {
   Widget _footer(
     Tokens t, {
     required String? bucket,
-    required String due,
-    required bool late,
+    required CardTaskProgress progress,
     required List<String> tags,
     required int moreTags,
     required int tagCount,
@@ -629,7 +569,7 @@ class _Card extends StatelessWidget {
     final gap = SizedBox(width: t.space.cardPadding);
     final parts = <Widget>[
       Icon(
-        kindIcon(item.isTask),
+        kindIcon(false, card: true),
         key: Key('card-kind-$uid'),
         size: t.icons.sm,
         color: t.muted,
@@ -657,15 +597,13 @@ class _Card extends StatelessWidget {
           ],
         ),
       ],
-      if (due.isNotEmpty) ...[
+      if (progress.label != null) ...[
         gap,
-        Flexible(
-          child: pair(
-            FLucideIcons.calendar,
-            txt(due, late ? t.dangerTone : t.muted),
-            late ? t.dangerTone : t.muted,
-            key: Key('card-due-$uid'),
-          ),
+        pair(
+          FLucideIcons.listChecks,
+          txt(progress.label!, t.muted),
+          t.muted,
+          key: Key('card-progress-$uid'),
         ),
       ],
       if (compact && tagCount > 0) ...[
@@ -691,9 +629,9 @@ class _Card extends StatelessWidget {
       ],
     ];
     final label = [
-      item.isTask ? 'Task' : 'Note',
+      'Card',
       if (bucket != null) '$bucket priority',
-      if (due.isNotEmpty) '${late ? 'overdue, ' : ''}due $due',
+      if (progress.label != null) '${progress.done} of ${progress.total} tasks',
       if (tagCount > 0) 'tags ${tags.isEmpty ? '$tagCount' : tags.join(', ')}',
       if (folder != null) 'in $folder',
     ].join(', ');

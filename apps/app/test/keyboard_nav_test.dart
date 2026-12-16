@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/state/app_action.dart';
@@ -70,6 +71,16 @@ Note _folder(String uid, String name) =>
     Note(uid: uid, summary: name, categories: const ['kind-folder']);
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('key tokens and bindings', () {
@@ -176,11 +187,8 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.keyL); // no peek: stays
       expect(s.nav.area, NavArea.main);
-      // Home's only rows (Recent) sit in its right column here, so the first
-      // H crosses to the left column and the next leaves the page for the
-      // panel, then the rail.
-      await _press(t, LogicalKeyboardKey.keyH);
-      expect(s.nav.area, NavArea.main);
+      // My work's only rows (Recent) sit in its right column, the left one
+      // is empty, so H leaves the page for the panel, then the rail.
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.panel);
       await _press(t, LogicalKeyboardKey.keyH);
@@ -376,7 +384,7 @@ void main() {
     testWidgets('Home cards form one list; Enter opens a row', (t) async {
       final s = await pumpTasksApp(
         t,
-        tasks: [mkTask('a', days: 0)],
+        tasks: [mkTask('a', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm')],
         events: [mkEvent('e1', days: 0)],
         size: const Size(1700, 900),
       );
@@ -384,9 +392,9 @@ void main() {
       await t.pumpAndSettle();
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
-      // Wide Home: the left column leads; with no Inbox or Assigned rows,
-      // Tasks comes first.
-      expect(s.nav.cursorId(KeyNav.homeList), 'home-task-a');
+      // Wide My work: the left column leads; with no Inbox rows, Assigned
+      // comes first.
+      expect(s.nav.cursorId(KeyNav.homeList), 'home-assigned-task-a');
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, 'a');
     });
@@ -394,7 +402,10 @@ void main() {
     testWidgets('wide Home: j and k stay in a column, l crosses', (t) async {
       final s = await pumpTasksApp(
         t,
-        tasks: [mkTask('a', days: 0), mkTask('b', days: 0)],
+        tasks: [
+          mkTask('a', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('b', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+        ],
         events: [mkEvent('e1', days: 0)],
         size: const Size(1700, 900),
       );
@@ -403,13 +414,13 @@ void main() {
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
       String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
-      expect(block(), 'tasks');
+      expect(block(), 'assigned');
       for (var i = 0; i < 6; i++) {
         await _press(t, LogicalKeyboardKey.keyJ);
       }
       // Never leaves the left column however far j goes: it stops at the
-      // last row of Tasks.
-      expect(block(), 'tasks');
+      // last row of Assigned.
+      expect(block(), 'assigned');
       await _press(t, LogicalKeyboardKey.keyL);
       expect(block(), 'calendar');
       // The right column runs Upcoming into Recent.
@@ -418,17 +429,15 @@ void main() {
       }
       expect(block(), 'recent');
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(['inbox', 'assigned', 'tasks'], contains(block()));
+      expect(['inbox', 'assigned'], contains(block()));
     });
 
     testWidgets('rail: j k move over sections, Enter picks one', (t) async {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // The user-space section leads: Home, Inbox, Notes, Tasks, Events.
+      // The user-space section leads: Home, Notes, Tasks, Events.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'inbox');
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'notes');
       await _press(t, _j);
@@ -1269,7 +1278,6 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
       await _press(t, _j);
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'tasks');

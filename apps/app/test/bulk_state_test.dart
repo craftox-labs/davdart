@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -12,7 +13,7 @@ Note _note(String uid, {String status = 'todo', String? parent}) => Note(
   summary: 'Note $uid',
   parentUid: parent,
   description: 'status: $status\n\nbody',
-  categories: ['status-$status'],
+  categories: [cardTag, 'status-$status'],
   lastModified: DateTime.utc(2026, 1, 1),
 );
 
@@ -66,6 +67,15 @@ class _MemoryOnlyStore extends MemoryTaskStore {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('toggle, select all, clear; folders cannot be picked', (t) async {
     final s = await _app(t);
     expect(s.selecting, isFalse);

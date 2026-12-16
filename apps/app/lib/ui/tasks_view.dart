@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart' show Note, ProjectIndex;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -21,28 +22,50 @@ import 'table_head.dart';
 import 'theme.dart';
 import 'work_item_row.dart';
 
-/// The workspace Tasks page: one list of every board item (tasks and status
-/// notes, the Overview's own set) across all projects, grouped (Status by
-/// default), with search and Filter and Group menus. Filter, group and the
-/// collapsed groups live in the page (a workspace switch starts them over).
-class WorkspaceTasksPage extends StatefulWidget {
-  const WorkspaceTasksPage({super.key, required this.state, this.now});
+/// The Tasks view: one list of tasks (action items only, never cards or
+/// notes), grouped by due by default, with search and Filter and Group menus.
+/// One component at three levels, set by [scope]: every Space's tasks (My
+/// work, assigned to me by default), the open workspace's across all projects,
+/// or one project's ([projectUid]). Filter, group and the collapsed groups
+/// live in the view (a workspace or project switch starts them over).
+class TasksView extends StatefulWidget {
+  const TasksView({
+    super.key,
+    required this.state,
+    required this.scope,
+    this.projectUid,
+    this.now,
+  }) : assert(scope != TasksScope.project || projectUid != null);
   final AppState state;
+  final TasksScope scope;
+
+  /// The project of a [TasksScope.project] view.
+  final String? projectUid;
 
   /// Clock override for tests.
   final DateTime? now;
 
   @override
-  State<WorkspaceTasksPage> createState() => _WorkspaceTasksPageState();
+  State<TasksView> createState() => _TasksViewState();
 }
 
-class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
+class _TasksViewState extends State<TasksView> {
   final _search = TextEditingController();
-  var _filter = const TaskListFilter();
-  var _by = TaskGroupBy.status;
-  final _folds = GroupFolds();
+  late var _filter = TaskListFilter(
+    showDone: false,
+    assignee: widget.scope == TasksScope.me ? TaskListFilter.mine : null,
+  );
+  var _by = TaskGroupBy.due;
+  // The finished tasks start folded.
+  final _folds = GroupFolds()
+    ..set('due-done', true)
+    ..set('status-done', true);
+
+  // The Space of each other-Space project in the list (My work).
+  Map<String, String> _projectSpace = const {};
 
   AppState get state => widget.state;
+  TasksScope get scope => widget.scope;
 
   @override
   void dispose() {
@@ -61,15 +84,39 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   Widget _build(BuildContext context) {
     final clock = widget.now ?? DateTime.now();
     final ix = state.projectIndex;
+    final openId = state.currentSpaceId ?? '';
+    // My work spans Spaces: its projects are named after their Space, and the
+    // other Spaces' come from their snapshots.
+    final spaced = scope == TasksScope.me && state.hasManySpaces;
+    String named(String space, String name) =>
+        spaced ? '${state.spaceName(space) ?? ''} · $name' : name;
+    String titled(Note p) => p.summary.isEmpty ? 'Untitled' : p.summary;
+    final others = scope == TasksScope.me
+        ? state.otherProjectIndexes
+        : const <String, ProjectIndex>{};
+    _projectSpace = {
+      for (final e in others.entries)
+        for (final p in e.value.projects()) p.uid: e.key,
+    };
     final projects = [
       for (final p in ix.projects())
-        (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
+        (uid: p.uid, name: named(openId, titled(p))),
+      for (final e in others.entries)
+        for (final p in e.value.projects())
+          (uid: p.uid, name: named(e.key, titled(p))),
     ];
-    final entries = taskListEntries(
-      tasks: state.tasks,
-      notes: state.notes,
-      projectOf: (uid) => ix.projectOf(uid)?.uid,
+    final entries = tasksViewEntries(
+      tasks: scope == TasksScope.me
+          ? state.allTasksAll
+          : [for (final t in state.tasks) (spaceId: openId, item: t)],
+      openSpaceId: openId,
+      projectOf: (space, uid) => space == openId
+          ? ix.projectOf(uid)?.uid
+          : others[space]?.projectOf(uid)?.uid,
+      cardTitles: state.cardTitlesAll,
+      me: state.meName,
       now: clock,
+      project: scope == TasksScope.project ? widget.projectUid : null,
     );
     final groups = groupTaskEntries(
       entries,
@@ -77,6 +124,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       filter: _filter,
       projects: projects,
       statusLabel: _statusLabel,
+      mergeUpcoming: true,
     );
     // The tags the page's own items carry: the only ones a filter can keep.
     final tags = tagChoices([for (final e in entries) e.tags]);
@@ -91,7 +139,12 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             WorkItemRow.navIdOf(e.uid),
             uid: e.uid,
             open: (mode) async {
-              await state.openNote(e.uid, mode: mode);
+              final sp = e.spaceId;
+              if (sp == null) {
+                await state.openNote(e.uid, mode: mode);
+              } else {
+                await state.openItemIn(sp, e.uid, mode: mode);
+              }
             },
             hidden: () => _folds.isCollapsed(_groupKey(g)),
           ),
@@ -99,7 +152,11 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
 
     final canAdd = state.supportsTasks && state.tasksEditable;
     return PageScroll(
-      key: const Key('ws-page-tasks'),
+      key: Key(switch (scope) {
+        TasksScope.me => 'me-page-tasks',
+        TasksScope.workspace => 'ws-page-tasks',
+        TasksScope.project => 'proj-page-tasks',
+      }),
       fab: true,
       // No card: the list sits on the page. The cells stack when the page's
       // content is narrower than [Tokens.tableBreakpoint].
@@ -135,13 +192,27 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
   }) {
     final t = tokensOf(context);
     final nameOf = {for (final p in projects) p.uid: p.name};
-    // The user space holds no projects: its page has no Project column, chip
-    // or filter (one that lists only 'No project' says nothing).
-    final showProject = projects.isNotEmpty;
+    // A project's own view names no project. The user space holds no
+    // projects: its page has no Project column, chip or filter (one that
+    // lists only 'No project' says nothing). My work always names where a
+    // task lives (its project, else its Space).
+    final showProject = scope == TasksScope.me
+        ? true
+        : scope == TasksScope.workspace && projects.isNotEmpty;
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
-      if (uid == null) return null;
-      return (name: nameOf[uid] ?? 'Untitled', look: state.projectLookOf(uid));
+      if (uid != null) {
+        final sp = _projectSpace[uid];
+        return (
+          name: nameOf[uid] ?? 'Untitled',
+          look: sp == null ? state.projectLookOf(uid) : state.workspaceLook(sp),
+        );
+      }
+      if (scope != TasksScope.me) return null;
+      final sp = e.spaceId ?? state.currentSpaceId;
+      if (sp == null) return null;
+      final name = state.spaceName(sp);
+      return name == null ? null : (name: name, look: state.workspaceLook(sp));
     }
 
     Widget rows(TaskGroup g) => Column(
@@ -208,7 +279,10 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
                 TableHeadCell('Priority', width: t.sizes.listColPriority),
                 TableHeadCell('Due', width: t.sizes.listColDue),
                 if (showProject)
-                  TableHeadCell('Project', width: t.sizes.listColProject),
+                  TableHeadCell(
+                    scope == TasksScope.me ? 'Workspace' : 'Project',
+                    width: t.sizes.listColProject,
+                  ),
                 TableHeadCell('', width: listMoreWidth(context)),
               ],
             ),
@@ -265,6 +339,42 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       label: 'Filter',
       badge: _filter.active,
       sections: [
+        MenuSection('Assignee', [
+          for (final (id, label) in [
+            (null, 'All'),
+            (TaskListFilter.mine, 'Mine'),
+            (TaskListFilter.unassigned, 'Unassigned'),
+            for (final n in state.assigneeNames)
+              if (n != state.meName) (n, '@$n'),
+          ])
+            MenuChoice(
+              'assignee-${id == null
+                  ? 'all'
+                  : id == TaskListFilter.mine
+                  ? 'mine'
+                  : id == TaskListFilter.unassigned
+                  ? 'unassigned'
+                  : id}',
+              label,
+              checked: _filter.assignee == id,
+              onPress: () => setState(
+                () => _filter = id == null
+                    ? _filter.copyWith(clearAssignee: true)
+                    : _filter.copyWith(assignee: id),
+              ),
+            ),
+        ]),
+        MenuSection('Created', [
+          MenuChoice(
+            'created-me',
+            'Created by me',
+            checked: _filter.createdByMe,
+            onPress: () => setState(
+              () =>
+                  _filter = _filter.copyWith(createdByMe: !_filter.createdByMe),
+            ),
+          ),
+        ]),
         MenuSection('Status', [
           for (final s in WorkspaceStats.statusOrder)
             MenuChoice(
@@ -279,7 +389,7 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               ),
             ),
         ]),
-        if (projects.isNotEmpty)
+        if (projects.isNotEmpty && scope != TasksScope.project)
           MenuSection('Project', [
             for (final (uid, name) in [
               for (final p in projects) (p.uid, p.name),
@@ -312,6 +422,16 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               ),
             ),
         ]),
+        MenuSection('Show', [
+          MenuChoice(
+            'show-done',
+            'Show done',
+            checked: _filter.showDone,
+            onPress: () => setState(
+              () => _filter = _filter.copyWith(showDone: !_filter.showDone),
+            ),
+          ),
+        ]),
         if (_filter.active > 0)
           MenuSection('Reset', [
             MenuChoice(
@@ -319,7 +439,10 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
               'Clear filters',
               checked: false,
               onPress: () => setState(
-                () => _filter = TaskListFilter(query: _filter.query),
+                () => _filter = TaskListFilter(
+                  query: _filter.query,
+                  showDone: _filter.showDone,
+                ),
               ),
             ),
           ]),
@@ -334,12 +457,13 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
       sections: [
         MenuSection('Group by', [
           for (final b in TaskGroupBy.values)
-            MenuChoice(
-              'by-${b.name}',
-              b.label,
-              checked: _by == b,
-              onPress: () => setState(() => _by = b),
-            ),
+            if (b != TaskGroupBy.project || scope != TasksScope.project)
+              MenuChoice(
+                'by-${b.name}',
+                b.label,
+                checked: _by == b,
+                onPress: () => setState(() => _by = b),
+              ),
         ]),
       ],
     );
@@ -350,7 +474,22 @@ class _WorkspaceTasksPageState extends State<WorkspaceTasksPage> {
             outlined: true,
             tooltip: 'New task',
             icon: FLucideIcons.plus,
-            onPress: () => showNewTaskDialog(context, state),
+            onPress: () => showNewTaskDialog(
+              context,
+              state,
+              // Project: that project. Workspace: no parent, so the usual
+              // routing files it in General. My work: the project the last
+              // task was filed under (the dialog's picker changes it).
+              // My work files into the open Space: the dialog names it.
+              spaceLabel: scope == TasksScope.me && state.hasManySpaces
+                  ? state.currentSpaceName
+                  : null,
+              parentUid: switch (scope) {
+                TasksScope.project => widget.projectUid,
+                TasksScope.workspace => null,
+                TasksScope.me => state.lastTaskParentIn(state.currentSpaceId),
+              },
+            ),
           );
     return ListToolbar(
       search: search,

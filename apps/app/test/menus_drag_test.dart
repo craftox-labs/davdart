@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 
@@ -28,13 +29,13 @@ class _Seed implements NoteSource {
       summary: 'Alpha',
       parentUid: 'f',
       description: 'status: backlog\nbody',
-      categories: ['status-backlog'],
+      categories: [cardTag, 'status-backlog'],
     ),
     Note(
       uid: 'b',
       summary: 'Beta',
       description: 'status: doing\nbody',
-      categories: ['status-doing'],
+      categories: [cardTag, 'status-doing'],
     ),
     Note(uid: 'c', summary: 'Gamma'),
   ];
@@ -101,6 +102,16 @@ Future<void> _drag(WidgetTester t, Offset from, Offset to) async {
 String? _parent(AppState s, String uid) => s.tree.find(uid)?.parent?.note.uid;
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('moveNote', () {
     late AppState s;
     setUp(() async {
@@ -259,24 +270,13 @@ void main() {
         find.descendant(of: top, matching: find.text('List')),
         findsNothing,
       );
-      expect(
-        find.descendant(of: top, matching: _k('proj-tab-board')),
-        findsOneWidget,
-      );
-      expect(s.columns().map((c) => c.$1), contains('notes'));
+      expect(_k('proj-tab-board'), findsOneWidget);
+      // Plain notes have no status, so no no-status column.
+      expect(s.columns().map((c) => c.$1), isNot(contains('notes')));
       expect(
         s.columns(includeNoStatus: false).map((c) => c.$1),
         isNot(contains('notes')),
       );
-    });
-
-    testWidgets('a saved board view keeps the no-status column', (t) async {
-      final s = await _pump(t);
-      s.setView(ViewMode.board);
-      await t.runAsync(() => s.saveView('Board'));
-      s.applyView(s.savedViews.single);
-      await t.pumpAndSettle();
-      expect(_k('board-drop-notes'), findsOneWidget);
     });
 
     testWidgets('Home with only plain notes shows the empty state', (t) async {
@@ -351,27 +351,6 @@ void main() {
         Offset(target.center.dx, target.bottom - 20),
       );
       expect(PlanItem.fromNote(s.tree.find('a')!.note).status, 'doing');
-    });
-
-    testWidgets('a card clears its status from the menu', (t) async {
-      final s = await _pumpBoard(t);
-      await t.tap(
-        find.descendant(
-          of: _k('board-drop-backlog'),
-          matching: find.text('Alpha'),
-        ),
-        buttons: kSecondaryButton,
-      );
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-status'));
-      await t.pumpAndSettle();
-      await t.tap(_k('menu-status-none'));
-      await t.pumpAndSettle();
-      expect(PlanItem.fromNote(s.tree.find('a')!.note).status, isNull);
-      expect(
-        s.tree.find('a')!.note.categories,
-        isNot(contains('status-backlog')),
-      );
     });
 
     testWidgets('the peek tab still promotes onto the strip', (t) async {

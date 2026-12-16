@@ -12,6 +12,7 @@
 // the defects are listed one by one. The table is in
 // docs/2026-11-25-mobile-audit.md. apps/app/lib is not changed.
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app.dart';
@@ -172,6 +173,16 @@ Future<void> _addDialog(WidgetTester t, String entry) async {
 }
 
 void main() {
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   // The audit is only worth anything if an overflow in this harness reaches
   // takeException().
   testWidgets('the audit detects an overflow', (t) async {

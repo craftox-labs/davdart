@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/page_header.dart';
 import 'package:davdart_app/ui/top_tab.dart';
@@ -39,6 +40,8 @@ Future<void> _pumpWidget(
 }
 
 void main() {
+  setUp(() => personalSections = true);
+  tearDown(() => personalSections = false);
   const tokens = Tokens.light;
 
   group('TopTabPill alone', () {
@@ -284,6 +287,7 @@ void main() {
       final row = t.widget<PageHeaderRow>(find.byType(PageHeaderRow));
       expect(row.title, isNull);
       expect(row.switcherFirst, isTrue);
+      expect(find.byType(PageSwitcherRow), findsNothing);
       expect(s.mainPageTitle, isNotEmpty);
       expect(_k('page-title'), findsNothing);
     });
@@ -296,7 +300,6 @@ void main() {
       expect(row.actions, isNotEmpty);
       // The project page's tab pill shares this row, centred.
       expect(row.switcher, isNotNull);
-      expect(_k('proj-tabs'), findsOneWidget);
       expect(
         find.descendant(of: _k('top-bar'), matching: _k('proj-tabs')),
         findsOneWidget,

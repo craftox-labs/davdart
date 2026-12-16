@@ -20,6 +20,7 @@ class FlagState extends AppState {
     super.prefs,
     this.readOnly = false,
     this.notesReadOnly = false,
+    super.filesLooseIntoGeneral,
   });
   bool readOnly;
   bool notesReadOnly;
@@ -76,6 +77,7 @@ Future<AppState> pumpTasksApp(
   Space? into,
   TaskStore? taskStore,
   bool propertiesOpen = true,
+  bool general = true,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -105,6 +107,7 @@ Future<AppState> pumpTasksApp(
     prefs: store,
     readOnly: readOnly,
     notesReadOnly: notesReadOnly,
+    filesLooseIntoGeneral: general,
   );
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
@@ -220,15 +223,3 @@ Event mkEvent(
   siblingLines: List.of(siblingLines),
   lastModified: DateTime.now().toUtc(),
 );
-
-/// Narrows the project Board tab to tasks (the Filter's Kind choice, set here
-/// directly; the board is the same unified board).
-Future<void> showTasksBoard(WidgetTester t) async {
-  await t.tap(find.byKey(const Key('proj-tab-board')));
-  await t.pumpAndSettle();
-  t
-      .widget<DavdartApp>(find.byType(DavdartApp))
-      .state
-      .setHomeKind(HomeKind.tasks);
-  await t.pumpAndSettle();
-}

@@ -69,6 +69,43 @@ void main() {
     });
   });
 
+  group('cards', () {
+    test('create, list, get, status rules, convert and migrate-cards',
+        () async {
+      final c = await jcli(['create', 'Card', '--kind', 'card']);
+      final id = (c['item'] as Map)['uid'] as String;
+      expect((c['item'] as Map)['kind'], 'card');
+      expect((c['item'] as Map)['status'], 'backlog');
+      expect(await cli(['create', 'Plain', '--kind', 'note']), 0);
+      out.clear();
+      expect(
+          await cli(['create', 'Work', '--kind', 'note', '--status', 'todo']),
+          0);
+      expect(out.toString(), contains('created card'));
+      out.clear();
+      expect(await cli(['status', 'Plain', 'doing']), 0);
+      expect(out.toString(), contains('now a card'));
+      expect(await cli(['status', 'Plain', 'none']), 1);
+      expect(err.toString(), contains('convert --to note'));
+      await jcli(['convert', 'Plain', '--to', 'note']);
+      expect((await jcli(['get', 'Plain']))['status'], isNull);
+      out.clear();
+      expect(await cli(['list', '--kind', 'card']), 0);
+      expect(out.toString(), contains('Card'));
+      expect(out.toString(), contains('Work'));
+      expect(out.toString(), isNot(contains('Plain')));
+      out.clear();
+      expect(await cli(['list', '--kind', 'note']), 0);
+      expect(out.toString(), contains('Plain'));
+      expect(out.toString(), isNot(contains('Work')));
+      expect((await jcli(['get', id]))['kind'], 'card');
+      out.clear();
+      expect(await cli(['migrate-cards', '--dry-run']), 0);
+      expect(out.toString(), contains('0 note(s) would become cards'));
+      expect(await cli(['migrate-cards']), 3, reason: 'needs --allow-admin');
+    });
+  });
+
   group('--collection', () {
     test(
       'default unchanged, second collection reachable, unknown refused',

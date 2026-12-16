@@ -59,20 +59,14 @@ Future<void> showNewProjectDialog(BuildContext context, AppState state) {
 /// The first row's label in the Projects panel (one place to rename it).
 const projectsOverviewLabel = 'Overview';
 
-/// The workspace pages above the projects, in order (Notes, Tasks, Calendar, as the personal rail). They open in the main
-/// pane and are never tabs.
+/// The workspace pages above the projects: only the Overview, the way back
+/// from a project. Tasks, Calendar (and Notes) are in the page's header
+/// switcher. Pages open in the main pane and are never tabs.
 const _pageEntries = [
   (
     page: WorkspacePage.overview,
     label: projectsOverviewLabel,
     icon: workspaceOverviewIcon,
-  ),
-  (page: WorkspacePage.notes, label: 'Notes', icon: FLucideIcons.fileText),
-  (page: WorkspacePage.tasks, label: 'Tasks', icon: FLucideIcons.listChecks),
-  (
-    page: WorkspacePage.calendar,
-    label: 'Calendar',
-    icon: FLucideIcons.calendar,
   ),
 ];
 
@@ -124,10 +118,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             if (uid == null) {
               state.showHome();
               state.openFolder(null);
-              // The user space's Overview row is its Home.
-              if (state.hasWorkspacePages) {
-                state.showWorkspacePage(page ?? WorkspacePage.overview);
-              }
+              state.showWorkspacePage(page ?? WorkspacePage.overview);
             } else {
               state.openProjectTab(uid);
             }
@@ -136,21 +127,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           if (picked) onPick?.call();
         }
 
-        // Outside the user space: Overview, Tasks, Calendar, Notes, minus the
-        // pages the Space's collection cannot hold; in it, just the Overview
-        // row, which is Home.
-        bool holds(WorkspacePage p) => switch (p) {
-          WorkspacePage.tasks => state.supportsTasks,
-          WorkspacePage.calendar => state.supportsEvents,
-          WorkspacePage.notes || WorkspacePage.inbox => state.supportsNotes,
-          WorkspacePage.overview => true,
-        };
-        final entries = state.hasWorkspacePages
-            ? [
-                for (final p in _pageEntries)
-                  if (holds(p.page)) p,
-              ]
-            : _pageEntries.take(1).toList();
+        final entries = [for (final p in _pageEntries) p];
         final rows = <NavEntry>[
           NavEntry('all', open: (_) => open(null)),
           for (final p in entries)
@@ -319,11 +296,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   id: p.page == WorkspacePage.overview
                       ? 'all'
                       : 'ws-${p.page.name}',
-                  on:
-                      state.workspacePage == p.page ||
-                      (!state.hasWorkspacePages &&
-                          state.atHome &&
-                          scope == null),
+                  on: state.workspacePage == p.page,
                   onPress: () => open(null, p.page),
                   child: Row(
                     children: [

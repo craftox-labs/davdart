@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:flutter/widgets.dart';
@@ -53,7 +54,16 @@ bool _enabled(WidgetTester t, String k) =>
     t.widget<FItem>(_k(k)).enabled ?? true;
 
 void main() {
-  testWidgets('rows: Personal, each project, sub-folders; no containers', (
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
+  testWidgets('rows: Top level, each project, folders; no Projects container', (
     t,
   ) async {
     await _open(t, 'loose');
@@ -61,11 +71,14 @@ void main() {
     expect(_k('move-folder-p'), findsOneWidget);
     expect(_k('move-folder-q'), findsOneWidget);
     expect(_k('move-folder-ps'), findsOneWidget); // sub-folder of a project
-    expect(_k('move-folder-pf'), findsOneWidget); // sub-folder of Personal
-    expect(_k('move-folder-pc'), findsNothing);
+    expect(_k('move-folder-pf'), findsOneWidget); // sub-folder of a folder
+    // A legacy Personal container is an ordinary folder.
+    expect(_k('move-folder-pc'), findsOneWidget);
     expect(_k('move-folder-c'), findsNothing);
     expect(_k('move-folder-top'), findsNothing);
-    for (final k in ['personal', 'p', 'q', 'ps', 'pf']) {
+    // The note is already at the top level.
+    expect(_enabled(t, 'move-folder-personal'), isFalse);
+    for (final k in ['p', 'q', 'ps', 'pf', 'pc']) {
       expect(_enabled(t, 'move-folder-$k'), isTrue, reason: k);
     }
   });

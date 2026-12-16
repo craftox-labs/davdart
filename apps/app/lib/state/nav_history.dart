@@ -1,3 +1,4 @@
+import 'app_state.dart' show MyWorkTab;
 import 'tab_state.dart';
 import 'workspace_session.dart' show WorkspacePage;
 
@@ -6,7 +7,7 @@ import 'workspace_session.dart' show WorkspacePage;
 /// list, and the folder scope a page shows. The Space is not part of it: a
 /// Space switch starts a fresh stack.
 class NavPlace {
-  const NavPlace({this.tab, this.page, this.inboxUid, this.scope});
+  const NavPlace({this.tab, this.page, this.inboxUid, this.scope, this.myTab});
 
   /// A place that is just the tab [t].
   const NavPlace.tab(DocTab t) : this(tab: t);
@@ -20,14 +21,20 @@ class NavPlace {
   /// The Inbox item shown in place of the Inbox list.
   final String? inboxUid;
 
+  /// Home's tab on Home's place (null off Home).
+  final MyWorkTab? myTab;
+
   /// The folder scope of a page (null: the whole Space).
   final String? scope;
 
   /// Home itself, unscoped: the place Back falls back to, never stacked.
   bool get isRoot =>
       tab == null &&
-      (page == null || page == WorkspacePage.overview) &&
+      (page == null ||
+          page == WorkspacePage.overview ||
+          page == WorkspacePage.myWork) &&
       inboxUid == null &&
+      myTab != MyWorkTab.inbox &&
       scope == null;
 
   @override
@@ -36,10 +43,11 @@ class NavPlace {
       other.tab == tab &&
       other.page == page &&
       other.inboxUid == inboxUid &&
-      other.scope == scope;
+      other.scope == scope &&
+      other.myTab == myTab;
 
   @override
-  int get hashCode => Object.hash(tab, page, inboxUid, scope);
+  int get hashCode => Object.hash(tab, page, inboxUid, scope, myTab);
 
   @override
   String toString() => 'NavPlace($tab, $page, $inboxUid, $scope)';

@@ -60,12 +60,11 @@ void main() {
     await s.deleteProject('p');
     await t.pumpAndSettle();
     final undo = s.pendingUndo!;
-    // Deleted: the folder is gone, its children moved to Personal.
+    // Deleted: the folder is gone, its children moved to the top level.
     expect(s.tree.find('p'), isNull);
-    final home = s.personalContainer!.uid;
-    expect(_parent(s, 'pn'), home);
-    expect(s.tasks.firstWhere((k) => k.uid == 'pt').parentUid, home);
-    expect(s.events.firstWhere((e) => e.uid == 'pe').parentUid, home);
+    expect(_parent(s, 'pn'), isNull);
+    expect(s.tasks.firstWhere((k) => k.uid == 'pt').parentUid, isNull);
+    expect(s.events.firstWhere((e) => e.uid == 'pe').parentUid, isNull);
 
     await s.undoBoard(undo);
     await t.pumpAndSettle();

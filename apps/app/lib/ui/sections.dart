@@ -247,13 +247,9 @@ class _WorkspacesGroup extends _Section {
     final other = state.spaces.any((s) => s.id != state.currentSpaceId);
     final currentIsUserSpace =
         state.catalog?.userSpaceId == state.currentSpaceId;
-    // Rows are listed for the cursor but never open anything.
-    // The user space always exists and is not managed here.
-    final userId = state.catalog?.userSpaceId;
-    final listed = [
-      for (final sp in state.spaces)
-        if (sp.id != userId) sp,
-    ];
+    // Rows are listed for the cursor but never open anything. The user space
+    // is listed like any other; its menu offers no remove or delete.
+    final listed = [...state.spaces];
     state.nav.publish('spaces', [
       for (final sp in listed) NavEntry(sp.id, uid: sp.id),
     ]);
@@ -387,15 +383,11 @@ class _WorkspacesGroup extends _Section {
             showNewSpaceDialog(context, state);
           }),
           if (state.currentSpaceId != null) ...[
-            _item(
-              FLucideIcons.settings,
-              currentIsUserSpace ? 'Home settings…' : 'Workspace settings…',
-              () {
-                onPick();
-                showEditWorkspaceDialog(context, state);
-              },
-            ),
-            // Home is never deleted: nothing to offer.
+            _item(FLucideIcons.settings, 'Workspace settings…', () {
+              onPick();
+              showEditWorkspaceDialog(context, state);
+            }),
+            // The user space is never deleted (Inbox captures live in it).
             if (!currentIsUserSpace) ...[
               _item(FLucideIcons.trash2, 'Delete this workspace…', () {
                 onPick();

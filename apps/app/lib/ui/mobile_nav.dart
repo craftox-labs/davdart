@@ -7,6 +7,7 @@ import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart' show SpaceInfo;
 import '../state/app_state.dart';
+import 'section_registry.dart';
 import '../state/event_rules.dart' show wallDay, wallNow;
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
@@ -89,6 +90,15 @@ AddEntry _noteEntry(AppState state, {Note? under}) => AddEntry(
     personal: createsPersonal(state),
   ),
   Section.notes,
+);
+
+AddEntry _cardEntry(AppState state) => AddEntry(
+  'add-card',
+  AddKind.card.label,
+  AddKind.card.icon,
+  (c) =>
+      showNewNoteDialog(c, state, card: true, personal: createsPersonal(state)),
+  Section.tasks,
 );
 
 AddEntry _folderEntry(AppState state, {Note? under}) => AddEntry(
@@ -181,7 +191,7 @@ class AddPlan {
 /// The FAB's entries for [state]'s place, only those valid there:
 /// - a note, task or event page: Comment;
 /// - a folder: note, folder and task inside it;
-/// - a project's Overview: Comment, then note, task, event; its Board a task,
+/// - a project's Overview: Comment, then note, task, event; its Board a card, Tasks a task,
 ///   Calendar an event, Notes a note and folder;
 /// - the Inbox: Capture; Tasks a task; Notes a note and folder; Calendar an
 ///   event then a task, on the picked day;
@@ -205,7 +215,8 @@ AddPlan addPlan(AppState state) {
   final project = state.mainProjectUid;
   if (project != null) {
     return AddPlan(switch (state.mainProjectTab) {
-      ProjectTab.board => [if (state.tasksEditable) _taskEntry(state)],
+      ProjectTab.tasks => [if (state.tasksEditable) _taskEntry(state)],
+      ProjectTab.board => [if (state.editable) _cardEntry(state)],
       ProjectTab.calendar => [
         if (state.eventsEditable)
           _eventEntry(state, day: state.ownCalendarDay ?? _today()),
@@ -255,6 +266,11 @@ AddPlan addPlan(AppState state) {
         _calendarEntries(state, state.ownCalendarDay ?? state.homeDay),
       );
     case _:
+      // My work (the user space's Home): Inbox capture only, no personal
+      // note, task or event creation from the Me layer.
+      if (!personalSections && state.isUserSpaceMounted) {
+        return AddPlan([if (state.inboxEditable) _captureEntry(state)]);
+      }
       return AddPlan(addEntries(state));
   }
 }
@@ -353,7 +369,7 @@ class MobileBar extends StatelessWidget {
             ),
             IconAction(
               key: const Key('bar-home'),
-              tooltip: 'Home',
+              tooltip: homeLabel,
               icon: FLucideIcons.house,
               onPress: onHome,
             ),
@@ -442,29 +458,14 @@ class SideMenuPage extends StatelessWidget {
       // visible (dimmed) beside it and a tap there closes it.
       child: LayoutBuilder(
         builder: (context, box) {
-          final t = tokensOf(context);
-          final panel = phoneMenuHasPanel(state);
-          final stripWidth = t.sizes.rail;
-          // With a panel the menu fills the body (strip plus panel, no page
-          // sliver, no scrim); the strip alone is a narrow drawer over a scrim.
-          final width = panel ? box.maxWidth : stripWidth;
+          // The menu fills the body: the strip plus the Projects panel.
           return Stack(
             children: [
-              if (!panel)
-                Positioned.fill(
-                  child: FTappable(
-                    key: const Key('side-menu-scrim'),
-                    semanticsLabel: 'Close menu',
-                    behavior: HitTestBehavior.opaque,
-                    onPress: onClose,
-                    child: ColoredBox(color: t.barrier),
-                  ),
-                ),
               Positioned(
                 left: 0,
                 top: 0,
                 bottom: 0,
-                width: width,
+                width: box.maxWidth,
                 child: FScaffold(
                   childPad: false,
                   // Inside the shell's scaffold, which already makes room for
@@ -475,18 +476,17 @@ class SideMenuPage extends StatelessWidget {
                       // The desktop rail, without its logo: Spaces, the
                       // sections and Settings, one tap each.
                       IconRail(state: state, strip: true, onPage: onClose),
-                      if (panel)
-                        Expanded(
-                          child: AreaMark(
-                            nav: state.nav,
-                            area: NavArea.panel,
-                            child: sectionBody(
-                              state,
-                              visibleSection(state),
-                              onClose,
-                            ),
+                      Expanded(
+                        child: AreaMark(
+                          nav: state.nav,
+                          area: NavArea.panel,
+                          child: sectionBody(
+                            state,
+                            visibleSection(state),
+                            onClose,
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -551,8 +551,8 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     }
   }
 
-  /// The Spaces the grid lists, each with its open tabs: the user's own
-  /// first, then the other visible Spaces, then any hidden one that still has
+  /// The Spaces the grid lists, each with its open tabs: the visible Spaces in
+  /// catalog order, then any hidden one that still has
   /// tabs. A tab with no workspace (one fixed source) belongs to the open one.
   List<(SpaceInfo?, List<DocTab>)> _groups() {
     final state = widget.state;
@@ -644,14 +644,13 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
   /// of its open tabs. A tap opens that Space's Home; it cannot be closed.
   Widget _spaceRow(Tokens t, SpaceInfo? sp, int count) {
     final state = widget.state;
-    final isUser = sp == null || sp.id == state.catalog?.userSpaceId;
     final here = sp == null || sp.id == state.currentSpaceId;
-    final name = sp == null ? state.homeTitle : (isUser ? 'Home' : sp.name);
+    final name = sp == null ? state.homeTitle : sp.name;
     return AppRow(
-      tapKey: Key(isUser ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
+      tapKey: Key(sp == null ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
       selected: here && state.activeTab == null,
       onPress: () {
-        if (sp == null || (isUser && here)) {
+        if (sp == null) {
           widget.onOpen(null);
         } else {
           widget.onDone();

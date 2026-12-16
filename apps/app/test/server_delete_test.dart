@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -56,7 +57,12 @@ Future<(AppState, List<String>, Directory)> _setup({
     httpClient: client,
     backupDir: tmp.path,
   );
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await s.load();
   await s.signIn('tm', 'pw');
   if (openWork) {
@@ -82,6 +88,15 @@ bool _goEnabled(WidgetTester t) =>
     null;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('the typed name gates the delete; success removes the Space', (
     t,
   ) async {
@@ -92,7 +107,7 @@ void main() {
       find.textContaining('permanently deletes the workspace'),
       findsOneWidget,
     );
-    expect(find.textContaining('1 item'), findsOneWidget);
+    expect(find.textContaining('with 1 item'), findsOneWidget);
     expect(_goEnabled(t), isFalse);
     await t.enterText(find.byKey(const Key('server-delete-name')), 'work');
     await t.pump();
@@ -176,8 +191,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The user space (the open one) is not listed in Account.
-    expect(find.byKey(Key('space-${s.catalog!.current}')), findsNothing);
+    // The user space (the open one) is listed in Account like any other.
+    expect(find.byKey(Key('space-${s.catalog!.current}')), findsOneWidget);
     await t.tap(find.byKey(Key('space-${work.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('ws-menu-delete-server-${work.id}')));
