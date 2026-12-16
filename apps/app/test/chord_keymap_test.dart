@@ -52,8 +52,16 @@ Future<bool> _chord(WidgetTester t, Chord c) async {
 Chord _c(String s) => Chord.parse(s)!;
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {

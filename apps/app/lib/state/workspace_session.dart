@@ -286,6 +286,9 @@ class WorkspaceSession extends ChangeNotifier {
   String? error;
   Future<void>? projectsBusy;
 
+  /// The in-flight General-project ensure (the create guard).
+  Future<void>? generalBusy;
+
   /// A type the collection does not advertise but already holds items of.
   bool heldTasks = false, heldEvents = false;
 

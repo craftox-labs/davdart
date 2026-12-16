@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -66,6 +67,17 @@ Finder _field(String key) =>
     find.descendant(of: _k(key), matching: find.byType(EditableText));
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
+
   testWidgets('lists every note grouped by project, folders are not rows', (
     t,
   ) async {

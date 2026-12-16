@@ -105,8 +105,18 @@ Future<AppState> _twoSpaceApp(
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
   group('rail and panel', () {
     testWidgets(
       'rail item opens the Projects panel with one line per project',

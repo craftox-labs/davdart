@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -82,6 +83,17 @@ bool _goEnabled(WidgetTester t) =>
     null;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
+
   testWidgets('the typed name gates the delete; success removes the Space', (
     t,
   ) async {
@@ -92,7 +104,7 @@ void main() {
       find.textContaining('permanently deletes the workspace'),
       findsOneWidget,
     );
-    expect(find.textContaining('1 item'), findsOneWidget);
+    expect(find.textContaining('with 1 item'), findsOneWidget);
     expect(_goEnabled(t), isFalse);
     await t.enterText(find.byKey(const Key('server-delete-name')), 'work');
     await t.pump();

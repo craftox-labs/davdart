@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 
+import '../ui/section_registry.dart' show workspaceListPages;
 import 'app_state.dart';
 
 /// What a parent target is, so a picker can mark it.
@@ -29,7 +30,9 @@ List<ParentTarget> parentTargets(
   Set<String> exclude = const {},
 }) {
   final targets = <ParentTarget>[
-    const ParentTarget(null, 'Top level', ParentKind.top, 0),
+    // Moves go to a project while the workspace list pages are off.
+    if (workspaceListPages)
+      const ParentTarget(null, 'Top level', ParentKind.top, 0),
   ];
   final task = state.taskById(forUid) != null;
   // An item that does not exist yet (a new-item dialog) has no subtree to avoid.

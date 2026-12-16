@@ -13,10 +13,11 @@ import 'grid.dart';
 import 'chips.dart';
 import 'empty_state.dart';
 import 'page_layout.dart';
+import 'parts.dart' show ActionButton;
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
-import 'section_registry.dart' show workspaceOverviewIcon;
+import 'section_registry.dart' show workspaceListPages, workspaceOverviewIcon;
 import 'table_head.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -54,15 +55,49 @@ class WorkspaceOverviewPage extends StatelessWidget {
     );
   }
 
+  /// Shown while the workspace has notes, tasks or events outside every
+  /// project: one press files them all into General (one Undo).
+  Widget _looseCard() {
+    final n = state.looseItemUids.length;
+    return SectionCard(
+      key: const Key('ws-loose'),
+      title: 'Outside projects',
+      children: [
+        Text(
+          '$n item${n == 1 ? '' : 's'} not in a project',
+          key: const Key('ws-loose-count'),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionButton(
+            'Move to General',
+            key: const Key('ws-loose-move'),
+            onPress: (_) => state.moveLooseToGeneral(),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
-    // A tile opens the page it counts: Tasks and Calendar are workspace
-    // pages; Projects scrolls to the Portfolio card.
+    // A tile opens the page it counts: Calendar is a workspace page; Projects
+    // scrolls to the Portfolio card. The Tasks tiles open the Board of the
+    // workspace's one project (workspace-level Tasks is off, see
+    // workspaceListPages); with several projects they have no single target.
     VoidCallback? toPage(WorkspacePage p, bool held) =>
         !held ? null : () => state.guarded(() => state.showWorkspacePage(p));
-    final toTasks = toPage(WorkspacePage.tasks, state.supportsTasks);
+    final only = state.projectIndex.projects();
+    final VoidCallback? toTasks = workspaceListPages
+        ? toPage(WorkspacePage.tasks, state.supportsTasks)
+        : only.length == 1 && state.supportsTasks
+        ? () => state.guarded(() {
+            state.openProjectTab(only.first.uid);
+            state.setProjectTab(only.first.uid, ProjectTab.board);
+          })
+        : null;
     final tiles = StatTiles(
       keyPrefix: 'ws-tile',
       spread: true,
@@ -123,6 +158,8 @@ class WorkspaceOverviewPage extends StatelessWidget {
             child: CardStack(
               children: [
                 tiles,
+                if (state.editable && state.looseItemUids.isNotEmpty)
+                  _looseCard(),
                 AboutCard(
                   // One card per workspace: a switch drops an open edit
                   // (its draft is cancelled), and Save writes to the

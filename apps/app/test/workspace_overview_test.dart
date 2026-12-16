@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
@@ -72,6 +73,15 @@ bool _lit(WidgetTester t, String key) => t
     .selected;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   figures();
   homeTab();
   userSpaceAndRecurring();
@@ -253,6 +263,7 @@ void main() {
       // column, every neighbouring pair one gap apart.
       final stack = [
         tiles[2],
+        if (t.any(find.byKey(const Key('ws-loose')))) r('ws-loose'),
         r('ws-about'),
         r('ws-portfolio'),
         r('ws-by-status'),

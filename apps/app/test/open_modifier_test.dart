@@ -131,8 +131,16 @@ Future<AppState> _state({
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 

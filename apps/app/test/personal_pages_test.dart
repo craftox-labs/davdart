@@ -51,8 +51,18 @@ String? _activeRail(WidgetTester t) {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
   group('personal pages in the user space', () {
     testWidgets('each personal rail item shows its page, folded', (t) async {
       final (s, _) = await _app(t);

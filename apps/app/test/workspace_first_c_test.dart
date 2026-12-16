@@ -14,6 +14,15 @@ import 'tasks_helper.dart';
 
 /// Stage C: the user space is an ordinary workspace; My work is a global view.
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   Future<(AppState, String)> app() async {
     final prefs = MemoryStorage();
     final c = catalogWithPlanning(

@@ -71,8 +71,16 @@ Note _folder(String uid, String name) =>
     Note(uid: uid, summary: name, categories: const ['kind-folder']);
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('key tokens and bindings', () {

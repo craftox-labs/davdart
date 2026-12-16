@@ -18,7 +18,7 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'move_space_dialog.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart' show workspaceOverviewIcon;
+import 'section_registry.dart' show workspaceOverviewIcon, workspaceListPages;
 import 'section_label.dart';
 import 'parts.dart';
 import 'side_panel.dart';
@@ -133,12 +133,13 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           if (picked) onPick?.call();
         }
 
-        // Overview, Tasks, Calendar, Notes, minus the pages the Space's
+        // Overview, Calendar (Tasks and Notes while workspaceListPages), minus the pages the Space's
         // collection cannot hold.
         bool holds(WorkspacePage p) => switch (p) {
-          WorkspacePage.tasks => state.supportsTasks,
+          WorkspacePage.tasks => workspaceListPages && state.supportsTasks,
           WorkspacePage.calendar => state.supportsEvents,
-          WorkspacePage.notes || WorkspacePage.inbox => state.supportsNotes,
+          WorkspacePage.notes => workspaceListPages && state.supportsNotes,
+          WorkspacePage.inbox => state.supportsNotes,
           WorkspacePage.overview || WorkspacePage.myWork => true,
         };
         final entries = [

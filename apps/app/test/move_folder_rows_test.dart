@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:flutter/widgets.dart';
@@ -53,6 +54,15 @@ bool _enabled(WidgetTester t, String k) =>
     t.widget<FItem>(_k(k)).enabled ?? true;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('rows: Top level, each project, folders; no Projects container', (
     t,
   ) async {

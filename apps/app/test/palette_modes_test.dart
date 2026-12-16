@@ -73,8 +73,16 @@ Future<(AppState, SpaceInfo)> _catalogApp(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('modes', () {
     test('prefixes pick a mode and Tab cycles three of them', () {
       expect(PaletteMode.forPrefix('/'), PaletteMode.all);

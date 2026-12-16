@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -96,6 +97,15 @@ Future<void> _reply(WidgetTester t, String text) async {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   testWidgets('card insets: comment content and body text share one left x; '
       'a headerless card pads top and bottom alike', (t) async {
     await _app(t);

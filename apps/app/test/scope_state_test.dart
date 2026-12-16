@@ -1,3 +1,4 @@
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -23,6 +24,17 @@ String _folderUid(AppState s, String name) =>
     s.notes.firstWhere((n) => n.summary == name).uid;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
+
   test('the folder scope comes back after a Space switch', () async {
     final prefs = MemoryStorage();
     final s = await _open(prefs);

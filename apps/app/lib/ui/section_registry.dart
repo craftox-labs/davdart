@@ -69,6 +69,20 @@ class SectionDef {
 /// pages are never affected.
 bool personalSections = false;
 
+/// The switch for the workspace-level Tasks and Notes pages (workspace-first
+/// F: everything lives in a project, the workspace keeps Overview, Calendar
+/// and Projects). False hides their panel entries, `go.*` actions and chords,
+/// the Overview links to them, the phone menu rows and the move dialogs' "Top
+/// level" target; a route to either page lands on the Overview. The pages
+/// and their code stay; true restores them. A plain variable so tests of the
+/// kept code can flip it.
+bool workspaceListPages = false;
+
+/// The switch for a project's Calendar tab (its views are Overview, Board and
+/// Notes while false). The tab and its code stay; true restores it. A stored
+/// Calendar tab opens on the Overview while false.
+bool projectCalendarTab = false;
+
 /// The user-facing label of the Home place (its id stays `home`).
 const homeLabel = 'My work';
 
@@ -159,8 +173,8 @@ const List<SectionDef> sectionDefs = [
 /// three kinds in the personal rail's own order (read from [sectionDefs], so
 /// the two cannot drift): Notes, Board, Calendar. Board has no panel of its
 /// own yet and opens the scoped Tasks list.
-final List<({String id, String label, IconData icon, Section section})>
-projectViews = [
+List<({String id, String label, IconData icon, Section section})>
+get projectViews => [
   (
     id: 'overview',
     label: 'Overview',
@@ -168,7 +182,8 @@ projectViews = [
     section: Section.overview,
   ),
   for (final d in sectionDefs)
-    if (const {'notes', 'tasks', 'events'}.contains(d.id))
+    if (const {'notes', 'tasks', 'events'}.contains(d.id) &&
+        (d.id != 'events' || projectCalendarTab))
       if (d.id == 'tasks')
         (
           id: 'board',

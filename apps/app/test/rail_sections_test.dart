@@ -23,8 +23,16 @@ Future<void> _end(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('rail sections', () {
     testWidgets('each personal item shows its page in the main area', (
       t,

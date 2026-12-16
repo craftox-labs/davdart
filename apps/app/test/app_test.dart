@@ -110,8 +110,18 @@ String textOfKey(WidgetTester t, String key) =>
     t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
   group('AppState', () {
     test('groups the board by status and filters by query and tag', () async {
       final s = AppState(FakeSource(sample));

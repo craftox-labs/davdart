@@ -47,8 +47,16 @@ Future<AppState> _page(
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('Tasks page', () {
     testWidgets('a row opens per the open setting; double click promotes', (
       t,

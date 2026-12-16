@@ -81,8 +81,16 @@ final _noChevron = find.byWidgetPredicate(
 );
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   for (final size in _phones) {
     group('narrow at $size', () {
       final short = size == _phones.first;

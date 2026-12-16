@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/app_action.dart';
@@ -46,6 +47,15 @@ Future<AppState> _tasks(WidgetTester t, {Size? size}) async {
 String _count(WidgetTester t) => t.widget<Text>(_k('bulk-count')).data!;
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('mouse', () {

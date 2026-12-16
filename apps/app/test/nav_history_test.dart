@@ -23,8 +23,16 @@ const _pc = NavPlace.tab(_c);
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   group('NavHistory', () {
     test('push and pop come back newest first', () {
       final h = NavHistory()..push(_pa);

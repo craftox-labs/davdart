@@ -50,10 +50,18 @@ Future<AppState> _app(WidgetTester t) => pumpTasksApp(
 );
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
 
-  testWidgets('personal new items go to the top level, no container made', (
+  testWidgets('personal new items go into General, no container made', (
     t,
   ) async {
     final s = await _app(t);
@@ -70,15 +78,15 @@ void main() {
     expect(s.notes.any(isPersonalContainer), isFalse);
     expect(
       s.notes.firstWhere((n) => n.summary == 'Personal note').parentUid,
-      isNull,
+      s.generalProject!.uid,
     );
     expect(
       s.tasks.firstWhere((k) => k.summary == 'Personal task').parentUid,
-      isNull,
+      s.generalProject!.uid,
     );
     expect(
       s.events.firstWhere((k) => k.summary == 'Personal event').parentUid,
-      isNull,
+      s.generalProject!.uid,
     );
   });
 

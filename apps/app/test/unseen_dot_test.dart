@@ -34,8 +34,16 @@ Task _task(String uid, {List<String> extra = const []}) => Task(
 );
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SeenStore', () {

@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -25,6 +26,17 @@ AppState _app(SpaceCatalog c, MemoryStorage m) => AppState(
 );
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
+
   group('catalog', () {
     test('a new install has no Space and no current one', () {
       final c = SpaceCatalog(MemoryStorage(), planningSeed: _Seed());

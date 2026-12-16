@@ -75,8 +75,16 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   for (final side in LayoutSide.values) {
     testWidgets('every active rail item joins the content, ${side.name}', (
       t,

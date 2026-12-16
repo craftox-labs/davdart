@@ -13,11 +13,15 @@ class Destination {
   final bool personal;
 }
 
-/// "Personal", "Top level" or the folder path (Project / Folder).
+/// "General" (nothing chosen) or the folder path (Project / Folder).
 String destinationLabel(AppState state, Destination d) {
   final uid = d.uid;
   final node = uid == null ? null : state.tree.find(uid);
-  if (node == null) return d.personal ? 'Personal' : 'Top level';
+  if (node == null) {
+    // Nothing chosen: the item goes into the workspace's General project.
+    final g = state.generalProject;
+    return g == null || g.summary.isEmpty ? AppState.generalTitle : g.summary;
+  }
   final names = <String>[];
   for (var n = node; ;) {
     names.insert(0, n.note.summary.isEmpty ? 'Untitled' : n.note.summary);

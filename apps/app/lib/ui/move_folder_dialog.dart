@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'parts.dart';
+import 'section_registry.dart' show workspaceListPages;
 import 'theme.dart';
 
 /// Moves a note to the top level, a project or a folder of this Space. Folders
@@ -183,16 +184,18 @@ Future<void> _showFolderTargets(
                 enabled: true,
                 onPress: onNewFolder,
               ),
-            // The workspace's top level.
-            row(
-              null,
-              'Top level',
-              0,
-              FLucideIcons.arrowUpToLine,
-              keyName: 'personal',
-              enabled: personalEnabled,
-              onPress: onPersonal,
-            ),
+            // The workspace's top level; moves go to a project while the
+            // workspace list pages are off.
+            if (workspaceListPages)
+              row(
+                null,
+                'Top level',
+                0,
+                FLucideIcons.arrowUpToLine,
+                keyName: 'personal',
+                enabled: personalEnabled,
+                onPress: onPersonal,
+              ),
             for (final p in projects)
               row(
                 p.uid,

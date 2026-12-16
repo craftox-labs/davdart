@@ -11,7 +11,8 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
-import '../ui/section_registry.dart' show personalSectionHidden;
+import '../ui/section_registry.dart'
+    show personalSectionHidden, projectCalendarTab, workspaceListPages;
 import 'entity_look.dart';
 import 'agents_roster.dart';
 import 'board_item.dart';
@@ -893,6 +894,12 @@ class AppState extends ChangeNotifier {
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
   /// place (clearing the scope) and puts the page there. No tab is made.
   void showWorkspacePage(WorkspacePage p) {
+    // The Tasks and Notes pages are switched off (workspaceListPages): their
+    // routes land on the Overview.
+    if (!workspaceListPages &&
+        (p == WorkspacePage.tasks || p == WorkspacePage.notes)) {
+      p = WorkspacePage.overview;
+    }
     final was = workspacePage;
     final from = currentPlace;
     _showHomePlace();
@@ -2737,11 +2744,14 @@ class AppState extends ChangeNotifier {
       switch (prefs?.read('davdart.proj.tab.v1.$_spaceKey.$uid')) {
         'board' => ProjectTab.board,
         'notes' => ProjectTab.notes,
-        'calendar' => ProjectTab.calendar,
+        'calendar' when projectCalendarTab => ProjectTab.calendar,
         _ => ProjectTab.overview,
       };
 
   void setProjectTab(String uid, ProjectTab tab) {
+    if (tab == ProjectTab.calendar && !projectCalendarTab) {
+      tab = ProjectTab.overview;
+    }
     if (projectTab(uid) == tab) return;
     prefs?.write('davdart.proj.tab.v1.$_spaceKey.$uid', tab.name);
     notifyListeners();
@@ -2966,7 +2976,11 @@ class AppState extends ChangeNotifier {
     String text = '',
     bool open = true,
   }) async {
-    final n = _newFolder(title, parentUid: parentUid, text: text);
+    // No folder chosen: it goes into General like any other loose item.
+    final parent =
+        parentUid ??
+        (filesLooseIntoGeneral ? await ensureGeneralProject() : null);
+    final n = _newFolder(title, parentUid: parent, text: text);
     if (n == null) return null;
     await _save(n);
     if (error != null) return null;
@@ -3149,6 +3163,7 @@ class AppState extends ChangeNotifier {
     String text = '',
     String? colour,
     String? icon,
+    bool open = true,
   }) async {
     if (title.trim().isEmpty || !editable) return null;
     final src = source;
@@ -3176,7 +3191,7 @@ class AppState extends ChangeNotifier {
       n.icon = icon;
       await _save(n);
       if (session.stale(src) || error != null) return null;
-      openFolder(n.uid);
+      if (open) openFolder(n.uid);
       return n.uid;
     } finally {
       _projectsBusy = null;
@@ -3186,6 +3201,125 @@ class AppState extends ChangeNotifier {
 
   Future<void>? get _projectsBusy => session.projectsBusy;
   set _projectsBusy(Future<void>? v) => session.projectsBusy = v;
+
+  /// The name of the default project every workspace takes loose items into.
+  static const generalTitle = 'General';
+
+  /// Whether a note, task, event or folder made with no parent is filed into
+  /// General. Always true in the app; tests of unrelated mechanics switch it
+  /// off so their fixtures stay flat.
+  @visibleForTesting
+  static bool filesLooseIntoGeneral = true;
+
+  /// The workspace's General project (the oldest named so), or null.
+  Note? get generalProject {
+    for (final p in projectIndex.projects()) {
+      if (p.summary.trim().toLowerCase() == generalTitle.toLowerCase()) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  /// The General project's uid, created (without opening it) when the
+  /// workspace has none. Null in a read-only workspace or when the save
+  /// fails. Concurrent calls share one create: a second waits, then finds it.
+  Future<String?> ensureGeneralProject() async {
+    if (!editable) return null;
+    final src = source;
+    while (session.generalBusy != null) {
+      await session.generalBusy;
+    }
+    if (session.stale(src)) return null;
+    final existing = generalProject;
+    if (existing != null) return existing.uid;
+    final done = Completer<void>();
+    session.generalBusy = done.future;
+    try {
+      final uid = await addProject(generalTitle, open: false);
+      if (uid == null || session.stale(src)) return null;
+      // A sync may have landed one meanwhile: the oldest wins.
+      return generalProject?.uid ?? uid;
+    } finally {
+      session.generalBusy = null;
+      done.complete();
+    }
+  }
+
+  /// Whether [uid] (a note, task or event) has no project above it.
+  bool _isLoose(String uid) => projectIndex.projectOf(uid) == null;
+
+  /// The items outside every project, for the Overview's "not in a project"
+  /// card: notes, tasks and events; folders and containers are not counted.
+  List<String> get looseItemUids => [
+    for (final n in notes)
+      if (!isFolderNote(n) && _isLoose(n.uid)) n.uid,
+    for (final t in tasks)
+      if (_isLoose(t.uid)) t.uid,
+    for (final e in events)
+      if (_isLoose(e.uid)) e.uid,
+  ];
+
+  /// What moves to reach every loose item: the loose items and the folders
+  /// holding some, sitting at the top (no parent, a parent that is gone, or
+  /// directly under a Projects container). Subtrees come along.
+  List<String> get _looseRoots {
+    final ix = projectIndex;
+    bool top(String? parent) {
+      if (parent == null) return true;
+      final p = tree.find(parent)?.note;
+      return p == null ? findItem(parent) == null : isProjectsContainer(p);
+    }
+
+    final loose = looseItemUids;
+    return [
+      for (final n in notes)
+        if (!isProjectsContainer(n) &&
+            !ix.isProject(n.uid) &&
+            top(n.parentUid) &&
+            (!isFolderNote(n) || loose.any((u) => ix.isUnder(u, n.uid))))
+          n.uid,
+      for (final t in tasks)
+        if (top(t.parentUid) && _isLoose(t.uid)) t.uid,
+      for (final e in events)
+        if (top(e.parentUid) && _isLoose(e.uid)) e.uid,
+    ];
+  }
+
+  /// Moves every item outside a project into General (created when needed),
+  /// as one change with one Undo. Returns how many items were outside.
+  Future<int> moveLooseToGeneral() async {
+    if (!editable || _undoBatch != null) return 0;
+    final count = looseItemUids.length;
+    if (count == 0) return 0;
+    final general = await ensureGeneralProject();
+    if (general == null) return 0;
+    final batch = _undoBatch = [];
+    try {
+      for (final uid in _looseRoots) {
+        error = null;
+        final mark = batch.length;
+        final ok = switch (findItem(uid)) {
+          Task _ => await setTaskParent(uid, general),
+          Event _ => await setEventParent(uid, general),
+          Note _ => await setNoteParent(uid, general),
+          _ => false,
+        };
+        if (!ok || error != null) {
+          if (batch.length > mark) batch.removeRange(mark, batch.length);
+        }
+      }
+    } finally {
+      _undoBatch = null;
+    }
+    if (batch.isNotEmpty) {
+      _postUndo(
+        'Moved $count item${count == 1 ? '' : 's'} to General',
+        () => _undoAll(batch),
+      );
+    }
+    return count;
+  }
 
   bool get loading => session.loading;
   set loading(bool v) => session.loading = v;
@@ -4000,13 +4134,16 @@ class AppState extends ChangeNotifier {
   }) async {
     final t = title.trim();
     if (t.isEmpty) return;
-    final now = DateTime.now().toUtc();
-    // Nothing loose under a Projects container (same rule as tasks/events).
+    // Nothing loose under a Projects container (same rule as tasks/events),
+    // and nothing at the top level: it goes into General.
     final pn = parentUid == null ? null : tree.find(parentUid)?.note;
+    var parent = pn != null && isProjectsContainer(pn) ? null : parentUid;
+    if (filesLooseIntoGeneral) parent ??= await ensureGeneralProject();
+    final now = DateTime.now().toUtc();
     final n = Note(
       uid: newUid(),
       summary: t,
-      parentUid: pn != null && isProjectsContainer(pn) ? null : parentUid,
+      parentUid: parent,
       created: now,
       lastModified: now,
     );
@@ -4645,10 +4782,11 @@ class AppState extends ChangeNotifier {
   }) async {
     final t = title.trim();
     if (t.isEmpty) return null;
-    final now = DateTime.now().toUtc();
-    final parent = personal && parentUid == null
+    var parent = personal && parentUid == null
         ? null
         : _parentOrScope(parentUid);
+    if (filesLooseIntoGeneral) parent ??= await ensureGeneralProject();
+    final now = DateTime.now().toUtc();
     final task = Task(
       uid: newUid(),
       summary: t,
@@ -5274,6 +5412,10 @@ class AppState extends ChangeNotifier {
   }) async {
     final t = title.trim();
     if (t.isEmpty) return null;
+    var parent = personal && parentUid == null
+        ? null
+        : _parentOrScope(parentUid);
+    if (filesLooseIntoGeneral) parent ??= await ensureGeneralProject();
     final now = DateTime.now().toUtc();
     final first = allDay ? wallDay(start) : start;
     ICalDate? last;
@@ -5292,9 +5434,7 @@ class AppState extends ChangeNotifier {
       description: description ?? '',
       location: location.trim(),
       categories: plainTags(tags),
-      parentUid: personal && parentUid == null
-          ? null
-          : _parentOrScope(parentUid),
+      parentUid: parent,
       dtstart: eventDate(first, allDay: allDay),
       dtend: last,
       created: now,

@@ -42,8 +42,16 @@ List<String> _items(WidgetTester t, String id) => [
 ];
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   testWidgets('the menu opens from the panel header, the page header and a '
       'rail avatar with the same items', (t) async {
     final (s, other, third) = await _app(t);

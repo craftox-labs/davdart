@@ -53,8 +53,16 @@ AppState _app(SpaceCatalog c, MemoryStorage m) =>
     AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   test('a VEVENT,VTODO collection is listed and supports no notes', () async {
     final seen = <String>[];
     final m = MemoryStorage();

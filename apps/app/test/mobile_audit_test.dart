@@ -173,8 +173,16 @@ Future<void> _addDialog(WidgetTester t, String entry) async {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
+  setUp(() {
+    personalSections = true;
+    workspaceListPages = true;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    personalSections = false;
+    workspaceListPages = false;
+    projectCalendarTab = false;
+  });
   // The audit is only worth anything if an overflow in this harness reaches
   // takeException().
   testWidgets('the audit detects an overflow', (t) async {

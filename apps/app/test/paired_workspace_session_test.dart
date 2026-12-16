@@ -1,4 +1,5 @@
 import 'package:davdart/davdart.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -21,6 +22,17 @@ SpaceCatalog pairedCatalog(MemoryStorage storage, [Account? account]) {
 }
 
 void main() {
+  setUp(() {
+    workspaceListPages = true;
+    AppState.filesLooseIntoGeneral = false;
+    projectCalendarTab = true;
+  });
+  tearDown(() {
+    workspaceListPages = false;
+    AppState.filesLooseIntoGeneral = true;
+    projectCalendarTab = false;
+  });
+
   test('sourceFor passes the calendar path and sign-out clears it', () {
     final storage = MemoryStorage();
     storage.write(

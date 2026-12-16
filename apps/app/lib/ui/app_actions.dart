@@ -20,7 +20,8 @@ import 'move_space_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart' show personalSectionHidden, homeLabel;
+import 'section_registry.dart'
+    show personalSectionHidden, homeLabel, workspaceListPages;
 import 'new_space_dialog.dart';
 import 'projects_panel.dart';
 import 'parts.dart';
@@ -266,7 +267,7 @@ List<AppAction> buildActions(AppState state) {
       const ['files', 'tree'],
       'n',
       enabled: (s) => s.inWorkspace
-          ? s.supportsNotes
+          ? workspaceListPages && s.supportsNotes
           : !personalSectionHidden(Section.notes),
     ),
     go(
@@ -276,7 +277,7 @@ List<AppAction> buildActions(AppState state) {
       const ['todo', 'list'],
       't',
       enabled: (s) => s.inWorkspace
-          ? s.supportsTasks
+          ? workspaceListPages && s.supportsTasks
           : !personalSectionHidden(Section.tasks),
     ),
     go(
