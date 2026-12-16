@@ -1149,9 +1149,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
-      // The open Space is the personal one: Home settings, nothing to delete.
-      expect(find.text('Home settings…'), findsOneWidget);
-      expect(find.text('Workspace settings…'), findsNothing);
+      // The open Space is the user's own: an ordinary workspace, but with
+      // nothing to delete.
+      expect(find.text('Home settings…'), findsNothing);
+      expect(find.text('Workspace settings…'), findsOneWidget);
       expect(find.text('Delete this workspace…'), findsNothing);
       expect(find.text('Delete from server…'), findsNothing);
       await t.tap(find.text('New Workspace…'));
@@ -1493,18 +1494,18 @@ void main() {
       expect(again.section, Section.settings);
     });
 
-    testWidgets('the Spaces panel leaves the user space out', (t) async {
+    testWidgets('the Spaces panel lists the user space like any', (t) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
       expect(state.section, Section.account);
-      expect(find.text('On this device only'), findsNWidgets(1));
+      expect(find.text('On this device only'), findsWidgets);
       expect(find.text('New Workspace…'), findsOneWidget);
-      expect(find.text('Home settings…'), findsOneWidget);
-      // The user space always exists and is not managed here.
-      expect(find.byKey(const Key('space-planning')), findsNothing);
+      expect(find.text('Workspace settings…'), findsOneWidget);
+      expect(find.text('Home settings…'), findsNothing);
+      expect(find.byKey(const Key('space-planning')), findsOneWidget);
       expect(find.byKey(Key('space-${state.spaces.last.id}')), findsOneWidget);
     });
 
@@ -1524,8 +1525,8 @@ void main() {
       await state.switchSpace(inboxId);
       await t.pumpAndSettle();
       expect(state.currentSpaceName, 'Inbox');
-      // Account stays open; the user space is not listed.
-      expect(find.byKey(const Key('space-planning')), findsNothing);
+      // Account stays open; the user space is listed like any other.
+      expect(find.byKey(const Key('space-planning')), findsOneWidget);
     });
 
     testWidgets(

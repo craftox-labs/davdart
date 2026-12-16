@@ -6,7 +6,7 @@ import '../state/app_state.dart';
 import 'parts.dart';
 import 'theme.dart';
 
-/// Moves a note to Personal, a project or a folder of this Space. Folders
+/// Moves a note to the top level, a project or a folder of this Space. Folders
 /// the note cannot go into (itself and what is under it) are left out.
 Future<void> showMoveFolderDialog(
   BuildContext context,
@@ -14,10 +14,6 @@ Future<void> showMoveFolderDialog(
   Note note,
 ) {
   final parentUid = state.tree.find(note.uid)?.parent?.note.uid;
-  final personal = state.personalContainer;
-  // No container yet: an editable Space creates one on the move; a
-  // read-only Space's Personal is the top level.
-  final canCreatePersonal = personal == null && state.editable;
   Future<void> move(String? target) async {
     final ok = await state.moveNote(note.uid, target);
     if (!ok && context.mounted) {
@@ -28,20 +24,18 @@ Future<void> showMoveFolderDialog(
     }
   }
 
-  final atPersonal = personal != null
-      ? parentUid == personal.uid
-      : (!canCreatePersonal && parentUid == null);
+  final atTop = parentUid == null;
   return _showFolderTargets(
     context,
     state,
     title: 'Move "${note.summary}" to…',
     parentUid: parentUid,
     canInto: (uid) => state.tree.canMove(note.uid, uid),
-    // A project moved into Personal stops being a project: not offered.
-    personalEnabled: !atPersonal && !state.projectIndex.isProject(note.uid),
+    // A project moved to the top level stops being a project: not offered.
+    personalEnabled: !atTop && !state.projectIndex.isProject(note.uid),
     onFolder: move,
     onPersonal: () async {
-      await move(personal?.uid ?? await state.ensurePersonalContainer());
+      await move(null);
     },
   );
 }
@@ -49,14 +43,13 @@ Future<void> showMoveFolderDialog(
 /// Picks the folder a new item is created under, with the Move dialog's list
 /// (Personal, projects, folders) and a "New folder here" row that makes a
 /// folder under [current] and picks it. [onPick] gets the folder uid, or
-/// null with `personal` true for Personal's top.
+/// null with `personal` true for the workspace's top level.
 Future<void> showFolderDestinationPicker(
   BuildContext context,
   AppState state, {
   required String? current,
   required void Function(String? uid, {required bool personal}) onPick,
 }) {
-  final personal = state.personalContainer;
   return _showFolderTargets(
     context,
     state,
@@ -65,15 +58,15 @@ Future<void> showFolderDestinationPicker(
     canInto: (_) => true,
     personalEnabled: true,
     onFolder: (uid) async => onPick(uid, personal: false),
-    onPersonal: () async => onPick(personal?.uid, personal: true),
+    onPersonal: () async => onPick(null, personal: true),
     onNewFolder: state.editable
         ? () async {
             final name = await _askFolderName(context);
             if (name == null) return;
             final uid = await state.addFolder(
               name,
-              // No folder chosen means Personal's top: its container.
-              parentUid: current ?? await state.ensurePersonalContainer(),
+              // No folder chosen means the workspace's top level.
+              parentUid: current,
               open: false,
             );
             if (uid != null) {
@@ -128,14 +121,12 @@ Future<void> _showFolderTargets(
   required Future<void> Function() onPersonal,
   Future<void> Function()? onNewFolder,
 }) {
-  final personal = state.personalContainer;
   final projects = state.projectsByRecent.where((p) => canInto(p.uid)).toList();
   final projectUids = {for (final p in state.projectsByRecent) p.uid};
   final targets = <(String?, String, int)>[];
   void collect(List<NoteNode> nodes, int depth) {
     for (final n in nodes) {
-      if (!isPersonalContainer(n.note) &&
-          !isProjectsContainer(n.note) &&
+      if (!isProjectsContainer(n.note) &&
           !projectUids.contains(n.note.uid) &&
           AppState.isFolder(n.note) &&
           canInto(n.note.uid)) {
@@ -192,11 +183,10 @@ Future<void> _showFolderTargets(
                 enabled: true,
                 onPress: onNewFolder,
               ),
-            // Personal is the real container (created on the move when it is
-            // missing); its row stays hidden from folder/project targets.
+            // The workspace's top level.
             row(
-              personal?.uid,
-              'Personal',
+              null,
+              'Top level',
               0,
               FLucideIcons.arrowUpToLine,
               keyName: 'personal',

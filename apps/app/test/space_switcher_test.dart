@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart' show WorkspacePage;
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,31 +32,32 @@ Future<(AppState, String, String)> _app(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('the chip opens the switcher: Home first, current checked', (
-    t,
-  ) async {
-    final (s, other, third) = await _app(t);
-    await t.tap(_k('space-chip'));
-    await t.pumpAndSettle();
-    expect(_k('menu-sheet'), findsOneWidget);
-    expect(_k('projects-view'), findsNothing);
-    final home = s.catalog!.userSpaceId!;
-    final ys = [
-      for (final id in [home, other, third])
-        t.getRect(_k('switch-space-$id')).top,
-    ];
-    expect(ys, [...ys]..sort());
-    expect(
-      t.getRect(_k('switch-space-$other')).height,
-      greaterThanOrEqualTo(44),
-    );
-    expect(_k('switch-space-on-$other'), findsOneWidget);
-    expect(_k('switch-space-on-$home'), findsNothing);
-    expect(_k('switch-space-on-$third'), findsNothing);
-    // Home is named Home, and its settings entry says so; no delete.
-    expect(find.text('Home'), findsWidgets);
-    expect(_k('switch-delete'), findsOneWidget);
-  });
+  testWidgets(
+    'the chip opens the switcher: user space first, current checked',
+    (t) async {
+      final (s, other, third) = await _app(t);
+      await t.tap(_k('space-chip'));
+      await t.pumpAndSettle();
+      expect(_k('menu-sheet'), findsOneWidget);
+      expect(_k('projects-view'), findsNothing);
+      final home = s.catalog!.userSpaceId!;
+      final ys = [
+        for (final id in [home, other, third])
+          t.getRect(_k('switch-space-$id')).top,
+      ];
+      expect(ys, [...ys]..sort());
+      expect(
+        t.getRect(_k('switch-space-$other')).height,
+        greaterThanOrEqualTo(44),
+      );
+      expect(_k('switch-space-on-$other'), findsOneWidget);
+      expect(_k('switch-space-on-$home'), findsNothing);
+      expect(_k('switch-space-on-$third'), findsNothing);
+      // The user space is named like any workspace.
+      expect(find.text('Planning'), findsWidgets);
+      expect(_k('switch-delete'), findsOneWidget);
+    },
+  );
 
   testWidgets('a tap switches the Space and closes the sheet', (t) async {
     final (s, other, third) = await _app(t);
@@ -65,7 +67,7 @@ void main() {
     await t.pumpAndSettle();
     expect(s.currentSpaceId, third);
     expect(_k('menu-sheet'), findsNothing);
-    // Home: settings say Home settings, and there is no delete.
+    // The user space: ordinary settings, and there is no delete.
     await t.tap(_k('space-chip'));
     await t.pumpAndSettle();
     final home = s.catalog!.userSpaceId!;
@@ -74,7 +76,7 @@ void main() {
     expect(s.currentSpaceId, home);
     await t.tap(_k('space-chip'));
     await t.pumpAndSettle();
-    expect(find.text('Home settings…'), findsOneWidget);
+    expect(find.text('Workspace settings…'), findsOneWidget);
     expect(_k('switch-delete'), findsNothing);
     expect(_k('switch-space-on-$home'), findsOneWidget);
     expect(_k('switch-space-on-$other'), findsNothing);
@@ -112,14 +114,14 @@ void main() {
     expect(find.text('New Workspace'), findsWidgets);
   });
 
-  testWidgets('the bottom Home goes to personal Home from another Space', (
-    t,
-  ) async {
+  testWidgets('the bottom Home shows My work over another Space', (t) async {
     final (s, other, _) = await _app(t);
     expect(s.currentSpaceId, other);
     await t.tap(_k('bar-home'));
     await t.pumpAndSettle();
-    expect(s.currentSpaceId, s.catalog!.userSpaceId);
+    // My work is global: no switch.
+    expect(s.currentSpaceId, other);
+    expect(s.workspacePage, WorkspacePage.myWork);
     expect(s.activeTab, isNull);
   });
 
@@ -133,7 +135,7 @@ void main() {
     await t.tap(_k('bar-home'));
     await t.pumpAndSettle();
     expect(_k('open-grid'), findsNothing);
-    expect(s.currentSpaceId, s.catalog!.userSpaceId);
+    expect(s.workspacePage, WorkspacePage.myWork);
   });
 
   testWidgets('the grid lists every Space with its tabs; a row jumps', (
@@ -150,14 +152,13 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(_k('bar-count'));
     await t.pumpAndSettle();
-    expect(_k('grid-card-home'), findsOneWidget);
-    for (final id in [other, third]) {
+    for (final id in [plan, other, third]) {
       expect(_k('grid-card-ws-$id'), findsOneWidget);
     }
     expect(_k('grid-card-n:a'), findsOneWidget);
     // The tab sits under its own Space's row, before the next Space's.
     final y = t.getRect(_k('grid-card-n:a')).top;
-    expect(y, greaterThan(t.getRect(_k('grid-card-home')).top));
+    expect(y, greaterThan(t.getRect(_k('grid-card-ws-$plan')).top));
     expect(y, lessThan(t.getRect(_k('grid-card-ws-$other')).top));
     // Another Space's row opens that Space's Home and closes the grid.
     await t.tap(_k('grid-card-ws-$third'));

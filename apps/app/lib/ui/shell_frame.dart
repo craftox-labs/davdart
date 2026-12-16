@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/entity_look.dart';
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
+import '../state/workspace_session.dart' show WorkspacePage;
 import 'app_actions.dart';
 import 'count_badge.dart';
 import 'command_palette.dart';
@@ -545,22 +546,14 @@ class IconRail extends StatelessWidget {
     bool needsUserSpace(SectionDef d) =>
         userSpaceId != null && isUserSection(d);
 
-    /// Home: the main area's personal overview, not a panel.
+    /// My work: the main area's global Me view, not a panel. It is shown over
+    /// whichever Space is open, so nothing is switched.
     Future<void> home() async {
-      // Home is the user space's own place, so mount it first when another
-      // Space is open; a refused mount (the user kept editing unsaved changes)
-      // leaves the workspace exactly as it was. A fixed source without a
-      // catalog has no user space to mount and keeps its Home.
-      if (userSpaceId != null &&
-          !state.isUserSpaceMounted &&
-          !await state.mountUserSpace()) {
-        return;
-      }
       state.clearSearch();
       await state.activateTab(null);
       if (strip) {
-        // The phone has no docked panel, so a press only shows Home.
-        state.showHome();
+        // The phone has no docked panel, so a press only shows My work.
+        state.showMyWork();
       } else {
         state.pressRailHome();
       }
@@ -678,13 +671,34 @@ class IconRail extends StatelessWidget {
       final sectionLit =
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
-      final meLit = !isUserSpaceItem || state.isUserSpaceMounted;
+      final meLit =
+          d.id == 'home' || !isUserSpaceItem || state.isUserSpaceMounted;
       // The main area shows a personal page, or Home when none is showing:
       // that page is the current place, not the panel's section. Another
       // workspace's pages are its avatar's, never the personal group's.
       final page = state.workspacePage;
-      final atPersonalPlace = !state.inWorkspace && state.atHome;
-      final personalLit = atPersonalPlace && page == state.personalPageOf(s);
+      // A page one of the Me entries owns: the phone's drawer marks that entry,
+      // not the workspace avatar whose panel sits behind it.
+      final atMePlace =
+          state.atHome &&
+          (page == WorkspacePage.myWork ||
+              page == WorkspacePage.inbox ||
+              (personalSections &&
+                  state.isUserSpaceMounted &&
+                  (page == WorkspacePage.notes ||
+                      page == WorkspacePage.tasks ||
+                      page == WorkspacePage.calendar)));
+      // A fixed source with no catalog has no workspaces: its Home is My work.
+      final onMyWork =
+          page == WorkspacePage.myWork || (page == null && !state.inWorkspace);
+      final personalTarget = state.personalPageOf(s);
+      final personalLit =
+          state.atHome &&
+          (d.id == 'home'
+              ? onMyWork
+              : personalTarget != null &&
+                    page == personalTarget &&
+                    (!state.inWorkspace || state.isUserSpaceMounted));
       // The wide rail marks an avatar only for its own mounted Space and
       // only with the panel open. The phone strip's avatar stays lit for the
       // Space whose panel it shows, folded or not.
@@ -705,7 +719,7 @@ class IconRail extends StatelessWidget {
       final activeLit = isPersonal
           ? meLit && marked
           : !onlyHome &&
-                !(strip && atPersonalPlace && page != null) &&
+                !(strip && atMePlace) &&
                 meLit &&
                 (isAvatar ? avatarLit : sectionLit);
       final b = NavRow(

@@ -310,8 +310,8 @@ void main() {
       final phone = [for (final d in phoneRailEntries(s)) d.id];
       // The same list: no personal Projects entry.
       expect(phone, wide);
-      // The personal Space's menu is the strip alone over the page.
-      if (s.isUserSpaceMounted) expect(phoneMenuHasPanel(s), isFalse);
+      // The user space has a Projects panel like any workspace.
+      expect(phoneMenuHasPanel(s), isTrue);
     },
   );
 }

@@ -369,8 +369,8 @@ void main() {
       await t.pumpAndSettle();
 
       expect(s.currentSpaceName, 'tm');
-      // The user space is named in the rail, not listed in Account.
-      expect(find.byKey(Key('space-${own.id}')), findsNothing);
+      // The user space is named in the rail and listed in Account.
+      expect(find.byKey(Key('space-${own.id}')), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

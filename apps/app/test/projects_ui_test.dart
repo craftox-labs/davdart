@@ -183,10 +183,7 @@ void main() {
     ) async {
       await _twoSpaceApp(t, currentId: 'other');
       expect(_k('rail-projects'), findsNothing);
-      expect(
-        _k('rail-ws-planning'),
-        findsNothing,
-      ); // the user space has its own group
+      expect(_k('rail-ws-planning'), findsOneWidget); // the user space too
       final active = t.widget<SectionButton>(_k('rail-ws-other'));
       expect(active.label, 'Second');
       expect(active.avatarName, 'Second');
@@ -234,7 +231,7 @@ void main() {
       expect(s.section, Section.projects);
       expect(_k('projects-view'), findsOneWidget);
       expect(t.widget<SectionButton>(_k('rail-ws-other')).label, 'Second');
-      expect(_k('rail-ws-planning'), findsNothing);
+      expect(_k('rail-ws-planning'), findsOneWidget);
       await _end(t);
     });
 

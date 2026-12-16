@@ -557,8 +557,8 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
     }
   }
 
-  /// The Spaces the grid lists, each with its open tabs: the user's own
-  /// first, then the other visible Spaces, then any hidden one that still has
+  /// The Spaces the grid lists, each with its open tabs: the visible Spaces in
+  /// catalog order, then any hidden one that still has
   /// tabs. A tab with no workspace (one fixed source) belongs to the open one.
   List<(SpaceInfo?, List<DocTab>)> _groups() {
     final state = widget.state;
@@ -650,14 +650,13 @@ class _OpenItemsGridState extends State<OpenItemsGrid>
   /// of its open tabs. A tap opens that Space's Home; it cannot be closed.
   Widget _spaceRow(Tokens t, SpaceInfo? sp, int count) {
     final state = widget.state;
-    final isUser = sp == null || sp.id == state.catalog?.userSpaceId;
     final here = sp == null || sp.id == state.currentSpaceId;
-    final name = sp == null ? state.homeTitle : (isUser ? homeLabel : sp.name);
+    final name = sp == null ? state.homeTitle : sp.name;
     return AppRow(
-      tapKey: Key(isUser ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
+      tapKey: Key(sp == null ? 'grid-card-home' : 'grid-card-ws-${sp.id}'),
       selected: here && state.activeTab == null,
       onPress: () {
-        if (sp == null || (isUser && here)) {
+        if (sp == null) {
           widget.onOpen(null);
         } else {
           widget.onDone();

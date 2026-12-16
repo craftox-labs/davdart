@@ -248,10 +248,9 @@ List<AppAction> buildActions(AppState state) {
       shortcuts: const ['g h'],
       enabled: yes,
       run: (c) async {
-        // Home is the user space's own place, wherever you are.
-        if (c.state.inWorkspace && !await c.state.mountUserSpace()) return;
+        // My work is a global view: no Space is switched.
         await c.state.activateTab(null);
-        c.state.showHome();
+        c.state.showMyWork();
         void f() => c.state.nav.focusArea(
           NavArea.main,
           list: navListId(c.state, NavArea.main),
@@ -307,7 +306,10 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'files'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.notes),
+      enabled: (s) =>
+          s.inWorkspace &&
+          !s.isUserSpaceMounted &&
+          !personalSectionHidden(Section.notes),
     ),
     go(
       'go.my.tasks',
@@ -316,7 +318,10 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'todo'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.tasks),
+      enabled: (s) =>
+          s.inWorkspace &&
+          !s.isUserSpaceMounted &&
+          !personalSectionHidden(Section.tasks),
     ),
     go(
       'go.my.events',
@@ -325,7 +330,10 @@ List<AppAction> buildActions(AppState state) {
       const ['personal', 'agenda', 'events'],
       null,
       mine: true,
-      enabled: (s) => s.inWorkspace && !personalSectionHidden(Section.events),
+      enabled: (s) =>
+          s.inWorkspace &&
+          !s.isUserSpaceMounted &&
+          !personalSectionHidden(Section.events),
     ),
     AppAction(
       id: 'go.project',

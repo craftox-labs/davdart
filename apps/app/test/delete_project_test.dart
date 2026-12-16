@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'tasks_helper.dart';
 
 void main() {
-  testWidgets('deleting a project keeps its items, now in Personal', (t) async {
+  testWidgets('deleting a project keeps its items, now at the top level', (
+    t,
+  ) async {
     final s = await pumpTasksApp(
       t,
       notes: [
@@ -34,10 +36,10 @@ void main() {
     await t.runAsync(() => s.deleteProject('a'));
     await t.pumpAndSettle();
     expect(s.notes.any((n) => n.uid == 'a'), isFalse);
-    final personal = s.notes.firstWhere((n) => isPersonalContainer(n)).uid;
-    expect(s.notes.firstWhere((n) => n.uid == 'n1').parentUid, personal);
-    expect(s.tasks.firstWhere((k) => k.uid == 't1').parentUid, personal);
-    expect(s.events.firstWhere((k) => k.uid == 'e1').parentUid, personal);
+    expect(s.notes.any(isPersonalContainer), isFalse);
+    expect(s.notes.firstWhere((n) => n.uid == 'n1').parentUid, isNull);
+    expect(s.tasks.firstWhere((k) => k.uid == 't1').parentUid, isNull);
+    expect(s.events.firstWhere((k) => k.uid == 'e1').parentUid, isNull);
     expect(s.error, isNull);
   });
 }

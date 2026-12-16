@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart';
-import 'section_registry.dart';
 import '../state/app_state.dart';
 import 'new_space_dialog.dart';
 import 'note_menu.dart';
@@ -35,14 +34,13 @@ class _SpaceChipHostState extends State<SpaceChipHost>
   });
 }
 
-/// The Spaces the switcher lists: Home (the user space) first, then the
-/// others in catalog order; a Space hidden from the rail only while it is open.
+/// The Spaces the switcher lists, the user space included, in catalog order;
+/// a Space hidden from the rail only while it is open.
 List<SpaceInfo> switcherSpaces(AppState state) {
-  final userId = state.catalog?.userSpaceId;
   bool shown(SpaceInfo s) => !s.hidden || s.id == state.currentSpaceId;
   return [
-    ...state.spaces.where((s) => s.id == userId),
-    ...state.spaces.where((s) => s.id != userId && shown(s)),
+    for (final s in state.spaces)
+      if (shown(s)) s,
   ];
 }
 
@@ -77,7 +75,7 @@ void showSpaceSwitcher(
               title: AvatarTitle(
                 sp.name,
                 look: state.workspaceLook(sp.id),
-                text: sp.id == userId ? homeLabel : sp.name,
+                text: sp.name,
               ),
               suffix: sp.id == state.currentSpaceId
                   ? Icon(
@@ -112,10 +110,10 @@ void showSpaceSwitcher(
             action(
               'switch-settings',
               FLucideIcons.settings,
-              currentIsUser ? 'Home settings…' : 'Workspace settings…',
+              'Workspace settings…',
               () => showEditWorkspaceDialog(context, state),
             ),
-            // Home is never deleted.
+            // The user space is never deleted (Inbox captures live in it).
             if (!currentIsUser)
               action(
                 'switch-delete',

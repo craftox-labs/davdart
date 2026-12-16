@@ -10,11 +10,9 @@ import 'parts.dart';
 import 'scope_bar.dart';
 import 'theme.dart';
 
-/// What [showEditNoteDialog] edits, as its title names it: a container is
-/// called by its own name (Personal, Projects), a plain folder a folder.
-String editKindOf(Note note) => isPersonalContainer(note)
-    ? personalTitle
-    : isProjectsContainer(note)
+/// What [showEditNoteDialog] edits, as its title names it: the Projects
+/// container is called by its own name, a plain folder a folder.
+String editKindOf(Note note) => isProjectsContainer(note)
     ? projectsTitle
     : AppState.isFolder(note)
     ? 'folder'
@@ -40,8 +38,7 @@ Future<void> showEditNoteDialog(
   final targets = <(String?, String, bool)>[(null, 'Top level', false)];
   void collect(List<NoteNode> nodes, int depth) {
     for (final n in nodes) {
-      if (!isPersonalContainer(n.note) &&
-          state.tree.canMove(note.uid, n.note.uid)) {
+      if (state.tree.canMove(note.uid, n.note.uid)) {
         targets.add((
           n.note.uid,
           '${'    ' * depth}${n.note.summary}',

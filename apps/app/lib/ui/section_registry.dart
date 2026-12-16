@@ -239,8 +239,9 @@ List<SectionDef> railBottomEntries(AppState? state) => [
 ];
 
 /// The wide rail's workspace avatars, one `ws-<id>` entry per workspace in
-/// catalog order. The user space has its own section and no avatar, and no
-/// Projects entry stands in for it: the rail is the same in every context.
+/// catalog order, the user space included (it is an ordinary workspace; My
+/// work and Inbox are the global Me entries above). The rail is the same in
+/// every context.
 /// Hidden Spaces are left out unless they are open. A fixed source with no
 /// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {
@@ -249,7 +250,6 @@ List<SectionDef> workspaceRailEntries(AppState state) {
   if (c == null || c.userSpaceId == null) return [active];
   final out = <SectionDef>[];
   for (final sp in state.spaces) {
-    if (sp.id == c.userSpaceId) continue;
     if (sp.hidden && sp.id != state.currentSpaceId) continue;
     // Every avatar has the same key whichever workspace is open, so the
     // rail is identical in every context; only its highlight moves.

@@ -346,6 +346,7 @@ String workspacePageLabel(WorkspacePage p) => switch (p) {
   WorkspacePage.notes => 'Notes',
   WorkspacePage.inbox => 'Inbox',
   WorkspacePage.overview => 'Overview',
+  WorkspacePage.myWork => 'My work',
 };
 
 /// The glyph of workspace page [p], the one the rail entries use too.
@@ -355,4 +356,5 @@ IconData workspacePageIcon(WorkspacePage p) => switch (p) {
   WorkspacePage.notes => FLucideIcons.fileText,
   WorkspacePage.inbox => FLucideIcons.inbox,
   WorkspacePage.overview => workspaceOverviewIcon,
+  WorkspacePage.myWork => FLucideIcons.house,
 };

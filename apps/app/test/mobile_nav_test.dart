@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -12,7 +11,6 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
 // Both phones are below the 600px stack breakpoint, so the taller one is
@@ -62,23 +60,6 @@ Future<void> _section(WidgetTester t, String name) async {
 
 /// A phone app with a Space catalog and Home (the user Space) mounted: its side
 /// menu is the icon strip alone (no panel).
-Future<AppState> _pumpHomeStrip(WidgetTester t, Size size) async {
-  t.view.physicalSize = size;
-  t.view.devicePixelRatio = 1;
-  addTearDown(t.view.reset);
-  final prefs = MemoryStorage();
-  final c = catalogWithPlanning(
-    prefs,
-    planningSeed: SeedNotes([_note('a', 'Alpha')]),
-  );
-  final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
-  await s.load();
-  if (!s.isUserSpaceMounted) await s.switchSpace(c.userSpaceId!);
-  await t.pumpWidget(DavdartApp(state: s));
-  await t.pumpAndSettle();
-  return s;
-}
-
 Future<AppState> _pumpState(
   WidgetTester t,
   AppState Function(NoteSource src) make,
@@ -225,22 +206,6 @@ void main() {
         expect(_k('menu'), findsOneWidget);
         _noError(t);
       });
-
-      atShort(
-        'strip-only menu is a drawer: the page stays, a tap beside closes',
-        (t) async {
-          await _pumpHomeStrip(t, size);
-          await _openMenu(t);
-          expect(_k('projects-view'), findsNothing);
-          expect(_k('side-menu-scrim'), findsOneWidget);
-          // The drawer leaves a sliver of the page on its right.
-          expect(t.getRect(_k('icon-rail')).right, lessThan(size.width - 16));
-          await t.tapAt(Offset(size.width - 6, size.height / 2));
-          await t.pumpAndSettle();
-          expect(_k('side-menu'), findsNothing);
-          _noError(t);
-        },
-      );
 
       atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);

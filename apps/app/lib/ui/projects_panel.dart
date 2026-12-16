@@ -124,10 +124,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             if (uid == null) {
               state.showHome();
               state.openFolder(null);
-              // The user space's Overview row is its Home.
-              if (state.hasWorkspacePages) {
-                state.showWorkspacePage(page ?? WorkspacePage.overview);
-              }
+              state.showWorkspacePage(page ?? WorkspacePage.overview);
             } else {
               state.openProjectTab(uid);
             }
@@ -136,21 +133,18 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
           if (picked) onPick?.call();
         }
 
-        // Outside the user space: Overview, Tasks, Calendar, Notes, minus the
-        // pages the Space's collection cannot hold; in it, just the Overview
-        // row, which is Home.
+        // Overview, Tasks, Calendar, Notes, minus the pages the Space's
+        // collection cannot hold.
         bool holds(WorkspacePage p) => switch (p) {
           WorkspacePage.tasks => state.supportsTasks,
           WorkspacePage.calendar => state.supportsEvents,
           WorkspacePage.notes || WorkspacePage.inbox => state.supportsNotes,
-          WorkspacePage.overview => true,
+          WorkspacePage.overview || WorkspacePage.myWork => true,
         };
-        final entries = state.hasWorkspacePages
-            ? [
-                for (final p in _pageEntries)
-                  if (holds(p.page)) p,
-              ]
-            : _pageEntries.take(1).toList();
+        final entries = [
+          for (final p in _pageEntries)
+            if (holds(p.page)) p,
+        ];
         final rows = <NavEntry>[
           NavEntry('all', open: (_) => open(null)),
           for (final p in entries)
@@ -319,11 +313,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   id: p.page == WorkspacePage.overview
                       ? 'all'
                       : 'ws-${p.page.name}',
-                  on:
-                      state.workspacePage == p.page ||
-                      (!state.hasWorkspacePages &&
-                          state.atHome &&
-                          scope == null),
+                  on: state.workspacePage == p.page,
                   onPress: () => open(null, p.page),
                   child: Row(
                     children: [

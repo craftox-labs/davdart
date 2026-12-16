@@ -161,14 +161,16 @@ void main() {
     t,
   ) async {
     final (state, _) = await _app(t, LayoutSide.start);
-    // The panel starts docked and Home is the current place.
+    // The panel starts docked: it is the user space's, so its avatar is the
+    // current place, as for any workspace.
     expect(state.sidebarCollapsed, isFalse);
-    _expectJoinedTab(t, 'home', LayoutSide.start);
+    _expectJoinedTab(t, 'ws-${state.catalog!.userSpaceId}', LayoutSide.start);
     final docked = t.getRect(_k('rail-tab'));
-    // Folding the panel moves nothing and changes no shape.
+    // Folding the panel leaves My work (the page) as the current place, drawn
+    // as the same tab shape.
     state.setSidebarCollapsed(true);
     await t.pumpAndSettle();
     _expectJoinedTab(t, 'home', LayoutSide.start);
-    expect(t.getRect(_k('rail-tab')), docked);
+    expect(t.getRect(_k('rail-tab')).size, docked.size);
   });
 }

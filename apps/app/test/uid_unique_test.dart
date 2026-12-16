@@ -11,16 +11,14 @@ void main() {
     expect(newUid(prefix: 'davdart-view'), startsWith('davdart-view-'));
   });
 
-  test('a personal item never shares the uid of its container', () async {
+  test('a personal item is made at the top level, with no container', () async {
     final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
     final s = AppState(SpaceNoteSource(space));
     await s.load();
     await s.addNote('Mine', personal: true);
-    final container = s.personalContainer;
-    expect(container, isNotNull);
+    expect(s.notes.any(isPersonalContainer), isFalse);
     final note = s.notes.firstWhere((n) => n.summary == 'Mine');
-    expect(note.uid, isNot(container!.uid));
-    expect(note.parentUid, container.uid);
+    expect(note.parentUid, isNull);
   });
 
   test('a project and its Projects container get different uids', () async {

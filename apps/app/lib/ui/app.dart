@@ -501,7 +501,7 @@ class _ShellState extends State<Shell>
               if (state.activeTab == null)
                 Expanded(
                   child: switch (state.workspacePage) {
-                    null => HomePage(state: state),
+                    null || WorkspacePage.myWork => HomePage(state: state),
                     WorkspacePage.overview => WorkspaceOverviewPage(
                       state: state,
                     ),

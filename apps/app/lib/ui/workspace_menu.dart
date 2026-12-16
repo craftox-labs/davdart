@@ -12,7 +12,7 @@ import 'parts.dart';
 /// from (or Show on) the rail, then, apart, Remove from this device… and
 /// Delete from server…. The rail avatar's right-click, the ⋯ of the panel
 /// header, the ⋯ of the workspace page header and the rows of Account >
-/// Workspaces all show these groups. The user space only offers what is
+/// Workspaces all show these groups. The user space is an ordinary workspace but only offers what is
 /// valid for it (Settings and Refresh); the open workspace is not offered
 /// removal, and a hidden-from-rail toggle never applies to it.
 List<List<NoteMenuItem>> workspaceMenuGroups(
@@ -33,7 +33,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
           state.openPanel(state.resolveSection(Section.projects));
         }, key: Key('ws-menu-open-${sp.id}')),
       NoteMenuItem(
-        isUserSpace ? 'Home settings…' : 'Settings…',
+        'Settings…',
         FLucideIcons.settings,
         () => showEditWorkspaceDialog(
           context,

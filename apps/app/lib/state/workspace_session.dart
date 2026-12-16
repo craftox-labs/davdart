@@ -278,7 +278,6 @@ class WorkspaceSession extends ChangeNotifier {
   final Set<String> filing = {};
 
   /// The in-flight Personal-container create (the create guard).
-  Future<void>? personalBusy;
 
   // ---- Load state, component holds and sync --------------------------------
 
@@ -1161,6 +1160,8 @@ class WorkspaceSession extends ChangeNotifier {
   }
 }
 
-/// The pages a workspace shows in its main pane, and the user's own Space
-/// too (its Overview is Home). Pages fill the main pane and are never tabs.
-enum WorkspacePage { overview, tasks, calendar, notes, inbox }
+/// The pages a workspace shows in its main pane, the user's own Space
+/// included. Pages fill the main pane and are never tabs. [myWork] is the
+/// global Me view (not a workspace page): it can be shown over any mounted
+/// Space, and is what the user space lands on until another page is chosen.
+enum WorkspacePage { overview, tasks, calendar, notes, inbox, myWork }

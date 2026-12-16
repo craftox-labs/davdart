@@ -340,7 +340,7 @@ void main() {
     });
 
     test(
-      'The user space mounted adds no Projects entry: the rail is constant',
+      'The user space is a workspace avatar, with no extra Projects entry',
       () {
         final storage = MemoryStorage();
         final c = catalogWithPlanning(storage);
@@ -348,9 +348,13 @@ void main() {
         expect(s.isUserSpaceMounted, isTrue);
 
         final projects = railEntries(s)
-            .where((d) => d.section == Section.projects);
+            .where((d) => d.section == Section.projects && !d.workspaceAvatar);
 
         expect(projects, isEmpty);
+        expect(
+          railEntries(s).map((d) => d.workspaceId),
+          contains(c.userSpaceId),
+        );
       },
     );
 

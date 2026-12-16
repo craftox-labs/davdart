@@ -524,7 +524,7 @@ void homeTab() {
       expect(s.workspacePage, WorkspacePage.overview);
       await s.switchSpace(c.userSpaceId!);
       expect(s.isUserSpaceMounted, isTrue);
-      expect(s.workspacePage, isNull);
+      expect(s.workspacePage, WorkspacePage.myWork);
     });
 
     test('Home actions leave a workspace page', () async {
@@ -534,20 +534,20 @@ void homeTab() {
       expect(s.workspacePage, WorkspacePage.overview);
     });
 
-    test('the user space keeps its own Home', () async {
+    test('the user space lands on My work', () async {
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.load();
       expect(s.isUserSpaceMounted, isTrue);
-      expect(s.workspacePage, isNull);
+      expect(s.workspacePage, WorkspacePage.myWork);
     });
   });
 }
 
 void userSpaceAndRecurring() {
   group('user space and recurring events', () {
-    testWidgets('the user space panel has Overview as Home, no pages', (
+    testWidgets('the user space panel lists the workspace pages like any', (
       t,
     ) async {
       t.view.physicalSize = const Size(1280, 900);
@@ -561,14 +561,13 @@ void userSpaceAndRecurring() {
       expect(s.isUserSpaceMounted, isTrue);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
-      expect(_k('ws-nav-tasks'), findsNothing);
-      expect(_k('ws-nav-calendar'), findsNothing);
-      expect(_k('ws-nav-notes'), findsNothing);
-      expect(_lit(t, 'projects-all'), isTrue);
+      expect(_k('ws-nav-tasks'), findsOneWidget);
+      expect(_k('ws-nav-calendar'), findsOneWidget);
+      expect(_k('ws-nav-notes'), findsOneWidget);
       await t.tap(_k('projects-all'));
       await t.pumpAndSettle();
-      expect(s.workspacePage, isNull);
-      expect(_k('home-page'), findsOneWidget);
+      expect(s.workspacePage, WorkspacePage.overview);
+      expect(_k('ws-overview'), findsOneWidget);
       expect(_lit(t, 'projects-all'), isTrue);
       await t.pump(const Duration(seconds: 1));
     });

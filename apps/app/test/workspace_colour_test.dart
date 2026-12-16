@@ -811,7 +811,7 @@ void main() {
       return s;
     }
 
-    testWidgets('the personal Space\'s dialog is titled Home settings', (
+    testWidgets('the user space\'s dialog is an ordinary workspace dialog', (
       t,
     ) async {
       final s = await app(t);
@@ -826,8 +826,8 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('Home settings'), findsOneWidget);
-      expect(find.text('Workspace settings'), findsNothing);
+      expect(find.text('Workspace settings'), findsOneWidget);
+      expect(find.text('Home settings'), findsNothing);
     });
 
     testWidgets('sets name, icon and colour; the rail avatar follows', (

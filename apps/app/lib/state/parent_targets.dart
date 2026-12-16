@@ -36,7 +36,6 @@ List<ParentTarget> parentTargets(
   final fresh = state.findItem(forUid) == null;
   void collect(List<NoteNode> nodes, int depth) {
     for (final n in nodes) {
-      if (isPersonalContainer(n.note)) continue;
       // Nothing excluded, and nothing inside an excluded item: its subtree
       // comes with it.
       if (excludedParentTarget(state, n.note.uid, exclude)) continue;

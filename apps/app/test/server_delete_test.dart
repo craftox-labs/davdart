@@ -176,8 +176,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The user space (the open one) is not listed in Account.
-    expect(find.byKey(Key('space-${s.catalog!.current}')), findsNothing);
+    // The user space (the open one) is listed in Account like any other.
+    expect(find.byKey(Key('space-${s.catalog!.current}')), findsOneWidget);
     await t.tap(find.byKey(Key('space-${work.id}')), buttons: kSecondaryButton);
     await t.pumpAndSettle();
     await t.tap(find.byKey(Key('ws-menu-delete-server-${work.id}')));

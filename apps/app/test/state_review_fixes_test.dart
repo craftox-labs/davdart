@@ -140,24 +140,6 @@ void main() {
     expect(s.scopeUid, 'f');
   });
 
-  test('M5: a save that outlives a Space switch yields no container', () async {
-    final a = _SlowSave(_space('a'))..gate = Completer<void>();
-    final s = AppState(a);
-    await s.load();
-    final pending = s.ensurePersonalContainer();
-    await Future<void>.delayed(Duration.zero);
-    final other = Note(
-      uid: 'pb',
-      summary: 'Personal',
-      categories: [AppState.folderTag, personalTag],
-    );
-    s.source = SpaceNoteSource(_space('b'), seed: _Seed([other]));
-    await s.load();
-    expect(s.personalContainer?.uid, 'pb');
-    a.gate!.complete();
-    expect(await pending, isNull);
-  });
-
   test('M5: addProject started in a Space never opens in the next', () async {
     final a = _SlowSave(_space('a'))..gate = Completer<void>();
     final s = AppState(a);

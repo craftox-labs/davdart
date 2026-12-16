@@ -27,10 +27,7 @@ Future<void> showNewFolderDialog(
   Future<void> submit(BuildContext ctx) async {
     if (title.text.trim().isEmpty) return;
     Navigator.of(ctx).pop();
-    var parent = narrow ? dest.uid : (underScope ? inside?.uid : null);
-    if (narrow && dest.personal && parent == null) {
-      parent = await state.ensurePersonalContainer();
-    }
+    final parent = narrow ? dest.uid : (underScope ? inside?.uid : null);
     await state.addFolder(title.text, parentUid: parent, text: text.text);
   }
 

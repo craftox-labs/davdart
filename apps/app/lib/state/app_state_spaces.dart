@@ -306,9 +306,7 @@ extension CrossSpace on AppState {
         (spaceId: currentSpaceId ?? '', item: n),
       for (final s in _others.values)
         for (final n in s.notes)
-          if (!AppState.isFolder(n) &&
-              !isPersonalContainer(n) &&
-              assigneeOf(n.extraLines) == meName)
+          if (!AppState.isFolder(n) && assigneeOf(n.extraLines) == meName)
             (spaceId: s.spaceId, item: n),
     ];
     DateTime at(Note n) => n.lastModified ?? n.dtstamp;
@@ -316,7 +314,7 @@ extension CrossSpace on AppState {
   }
 
   /// Notes and tasks of every Space, newest change first (My work's Recent
-  /// card). Folders and the hidden Personal container are left out.
+  /// card). Folders are left out.
   List<({String spaceId, String uid, String title, DateTime at, bool isTask})>
   get recentItemsAll {
     final out =
@@ -325,7 +323,7 @@ extension CrossSpace on AppState {
         >[];
     void add(String space, Iterable<Note> ns, Iterable<Task> ts) {
       for (final n in ns) {
-        if (AppState.isFolder(n) || isPersonalContainer(n)) continue;
+        if (AppState.isFolder(n)) continue;
         out.add((
           spaceId: space,
           uid: n.uid,

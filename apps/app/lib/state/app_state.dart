@@ -454,7 +454,9 @@ class AppState extends ChangeNotifier {
   bool get atHomePlace =>
       activeTab == null &&
       shownInboxDetail == null &&
-      (workspacePage == null || workspacePage == WorkspacePage.overview);
+      (workspacePage == null ||
+          workspacePage == WorkspacePage.overview ||
+          workspacePage == WorkspacePage.myWork);
 
   /// Whether Back has a place to return to (the phone's top bar shows it).
   bool get canNavBack {
@@ -507,7 +509,7 @@ class AppState extends ChangeNotifier {
     if (parentUid == null) return null;
     final parent = findItem(parentUid);
     final label = switch (parent) {
-      Note n => isPersonalContainer(n) ? null : n.summary,
+      Note n => n.summary,
       Task t => t.summary,
       Event e => e.summary,
       _ => null,
@@ -807,26 +809,26 @@ class AppState extends ChangeNotifier {
     navHistory.clear();
   }
 
-  /// Personal Home from anywhere: the user's own Space is opened first when
-  /// another one is mounted (a refused switch, the user keeping unsaved edits,
-  /// leaves everything as it was). A fixed source with no catalog has no
-  /// other Space and just shows its Home.
+  /// My work from anywhere. It is a global view, so no Space is switched.
   Future<void> goHome() async {
-    if (catalog?.userSpaceId != null &&
-        !isUserSpaceMounted &&
-        !await mountUserSpace()) {
-      return;
-    }
     clearSearch();
-    showHome();
+    showMyWork();
+  }
+
+  /// Shows My work over the open Space and starts a fresh Back stack.
+  void showMyWork() {
+    _showHomePlace();
+    session.workspacePage = inWorkspace ? WorkspacePage.myWork : null;
+    navHistory.clear();
+    notifyListeners();
   }
 
   /// The Home (Overview) of Space [id], opened from the phone's tab grid.
   Future<void> openSpaceHome(String id) async {
-    if (id == catalog?.userSpaceId) return goHome();
     if (id != currentSpaceId && !await switchSpace(id)) return;
     clearSearch();
     showHome();
+    if (isUserSpaceMounted) showWorkspacePage(WorkspacePage.overview);
   }
 
   void _showHomePlace() {
@@ -834,11 +836,6 @@ class AppState extends ChangeNotifier {
     session.workspacePage = null;
     _show(null);
   }
-
-  /// Whether the Projects panel lists the workspace pages (Overview, Tasks,
-  /// Calendar, Notes) above the projects: every workspace but the user's own,
-  /// whose pages are its rail items and whose Overview is Home.
-  bool get hasWorkspacePages => !isUserSpaceMounted;
 
   /// The personal section whose page fills the main area (Inbox, Notes,
   /// Tasks, Calendar); null on Home, a tab and a panel-only section. The
@@ -848,7 +845,7 @@ class AppState extends ChangeNotifier {
     WorkspacePage.notes => Section.notes,
     WorkspacePage.tasks => Section.tasks,
     WorkspacePage.calendar => Section.events,
-    WorkspacePage.overview || null => null,
+    WorkspacePage.overview || WorkspacePage.myWork || null => null,
   };
 
   /// The main-area page of personal section [s] ([Section.notes], Tasks,
@@ -868,43 +865,32 @@ class AppState extends ChangeNotifier {
   /// Overview page: its pages are Home and the pages of its rail items.
   WorkspacePage? get workspacePage {
     if (activeTab != null) return null;
-    // A workspace other than the user's own: its Home tab shows the page its
-    // session last had, the workspace Overview until one is chosen.
-    if (inWorkspace) return session.workspacePage ?? WorkspacePage.overview;
-    final page = session.workspacePage;
-    // The user's own Space's Overview is Home, never the dashboard. A fixed
-    // source with no catalog is one plain workspace and keeps its Overview.
-    if (page == WorkspacePage.overview && isUserSpaceMounted) return null;
-    // A remembered personal page that is switched off shows Home.
-    if (isUserSpaceMounted && _personalPageHidden(page)) return null;
-    return page;
+    // Every workspace, the user's own included: its Home tab shows the page
+    // its session last had. Until one is chosen that is the Overview, except
+    // in the user space, which lands on My work.
+    if (inWorkspace) {
+      return session.workspacePage ??
+          (isUserSpaceMounted ? WorkspacePage.myWork : WorkspacePage.overview);
+    }
+    // A fixed source with no catalog is one plain workspace.
+    return session.workspacePage;
   }
 
-  static bool _personalPageHidden(WorkspacePage? p) => switch (p) {
-    WorkspacePage.notes => personalSectionHidden(Section.notes),
-    WorkspacePage.tasks => personalSectionHidden(Section.tasks),
-    WorkspacePage.calendar => personalSectionHidden(Section.events),
-    _ => false,
-  };
-
-  /// True when the open workspace is not the user's own (its first tab and
-  /// Home place show the workspace Overview, not personal Home).
+  /// True when a catalog with a user space is open: every Space, the user's
+  /// own included, is an ordinary workspace (its first tab and Home place show
+  /// the workspace Overview). My work is the global Me view, [showMyWork].
   bool get inWorkspace {
     final c = catalog;
-    return c != null && c.userSpaceId != null && !isUserSpaceMounted;
+    return c != null && c.userSpaceId != null;
   }
 
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
-  /// place (clearing the scope) and puts the page there. No tab is made. The
-  /// user's own Space treats Overview as Home (it has no dashboard page).
+  /// place (clearing the scope) and puts the page there. No tab is made.
   void showWorkspacePage(WorkspacePage p) {
     final was = workspacePage;
     final from = currentPlace;
     _showHomePlace();
-    // The user's own Space has no Overview page: that is its Home.
-    session.workspacePage = p == WorkspacePage.overview && isUserSpaceMounted
-        ? null
-        : p;
+    session.workspacePage = p;
     // A pick belongs to the view it was made in, as a section or tab change
     // clears it.
     if (workspacePage != was) bulk.clear();
@@ -993,7 +979,7 @@ class AppState extends ChangeNotifier {
   /// (the tab strip, the palette, a 'Go to' action, a keyboard shortcut)
   /// leaves the panel exactly as it is.
   void pressRailHome() {
-    showHome();
+    showMyWork();
     setSidebarCollapsed(true);
   }
 
@@ -2654,56 +2640,9 @@ class AppState extends ChangeNotifier {
   // Personal sections (Notes, Tasks, Calendar) read only this layer; the
   // project scope belongs to project pages and does not narrow them.
 
-  Note? get personalContainer {
-    Note? oldest;
-    for (final n in notes) {
-      if (!isPersonalContainer(n)) continue;
-      if (oldest == null || NoteTree.byCreated(n, oldest) < 0) oldest = n;
-    }
-    return oldest;
-  }
-
-  /// The Personal container's uid, created when the Space has none. Null in
-  /// a read-only Space or when the save fails (the item then stays top
-  /// level); concurrent calls share one save, and the oldest container wins.
-  Future<String?> ensurePersonalContainer() async {
-    if (!editable) return null;
-    final src = source;
-    while (_personalBusy != null) {
-      await _personalBusy;
-    }
-    if (session.stale(src)) return null;
-    final existing = personalContainer;
-    if (existing != null) return existing.uid;
-    final done = Completer<void>();
-    _personalBusy = done.future;
-    try {
-      final n = _newFolder(personalTitle, tags: const [personalTag]);
-      if (n == null) return null;
-      await _save(n);
-      if (session.stale(src) || error != null) return null;
-      // A sync may have landed a container meanwhile: the oldest wins.
-      return personalContainer?.uid ?? tree.find(n.uid)?.note.uid;
-    } finally {
-      _personalBusy = null;
-      done.complete();
-    }
-  }
-
-  Future<void>? get _personalBusy => session.personalBusy;
-  set _personalBusy(Future<void>? v) => session.personalBusy = v;
-
-  /// The whole-Space tree's top rows: the Personal container is hidden and
-  /// its children take its place (the Projects layer stays visible here).
-  List<NoteNode> get spaceTreeRoots {
-    final container = personalContainer;
-    final node = container == null ? null : tree.find(container.uid);
-    if (container == null || node == null) return tree.roots;
-    return [
-      for (final r in tree.roots)
-        if (r.note.uid == container.uid) ...node.children else r,
-    ];
-  }
+  /// The whole-Space tree's top rows. A legacy Personal container is an
+  /// ordinary folder here.
+  List<NoteNode> get spaceTreeRoots => tree.roots;
 
   /// Open personal tasks (outside the projects layer), in task order.
   List<Task> personalOpenTasks([DateTime? now]) {
@@ -3887,22 +3826,20 @@ class AppState extends ChangeNotifier {
     if (!projectIndex.isProject(uid)) return deleteNote(uid);
     final project = tree.find(uid)?.note.copyWith();
     if (project == null) return;
-    final home = await ensurePersonalContainer();
-    // No Personal container (e.g. the Space changed under us): keep the
-    // project and its children rather than orphan them.
-    if (home == null) return;
+    // The children go to the workspace's top level.
+    const String? home = null;
     error = null;
     final kidNotes = [
       for (final n in notes)
-        if (n.parentUid == uid) n.copyWith(parentUid: home),
+        if (n.parentUid == uid) n.copyWith(clearParent: true),
     ];
     final kidTasks = [
       for (final k in tasks)
-        if (k.parentUid == uid) k.copyWith(parentUid: home),
+        if (k.parentUid == uid) k.copyWith(clearParent: true),
     ];
     final kidEvents = [
       for (final k in events)
-        if (k.parentUid == uid) k.copyWith(parentUid: home),
+        if (k.parentUid == uid) k.copyWith(clearParent: true),
     ];
     if (kidNotes.isNotEmpty) {
       await _edit((src) async {
@@ -3943,9 +3880,9 @@ class AppState extends ChangeNotifier {
     await deleteNote(uid);
     if (error != null) return;
     // One Undo puts the folder and everything that was under it back. The
-    // children went to Personal, so they are saved again under the project
-    // rather than left there.
-    // Only children still sitting under Personal come back, and as they are
+    // children went to the top level, so they are saved again under the
+    // project rather than left there.
+    // Only children still sitting at the top level come back, and as they are
     // now: a later edit, delete or move is left alone.
     final noteIds = {for (final k in kidNotes) k.uid};
     final taskIds = {for (final k in kidTasks) k.uid};
@@ -4019,10 +3956,6 @@ class AppState extends ChangeNotifier {
     final t = title.trim();
     if (t.isEmpty) return;
     final now = DateTime.now().toUtc();
-    // Personal items go under the Personal container (created on demand).
-    if (personal && parentUid == null) {
-      parentUid = await ensurePersonalContainer();
-    }
     // Nothing loose under a Projects container (same rule as tasks/events).
     final pn = parentUid == null ? null : tree.find(parentUid)?.note;
     final n = Note(
@@ -4243,7 +4176,6 @@ class AppState extends ChangeNotifier {
           if (!isFolder(n) &&
               !isViewNote(n) &&
               !isThreadNote(n) &&
-              !isPersonalContainer(n) &&
               assigneeOfItem(n) == meName)
             n,
       ]..sort(
@@ -4670,7 +4602,7 @@ class AppState extends ChangeNotifier {
     if (t.isEmpty) return null;
     final now = DateTime.now().toUtc();
     final parent = personal && parentUid == null
-        ? await ensurePersonalContainer()
+        ? null
         : _parentOrScope(parentUid);
     final task = Task(
       uid: newUid(),
@@ -5316,7 +5248,7 @@ class AppState extends ChangeNotifier {
       location: location.trim(),
       categories: plainTags(tags),
       parentUid: personal && parentUid == null
-          ? await ensurePersonalContainer()
+          ? null
           : _parentOrScope(parentUid),
       dtstart: eventDate(first, allDay: allDay),
       dtend: last,

@@ -412,16 +412,12 @@ int _home(AppState s, DateTime now) {
   n += s.personalOverdue(now).length;
   n += s.personalDoneThisWeek(now).length;
   n += s.projectIndex.projects().length;
-  final personal = s.personalContainer?.uid;
   bool loose(String uid) => !s.inProjectsLayer(uid);
   for (final t in open) {
     if (loose(t.uid) && s.isMine(t)) n++;
   }
   for (final note in s.notes) {
-    if (!AppState.isFolder(note) &&
-        note.uid != personal &&
-        loose(note.uid) &&
-        s.isMine(note)) {
+    if (!AppState.isFolder(note) && loose(note.uid) && s.isMine(note)) {
       n++;
     }
   }

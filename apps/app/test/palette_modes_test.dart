@@ -320,7 +320,9 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyG);
       await _press(t, LogicalKeyboardKey.keyH);
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
+      // My work is global: it shows over the open workspace, no switch.
+      expect(s.currentSpaceId, other.id);
+      expect(s.workspacePage, WorkspacePage.myWork);
       expect(s.atHome, isTrue);
       await t.pump(const Duration(seconds: 1));
     });

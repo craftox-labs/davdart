@@ -75,15 +75,10 @@ Section visibleSection(AppState state) {
   return state.resolveSection(section);
 }
 
-/// Whether the phone's side menu has a panel beside its icon strip. The
-/// personal Space has none for its sections (they are pages; there is no
-/// personal Projects screen), so its menu is the strip alone over the page.
-/// A workspace shows its Projects panel; Account and Settings always have one.
-bool phoneMenuHasPanel(AppState state) {
-  final s = visibleSection(state);
-  if (s == Section.account || s == Section.settings) return true;
-  return !state.isUserSpaceMounted;
-}
+/// Whether the phone's side menu has a panel beside its icon strip. Every
+/// workspace, the user's own included, shows its Projects panel; Account and
+/// Settings always have one.
+bool phoneMenuHasPanel(AppState state) => true;
 
 /// The panel of [section]; [onPick] runs after an action that should close
 /// the narrow sheet.
