@@ -6,6 +6,7 @@ import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/palette_model.dart';
 import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/app_actions.dart';
 import 'package:flutter/services.dart';
@@ -102,6 +103,23 @@ void main() {
             )
             .height,
         closeTo(t.getSize(_k('palette-field')).height, .5),
+      );
+      // ... and has the card radius, not forui's pill.
+      final deco =
+          t
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: _k('palette-mode'),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as ShapeDecoration;
+      expect(
+        (deco.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(Tokens.light.radii.card),
       );
       await _press(t, LogicalKeyboardKey.tab);
       expect(_chip(t), 'All Spaces');

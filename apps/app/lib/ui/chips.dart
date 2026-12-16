@@ -145,17 +145,42 @@ class LabelChip extends StatelessWidget {
 }
 
 class TagChip extends StatelessWidget {
-  const TagChip(this.label, {super.key, this.selected = false});
+  const TagChip(
+    this.label, {
+    super.key,
+    this.selected = false,
+    this.fieldCorners = false,
+  });
   final String label;
+
+  /// The card corner radius in place of forui's pill, for a chip that sits
+  /// beside a field and must share its corners.
+  final bool fieldCorners;
 
   /// Filled in the accent tone: the tag is on (a picker's checkable chip).
   final bool selected;
 
   @override
-  Widget build(BuildContext context) => FBadge(
-    variant: selected ? FBadgeVariant.secondary : FBadgeVariant.outline,
-    child: Text(label),
-  );
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return FBadge(
+      variant: selected ? FBadgeVariant.secondary : FBadgeVariant.outline,
+      style: !fieldCorners || selected
+          ? const FBadgeStyleDelta.context()
+          : FBadgeStyleDelta.delta(
+              decoration: DecorationDelta.shapeDelta(
+                shape: RoundedSuperellipseBorder(
+                  side: BorderSide(
+                    color: context.theme.colors.border,
+                    width: t.borders.hairline,
+                  ),
+                  borderRadius: BorderRadius.circular(t.radii.card),
+                ),
+              ),
+            ),
+      child: Text(label),
+    );
+  }
 }
 
 /// Short label for a note: its item id when it has one, else its title.

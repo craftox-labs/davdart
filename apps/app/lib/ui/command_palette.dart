@@ -373,7 +373,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                       key: const Key('palette-mode'),
                       semanticsLabel: 'Search mode: ${_mode.label}. Switch.',
                       onPress: () => _setMode(_mode.next),
-                      child: TagChip(_mode.label),
+                      child: TagChip(_mode.label, fieldCorners: true),
                     ),
                   ],
                 ),
