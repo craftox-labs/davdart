@@ -1,8 +1,12 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/nav_history.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/section_registry.dart';
+import 'package:davdart_app/ui/app.dart';
+import 'package:davdart_app/ui/shell_frame.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'catalog_helper.dart';
@@ -50,5 +54,47 @@ void main() {
     await s.switchSpace(other);
     s.catalog!.setHidden(own, hidden: true);
     expect(s.catalog!.spaces.firstWhere((x) => x.id == own).hidden, isFalse);
+  });
+
+  test('My work is not a remembered page and is never stacked', () async {
+    final (s, other) = await app();
+    await s.switchSpace(other);
+    s.showWorkspacePage(WorkspacePage.tasks);
+    await s.goHome();
+    expect(s.workspacePage, WorkspacePage.myWork);
+    expect(s.session.workspacePage, isNull);
+    s.showWorkspacePage(WorkspacePage.tasks);
+    expect(s.workspacePage, WorkspacePage.tasks);
+    expect(const NavPlace(page: WorkspacePage.myWork).isRoot, isTrue);
+  });
+
+  testWidgets('My work alone is lit while showing, panel docked or not', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final (s, other) = await app();
+    await t.pumpWidget(DavdartApp(state: s));
+    await t.pumpAndSettle();
+    List<String> lit() => [
+      for (final b in t.widgetList<SectionButton>(find.byType(SectionButton)))
+        if (b.active) b.def.id,
+    ];
+    final own = s.catalog!.userSpaceId!;
+    // The user space lands on My work with its panel docked.
+    expect(s.sidebarCollapsed, isFalse);
+    expect(lit(), ['home']);
+    // Another workspace mounted and docked, My work shown over it.
+    await s.switchSpace(other);
+    s.setSidebarCollapsed(false);
+    await s.goHome();
+    await t.pumpAndSettle();
+    expect(lit(), ['home']);
+    // Its own page: the avatar, not My work.
+    s.showWorkspacePage(WorkspacePage.tasks);
+    await t.pumpAndSettle();
+    expect(lit(), ['ws-$other']);
+    expect(own, isNot(other));
   });
 }

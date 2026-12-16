@@ -818,10 +818,14 @@ class AppState extends ChangeNotifier {
   /// Shows My work over the open Space and starts a fresh Back stack.
   void showMyWork() {
     _showHomePlace();
-    session.workspacePage = inWorkspace ? WorkspacePage.myWork : null;
+    // A view over the open Space, not a page of it: never saved in the
+    // session, so coming back to the Space restores its own page.
+    _myWorkOver = inWorkspace;
     navHistory.clear();
     notifyListeners();
   }
+
+  bool _myWorkOver = false;
 
   /// The Home (Overview) of Space [id], opened from the phone's tab grid.
   Future<void> openSpaceHome(String id) async {
@@ -834,6 +838,7 @@ class AppState extends ChangeNotifier {
   void _showHomePlace() {
     // Home is the personal view: any workspace page is left.
     session.workspacePage = null;
+    _myWorkOver = false;
     _show(null);
   }
 
@@ -869,6 +874,7 @@ class AppState extends ChangeNotifier {
     // its session last had. Until one is chosen that is the Overview, except
     // in the user space, which lands on My work.
     if (inWorkspace) {
+      if (_myWorkOver) return WorkspacePage.myWork;
       return session.workspacePage ??
           (isUserSpaceMounted ? WorkspacePage.myWork : WorkspacePage.overview);
     }
@@ -3841,13 +3847,42 @@ class AppState extends ChangeNotifier {
       for (final k in events)
         if (k.parentUid == uid) k.copyWith(clearParent: true),
     ];
+    // The originals, to put back when a later save fails.
+    final origNotes = [
+      for (final n in notes)
+        if (n.parentUid == uid) n.copyWith(),
+    ];
+    final origTasks = [
+      for (final k in tasks)
+        if (k.parentUid == uid) k.copyWith(),
+    ];
+    Future<void> rollback(String message) async {
+      await _edit((src) async {
+        for (final k in origNotes) {
+          await src.save(k);
+        }
+      });
+      await _taskEdit((src) async {
+        for (final k in origTasks) {
+          await src.saveTask(k);
+        }
+      });
+      error = message;
+      notifyListeners();
+    }
+
     if (kidNotes.isNotEmpty) {
       await _edit((src) async {
         for (final k in kidNotes) {
           await src.save(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     if (kidTasks.isNotEmpty) {
       await _taskEdit((src) async {
@@ -3855,7 +3890,12 @@ class AppState extends ChangeNotifier {
           await src.saveTask(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     if (kidEvents.isNotEmpty) {
       await _eventEdit((src) async {
@@ -3863,7 +3903,12 @@ class AppState extends ChangeNotifier {
           await src.saveEvent(k);
         }
       });
-      if (error != null) return;
+      if (error != null) {
+        final e = error!;
+        error = null;
+        await rollback(e);
+        return;
+      }
     }
     // Items filed under the project are unassigned by the delete; Undo files
     // them again.
@@ -5765,6 +5810,7 @@ class AppState extends ChangeNotifier {
   void _saveTabs() => session.saveTabs(prefs);
 
   void _resetTabs() {
+    _myWorkOver = false;
     inboxDetailUid = null;
     _tabsLoaded = false;
     _tabs.tabs.clear();

@@ -716,7 +716,17 @@ class IconRail extends StatelessWidget {
           personalLit && (strip || state.sidebarCollapsed || !panelEntryShown);
       // One item is lit: a personal page takes the mark from the drawer's
       // panel on the phone; the wide rail gives it to the docked panel.
-      final activeLit = isPersonal
+      // My work showing: it alone is lit, whichever workspace is mounted and
+      // whether or not its Projects panel is docked.
+      // A docked tool panel (Account, Settings) keeps its own mark.
+      final myWorkShowing =
+          state.inWorkspace &&
+          state.atHome &&
+          onMyWork &&
+          (strip || state.sidebarCollapsed || docked == Section.projects);
+      final activeLit = myWorkShowing
+          ? d.id == 'home'
+          : isPersonal
           ? meLit && marked
           : !onlyHome &&
                 !(strip && atMePlace) &&

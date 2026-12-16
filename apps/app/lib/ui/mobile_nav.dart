@@ -448,29 +448,14 @@ class SideMenuPage extends StatelessWidget {
       // visible (dimmed) beside it and a tap there closes it.
       child: LayoutBuilder(
         builder: (context, box) {
-          final t = tokensOf(context);
-          final panel = phoneMenuHasPanel(state);
-          final stripWidth = t.sizes.rail;
-          // With a panel the menu fills the body (strip plus panel, no page
-          // sliver, no scrim); the strip alone is a narrow drawer over a scrim.
-          final width = panel ? box.maxWidth : stripWidth;
+          // The menu fills the body: the strip plus the Projects panel.
           return Stack(
             children: [
-              if (!panel)
-                Positioned.fill(
-                  child: FTappable(
-                    key: const Key('side-menu-scrim'),
-                    semanticsLabel: 'Close menu',
-                    behavior: HitTestBehavior.opaque,
-                    onPress: onClose,
-                    child: ColoredBox(color: t.barrier),
-                  ),
-                ),
               Positioned(
                 left: 0,
                 top: 0,
                 bottom: 0,
-                width: width,
+                width: box.maxWidth,
                 child: FScaffold(
                   childPad: false,
                   // Inside the shell's scaffold, which already makes room for
@@ -481,18 +466,17 @@ class SideMenuPage extends StatelessWidget {
                       // The desktop rail, without its logo: Spaces, the
                       // sections and Settings, one tap each.
                       IconRail(state: state, strip: true, onPage: onClose),
-                      if (panel)
-                        Expanded(
-                          child: AreaMark(
-                            nav: state.nav,
-                            area: NavArea.panel,
-                            child: sectionBody(
-                              state,
-                              visibleSection(state),
-                              onClose,
-                            ),
+                      Expanded(
+                        child: AreaMark(
+                          nav: state.nav,
+                          area: NavArea.panel,
+                          child: sectionBody(
+                            state,
+                            visibleSection(state),
+                            onClose,
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),

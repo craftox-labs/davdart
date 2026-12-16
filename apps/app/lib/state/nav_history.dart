@@ -26,7 +26,9 @@ class NavPlace {
   /// Home itself, unscoped: the place Back falls back to, never stacked.
   bool get isRoot =>
       tab == null &&
-      (page == null || page == WorkspacePage.overview) &&
+      (page == null ||
+          page == WorkspacePage.overview ||
+          page == WorkspacePage.myWork) &&
       inboxUid == null &&
       scope == null;
 
