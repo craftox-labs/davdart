@@ -530,6 +530,9 @@ extension CrossSpace on AppState {
     if (!spaceWritable(spaceId, tasks: true)) return false;
     error = null;
     var blocked = false;
+    _TaskStatusState? before;
+    String? title;
+    String? beforeWord;
     final ok = await _writeInOther(spaceId, (src) async {
       final t = (await src.loadTasks()).where((k) => k.uid == uid).firstOrNull;
       if (t == null) throw StateError('the task is gone');
@@ -537,8 +540,26 @@ extension CrossSpace on AppState {
         blocked = true;
         return;
       }
+      before = _TaskStatusState(t);
+      title = t.summary;
+      beforeWord = t.boardStatus;
       await src.saveTask(t.copyWith()..setBoardStatus(word, DateTime.now()));
     });
+    final prev = before;
+    if (ok && !blocked && prev != null && beforeWord != word) {
+      _postUndo('Moved "$title" to $word', () async {
+        error = null;
+        await _writeInOther(spaceId, (src) async {
+          final t = (await src.loadTasks())
+              .where((k) => k.uid == uid)
+              .firstOrNull;
+          if (t == null) return;
+          final copy = t.copyWith();
+          prev.applyTo(copy);
+          await src.saveTask(copy);
+        });
+      });
+    }
     return ok && !blocked;
   }
 

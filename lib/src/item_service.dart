@@ -1646,6 +1646,21 @@ class ItemService {
           }
           ch.add('body: ${e.body.length} -> ${body.length} chars');
           _setBody(e, body);
+          // Notes have no lifecycle: a status in the new header makes a plain
+          // note a card, as choosing a status does (the tag follows).
+          final raw = e.raw;
+          if (raw is Note && !isStructuralNote(raw) && !isFolderNote(raw)) {
+            final p = PlanItem.fromNote(raw);
+            final line = p.fields['status'];
+            if (line != null && line.trim().isNotEmpty) {
+              p.setStatus(line);
+              if (!isCard(raw)) {
+                raw.categories.add(cardTag);
+                ch.add('a note with a status is a card: made a card');
+              }
+              p.apply();
+            }
+          }
         }
         final raw = e.raw;
         if (location != null || start != null || end != null) {

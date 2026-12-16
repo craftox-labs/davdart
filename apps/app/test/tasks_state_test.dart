@@ -188,6 +188,41 @@ void main() {
       expect(s.taskCompletionBlockerFor(uid), isNull);
     });
 
+    test('checking a task off posts an Undo that restores it', () async {
+      final s = await _open(MemoryStorage(), seed: _Seed());
+      final uid = (await s.addTask('Do'))!;
+      expect(await s.toggleTask(uid), isTrue);
+      expect(s.pendingUndo!.label, contains('Completed'));
+      await s.undoBoard(s.pendingUndo!);
+      expect(s.taskById(uid)!.status, 'NEEDS-ACTION');
+      expect(s.taskById(uid)!.completed, isNull);
+      // Reopening has its own Undo, back to completed.
+      await s.toggleTask(uid);
+      await s.toggleTask(uid);
+      expect(s.pendingUndo!.label, contains('Reopened'));
+      await s.undoBoard(s.pendingUndo!);
+      expect(s.taskById(uid)!.isCompleted, isTrue);
+    });
+
+    test('a status typed in the note body header makes it a card', () async {
+      final s = await _open(MemoryStorage(), seed: _Seed());
+      s.startEdit('a');
+      s.draftFor('a')!.bodyController.text = 'status: doing\npriority: high\n\nText';
+      expect(await s.saveDraft('a'), isTrue);
+      final n = s.tree.find('a')!.note;
+      expect(isCard(n), isTrue);
+      final p = PlanItem.fromNote(n);
+      expect(p.status, 'doing');
+      expect(p.priorityWord, 'high');
+      expect(p.text, 'Text');
+      expect(s.pendingUndo!.label, contains('card'));
+      // A card whose header status is removed keeps its status.
+      s.startEdit('a');
+      s.draftFor('a')!.bodyController.text = 'More';
+      expect(await s.saveDraft('a'), isTrue);
+      expect(PlanItem.fromNote(s.tree.find('a')!.note).status, 'doing');
+    });
+
     test('parent may be a note or a task; loops are refused', () async {
       final s = await _open(MemoryStorage(), seed: _Seed());
       final a = (await s.addTask('A', parentUid: 'a'))!; // under note 'a'

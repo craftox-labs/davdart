@@ -58,6 +58,18 @@ void main() {
       ));
     });
 
+    test('a status header in an updated body makes a note a card', () async {
+      final plain = await svc.create(ItemKind.note, 'P', body: 'text');
+      final up = await svc.update(plain.item.uid, body: 'status: doing\n\nt2');
+      expect(up.item.isCard, isTrue);
+      expect(up.item.status, 'doing');
+      expect(up.item.tags, contains('status-doing'));
+      // A body without the header keeps the card's status.
+      final again = await svc.update(plain.item.uid, body: 'only text');
+      expect(again.item.isCard, isTrue);
+      expect(again.item.status, 'doing');
+    });
+
     test('create card, list filters, convert both ways, migrate', () async {
       final c = await svc.create(ItemKind.note, 'Card', card: true);
       expect(c.item.isCard, isTrue);
