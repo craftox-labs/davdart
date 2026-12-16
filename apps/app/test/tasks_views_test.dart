@@ -60,7 +60,8 @@ void main() {
     expect(s.assigneeOfItem(s.taskById(other)!), 'sam');
     expect(s.assigneeOfItem(s.taskById(none)!), isNull);
     // The last filing destination is what My work's New task starts from.
-    expect(s.lastTaskParentUid, 'a');
+    expect(s.lastTaskParentIn(s.currentSpaceId), 'a');
+    expect(s.lastTaskParentIn('elsewhere'), isNull);
     // Written with the task: the creator's own task opens no inbox reminder.
     expect(s.inboxCount, 0);
   });
@@ -99,7 +100,8 @@ void main() {
       size: const Size(1700, 900),
       tasks: [
         _t('m1', parent: 'a', to: 'tm', days: -1),
-        _t('m2', parent: 'a'),
+        _t('m2', parent: 'a', to: 'tm'),
+        _t('u1', parent: 'a'),
         _t('o1', parent: 'a', to: 'sam'),
       ],
     );
@@ -109,6 +111,7 @@ void main() {
     expect(_k('me-page-tasks'), findsOneWidget);
     expect(_k('wt-row-m1'), findsOneWidget);
     expect(_k('wt-row-m2'), findsOneWidget);
+    expect(_k('wt-row-u1'), findsNothing);
     expect(_k('wt-row-o1'), findsNothing);
     expect(_k('wt-group-due-overdue'), findsOneWidget);
     expect(_k('wt-group-due-none'), findsOneWidget);

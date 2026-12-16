@@ -186,7 +186,7 @@ void main() {
     List<TaskListEntry> view({String? project}) => tasksViewEntries(
       tasks: all,
       openSpaceId: 'w1',
-      projectOf: (u) => switch (u) {
+      projectOf: (_, u) => switch (u) {
         'm1' || 'o1' => 'a',
         'm2' => 'b',
         _ => null,
@@ -219,7 +219,14 @@ void main() {
       final e = view();
       expect(
         ids(e, const TaskListFilter(assignee: TaskListFilter.mine)).toSet(),
-        {'m1', 'm2', 'x1', 'c1'},
+        {'m1', 'x1', 'c1'},
+      );
+      expect(
+        ids(
+          e,
+          const TaskListFilter(assignee: TaskListFilter.unassigned),
+        ).toSet(),
+        {'m2'},
       );
       expect(ids(e, const TaskListFilter(assignee: 'sam')), ['o1']);
       expect(ids(e, const TaskListFilter(createdByMe: true)).toSet(), {
@@ -236,7 +243,7 @@ void main() {
       final e = tasksViewEntries(
         tasks: [...all, (spaceId: 'w1', item: done)],
         openSpaceId: 'w1',
-        projectOf: (_) => null,
+        projectOf: (_, _) => null,
         cardTitles: const {},
         me: 'tm',
         now: DateTime.now(),

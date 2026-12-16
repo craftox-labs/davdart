@@ -68,8 +68,7 @@ class TaskListEntry {
   /// Who the task is assigned to, or null. Set by [tasksViewEntries].
   final String? assignee;
 
-  /// Whether the viewer counts the task as their own (unassigned, or assigned
-  /// to them: the app's one mine rule).
+  /// Whether the task is assigned to the viewer (unassigned is not mine here).
   final bool mine;
 
   /// Whether the viewer made the task (a task with no recorded creator counts
@@ -135,6 +134,9 @@ class TaskListFilter {
   /// cannot start with `@`, so it never clashes with one.
   static const mine = '@mine';
 
+  /// [assignee] value for tasks with no assignee.
+  static const unassigned = '@none';
+
   final String query;
   final Set<String> statuses;
   final Set<String> projects;
@@ -185,7 +187,12 @@ class TaskListFilter {
     if (!showDone && e.bucket == DueBucket.done) return false;
     if (createdByMe && !e.createdByMe) return false;
     final who = assignee;
-    if (who != null && (who == mine ? !e.mine : e.assignee != who)) {
+    if (who != null &&
+        (who == mine
+            ? !e.mine
+            : who == unassigned
+            ? e.assignee != null
+            : e.assignee != who)) {
       return false;
     }
     if (statuses.isNotEmpty && !statuses.contains(e.status)) return false;
@@ -324,13 +331,13 @@ enum TasksScope { me, workspace, project }
 /// The rows of the Tasks view: tasks only (never cards or notes), each with
 /// who it is assigned to, whether the viewer made it, its card's title and its
 /// Space. [tasks] come with their Space id; [projectOf] gives the project of
-/// an open-Space task (other Spaces' tasks have none known); [cardTitles] maps
+/// a task of Space `spaceId`; [cardTitles] maps
 /// a card's uid to its title. [project] (project scope) keeps that project's
 /// tasks only. [me] is the viewer's name.
 List<TaskListEntry> tasksViewEntries({
   required Iterable<({String spaceId, Task item})> tasks,
   required String openSpaceId,
-  required String? Function(String uid) projectOf,
+  required String? Function(String spaceId, String uid) projectOf,
   required Map<String, String> cardTitles,
   required String me,
   required DateTime now,
@@ -341,7 +348,7 @@ List<TaskListEntry> tasksViewEntries({
   final base = taskListEntries(
     tasks: [for (final t in tasks) t.item],
     notes: const [],
-    projectOf: (uid) => spaceOf[uid] == openSpaceId ? projectOf(uid) : null,
+    projectOf: (uid) => projectOf(spaceOf[uid] ?? openSpaceId, uid),
     now: now,
   );
   return [
@@ -349,7 +356,7 @@ List<TaskListEntry> tasksViewEntries({
       if (project == null || e.projectUid == project)
         e.withView(
           assignee: assigneeOf(byUid[e.uid]!.extraLines),
-          mine: assignedToMe(byUid[e.uid]!.extraLines, me),
+          mine: assigneeOf(byUid[e.uid]!.extraLines) == me,
           createdByMe: !createdByOther(byUid[e.uid]!.extraLines, me),
           cardTitle: cardTitles[byUid[e.uid]!.parentUid],
           spaceId: spaceOf[e.uid] == openSpaceId ? null : spaceOf[e.uid],

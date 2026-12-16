@@ -4945,14 +4945,24 @@ class AppState extends ChangeNotifier {
     final who = assignee ?? (assignToMe ? meName : null);
     if (who != null) setAssigneeLine(task.extraLines, who);
     final saved = await _taskEdit((src) => src.saveTask(task));
-    if (saved && parent != null) lastTaskParentUid = parent;
+    if (saved && parent != null) {
+      _lastTaskParent = (space: currentSpaceId ?? '', uid: parent);
+    }
     return saved ? task.uid : null;
   }
 
   /// The parent (a project, folder, card or note) the last task made in the
   /// app was filed under: the default destination of "New task" in the My work
   /// Tasks view. Kept for the session only.
-  String? lastTaskParentUid;
+  ({String space, String uid})? _lastTaskParent;
+
+  /// The last task parent when it was in Space [spaceId] (and still exists
+  /// there), else null: a parent never carries over to another Space.
+  String? lastTaskParentIn(String? spaceId) {
+    final l = _lastTaskParent;
+    if (l == null || l.space != (spaceId ?? '')) return null;
+    return findItem(l.uid) == null ? null : l.uid;
+  }
 
   /// Whether the main pane shows My work (Today or Tasks), the page the header
   /// switcher belongs to.

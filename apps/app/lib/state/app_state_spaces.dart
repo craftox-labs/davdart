@@ -307,6 +307,13 @@ extension CrossSpace on AppState {
       for (final t in s.tasks) (spaceId: s.spaceId, item: t),
   ];
 
+  /// The project index of each Space other than the open one, from its
+  /// snapshot, by Space id.
+  Map<String, ProjectIndex> get otherProjectIndexes => {
+    for (final s in _others.values)
+      s.spaceId: ProjectIndex(s.notes, s.tasks, s.events),
+  };
+
   /// The title of every card note of every Space, by uid (a task's parent
   /// shows its card's title).
   Map<String, String> get cardTitlesAll => {
@@ -522,12 +529,17 @@ extension CrossSpace on AppState {
     if (spaceId == null) return setTaskStatus(uid, word);
     if (!spaceWritable(spaceId, tasks: true)) return false;
     error = null;
-    return _writeInOther(spaceId, (src) async {
+    var blocked = false;
+    final ok = await _writeInOther(spaceId, (src) async {
       final t = (await src.loadTasks()).where((k) => k.uid == uid).firstOrNull;
       if (t == null) throw StateError('the task is gone');
-      if (word == 'done' && taskCompletionBlocker(t) != null) return;
+      if (word == 'done' && taskCompletionBlocker(t) != null) {
+        blocked = true;
+        return;
+      }
       await src.saveTask(t.copyWith()..setBoardStatus(word, DateTime.now()));
     });
+    return ok && !blocked;
   }
 
   /// Applies [change] to inbox note [snap] and saves it: in the open Space to

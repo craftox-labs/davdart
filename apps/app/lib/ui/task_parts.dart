@@ -148,9 +148,8 @@ class TaskCheckbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final other = spaceId;
-    final blocker = task.isClosed || other != null
-        ? null
-        : state.taskCompletionBlockerFor(task.uid);
+    // The same rule in any Space: a task that cannot be completed yet says why.
+    final blocker = task.isClosed ? null : taskCompletionBlocker(task);
     final editable = other == null
         ? state.tasksEditable
         : state.spaceWritable(other, tasks: true);

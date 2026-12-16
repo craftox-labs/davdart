@@ -1,3 +1,4 @@
+import 'package:davdart/davdart.dart' show Note, ProjectIndex;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -60,6 +61,9 @@ class _TasksViewState extends State<TasksView> {
     ..set('due-done', true)
     ..set('status-done', true);
 
+  // The Space of each other-Space project in the list (My work).
+  Map<String, String> _projectSpace = const {};
+
   AppState get state => widget.state;
   TasksScope get scope => widget.scope;
 
@@ -80,17 +84,35 @@ class _TasksViewState extends State<TasksView> {
   Widget _build(BuildContext context) {
     final clock = widget.now ?? DateTime.now();
     final ix = state.projectIndex;
+    final openId = state.currentSpaceId ?? '';
+    // My work spans Spaces: its projects are named after their Space, and the
+    // other Spaces' come from their snapshots.
+    final spaced = scope == TasksScope.me && state.hasManySpaces;
+    String named(String space, String name) =>
+        spaced ? '${state.spaceName(space) ?? ''} · $name' : name;
+    String titled(Note p) => p.summary.isEmpty ? 'Untitled' : p.summary;
+    final others = scope == TasksScope.me
+        ? state.otherProjectIndexes
+        : const <String, ProjectIndex>{};
+    _projectSpace = {
+      for (final e in others.entries)
+        for (final p in e.value.projects()) p.uid: e.key,
+    };
     final projects = [
       for (final p in ix.projects())
-        (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
+        (uid: p.uid, name: named(openId, titled(p))),
+      for (final e in others.entries)
+        for (final p in e.value.projects())
+          (uid: p.uid, name: named(e.key, titled(p))),
     ];
-    final openId = state.currentSpaceId ?? '';
     final entries = tasksViewEntries(
       tasks: scope == TasksScope.me
           ? state.allTasksAll
           : [for (final t in state.tasks) (spaceId: openId, item: t)],
       openSpaceId: openId,
-      projectOf: (uid) => ix.projectOf(uid)?.uid,
+      projectOf: (space, uid) => space == openId
+          ? ix.projectOf(uid)?.uid
+          : others[space]?.projectOf(uid)?.uid,
       cardTitles: state.cardTitlesAll,
       me: state.meName,
       now: clock,
@@ -180,9 +202,10 @@ class _TasksViewState extends State<TasksView> {
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
       if (uid != null) {
+        final sp = _projectSpace[uid];
         return (
           name: nameOf[uid] ?? 'Untitled',
-          look: state.projectLookOf(uid),
+          look: sp == null ? state.projectLookOf(uid) : state.workspaceLook(sp),
         );
       }
       if (scope != TasksScope.me) return null;
@@ -320,6 +343,7 @@ class _TasksViewState extends State<TasksView> {
           for (final (id, label) in [
             (null, 'All'),
             (TaskListFilter.mine, 'Mine'),
+            (TaskListFilter.unassigned, 'Unassigned'),
             for (final n in state.assigneeNames)
               if (n != state.meName) (n, '@$n'),
           ])
@@ -328,6 +352,8 @@ class _TasksViewState extends State<TasksView> {
                   ? 'all'
                   : id == TaskListFilter.mine
                   ? 'mine'
+                  : id == TaskListFilter.unassigned
+                  ? 'unassigned'
                   : id}',
               label,
               checked: _filter.assignee == id,
@@ -454,10 +480,14 @@ class _TasksViewState extends State<TasksView> {
               // Project: that project. Workspace: no parent, so the usual
               // routing files it in General. My work: the project the last
               // task was filed under (the dialog's picker changes it).
+              // My work files into the open Space: the dialog names it.
+              spaceLabel: scope == TasksScope.me && state.hasManySpaces
+                  ? state.currentSpaceName
+                  : null,
               parentUid: switch (scope) {
                 TasksScope.project => widget.projectUid,
                 TasksScope.workspace => null,
-                TasksScope.me => state.lastTaskParentUid,
+                TasksScope.me => state.lastTaskParentIn(state.currentSpaceId),
               },
             ),
           );

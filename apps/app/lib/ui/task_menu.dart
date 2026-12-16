@@ -325,6 +325,7 @@ Future<void> showNewTaskDialog(
   bool personal = false,
   String status = 'todo',
   String? initialTitle,
+  String? spaceLabel,
   void Function(String uid)? onCreated,
 }) {
   final title = TextEditingController(text: initialTitle);
@@ -363,7 +364,7 @@ Future<void> showNewTaskDialog(
 
   return showAppDialog(
     context,
-    title: 'New task',
+    title: spaceLabel == null ? 'New task' : 'New task in $spaceLabel',
     width: tokensOf(context).sizes.dialogStandard,
     content: Builder(
       builder: (ctx) => StatefulBuilder(
