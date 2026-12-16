@@ -32,7 +32,8 @@ import 'inbox_page.dart' show WorkspaceInboxPage;
 import 'workspace_calendar.dart';
 import 'notes_list_page.dart';
 import 'workspace_overview.dart';
-import 'workspace_tasks.dart';
+import '../state/task_list_rules.dart' show TasksScope;
+import 'tasks_view.dart';
 import '../state/workspace_session.dart' show WorkspacePage;
 import 'key_nav_ui.dart';
 import '../state/key_nav.dart';
@@ -498,17 +499,36 @@ class _ShellState extends State<Shell>
                     ],
                   ),
                 ),
+              // Phone: My work's Today | Tasks switch sits under the title.
+              if (!wide && state.showsMyWork)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    t.space.pagePaddingH,
+                    t.space.pagePaddingTop,
+                    t.space.pagePaddingH,
+                    t.space.rowGap,
+                  ),
+                  child: MyWorkSwitcher(state: state, fullWidth: true),
+                ),
               if (state.activeTab == null)
                 Expanded(
                   child: switch (state.workspacePage) {
-                    null || WorkspacePage.myWork => HomePage(state: state),
+                    null || WorkspacePage.myWork =>
+                      state.myWorkTab == MyWorkTab.tasks
+                          ? TasksView(
+                              key: const ValueKey('me-tasks'),
+                              state: state,
+                              scope: TasksScope.me,
+                            )
+                          : HomePage(state: state),
                     WorkspacePage.overview => WorkspaceOverviewPage(
                       state: state,
                     ),
-                    WorkspacePage.tasks => WorkspaceTasksPage(
+                    WorkspacePage.tasks => TasksView(
                       // A workspace switch starts the page's filter over.
                       key: ValueKey('ws-tasks-${state.currentSpaceId}'),
                       state: state,
+                      scope: TasksScope.workspace,
                     ),
                     WorkspacePage.calendar => WorkspaceCalendarPage(
                       key: ValueKey('ws-calendar-${state.currentSpaceId}'),
@@ -1133,6 +1153,8 @@ class TopBar extends StatelessWidget {
                 projectUid: projectUid,
                 iconsOnly: compact,
               )
+            : state.showsMyWork
+            ? (compact) => MyWorkSwitcher(state: state, iconsOnly: compact)
             : null,
         actions: [
           viewControl,

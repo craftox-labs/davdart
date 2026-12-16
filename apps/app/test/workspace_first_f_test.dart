@@ -124,11 +124,16 @@ void main() {
     expect(s.notes.any((n) => n.summary == 'Stray'), isFalse);
   });
 
-  test('the Tasks and Notes pages fall back to Overview while off', () async {
-    final s = await app();
-    s.showWorkspacePage(WorkspacePage.tasks);
-    expect(s.workspacePage, WorkspacePage.overview);
-    s.showWorkspacePage(WorkspacePage.calendar);
-    expect(s.workspacePage, WorkspacePage.calendar);
-  });
+  test(
+    'the Notes page falls back to Overview while off; Tasks shows',
+    () async {
+      final s = await app();
+      s.showWorkspacePage(WorkspacePage.notes);
+      expect(s.workspacePage, WorkspacePage.overview);
+      s.showWorkspacePage(WorkspacePage.tasks);
+      expect(s.workspacePage, WorkspacePage.tasks);
+      s.showWorkspacePage(WorkspacePage.calendar);
+      expect(s.workspacePage, WorkspacePage.calendar);
+    },
+  );
 }

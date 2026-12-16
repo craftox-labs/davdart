@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
@@ -16,6 +17,7 @@ import 'card_link.dart';
 import 'grid.dart';
 import 'upcoming_card.dart';
 import 'section_card.dart';
+import 'segmented.dart';
 import 'theme.dart';
 
 /// My work: the individual's page, across every Space. The Inbox, what is
@@ -403,4 +405,40 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+/// My work's Today | Tasks switcher: the pill in the page header on the wide
+/// layout, under the title (full width) on the phone.
+class MyWorkSwitcher extends StatelessWidget {
+  const MyWorkSwitcher({
+    super.key,
+    required this.state,
+    this.fullWidth = false,
+    this.iconsOnly = false,
+  });
+  final AppState state;
+  final bool fullWidth, iconsOnly;
+
+  @override
+  Widget build(BuildContext context) => Segmented<MyWorkTab>(
+    key: const Key('mywork-tabs'),
+    value: state.myWorkTab,
+    onChanged: state.setMyWorkTab,
+    fullWidth: fullWidth,
+    iconsOnly: iconsOnly,
+    segments: const [
+      Segment(
+        MyWorkTab.today,
+        'Today',
+        'mywork-tab-today',
+        icon: FLucideIcons.house,
+      ),
+      Segment(
+        MyWorkTab.tasks,
+        'Tasks',
+        'mywork-tab-tasks',
+        icon: FLucideIcons.listChecks,
+      ),
+    ],
+  );
 }

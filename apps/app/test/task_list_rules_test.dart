@@ -167,4 +167,94 @@ void main() {
     ]);
     expect(_group(e, by: TaskGroupBy.none).single.entries.length, 7);
   });
+
+  group('tasks view', () {
+    Task asg(String uid, {String? to, String? by, String? parent, int? days}) {
+      final k = mkTask(uid, parent: parent, days: days);
+      if (to != null) setAssigneeLine(k.extraLines, to);
+      if (by != null) stampCreator(k.extraLines, by, 'human');
+      return k;
+    }
+
+    final all = [
+      (spaceId: 'w1', item: asg('m1', to: 'tm', parent: 'a', days: -1)),
+      (spaceId: 'w1', item: asg('m2', parent: 'b', days: 2)),
+      (spaceId: 'w1', item: asg('o1', to: 'sam', by: 'sam', parent: 'a')),
+      (spaceId: 'w2', item: asg('x1', to: 'tm', days: 40)),
+      (spaceId: 'w1', item: asg('c1', to: 'tm', parent: 'card1')),
+    ];
+    List<TaskListEntry> view({String? project}) => tasksViewEntries(
+      tasks: all,
+      openSpaceId: 'w1',
+      projectOf: (u) => switch (u) {
+        'm1' || 'o1' => 'a',
+        'm2' => 'b',
+        _ => null,
+      },
+      cardTitles: const {'card1': 'The card'},
+      me: 'tm',
+      now: DateTime.now(),
+      project: project,
+    );
+    List<String> ids(List<TaskListEntry> e, TaskListFilter f) => [
+      for (final g in groupTaskEntries(
+        e,
+        by: TaskGroupBy.none,
+        filter: f,
+        projects: const [],
+        statusLabel: (s) => s,
+      ))
+        for (final x in g.entries) x.uid,
+    ];
+
+    test('scope: project keeps its tasks; me and workspace keep all', () {
+      expect(view().length, 5);
+      expect(view(project: 'a').map((e) => e.uid).toSet(), {'m1', 'o1'});
+      expect(view().firstWhere((e) => e.uid == 'x1').spaceId, 'w2');
+      expect(view().firstWhere((e) => e.uid == 'm1').spaceId, isNull);
+      expect(view().firstWhere((e) => e.uid == 'c1').cardTitle, 'The card');
+    });
+
+    test('mine is unassigned or assigned to me; names and created-by', () {
+      final e = view();
+      expect(
+        ids(e, const TaskListFilter(assignee: TaskListFilter.mine)).toSet(),
+        {'m1', 'm2', 'x1', 'c1'},
+      );
+      expect(ids(e, const TaskListFilter(assignee: 'sam')), ['o1']);
+      expect(ids(e, const TaskListFilter(createdByMe: true)).toSet(), {
+        'm1',
+        'm2',
+        'x1',
+        'c1',
+      });
+      expect(const TaskListFilter(assignee: 'sam').active, 1);
+    });
+
+    test('show done off hides finished; due groups merge upcoming', () {
+      final done = mkTask('d1', status: 'COMPLETED');
+      final e = tasksViewEntries(
+        tasks: [...all, (spaceId: 'w1', item: done)],
+        openSpaceId: 'w1',
+        projectOf: (_) => null,
+        cardTitles: const {},
+        me: 'tm',
+        now: DateTime.now(),
+      );
+      expect(
+        ids(e, const TaskListFilter(showDone: false)),
+        isNot(contains('d1')),
+      );
+      final g = groupTaskEntries(
+        e,
+        by: TaskGroupBy.due,
+        filter: const TaskListFilter(),
+        projects: const [],
+        statusLabel: (s) => s,
+        mergeUpcoming: true,
+      );
+      expect(g.map((x) => x.id), ['overdue', 'upcoming', 'none', 'done']);
+      expect(g[1].entries.map((x) => x.uid), ['m2', 'x1']);
+    });
+  });
 }

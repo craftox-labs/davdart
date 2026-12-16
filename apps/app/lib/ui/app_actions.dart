@@ -21,7 +21,11 @@ import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'scope_bar.dart';
 import 'section_registry.dart'
-    show personalSectionHidden, homeLabel, workspaceListPages;
+    show
+        personalSectionHidden,
+        homeLabel,
+        workspaceListPages,
+        workspaceTasksPage;
 import 'new_space_dialog.dart';
 import 'projects_panel.dart';
 import 'parts.dart';
@@ -277,7 +281,7 @@ List<AppAction> buildActions(AppState state) {
       const ['todo', 'list'],
       't',
       enabled: (s) => s.inWorkspace
-          ? workspaceListPages && s.supportsTasks
+          ? workspaceTasksPage && s.supportsTasks
           : !personalSectionHidden(Section.tasks),
     ),
     go(

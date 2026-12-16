@@ -410,7 +410,7 @@ void main() {
     s.showPersonalPage(Section.inbox);
     await t.pumpAndSettle();
     for (final (inbox, uid, tab) in [
-      ('ik', 'pk', ProjectTab.board),
+      ('ik', 'pk', ProjectTab.tasks),
       ('in', 'pn', ProjectTab.notes),
       // A note with a board status is a Board card, not just a note.
       ('ib', 'pb', ProjectTab.board),

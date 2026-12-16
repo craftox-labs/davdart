@@ -17,7 +17,7 @@ import 'parts.dart' show ActionButton;
 import 'project_overview.dart' show StatTileData, StatTiles;
 import 'progress_bar.dart';
 import 'section_card.dart';
-import 'section_registry.dart' show workspaceListPages, workspaceOverviewIcon;
+import 'section_registry.dart' show workspaceOverviewIcon, workspaceTasksPage;
 import 'table_head.dart';
 import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
@@ -83,21 +83,14 @@ class WorkspaceOverviewPage extends StatelessWidget {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
-    // A tile opens the page it counts: Calendar is a workspace page; Projects
-    // scrolls to the Portfolio card. The Tasks tiles open the Board of the
-    // workspace's one project (workspace-level Tasks is off, see
-    // workspaceListPages); with several projects they have no single target.
+    // A tile opens the page it counts: Calendar and Tasks are workspace pages;
+    // Projects scrolls to the Portfolio card.
     VoidCallback? toPage(WorkspacePage p, bool held) =>
         !held ? null : () => state.guarded(() => state.showWorkspacePage(p));
-    final only = state.projectIndex.projects();
-    final VoidCallback? toTasks = workspaceListPages
-        ? toPage(WorkspacePage.tasks, state.supportsTasks)
-        : only.length == 1 && state.supportsTasks
-        ? () => state.guarded(() {
-            state.openProjectTab(only.first.uid);
-            state.setProjectTab(only.first.uid, ProjectTab.board);
-          })
-        : null;
+    final VoidCallback? toTasks = toPage(
+      WorkspacePage.tasks,
+      state.supportsTasks && workspaceTasksPage,
+    );
     final tiles = StatTiles(
       keyPrefix: 'ws-tile',
       spread: true,

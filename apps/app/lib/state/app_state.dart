@@ -12,7 +12,11 @@ import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
 import '../ui/section_registry.dart'
-    show personalSectionHidden, projectCalendarTab, workspaceListPages;
+    show
+        personalSectionHidden,
+        projectCalendarTab,
+        workspaceListPages,
+        workspaceTasksPage;
 import 'entity_look.dart';
 import 'agents_roster.dart';
 import 'calendar_list_rules.dart';
@@ -67,7 +71,10 @@ enum Section {
 const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
-enum ProjectTab { overview, board, calendar, notes }
+/// The parts of the My work page, in the header switcher.
+enum MyWorkTab { today, tasks }
+
+enum ProjectTab { overview, board, tasks, calendar, notes }
 
 /// How much time the calendar shows at once.
 enum CalendarScale { day, week, month, year }
@@ -894,10 +901,10 @@ class AppState extends ChangeNotifier {
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
   /// place (clearing the scope) and puts the page there. No tab is made.
   void showWorkspacePage(WorkspacePage p) {
-    // The Tasks and Notes pages are switched off (workspaceListPages): their
-    // routes land on the Overview.
-    if (!workspaceListPages &&
-        (p == WorkspacePage.tasks || p == WorkspacePage.notes)) {
+    // The Notes page is switched off (workspaceListPages) and the Tasks page
+    // can be (workspaceTasksPage): their routes land on the Overview.
+    if ((!workspaceListPages && p == WorkspacePage.notes) ||
+        (!workspaceTasksPage && p == WorkspacePage.tasks)) {
       p = WorkspacePage.overview;
     }
     final was = workspacePage;
@@ -2601,7 +2608,9 @@ class AppState extends ChangeNotifier {
         openProjectTab(project);
         setProjectTab(
           project,
-          onBoard
+          isTask
+              ? ProjectTab.tasks
+              : onBoard
               ? ProjectTab.board
               : isEvent
               ? ProjectTab.calendar
@@ -2741,6 +2750,7 @@ class AppState extends ChangeNotifier {
   ProjectTab projectTab(String uid) =>
       switch (prefs?.read('davdart.proj.tab.v1.$_spaceKey.$uid')) {
         'board' => ProjectTab.board,
+        'tasks' => ProjectTab.tasks,
         'notes' => ProjectTab.notes,
         'calendar' when projectCalendarTab => ProjectTab.calendar,
         _ => ProjectTab.overview,
@@ -4901,6 +4911,8 @@ class AppState extends ChangeNotifier {
     int? priority,
     List<String> tags = const [],
     bool personal = false,
+    String? assignee,
+    bool assignToMe = true,
   }) async {
     final t = title.trim();
     if (t.isEmpty) return null;
@@ -4927,7 +4939,37 @@ class AppState extends ChangeNotifier {
       created: now,
       lastModified: now,
     );
-    return await _taskEdit((src) => src.saveTask(task)) ? task.uid : null;
+    // A task made in the app is assigned to its creator unless [assignee] says
+    // otherwise (or [assignToMe] is off: left unassigned). The line is written
+    // with the task, so no inbox reminder is opened for the creator's own task.
+    final who = assignee ?? (assignToMe ? meName : null);
+    if (who != null) setAssigneeLine(task.extraLines, who);
+    final saved = await _taskEdit((src) => src.saveTask(task));
+    if (saved && parent != null) lastTaskParentUid = parent;
+    return saved ? task.uid : null;
+  }
+
+  /// The parent (a project, folder, card or note) the last task made in the
+  /// app was filed under: the default destination of "New task" in the My work
+  /// Tasks view. Kept for the session only.
+  String? lastTaskParentUid;
+
+  /// Whether the main pane shows My work (Today or Tasks), the page the header
+  /// switcher belongs to.
+  bool get showsMyWork =>
+      !noSpace &&
+      !mainIsPage &&
+      activeTab == null &&
+      mainProjectUid == null &&
+      (workspacePage == null || workspacePage == WorkspacePage.myWork);
+
+  /// Which part of My work shows: the Today page or the Tasks view.
+  MyWorkTab get myWorkTab => _myWorkTab;
+  MyWorkTab _myWorkTab = MyWorkTab.today;
+  void setMyWorkTab(MyWorkTab tab) {
+    if (_myWorkTab == tab) return;
+    _myWorkTab = tab;
+    notifyListeners();
   }
 
   /// [parentUid] when it exists, else the open scope folder (new items go

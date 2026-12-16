@@ -23,6 +23,8 @@ import 'property/property_defs.dart';
 import 'section_card.dart' show CardHeader, SectionCard, tilePadding;
 import 'page_layout.dart';
 import 'tasks_by_status_card.dart';
+import 'tasks_view.dart';
+import '../state/task_list_rules.dart' show TasksScope;
 import 'upcoming_card.dart';
 import 'theme.dart';
 import 'view_switcher.dart';
@@ -44,6 +46,7 @@ class ProjectOverviewPage extends StatelessWidget {
 
   static ProjectTab tabOf(String viewId) => switch (viewId) {
     'board' => ProjectTab.board,
+    'tasks' => ProjectTab.tasks,
     'notes' => ProjectTab.notes,
     'events' => ProjectTab.calendar,
     _ => ProjectTab.overview,
@@ -95,6 +98,18 @@ class ProjectOverviewPage extends StatelessWidget {
         child: KeyedSubtree(
           key: const Key('proj-board-tab'),
           child: BoardViewBody(state: state),
+        ),
+      ),
+      ProjectTab.tasks => KeyedSubtree(
+        key: ValueKey('proj-tasks-$projectUid'),
+        child: KeyedSubtree(
+          key: const Key('proj-tasks-tab'),
+          child: TasksView(
+            state: state,
+            scope: TasksScope.project,
+            projectUid: projectUid!,
+            now: now,
+          ),
         ),
       ),
       ProjectTab.notes => KeyedSubtree(
@@ -234,10 +249,10 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
-    // The figures about tasks open the project's Board (its tasks).
+    // The figures about tasks open the project's Tasks view.
     final toBoard = uid == null || !state.supportsTasks
         ? null
-        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.board));
+        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.tasks));
     final tiles = StatTiles(
       keyPrefix: 'proj-tile',
       spread: true,

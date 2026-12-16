@@ -299,6 +299,24 @@ extension CrossSpace on AppState {
     return out..sort((a, b) => compareTasks(a.item, b.item, now));
   }
 
+  /// Every task of every Space (the open one's own, then the others'
+  /// snapshots), each with its Space id: the My work Tasks view's source.
+  List<AssignedIn<Task>> get allTasksAll => [
+    for (final t in tasks) (spaceId: currentSpaceId ?? '', item: t),
+    for (final s in _others.values)
+      for (final t in s.tasks) (spaceId: s.spaceId, item: t),
+  ];
+
+  /// The title of every card note of every Space, by uid (a task's parent
+  /// shows its card's title).
+  Map<String, String> get cardTitlesAll => {
+    for (final n in notes)
+      if (isCard(n)) n.uid: n.summary,
+    for (final s in _others.values)
+      for (final n in s.notes)
+        if (isCard(n)) n.uid: n.summary,
+  };
+
   /// Notes assigned to [meName] in every Space, newest change first.
   List<AssignedIn<Note>> get assignedToMeNotesAll {
     final out = <AssignedIn<Note>>[

@@ -69,14 +69,20 @@ class SectionDef {
 /// pages are never affected.
 bool personalSections = false;
 
-/// The switch for the workspace-level Tasks and Notes pages (workspace-first
-/// F: everything lives in a project, the workspace keeps Overview, Calendar
-/// and Projects). False hides their panel entries, `go.*` actions and chords,
-/// the Overview links to them, the phone menu rows and the move dialogs' "Top
-/// level" target; a route to either page lands on the Overview. The pages
-/// and their code stay; true restores them. A plain variable so tests of the
-/// kept code can flip it.
+/// The switch for the workspace-level Notes page (workspace-first F:
+/// everything lives in a project, the workspace keeps Overview, Tasks,
+/// Calendar and Projects). False hides its panel entry, `go.*` action and
+/// chord, the Overview link to it, the phone menu row and the move dialogs'
+/// "Top level" target; a route to it lands on the Overview. The page and its
+/// code stay; true restores it. A plain variable so tests of the kept code can
+/// flip it. The workspace Tasks page is not behind this switch: it is shown
+/// (see [workspaceTasksPage]).
 bool workspaceListPages = false;
+
+/// The switch for the workspace Tasks page (the Tasks view at workspace
+/// scope, between Overview and Calendar). True: shown. A plain variable so a
+/// test can hide it.
+bool workspaceTasksPage = true;
 
 /// The switch for a project's Calendar tab (its views are Overview, Board and
 /// Notes while false). The tab and its code stay; true restores it. A stored
@@ -169,10 +175,8 @@ const List<SectionDef> sectionDefs = [
   ),
 ];
 
-/// The project views, in the order a project expands to: Overview, then the
-/// three kinds in the personal rail's own order (read from [sectionDefs], so
-/// the two cannot drift): Notes, Board, Calendar. Board has no panel of its
-/// own yet and opens the scoped Tasks list.
+/// The project views, in the order a project expands to: Overview, Board
+/// (cards), Tasks (action items), Notes, then Calendar while it is shown.
 List<({String id, String label, IconData icon, Section section})>
 get projectViews => [
   (
@@ -181,18 +185,31 @@ get projectViews => [
     icon: workspaceOverviewIcon,
     section: Section.overview,
   ),
-  for (final d in sectionDefs)
-    if (const {'notes', 'tasks', 'events'}.contains(d.id) &&
-        (d.id != 'events' || projectCalendarTab))
-      if (d.id == 'tasks')
-        (
-          id: 'board',
-          label: 'Board',
-          icon: FLucideIcons.kanban,
-          section: Section.tasks,
-        )
-      else
-        (id: d.id, label: d.label, icon: d.icon, section: d.section!),
+  (
+    id: 'board',
+    label: 'Board',
+    icon: FLucideIcons.kanban,
+    section: Section.tasks,
+  ),
+  (
+    id: 'tasks',
+    label: 'Tasks',
+    icon: FLucideIcons.listChecks,
+    section: Section.tasks,
+  ),
+  (
+    id: 'notes',
+    label: 'Notes',
+    icon: FLucideIcons.fileText,
+    section: Section.notes,
+  ),
+  if (projectCalendarTab)
+    (
+      id: 'events',
+      label: 'Calendar',
+      icon: FLucideIcons.calendar,
+      section: Section.events,
+    ),
 ];
 
 /// Whether the rail shows [d] in this Space.

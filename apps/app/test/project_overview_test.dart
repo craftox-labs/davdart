@@ -98,7 +98,7 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('project overview', () {
-    testWidgets('task tiles open the project Board', (t) async {
+    testWidgets('task tiles open the project Tasks view', (t) async {
       final s = await _app(t);
       final uid = s.mainProjectUid!;
       for (final id in ['tasks', 'rate', 'overdue']) {
@@ -106,7 +106,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(_k('proj-tile-$id-go'));
         await t.pumpAndSettle();
-        expect(s.projectTab(uid), ProjectTab.board, reason: id);
+        expect(s.projectTab(uid), ProjectTab.tasks, reason: id);
       }
       await _end(t);
     });

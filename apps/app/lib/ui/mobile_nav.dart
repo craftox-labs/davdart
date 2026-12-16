@@ -92,6 +92,15 @@ AddEntry _noteEntry(AppState state, {Note? under}) => AddEntry(
   Section.notes,
 );
 
+AddEntry _cardEntry(AppState state) => AddEntry(
+  'add-card',
+  AddKind.card.label,
+  AddKind.card.icon,
+  (c) =>
+      showNewNoteDialog(c, state, card: true, personal: createsPersonal(state)),
+  Section.tasks,
+);
+
 AddEntry _folderEntry(AppState state, {Note? under}) => AddEntry(
   'add-folder',
   'New folder',
@@ -182,7 +191,7 @@ class AddPlan {
 /// The FAB's entries for [state]'s place, only those valid there:
 /// - a note, task or event page: Comment;
 /// - a folder: note, folder and task inside it;
-/// - a project's Overview: Comment, then note, task, event; its Board a task,
+/// - a project's Overview: Comment, then note, task, event; its Board a card, Tasks a task,
 ///   Calendar an event, Notes a note and folder;
 /// - the Inbox: Capture; Tasks a task; Notes a note and folder; Calendar an
 ///   event then a task, on the picked day;
@@ -206,7 +215,8 @@ AddPlan addPlan(AppState state) {
   final project = state.mainProjectUid;
   if (project != null) {
     return AddPlan(switch (state.mainProjectTab) {
-      ProjectTab.board => [if (state.tasksEditable) _taskEntry(state)],
+      ProjectTab.tasks => [if (state.tasksEditable) _taskEntry(state)],
+      ProjectTab.board => [if (state.editable) _cardEntry(state)],
       ProjectTab.calendar => [
         if (state.eventsEditable)
           _eventEntry(state, day: state.ownCalendarDay ?? _today()),
