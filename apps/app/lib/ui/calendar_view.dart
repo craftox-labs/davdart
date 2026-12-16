@@ -836,6 +836,19 @@ class _CalendarViewState extends State<CalendarView> {
     (CalendarFilter.noProject, 'No project'),
   ];
 
+  /// The header's right-hand controls. Beside the switcher they take an
+  /// equal-flex side (so the switcher is centred) and scale down rather than
+  /// overflow; on a phone, with no switcher in the row, they keep their size.
+  Widget _sideControls(bool wide, Widget controls) => wide
+      ? Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: controls,
+          ),
+        )
+      : controls;
+
   /// The month grid: a header row (month title, arrows, Today), the weekday
   /// labels, then the days in a hairline-ruled grid with a faint weekend
   /// wash. Wide cells carry up to three item chips (and '+N more') under the
@@ -921,33 +934,43 @@ class _CalendarViewState extends State<CalendarView> {
                 ),
               ),
               if (wide) switcher,
-              SizedBox(width: t.space.inlineGapTight),
-              IconAction(
-                compact: true,
-                key: const Key('calendar-prev'),
-                tooltip: 'Previous $unit',
-                icon: FLucideIcons.chevronLeft,
-                onPress: () =>
-                    _showPeriod(_stepped(_scale, from, -1), today, first),
-              ),
-              IconAction(
-                compact: true,
-                key: const Key('calendar-next'),
-                tooltip: 'Next $unit',
-                icon: FLucideIcons.chevronRight,
-                onPress: () =>
-                    _showPeriod(_stepped(_scale, from, 1), today, first),
-              ),
-              SizedBox(width: t.space.inlineGapTight),
-              touchBox(
-                context,
-                FButton(
-                  key: const Key('calendar-today'),
-                  variant: FButtonVariant.secondary,
-                  size: FButtonSizeVariant.xs,
+              // Equal-flex sides keep the switcher centred in the row; the
+              // controls scale down rather than overflow when the side is tight.
+              _sideControls(
+                wide,
+                Row(
                   mainAxisSize: MainAxisSize.min,
-                  onPress: () => _select(today),
-                  child: const Text('Today'),
+                  children: [
+                    SizedBox(width: t.space.inlineGapTight),
+                    IconAction(
+                      compact: true,
+                      key: const Key('calendar-prev'),
+                      tooltip: 'Previous $unit',
+                      icon: FLucideIcons.chevronLeft,
+                      onPress: () =>
+                          _showPeriod(_stepped(_scale, from, -1), today, first),
+                    ),
+                    IconAction(
+                      compact: true,
+                      key: const Key('calendar-next'),
+                      tooltip: 'Next $unit',
+                      icon: FLucideIcons.chevronRight,
+                      onPress: () =>
+                          _showPeriod(_stepped(_scale, from, 1), today, first),
+                    ),
+                    SizedBox(width: t.space.inlineGapTight),
+                    touchBox(
+                      context,
+                      FButton(
+                        key: const Key('calendar-today'),
+                        variant: FButtonVariant.secondary,
+                        size: FButtonSizeVariant.xs,
+                        mainAxisSize: MainAxisSize.min,
+                        onPress: () => _select(today),
+                        child: const Text('Today'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
