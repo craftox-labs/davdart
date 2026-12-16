@@ -2814,6 +2814,11 @@ class AppState extends ChangeNotifier {
   /// day is picked, when the grid shows today. Reset on a Space switch, like
   /// the grid's own view state.
   DateTime? get homeDay => session.homeDay;
+
+  /// The day a project's or the workspace's own Calendar has picked, kept here
+  /// (not notifying) so the add menu and FAB can prefill it. Null when no such
+  /// calendar is open or it has no pick yet (the add then falls back to today).
+  DateTime? ownCalendarDay;
   set homeDay(DateTime? v) => session.homeDay = v;
 
   /// The Home Calendar's toolbar search and Filter: the grid's own view
