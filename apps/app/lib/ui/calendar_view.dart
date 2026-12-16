@@ -249,7 +249,7 @@ class _CalendarViewState extends State<CalendarView> {
 
   @override
   void dispose() {
-    if (_own) state.ownCalendarDay = null;
+    if (_own) state.releaseOwnCalendarDay(this);
     _tick?.cancel();
     _timeScroll.dispose();
     _search.dispose();
@@ -386,7 +386,7 @@ class _CalendarViewState extends State<CalendarView> {
     if (_own) {
       setState(() {
         _selected = day;
-        state.ownCalendarDay = day;
+        state.publishOwnCalendarDay(this, day);
         _anchor = _scale == CalendarScale.month ? _monthOf(day) : day;
       });
       return;
@@ -530,7 +530,7 @@ class _CalendarViewState extends State<CalendarView> {
       setState(() {
         _anchor = anchor;
         _selected = day;
-        state.ownCalendarDay = day;
+        state.publishOwnCalendarDay(this, day);
       });
       return;
     }

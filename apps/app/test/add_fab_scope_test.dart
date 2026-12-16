@@ -184,4 +184,18 @@ void main() {
     final made = s.events.firstWhere((e) => e.summary == 'Picked day');
     expect(made.dtstart!.localDay, day);
   });
+
+  testWidgets('a replaced calendar cannot clear its successor\'s pick', (
+    t,
+  ) async {
+    final s = await pumpHomeApp(t, size: _phone);
+    final a = Object(), b = Object();
+    final d1 = DateTime.utc(2026, 12, 1), d2 = DateTime.utc(2026, 12, 2);
+    s.publishOwnCalendarDay(a, d1);
+    s.publishOwnCalendarDay(b, d2);
+    s.releaseOwnCalendarDay(a);
+    expect(s.ownCalendarDay, d2);
+    s.releaseOwnCalendarDay(b);
+    expect(s.ownCalendarDay, isNull);
+  });
 }

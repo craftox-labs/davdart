@@ -2819,6 +2819,22 @@ class AppState extends ChangeNotifier {
   /// (not notifying) so the add menu and FAB can prefill it. Null when no such
   /// calendar is open or it has no pick yet (the add then falls back to today).
   DateTime? ownCalendarDay;
+  Object? _ownCalendarOwner;
+
+  /// [owner] (a calendar's State) publishes its picked [day].
+  void publishOwnCalendarDay(Object owner, DateTime day) {
+    _ownCalendarOwner = owner;
+    ownCalendarDay = day;
+  }
+
+  /// Clears the pick, but only if [owner] still holds it: a calendar that is
+  /// disposed after its replacement published leaves the new pick alone.
+  void releaseOwnCalendarDay(Object owner) {
+    if (!identical(_ownCalendarOwner, owner)) return;
+    _ownCalendarOwner = null;
+    ownCalendarDay = null;
+  }
+
   set homeDay(DateTime? v) => session.homeDay = v;
 
   /// The Home Calendar's toolbar search and Filter: the grid's own view
