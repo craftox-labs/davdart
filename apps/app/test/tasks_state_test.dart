@@ -204,10 +204,39 @@ void main() {
       expect(s.taskById(uid)!.isCompleted, isTrue);
     });
 
+    test('Undo of a check-off does nothing once the task changed', () async {
+      final s = await _open(MemoryStorage(), seed: _Seed());
+      final uid = (await s.addTask('Do'))!;
+      await s.toggleTask(uid);
+      final u = s.pendingUndo!;
+      await s.setTaskStatus(uid, 'doing', undoable: false);
+      var note = '';
+      s.onNotSaved = (r) => note = r;
+      await s.undoBoard(u);
+      expect(note, contains('changed since'));
+      expect(s.taskById(uid)!.boardStatus, 'doing');
+    });
+
+    test(
+      'an unknown status in the body header leaves the note alone',
+      () async {
+        final s = await _open(MemoryStorage(), seed: _Seed());
+        s.startEdit('a');
+        s.draftFor('a')!.bodyController.text = 'status: bogus\n\nText';
+        expect(await s.saveDraft('a'), isTrue);
+        expect(isCard(s.tree.find('a')!.note), isFalse);
+        expect(
+          s.tree.find('a')!.note.categories,
+          isNot(contains('status-bogus')),
+        );
+      },
+    );
+
     test('a status typed in the note body header makes it a card', () async {
       final s = await _open(MemoryStorage(), seed: _Seed());
       s.startEdit('a');
-      s.draftFor('a')!.bodyController.text = 'status: doing\npriority: high\n\nText';
+      s.draftFor('a')!.bodyController.text =
+          'status: doing\npriority: high\n\nText';
       expect(await s.saveDraft('a'), isTrue);
       final n = s.tree.find('a')!.note;
       expect(isCard(n), isTrue);

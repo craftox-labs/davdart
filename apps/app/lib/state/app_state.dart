@@ -3959,6 +3959,7 @@ class AppState extends ChangeNotifier {
     String? colour,
     String? icon,
     Map<String, String>? headerFields,
+    String? headerStatus,
   }) async {
     final n = tree.find(uid)?.note;
     if (n == null) return;
@@ -3975,6 +3976,21 @@ class AppState extends ChangeNotifier {
     final p = PlanItem.fromNote(copy);
     if (text != null) p.text = text;
     if (headerFields != null) p.fields.addAll(headerFields);
+    // A status typed in the body header, applied in this one write like the
+    // menu's [setStatus]: a plain note becomes a card (with its Undo).
+    final beforeStatus = PlanItem.fromNote(n).status;
+    final beforeCats = List.of(n.categories);
+    final becomesCard =
+        headerStatus != null &&
+        !isCard(n) &&
+        !isStructuralNote(n) &&
+        !isFolder(n);
+    final statusChanged =
+        headerStatus != null && (becomesCard || beforeStatus != headerStatus);
+    if (statusChanged) {
+      if (becomesCard) copy.categories = [...copy.categories, cardTag];
+      p.setStatus(headerStatus);
+    }
     if (setLook) {
       // Only a changed value is written (in place), so a rename-only save
       // leaves every extra line as it was.
@@ -3997,6 +4013,28 @@ class AppState extends ChangeNotifier {
       ];
     }
     await _save(p.apply());
+    if (statusChanged && error == null) {
+      if (becomesCard) {
+        _postUndo('Made "${n.summary}" a card ($headerStatus)', () async {
+          final cur = tree.find(uid)?.note;
+          if (cur == null) return;
+          final back = cur.copyWith(categories: beforeCats);
+          final bp = PlanItem.fromNote(back);
+          if (beforeStatus == null) {
+            bp.clearStatus();
+          } else {
+            bp.setStatus(beforeStatus);
+          }
+          back.categories = beforeCats;
+          await _save(bp.apply());
+        });
+      } else {
+        _postUndo(
+          'Moved "${n.summary}" to $headerStatus',
+          () => _restoreItem(uid, setStatus: true, status: beforeStatus),
+        );
+      }
+    }
   }
 
   /// Sets the note body text of [uid] (its header fields stay), for the inline
@@ -5113,15 +5151,26 @@ class AppState extends ChangeNotifier {
     } else {
       copy.reopen();
     }
+    final setState = _TaskStatusState(copy);
     final ok = await _taskEdit((src) => src.saveTask(copy));
     if (ok && undoable) {
-      _postUndo(
-        done ? 'Completed "$title"' : 'Reopened "$title"',
-        () => _restoreItem(uid, setStatus: true, taskState: beforeState),
-      );
+      _postUndo(done ? 'Completed "$title"' : 'Reopened "$title"', () async {
+        final cur = _taskById(uid);
+        if (cur == null) {
+          reportNotSaved('Undo skipped: "$title" no longer exists');
+        } else if (!_sameStatusState(cur, setState)) {
+          reportNotSaved('Undo skipped: "$title" changed since');
+        } else {
+          await _restoreItem(uid, setStatus: true, taskState: beforeState);
+        }
+      });
     }
     return ok;
   }
+
+  /// Whether [t] still has the status and completion stamp [s] recorded.
+  static bool _sameStatusState(Task t, _TaskStatusState s) =>
+      t.status == s.status && t.completed == s.completed;
 
   /// Flips completion: complete an open task, reopen a closed one.
   Future<bool> toggleTask(String uid) async {
@@ -6748,12 +6797,9 @@ class AppState extends ChangeNotifier {
       title: title,
       text: typed == null ? body : typed.text,
       headerFields: typed?.others,
+      headerStatus: typed?.status,
     );
     if (error != null) return false;
-    if (typed != null) {
-      await setStatus(d.uid, typed.status);
-      if (error != null) return false;
-    }
     // Deleted while this save ran: updateNote did nothing. Keep the draft.
     if (tree.find(d.uid) == null) {
       _drafts[key!] = d;
@@ -6794,7 +6840,9 @@ class AppState extends ChangeNotifier {
     final p = PlanItem.fromNote(n.copyWith(description: body));
     final line = p.fields['status'];
     if (line == null || line.trim().isEmpty) return null;
-    final word = line.trim().split(RegExp(r'[\s(;,]')).first.toLowerCase();
+    final word = canonicalStatus(line.trim().split(RegExp(r'[\s(;,]')).first);
+    // Only a known Board status converts; anything else stays body text.
+    if (word == null) return null;
     return (
       status: word,
       others: {

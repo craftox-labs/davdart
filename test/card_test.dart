@@ -70,6 +70,13 @@ void main() {
       expect(again.item.status, 'doing');
     });
 
+    test('an unknown status header does not make a card', () async {
+      final plain = await svc.create(ItemKind.note, 'Q', body: 'text');
+      final up = await svc.update(plain.item.uid, body: 'status: bogus\n\nt');
+      expect(up.item.isCard, isFalse);
+      expect(up.item.tags, isNot(contains('status-bogus')));
+    });
+
     test('create card, list filters, convert both ways, migrate', () async {
       final c = await svc.create(ItemKind.note, 'Card', card: true);
       expect(c.item.isCard, isTrue);

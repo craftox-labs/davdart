@@ -1652,8 +1652,10 @@ class ItemService {
           if (raw is Note && !isStructuralNote(raw) && !isFolderNote(raw)) {
             final p = PlanItem.fromNote(raw);
             final line = p.fields['status'];
-            if (line != null && line.trim().isNotEmpty) {
-              p.setStatus(line);
+            final word = line == null ? null : p.status;
+            // Only a known Board status converts; anything else stays text.
+            if (word != null && canonicalStatus(word) != null) {
+              p.setStatus(line!);
               if (!isCard(raw)) {
                 raw.categories.add(cardTag);
                 ch.add('a note with a status is a card: made a card');

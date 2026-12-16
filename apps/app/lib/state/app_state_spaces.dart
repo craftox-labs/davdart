@@ -533,6 +533,8 @@ extension CrossSpace on AppState {
     _TaskStatusState? before;
     String? title;
     String? beforeWord;
+    Task? before_;
+    final setAt = DateTime.now();
     final ok = await _writeInOther(spaceId, (src) async {
       final t = (await src.loadTasks()).where((k) => k.uid == uid).firstOrNull;
       if (t == null) throw StateError('the task is gone');
@@ -543,21 +545,39 @@ extension CrossSpace on AppState {
       before = _TaskStatusState(t);
       title = t.summary;
       beforeWord = t.boardStatus;
-      await src.saveTask(t.copyWith()..setBoardStatus(word, DateTime.now()));
+      before_ = t;
+      await src.saveTask(t.copyWith()..setBoardStatus(word, setAt));
     });
     final prev = before;
     if (ok && !blocked && prev != null && beforeWord != word) {
+      final setState = _TaskStatusState(
+        before_!.copyWith()..setBoardStatus(word, setAt),
+      );
       _postUndo('Moved "$title" to $word', () async {
+        if (!spaceWritable(spaceId, tasks: true)) {
+          reportNotSaved(
+            'Undo skipped: that Space is read-only or unavailable',
+          );
+          return;
+        }
         error = null;
+        var note = '';
         await _writeInOther(spaceId, (src) async {
           final t = (await src.loadTasks())
               .where((k) => k.uid == uid)
               .firstOrNull;
-          if (t == null) return;
-          final copy = t.copyWith();
-          prev.applyTo(copy);
-          await src.saveTask(copy);
+          if (t == null) {
+            note = 'Undo skipped: "$title" no longer exists';
+          } else if (t.status != setState.status ||
+              t.completed != setState.completed) {
+            note = 'Undo skipped: "$title" changed since';
+          } else {
+            final copy = t.copyWith();
+            prev.applyTo(copy);
+            await src.saveTask(copy);
+          }
         });
+        if (note.isNotEmpty) reportNotSaved(note);
       });
     }
     return ok && !blocked;
