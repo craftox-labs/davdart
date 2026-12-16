@@ -20,6 +20,7 @@ class _Seed implements NoteSource {
 }
 
 AppState _app(SpaceCatalog c, MemoryStorage m) => AppState(
+  filesLooseIntoGeneral: false,
   c.current == null ? const EmptyNoteSource() : c.sourceFor(c.current!),
   prefs: m,
   catalog: c,
@@ -28,12 +29,10 @@ AppState _app(SpaceCatalog c, MemoryStorage m) => AppState(
 void main() {
   setUp(() {
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
 

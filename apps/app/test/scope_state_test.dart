@@ -9,7 +9,12 @@ import 'catalog_helper.dart';
 /// The app's state over [prefs]: one catalog Space (Planning) open.
 Future<AppState> _open(KeyValueStorage prefs) async {
   final c = catalogWithPlanning(prefs);
-  final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: prefs,
+    catalog: c,
+  );
   await s.load();
   return s;
 }
@@ -26,12 +31,10 @@ String _folderUid(AppState s, String name) =>
 void main() {
   setUp(() {
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
 

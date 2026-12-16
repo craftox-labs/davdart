@@ -48,7 +48,7 @@ void main() {
       SpaceConfig(id: 's', name: 'S'),
       PersistentNoteStore(m),
     );
-    final s = AppState(SpaceNoteSource(space));
+    final s = AppState(filesLooseIntoGeneral: false, SpaceNoteSource(space));
     await s.load();
     m.full = true;
     await s.addNote('Kept');

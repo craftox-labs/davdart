@@ -57,7 +57,12 @@ Future<(AppState, List<String>, Directory)> _setup({
     httpClient: client,
     backupDir: tmp.path,
   );
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await s.load();
   await s.signIn('tm', 'pw');
   if (openWork) {
@@ -85,12 +90,10 @@ bool _goEnabled(WidgetTester t) =>
 void main() {
   setUp(() {
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
 

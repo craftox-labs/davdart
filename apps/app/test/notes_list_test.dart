@@ -56,7 +56,12 @@ Future<dynamic> _app(
   Size size = const Size(1700, 900),
   List<Note>? notes,
 }) async {
-  final s = await pumpTasksApp(t, notes: notes ?? _notes, size: size);
+  final s = await pumpTasksApp(
+    general: false,
+    t,
+    notes: notes ?? _notes,
+    size: size,
+  );
   await s.activateTab(null);
   s.showWorkspacePage(WorkspacePage.notes);
   await t.pumpAndSettle();
@@ -69,12 +74,10 @@ Finder _field(String key) =>
 void main() {
   setUp(() {
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
 
@@ -271,6 +274,7 @@ void main() {
 
     testWidgets('a project Notes view hides them too', (t) async {
       final s = await pumpTasksApp(
+        general: false,
         t,
         notes: notes,
         size: const Size(1700, 900),
@@ -289,6 +293,7 @@ void main() {
 
   testWidgets('the Tree keeps a folder with nothing to show in it', (t) async {
     final s = await pumpTasksApp(
+      general: false,
       t,
       notes: [
         _f('c', 'Projects', container: true),
@@ -345,6 +350,7 @@ void main() {
 
   testWidgets('a list of only board items says why it is empty', (t) async {
     final s = await pumpTasksApp(
+      general: false,
       t,
       notes: [
         Note(
@@ -495,6 +501,7 @@ void main() {
     testWidgets('a project Notes view lists only that project, no Project '
         'controls', (t) async {
       final s = await pumpTasksApp(
+        general: false,
         t,
         notes: _notes,
         size: const Size(1700, 900),

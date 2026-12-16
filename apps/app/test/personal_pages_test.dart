@@ -32,7 +32,12 @@ Future<(AppState, SpaceInfo)> _app(
   final storage = MemoryStorage();
   final c = catalogWithPlanning(storage);
   final other = c.add('Other');
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await s.load();
   await t.runAsync(() => s.addTask('Loose task'));
   await t.pumpWidget(DavdartApp(state: s));
@@ -54,13 +59,11 @@ void main() {
   setUp(() {
     personalSections = true;
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     personalSections = false;
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
   group('personal pages in the user space', () {
@@ -302,7 +305,12 @@ void main() {
     final storage = MemoryStorage();
     final c = catalogWithPlanning(storage);
     c.add('Other');
-    final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+    final s = AppState(
+      filesLooseIntoGeneral: false,
+      c.sourceFor(c.current!),
+      prefs: storage,
+      catalog: c,
+    );
     await s.load();
     final other = s.spaces.firstWhere((x) => x.id != c.userSpaceId).id;
     await s.switchSpace(other);

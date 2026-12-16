@@ -46,6 +46,7 @@ Future<AppState> _app(
   List<Note>? notes,
 }) async {
   final s = await pumpTasksApp(
+    general: false,
     t,
     size: size,
     notes: notes ?? _notes,
@@ -72,7 +73,12 @@ Future<AppState> _namedApp(WidgetTester t, String name) async {
     )
     ..write('davdart.currentspace.v1', 'other');
   final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
   s.setSection(Section.projects);
@@ -96,7 +102,12 @@ Future<AppState> _twoSpaceApp(
     )
     ..write('davdart.currentspace.v1', currentId);
   final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
-  final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
+  final s = AppState(
+    filesLooseIntoGeneral: false,
+    c.sourceFor(c.current!),
+    prefs: storage,
+    catalog: c,
+  );
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
   return s;
@@ -108,13 +119,11 @@ void main() {
   setUp(() {
     personalSections = true;
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     personalSections = false;
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
   group('rail and panel', () {

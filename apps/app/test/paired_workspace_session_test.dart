@@ -24,12 +24,10 @@ SpaceCatalog pairedCatalog(MemoryStorage storage, [Account? account]) {
 void main() {
   setUp(() {
     workspaceListPages = true;
-    AppState.filesLooseIntoGeneral = false;
     projectCalendarTab = true;
   });
   tearDown(() {
     workspaceListPages = false;
-    AppState.filesLooseIntoGeneral = true;
     projectCalendarTab = false;
   });
 
@@ -81,7 +79,12 @@ void main() {
         dtstart: ICalDate('20261201T100000Z', ''),
       ),
     );
-    final s = AppState(src, prefs: storage, catalog: c);
+    final s = AppState(
+      filesLooseIntoGeneral: false,
+      src,
+      prefs: storage,
+      catalog: c,
+    );
     await s.load();
 
     for (final section in [
@@ -121,7 +124,12 @@ void main() {
         calendar: 'journal-cal/',
       );
       c.spaces.add(target);
-      final s = AppState(c.sourceFor(from.id), prefs: storage, catalog: c);
+      final s = AppState(
+        filesLooseIntoGeneral: false,
+        c.sourceFor(from.id),
+        prefs: storage,
+        catalog: c,
+      );
       await s.load();
       await s.addNote('Root');
       final root = s.notes.single.uid;

@@ -77,6 +77,53 @@ void main() {
     expect(s.looseItemUids, ['a']);
   });
 
+  test('a renamed General is still General; found by tag', () async {
+    final s = await app();
+    final g = (await s.ensureGeneralProject())!;
+    await s.updateNote(g, title: 'Misc');
+    expect(await s.ensureGeneralProject(), g);
+    expect(s.projectIndex.projects().length, 1);
+  });
+
+  test('nothing to move creates no General; Undo removes a made one', () async {
+    final s = await app();
+    // Alpha is loose; file it, undo, and General is gone again.
+    expect(await s.moveLooseToGeneral(), 1);
+    expect(s.generalProject, isNotNull);
+    await s.undoBoard(s.pendingUndo!);
+    expect(s.generalProject, isNull);
+    // Nothing loose: no General made.
+    await s.moveLooseToGeneral();
+    await s.addProject('Z');
+    expect(await s.moveLooseToGeneral(), 0);
+  });
+
+  test('a Projects container is no parent for a task', () async {
+    final s = await app();
+    await s.addProject('Beta');
+    final c = s.projectIndex.containers().first.uid;
+    final id = await s.addTask('T', parentUid: c);
+    expect(s.taskById(id!)!.parentUid, s.generalProject!.uid);
+  });
+
+  test('an inbox capture stays an inbox note, not in General', () async {
+    final s = await app();
+    await s.captureInbox('look at this');
+    expect(s.generalProject, isNull);
+  });
+
+  test('a create is dropped when the workspace changes meanwhile', () async {
+    final prefs = MemoryStorage();
+    final c = catalogWithPlanning(prefs);
+    final other = c.add('Other');
+    final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
+    await s.load();
+    final f = s.addNote('Stray');
+    await s.switchSpace(other.id);
+    await f;
+    expect(s.notes.any((n) => n.summary == 'Stray'), isFalse);
+  });
+
   test('the Tasks and Notes pages fall back to Overview while off', () async {
     final s = await app();
     s.showWorkspacePage(WorkspacePage.tasks);
