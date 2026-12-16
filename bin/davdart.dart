@@ -14,12 +14,15 @@ Future<void> main(List<String> args) async {
 }
 
 const usageText = '''usage: davdart COMMAND [ARGS] [OPTIONS]
-generic commands (a "kind" is note, task or event; ID is a uid, href or exact title):
+generic commands (a "kind" is card, note, task or event: a card is work on the Board, a task an action item, a note reference; ID is a uid, href or exact title):
   overview [--depth N] [--under ID|--project P] compact tree and counts
   list [--kind K|all] [--tag T]... [--status S] [--assignee NAME|none] [--under ID] [--no-folders] [--limit N] [--offset N]
   get ID [--kind K]
   create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder]
          [--due DATE] [--priority 0-9] [--start WHEN] [--end WHEN] [--location TEXT] [--assignee NAME]
+  convert ID --to card|note   (a note becomes a card, with status backlog if it has none, or back to a note)
+  migrate-cards [--dry-run]   (every note with a status that is not a folder or system note becomes a card;
+                               a real run needs --allow-admin)
   update ID [--kind K] [--title T] [--body TEXT|--stdin] [--location L] [--start W] [--end W] [--assignee NAME|none]
   assign ID NAME | unassign ID   (tasks, notes, events: who the item is for; opens an inbox item
                                   for the assignee, reason assigned, also for yourself)
@@ -52,7 +55,7 @@ actor: --as NAME (else config actor, DAVDART_ACTOR, or tm) names who comments or
   Created items record the actor as creator (--agent marks an agent); the app shows a quiet dot on others'.
 options: --collection HREF|NAME (item commands: another collection under the home; default the configured one),
   --json (machine output), --dry-run (preview a write), --read-only (refuse item writes;
-  also DAVDART_READ_ONLY=1), --allow-admin (needed for collections create, rename, delete)
+  also DAVDART_READ_ONLY=1), --allow-admin (needed for collections create, rename, delete, migrate-cards)
 aliases (old output kept): list, board, show TEXT, add TITLE [BODY], new TITLE [--id I --status S
   --owner O --decided-by D --github-ref R --tags a,b --under ID] (body on stdin), set-status MATCH STATUS,
   append MATCH (text on stdin), task TITLE [--tags a,b --status S] (description on stdin),
@@ -150,7 +153,8 @@ List<String> _csv(String? s) => (s ?? '')
 
 const _itemWrites = {
   'create', 'update', 'move', 'move-to', 'tag', 'status', 'due', 'priority',
-  'rank', 'delete', 'assign', 'unassign', 'revert',
+  'rank', 'delete', 'assign', 'unassign', 'revert', 'convert',
+  'migrate-cards',
   // aliases
   'add', 'new', 'set-status', 'append', 'task', 'folder', 'rm',
 };
@@ -260,7 +264,8 @@ Future<int> runCli(
   final sub = rest.isEmpty ? '' : rest.first;
   final isAdmin = (cmd == 'collections' &&
           const {'create', 'rename', 'delete'}.contains(sub)) ||
-      cmd == 'move-to';
+      cmd == 'move-to' ||
+      (cmd == 'migrate-cards' && !p.flag('dry-run'));
   final threadWrite = (cmd == 'comment' && _commentWrites.contains(sub)) ||
       (cmd == 'inbox' && _inboxWrites.contains(sub));
   if ((_itemWrites.contains(cmd) || threadWrite) && ro) {
@@ -427,9 +432,14 @@ class _Ctx {
   final String? defaultBackupDir;
   final Uri? moveTarget;
 
+  /// `--kind card`: a card is a note marked with the card tag.
+  bool get cardKind => p.opt('kind')?.toLowerCase().trim() == 'card';
+
   ItemKind? get kind => p.opt('kind') == null || p.opt('kind') == 'all'
       ? null
-      : ItemKind.parse(p.opt('kind')!);
+      : cardKind
+          ? ItemKind.note
+          : ItemKind.parse(p.opt('kind')!);
 
   void emit(Object? j) => o.writeln(jsonEncode(j));
 
@@ -500,7 +510,7 @@ class _Ctx {
 
   String listLine(ItemData i, {required bool withKind}) => [
         i.uid,
-        if (withKind) i.kind.name,
+        if (withKind) i.isCard ? 'card' : i.kind.name,
         i.status ?? '-',
         i.tags.join(','),
         i.title
@@ -509,7 +519,7 @@ class _Ctx {
   void showItem(ItemData i) {
     o.writeln('# ${i.title}');
     o.writeln('uid: ${i.uid}');
-    o.writeln('kind: ${i.kind.name}');
+    o.writeln('kind: ${i.isCard ? 'card' : i.kind.name}');
     o.writeln('categories: ${i.tags.join(", ")}');
     if (i.status != null) o.writeln('status: ${i.status}');
     if (i.parentUid != null) o.writeln('parent: ${i.parentUid}');
@@ -653,8 +663,8 @@ class _Ctx {
   }
 
   Future<void> inbox(List<String> rest) async {
-    final sub =
-        _need(rest, 0, 'add, list, wait, assign, unassign, close, open or purge');
+    final sub = _need(
+        rest, 0, 'add, list, wait, assign, unassign, close, open or purge');
     void show(InboxChange c) {
       if (json) {
         emit(c.toJson());
@@ -709,8 +719,9 @@ class _Ctx {
         while (true) {
           final left = end.difference(DateTime.now());
           if (left <= Duration.zero) break;
-          await Future<void>.delayed(
-              left < const Duration(seconds: 3) ? left : const Duration(seconds: 3));
+          await Future<void>.delayed(left < const Duration(seconds: 3)
+              ? left
+              : const Duration(seconds: 3));
           fresh = [
             for (final i in await svc.listInbox(recipient: actor))
               if (!i.closed && !seen.contains(i.uid)) i,
@@ -813,6 +824,12 @@ class _Ctx {
         // Old default: notes only, folders included.
         final noKind = p.opt('kind') == null;
         final k = noKind ? ItemKind.note : kind;
+        // --kind card lists cards only; --kind note leaves them out.
+        final cardFilter = cardKind
+            ? true
+            : p.opt('kind')?.toLowerCase().trim() == 'note'
+                ? false
+                : null;
         final tags = p.all('tag');
         final page = await svc.list(
             kind: k,
@@ -821,6 +838,7 @@ class _Ctx {
             under: p.opt('under'),
             assignee: _meAlias(p.opt('assignee')),
             includeFolders: !p.flag('no-folders'),
+            card: cardFilter,
             limit: _int(p.opt('limit'), 50, 'limit'),
             offset: _int(p.opt('offset'), 0, 'offset'));
         // More than one --tag: all must match (filtered after paging is
@@ -834,6 +852,7 @@ class _Ctx {
               under: p.opt('under'),
               assignee: _meAlias(p.opt('assignee')),
               includeFolders: !p.flag('no-folders'),
+              card: cardFilter,
               limit: 500);
           final items =
               big.items.where((i) => tags.every(i.tags.contains)).toList();
@@ -855,6 +874,9 @@ class _Ctx {
         }
       case 'get':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
+        if (cardKind && !it.isCard) {
+          throw UsageError('"${it.title}" is not a card');
+        }
         if (json) {
           emit(it.toJson());
         } else {
@@ -894,8 +916,46 @@ class _Ctx {
             creator: actor,
             creatorKind: creatorKind,
             assignee: p.opt('assignee'),
+            card: cardKind,
             dryRun: dry);
-        done(c, 'created ${c.item.kind.name} ${c.item.uid}');
+        if (k == ItemKind.note &&
+            !cardKind &&
+            !p.flag('folder') &&
+            p.opt('status') != null) {
+          e.writeln('hint: a note with a status is work; --kind card is the '
+              'work kind (the note was created as a note)');
+        }
+        done(c,
+            'created ${c.item.isCard ? 'card' : c.item.kind.name} ${c.item.uid}');
+      case 'convert':
+        final to = p.opt('to')?.toLowerCase().trim();
+        if (to != 'card' && to != 'note') {
+          throw UsageError('convert needs --to card|note');
+        }
+        final it = await resolve(_need(rest, 0, 'an ID'), kind: ItemKind.note);
+        final c = await svc.convert(it.uid,
+            toCard: to == 'card', writer: actor, dryRun: dry);
+        done(
+            c,
+            c.changes.isEmpty
+                ? '${it.title}: already a $to'
+                : '${it.title}: now a $to');
+      case 'migrate-cards':
+        final hit = await svc.migrateCards(writer: actor, dryRun: dry);
+        if (json) {
+          emit({
+            'dry_run': dry,
+            'cards': [for (final i in hit) i.toJson(full: false)]
+          });
+        } else {
+          if (dry) o.writeln('dry run, nothing changed:');
+          for (final i in hit) {
+            o.writeln('${i.uid}\t${i.status ?? '-'}\t${i.title}');
+          }
+          o.writeln(dry
+              ? '${hit.length} note(s) would become cards'
+              : '${hit.length} note(s) are now cards');
+        }
       case 'update':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
         final c = await svc.update(it.uid,
@@ -1358,7 +1418,8 @@ int _agentsCommand(
           e.writeln('no agent "${rest[1]}" in $path');
           return 1;
         }
-        o.writeln('revoked ${rest[1]}: its token stops working on the next request');
+        o.writeln(
+            'revoked ${rest[1]}: its token stops working on the next request');
         return 0;
       case 'role':
         if (rest.length != 3) {
@@ -1379,7 +1440,9 @@ int _agentsCommand(
           return 2;
         }
         final all = rest[2] == 'all';
-        final list = all ? null : (rest[2] == 'none' ? <String>[] : _splitSpaces(rest[2]));
+        final list = all
+            ? null
+            : (rest[2] == 'none' ? <String>[] : _splitSpaces(rest[2]));
         if (updateAgent(path, rest[1], setSpaces: true, spaces: list) == null) {
           e.writeln('no agent "${rest[1]}" in $path');
           return 1;
@@ -1414,7 +1477,8 @@ int _agentsCommand(
         }
         return 0;
       default:
-        e.writeln('usage: agents add|list|revoke|role|spaces|webhook (see davdart --help)');
+        e.writeln(
+            'usage: agents add|list|revoke|role|spaces|webhook (see davdart --help)');
         return 2;
     }
   } on FormatException catch (x) {

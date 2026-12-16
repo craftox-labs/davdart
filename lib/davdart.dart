@@ -6,6 +6,7 @@ export 'src/board_order.dart';
 export 'src/appearance.dart';
 export 'src/assignee.dart';
 export 'src/caldav.dart';
+export 'src/card.dart';
 export 'src/ical.dart'
     show
         ICalException,

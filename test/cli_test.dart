@@ -69,6 +69,36 @@ void main() {
     });
   });
 
+  group('cards', () {
+    test('create, list, get, convert and migrate-cards', () async {
+      final c = await jcli(['create', 'Card', '--kind', 'card']);
+      final id = (c['item'] as Map)['uid'] as String;
+      expect((c['item'] as Map)['kind'], 'card');
+      expect((c['item'] as Map)['status'], 'backlog');
+      expect(
+          await cli(['create', 'Note', '--kind', 'note', '--status', 'todo']),
+          0);
+      expect(err.toString(), contains('--kind card'));
+      out.clear();
+      expect(await cli(['list', '--kind', 'card']), 0);
+      expect(out.toString(), contains('Card'));
+      expect(out.toString(), isNot(contains('Note')));
+      out.clear();
+      expect(await cli(['list', '--kind', 'note']), 0);
+      expect(out.toString(), contains('Note'));
+      expect(out.toString(), isNot(contains('Card')));
+      expect((await jcli(['get', id]))['kind'], 'card');
+      await jcli(['convert', id, '--to', 'note']);
+      expect((await jcli(['get', id]))['kind'], 'note');
+      out.clear();
+      expect(await cli(['migrate-cards', '--dry-run']), 0);
+      expect(out.toString(), contains('would become cards'));
+      expect(await cli(['migrate-cards']), 3, reason: 'needs --allow-admin');
+      expect(await cli(['migrate-cards', '--allow-admin']), 0);
+      expect(out.toString(), contains('now cards'));
+    });
+  });
+
   group('--collection', () {
     test(
       'default unchanged, second collection reachable, unknown refused',

@@ -18,6 +18,7 @@ import 'note.dart';
 import 'note_tree.dart';
 import 'plan_item.dart';
 import 'projects.dart' show ProjectIndex, isProjectsContainer, projectsTag;
+import 'card.dart';
 import 'personal.dart' show isPersonalContainer, personalTag;
 import 'rank.dart' show planRanks;
 import 'saved_view.dart';
@@ -46,6 +47,10 @@ class ItemServiceException implements Exception {
   @override
   String toString() => 'ItemServiceException: $message';
 }
+
+/// The status a new card gets when none is given: the Board's first open
+/// column.
+const cardDefaultStatus = 'backlog';
 
 /// The board column for notes that carry no status word at all; it comes
 /// after [otherStatusColumn].
@@ -115,9 +120,12 @@ class ItemData {
   /// Who the item is assigned to (its `X-DAVDART-ASSIGNEE`), or null.
   final String? assignee;
 
-  /// [full] false leaves out the body, for lists.
+  /// True for a note marked as a card ([cardTag]).
+  bool get isCard => kind == ItemKind.note && tags.contains(cardTag);
+
+  /// [full] false leaves out the body, for lists. A card reports kind `card`.
   Map<String, Object?> toJson({bool full = true}) => {
-        'kind': kind.name,
+        'kind': isCard ? 'card' : kind.name,
         'uid': uid,
         'title': title,
         if (href != null) 'href': href,
@@ -1088,7 +1096,9 @@ class ItemService {
 
   /// Filtered, paged list without bodies. [under] is a folder (or any item)
   /// uid or title: everything below it. Folders are left out unless
-  /// [includeFolders].
+  /// [includeFolders]. [card] true lists cards only (notes tagged
+  /// [cardTag]); false leaves cards out of the notes (tasks and events are
+  /// not affected).
   Future<ItemPage> list({
     ItemKind? kind,
     String? tag,
@@ -1096,6 +1106,7 @@ class ItemService {
     String? under,
     String? assignee,
     bool includeFolders = false,
+    bool? card,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -1118,6 +1129,10 @@ class ItemService {
           r.raw is Note &&
           (isFolderNote(r.raw as Note) || isPersonalContainer(r.raw as Note))) {
         return false;
+      }
+      if (card != null) {
+        final isC = r.raw is Note && isCard(r.raw as Note);
+        if (card ? !isC : isC) return false;
       }
       if (tag != null && !r.tags.contains(tag)) return false;
       if (low != null && r.status != low && r.status != raw) return false;
@@ -1243,10 +1258,16 @@ class ItemService {
     String? creator,
     String creatorKind = 'human',
     String? assignee,
+    bool card = false,
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) {
       throw ItemServiceException('title is empty: pass a short title');
+    }
+    if (card && (kind != ItemKind.note || folder)) {
+      throw ItemServiceException(
+        'a card is a note: use kind card, not a task, event or folder',
+      );
     }
     if (kind == ItemKind.note) _checkHeader(body);
     final who = _validAssignee(assignee, cleanName(creator ?? writer) ?? 'tm');
@@ -1275,7 +1296,11 @@ class ItemService {
     String? parentUid;
     if (parent != null) parentUid = _find(await _load(), parent).uid;
     final now = _now();
-    final cats = _cleanTags([...tags, if (folder) folderTag]);
+    final cats = _cleanTags([
+      ...tags,
+      if (folder) folderTag,
+      if (card) cardTag,
+    ]);
     final uid = _newUid();
     final _Ref ref;
     switch (kind) {
@@ -1290,7 +1315,8 @@ class ItemService {
           lastModified: now,
         );
         ref = _Ref(n);
-        if (status != null) _setStatus(ref, status, now);
+        final st = status ?? (card ? cardDefaultStatus : null);
+        if (st != null) _setStatus(ref, st, now);
         if (priority != null) _setNotePriority(n, priority);
       case ItemKind.task:
         final t = Task(
@@ -1334,7 +1360,7 @@ class ItemService {
     stampCreator(ref._extra, creator, creatorKind);
     if (who != null) setAssigneeLine(ref._extra, who);
     final desc = [
-      'create ${folder ? 'folder' : kind.name} "$title"',
+      'create ${folder ? 'folder' : card ? 'card' : kind.name} "$title"',
       if (who != null) 'assignee: - -> $who',
     ];
     final by = cleanName(creator ?? writer) ?? 'tm';
@@ -1852,8 +1878,9 @@ class ItemService {
             throw ItemServiceException(
               '"$x" cannot be added or removed with '
               'tags: kind-* tags ($folderTag, $projectsTag, $personalTag, '
-              '$viewTag) decide what a note is. Use create --folder (or '
-              'the Projects and Personal actions in the app) instead',
+              '$viewTag, $cardTag) decide what a note is. Use create '
+              '--folder or --kind card, or convert (or the Projects and '
+              'Personal actions in the app) instead',
             );
           }
         }
@@ -1921,6 +1948,68 @@ class ItemService {
         ev.categories.removeWhere((c) => c.startsWith('status-'));
         if (w != null && w.isNotEmpty) ev.categories.add('status-$w');
     }
+  }
+
+  /// Makes the note [id] a card ([toCard] true: adds [cardTag], and gives it
+  /// [cardDefaultStatus] when it has no status) or a plain note again (removes
+  /// the tag; the status stays). Notes only; folders and system notes are
+  /// refused. Nothing is written when it already is that kind.
+  Future<ItemChange> convert(
+    String id, {
+    required bool toCard,
+    String? writer,
+    bool dryRun = false,
+  }) =>
+      _edit(id, 'convert', ItemKind.note, dryRun, (e, _) {
+        final n = e.raw as Note;
+        if (isStructuralNote(n) || isProjectsContainer(n)) {
+          throw ItemServiceException(
+            '"${e.title}" is a folder or system note, not a note or card',
+          );
+        }
+        if (isCard(n) == toCard) return [];
+        final ch = [toCard ? 'kind: note -> card' : 'kind: card -> note'];
+        if (toCard) {
+          e.tags = [...e.tags, cardTag];
+          if (e.status == null) {
+            _setStatus(e, cardDefaultStatus, _now());
+            ch.add('status: - -> $cardDefaultStatus');
+          }
+        } else {
+          e.tags = [...e.tags.where((x) => x != cardTag)];
+        }
+        return ch;
+      }, writer);
+
+  /// The notes that should be cards (a status, not a folder or system note,
+  /// not a card yet), as [cardMigrationCandidates] decides. Read-only.
+  Future<List<ItemData>> cardCandidates() async {
+    final refs = await _load(ItemKind.note);
+    final hit = {
+      for (final n in cardMigrationCandidates(
+        [for (final r in refs) r.raw as Note],
+      ))
+        n.uid,
+    };
+    return [
+      for (final r in refs)
+        if (hit.contains(r.uid)) r.toData(),
+    ];
+  }
+
+  /// Tags every [cardCandidates] note as a card (one write each). With
+  /// [dryRun] nothing is written. Returns the candidates.
+  Future<List<ItemData>> migrateCards({
+    String? writer,
+    bool dryRun = false,
+  }) async {
+    final hit = await cardCandidates();
+    if (!dryRun) {
+      for (final i in hit) {
+        await convert(i.uid, toCard: true, writer: writer);
+      }
+    }
+    return hit;
   }
 
   /// Sets the board status word. Tasks keep STATUS, percent and completion
@@ -2683,7 +2772,10 @@ class ItemService {
     }
     // Unreadable resources in either half of the source workspace. Paths
     // are per client: the two collections can use the same href names.
-    final sources = <CalDavClient>[client, if (calendarClient != null) calendarClient!];
+    final sources = <CalDavClient>[
+      client,
+      if (calendarClient != null) calendarClient!
+    ];
     final rawEntries = [
       for (final c in sources)
         for (final r in await c.listRaw()) (c: c, r: r),
@@ -2696,7 +2788,10 @@ class ItemService {
           (clientFor(ItemKind.task), clientFor(ItemKind.task).pathOf(t.href!)),
       for (final e in await clientFor(ItemKind.event).listEvents())
         if (e.href != null)
-          (clientFor(ItemKind.event), clientFor(ItemKind.event).pathOf(e.href!)),
+          (
+            clientFor(ItemKind.event),
+            clientFor(ItemKind.event).pathOf(e.href!)
+          ),
     };
     final unreadable = [
       for (final x in rawEntries)

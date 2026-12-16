@@ -15,8 +15,9 @@ rights are the real boundary, the flags below are a second guard.
 1. `overview` first: a compact tree (2 levels) plus counts by kind, status and tag. Use
    `--under FOLDER` to open one branch and `--depth N` for more. Its `conventions` list names notes
    tagged `conventions` (house rules for the Space, and the project with `project`): `get` and follow them.
-2. `list` with filters, never a bare full listing: `--kind note|task|event|all`, `--tag T`,
-   `--status S`, `--under FOLDER`, `--limit N --offset N`. Plain `list` means notes only.
+2. `list` with filters, never a bare full listing: `--kind card|note|task|event|all`, `--tag T`,
+   `--status S`, `--under FOLDER`, `--limit N --offset N`. Plain `list` means notes only (cards included);
+   `--kind note` leaves cards out, `--kind card` lists only cards.
 3. `get ID` for one item with its body. ID is a uid, href or exact title (an unambiguous
    title fragment also works).
 
@@ -25,7 +26,15 @@ due, priority, start, end, body). Lists leave out bodies.
 
 ## Writing
 
-- `create TITLE --kind note|task|event [--body T | --stdin] [--tags a,b] [--status S]
+Three kinds of item: a **card** is a unit of project work on the Board (like a GitHub issue: status,
+body, comments, assignee; a note tagged `kind-card`); a **task** is an action item (open or done, due
+date; link it to a card with `--under CARD`); a **note** is reference with no lifecycle. Create cards
+for work items and tasks for action items; a note created with `--status` still works but prints a hint.
+`convert ID --to card|note` switches a note (a card gets status `backlog` if it has none).
+`migrate-cards [--dry-run]` lists, or with `--allow-admin` applies, the card tag to every note that has a
+status and is not a folder or system note; ask before a real run. `get` reports `kind: card`.
+
+- `create TITLE --kind card|note|task|event [--body T | --stdin] [--tags a,b] [--status S]
   [--under FOLDER] [--folder] [--due D] [--priority 0-9] [--start W --end W --location L] [--assignee NAME]`
 - `update ID [--title] [--body|--stdin] [--location --start --end] [--assignee NAME|none]`
 - `assign ID NAME`, `unassign ID`; `list --assignee NAME|none`. Who an item is for (tasks, notes, events; the
@@ -115,7 +124,7 @@ counts, only through these commands. Names are lower case, without `@`.
   words: high (1-4), medium (5), low (6-9). `list --status S` shows the column in board order and
   `get` shows `rank` when set. MCP: the `rank` tool in the `write` group (`position` top|bottom|none,
   or `before`/`after`).
-- Tags are free words without commas. `tag --set` keeps status and folder tags; `tag --add/--remove` of `kind-projects` or `kind-folder` is refused (make folders with `create --folder`). Projects: a Space has one container folder tagged `kind-projects` (title "Projects"), made with `create Projects --kind note --folder --tags kind-projects`; its direct child folders are the projects (`create NAME --kind note --folder --under CONTAINER_ID`). Project-ness comes from location only, projects do not nest, and an item belongs to the project above it. File new work under the project folder (`--under`); progress is derived (done / open + review + done), never stored.
+- Tags are free words without commas. `tag --set` keeps status and folder tags; `tag --add/--remove` of `kind-projects`, `kind-folder` or `kind-card` is refused (use `convert` for cards) (make folders with `create --folder`). Projects: a Space has one container folder tagged `kind-projects` (title "Projects"), made with `create Projects --kind note --folder --tags kind-projects`; its direct child folders are the projects (`create NAME --kind note --folder --under CONTAINER_ID`). Project-ness comes from location only, projects do not nest, and an item belongs to the project above it. File new work under the project folder (`--under`); progress is derived (done / open + review + done), never stored.
 - Saved-view notes are hidden from listings; leave them alone.
 - Search before creating: look for an existing item or folder first to avoid duplicates.
 - Titles identify items for the user: keep them short and plain, no emoji.
