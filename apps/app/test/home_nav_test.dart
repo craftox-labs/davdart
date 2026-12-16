@@ -81,4 +81,22 @@ void main() {
       WorkspacePage.calendar,
     ]);
   });
+
+  testWidgets('Back to a Home place does not remember Home as a page', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      size: const Size(390, 800),
+      notes: [Note(uid: 'n1', summary: 'Item one')],
+    );
+    s.showInbox();
+    await t.pumpAndSettle();
+    await s.openNote('n1');
+    await t.pumpAndSettle();
+    expect(s.navBack(), isTrue);
+    await t.pumpAndSettle();
+    expect(s.onInboxTab, isTrue);
+    expect(s.session.workspacePage, isNot(WorkspacePage.myWork));
+  });
 }

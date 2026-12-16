@@ -1,5 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/ui/section_registry.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,9 +22,11 @@ Future<void> _fab(WidgetTester t) async {
 }
 
 void main() {
+  tearDown(() => projectCalendarTab = false);
+
   testWidgets('Tasks page: + opens New task at once', (t) async {
     final s = await pumpTasksApp(t, size: _phone);
-    s.showPersonalPage(Section.tasks);
+    s.showWorkspacePage(WorkspacePage.tasks);
     await t.pumpAndSettle();
     await _fab(t);
     expect(_k('add-task'), findsNothing);
@@ -33,7 +37,7 @@ void main() {
     t,
   ) async {
     final s = await pumpTasksApp(t, size: _phone);
-    s.showPersonalPage(Section.events);
+    s.showWorkspacePage(WorkspacePage.calendar);
     await t.pumpAndSettle();
     await _fab(t);
     expect(
@@ -45,11 +49,11 @@ void main() {
     expect(_k('new-event-title'), findsOneWidget);
   });
 
-  testWidgets('Notes page: two-row sheet, folder row opens New folder', (
+  testWidgets('project Notes: two-row sheet, folder row opens New folder', (
     t,
   ) async {
-    final s = await pumpTasksApp(t, size: _phone);
-    s.showPersonalPage(Section.notes);
+    final s = await pumpHomeApp(t, size: _phone);
+    s.setProjectTab(testProjectUid, ProjectTab.notes);
     await t.pumpAndSettle();
     await _fab(t);
     expect(_k('add-note'), findsOneWidget);
@@ -61,11 +65,12 @@ void main() {
     expect(_k('dest-row'), findsOneWidget);
   });
 
-  testWidgets('project tab: + follows Board, Notes, Calendar, Overview', (
-    t,
-  ) async {
+  testWidgets('project tab: + follows Tasks, Calendar, Notes', (t) async {
+    projectCalendarTab = true;
     final s = await pumpHomeApp(t, size: _phone);
-    // Board: a task in this project.
+    // Tasks: a task in this project.
+    s.setProjectTab(testProjectUid, ProjectTab.tasks);
+    await t.pumpAndSettle();
     await _fab(t);
     expect(_k('add-task'), findsNothing);
     await t.enterText(_k('new-task-title'), 'Scoped task');
@@ -166,6 +171,7 @@ void main() {
   });
 
   testWidgets('project Calendar: the + prefills the picked day', (t) async {
+    projectCalendarTab = true;
     final s = await pumpHomeApp(t, size: _phone);
     s.setProjectTab(testProjectUid, ProjectTab.calendar);
     await t.pumpAndSettle();

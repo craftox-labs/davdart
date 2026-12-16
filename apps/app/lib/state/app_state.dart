@@ -498,7 +498,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     _show(null);
-    session.workspacePage = p.page;
+    // Home (myWork) is a view, never a remembered page.
+    session.workspacePage = p.page == WorkspacePage.myWork ? null : p.page;
     // A Home place shows over the open Space again, on its own tab.
     _myWorkOver = inWorkspace && p.myTab != null;
     if (p.myTab != null) _myWorkTab = p.myTab!;
