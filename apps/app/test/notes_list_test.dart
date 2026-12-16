@@ -238,7 +238,7 @@ void main() {
         summary: 'Card note',
         parentUid: 'a',
         description: 'status: todo\n\nDoes the work',
-        categories: const ['status-todo'],
+        categories: [cardTag, 'status-todo'],
       ),
     ];
 
@@ -305,7 +305,7 @@ void main() {
           uid: 'w1',
           summary: 'Card note',
           parentUid: 'cards',
-          categories: const ['status-todo'],
+          categories: [cardTag, 'status-todo'],
         ),
       ],
       size: const Size(1700, 900),
@@ -356,7 +356,7 @@ void main() {
         Note(
           uid: 'w1',
           summary: 'Card note',
-          categories: const ['status-todo'],
+          categories: [cardTag, 'status-todo'],
         ),
       ],
       size: const Size(1700, 900),

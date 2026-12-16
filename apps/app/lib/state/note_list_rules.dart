@@ -33,10 +33,10 @@ class NoteListEntry {
   DateTime? get updated => note.lastModified ?? note.created;
 }
 
-/// Whether [n] is a board item: a note whose header carries a status, so it
-/// shows as a card on the Board and a row on the Tasks page. The one
-/// definition, as the Board itself reads it (see AppState.homeItemsIn).
-bool isBoardItem(Note n) => PlanItem.fromNote(n).status != null;
+/// Whether [n] is a board item: a card ([isCard]), which shows on the Board
+/// rather than in the Notes list. The one definition, as the Board itself
+/// reads it (see AppState.homeItemsIn).
+bool isBoardItem(Note n) => isCard(n);
 
 /// The Notes page's filter. An empty set filters nothing; [projects] holds a
 /// project uid, or [noProject] for the notes in none; [tags] holds tag names
@@ -54,8 +54,7 @@ class NoteListFilter {
   final Set<String> projects;
   final Set<String> tags;
 
-  /// Whether the notes that carry a status (the Board's cards) list too. Off
-  /// by default: they already show on the Board and the Tasks page.
+  /// Whether the cards list too. Off by default: they show on the Board.
   final bool includeBoardItems;
 
   /// How many menu filters are on (the search is not one).

@@ -21,7 +21,7 @@ Note _note(String uid, String title, {double? rank, String? priority}) => Note(
     '',
     'body',
   ].join('\n'),
-  categories: const ['status-todo'],
+  categories: [cardTag, 'status-todo'],
   lastModified: DateTime.utc(2026, 1, 1),
 )..rank = rank;
 
@@ -58,7 +58,12 @@ void main() {
       t,
       notes: [
         _note('a', 'Alpha', rank: 4),
-        Note(uid: 'k', summary: 'Busy', description: 'status: doing\n\nx'),
+        Note(
+          uid: 'k',
+          summary: 'Busy',
+          categories: [cardTag],
+          description: 'status: doing\n\nx',
+        ),
       ],
     );
     await _drag(
@@ -111,27 +116,6 @@ void main() {
       expect(_status(s, 'b'), 'todo');
     },
   );
-
-  testWidgets('task menu Set priority toasts, Undo restores', (t) async {
-    final s = await pumpHomeApp(
-      t,
-      tasks: [mkTask('t', summary: 'Fix it', priority: 5)],
-    );
-    await t.tap(
-      find.descendant(of: _k('nav-card-t'), matching: find.text('Fix it')),
-      buttons: kSecondaryButton,
-    );
-    await t.pumpAndSettle();
-    await t.tap(_k('menu-priority'));
-    await t.pumpAndSettle();
-    await t.tap(_k('menu-priority-high'));
-    await t.pumpAndSettle();
-    expect(s.taskById('t')!.priority, 1);
-    expect(find.text('Priority of "Fix it" set to High'), findsOneWidget);
-    await t.tap(_k('board-undo'));
-    await t.pumpAndSettle();
-    expect(s.taskById('t')!.priority, 5);
-  });
 
   testWidgets('a second change replaces the first undo; other edits stay', (
     t,

@@ -405,21 +405,16 @@ void main() {
     });
 
     testWidgets('board cards label items assigned to others only', (t) async {
+      Note card(String uid, String who) => Note(
+        uid: uid,
+        summary: uid,
+        description: 'status: todo\n\nx',
+        categories: [cardTag, 'status-todo'],
+        extraLines: [if (who.isNotEmpty) 'X-DAVDART-ASSIGNEE:$who'],
+      );
       await pumpHomeApp(
         t,
-        tasks: [
-          Task(
-            uid: 'o',
-            summary: 'Other',
-            extraLines: ['X-DAVDART-ASSIGNEE:claude'],
-          ),
-          Task(
-            uid: 'm',
-            summary: 'Mine',
-            extraLines: ['X-DAVDART-ASSIGNEE:tm'],
-          ),
-          Task(uid: 'f', summary: 'Free'),
-        ],
+        notes: [card('o', 'claude'), card('m', 'tm'), card('f', '')],
       );
       expect(_k('assignee-o'), findsOneWidget);
       expect(t.widget<Text>(_k('assignee-o')).data, '@claude');

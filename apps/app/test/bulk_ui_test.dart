@@ -265,73 +265,9 @@ void main() {
     });
   });
 
-  group('board', () {
-    testWidgets('Shift-click picks a board card, the bar acts on it', (
-      t,
-    ) async {
-      final s = await pumpHomeApp(
-        t,
-        tasks: [
-          mkTask('a', status: 'NEEDS-ACTION'),
-          mkTask('b', status: 'NEEDS-ACTION'),
-        ],
-      );
-      expect(_k('task-card-a'), findsOneWidget);
-      await _shiftTap(t, _k('task-card-a'));
-      expect(s.selectedUids, ['a']);
-      expect(_k('select-a'), findsOneWidget);
-      expect(_k('select-b'), findsOneWidget);
-      await t.tap(_k('task-card-b'));
-      await t.pumpAndSettle();
-      expect(_count(t), '2 selected');
-      // Select all in view picks every card of the board.
-      s.clearSelection();
-      buildActions(s)
-          .firstWhere((e) => e.id == 'select.all')
-          .run(ActionContext(s, t.element(_k('task-card-a'))));
-      await t.pumpAndSettle();
-      expect(s.selectedUids.toSet(), {'a', 'b'});
-      await t.tap(_k('bulk-status'));
-      await t.pumpAndSettle();
-      await t.tap(_k('property-option-bulk-status-doing'));
-      await t.pumpAndSettle();
-      expect(s.taskById('a')!.boardStatus, 'doing');
-      expect(s.taskById('b')!.boardStatus, 'doing');
-    });
-  });
+  group('board', () {});
 
   group('phone', () {
-    testWidgets('a long press on a board card enters selection mode', (
-      t,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final s = await pumpHomeApp(
-        t,
-        size: const Size(390, 844),
-        tasks: [mkTask('a'), mkTask('b')],
-      );
-      if (_k('task-card-a').evaluate().isEmpty) {
-        await t.tap(_k('board-acc-todo-toggle'));
-        await t.pumpAndSettle();
-      }
-      await t.longPress(_k('task-card-a'));
-      await t.pumpAndSettle();
-      expect(_k('menu-sheet'), findsNothing);
-      expect(s.selectedUids, ['a']);
-      expect(_count(t), '1 selected');
-      for (final id in ['status', 'priority', 'assign', 'move', 'delete']) {
-        expect(_k('bulk-$id'), findsOneWidget);
-      }
-      expect(t.takeException(), isNull);
-      // Tapping a card now picks it; the bar sits at the top, in the window.
-      await t.tap(_k('task-card-b'));
-      await t.pumpAndSettle();
-      expect(_count(t), '2 selected');
-      expect(t.getTopLeft(_k('bulk-clear')).dy, lessThan(120));
-      expect(t.getTopRight(_k('bulk-delete')).dx, lessThanOrEqualTo(390));
-    });
-
     testWidgets('a long press on a task row enters selection mode', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -361,29 +297,6 @@ void main() {
       // the page's own inset.
       expect(t.getTopLeft(_k('bulk-bar')).dx, t.getTopLeft(_k('wt-search')).dx);
       expect(t.getTopRight(_k('bulk-bar')).dx, lessThan(1280));
-    });
-
-    testWidgets('the bar starts where the board starts on a phone', (t) async {
-      final s = await pumpHomeApp(
-        t,
-        size: const Size(360, 800),
-        tasks: [mkTask('a', status: 'NEEDS-ACTION')],
-      );
-      if (_k('task-card-a').evaluate().isEmpty) {
-        await t.tap(_k('board-acc-todo-toggle'));
-        await t.pumpAndSettle();
-      }
-      s.selectAll(['a']);
-      await t.pumpAndSettle();
-      expect(
-        t.getTopLeft(_k('bulk-bar')).dx,
-        t.getTopLeft(_k('task-card-a')).dx,
-      );
-      // Still clear of the bar and the add button under it.
-      expect(
-        t.getBottomLeft(_k('bulk-bar')).dy,
-        lessThan(t.getTopLeft(_k('mobile-bar')).dy),
-      );
     });
   });
 

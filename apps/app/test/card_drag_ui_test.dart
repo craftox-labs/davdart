@@ -14,7 +14,7 @@ Note _note(String uid, String status, {double? rank}) => Note(
   uid: uid,
   summary: 'Note $uid',
   description: 'status: $status\n\nbody',
-  categories: ['status-$status'],
+  categories: [cardTag, 'status-$status'],
   created: DateTime.utc(2026, 1, 1, 0, 0, uid.codeUnitAt(0)),
   lastModified: DateTime.now().toUtc(),
 )..rank = rank;
@@ -93,41 +93,5 @@ void main() {
     await _drag(t, t.getCenter(_card('a')), t.getCenter(_k('board-drop-todo')));
     expect(_status(s, 'a'), 'todo');
     expect(s.findItem('a'), isNotNull);
-  });
-
-  testWidgets('desktop: a task card drags to another column', (t) async {
-    _desktop();
-    final s = await pumpHomeApp(
-      t,
-      notes: [_note('x', 'doing')],
-      tasks: [mkTask('tk', summary: 'A task')],
-    );
-    final before = (s.findItem('tk') as Task).boardStatus;
-    expect(find.byKey(const ValueKey('nav-card-tk')), findsOneWidget);
-    await _drag(
-      t,
-      t.getCenter(_card('tk')),
-      t.getCenter(_k('board-drop-doing')),
-    );
-    final after = (s.findItem('tk') as Task).boardStatus;
-    expect(after, isNot(before));
-    expect(statusColumn(canonicalStatus(after) ?? after), 'doing');
-  });
-
-  testWidgets('read-only tasks do not move when dragged', (t) async {
-    _desktop();
-    final s = await pumpHomeApp(
-      t,
-      notes: [_note('x', 'doing')],
-      tasks: [mkTask('tk', summary: 'A task')],
-      readOnly: true,
-    );
-    final before = (s.findItem('tk') as Task).boardStatus;
-    await _drag(
-      t,
-      t.getCenter(_card('tk')),
-      t.getCenter(_k('board-drop-doing')),
-    );
-    expect((s.findItem('tk') as Task).boardStatus, before);
   });
 }

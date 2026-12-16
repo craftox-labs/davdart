@@ -24,7 +24,7 @@ List<Note> _notes(List<String> statuses) => [
       uid: 'n$i',
       summary: 'Note $i',
       description: 'status: ${statuses[i]}\nbody',
-      categories: ['status-${statuses[i]}'],
+      categories: [cardTag, 'status-${statuses[i]}'],
       lastModified: DateTime.now().toUtc().subtract(Duration(hours: i + 1)),
     ),
 ];

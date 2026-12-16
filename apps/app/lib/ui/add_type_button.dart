@@ -8,6 +8,7 @@ import 'property/property_trigger.dart';
 /// What an add control can create. Each kind's label and icon live here, so
 /// every add button, menu and picker names and draws it the same way.
 enum AddKind {
+  card('New card', FLucideIcons.squareKanban),
   note('New note', FLucideIcons.filePlus),
   task('New task', FLucideIcons.listPlus),
   event('New event', FLucideIcons.calendarPlus),

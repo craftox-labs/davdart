@@ -25,13 +25,13 @@ class _Seed implements NoteSource {
       uid: 'a',
       summary: 'Alpha',
       description: 'Alpha body',
-      categories: ['status-backlog'],
+      categories: [cardTag, 'status-backlog'],
     ),
     Note(
       uid: 'b',
       summary: 'Beta',
       description: 'Beta body',
-      categories: ['status-todo'],
+      categories: [cardTag, 'status-todo'],
     ),
     Note(uid: 'c', summary: 'Gamma', description: 'Gamma body'),
   ];

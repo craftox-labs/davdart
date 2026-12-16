@@ -407,7 +407,7 @@ class _NotesListPageState extends State<NotesListPage> {
         MenuSection('Show', [
           MenuChoice(
             'board-items',
-            'Include board items',
+            'Include cards',
             checked: _filter.includeBoardItems,
             onPress: () => setState(
               () => _filter = _filter.copyWith(

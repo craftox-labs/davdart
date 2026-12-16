@@ -15,7 +15,6 @@ import '../ui/section_registry.dart'
     show personalSectionHidden, projectCalendarTab, workspaceListPages;
 import 'entity_look.dart';
 import 'agents_roster.dart';
-import 'board_item.dart';
 import 'calendar_list_rules.dart';
 import 'chord_keymap.dart';
 import 'inbox_view.dart';
@@ -36,7 +35,7 @@ import 'uid.dart';
 import 'workspace_session.dart';
 import 'bulk_selection.dart';
 
-export 'board_item.dart' show BoardItem, HomeKind, compareBoardItems;
+export 'package:davdart/davdart.dart' show BoardItem, compareBoardItems;
 
 part 'app_state_bulk.dart';
 part 'app_state_spaces.dart';
@@ -3689,6 +3688,50 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Makes note [uid] a card ([toCard]: adds the card tag, and status
+  /// backlog when it has none) or a plain note again (removes the tag; the
+  /// status stays). Folders and system notes are left alone. Undo restores
+  /// the tags and body as they were.
+  Future<void> convertNote(
+    String uid, {
+    required bool toCard,
+    bool undoable = true,
+  }) async {
+    final n = tree.find(uid)?.note;
+    if (n == null || !editable || isStructuralNote(n) || isFolder(n)) return;
+    if (isCard(n) == toCard) return;
+    final beforeCats = List.of(n.categories);
+    final beforeDesc = n.description;
+    final copy = n.copyWith();
+    if (toCard) {
+      copy.categories = [...copy.categories, cardTag];
+      final p = PlanItem.fromNote(copy);
+      if (p.status == null) p.setStatus(cardDefaultStatus);
+      p.apply();
+    } else {
+      copy.categories = [
+        for (final c in copy.categories)
+          if (c != cardTag) c,
+      ];
+    }
+    await _save(copy);
+    if (undoable && error == null) {
+      _postUndo(
+        toCard ? 'Made "${n.summary}" a card' : 'Made "${n.summary}" a note',
+        () async {
+          final cur = tree.find(uid)?.note;
+          if (cur == null) return;
+          await _save(
+            cur.copyWith(categories: beforeCats, description: beforeDesc),
+          );
+        },
+      );
+    }
+  }
+
+  /// Done and total of the tasks linked to card [uid] (its child tasks).
+  CardTaskProgress cardProgress(String uid) => cardTaskProgress(uid, tasks);
+
   /// Sets a note's priority (`high`, `medium`, `low`; null clears it) in its
   /// body header; the other header lines stay.
   Future<void> setNotePriority(
@@ -4186,6 +4229,7 @@ class AppState extends ChangeNotifier {
     String? status,
     bool inTab = false,
     bool personal = false,
+    bool card = false,
   }) async {
     final t = title.trim();
     if (t.isEmpty) return;
@@ -4203,11 +4247,13 @@ class AppState extends ChangeNotifier {
       uid: newUid(),
       summary: t,
       parentUid: parent,
+      categories: [if (card) cardTag],
       created: now,
       lastModified: now,
     );
-    if (status != null) {
-      final p = PlanItem.fromNote(n)..setStatus(status);
+    final st = status ?? (card ? cardDefaultStatus : null);
+    if (st != null) {
+      final p = PlanItem.fromNote(n)..setStatus(st);
       p.apply();
     }
     await _save(n);
@@ -6967,53 +7013,13 @@ class AppState extends ChangeNotifier {
 
   // ---- The selected day and the Home Board's kinds ----
 
-  /// The old Home focus pref (Day | Board). Nothing sets it any more; a saved
-  /// 'tasks' still means the Tasks kind until a kind is chosen.
-  String get _legacyFocusKey => 'davdart.home.focus.v1.$_spaceKey';
   String get _homeCalKey => 'davdart.home.cal.open.v1.$_spaceKey';
 
-  String get _homeKindKey => 'davdart.home.kind.v1.$_spaceKey';
-
-  /// Which kinds the Home Board shows, remembered per Space; All by default.
-  /// Tasks fall back to All in a Space without tasks, Notes in one without notes. A legacy 'tasks' focus
-  /// pref with no kind pref loads as Tasks.
-  HomeKind get homeKind {
-    final saved = prefs?.read(_homeKindKey);
-    final kind = switch (saved) {
-      'notes' => HomeKind.notes,
-      'tasks' => HomeKind.tasks,
-      'all' => HomeKind.all,
-      _ =>
-        prefs?.read(_legacyFocusKey) == 'tasks' ? HomeKind.tasks : HomeKind.all,
-    };
-    if (kind == HomeKind.tasks && !supportsTasks) return HomeKind.all;
-    if (kind == HomeKind.notes && !supportsNotes) return HomeKind.all;
-    return kind;
-  }
-
-  void setHomeKind(HomeKind k) {
-    if (k == homeKind) return;
-    // All is the default, but a legacy 'tasks' focus pref needs it written.
-    if (k == HomeKind.all && prefs?.read(_legacyFocusKey) != 'tasks') {
-      prefs?.remove(_homeKindKey);
-    } else {
-      prefs?.write(_homeKindKey, k.name);
-    }
-    nav.boardOpen.remove('done#all');
-    notifyListeners();
-  }
-
   String get _homeHiddenKey => 'davdart.home.hidden.v1.board.$_spaceKey';
-  String get _legacyTasksHiddenKey => 'davdart.home.hidden.v1.tasks.$_spaceKey';
 
-  /// Status columns hidden on the Home Board (per Space, saved). The old
-  /// Tasks view's hidden set is used until the first change when the board
-  /// has none and the Tasks kind is chosen.
+  /// Status columns hidden on the Home Board (per Space, saved).
   Set<String> homeHiddenCols() {
-    var raw = prefs?.read(_homeHiddenKey);
-    if (raw == null && homeKind == HomeKind.tasks) {
-      raw = prefs?.read(_legacyTasksHiddenKey);
-    }
+    final raw = prefs?.read(_homeHiddenKey);
     return {...?raw?.split(',').where((c) => c.isNotEmpty)};
   }
 
@@ -7051,9 +7057,7 @@ class AppState extends ChangeNotifier {
       saved.add(name);
     }
     if (saved.isEmpty) {
-      // Explicit empty so a legacy tasks set does not come back.
       prefs?.remove(_homeHiddenKey);
-      prefs?.remove(_legacyTasksHiddenKey);
     } else {
       prefs?.write(_homeHiddenKey, (saved.toList()..sort()).join(','));
     }
@@ -7107,52 +7111,50 @@ class AppState extends ChangeNotifier {
   bool matches(Note n) => _matchesQuery(n, query);
 
   /// The notes under [scope] (null: the whole Space, including the projects
-  /// layer), before any search or Filter.
-  List<Note> notesIn(String? scope) {
+  /// layer), before any search or Filter. Cards are left out unless [cards]
+  /// (the Board's source); the Notes lists never show them.
+  List<Note> notesIn(String? scope, {bool cards = false}) {
     final inScope = scope == null
         ? null
         : {for (final n in tree.descendants(scope)) n.uid};
     return [
       for (final n in notes)
-        if (!isFolder(n) && (inScope == null || inScope.contains(n.uid))) n,
+        if (!isFolder(n) &&
+            (cards || !isCard(n)) &&
+            (inScope == null || inScope.contains(n.uid)))
+          n,
     ]..sort(NoteTree.byCreated);
   }
 
   /// Notes after search and tag filters, under [scope] (null: the whole
   /// Space, including the projects layer).
-  List<Note> filteredIn(String? scope) => [
-    for (final n in notesIn(scope))
+  List<Note> filteredIn(String? scope, {bool cards = false}) => [
+    for (final n in notesIn(scope, cards: cards))
       if (matches(n)) n,
   ];
 
   /// Notes after search and tag filters, in the open scope.
   List<Note> get filtered => filteredIn(scopeUid);
 
-  /// The Board's cards: notes and tasks that have a status, under the folder
-  /// scope, the tag filters and the search, narrowed by [homeKind].
-  /// [wholeSpace] drops the scope: Home's workspace Board shows the whole
-  /// Space, projects included.
+  /// The Board's cards: notes marked as cards ([isCard]) under the folder
+  /// scope, the tag filters and the search. Tasks and plain notes are not on
+  /// the Board. [wholeSpace] drops the scope: Home's workspace Board shows
+  /// the whole Space, projects included.
   List<BoardItem> get homeItems => homeItemsIn();
 
   List<BoardItem> homeItemsIn({bool wholeSpace = false}) {
-    final kind = homeKind;
     final q = boardQuery;
     return [
-      if (kind != HomeKind.tasks)
-        for (final n in notesIn(wholeSpace ? null : scopeUid))
-          if (_matchesQuery(n, q) && PlanItem.fromNote(n).status != null)
-            BoardItem.note(n),
-      if (kind != HomeKind.notes && supportsTasks)
-        for (final t
-            in wholeSpace ? filteredTasksIn(wholeSpace: true) : filteredTasks)
-          if ((tag == null || t.categories.contains(tag)) &&
-              matchesSearch(q, title: t.summary, description: t.description))
-            BoardItem.task(t),
+      for (final n in notesIn(wholeSpace ? null : scopeUid, cards: true))
+        if (isCard(n) &&
+            _matchesQuery(n, q) &&
+            PlanItem.fromNote(n).status != null)
+          BoardItem.note(n),
     ];
   }
 
   /// Board columns in board order: the fixed statuses in use, then Other.
-  /// With the Tasks kind todo, doing and done always show. Canceled has its
+  /// Canceled has its
   /// own column (its cards are dimmed). Each column is sorted by
   /// [compareBoardItems]; the hidden columns are applied, [all] keeps them
   /// (the toggle's list). [wholeSpace] is Home's unscoped Board.
@@ -7160,25 +7162,18 @@ class AppState extends ChangeNotifier {
     bool all = false,
     bool wholeSpace = false,
   }) {
-    final by = <String, List<BoardItem>>{
-      if (homeKind == HomeKind.tasks) ...{'todo': [], 'doing': [], 'done': []},
-    };
+    final by = <String, List<BoardItem>>{};
     for (final i in homeItemsIn(wholeSpace: wholeSpace)) {
-      final raw = i.isTask
-          ? i.task!.boardStatus
-          : PlanItem.fromNote(i.note!).status!;
+      final raw = PlanItem.fromNote(i.note!).status!;
       (by[statusColumn(canonicalStatus(raw) ?? raw)] ??= []).add(i);
     }
-    const always = ['todo', 'doing', 'done'];
     final keys = [
       ...boardOrder.where(by.containsKey),
       if (by.containsKey(otherColumn)) otherColumn,
     ];
     final cols = [
       for (final k in keys)
-        if (by[k]!.isNotEmpty ||
-            (homeKind == HomeKind.tasks && always.contains(k)))
-          (k, by[k]!..sort(compareBoardItems)),
+        if (by[k]!.isNotEmpty) (k, by[k]!..sort(compareBoardItems)),
     ];
     return all ? cols : _visibleCols(cols);
   }
@@ -7199,7 +7194,8 @@ class AppState extends ChangeNotifier {
   /// creation.
   List<(String, List<Note>)> columns({bool includeNoStatus = true}) {
     final by = <String, List<Note>>{};
-    for (final n in filtered) {
+    // The notes board (View > Board) keeps showing every note with a status.
+    for (final n in filteredIn(scopeUid, cards: true)) {
       final s = PlanItem.fromNote(n).status;
       if (s == null && !includeNoStatus) continue;
       (by[s == null ? 'notes' : statusColumn(s)] ??= []).add(n);

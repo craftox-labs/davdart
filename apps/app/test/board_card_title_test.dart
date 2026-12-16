@@ -17,7 +17,7 @@ Note _plan(String uid, String summary, {String? itemId}) => Note(
     '',
     'body',
   ].join('\n'),
-  categories: const ['status-todo'],
+  categories: [cardTag, 'status-todo'],
   lastModified: DateTime.utc(2026, 1, 1),
 );
 

@@ -17,7 +17,7 @@ Note _note(String uid, String status, {String tag = '', String? body}) => Note(
   uid: uid,
   summary: 'Note $uid',
   description: 'status: $status\n\n${body ?? 'body of $uid'}',
-  categories: ['status-$status', if (tag.isNotEmpty) tag],
+  categories: [cardTag, 'status-$status', if (tag.isNotEmpty) tag],
   created: DateTime.utc(2026, 1, 1, 0, 0, uid.codeUnitAt(0)),
   lastModified: DateTime.now().toUtc(),
 );
@@ -147,7 +147,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('Filter narrows by kind and tag, with a badge', (t) async {
+  testWidgets('Filter narrows by tag, with a badge', (t) async {
     _desktop();
     // A tag on part of the work, so the Tag section has a choice.
     final s = await pumpHomeApp(
@@ -156,16 +156,8 @@ void main() {
         _note('a', 'todo', tag: 'design'),
         _note('b', 'todo'),
       ],
-      tasks: [mkTask('t1', summary: 'Bug')],
     );
     expect(_k('board-filter-badge'), findsNothing);
-    await _filter(t, 'board-filter-kind-notes');
-    expect(_k('board-filter-badge'), findsOneWidget);
-    expect(_card('a'), findsOneWidget);
-    expect(_card('b'), findsOneWidget);
-    expect(_card('t1'), findsNothing);
-    expect(s.homeKind, HomeKind.notes);
-
     // Tags are the board's existing tag filter.
     await _filter(t, 'board-filter-tag-design');
     expect(_card('a'), findsOneWidget);
@@ -175,20 +167,8 @@ void main() {
     // Clearing brings the whole board back.
     await _filter(t, 'board-filter-clear');
     expect(_k('board-filter-badge'), findsNothing);
-    expect(s.homeKind, HomeKind.all);
     expect(s.tag, isNull);
-    expect(_card('t1'), findsOneWidget);
-    await t.pump(const Duration(seconds: 1));
-  });
-
-  testWidgets('a task kind board filters tasks too', (t) async {
-    _desktop();
-    await pumpHomeApp(t, tasks: [mkTask('t1', summary: 'Bug')]);
-    await _filter(t, 'board-filter-kind-tasks');
-    expect(_card('t1'), findsOneWidget);
-    await t.enterText(_field('board-search'), 'nothing here');
-    await t.pumpAndSettle();
-    expect(_k('board-no-match'), findsOneWidget);
+    expect(_card('b'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
   });
 

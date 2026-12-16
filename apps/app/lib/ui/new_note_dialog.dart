@@ -15,7 +15,8 @@ bool createsPersonal(AppState state) {
   return scope == null || isProjectsContainer(scope);
 }
 
-/// Asks for a title and adds the note, under the selected note if chosen.
+/// Asks for a title and adds the note (or, with [card], a card on the Board,
+/// in [status] or backlog), under the selected note if chosen.
 /// With [scopeFallback] off, [under] is the whole answer: a null [under] puts
 /// the note at the top level, never under the app's peeked note or scope.
 Future<void> showNewNoteDialog(
@@ -23,7 +24,8 @@ Future<void> showNewNoteDialog(
   AppState state, {
   bool inTab = false,
   Note? under,
-  String status = 'backlog',
+  String? status,
+  bool card = false,
   bool personal = false,
   bool scopeFallback = true,
 }) {
@@ -45,6 +47,7 @@ Future<void> showNewNoteDialog(
       text,
       parentUid: narrow ? dest.uid : (underParent ? parent?.uid : null),
       status: status,
+      card: card,
       inTab: inTab,
       personal: narrow ? dest.personal : personal,
     );
@@ -52,7 +55,7 @@ Future<void> showNewNoteDialog(
 
   return showAppDialog(
     context,
-    title: 'New note',
+    title: card ? 'New card' : 'New note',
     width: tokensOf(context).sizes.dialogStandard,
     content: StatefulBuilder(
       builder: (ctx, setLocal) {
@@ -62,7 +65,7 @@ Future<void> showNewNoteDialog(
           spacing: tokensOf(ctx).space.cardGap,
           children: [
             field(
-              key: const Key('new-note-title'),
+              key: Key(card ? 'new-card-title' : 'new-note-title'),
               controller: title,
               autofocus: true,
               hint: 'Title',
@@ -89,7 +92,11 @@ Future<void> showNewNoteDialog(
       },
     ),
     actions: [
-      ActionButton('Add', key: const Key('new-note-add'), onPress: submit),
+      ActionButton(
+        'Add',
+        key: Key(card ? 'new-card-add' : 'new-note-add'),
+        onPress: submit,
+      ),
     ],
   );
 }

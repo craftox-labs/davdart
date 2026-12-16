@@ -54,18 +54,6 @@ void main() {
       final m = t.getRect(_k('scope-more'));
       expect(m.right, lessThanOrEqualTo(r.left));
     });
-
-    testWidgets('Columns slot is stable across Board kinds', (t) async {
-      final s = await _app(t);
-      final refresh = t.getRect(_refresh);
-      final board = t.getRect(_k('home-cols'));
-      expect(board.right, lessThanOrEqualTo(refresh.left));
-      expect(refresh.left - board.right, lessThan(16));
-      s.setHomeKind(HomeKind.tasks);
-      await t.pumpAndSettle();
-      expect(t.getRect(_k('home-cols')), board);
-      expect(t.getRect(_refresh), refresh);
-    });
   });
 
   group('phone', () {});

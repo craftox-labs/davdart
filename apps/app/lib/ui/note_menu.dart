@@ -626,6 +626,13 @@ class NoteContextMenu extends StatelessWidget {
           () => showMoveSpaceDialog(context, state, note),
           key: const Key('menu-move-space'),
         ),
+      if (edit && !folder && !isStructuralNote(note))
+        NoteMenuItem(
+          isCard(note) ? 'Convert to note' : 'Convert to card',
+          isCard(note) ? FLucideIcons.fileText : AddKind.card.icon,
+          () => state.convertNote(note.uid, toCard: !isCard(note)),
+          key: const Key('menu-convert'),
+        ),
       if (edit && !folder)
         optionMenuItem<String>(
           Props.status,

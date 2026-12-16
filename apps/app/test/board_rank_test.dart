@@ -13,7 +13,7 @@ Note _note(String uid, {String status = 'todo', double? rank}) => Note(
   uid: uid,
   summary: 'Note $uid',
   description: 'status: $status\n\nbody',
-  categories: ['status-$status'],
+  categories: [cardTag, 'status-$status'],
   created: DateTime.utc(2026, 1, 1, 0, 0, uid.codeUnitAt(0)),
   lastModified: DateTime.now().toUtc(),
 )..rank = rank;
@@ -81,22 +81,6 @@ void main() {
       expect(s.tree.find('c')!.note.rank, 1.5);
       expect(s.tree.find('a')!.note.rank, 1);
       expect(s.tree.find('b')!.note.rank, 2);
-    });
-
-    testWidgets('unranked column: cards above get ranks, tasks work too', (
-      t,
-    ) async {
-      final s = await pumpHomeApp(
-        t,
-        notes: [_note('a'), _note('b')],
-        tasks: [mkTask('k', summary: 'K')],
-      );
-      final before = _uids(s, 'todo');
-      expect(before, hasLength(3));
-      final last = before.last;
-      await s.placeBoardItem(last, 'todo', index: 1);
-      await t.pumpAndSettle();
-      expect(_uids(s, 'todo'), [before[0], last, before[1]]);
     });
 
     testWidgets('another column: status changes and lands at the index', (

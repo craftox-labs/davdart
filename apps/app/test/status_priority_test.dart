@@ -22,7 +22,7 @@ Note _note(
     if (status != null || priority != null) '',
     'body',
   ].join('\n'),
-  categories: [if (status != null) 'status-$status'],
+  categories: [cardTag, if (status != null) 'status-$status'],
   created: DateTime.utc(2026, 1, day),
 );
 

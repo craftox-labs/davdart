@@ -562,7 +562,8 @@ void main() {
         (n) => n.summary == 'Fresh idea',
       );
       expect(saved, hasLength(1));
-      expect(PlanItem.fromNote(saved.single).status, 'backlog');
+      // A plain note has no status; a card is the work kind.
+      expect(PlanItem.fromNote(saved.single).status, isNull);
       expect(find.text('Fresh idea'), findsWidgets);
     });
 

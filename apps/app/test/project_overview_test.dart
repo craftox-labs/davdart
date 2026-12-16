@@ -464,7 +464,8 @@ void main() {
         expect(s.mainProjectUid, 'p');
         expect(_k('proj-board-tab'), findsOneWidget);
         expect(_k('overview-page'), findsNothing);
-        expect(_k('board-drop-todo'), findsOneWidget);
+        // The Board holds cards only; this project has none yet.
+        expect(_k('board-empty'), findsOneWidget);
         await t.tap(_k('proj-tab-notes'));
         await t.pumpAndSettle();
         expect(_k('proj-notes-tab'), findsOneWidget);
