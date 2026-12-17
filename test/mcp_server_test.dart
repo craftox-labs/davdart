@@ -562,7 +562,7 @@ void main() {
       (err, m) = await call(c, 'create', {'kind': 'note', 'title': 'N'});
       (err, m) = await call(c, 'update', {'id': 'N', 'due': '2026-01-01'});
       expect(err, isTrue);
-      expect(m, contains('tasks only'));
+      expect(m, contains('tasks and cards only'));
       (err, m) = await call(c, 'update', {'id': 'N', 'priority': 'high'});
       expect(m, contains('priority'));
     });

@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'collapsible_section.dart';
+import 'dot_badge.dart' show DotBadge;
 import '../state/event_rules.dart' show relativeTime;
 import 'time_stamp.dart';
 import 'empty_state.dart';
@@ -156,11 +157,15 @@ class ActivityRow extends StatelessWidget {
     this.named = false,
     this.revert = true,
     this.onPress,
+    this.unseen = false,
   });
   final AppState state;
   final ActivityEntry entry;
   final DateTime now;
   final bool named;
+
+  /// Marks the row's item as unseen with the shared dot before the time.
+  final bool unseen;
 
   /// Offer Revert (and say why it is off); false is the compact look.
   final bool revert;
@@ -223,6 +228,10 @@ class ActivityRow extends StatelessWidget {
                       style: t.type.bodyStyle,
                     ),
                   ),
+                  if (unseen) ...[
+                    SizedBox(width: t.space.inlineGap),
+                    DotBadge(key: Key('activity-unseen-${entry.id}')),
+                  ],
                   SizedBox(width: t.space.inlineGap),
                   TimeStamp(
                     relativeTime(entry.time.toLocal(), now),

@@ -181,7 +181,6 @@ void main() {
       final (s, _) = await _app(t);
       // Home leaves stacked rows and wide columns behind for the keyboard.
       expect(s.nav.homeStacked, isTrue);
-      expect(s.nav.rowsOf(KeyNav.homeList), isNotEmpty);
       await t.tap(_k('rail-tasks'));
       await t.pumpAndSettle();
       expect(s.nav.homeStacked, isFalse);

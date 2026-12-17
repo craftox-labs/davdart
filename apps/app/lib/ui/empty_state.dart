@@ -10,10 +10,16 @@ abstract final class EmptyText {
   static const noMatches = 'No matches';
   static const noNotes = 'No notes';
   static const noTasks = 'No tasks yet';
+  static const noIssues = 'No issues yet';
   static const nothingComingUp = 'Nothing coming up';
   static const nothingChanged = 'Nothing changed yet';
-  static const nothingAssigned = 'Nothing assigned to you';
+  static const nothingToday = 'Nothing due or scheduled today';
+  static const nothingToSort = 'Nothing to sort';
+  static const noProjectsOpened = 'Pin or open a project and it shows here';
   static const nothingOnThisDay = 'Nothing on this day';
+  static const noUpdates = 'No updates yet';
+  static const updateMissing = 'Update missing';
+  static const nothingNeedsAttention = 'Nothing needs attention';
 }
 
 /// The one empty (and error) message of a list, board or card: [text] in the

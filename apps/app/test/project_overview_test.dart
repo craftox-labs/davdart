@@ -98,36 +98,68 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('project overview', () {
-    testWidgets('task tiles open the project Tasks view', (t) async {
-      final s = await _app(t);
-      final uid = s.mainProjectUid!;
-      for (final id in ['tasks', 'rate', 'overdue']) {
-        s.setProjectTab(uid, ProjectTab.overview);
-        await t.pumpAndSettle();
-        await t.tap(_k('proj-tile-$id-go'));
-        await t.pumpAndSettle();
-        expect(s.projectTab(uid), ProjectTab.tasks, reason: id);
-      }
+    testWidgets('header: status from the tasks, health, cards; no tiles', (
+      t,
+    ) async {
+      await _app(t);
+      expect(_k('overview-page'), findsOneWidget);
+      // Four project tasks, one done: In progress. No update yet.
+      expect(
+        find.descendant(
+          of: _k('proj-detail-status'),
+          matching: find.text('In progress'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _k('proj-detail-health'),
+          matching: find.text('No update'),
+        ),
+        findsOneWidget,
+      );
+      expect(_k('proj-tile-rate'), findsNothing);
+      expect(_k('proj-detail-bar'), findsOneWidget);
+      // Board progress counts cards; the seed has none.
+      expect(_text(t, 'proj-detail-cards'), '—');
+      expect(_k('proj-by-status-empty'), findsOneWidget);
+      expect(find.text('TASKS BY STATUS'), findsNothing);
       await _end(t);
     });
 
-    testWidgets('progress counts the project tasks, not the Space', (t) async {
-      await _app(t);
-      expect(_k('overview-page'), findsOneWidget);
-      // Four project tasks (three open, one done); the Space's own task is
-      // not the project's.
-      expect(_text(t, 'proj-tile-rate-value'), '25%');
-      expect(_text(t, 'proj-tile-rate-caption'), '1 of 4 tasks done');
-      expect(_text(t, 'proj-tile-tasks-value'), '4');
-      expect(_text(t, 'proj-tile-tasks-caption'), '3 open');
-      expect(_text(t, 'proj-tile-overdue-value'), '1');
-      // Tasks by status: the shared card, counts and shares per status.
-      expect(_text(t, 'proj-count-todo'), '3');
-      expect(_text(t, 'proj-share-todo'), '75%');
-      expect(_text(t, 'proj-count-done'), '1');
-      expect(_text(t, 'proj-share-done'), '25%');
-      expect(_k('proj-progress'), findsNothing);
-      expect(_k('overview-tiles'), findsNothing);
+    testWidgets('status update: post, latest shows, history, Undo', (t) async {
+      final s = await _app(t);
+      // Open work and no update: the muted hint and the empty line.
+      expect(_k('proj-update-missing'), findsOneWidget);
+      expect(_k('proj-update-empty'), findsOneWidget);
+      await t.ensureVisible(_k('proj-update-post'));
+      await t.tap(_k('proj-update-post'));
+      await t.pumpAndSettle();
+      await t.tap(_k('update-health-at-risk'));
+      await t.enterText(_k('update-text'), 'Scope grew');
+      await t.tap(_k('update-post'));
+      await t.pumpAndSettle();
+      final u = latestUpdate('p', s.updateNotes)!;
+      expect(healthOf(u), 'at-risk');
+      expect(find.text('At risk'), findsWidgets);
+      expect(find.text('Scope grew'), findsOneWidget);
+      expect(_k('proj-update-missing'), findsNothing);
+      // The update is not a plain note, anywhere a note is listed.
+      expect(s.notes.any((n) => n.uid == u.uid), isFalse);
+      expect(s.tree.find(u.uid), isNull);
+      expect(_k('proj-update-history'), findsNothing);
+      await t.runAsync(() => s.postUpdate('p', 'on-track', 'Back on track'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(_k('proj-update-history'));
+      await t.tap(_k('proj-update-history'));
+      await t.pumpAndSettle();
+      expect(_k('update-history-${u.uid}'), findsOneWidget);
+      // The synthetic activity entries offer no Revert.
+      final ups = s.activityUnder('p').where((e) => e.id.startsWith('update-'));
+      expect(ups, isNotEmpty);
+      expect(ups.every((e) => !e.revertable), isTrue);
+      expect(find.textContaining('posted an update: At risk'), findsWidgets);
+      expect(find.text('Scope grew'), findsWidgets);
       await _end(t);
     });
 
@@ -165,7 +197,7 @@ void main() {
       expect(find.text('Milestones'), findsNothing);
       // Status is derived; Start and Due are empty note fields. Lead, Team
       // and Members are off the page until multi-user.
-      expect(_text(t, 'proj-detail-status'), 'In progress');
+      expect(find.text('In progress'), findsWidgets);
       expect(_k('property-proj-detail-start'), findsOneWidget);
       expect(_k('property-proj-detail-due'), findsOneWidget);
       for (final row in ['lead', 'team', 'members']) {
@@ -259,38 +291,28 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('Comments is the last card of the left column; no Activity', (
+    testWidgets('comments are part of the activity feed; no Comments card', (
       t,
     ) async {
       final s = await _app(t);
       final uid = s.scopeUid!;
-      final id = 'comments-$uid';
-      for (var i = 1; i <= 7; i++) {
-        await s.addComment(uid, 'note $i');
-      }
+      await s.addComment(uid, 'note one');
       await t.pumpAndSettle();
-      // The shared Comments section in a card under Upcoming, in the left
-      // column, with a count badge in its header.
-      expect(_k('$id-toggle'), findsOneWidget);
-      final comments = t.getRect(_k('comments-card-$uid'));
-      final upcoming = t.getRect(_k('overview-upcoming'));
-      expect(comments.left, closeTo(upcoming.left, 1));
-      expect(comments.top, greaterThanOrEqualTo(upcoming.bottom));
-      expect(t.getRect(_k('proj-detail')).left, greaterThan(comments.right));
+      expect(_k('comments-card-$uid'), findsNothing);
+      expect(_k('comments-$uid'), findsNothing);
+      expect(find.textContaining('note one'), findsOneWidget);
       expect(
-        find.descendant(of: _k(id), matching: find.text('7')),
+        find.descendant(
+          of: _k('overview-recent'),
+          matching: find.textContaining('note one'),
+        ),
         findsOneWidget,
       );
-      // The latest five, then Show all.
-      expect(find.textContaining('note 7'), findsOneWidget);
-      expect(find.textContaining('note 2'), findsNothing);
-      await t.ensureVisible(_k('comments-show-all-$uid'));
-      await t.tap(_k('comments-show-all-$uid'));
+      // The Comment action opens the shared dialog.
+      await t.ensureVisible(_k('overview-recent-comment'));
+      await t.tap(_k('overview-recent-comment'));
       await t.pumpAndSettle();
-      expect(find.textContaining('note 1'), findsOneWidget);
-      // The edit log is off the page; History… in the project menu has it.
-      expect(_k('activity-$uid'), findsNothing);
-      expect(_k('proj-inbox'), findsNothing);
+      expect(_k('comment-dialog-field'), findsOneWidget);
       await _end(t);
     });
 
@@ -313,8 +335,8 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('switching project tabs drops the About draft and the '
-        'thread state; a save never lands on the other project', (t) async {
+    testWidgets('switching project tabs drops the About draft; '
+        'a save never lands on the other project', (t) async {
       final s = await pumpTasksApp(
         t,
         notes: [
@@ -329,14 +351,6 @@ void main() {
       await t.tap(_k('project-about-edit'));
       await t.pumpAndSettle();
       await t.enterText(_k('project-about-field'), 'draft for Alpha');
-      // A long thread, Show all pressed.
-      for (var i = 1; i <= 7; i++) {
-        await s.addComment('p', 'c$i');
-      }
-      await t.pumpAndSettle();
-      await t.ensureVisible(_k('comments-show-all-p'));
-      await t.tap(_k('comments-show-all-p'));
-      await t.pumpAndSettle();
       // Beta's tab: its own About, not in edit mode, and no carried draft.
       s.openProjectTab('q');
       await t.pumpAndSettle();
@@ -551,25 +565,23 @@ void main() {
       await s.activateTab(null);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(_text(t, 'proj-tile-rate-value'), '0%');
-      expect(_text(t, 'proj-tile-rate-caption'), '0 of 0 tasks done');
-      expect(_text(t, 'proj-tile-overdue-value'), '0');
-      expect(_text(t, 'proj-detail-status'), 'No tasks yet');
+      expect(find.text('No tasks yet'), findsOneWidget);
+      expect(_k('proj-update-empty'), findsOneWidget);
       expect(_k('proj-by-status-empty'), findsOneWidget);
       expect(_k('overview-upcoming-empty'), findsOneWidget);
       expect(_k('overview-recent-empty'), findsOneWidget);
       await _end(t);
     });
 
-    testWidgets('left column order: tiles, About, by status, Upcoming, '
-        'Comments', (t) async {
+    testWidgets('left column order: header, About, update, board progress', (
+      t,
+    ) async {
       await _app(t);
       final order = [
-        'proj-tile-rate',
+        'proj-detail',
         'project-about',
+        'proj-update',
         'proj-by-status',
-        'overview-upcoming',
-        'comments-p',
       ];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -578,25 +590,6 @@ void main() {
           reason: order[i],
         );
       }
-      await _end(t);
-    });
-
-    testWidgets('a stat tile has the card header on top, then the figure, '
-        'then the caption, level with the Details header', (t) async {
-      await _app(t);
-      final label = find.descendant(
-        of: _k('proj-tile-rate'),
-        matching: find.text('COMPLETION RATE'),
-      );
-      expect(label, findsOneWidget);
-      final value = t.getTopLeft(_k('proj-tile-rate-value')).dy;
-      final caption = t.getTopLeft(_k('proj-tile-rate-caption')).dy;
-      expect(t.getTopLeft(label).dy, lessThan(value));
-      expect(value, lessThan(caption));
-      expect(
-        t.getTopLeft(label).dy,
-        closeTo(t.getTopLeft(find.text('DETAILS')).dy, 1),
-      );
       await _end(t);
     });
 
@@ -672,7 +665,6 @@ void main() {
       await s.activateTab(null);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(_text(t, 'proj-tile-rate-caption'), '0 of 1 tasks done');
       expect(
         find.descendant(
           of: _k('overview-upcoming'),
@@ -727,35 +719,35 @@ void main() {
       t,
     ) async {
       await _app(t, size: const Size(1280, 900));
-      // Wide: Recent sits beside Tasks by status, not under it; Upcoming
-      // stacks under it in the same column.
+      // Wide: Upcoming and Activity stack in the right column, beside the
+      // left one.
+      final left = t.getTopLeft(_k('proj-by-status')).dx;
+      expect(t.getTopLeft(_k('overview-upcoming')).dx, greaterThan(left));
       expect(
         t.getTopLeft(_k('overview-recent')).dx,
-        greaterThan(t.getTopLeft(_k('proj-by-status')).dx),
-      );
-      expect(
-        t.getTopLeft(_k('overview-upcoming')).dy,
-        greaterThan(t.getTopLeft(_k('proj-by-status')).dy),
-      );
-      expect(
         t.getTopLeft(_k('overview-upcoming')).dx,
-        t.getTopLeft(_k('proj-by-status')).dx,
-      );
-      await _end(t);
-      await _app(t, size: const Size(390, 800));
-      // Narrow: one column, in order.
-      expect(
-        t.getTopLeft(_k('proj-by-status')).dy,
-        greaterThan(t.getTopLeft(_k('proj-tile-rate')).dy),
-      );
-      expect(
-        t.getTopLeft(_k('overview-upcoming')).dy,
-        greaterThan(t.getTopLeft(_k('proj-by-status')).dy),
       );
       expect(
         t.getTopLeft(_k('overview-recent')).dy,
         greaterThan(t.getTopLeft(_k('overview-upcoming')).dy),
       );
+      await _end(t);
+      await _app(t, size: const Size(390, 800));
+      // Narrow: one column, in order.
+      final order = [
+        'proj-detail',
+        'proj-update',
+        'proj-by-status',
+        'overview-upcoming',
+        'overview-recent',
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          t.getTopLeft(_k(order[i])).dy,
+          greaterThan(t.getTopLeft(_k(order[i - 1])).dy),
+          reason: order[i],
+        );
+      }
       await _end(t);
     });
   });

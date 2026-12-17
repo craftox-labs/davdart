@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/note_drag.dart';
 import '../state/event_rules.dart';
 import '../state/task_rules.dart';
+export '../state/task_rules.dart' show dueOfDay;
 import '../theme/tokens.dart';
 import 'drag_drop.dart';
 import 'parts.dart';
@@ -22,8 +23,10 @@ import 'overflow_tip.dart';
 /// The due chip text: 'Today', 'Tomorrow', 'Yesterday', else 'Mon 24' (with
 /// the month, and the year when not this one, once it is not this month).
 /// Empty without a due date.
-String dueLabel(Task t, DateTime now) {
-  final d = taskDueDay(t);
+String dueLabel(Task t, DateTime now) => dueDayLabel(taskDueDay(t), now);
+
+/// [dueLabel] for a bare due day (a task's, or a card's header due).
+String dueDayLabel(DateTime? d, DateTime now) {
   if (d == null) return '';
   final today = wallDay(wallNow(now));
   final diff = d.difference(today).inDays;
@@ -38,20 +41,6 @@ String dueLabel(Task t, DateTime now) {
 
 /// A task's due day as a date for the pickers (UTC midnight), or null.
 DateTime? dueDate(Task t) => t.due == null ? null : taskDueDay(t);
-
-/// The due value for a picked viewer-zone day. With a timed [existing] value
-/// the local time of day stays and the flavour is kept (Z stays Z, a TZID
-/// stays in its zone, floating stays floating). Otherwise all-day.
-ICalDate dueOfDay(DateTime d, [ICalDate? existing]) {
-  final day = ICalDate.date(d.year, d.month, d.day);
-  if (existing == null || existing.allDay) return day;
-  final l = existing.localWall;
-  if (l == null) return day;
-  return ICalDate.fromLocalWall(
-    DateTime.utc(d.year, d.month, d.day, l.hour, l.minute, l.second),
-    existing,
-  );
-}
 
 /// The local calendar day [days] from today, as a UTC-flagged date.
 DateTime dayFromToday(int days, [DateTime? now]) {

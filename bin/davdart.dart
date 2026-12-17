@@ -14,12 +14,14 @@ Future<void> main(List<String> args) async {
 }
 
 const usageText = '''usage: davdart COMMAND [ARGS] [OPTIONS]
-generic commands (a "kind" is card, note, task or event: a card is work on the Board, a task an action item, a note reference; ID is a uid, href or exact title):
+generic commands (a "kind" is card, note, task, event or update: a card is work on the Board, a task an action item, a note reference, an update a project status report; ID is a uid, href or exact title):
   overview [--depth N] [--under ID|--project P] compact tree and counts
   list [--kind K|all] [--tag T]... [--status S] [--assignee NAME|none] [--under ID] [--no-folders] [--limit N] [--offset N]
   get ID [--kind K]
-  create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder]
+  create TITLE --kind K [--body TEXT|--stdin] [--tags a,b] [--status S] [--under ID] [--folder] [--health H]
          [--due DATE] [--priority 0-9] [--start WHEN] [--end WHEN] [--location TEXT] [--assignee NAME]
+         status update: create TITLE --kind update --under PROJECT --health on-track|at-risk|off-track [--body TEXT|--stdin]
+         (list --kind update [--under PROJECT] shows updates newest first with health and date)
   convert ID --to card|note   (a note becomes a card, with status backlog if it has none, or back to a note)
   migrate-cards [--dry-run]   (every note with a status that is not a folder or system note becomes a card;
                                a real run needs --allow-admin)
@@ -31,7 +33,7 @@ generic commands (a "kind" is card, note, task or event: a card is work on the B
           [--allow-unreadable]   (copy to another collection, verify, delete originals; use --dry-run first)
   tag ID [--add a,b] [--remove a,b] [--set a,b]
   status ID STATUS|none
-  due ID DATE|none            (tasks)
+  due ID DATE|none            (tasks; a card: YYYY-MM-DD, kept as a "due:" header line)
   priority ID N|none          (tasks and notes; notes: high|medium|low or 1/5/9)
   rank ID top|bottom|before OTHER|after OTHER|none   (order inside the item's status column)
   comment add TARGET TEXT|--stdin [--mention a,b] [--agent] [--external]
@@ -435,9 +437,12 @@ class _Ctx {
   /// `--kind card`: a card is a note marked with the card tag.
   bool get cardKind => p.opt('kind')?.toLowerCase().trim() == 'card';
 
+  /// `--kind update`: a project status update, a note with the update tag.
+  bool get updateKind => p.opt('kind')?.toLowerCase().trim() == 'update';
+
   ItemKind? get kind => p.opt('kind') == null || p.opt('kind') == 'all'
       ? null
-      : cardKind
+      : cardKind || updateKind
           ? ItemKind.note
           : ItemKind.parse(p.opt('kind')!);
 
@@ -516,10 +521,20 @@ class _Ctx {
         i.title
       ].join('\t');
 
+  static String _day(DateTime? d) =>
+      d == null ? '-' : d.toUtc().toIso8601String().substring(0, 10);
+
+  /// `uid  date  health  title` for a status update.
+  String listUpdateLine(ItemData i) =>
+      [i.uid, _day(i.created), i.health ?? '-', i.title].join('\t');
+
   void showItem(ItemData i) {
     o.writeln('# ${i.title}');
     o.writeln('uid: ${i.uid}');
-    o.writeln('kind: ${i.isCard ? 'card' : i.kind.name}');
+    o.writeln(
+        'kind: ${i.isCard ? 'card' : i.isUpdate ? 'update' : i.kind.name}');
+    if (i.health != null) o.writeln('health: ${i.health}');
+    if (i.isUpdate) o.writeln('date: ${_day(i.created)}');
     o.writeln('categories: ${i.tags.join(", ")}');
     if (i.status != null) o.writeln('status: ${i.status}');
     if (i.parentUid != null) o.writeln('parent: ${i.parentUid}');
@@ -839,6 +854,7 @@ class _Ctx {
             assignee: _meAlias(p.opt('assignee')),
             includeFolders: !p.flag('no-folders'),
             card: cardFilter,
+            update: updateKind ? true : null,
             limit: _int(p.opt('limit'), 50, 'limit'),
             offset: _int(p.opt('offset'), 0, 'offset'));
         // More than one --tag: all must match (filtered after paging is
@@ -853,6 +869,7 @@ class _Ctx {
               assignee: _meAlias(p.opt('assignee')),
               includeFolders: !p.flag('no-folders'),
               card: cardFilter,
+              update: updateKind ? true : null,
               limit: 500);
           final items =
               big.items.where((i) => tags.every(i.tags.contains)).toList();
@@ -865,7 +882,9 @@ class _Ctx {
           emit(shown.toJson());
         } else {
           for (final i in shown.items) {
-            o.writeln(listLine(i, withKind: k != ItemKind.note));
+            o.writeln(updateKind
+                ? listUpdateLine(i)
+                : listLine(i, withKind: k != ItemKind.note));
           }
           if (shown.hasMore) {
             e.writeln(
@@ -917,10 +936,12 @@ class _Ctx {
             creatorKind: creatorKind,
             assignee: p.opt('assignee'),
             card: cardKind,
+            update: updateKind,
+            health: p.opt('health'),
             dryRun: dry);
         done(
             c,
-            'created ${c.item.isCard ? 'card' : c.item.kind.name} ${c.item.uid}'
+            'created ${c.item.isCard ? 'card' : c.item.isUpdate ? 'update' : c.item.kind.name} ${c.item.uid}'
             '${c.item.isCard && !cardKind ? ' (a note with a status is a card)' : ''}');
       case 'convert':
         final to = p.opt('to')?.toLowerCase().trim();
@@ -1052,9 +1073,10 @@ class _Ctx {
         if (!dry) await bumpUpdated(it);
         done(c, '${it.title}: status $w');
       case 'due':
-        final it = await resolve(_need(rest, 0, 'an ID'), kind: ItemKind.task);
+        final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
         final v = _need(rest, 1, 'a DATE (or "none")');
-        final c = await svc.setDue(it.uid, v == 'none' ? null : v, dryRun: dry);
+        final c = await svc.setDue(it.uid, v == 'none' ? null : v,
+            kind: it.kind, dryRun: dry);
         done(c, '${it.title}: due ${c.item.due ?? '-'}');
       case 'priority':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);

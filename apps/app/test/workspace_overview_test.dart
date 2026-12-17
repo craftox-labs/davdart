@@ -89,30 +89,7 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('workspace overview', () {
-    testWidgets('stat tiles open their page', (t) async {
-      final s = await _app(t);
-      await t.tap(_k('ws-tile-tasks-go'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.tasks);
-      s.showWorkspacePage(WorkspacePage.overview);
-      await t.pumpAndSettle();
-      await t.tap(_k('ws-tile-rate-go'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.tasks);
-      s.showWorkspacePage(WorkspacePage.overview);
-      await t.pumpAndSettle();
-      await t.tap(_k('ws-tile-events-go'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.calendar);
-      s.showWorkspacePage(WorkspacePage.overview);
-      await t.pumpAndSettle();
-      // Projects stays on the page (scrolls to Portfolio).
-      await t.tap(_k('ws-tile-projects-go'));
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.overview);
-    });
-
-    testWidgets('header, stat strip and portfolio rows', (t) async {
+    testWidgets('header and portfolio rows', (t) async {
       final s = await _app(t);
       expect(s.workspacePage, WorkspacePage.overview);
       expect(_k('ws-overview'), findsOneWidget);
@@ -121,36 +98,24 @@ void main() {
       expect(_k('ws-subtitle'), findsNothing);
       expect(_k('ws-new-project'), findsNothing);
       expect(_text(t, 'page-title'), 'Overview');
-      expect(_text(t, 'ws-tile-projects-value'), '3');
-      expect(_text(t, 'ws-tile-projects-caption'), '1 completed');
-      expect(_text(t, 'ws-tile-tasks-value'), '4');
-      expect(_text(t, 'ws-tile-tasks-caption'), '3 open');
-      expect(_text(t, 'ws-tile-rate-value'), '25%');
-      expect(_text(t, 'ws-tile-events-value'), '1');
       expect(_text(t, 'ws-open-a'), '2');
       expect(_text(t, 'ws-overdue-a'), '1');
       expect(_text(t, 'ws-due-e'), '—');
-      expect(_text(t, 'ws-percent-b'), '100%');
-      expect(
-        find.descendant(
-          of: _k('ws-health-a'),
-          matching: find.text('Not started'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: _k('ws-health-b'), matching: find.text('Done')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: _k('ws-health-e'),
-          matching: find.text('No tasks yet'),
-        ),
-        findsOneWidget,
-      );
-      expect(_text(t, 'ws-count-done'), '1');
-      expect(_text(t, 'ws-share-done'), '25%');
+      expect(_text(t, 'ws-percent-b'), '—');
+      // No status update yet: every project reads "No update".
+      for (final id in ['a', 'b', 'e']) {
+        expect(
+          find.descendant(
+            of: _k('ws-health-$id'),
+            matching: find.text('No update'),
+          ),
+          findsOneWidget,
+        );
+      }
+      // Overdue and unassigned items across projects; the loose task is out.
+      expect(_k('ws-overdue-a2'), findsOneWidget);
+      expect(_k('ws-unassigned-a1'), findsOneWidget);
+      expect(_k('ws-unassigned-loose'), findsNothing);
       expect(
         find.byWidgetPredicate(
           (w) =>
@@ -165,37 +130,23 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('wide: tiles, About and Portfolio on two thirds, the rest '
+    testWidgets('wide: Portfolio and Needs attention on two thirds, the rest '
         'beside', (t) async {
       await _app(t);
-      final tiles = t.getRect(_k('ws-tile-projects'));
-      final about = t.getRect(_k('ws-about'));
       final folio = t.getRect(_k('ws-portfolio'));
-      final status = t.getRect(_k('ws-by-status'));
+      final need = t.getRect(_k('ws-attention'));
+      final act = t.getRect(_k('ws-activity'));
       final next = t.getRect(_k('ws-upcoming'));
-      expect(tiles.left, folio.left);
-      expect(tiles.bottom, lessThan(about.top));
-      expect(about.left, folio.left);
-      expect(about.bottom, lessThan(folio.top));
-      expect(folio.width / status.width, closeTo(7 / 5, 0.1));
-      expect(status.left, greaterThan(folio.right));
-      expect(status.left, next.left);
-      expect(next.top, greaterThan(status.bottom));
-      expect(status.top, closeTo(tiles.top, 0.5));
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('the four tiles fill the left column; title lines up', (
-      t,
-    ) async {
-      await _app(t);
-      final folio = t.getRect(_k('ws-portfolio'));
-      final ids = ['projects', 'tasks', 'rate', 'events'];
-      final rects = [for (final i in ids) t.getRect(_k('ws-tile-$i'))];
-      expect(rects.first.left, folio.left);
-      expect(rects.last.right, closeTo(folio.right, 0.5));
-      expect({for (final r in rects) r.width.round()}.length, 1);
-      expect({for (final r in rects) r.height.round()}.length, 1);
+      final about = t.getRect(_k('ws-about'));
+      expect(need.left, folio.left);
+      expect(need.top, greaterThan(folio.bottom));
+      expect(folio.width / act.width, closeTo(7 / 5, 0.1));
+      expect(act.left, greaterThan(folio.right));
+      expect(act.left, next.left);
+      expect(next.left, about.left);
+      expect(next.top, greaterThan(act.bottom));
+      expect(about.top, greaterThan(next.bottom));
+      expect(act.top, closeTo(folio.top, 0.5));
       expect(
         t.getRect(find.byKey(const Key('page-title'))).left,
         closeTo(folio.left, 0.5),
@@ -210,7 +161,7 @@ void main() {
       final inset = Tokens.light.space.cardInset;
       for (final (card, title) in [
         ('ws-about', 'ABOUT'),
-        ('ws-by-status', 'TASKS BY STATUS'),
+        ('ws-attention', 'NEEDS ATTENTION'),
         ('ws-portfolio', 'PORTFOLIO'),
         ('ws-upcoming', 'UPCOMING'),
       ]) {
@@ -221,53 +172,17 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('wide: the tiles\' titles sit on the cards\' title line', (
-      t,
-    ) async {
-      await _app(t);
-      final card = t.getTopLeft(find.text('TASKS BY STATUS')).dy;
-      const titles = {
-        'ws-tile-projects': 'PROJECTS',
-        'ws-tile-tasks': 'TASKS',
-        'ws-tile-rate': 'COMPLETION RATE',
-        'ws-tile-events': 'EVENTS THIS WEEK',
-      };
-      for (final MapEntry(key: tile, value: title) in titles.entries) {
-        expect(
-          t
-              .getTopLeft(
-                find.descendant(of: _k(tile), matching: find.text(title)),
-              )
-              .dy,
-          closeTo(card, 1),
-          reason: title,
-        );
-      }
-      await t.pump(const Duration(seconds: 1));
-    });
-
-    testWidgets('phone: one gap between tiles, cards and columns', (t) async {
+    testWidgets('phone: one gap between cards and columns', (t) async {
       await _app(t, size: const Size(390, 900), viaPanel: false);
       expect(t.takeException(), isNull);
       final gap = Tokens.light.phone.space.cardGap;
       Rect r(String k) => t.getRect(_k(k));
-      final tiles = [
-        for (final i in ['projects', 'tasks', 'rate', 'events'])
-          r('ws-tile-$i'),
-      ];
-      // 2 x 2 tiles: the horizontal and the vertical gap are the card gap.
-      expect(tiles[1].left - tiles[0].right, closeTo(gap, 0.5));
-      expect(tiles[3].left - tiles[2].right, closeTo(gap, 0.5));
-      expect(tiles[2].top - tiles[0].bottom, closeTo(gap, 0.5));
-      // Down the page: tiles, About, Portfolio, then the stacked second
-      // column, every neighbouring pair one gap apart.
       final stack = [
-        tiles[2],
-        if (t.any(find.byKey(const Key('ws-loose')))) r('ws-loose'),
-        r('ws-about'),
         r('ws-portfolio'),
-        r('ws-by-status'),
+        r('ws-attention'),
+        r('ws-activity'),
         r('ws-upcoming'),
+        r('ws-about'),
       ];
       for (var i = 1; i < stack.length; i++) {
         expect(
@@ -315,7 +230,7 @@ void main() {
       for (final w in [1500.0, 1280.0, 1100.0, 1000.0, 960.0, 900.0, 800.0]) {
         await _app(t, size: Size(w, 900), viaPanel: false);
         expect(t.takeException(), isNull, reason: 'width $w');
-        final status = t.getRect(_k('ws-by-status'));
+        final status = t.getRect(_k('ws-upcoming'));
         final folio = t.getRect(_k('ws-portfolio'));
         if (status.left > folio.right) {
           expect(status.width, greaterThanOrEqualTo(320), reason: 'width $w');
@@ -364,7 +279,6 @@ void main() {
       s.showWorkspacePage(WorkspacePage.overview);
       await t.pumpAndSettle();
       expect(_k('ws-portfolio-empty'), findsOneWidget);
-      expect(_k('ws-by-status-empty'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
     });
   });
@@ -406,11 +320,7 @@ void main() {
 }
 
 void _figuresMatchWorkspace(WidgetTester t) {
-  // 7 live tasks (the canceled one is left out) plus 3 status notes; 2 done.
-  expect(_text(t, 'ws-tile-tasks-value'), '10');
-  expect(_text(t, 'ws-tile-tasks-caption'), '8 open');
-  expect(_text(t, 'ws-tile-rate-value'), '20%');
-  expect(_text(t, 'ws-tile-projects-value'), '3');
+  // 7 live tasks (the canceled one is left out) plus 3 status notes.
   expect(_text(t, 'ws-open-a'), '3');
   expect(_text(t, 'ws-open-b'), '2');
 }
@@ -475,7 +385,10 @@ void figures() {
       }
       // Project a: three tasks and one status note, one task done.
       expect(_text(t, 'ws-open-a'), '3');
-      expect(_text(t, 'ws-percent-a'), '25%');
+      expect(_text(t, 'ws-percent-a'), '0/1');
+      // The overdue task shows as a count next to the name.
+      expect(_text(t, 'project-overdue-a'), '1');
+      expect(_k('project-overdue-b'), findsNothing);
       await t.pump(const Duration(seconds: 1));
     });
 
@@ -483,7 +396,7 @@ void figures() {
       final s = await seeded(t);
       await t.runAsync(() => s.setTaskStatus('a1', 'done'));
       await t.pumpAndSettle();
-      expect(_text(t, 'ws-tile-tasks-caption'), '7 open');
+      expect(_text(t, 'ws-open-a'), '2');
       await t.pump(const Duration(seconds: 1));
     });
   });

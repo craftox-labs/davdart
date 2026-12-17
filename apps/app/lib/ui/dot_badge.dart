@@ -65,17 +65,29 @@ class AssigneeLabel extends StatelessWidget {
     return Flexible(
       child: Padding(
         padding: EdgeInsets.only(left: t.space.sm),
-        child: Semantics(
-          label: 'Assigned to $who',
-          excludeSemantics: true,
-          child: Text(
-            '@$who',
-            key: Key('assignee-$uid'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.captionStyle.copyWith(color: t.muted),
-          ),
-        ),
+        child: AssigneeName(who, key: Key('assignee-$uid')),
+      ),
+    );
+  }
+}
+
+/// The one presentation of an assignee: `@name`, muted, one line. The board
+/// card, the list rows and the Tasks view's Assignee column all draw it.
+class AssigneeName extends StatelessWidget {
+  const AssigneeName(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Semantics(
+      label: 'Assigned to $name',
+      excludeSemantics: true,
+      child: Text(
+        '@$name',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: t.type.captionStyle.copyWith(color: t.muted),
       ),
     );
   }

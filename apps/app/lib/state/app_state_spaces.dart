@@ -39,7 +39,7 @@ class SpaceSnapshot {
     spaceId,
     notes: [
       for (final n in loaded)
-        if (!isViewNote(n) && !isThreadNote(n)) n,
+        if (!isViewNote(n) && !isThreadNote(n) && !isUpdate(n)) n,
     ],
     tasks: tasks,
     events: events,
@@ -107,6 +107,18 @@ class InboxTarget {
 
 /// An item assigned to the user, with the Space it lives in.
 typedef AssignedIn<T> = ({String spaceId, T item});
+
+/// One project of Today's dock.
+typedef DockProject = ({
+  String spaceId,
+  String uid,
+  String name,
+  EntityLook look,
+  bool pinned,
+  bool unseen,
+  int open,
+  int overdue,
+});
 
 /// A leading `@name ` of a capture, split from the text after it: [to] is the
 /// recipient (cleaned), null for a plain capture.
@@ -283,22 +295,6 @@ extension CrossSpace on AppState {
     }
   }
 
-  // ---- Assigned to me, in every Space ----
-
-  /// Open tasks assigned to [meName] in every Space, in task order.
-  List<AssignedIn<Task>> get assignedToMeTasksAll {
-    final out = <AssignedIn<Task>>[
-      for (final t in assignedToMeTasks)
-        (spaceId: currentSpaceId ?? '', item: t),
-      for (final s in _others.values)
-        for (final t in s.tasks)
-          if (!t.isClosed && assigneeOf(t.extraLines) == meName)
-            (spaceId: s.spaceId, item: t),
-    ];
-    final now = DateTime.now();
-    return out..sort((a, b) => compareTasks(a.item, b.item, now));
-  }
-
   /// Every task of every Space (the open one's own, then the others'
   /// snapshots), each with its Space id: the My work Tasks view's source.
   List<AssignedIn<Task>> get allTasksAll => [
@@ -306,6 +302,83 @@ extension CrossSpace on AppState {
     for (final s in _others.values)
       for (final t in s.tasks) (spaceId: s.spaceId, item: t),
   ];
+
+  /// Every card (a note tagged kind-card) of every Space with its Space id:
+  /// what My issues lists beside the tasks.
+  List<AssignedIn<Note>> get allCardsAll => [
+    for (final n in notes)
+      if (isCard(n)) (spaceId: currentSpaceId ?? '', item: n),
+    for (final s in _others.values)
+      for (final n in s.notes)
+        if (isCard(n)) (spaceId: s.spaceId, item: n),
+  ];
+
+  /// Opens project [uid] of Space [spaceId] as a tab, switching to that Space
+  /// first when it is not the open one.
+  Future<void> openProjectIn(String spaceId, String uid) async {
+    if (spaceId != currentSpaceId && !await switchSpace(spaceId)) return;
+    openProjectTab(uid);
+  }
+
+  /// Every event of every Space with its Space id (Today's agenda).
+  List<AssignedIn<Event>> get allEventsAll => [
+    for (final e in events) (spaceId: currentSpaceId ?? '', item: e),
+    for (final s in _others.values)
+      for (final e in s.events) (spaceId: s.spaceId, item: e),
+  ];
+
+  /// The dock's projects (see [dockOrder]): pinned first, then the recents
+  /// of every Space, each with its Space, look, unseen mark and counts.
+  List<DockProject> dockProjects(DateTime now) {
+    final here = currentSpaceId ?? '';
+    final indexes = {
+      here: projectIndex,
+      for (final e in otherProjectIndexes.entries) e.key: e.value,
+    };
+    // Prefs name the open Space by its catalog id; the snapshots by [here].
+    String space(String id) => id == _spaceKey ? here : id;
+    Note? find(DockKey k) {
+      final ix = indexes[k.spaceId];
+      if (ix == null || !ix.isProject(k.uid)) return null;
+      return ix.projects().where((p) => p.uid == k.uid).firstOrNull;
+    }
+
+    final pins = [
+      for (final p in pinnedProjects) (spaceId: space(p.spaceId), uid: p.uid),
+    ];
+    final order = dockOrder(
+      pins: pins,
+      recents: {for (final e in _recents.entries) space(e.key): e.value},
+      live: (k) => find(k) != null,
+    );
+    final sources = {
+      here: (tasks: tasks, notes: notes),
+      for (final s in _others.values)
+        s.spaceId: (tasks: s.tasks, notes: s.notes),
+    };
+    final out = <DockProject>[];
+    for (final k in order) {
+      final p = find(k)!;
+      final ix = indexes[k.spaceId]!;
+      final src = sources[k.spaceId]!;
+      final items = workItems(src.tasks, [
+        for (final n in src.notes)
+          if (isCard(n)) n,
+      ]).where((i) => ix.projectOf(i.uid)?.uid == k.uid);
+      final row = ProjectRow.of(k.uid, p.summary, items, now);
+      out.add((
+        spaceId: k.spaceId,
+        uid: k.uid,
+        name: p.summary.isEmpty ? 'Untitled' : p.summary,
+        look: projectLook(p),
+        pinned: pins.contains(k),
+        unseen: k.spaceId == here && isUnseen(k.uid),
+        open: row.open,
+        overdue: row.overdue,
+      ));
+    }
+    return out;
+  }
 
   /// The project index of each Space other than the open one, from its
   /// snapshot, by Space id.
@@ -323,73 +396,6 @@ extension CrossSpace on AppState {
       for (final n in s.notes)
         if (isCard(n)) n.uid: n.summary,
   };
-
-  /// Notes assigned to [meName] in every Space, newest change first.
-  List<AssignedIn<Note>> get assignedToMeNotesAll {
-    final out = <AssignedIn<Note>>[
-      for (final n in assignedToMeNotes)
-        (spaceId: currentSpaceId ?? '', item: n),
-      for (final s in _others.values)
-        for (final n in s.notes)
-          if (!AppState.isFolder(n) && assigneeOf(n.extraLines) == meName)
-            (spaceId: s.spaceId, item: n),
-    ];
-    DateTime at(Note n) => n.lastModified ?? n.dtstamp;
-    return out..sort((a, b) => at(b.item).compareTo(at(a.item)));
-  }
-
-  /// Notes and tasks of every Space, newest change first (My work's Recent
-  /// card). Folders are left out.
-  List<({String spaceId, String uid, String title, DateTime at, bool isTask})>
-  get recentItemsAll {
-    final out =
-        <
-          ({String spaceId, String uid, String title, DateTime at, bool isTask})
-        >[];
-    void add(String space, Iterable<Note> ns, Iterable<Task> ts) {
-      for (final n in ns) {
-        if (AppState.isFolder(n)) continue;
-        out.add((
-          spaceId: space,
-          uid: n.uid,
-          title: n.summary,
-          at: n.lastModified ?? n.dtstamp,
-          isTask: false,
-        ));
-      }
-      for (final k in ts) {
-        out.add((
-          spaceId: space,
-          uid: k.uid,
-          title: k.summary,
-          at: k.lastModified ?? k.dtstamp,
-          isTask: true,
-        ));
-      }
-    }
-
-    add(currentSpaceId ?? '', notes, tasks);
-    for (final s in _others.values) {
-      add(s.spaceId, s.notes, s.tasks);
-    }
-    return out..sort((a, b) => b.at.compareTo(a.at));
-  }
-
-  /// The next occurrence of each event assigned to [meName] in every Space,
-  /// soonest first (see [AppState.assignedToMeEvents]).
-  List<AssignedIn<EventOccurrence>> assignedToMeEventsAll([DateTime? now]) {
-    final today = wallDay(wallNow(now ?? DateTime.now()));
-    final out = <AssignedIn<EventOccurrence>>[
-      for (final o in assignedToMeEvents(now))
-        (spaceId: currentSpaceId ?? '', item: o),
-      for (final s in _others.values)
-        for (final e in s.events)
-          if (!e.isCancelled && assigneeOf(e.extraLines) == meName)
-            if (AppState._nextEventOccurrence(e, today) case final o?)
-              (spaceId: s.spaceId, item: o),
-    ];
-    return out..sort((a, b) => a.item.start.compareTo(b.item.start));
-  }
 
   // ---- Inbox writes in another Space ----
 

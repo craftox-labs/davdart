@@ -268,14 +268,10 @@ void main() {
       );
       final s = r.s;
       expect(s.assignedToMeTasks, isEmpty); // the open Space has none
-      final tasks = s.assignedToMeTasksAll;
-      expect([for (final x in tasks) x.item.uid], ['xt']);
-      expect(tasks.single.spaceId, r.other);
-      expect([for (final x in s.assignedToMeNotesAll) x.item.uid], ['xn']);
-      expect(
-        [for (final x in s.assignedToMeEventsAll()) x.item.event.uid],
-        ['xe'],
-      );
+      final tasks = s.allTasksAll.where((x) => x.spaceId == r.other);
+      expect([for (final x in tasks) x.item.uid], contains('xt'));
+      expect([for (final x in s.allCardsAll) x.item.uid], isEmpty);
+      expect([for (final x in s.allEventsAll) x.item.uid], contains('xe'));
     });
   });
 
@@ -396,9 +392,8 @@ void main() {
       );
       final s = await pump(t, r!.s);
       // Home counts them; the page lists them.
-      expect(find.text('1 open'), findsOneWidget);
+      expect(t.widget<Text>(_k('home-tile-inbox-value')).data, '1');
       expect(_k('home-inbox-item-x1'), findsNothing);
-      expect(_k('home-assigned-task-xt'), findsOneWidget);
       await t.tap(_k('home-inbox-all'));
       await t.pumpAndSettle();
       expect(_k('inbox-item-x1'), findsOneWidget);

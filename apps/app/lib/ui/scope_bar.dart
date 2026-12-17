@@ -247,6 +247,19 @@ void leaveProject(AppState state) {
   if (onPage) state.showHome();
 }
 
+/// Pin or Unpin of project [folder] on Today's dock (null for a plain
+/// folder).
+NoteMenuItem? pinItem(AppState state, Note folder) {
+  if (!state.projectIndex.isProject(folder.uid)) return null;
+  final pinned = state.isProjectPinned(folder.uid);
+  return NoteMenuItem(
+    pinned ? 'Unpin from Home' : 'Pin to Home',
+    pinned ? FLucideIcons.pinOff : FLucideIcons.pin,
+    () => state.toggleProjectPin(folder.uid),
+    key: Key('scope-pin-${folder.uid}'),
+  );
+}
+
 /// The actions a folder offers, in row order. [includeClose] adds "Back to all
 /// projects": the wide bar's menu and the Projects panel's row menu offer
 /// it.
@@ -256,6 +269,7 @@ List<NoteMenuItem> scopeActionItems(
   Note folder, {
   bool includeClose = false,
 }) => [
+  ?pinItem(state, folder),
   if (state.editable) ...[
     if (state.spaces.length > 1)
       NoteMenuItem(

@@ -59,17 +59,14 @@ void main() {
   test('entries are the Overview item set and status counts match it', () {
     final e = _entries(tasks, notes);
     expect(e.length, 7);
-    final stats = WorkspaceStats.compute(
-      projects: const [(uid: 'a', name: 'A'), (uid: 'b', name: 'B')],
-      tasks: tasks,
-      notes: notes,
-      events: const [],
-      projectOf: (_) => null,
-      now: DateTime.now(),
-    );
+    final by = <String, int>{};
+    for (final i in workItems(tasks, notes)) {
+      final k = WorkspaceStats.foldStatus(i.status);
+      by[k] = (by[k] ?? 0) + 1;
+    }
     final groups = _group(e);
     for (final g in groups) {
-      expect(g.entries.length, stats.byStatus[g.id], reason: g.id);
+      expect(g.entries.length, by[g.id], reason: g.id);
     }
     expect(groups.map((g) => g.id), ['backlog', 'todo', 'doing', 'done']);
   });
@@ -236,6 +233,42 @@ void main() {
         'c1',
       });
       expect(const TaskListFilter(assignee: 'sam').active, 1);
+    });
+
+    test('cards mix into My issues: due, overdue, assignee, Kind filter', () {
+      final yday = DateTime.now().subtract(const Duration(days: 1));
+      final d =
+          '${yday.year}-${yday.month.toString().padLeft(2, '0')}-'
+          '${yday.day.toString().padLeft(2, '0')}';
+      final card = Note(
+        uid: 'k1',
+        summary: 'card k1',
+        categories: [cardTag],
+        description: 'status: todo\ndue: $d\n\nx',
+      );
+      setAssigneeLine(card.extraLines, 'tm');
+      final e = tasksViewEntries(
+        tasks: all,
+        cards: [(spaceId: 'w2', item: card)],
+        openSpaceId: 'w1',
+        projectOf: (_, _) => null,
+        cardTitles: const {},
+        me: 'tm',
+        now: DateTime.now(),
+      );
+      final k = e.firstWhere((x) => x.uid == 'k1');
+      expect(
+        (k.isCard, k.mine, k.spaceId, k.overdue, k.bucket),
+        (true, true, 'w2', true, DueBucket.overdue),
+      );
+      const mine = TaskListFilter(assignee: TaskListFilter.mine);
+      expect(ids(e, mine), contains('k1'));
+      expect(ids(e, mine.copyWith(kind: TaskKind.cards)), ['k1']);
+      expect(
+        ids(e, mine.copyWith(kind: TaskKind.tasks)),
+        isNot(contains('k1')),
+      );
+      expect(mine.copyWith(kind: TaskKind.cards).active, 2);
     });
 
     test('show done off hides finished; due groups merge upcoming', () {

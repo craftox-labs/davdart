@@ -329,3 +329,13 @@ String repeatLabel(String? rrule) {
   };
   return '$every$days$end';
 }
+
+/// How many days after today the "next days" windows reach: Home's Next 7
+/// days, the Upcoming card and the Tasks page's week bucket all include
+/// day [upcomingDays] itself.
+const upcomingDays = 7;
+
+/// The exclusive end of the upcoming window that starts on [today]: the day
+/// after day [upcomingDays].
+DateTime upcomingEnd(DateTime today) =>
+    today.add(const Duration(days: upcomingDays + 1));

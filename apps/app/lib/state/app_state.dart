@@ -25,6 +25,7 @@ import 'inbox_view.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
 import 'palette_recents.dart';
+import 'portfolio_rules.dart' show healthLabel, updateTitle;
 import 'seen_store.dart';
 import 'text_search.dart';
 import 'note_draft.dart';
@@ -33,8 +34,11 @@ import 'tab_state.dart';
 import 'tag_rules.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
+import 'home_today_rules.dart' show DockKey, dockOrder;
+import 'task_list_rules.dart' show DueBucket;
 import 'task_draft.dart';
 import 'task_rules.dart';
+import 'workspace_stats.dart' show ProjectRow, workItems;
 import 'uid.dart';
 import 'workspace_session.dart';
 import 'bulk_selection.dart';
@@ -1721,7 +1725,7 @@ class AppState extends ChangeNotifier {
         }
       }
       for (final n in list) {
-        if (isViewNote(n) || isThreadNote(n)) continue;
+        if (isViewNote(n) || isThreadNote(n) || isUpdate(n)) continue;
         if (sp.id == cur && scoped != null && !scoped.contains(n.uid)) {
           continue;
         }
@@ -2180,11 +2184,41 @@ class AppState extends ChangeNotifier {
       final id = todo.removeLast();
       if (uids.add(id)) todo.addAll(kids[id] ?? const []);
     }
-    return activityFeed(
-      [...notes, ...tasks, ...events],
-      uids: uids,
-      limit: limit,
+    return _withUpdates(
+      activityFeed([...notes, ...tasks, ...events], uids: uids, limit: limit),
+      uids.contains,
+      limit,
     );
+  }
+
+  /// [feed] with a "posted an update" entry per status update whose project
+  /// [keep]s, newest first, at most [limit]. The entry names the project, so
+  /// a press opens it.
+  List<ActivityEntry> _withUpdates(
+    List<ActivityEntry> feed,
+    bool Function(String parent) keep,
+    int limit,
+  ) {
+    final extra = [
+      for (final n in updateNotes)
+        if (n.parentUid != null && keep(n.parentUid!))
+          ActivityEntry(
+            id: 'update-${n.uid}',
+            time: n.created ?? n.dtstamp,
+            actor: updateAuthor(n),
+            actorKind: creatorKindOf(n.extraLines) ?? 'human',
+            uid: n.parentUid!,
+            itemKind: 'note',
+            title: tree.find(n.parentUid!)?.note.summary ?? '',
+            action: 'bulk',
+            detail: 'posted an update: ${healthLabel(healthOf(n))}',
+          ),
+    ];
+    if (extra.isEmpty) return feed;
+    return ([
+      ...feed,
+      ...extra,
+    ]..sort((a, b) => b.time.compareTo(a.time))).take(limit).toList();
   }
 
   /// Undoes activity entry [id]: puts back the old value of the fields it
@@ -2767,6 +2801,7 @@ class AppState extends ChangeNotifier {
 
   static const _scopeKey = 'davdart.scope.v1';
   static const _recentsKey = 'davdart.recents.v1';
+  static const _pinsKey = 'davdart.pins.v1';
 
   /// How many projects a Space remembers as recent.
   static const recentsLimit = 5;
@@ -2899,6 +2934,50 @@ class AppState extends ChangeNotifier {
       for (final uid in _recents[_spaceKey] ?? const <String>[])
         if (live.contains(uid)) uid,
     ]);
+  }
+
+  /// The projects pinned to Today's dock, in pin order, each with its Space.
+  List<DockKey> get pinnedProjects {
+    _pins ??= () {
+      final raw = prefs?.read(_pinsKey);
+      final l = raw == null || raw.isEmpty ? const [] : _tryList(raw);
+      return <DockKey>[
+        for (final e in l)
+          if (e is Map && e['s'] is String && e['u'] is String)
+            (spaceId: e['s'] as String, uid: e['u'] as String),
+      ];
+    }();
+    return List.unmodifiable(_pins!);
+  }
+
+  List<DockKey>? _pins;
+
+  static List<Object?> _tryList(String raw) {
+    try {
+      final l = jsonDecode(raw);
+      return l is List ? l : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Whether project [uid] of the open Space is pinned.
+  bool isProjectPinned(String uid) =>
+      pinnedProjects.contains((spaceId: _spaceKey, uid: uid));
+
+  /// Pins project [uid] of the open Space to the dock, or unpins it.
+  void toggleProjectPin(String uid) {
+    final k = (spaceId: _spaceKey, uid: uid);
+    final l = [...pinnedProjects];
+    if (!l.remove(k)) l.add(k);
+    _pins = l;
+    prefs?.write(
+      _pinsKey,
+      jsonEncode([
+        for (final p in l) {'s': p.spaceId, 'u': p.uid},
+      ]),
+    );
+    notifyListeners();
   }
 
   /// The Space id the per-Space prefs are keyed by ('default' without a
@@ -3819,6 +3898,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Sets a card's due day (the `due` header line; null removes it), with Undo.
+  Future<void> setNoteDue(String uid, DateTime? day) async {
+    final n = tree.find(uid)?.note;
+    if (n == null) return;
+    final before = PlanItem.fromNote(n).fields['due'];
+    final p = PlanItem.fromNote(n.copyWith())..setDue(day);
+    if (p.fields['due'] == before) return;
+    await _save(p.apply());
+    if (error == null) {
+      _postUndo(
+        day == null
+            ? 'Due date of "${n.summary}" cleared'
+            : 'Due date of "${n.summary}" changed',
+        () => _restoreItem(uid, setNoteDue: true, noteDueRaw: before),
+      );
+    }
+  }
+
+  /// Moves a task's or card's due date to the viewer's today, with Undo.
+  Future<void> moveDueToToday(String uid, {DateTime? now}) async {
+    final today = wallDay(wallNow(now ?? DateTime.now()));
+    final t = _taskById(uid);
+    if (t != null) {
+      await setTaskDue(uid, dueOfDay(today, t.due));
+    } else {
+      await setNoteDue(uid, today);
+    }
+  }
+
   /// The one change Undo would revert, shown as a toast by the app shell.
   /// A newer change replaces it.
   BoardUndo? get pendingUndo => session.pendingUndo;
@@ -3878,6 +3986,8 @@ class AppState extends ChangeNotifier {
     String? parentUid,
     bool setTags = false,
     List<String>? tags,
+    bool setNoteDue = false,
+    String? noteDueRaw,
   }) async {
     final t = _taskById(uid);
     if (t != null) {
@@ -3926,6 +4036,13 @@ class AppState extends ChangeNotifier {
       }
     }
     if (setPriority) _setRawPriority(p, priorityRaw);
+    if (setNoteDue) {
+      if (noteDueRaw == null) {
+        p.fields.remove('due');
+      } else {
+        p.fields['due'] = noteDueRaw;
+      }
+    }
     copy = p.apply();
     if (setParent) {
       // Like [moveNote]: a move that is no longer valid (the parent went away,
@@ -4259,8 +4376,21 @@ class AppState extends ChangeNotifier {
         if (isCommentNote(n) && Comment.fromNote(n).targetUid == uid)
           n.copyWith(),
     ];
+    // Its status updates go with it too; Undo saves them again.
+    final updates = [
+      for (final n in updateNotes)
+        if (n.parentUid == uid) n.copyWith(),
+    ];
     await deleteNote(uid);
     if (error != null) return;
+    if (updates.isNotEmpty) {
+      await _edit((src) async {
+        for (final n in updates) {
+          await src.delete(n.uid);
+        }
+      });
+      if (error != null) return;
+    }
     // One Undo puts the folder and everything that was under it back. The
     // children went to the top level, so they are saved again under the
     // project rather than left there.
@@ -4281,9 +4411,12 @@ class AppState extends ChangeNotifier {
         }
       });
       if (error != null) return;
-      final have = {for (final n in _threadNotes) n.uid};
+      final have = {
+        for (final n in _threadNotes) n.uid,
+        for (final n in updateNotes) n.uid,
+      };
       final lost = [
-        for (final n in thread)
+        for (final n in [...thread, ...updates])
           if (!have.contains(n.uid)) n,
       ];
       if (lost.isNotEmpty) {
@@ -4369,6 +4502,58 @@ class AppState extends ChangeNotifier {
         await guarded(() => select(n.uid));
       }
     }
+  }
+
+  // --- Project status updates ---
+
+  /// The open Space's status updates (`kind-update` notes), kept apart from
+  /// [notes] so no list, board, search or inbox shows them as notes.
+  List<Note> get updateNotes => session.updateNotes;
+
+  /// Posts a status update on [projectUid] with [health] (`on-track`,
+  /// `at-risk` or `off-track`) and [text], by [actorName]. One Undo removes
+  /// it again. False when nothing was written.
+  Future<bool> postUpdate(String projectUid, String health, String text) async {
+    if (!editable || parseHealth(health) == null) return false;
+    final who = cleanName(actorName) ?? 'tm';
+    final now = DateTime.now().toUtc();
+    final uid = newUid();
+    final n = Note(
+      uid: uid,
+      summary: updateTitle,
+      description: formatUpdateBody(health, text),
+      parentUid: projectUid,
+      categories: [updateTag],
+      created: now,
+      lastModified: now,
+    );
+    stampCreator(n.extraLines, who, 'human');
+    error = null;
+    await _save(n);
+    if (error != null) return false;
+    _postUndo('Posted status update', () => _edit((src) => src.delete(uid)));
+    return true;
+  }
+
+  /// Who wrote update [n] (its recorded creator, else the viewer).
+  String updateAuthor(Note n) => creatorOf(n.extraLines) ?? meName;
+
+  /// Recent changes across the workspace's projects (every item in some
+  /// project), newest first, at most [limit].
+  List<ActivityEntry> workspaceActivity({int limit = 8}) {
+    final ix = projectIndex;
+    return _withUpdates(
+      activityFeed([
+        for (final n in notes)
+          if (ix.projectOf(n.uid) != null) n,
+        for (final t in tasks)
+          if (ix.projectOf(t.uid) != null) t,
+        for (final e in events)
+          if (ix.projectOf(e.uid) != null) e,
+      ], limit: limit),
+      ix.isProject,
+      limit,
+    );
   }
 
   // --- Tasks ---
@@ -4812,17 +4997,6 @@ class AppState extends ChangeNotifier {
     ]..sort((a, b) => compareTasks(a, b, n));
   }
 
-  /// Open tasks past due in [scope] (a folder at any depth; null means the
-  /// whole Space), in [openTasksIn] order. One rule for the Overview, Home
-  /// and the project page.
-  List<Task> overdueIn(String? scope, [DateTime? now]) {
-    final n = now ?? DateTime.now();
-    return [
-      for (final t in openTasksIn(scope, n))
-        if (isTaskOverdue(t, n)) t,
-    ];
-  }
-
   /// Open tasks past due in the open scope (see [isTaskOverdue] for how zoned
   /// times are treated), most overdue first.
   List<Task> overdueTasks([DateTime? now]) {
@@ -5042,7 +5216,7 @@ class AppState extends ChangeNotifier {
     return findItem(l.uid) == null ? null : l.uid;
   }
 
-  /// Whether the main pane shows Home (Today, My tasks or Inbox), the page the
+  /// Whether the main pane shows Home (Today, My issues or Inbox), the page the
   /// header switcher belongs to.
   bool get showsMyWork =>
       !noSpace &&
@@ -5060,6 +5234,32 @@ class AppState extends ChangeNotifier {
       mainProjectUid == null &&
       workspacePage != null &&
       workspacePage != WorkspacePage.myWork;
+
+  /// A Due bucket the Today page's counts ask My issues to show: the next
+  /// My issues view opens grouped by Due and filtered to it, then forgets it.
+  DueBucket? takeMyIssuesDue() {
+    final b = _myIssuesDue;
+    _myIssuesDue = null;
+    return b;
+  }
+
+  DueBucket? _myIssuesDue;
+
+  /// Opens Home on My issues, filtered to [due] when given.
+  void showMyIssues({DueBucket? due}) {
+    _myIssuesDue = due;
+    if (_myWorkTab == MyWorkTab.tasks && due != null) {
+      // The view is already up: remount it so it takes the filter.
+      _myIssuesKey++;
+    }
+    _myWorkTab = MyWorkTab.tasks;
+    inboxDetailUid = null;
+    notifyListeners();
+  }
+
+  /// Changes when My issues must start over with a new Due filter.
+  int get myIssuesKey => _myIssuesKey;
+  int _myIssuesKey = 0;
 
   /// Which part of Home shows: the Today page or the Tasks view.
   MyWorkTab get myWorkTab => _myWorkTab;

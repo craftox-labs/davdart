@@ -2,6 +2,7 @@ import 'comment.dart' show isThreadNote;
 import 'note.dart';
 import 'personal.dart' show isPersonalContainer;
 import 'plan_item.dart';
+import 'project_update.dart' show isUpdate;
 
 /// Tag of a folder note (a container, hidden from Board and List).
 const folderTag = 'kind-folder';
@@ -14,12 +15,13 @@ bool isFolderNote(Note n) => n.categories.contains(folderTag);
 bool isViewNote(Note n) => n.categories.contains(viewTag);
 
 /// True for notes that hold structure or settings rather than content (folders,
-/// saved views, Personal containers, comments, inbox items), so boards and lists leave them out.
+/// saved views, Personal containers, comments, inbox items, status updates), so boards and lists leave them out.
 bool isStructuralNote(Note n) =>
     isFolderNote(n) ||
     isViewNote(n) ||
     isPersonalContainer(n) ||
-    isThreadNote(n);
+    isThreadNote(n) ||
+    isUpdate(n);
 
 /// A saved view: a named query over a Space, stored as a note so it syncs
 /// like any other note and shows up for every client.

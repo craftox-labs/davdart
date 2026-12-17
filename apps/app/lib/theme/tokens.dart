@@ -587,8 +587,9 @@ class SizeTokens {
     this.listColMore = 32,
     this.listColPriority = 88,
     this.listColDue = 104,
+    this.listColAssignee = 128,
     this.listColProject = 168,
-    this.tablePercent = 36,
+    this.tablePercent = 48,
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
@@ -756,7 +757,7 @@ class SizeTokens {
       );
 
   /// The Portfolio table: least row height, and the fixed column widths (the
-  /// project column takes the rest). [tablePercent] is the percent's width
+  /// project column takes the rest). [tablePercent] is the card count's width
   /// inside the progress column, to the right of the bar.
   final double tableRow,
       tableHead,
@@ -790,6 +791,7 @@ class SizeTokens {
       listColMore,
       listColPriority,
       listColDue,
+      listColAssignee,
       listColProject;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).
@@ -1192,6 +1194,12 @@ class Tokens {
   Color get accentTint => accent.withValues(alpha: .1);
   Color get selectionFill => accent.withValues(alpha: .3);
   Color get dangerTint => error.withValues(alpha: .15);
+
+  /// Project health tones: on track reads as doing, at risk as amber, off
+  /// track as the danger tone.
+  Color get healthOnTrack => statusDoing;
+  Color get healthAtRisk => statusTodo;
+  Color get healthOffTrack => dangerTone;
 
   /// The one danger tone (overdue, failed, a danger count): an alias of
   /// [error]. [statusBlocked] is only for the 'blocked' status.

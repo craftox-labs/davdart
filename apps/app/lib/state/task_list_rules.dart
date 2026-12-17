@@ -2,7 +2,6 @@ import 'package:davdart/davdart.dart';
 
 import 'event_rules.dart';
 import 'tag_rules.dart';
-import 'task_rules.dart';
 import 'text_search.dart';
 import 'workspace_stats.dart';
 
@@ -28,6 +27,17 @@ enum DueBucket {
   done('Completed');
 
   const DueBucket(this.label);
+  final String label;
+}
+
+/// Which kinds the Tasks view lists: the Kind filter. Only the My issues view
+/// (scope me) mixes cards in.
+enum TaskKind {
+  all('All'),
+  tasks('Tasks'),
+  cards('Cards');
+
+  const TaskKind(this.label);
   final String label;
 }
 
@@ -109,6 +119,9 @@ class TaskListEntry {
   Task? get task => item.task;
   bool get isTask => item.task != null;
 
+  /// A card: a status note, no task behind it.
+  bool get isCard => item.task == null;
+
   /// The user-facing tags of the item, whether it is a task or a status note.
   List<String> get tags =>
       plainTags(task?.categories ?? note?.categories ?? const []);
@@ -127,6 +140,7 @@ class TaskListFilter {
     this.assignee,
     this.createdByMe = false,
     this.showDone = true,
+    this.kind = TaskKind.all,
   });
   static const noProject = '';
 
@@ -152,10 +166,14 @@ class TaskListFilter {
   /// Whether finished tasks are listed.
   final bool showDone;
 
+  /// Tasks, cards or both.
+  final TaskKind kind;
+
   /// How many of the menu filters are on (the search and Show done are not).
   int get active =>
       (assignee == null ? 0 : 1) +
       (createdByMe ? 1 : 0) +
+      (kind == TaskKind.all ? 0 : 1) +
       (statuses.isEmpty ? 0 : 1) +
       (projects.isEmpty ? 0 : 1) +
       (tags.isEmpty ? 0 : 1) +
@@ -171,6 +189,7 @@ class TaskListFilter {
     bool clearAssignee = false,
     bool? createdByMe,
     bool? showDone,
+    TaskKind? kind,
   }) => TaskListFilter(
     query: query ?? this.query,
     statuses: statuses ?? this.statuses,
@@ -180,12 +199,15 @@ class TaskListFilter {
     assignee: clearAssignee ? null : assignee ?? this.assignee,
     createdByMe: createdByMe ?? this.createdByMe,
     showDone: showDone ?? this.showDone,
+    kind: kind ?? this.kind,
   );
 
   bool matches(TaskListEntry e) {
     if (!matchesSearch(query, title: e.title)) return false;
     if (!showDone && e.bucket == DueBucket.done) return false;
     if (createdByMe && !e.createdByMe) return false;
+    if (kind == TaskKind.tasks && e.isCard) return false;
+    if (kind == TaskKind.cards && !e.isCard) return false;
     final who = assignee;
     if (who != null &&
         (who == mine
@@ -225,18 +247,20 @@ List<TaskListEntry> taskListEntries({
     for (final i in workItems(tasks, notes))
       () {
         final t = i.task;
-        final day = t == null ? null : taskDueDay(t);
+        final day = i.due;
         final closed = i.done || (t?.isClosed ?? false);
-        final overdue = !closed && t != null && isTaskOverdue(t, now);
+        final overdue = !closed && i.overdueAt(now);
         final bucket = closed
             ? DueBucket.done
             : day == null
             ? DueBucket.none
-            : overdue
-            ? DueBucket.overdue
+            // A timed item whose hour has passed today is due today, not
+            // overdue (it still reads as past due on its row).
             : day == today
             ? DueBucket.today
-            : day.difference(today).inDays <= 7
+            : overdue
+            ? DueBucket.overdue
+            : day.difference(today).inDays <= upcomingDays
             ? DueBucket.week
             : DueBucket.later;
         return TaskListEntry(
@@ -244,7 +268,7 @@ List<TaskListEntry> taskListEntries({
           note: byUid[i.uid],
           status: WorkspaceStats.foldStatus(i.status),
           projectUid: projectOf(i.uid),
-          // A finished task has no due date (as on the Overview).
+          // A finished item has no due date (as on the Overview).
           due: closed ? null : day,
           overdue: overdue,
           bucket: bucket,
@@ -328,8 +352,8 @@ const upcomingId = 'upcoming';
 /// of one project.
 enum TasksScope { me, workspace, project }
 
-/// The rows of the Tasks view: tasks only (never cards or notes), each with
-/// who it is assigned to, whether the viewer made it, its card's title and its
+/// The rows of the Tasks view: [tasks], plus [cards] (the My issues view),
+/// each with who it is assigned to, whether the viewer made it, its card's title and its
 /// Space. [tasks] come with their Space id; [projectOf] gives the project of
 /// a task of Space `spaceId`; [cardTitles] maps
 /// a card's uid to its title. [project] (project scope) keeps that project's
@@ -342,12 +366,20 @@ List<TaskListEntry> tasksViewEntries({
   required String me,
   required DateTime now,
   String? project,
+  Iterable<({String spaceId, Note item})> cards = const [],
 }) {
-  final spaceOf = {for (final t in tasks) t.item.uid: t.spaceId};
+  final spaceOf = {
+    for (final t in tasks) t.item.uid: t.spaceId,
+    for (final c in cards) c.item.uid: c.spaceId,
+  };
   final byUid = {for (final t in tasks) t.item.uid: t.item};
+  final lines = {
+    for (final t in tasks) t.item.uid: t.item.extraLines,
+    for (final c in cards) c.item.uid: c.item.extraLines,
+  };
   final base = taskListEntries(
     tasks: [for (final t in tasks) t.item],
-    notes: const [],
+    notes: [for (final c in cards) c.item],
     projectOf: (uid) => projectOf(spaceOf[uid] ?? openSpaceId, uid),
     now: now,
   );
@@ -355,10 +387,10 @@ List<TaskListEntry> tasksViewEntries({
     for (final e in base)
       if (project == null || e.projectUid == project)
         e.withView(
-          assignee: assigneeOf(byUid[e.uid]!.extraLines),
-          mine: assigneeOf(byUid[e.uid]!.extraLines) == me,
-          createdByMe: !createdByOther(byUid[e.uid]!.extraLines, me),
-          cardTitle: cardTitles[byUid[e.uid]!.parentUid],
+          assignee: assigneeOf(lines[e.uid]!),
+          mine: assigneeOf(lines[e.uid]!) == me,
+          createdByMe: !createdByOther(lines[e.uid]!, me),
+          cardTitle: cardTitles[byUid[e.uid]?.parentUid],
           spaceId: spaceOf[e.uid] == openSpaceId ? null : spaceOf[e.uid],
         ),
   ];

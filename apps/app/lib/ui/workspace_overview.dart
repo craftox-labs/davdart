@@ -5,36 +5,46 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
+import '../state/portfolio_rules.dart';
 import '../state/workspace_session.dart';
 import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'about_card.dart';
+import 'card_link.dart';
 import 'grid.dart';
 import 'chips.dart';
 import 'empty_state.dart';
+import 'home_board.dart' show kindIcon;
 import 'page_layout.dart';
-import 'parts.dart' show ActionButton;
-import 'project_overview.dart' show StatTileData, StatTiles;
+import 'parts.dart' show ActionButton, ItemRow;
 import 'progress_bar.dart';
+import 'recent_activity_card.dart';
 import 'section_card.dart';
+import 'section_label.dart';
 import 'section_registry.dart'
     show workspaceListPages, workspaceOverviewIcon, workspaceTasksPage;
 import 'segmented.dart';
 import 'table_head.dart';
-import 'tasks_by_status_card.dart';
 import 'upcoming_card.dart';
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
-/// The Workspace Overview: a fixed dashboard of the open workspace (header,
-/// stat strip, Portfolio, Tasks by status, Upcoming), computed from all of its
-/// tasks, events and projects by [WorkspaceStats].
+/// The Workspace Overview, "how are my projects doing?": the Portfolio (health
+/// from each project's latest status update, card progress, the project's own
+/// due day), what needs attention (overdue, unassigned, outside projects), the
+/// workspace's recent activity, Upcoming and About.
 class WorkspaceOverviewPage extends StatelessWidget {
   const WorkspaceOverviewPage({super.key, required this.state, this.now});
   final AppState state;
 
   /// Clock override for tests.
   final DateTime? now;
+
+  /// Rows each Needs attention list shows before its See all.
+  static const attentionLimit = 5;
+
+  /// Rows of the workspace activity card.
+  static const activityLimit = 8;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -46,8 +56,7 @@ class WorkspaceOverviewPage extends StatelessWidget {
     final ix = state.projectIndex;
     return WorkspaceStats.compute(
       projects: [
-        for (final p in ix.projects())
-          (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
+        for (final p in ix.projects()) (uid: p.uid, name: projectName(p)),
       ],
       tasks: state.tasks,
       notes: state.notes,
@@ -57,14 +66,15 @@ class WorkspaceOverviewPage extends StatelessWidget {
     );
   }
 
-  /// Shown while the workspace has notes, tasks or events outside every
-  /// project: one press files them all into General (one Undo).
-  Widget _looseCard() {
+  /// "Outside projects": the workspace has notes, tasks or events outside
+  /// every project; one press files them all into General (one Undo).
+  Widget _looseSection() {
     final n = state.looseItemUids.length;
-    return SectionCard(
+    return Column(
       key: const Key('ws-loose'),
-      title: 'Outside projects',
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SectionLabel('Outside projects', upper: false),
         Text(
           '$n item${n == 1 ? '' : 's'} not in a project',
           key: const Key('ws-loose-count'),
@@ -81,58 +91,100 @@ class WorkspaceOverviewPage extends StatelessWidget {
     );
   }
 
+  /// Overdue and unassigned items across projects, each list capped with a
+  /// See all (the workspace Tasks page) where one exists, then the loose card.
+  Widget _attention(
+    List<WorkItem> items,
+    Map<String, String> names,
+    DateTime clock,
+  ) {
+    final ix = state.projectIndex;
+    final a = attentionOf(
+      items: items,
+      projectOf: (uid) => ix.projectOf(uid)?.uid,
+      assigneeOf: (uid) {
+        final item = state.findItem(uid);
+        return item == null ? null : state.assigneeOfItem(item);
+      },
+      now: clock,
+    );
+    final today = wallDay(wallNow(clock));
+    final tasksPage = state.supportsTasks && workspaceTasksPage;
+    final loose = state.editable && state.looseItemUids.isNotEmpty;
+    Widget row(String prefix, WorkItem i, {required bool overdue}) {
+      final project = names[ix.projectOf(i.uid)?.uid];
+      return ItemRow(
+        key: Key('$prefix-${i.uid}'),
+        icon: kindIcon(i.task != null, card: i.task == null),
+        title: i.title,
+        note: [
+          if (i.due != null) dayLabel(i.due!, today),
+          ?project,
+        ].join(' · '),
+        noteError: overdue,
+        onPress: () =>
+            i.task != null ? state.clickTask(i.uid) : state.clickNote(i.uid),
+      );
+    }
+
+    Widget list(
+      String id,
+      String title,
+      List<WorkItem> all, {
+      required bool overdue,
+    }) => Column(
+      key: Key('ws-$id'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(
+          '$title (${all.length})',
+          upper: false,
+          action: tasksPage && all.length > attentionLimit
+              ? CardLink(
+                  key: Key('ws-$id-all'),
+                  label: 'See all',
+                  onPress: () => state.guarded(
+                    () => state.showWorkspacePage(WorkspacePage.tasks),
+                  ),
+                )
+              : null,
+        ),
+        for (final i in all.take(attentionLimit))
+          row('ws-$id', i, overdue: overdue),
+      ],
+    );
+    return SectionCard(
+      key: const Key('ws-attention'),
+      title: 'Needs attention',
+      children: [
+        if (a.isEmpty && !loose)
+          const EmptyState(
+            EmptyText.nothingNeedsAttention,
+            key: Key('ws-attention-empty'),
+          ),
+        if (a.overdue.isNotEmpty)
+          list('overdue', 'Overdue', a.overdue, overdue: true),
+        if (a.unassigned.isNotEmpty)
+          list('unassigned', 'Unassigned', a.unassigned, overdue: false),
+        if (loose) _looseSection(),
+      ],
+    );
+  }
+
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
     final clock = now ?? DateTime.now();
     final s = _stats(clock);
-    // A tile opens the page it counts: Calendar and Tasks are workspace pages;
-    // Projects scrolls to the Portfolio card.
-    VoidCallback? toPage(WorkspacePage p, bool held) =>
-        !held ? null : () => state.guarded(() => state.showWorkspacePage(p));
-    final VoidCallback? toTasks = toPage(
-      WorkspacePage.tasks,
-      state.supportsTasks && workspaceTasksPage,
+    final ix = state.projectIndex;
+    final items = workItems(state.tasks, state.notes);
+    final portfolio = buildPortfolio(
+      projects: ix.projects(),
+      items: items,
+      updates: state.updateNotes,
+      projectOf: (uid) => ix.projectOf(uid)?.uid,
+      now: clock,
     );
-    final tiles = StatTiles(
-      keyPrefix: 'ws-tile',
-      spread: true,
-      stats: [
-        StatTileData(
-          'projects',
-          'Projects',
-          s.projects.length,
-          onPress: () {
-            final c = _portfolioKey.currentContext;
-            if (c != null) {
-              Scrollable.ensureVisible(c, duration: t.motion.medium);
-            }
-          },
-          caption: '${s.completedProjects} completed',
-        ),
-        StatTileData(
-          'tasks',
-          'Tasks',
-          s.taskTotal,
-          onPress: toTasks,
-          caption: '${s.taskOpen} open',
-        ),
-        StatTileData(
-          'rate',
-          'Completion rate',
-          s.completionRate,
-          onPress: toTasks,
-          valueText: '${s.completionRate}%',
-          caption: 'across all projects',
-        ),
-        StatTileData(
-          'events',
-          'Events this week',
-          s.eventsThisWeek,
-          onPress: toPage(WorkspacePage.calendar, state.supportsEvents),
-        ),
-      ],
-    );
-    final byStatus = TasksByStatusCard(stats: s, keyPrefix: 'ws');
+    final names = {for (final p in portfolio) p.uid: p.name};
     final upcoming = UpcomingCard(
       keyPrefix: 'ws-upcoming',
       items: s.upcoming,
@@ -140,21 +192,44 @@ class WorkspaceOverviewPage extends StatelessWidget {
       onOpen: (i) =>
           i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
     );
+    final activity = RecentActivityCard(
+      keyPrefix: 'ws-activity',
+      title: 'Activity',
+      state: state,
+      entries: state.workspaceActivity(limit: activityLimit),
+      now: clock,
+      limit: activityLimit,
+      markUnseen: true,
+    );
     return PageScroll(
       key: const Key('ws-overview'),
       fab: true,
-      // Wide: the stat strip, About and Portfolio in 7 columns beside Tasks
-      // by status and Upcoming in 5; narrow, all stack in that order. One
-      // gap (cardGap) everywhere: between tiles, cards, and stacked columns.
+      // Wide: the Portfolio and Needs attention in 7 columns beside Activity,
+      // Upcoming and About in 5; narrow, all stack in that order. One gap
+      // (cardGap) everywhere: between cards and stacked columns.
       child: Grid12(
         cells: [
           GridCell(
             span: 7,
             child: CardStack(
               children: [
-                tiles,
-                if (state.editable && state.looseItemUids.isNotEmpty)
-                  _looseCard(),
+                _Portfolio(
+                  key: _portfolioKey,
+                  state: state,
+                  entries: portfolio,
+                  now: clock,
+                ),
+                _attention(items, names, clock),
+              ],
+            ),
+          ),
+          GridCell(
+            span: 5,
+            minWidth: t.sizes.sideColumnMin,
+            child: CardStack(
+              children: [
+                activity,
+                upcoming,
                 AboutCard(
                   // One card per workspace: a switch drops an open edit
                   // (its draft is cancelled), and Save writes to the
@@ -168,19 +243,8 @@ class WorkspaceOverviewPage extends StatelessWidget {
                     id: state.currentSpaceId,
                   ),
                 ),
-                _Portfolio(
-                  key: _portfolioKey,
-                  state: state,
-                  stats: s,
-                  now: clock,
-                ),
               ],
             ),
-          ),
-          GridCell(
-            span: 5,
-            minWidth: t.sizes.sideColumnMin,
-            child: CardStack(children: [byStatus, upcoming]),
           ),
         ],
       ),
@@ -190,17 +254,18 @@ class WorkspaceOverviewPage extends StatelessWidget {
 
 final _portfolioKey = GlobalKey();
 
-/// One row per project: name, status, progress, open, overdue, next due. A
-/// press opens the project's tab. On a narrow card each row stacks its cells.
+/// One row per project: name, health, card progress, open, overdue and the
+/// project's own due day. A press opens the project's tab. On a narrow card
+/// each row stacks its cells.
 class _Portfolio extends StatelessWidget {
   const _Portfolio({
     super.key,
     required this.state,
-    required this.stats,
+    required this.entries,
     required this.now,
   });
   final AppState state;
-  final WorkspaceStats stats;
+  final List<PortfolioEntry> entries;
   final DateTime now;
 
   @override
@@ -214,19 +279,29 @@ class _Portfolio extends StatelessWidget {
     final muted = t.type.captionStyle.copyWith(color: t.muted);
     final today = wallDay(wallNow(now));
 
-    Widget chip(ProjectRow r) => KeyedSubtree(
+    // The health pill; a stale project (open work, no recent update) adds a
+    // quiet "stale" after it.
+    Widget chip(PortfolioEntry r) => KeyedSubtree(
       key: Key('ws-health-${r.uid}'),
-      child: StatusPill(r.status),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: t.space.inlineGap,
+        children: [
+          Flexible(child: HealthPill(r.health)),
+          if (r.stale && r.health != null)
+            Text(staleLabel, key: Key('ws-stale-${r.uid}'), style: muted),
+        ],
+      ),
     );
 
-    Widget progress(ProjectRow r) => Row(
+    Widget progress(PortfolioEntry r) => Row(
       spacing: t.space.inlineGap,
       children: [
-        Expanded(child: ProjectProgressBar(r.progress)),
+        Expanded(child: ProjectProgressBar(r.cardProgress)),
         SizedBox(
           width: t.sizes.tablePercent,
           child: Text(
-            '${r.percent}%',
+            r.cardsTotal == 0 ? '—' : '${r.cardsDone}/${r.cardsTotal}',
             key: Key('ws-percent-${r.uid}'),
             style: muted,
             maxLines: 1,
@@ -235,17 +310,17 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
-    Widget nameCell(ProjectRow r) =>
+    Widget nameCell(PortfolioEntry r) =>
         AvatarTitle(r.name, look: state.projectLookOf(r.uid), text: r.name);
 
-    String due(ProjectRow r) =>
-        r.nextDue == null ? '—' : dayLabel(r.nextDue!, today);
+    String due(PortfolioEntry r) =>
+        r.due == null ? '—' : dayLabel(r.due!, today);
 
     // The fixed columns, as the header and the rows both lay them out.
     Widget col(double width, Widget child) =>
         SizedBox(width: width, child: child);
 
-    Widget wideRow(ProjectRow r) => Row(
+    Widget wideRow(PortfolioEntry r) => Row(
       spacing: t.sizes.tableColGap,
       children: [
         Expanded(child: nameCell(r)),
@@ -256,15 +331,15 @@ class _Portfolio extends StatelessWidget {
         col(t.sizes.tableColProgress, progress(r)),
         col(
           t.sizes.tableColCount,
-          Text('${r.open}', key: Key('ws-open-${r.uid}')),
+          Text('${r.row.open}', key: Key('ws-open-${r.uid}')),
         ),
         col(
           t.sizes.tableColOverdue,
           Text(
-            '${r.overdue}',
+            '${r.row.overdue}',
             key: Key('ws-overdue-${r.uid}'),
             style: t.type.bodyStyle.copyWith(
-              color: r.overdue > 0 ? t.dangerTone : t.muted,
+              color: r.row.overdue > 0 ? t.dangerTone : t.muted,
             ),
           ),
         ),
@@ -275,7 +350,7 @@ class _Portfolio extends StatelessWidget {
             key: Key('ws-due-${r.uid}'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: r.nextDue == null
+            style: r.due == null
                 ? t.type.bodyStyle.copyWith(color: t.muted)
                 : null,
           ),
@@ -283,11 +358,11 @@ class _Portfolio extends StatelessWidget {
       ],
     );
 
-    Widget narrowRow(ProjectRow r) => Column(
+    Widget narrowRow(PortfolioEntry r) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: t.space.rowGap,
       children: [
-        // At large text the status wraps under the name rather than
+        // At large text the health wraps under the name rather than
         // squeezing it to nothing.
         if (MediaQuery.textScalerOf(context).scale(1) > _largeText) ...[
           nameCell(r),
@@ -303,9 +378,9 @@ class _Portfolio extends StatelessWidget {
         progress(r),
         Text(
           [
-            '${r.open} open',
-            if (r.overdue > 0) '${r.overdue} overdue',
-            'next ${due(r)}',
+            '${r.row.open} open',
+            if (r.row.overdue > 0) '${r.row.overdue} overdue',
+            'due ${due(r)}',
           ].join(' · '),
           key: Key('ws-summary-${r.uid}'),
           style: muted,
@@ -315,7 +390,7 @@ class _Portfolio extends StatelessWidget {
 
     Widget rule() => const HairlineRule();
 
-    Widget row(ProjectRow r) => FTappable(
+    Widget row(PortfolioEntry r) => FTappable(
       key: Key('ws-project-${r.uid}'),
       behavior: HitTestBehavior.opaque,
       semanticsLabel: r.name,
@@ -338,7 +413,7 @@ class _Portfolio extends StatelessWidget {
       key: const Key('ws-portfolio'),
       title: 'Portfolio',
       children: [
-        if (stats.projects.isEmpty)
+        if (entries.isEmpty)
           const EmptyState('No projects yet', key: Key('ws-portfolio-empty'))
         else
           Column(
@@ -348,15 +423,15 @@ class _Portfolio extends StatelessWidget {
                 TableHeadRow(
                   cells: [
                     const TableHeadCell('Project'),
-                    TableHeadCell('Status', width: t.sizes.tableColStatus),
-                    TableHeadCell('Progress', width: t.sizes.tableColProgress),
+                    TableHeadCell('Health', width: t.sizes.tableColStatus),
+                    TableHeadCell('Cards', width: t.sizes.tableColProgress),
                     TableHeadCell('Open', width: t.sizes.tableColCount),
                     TableHeadCell('Overdue', width: t.sizes.tableColOverdue),
                     TableHeadCell('Due', width: t.sizes.tableColDate),
                   ],
                 ),
               ],
-              for (final (i, r) in stats.projects.indexed) ...[
+              for (final (i, r) in entries.indexed) ...[
                 if (i > 0) rule(),
                 row(r),
               ],

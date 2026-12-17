@@ -558,11 +558,11 @@ final _rules = <_Rule>[
     // table rows' vertical gap.
     RegExp(r'EdgeInsets\.|\broomy\b'),
     only: RegExp(
-      r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card|tasks_by_status_card|upcoming_card)\.dart$',
+      r'lib/ui/(?:workspace_overview|project_overview|about_card|details_card|status_breakdown_card|upcoming_card)\.dart$',
     ),
     allow: {
       'lib/ui/workspace_overview.dart': 1, // Portfolio row
-      'lib/ui/tasks_by_status_card.dart': 1, // the status rows' vertical gap
+      'lib/ui/status_breakdown_card.dart': 1, // the status rows' vertical gap
     },
     bad: 'CardBox(padding: EdgeInsets.all(t.space.lg), child: x)',
   ),

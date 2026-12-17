@@ -221,7 +221,8 @@ void main() {
     expect(seen.body, contains('xmlns:x="urn:davdart"'));
     expect(seen.body, contains('<x:color>teal</x:color>'));
     // An empty value is written, which clears the property.
-    expect(seen.body, anyOf(contains('<x:icon></x:icon>'), contains('<x:icon/>')));
+    expect(
+        seen.body, anyOf(contains('<x:icon></x:icon>'), contains('<x:icon/>')));
   });
 
   test('setPairing reports a refused property', () async {

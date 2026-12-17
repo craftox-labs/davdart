@@ -229,6 +229,16 @@ void main() {
       () => svc.setDue(n, '2026-12-24'),
       throwsA(isA<ItemServiceException>()),
     );
+    // A card keeps its due as a header line; none removes it.
+    await svc.setStatus(n, 'todo');
+    await svc.setDue(n, '2026-12-24', kind: ItemKind.note);
+    expect((await svc.get(n)).body, contains('due: 2026-12-24'));
+    await svc.setDue(n, null, kind: ItemKind.note);
+    expect((await svc.get(n)).body, isNot(contains('due:')));
+    expect(
+      () => svc.setDue(n, 'soon', kind: ItemKind.note),
+      throwsA(isA<ItemServiceException>()),
+    );
   });
 
   test('note status uses status-* tags; tags set, add, remove', () async {

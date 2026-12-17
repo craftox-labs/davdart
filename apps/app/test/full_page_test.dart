@@ -395,7 +395,7 @@ void main() {
       await t.tap(_k('edit-note'));
       await _settle(t);
       await _type(t, 'edit-body', 'Changed');
-      await t.tap(find.text('Beta').first);
+      s.clickNote('b');
       await _settle(t);
       expect(find.text('Unsaved changes'), findsWidgets);
       expect(_k('leave-save'), findsOneWidget);
@@ -405,7 +405,7 @@ void main() {
       expect(s.dirty, isTrue);
       // Past the double-click window, so this is a plain click again.
       await t.runAsync(() => Future.delayed(AppState.doubleClickWindow * 2));
-      await t.tap(find.text('Beta').first);
+      s.clickNote('b');
       await _settle(t);
       await t.tap(_k('leave-discard'));
       await _settle(t);
@@ -415,7 +415,7 @@ void main() {
       await t.tap(_k('edit-note'));
       await _settle(t);
       await _type(t, 'edit-body', 'Beta 2 body');
-      await t.tap(find.text('Alpha').first);
+      s.clickNote('a');
       await _settle(t);
       await t.tap(_k('leave-save'));
       await _settle(t);

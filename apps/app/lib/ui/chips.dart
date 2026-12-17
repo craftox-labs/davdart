@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
+import '../state/portfolio_rules.dart' show healthLabel;
 import '../state/project_status.dart';
 import 'theme.dart';
 
@@ -75,6 +76,25 @@ class StatusPill extends StatelessWidget {
       ProjectStatus.noTasks || ProjectStatus.notStarted => t.muted,
       ProjectStatus.inProgress => t.statusDoing,
       ProjectStatus.done => t.statusDone,
+    });
+  }
+}
+
+/// The one project health pill: [healthLabel] with a dot in the status colour
+/// (on track as doing, at risk as amber, off track as danger; muted for no
+/// update). Shared by the Portfolio, the project header and its update card.
+class HealthPill extends StatelessWidget {
+  const HealthPill(this.health, {super.key});
+  final String? health;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return StatusWordPill(healthLabel(health), switch (health) {
+      'on-track' => t.healthOnTrack,
+      'at-risk' => t.healthAtRisk,
+      'off-track' => t.healthOffTrack,
+      _ => t.muted,
     });
   }
 }

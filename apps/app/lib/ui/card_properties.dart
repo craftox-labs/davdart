@@ -158,6 +158,16 @@ class _CardPropertiesState extends State<CardProperties>
                   ),
                 ),
               ],
+              if (note != null) ...[
+                _label(context, Props.due.label),
+                DatePropertyPicker(
+                  id: 'card-due',
+                  value: plan?.due,
+                  clearable: true,
+                  onPick: (d) =>
+                      _apply(c, () => _note(() => _state.setNoteDue(uid, d))),
+                ),
+              ],
               _label(context, Props.assignee.label),
               AssigneePropertyPicker(
                 id: 'card-assignee',

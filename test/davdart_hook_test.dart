@@ -16,18 +16,18 @@ void main() {
   var n = 0;
 
   void writeAgents(String secret) => File(agentsFile).writeAsStringSync(
-    jsonEncode({
-      'agents': [
-        {
-          'name': 'bot1',
-          'role': 'reader',
-          'token': 'x' * 30,
-          'webhook': 'http://127.0.0.1:1/h',
-          'webhookSecret': secret,
-        },
-      ],
-    }),
-  );
+        jsonEncode({
+          'agents': [
+            {
+              'name': 'bot1',
+              'role': 'reader',
+              'token': 'x' * 30,
+              'webhook': 'http://127.0.0.1:1/h',
+              'webhookSecret': secret,
+            },
+          ],
+        }),
+      );
 
   Future<HookServer> start({
     Duration debounce = const Duration(milliseconds: 100),
@@ -84,11 +84,11 @@ void main() {
   }
 
   Map<String, Object?> inbox(String uid, {String title = 'T'}) => {
-    'event': 'inbox',
-    'delivery': 'x',
-    'agent': 'bot1',
-    'item': {'uid': uid, 'title': title, 'kind': 'assigned'},
-  };
+        'event': 'inbox',
+        'delivery': 'x',
+        'agent': 'bot1',
+        'item': {'uid': uid, 'title': title, 'kind': 'assigned'},
+      };
 
   Future<String> waitOut() async {
     final f = File(outFile);

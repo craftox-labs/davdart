@@ -15,8 +15,10 @@ export 'agent_registry.dart';
 
 extension AgentRoleGroups on AgentRole {
   /// The tool groups this role allows.
-  Set<ToolGroup> get groups =>
-      {for (final g in ToolGroup.values) if (groupNames.contains(g.name)) g};
+  Set<ToolGroup> get groups => {
+        for (final g in ToolGroup.values)
+          if (groupNames.contains(g.name)) g
+      };
 }
 
 /// One holder of the initialise gate: the identity a request authenticated
@@ -80,50 +82,50 @@ StreamableMcpServer buildAgentHttpServer(
   }
 
   Future<bool> decide(HttpRequest req) async {
-      final version = req.headers.value('mcp-protocol-version')?.trim();
-      if (version != null &&
-          version.isNotEmpty &&
-          (isStatelessProtocolVersion(version) ||
-              !srv.protocol.supportedVersions.contains(version))) {
-        return false;
-      }
-      final who = resolve(req);
-      if (who == null) return false;
-      final sid = req.headers.value('mcp-session-id');
-      if (sid != null) {
-        // Any session id must be a live, bound session of this same
-        // identity (name and role); an unknown one is refused outright.
-        return owners[sid]?.$1 == who;
-      }
-      // No known session: this request may reach the factory. Serialise.
-      final prior = tail;
-      final mine = Completer<void>();
-      tail = mine.future;
-      await prior;
-      final mineGate = _Gate(who);
-      gate = mineGate;
-      void release() {
-        if (mineGate.done) return;
-        mineGate.done = true;
-        if (identical(gate, mineGate)) gate = null;
-        if (identical(releaseGate, release)) releaseGate = null;
-        mine.complete();
-      }
+    final version = req.headers.value('mcp-protocol-version')?.trim();
+    if (version != null &&
+        version.isNotEmpty &&
+        (isStatelessProtocolVersion(version) ||
+            !srv.protocol.supportedVersions.contains(version))) {
+      return false;
+    }
+    final who = resolve(req);
+    if (who == null) return false;
+    final sid = req.headers.value('mcp-session-id');
+    if (sid != null) {
+      // Any session id must be a live, bound session of this same
+      // identity (name and role); an unknown one is refused outright.
+      return owners[sid]?.$1 == who;
+    }
+    // No known session: this request may reach the factory. Serialise.
+    final prior = tail;
+    final mine = Completer<void>();
+    tail = mine.future;
+    await prior;
+    final mineGate = _Gate(who);
+    gate = mineGate;
+    void release() {
+      if (mineGate.done) return;
+      mineGate.done = true;
+      if (identical(gate, mineGate)) gate = null;
+      if (identical(releaseGate, release)) releaseGate = null;
+      mine.complete();
+    }
 
-      releaseGate = release;
-      req.response.done.then((_) => release(), onError: (_) => release());
-      Timer(gateTimeout, () {
-        if (mineGate.done) return;
-        release();
-        // Kill the stalled request so it can never reach the factory later.
-        try {
-          req.response.detachSocket(writeHeaders: false).then(
-                (s) => s.destroy(),
-                onError: (Object _) {},
-              );
-        } catch (_) {}
-      });
-      return true;
+    releaseGate = release;
+    req.response.done.then((_) => release(), onError: (_) => release());
+    Timer(gateTimeout, () {
+      if (mineGate.done) return;
+      release();
+      // Kill the stalled request so it can never reach the factory later.
+      try {
+        req.response.detachSocket(writeHeaders: false).then(
+              (s) => s.destroy(),
+              onError: (Object _) {},
+            );
+      } catch (_) {}
+    });
+    return true;
   }
 
   srv = StreamableMcpServer(

@@ -31,3 +31,21 @@ class CardLink extends StatelessWidget {
     );
   }
 }
+
+/// The links of a card header ('Comment', 'History'): side by side, wrapping
+/// onto a second line at large text, right-aligned.
+class CardLinks extends StatelessWidget {
+  const CardLinks({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: t.space.cardGap,
+      children: children,
+    );
+  }
+}

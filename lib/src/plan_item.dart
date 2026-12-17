@@ -9,6 +9,7 @@ const standardHeaderKeys = {
   'item_id',
   'status',
   'priority',
+  'due',
   'owner',
   'decided_by',
   'github_ref',
@@ -94,6 +95,30 @@ class PlanItem {
     final v = fields['priority']?.trim().split(RegExp(r'[\s(;,]')).first;
     final w = v?.toLowerCase();
     return notePriorities.containsKey(w) ? w : null;
+  }
+
+  /// The `due` field as a UTC-flagged calendar day (`2026-12-31`, any text
+  /// after the date is ignored), or null when absent or not a date. Only
+  /// cards use it; tasks have their own DUE.
+  DateTime? get due {
+    final m = RegExp(r'^\s*(\d{4})-(\d{2})-(\d{2})\b')
+        .firstMatch(fields['due'] ?? '');
+    if (m == null) return null;
+    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+    final d = int.parse(m.group(3)!);
+    final day = DateTime.utc(y, mo, d);
+    return day.month == mo && day.day == d ? day : null;
+  }
+
+  /// Sets the `due` field to the day [d] (`YYYY-MM-DD`); null removes it.
+  void setDue(DateTime? d) {
+    if (d == null) {
+      fields.remove('due');
+      return;
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    fields['due'] =
+        '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
   }
 
   /// The priority as a task-style number (1, 5 or 9), or null.

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show wallDay, wallNow;
 import '../state/key_nav.dart';
 import '../state/note_drag.dart';
 import '../theme/tokens.dart';
@@ -23,6 +24,7 @@ import 'empty_state.dart';
 import 'card_box.dart';
 import 'select_box.dart';
 import 'count_badge.dart';
+import 'task_parts.dart' show dueDayLabel;
 import 'theme.dart';
 
 /// The glyph of an item's kind: a document for a note, a checklist (the rail icon) for a
@@ -410,6 +412,7 @@ class _Card extends StatelessWidget {
     final footer = _footer(
       t,
       bucket: bucket,
+      due: column == 'done' ? null : plan.due,
       progress: state.cardProgress(note.uid),
       tags: shownTags,
       moreTags: moreTags,
@@ -541,6 +544,7 @@ class _Card extends StatelessWidget {
   Widget _footer(
     Tokens t, {
     required String? bucket,
+    required DateTime? due,
     required CardTaskProgress progress,
     required List<String> tags,
     required int moreTags,
@@ -567,6 +571,8 @@ class _Card extends StatelessWidget {
       style: small.copyWith(color: c),
     );
     final gap = SizedBox(width: t.space.cardPadding);
+    final now = DateTime.now();
+    final late = due != null && due.isBefore(wallDay(wallNow(now)));
     final parts = <Widget>[
       Icon(
         kindIcon(false, card: true),
@@ -595,6 +601,15 @@ class _Card extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ],
+      if (due != null) ...[
+        gap,
+        pair(
+          FLucideIcons.calendar,
+          txt(dueDayLabel(due, now), late ? t.dangerTone : t.muted),
+          late ? t.dangerTone : t.muted,
+          key: Key('card-due-$uid'),
         ),
       ],
       if (progress.label != null) ...[
@@ -631,6 +646,7 @@ class _Card extends StatelessWidget {
     final label = [
       'Card',
       if (bucket != null) '$bucket priority',
+      if (due != null) 'due ${dueDayLabel(due, now)}',
       if (progress.label != null) '${progress.done} of ${progress.total} tasks',
       if (tagCount > 0) 'tags ${tags.isEmpty ? '$tagCount' : tags.join(', ')}',
       if (folder != null) 'in $folder',

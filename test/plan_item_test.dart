@@ -25,6 +25,15 @@ void main() {
     expect(p.text, contains('line: not a header'));
   });
 
+  test('due reads a header date, ignores bad ones', () {
+    PlanItem p(String v) => PlanItem.fromNote(
+          Note(uid: 'u', description: 'status: todo\ndue: $v\n\nx'),
+        );
+    expect(p('2026-12-31 (soft)').due, DateTime.utc(2026, 12, 31));
+    expect(p('2026-02-30').due, isNull);
+    expect(p('soon').due, isNull);
+  });
+
   test('toDescription round-trips unchanged', () {
     final p = PlanItem.fromNote(Note(uid: 'u', description: body));
     expect(p.toDescription(), body);

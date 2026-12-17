@@ -361,6 +361,24 @@ List<AppAction> buildActions(AppState state) {
         run: (c) => c.state.guarded(() => c.state.openProjectTab(p.uid)),
       ),
     AppAction(
+      id: 'project.pin',
+      title: 'Pin project to Home',
+      group: 'Go to',
+      keywords: const ['project', 'pin', 'dock', 'favourite'],
+      enabled: (s) =>
+          s.mainProjectUid != null && !s.isProjectPinned(s.mainProjectUid!),
+      run: (c) => c.state.toggleProjectPin(c.state.mainProjectUid!),
+    ),
+    AppAction(
+      id: 'project.unpin',
+      title: 'Unpin project from Home',
+      group: 'Go to',
+      keywords: const ['project', 'unpin', 'dock', 'favourite'],
+      enabled: (s) =>
+          s.mainProjectUid != null && s.isProjectPinned(s.mainProjectUid!),
+      run: (c) => c.state.toggleProjectPin(c.state.mainProjectUid!),
+    ),
+    AppAction(
       id: 'project.go.all',
       title: 'Back to all projects',
       group: 'Go to',

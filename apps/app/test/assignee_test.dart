@@ -417,7 +417,10 @@ void main() {
         notes: [card('o', 'claude'), card('m', 'tm'), card('f', '')],
       );
       expect(_k('assignee-o'), findsOneWidget);
-      expect(t.widget<Text>(_k('assignee-o')).data, '@claude');
+      expect(
+        find.descendant(of: _k('assignee-o'), matching: find.text('@claude')),
+        findsOneWidget,
+      );
       expect(_k('assignee-m'), findsNothing);
       expect(_k('assignee-f'), findsNothing);
     });

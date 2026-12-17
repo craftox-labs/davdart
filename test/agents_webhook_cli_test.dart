@@ -18,8 +18,8 @@ void main() {
     }
 
     expect((await cli(['agents', 'add', 'helper', '--role', 'reader'])).$1, 0);
-    final (c, o, _) =
-        await cli(['agents', 'webhook', 'helper', 'http://127.0.0.1:8830/hook']);
+    final (c, o, _) = await cli(
+        ['agents', 'webhook', 'helper', 'http://127.0.0.1:8830/hook']);
     expect(c, 0);
     final secret = RegExp(r'once\): (\S+)').firstMatch(o)![1]!;
     final e = readAgentEntries(path).single;
@@ -28,8 +28,7 @@ void main() {
     expect(e.webhookSince, isNotNull);
     expect((await cli(['agents', 'list'])).$2, isNot(contains(secret)));
 
-    expect(
-        (await cli(['agents', 'webhook', 'helper', 'ftp://x/y'])).$1, 1);
+    expect((await cli(['agents', 'webhook', 'helper', 'ftp://x/y'])).$1, 1);
     expect((await cli(['agents', 'webhook', 'nobody', 'off'])).$1, 1);
     expect((await cli(['agents', 'webhook', 'helper'])).$1, 2);
 
