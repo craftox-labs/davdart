@@ -33,7 +33,7 @@ generic commands (a "kind" is card, note, task, event or update: a card is work 
           [--allow-unreadable]   (copy to another collection, verify, delete originals; use --dry-run first)
   tag ID [--add a,b] [--remove a,b] [--set a,b]
   status ID STATUS|none
-  due ID DATE|none            (tasks)
+  due ID DATE|none            (tasks; a card: YYYY-MM-DD, kept as a "due:" header line)
   priority ID N|none          (tasks and notes; notes: high|medium|low or 1/5/9)
   rank ID top|bottom|before OTHER|after OTHER|none   (order inside the item's status column)
   comment add TARGET TEXT|--stdin [--mention a,b] [--agent] [--external]
@@ -1073,9 +1073,10 @@ class _Ctx {
         if (!dry) await bumpUpdated(it);
         done(c, '${it.title}: status $w');
       case 'due':
-        final it = await resolve(_need(rest, 0, 'an ID'), kind: ItemKind.task);
+        final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);
         final v = _need(rest, 1, 'a DATE (or "none")');
-        final c = await svc.setDue(it.uid, v == 'none' ? null : v, dryRun: dry);
+        final c = await svc.setDue(it.uid, v == 'none' ? null : v,
+            kind: it.kind, dryRun: dry);
         done(c, '${it.title}: due ${c.item.due ?? '-'}');
       case 'priority':
         final it = await resolve(_need(rest, 0, 'an ID'), kind: kind);

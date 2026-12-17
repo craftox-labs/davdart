@@ -1750,7 +1750,7 @@ class ItemService {
       final old = PlanItem.fromNote(raw).fields;
       raw.description = body;
       final p = PlanItem.fromNote(raw);
-      for (final k in const ['priority', 'status', 'health']) {
+      for (final k in const ['priority', 'status', 'health', 'due']) {
         if (old[k] != null && !p.fields.containsKey(k)) {
           p.fields[k] = old[k]!;
         }
@@ -2121,15 +2121,51 @@ class ItemService {
         return ch;
       }, writer);
 
-  /// Sets the due date of a task ([due] null clears it).
+  /// Sets the due date of a task ([due] null clears it), or of a card (a
+  /// note: the `due: YYYY-MM-DD` header line; null removes it).
   Future<ItemChange> setDue(
     String id,
     String? due, {
+    ItemKind? kind,
     String? writer,
     bool dryRun = false,
   }) =>
-      _edit(id, 'due', ItemKind.task, dryRun, (e, _) {
-        final t = e.raw as Task;
+      _edit(id, 'due', kind ?? ItemKind.task, dryRun, (e, _) {
+        final raw = e.raw;
+        if (raw is Note) {
+          if (!isCard(raw)) {
+            throw ItemServiceException(
+              'due applies to tasks and cards only; "${e.title}" is a note',
+            );
+          }
+          final p = PlanItem.fromNote(raw);
+          final cur = p.fields['due'];
+          if (due == null) {
+            p.setDue(null);
+          } else {
+            final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(due);
+            final d = m == null
+                ? null
+                : DateTime.utc(
+                    int.parse(m[1]!),
+                    int.parse(m[2]!),
+                    int.parse(m[3]!),
+                  );
+            if (d == null || d.month != int.parse(m![2]!)) {
+              throw ItemServiceException(
+                'a card due is YYYY-MM-DD (or none): $due',
+              );
+            }
+            p.setDue(d);
+          }
+          if (cur == p.fields['due']) return [];
+          p.apply();
+          return ['due: ${cur ?? '-'} -> ${p.fields['due'] ?? '-'}'];
+        }
+        if (raw is! Task) {
+          throw ItemServiceException('due applies to tasks and cards only');
+        }
+        final t = raw;
         final nd = due == null ? null : parseWhen(due);
         if (nd == t.due) return [];
         final ch = ['due: ${t.due?.value ?? '-'} -> ${nd?.value ?? '-'}'];

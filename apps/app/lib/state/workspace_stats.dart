@@ -48,8 +48,8 @@ class WorkItem {
       : taskDueDay(task!);
 }
 
-/// The work items of [tasks] and [notes] (structural and status-less notes
-/// are not items; canceled ones are left out).
+/// The work items of [tasks] and [notes] (structural notes and status-less
+/// non-card notes are not items; canceled ones are left out).
 List<WorkItem> workItems(Iterable<Task> tasks, Iterable<Note> notes) => [
   for (final t in tasks)
     WorkItem(
@@ -60,7 +60,10 @@ List<WorkItem> workItems(Iterable<Task> tasks, Iterable<Note> notes) => [
     ),
   for (final n in notes)
     if (!isStructuralNote(n))
-      if (PlanItem.fromNote(n).status case final w?)
+      // A card with no status line counts in the board's first column.
+      if (PlanItem.fromNote(n).status ??
+              (isCard(n) ? allowedStatuses.first : null)
+          case final w?)
         WorkItem(
           uid: n.uid,
           title: n.summary,
@@ -157,8 +160,16 @@ class UpcomingItem {
     required this.at,
     this.timed = false,
     this.project,
+    this.isCard = false,
+    this.spaceId,
   });
   final String uid, title;
+
+  /// A card (a status note), not a task.
+  final bool isCard;
+
+  /// The Space the item lives in, when the list spans Spaces.
+  final String? spaceId;
 
   /// Unique among the items of one list: a recurring event has one item per
   /// occurrence, so the uid alone repeats.

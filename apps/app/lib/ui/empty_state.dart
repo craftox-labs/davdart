@@ -13,7 +13,9 @@ abstract final class EmptyText {
   static const noIssues = 'No issues yet';
   static const nothingComingUp = 'Nothing coming up';
   static const nothingChanged = 'Nothing changed yet';
-  static const nothingAssigned = 'Nothing assigned to you';
+  static const nothingToday = 'Nothing due or scheduled today';
+  static const nothingToSort = 'Nothing to sort';
+  static const noProjectsOpened = 'Pin or open a project and it shows here';
   static const nothingOnThisDay = 'Nothing on this day';
 }
 

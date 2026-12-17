@@ -385,16 +385,16 @@ void main() {
       final s = await pumpTasksApp(
         t,
         tasks: [mkTask('a', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm')],
-        events: [mkEvent('e1', days: 0)],
         size: const Size(1700, 900),
       );
       await s.activateTab(null);
       await t.pumpAndSettle();
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
-      // Wide My work: the left column leads; with no Inbox rows, Assigned
-      // comes first.
-      expect(s.nav.cursorId(KeyNav.homeList), 'home-assigned-task-a');
+      // Wide Today: the left column leads; with nothing overdue, Today comes
+      // first.
+      expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'today');
+      expect(s.nav.cursorEntry(KeyNav.homeList)?.uid, 'a');
       await _press(t, LogicalKeyboardKey.enter);
       expect(s.peekUid, 'a');
     });
@@ -405,8 +405,9 @@ void main() {
         tasks: [
           mkTask('a', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
           mkTask('b', days: 0)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('c', days: 2)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
+          mkTask('d', days: 3)..extraLines.add('X-DAVDART-ASSIGNEE:tm'),
         ],
-        events: [mkEvent('e1', days: 0)],
         size: const Size(1700, 900),
       );
       await s.activateTab(null);
@@ -414,22 +415,22 @@ void main() {
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
       String? block() => s.nav.cursorEntry(KeyNav.homeList)?.block;
-      expect(block(), 'assigned');
+      expect(block(), 'today');
       for (var i = 0; i < 6; i++) {
         await _press(t, LogicalKeyboardKey.keyJ);
       }
       // Never leaves the left column however far j goes: it stops at the
-      // last row of Assigned.
-      expect(block(), 'assigned');
+      // last row of Today.
+      expect(block(), 'today');
       await _press(t, LogicalKeyboardKey.keyL);
-      expect(block(), 'calendar');
-      // The right column runs Upcoming into Recent.
+      expect(block(), 'next');
+      // The right column runs Next 7 days into Projects.
       for (var i = 0; i < 6; i++) {
         await _press(t, LogicalKeyboardKey.keyJ);
       }
-      expect(block(), 'recent');
+      expect(['next', 'projects'], contains(block()));
       await _press(t, LogicalKeyboardKey.keyH);
-      expect(['inbox', 'assigned'], contains(block()));
+      expect(['overdue', 'today', 'inbox'], contains(block()));
     });
 
     testWidgets('rail: j k move over sections, Enter picks one', (t) async {

@@ -78,6 +78,15 @@ void main() {
       expect(s.projects[0].nextDue, isNotNull);
       expect(s.upcoming.map((u) => u.uid), contains('k2'));
       expect((s.taskTotal, s.onlyTaskTotal, s.onlyTaskOpen), (3, 1, 1));
+      // A card with no status line counts, in the board's first column.
+      final bare = Note(
+        uid: 'k3',
+        summary: 'k3',
+        parentUid: 'a',
+        categories: [cardTag],
+      );
+      final s2 = _compute([], [], notes: [bare]);
+      expect((s2.taskTotal, s2.projects[0].byStatus['backlog']), (1, 1));
     },
   );
 

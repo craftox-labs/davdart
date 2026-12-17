@@ -126,8 +126,12 @@ class ItemRow extends StatelessWidget {
     required this.onPress,
     this.note,
     this.noteError = false,
+    this.trailing,
   });
   final IconData icon;
+
+  /// A control after the note (a row action such as 'Today').
+  final Widget? trailing;
   final String title;
 
   /// A short right-hand label (a day, "Overdue"); nothing when empty.
@@ -173,6 +177,10 @@ class ItemRow extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+            if (trailing != null) ...[
+              SizedBox(width: t.space.inlineGap),
+              trailing!,
             ],
           ],
         ),

@@ -33,8 +33,11 @@ import 'tab_state.dart';
 import 'tag_rules.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
+import 'home_today_rules.dart' show DockKey, dockOrder;
+import 'task_list_rules.dart' show DueBucket;
 import 'task_draft.dart';
 import 'task_rules.dart';
+import 'workspace_stats.dart' show ProjectRow, workItems;
 import 'uid.dart';
 import 'workspace_session.dart';
 import 'bulk_selection.dart';
@@ -2756,6 +2759,7 @@ class AppState extends ChangeNotifier {
 
   static const _scopeKey = 'davdart.scope.v1';
   static const _recentsKey = 'davdart.recents.v1';
+  static const _pinsKey = 'davdart.pins.v1';
 
   /// How many projects a Space remembers as recent.
   static const recentsLimit = 5;
@@ -2888,6 +2892,50 @@ class AppState extends ChangeNotifier {
       for (final uid in _recents[_spaceKey] ?? const <String>[])
         if (live.contains(uid)) uid,
     ]);
+  }
+
+  /// The projects pinned to Today's dock, in pin order, each with its Space.
+  List<DockKey> get pinnedProjects {
+    _pins ??= () {
+      final raw = prefs?.read(_pinsKey);
+      final l = raw == null || raw.isEmpty ? const [] : _tryList(raw);
+      return <DockKey>[
+        for (final e in l)
+          if (e is Map && e['s'] is String && e['u'] is String)
+            (spaceId: e['s'] as String, uid: e['u'] as String),
+      ];
+    }();
+    return List.unmodifiable(_pins!);
+  }
+
+  List<DockKey>? _pins;
+
+  static List<Object?> _tryList(String raw) {
+    try {
+      final l = jsonDecode(raw);
+      return l is List ? l : const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Whether project [uid] of the open Space is pinned.
+  bool isProjectPinned(String uid) =>
+      pinnedProjects.contains((spaceId: _spaceKey, uid: uid));
+
+  /// Pins project [uid] of the open Space to the dock, or unpins it.
+  void toggleProjectPin(String uid) {
+    final k = (spaceId: _spaceKey, uid: uid);
+    final l = [...pinnedProjects];
+    if (!l.remove(k)) l.add(k);
+    _pins = l;
+    prefs?.write(
+      _pinsKey,
+      jsonEncode([
+        for (final p in l) {'s': p.spaceId, 'u': p.uid},
+      ]),
+    );
+    notifyListeners();
   }
 
   /// The Space id the per-Space prefs are keyed by ('default' without a
@@ -3808,6 +3856,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Sets a card's due day (the `due` header line; null removes it), with Undo.
+  Future<void> setNoteDue(String uid, DateTime? day) async {
+    final n = tree.find(uid)?.note;
+    if (n == null) return;
+    final before = PlanItem.fromNote(n).fields['due'];
+    final p = PlanItem.fromNote(n.copyWith())..setDue(day);
+    if (p.fields['due'] == before) return;
+    await _save(p.apply());
+    if (error == null) {
+      _postUndo(
+        day == null
+            ? 'Due date of "${n.summary}" cleared'
+            : 'Due date of "${n.summary}" changed',
+        () => _restoreItem(uid, setNoteDue: true, noteDueRaw: before),
+      );
+    }
+  }
+
+  /// Moves a task's or card's due date to the viewer's today, with Undo.
+  Future<void> moveDueToToday(String uid, {DateTime? now}) async {
+    final today = wallDay(wallNow(now ?? DateTime.now()));
+    final t = _taskById(uid);
+    if (t != null) {
+      await setTaskDue(uid, dueOfDay(today, t.due));
+    } else {
+      await setNoteDue(uid, today);
+    }
+  }
+
   /// The one change Undo would revert, shown as a toast by the app shell.
   /// A newer change replaces it.
   BoardUndo? get pendingUndo => session.pendingUndo;
@@ -3867,6 +3944,8 @@ class AppState extends ChangeNotifier {
     String? parentUid,
     bool setTags = false,
     List<String>? tags,
+    bool setNoteDue = false,
+    String? noteDueRaw,
   }) async {
     final t = _taskById(uid);
     if (t != null) {
@@ -3915,6 +3994,13 @@ class AppState extends ChangeNotifier {
       }
     }
     if (setPriority) _setRawPriority(p, priorityRaw);
+    if (setNoteDue) {
+      if (noteDueRaw == null) {
+        p.fields.remove('due');
+      } else {
+        p.fields['due'] = noteDueRaw;
+      }
+    }
     copy = p.apply();
     if (setParent) {
       // Like [moveNote]: a move that is no longer valid (the parent went away,
@@ -5049,6 +5135,32 @@ class AppState extends ChangeNotifier {
       mainProjectUid == null &&
       workspacePage != null &&
       workspacePage != WorkspacePage.myWork;
+
+  /// A Due bucket the Today page's counts ask My issues to show: the next
+  /// My issues view opens grouped by Due and filtered to it, then forgets it.
+  DueBucket? takeMyIssuesDue() {
+    final b = _myIssuesDue;
+    _myIssuesDue = null;
+    return b;
+  }
+
+  DueBucket? _myIssuesDue;
+
+  /// Opens Home on My issues, filtered to [due] when given.
+  void showMyIssues({DueBucket? due}) {
+    _myIssuesDue = due;
+    if (_myWorkTab == MyWorkTab.tasks && due != null) {
+      // The view is already up: remount it so it takes the filter.
+      _myIssuesKey++;
+    }
+    _myWorkTab = MyWorkTab.tasks;
+    inboxDetailUid = null;
+    notifyListeners();
+  }
+
+  /// Changes when My issues must start over with a new Due filter.
+  int get myIssuesKey => _myIssuesKey;
+  int _myIssuesKey = 0;
 
   /// Which part of Home shows: the Today page or the Tasks view.
   MyWorkTab get myWorkTab => _myWorkTab;

@@ -6,7 +6,7 @@ import '../state/entity_look.dart';
 import '../state/task_list_rules.dart';
 import 'chips.dart' show StatusWordPill, priorityColorOf, statusToneOf;
 import 'home_board.dart' show kindIcon;
-import 'identity.dart' show IdentityMark;
+import 'dot_badge.dart' show AssigneeName;
 import 'empty_cell.dart';
 import 'key_nav_ui.dart';
 import 'list_page_parts.dart' show ListLead;
@@ -239,26 +239,14 @@ class _Cells {
     assigneeChip(context) ?? const EmptyCell(),
   );
 
-  /// The assignee as the identity mark and name, or null when unassigned.
+  /// The assignee (the shared [AssigneeName], hidden for the viewer as on
+  /// the board), or null.
   Widget? assigneeChip(BuildContext context) {
     final who = entry.assignee;
-    if (who == null) return null;
-    final t = tokensOf(context);
-    return Row(
+    if (who == null || who == state.meName) return null;
+    return KeyedSubtree(
       key: Key('wt-assignee-${entry.uid}'),
-      mainAxisSize: MainAxisSize.min,
-      spacing: t.space.inlineGap,
-      children: [
-        IdentityMark(agent: state.agentNames.contains(who)),
-        Flexible(
-          child: Text(
-            '@$who',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.captionStyle.copyWith(color: t.muted),
-          ),
-        ),
-      ],
+      child: AssigneeName(who),
     );
   }
 

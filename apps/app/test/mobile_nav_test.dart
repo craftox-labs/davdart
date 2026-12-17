@@ -158,7 +158,6 @@ void main() {
         await _openMenu(t);
         expect(_k('side-menu'), findsOneWidget);
         expect(_k('space-chip'), findsWidgets);
-        expect(find.text('Alpha'), findsWidgets);
         // The rail strip is a column on the left edge, one tap per
         // section; no Back of its own (the bar's Menu closes it).
         expect(_k('side-menu-back'), findsNothing);

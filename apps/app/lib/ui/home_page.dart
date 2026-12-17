@@ -3,41 +3,34 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
+import '../state/home_today_rules.dart';
 import '../state/key_nav.dart';
-import '../state/task_rules.dart';
+import '../state/task_list_rules.dart';
 import '../state/workspace_stats.dart' show UpcomingItem;
 import '../theme/tokens.dart';
-import 'key_nav_ui.dart';
-import 'parts.dart';
-import 'inbox_card.dart';
-import 'page_layout.dart';
-import 'empty_state.dart';
-import 'home_board.dart' show eventKindIcon, kindIcon;
+import 'app_row.dart';
 import 'card_link.dart';
+import 'empty_state.dart';
 import 'grid.dart';
-import 'upcoming_card.dart';
+import 'hairline.dart';
+import 'home_board.dart' show eventKindIcon, kindIcon;
+import 'inbox_card.dart';
+import 'inbox_page.dart' show InboxRow;
+import 'key_nav_ui.dart';
+import 'page_layout.dart';
+import 'parts.dart';
+import 'project_overview.dart' show StatTileData, StatTiles;
 import 'section_card.dart';
 import 'segmented.dart';
 import 'theme.dart';
+import 'upcoming_card.dart';
+import 'dock_project_row.dart';
 
-/// Home: the individual's page, across every Space. The Inbox, what is
-/// assigned to the user, the assigned items coming due, and what changed
-/// recently. It has no storage or personal lists of its own; project content
-/// stays in the project's own views.
-///
-/// One row of Home's Assigned card: [space] is the id of the Space the item
-/// lives in ('' without a catalog), [label] the Space name to show beside it
-/// (empty with one Space).
-typedef _AssignedRow = ({
-  String id,
-  String uid,
-  IconData icon,
-  String title,
-  String note,
-  String space,
-  String label,
-});
-
+/// Home > Today: "what should I do now?" for the individual, across every
+/// Space. A summary line, then Overdue, Today (items due and events as one
+/// agenda), the newest Inbox items, the next seven days and a dock of pinned
+/// and recent projects. It has no storage of its own; project content stays
+/// in the project's own views.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.state, this.now});
   final AppState state;
@@ -45,8 +38,8 @@ class HomePage extends StatefulWidget {
   /// Clock override for tests.
   final DateTime? now;
 
-  /// How many rows a preview shows before 'See all'.
-  static const preview = 5;
+  /// How many Inbox items the Inbox card previews.
+  static const inboxPreview = 3;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -54,8 +47,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   AppState get state => widget.state;
-  DateTime? get now => widget.now;
-  static const preview = HomePage.preview;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -65,18 +56,55 @@ class _HomePageState extends State<HomePage> {
 
   Widget _build(BuildContext context) {
     final t = tokensOf(context);
-    final clock = now ?? DateTime.now();
+    final clock = widget.now ?? DateTime.now();
+    final today = wallDay(wallNow(clock));
     final navRows = <NavEntry>[];
+    final openId = state.currentSpaceId ?? '';
+    bool here(String space) => space == openId || space.isEmpty;
+    String spaceLabel(String id) =>
+        state.hasManySpaces ? state.spaceName(id) ?? '' : '';
+
+    // One cross-Space entry list (tasks and cards), as My issues builds it.
+    final entries = tasksViewEntries(
+      tasks: state.allTasksAll,
+      cards: state.allCardsAll,
+      openSpaceId: openId,
+      projectOf: (_, _) => null,
+      cardTitles: const {},
+      me: state.meName,
+      now: clock,
+    );
+    final plan = planToday(
+      entries: entries,
+      events: state.allEventsAll,
+      openSpaceId: openId,
+      spaceLabel: spaceLabel,
+      now: clock,
+    );
+
+    Future<void> open(String space, String uid, OpenMode? mode) => here(space)
+        ? state.openNote(uid, mode: mode)
+        : state.openItemIn(space, uid, mode: mode);
+
+    void press(String space, String uid, {bool event = false}) {
+      if (!here(space)) {
+        state.openItemIn(space, uid);
+      } else if (event) {
+        state.clickEvent(uid);
+      } else {
+        state.clickNote(uid);
+      }
+    }
 
     /// A row that is also one row of Home's keyboard grid.
     Widget row(
       String id,
       String? uid,
       String block,
-      Future<void> Function(OpenMode? mode)? open,
+      Future<void> Function(OpenMode? mode)? openIt,
       Widget child,
     ) {
-      navRows.add(NavEntry(id, uid: uid, block: block, open: open));
+      navRows.add(NavEntry(id, uid: uid, block: block, open: openIt));
       return NavRow(
         key: Key(id),
         nav: state.nav,
@@ -86,276 +114,240 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    // --- Inbox: the capture box and the count of open items; the items
-    // themselves are read and handled on the Inbox page ---
-    final inboxCount = state.inboxCount;
+    // --- Summary: the date, and what asks for attention ---
+    final summary = Column(
+      key: const Key('home-summary'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: t.space.cardGap,
+      children: [
+        Text(
+          dayLabel(today, clock),
+          key: const Key('home-date'),
+          style: t.type.captionStyle.copyWith(color: t.muted),
+        ),
+        StatTiles(
+          keyPrefix: 'home-tile',
+          stats: [
+            StatTileData(
+              'overdue',
+              'Overdue',
+              plan.overdue.length,
+              onPress: () => state.showMyIssues(due: DueBucket.overdue),
+            ),
+            StatTileData(
+              'today',
+              'Due today',
+              plan.dueToday,
+              onPress: () => state.showMyIssues(due: DueBucket.today),
+            ),
+            StatTileData(
+              'inbox',
+              'Inbox',
+              state.inboxCount,
+              onPress: () => state.guarded(() {
+                state.openFolder(null);
+                state.showInbox();
+              }),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    // --- Overdue: mine, oldest first, each with a Today action ---
+    final overdueCard = plan.overdue.isEmpty
+        ? null
+        : SectionCard(
+            key: const Key('home-overdue'),
+            title: 'Overdue (${plan.overdue.length})',
+            children: [
+              for (final e in plan.overdue)
+                row(
+                  'home-overdue-${e.uid}',
+                  e.uid,
+                  'overdue',
+                  (mode) => open(e.spaceId ?? openId, e.uid, mode),
+                  ItemRow(
+                    icon: kindIcon(e.isTask, card: e.isCard),
+                    title: e.title,
+                    note: [
+                      dayLabel(e.due!, clock),
+                      spaceLabel(e.spaceId ?? openId),
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    noteError: true,
+                    onPress: () => press(e.spaceId ?? openId, e.uid),
+                    // Another Space's item is read-only from here.
+                    trailing: e.spaceId == null && state.editable
+                        ? KeyedSubtree(
+                            key: Key('home-overdue-today-${e.uid}'),
+                            child: CardLink(
+                              label: 'Today',
+                              onPress: () =>
+                                  state.moveDueToToday(e.uid, now: clock),
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+            ],
+          );
+
+    // --- Today: items due and events, one agenda ---
+    Widget itemRow(UpcomingItem i) {
+      final space = i.spaceId ?? openId;
+      return row(
+        'home-today-${i.id}',
+        i.uid,
+        'today',
+        (mode) => open(space, i.uid, mode),
+        ItemRow(
+          icon: i.isEvent ? eventKindIcon : kindIcon(!i.isCard, card: i.isCard),
+          title: i.title,
+          note: [
+            if (i.isEvent) i.timed ? timeLabel(i.at) : 'All day',
+            ?i.project,
+          ].join(' · '),
+          onPress: () => press(space, i.uid, event: i.isEvent),
+        ),
+      );
+    }
+
+    final todayCard = SectionCard(
+      key: const Key('home-today'),
+      title: 'Today',
+      children: [
+        if (plan.today.isEmpty)
+          EmptyState(EmptyText.nothingToday, key: const Key('home-today-empty'))
+        else
+          for (final i in plan.today) itemRow(i),
+      ],
+    );
+
+    // --- Inbox: the capture box and the newest open items ---
+    final newest = state.inboxOpen.take(HomePage.inboxPreview).toList();
     final inboxCard = SectionCard(
       key: const Key('home-inbox'),
       title: 'Inbox',
+      action: CardLink(
+        key: const Key('home-inbox-all'),
+        label: 'See all',
+        onPress: () => state.guarded(() {
+          state.openFolder(null);
+          state.showInbox();
+        }),
+      ),
       children: [
         if (state.inboxEditable)
           InboxCapture(state: state, prefix: 'home-inbox'),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: CardLink(
-            key: const Key('home-inbox-all'),
-            label: inboxCount == 0 ? 'Nothing to sort' : '$inboxCount open',
-            onPress: () => state.guarded(() {
-              state.openFolder(null);
-              state.showInbox();
-            }),
-          ),
-        ),
-      ],
-    );
-
-    // --- Assigned to me: explicit assignments anywhere in the workspace ---
-    // Unlike the personal lists above, a project's items belong here too: the
-    // card answers "what waits on me", not "what have I filed nowhere".
-    final assignedToday = wallDay(wallNow(clock));
-    String when(DateTime day) {
-      return day == assignedToday ? 'Today' : dayLabel(day);
-    }
-
-    // Home is personal: the items assigned to me in every Space, each with
-    // the name of its Space.
-    String spaceLabel(String id) =>
-        state.hasManySpaces ? state.spaceName(id) ?? '' : '';
-    final taskRows = <_AssignedRow>[
-      for (final (:spaceId, item: k) in state.assignedToMeTasksAll)
-        (
-          id: 'home-assigned-task-${k.uid}',
-          uid: k.uid,
-          icon: kindIcon(true),
-          title: k.summary,
-          note: switch (taskDueDay(k)) {
-            null => '',
-            _ when isTaskOverdue(k, clock) => 'Overdue',
-            final day => when(day),
-          },
-          space: spaceId,
-          label: spaceLabel(spaceId),
-        ),
-    ];
-    final eventRows = <_AssignedRow>[
-      for (final (:spaceId, item: o) in state.assignedToMeEventsAll(clock))
-        (
-          id: 'home-assigned-event-${o.event.uid}',
-          uid: o.event.uid,
-          icon: eventKindIcon,
-          title: o.summary,
-          note: when(wallDay(o.start)),
-          space: spaceId,
-          label: spaceLabel(spaceId),
-        ),
-    ];
-    final noteRows = <_AssignedRow>[
-      for (final (:spaceId, item: n) in state.assignedToMeNotesAll)
-        (
-          id: 'home-assigned-note-${n.uid}',
-          uid: n.uid,
-          icon: kindIcon(false),
-          title: n.summary,
-          note: when(wallDay(wallNow(n.lastModified ?? n.dtstamp))),
-          space: spaceId,
-          label: spaceLabel(spaceId),
-        ),
-    ];
-
-    // Up to two of each kind first (round-robin), then fill the remaining
-    // rows from what is left, so one kind cannot starve the others.
-    final assigned = <_AssignedRow>[];
-    final byKind = [taskRows, eventRows, noteRows];
-    final taken = [0, 0, 0];
-    while (assigned.length < preview) {
-      var added = false;
-      for (var k = 0; k < byKind.length; k++) {
-        if (assigned.length >= preview) break;
-        final list = byKind[k];
-        if (taken[k] >= list.length || taken[k] >= 2) continue;
-        assigned.add(list[taken[k]++]);
-        added = true;
-      }
-      if (!added) break;
-    }
-    if (assigned.length < preview) {
-      for (var k = 0; k < byKind.length; k++) {
-        final list = byKind[k];
-        while (taken[k] < list.length && assigned.length < preview) {
-          assigned.add(list[taken[k]++]);
-        }
-      }
-    }
-
-    final assignedTotal = taskRows.length + eventRows.length + noteRows.length;
-    final assignedCard = SectionCard(
-      key: const Key('home-assigned'),
-      title: assignedTotal == 0
-          ? 'Assigned to me'
-          : 'Assigned to me ($assignedTotal)',
-      children: [
-        if (assigned.isEmpty)
+        if (newest.isEmpty)
           EmptyState(
-            EmptyText.nothingAssigned,
-            key: const Key('home-assigned-empty'),
+            EmptyText.nothingToSort,
+            key: const Key('home-inbox-empty'),
           )
         else
-          for (final a in assigned.take(preview))
-            row(
-              a.id,
-              a.uid,
-              'assigned',
-              (mode) => a.space == state.currentSpaceId || a.space.isEmpty
-                  ? state.openNote(a.uid, mode: mode)
-                  : state.openItemIn(a.space, a.uid, mode: mode),
-              ItemRow(
-                icon: a.icon,
-                title: a.title,
-                note: [
-                  if (a.note.isNotEmpty) a.note,
-                  if (a.label.isNotEmpty) a.label,
-                ].join(' · '),
-                onPress: () {
-                  if (a.space == state.currentSpaceId || a.space.isEmpty) {
-                    state.clickNote(a.uid);
-                  } else {
-                    state.openItemIn(a.space, a.uid);
-                  }
-                },
-              ),
+          for (final (n, i) in newest.indexed) ...[
+            if (n > 0) const HairlineRule(),
+            InboxRow(
+              key: ValueKey('home-inbox-row-${i.uid}'),
+              state: state,
+              item: i,
+              now: clock,
+              wide: false,
+              showProject: false,
+              navList: KeyNav.homeList,
             ),
+          ],
       ],
     );
+    for (final i in newest) {
+      navRows.add(
+        NavEntry(
+          InboxRow.navIdOf(i.uid),
+          uid: i.uid,
+          block: 'inbox',
+          open: (mode) async {
+            if (state.narrow) {
+              state.openInboxDetail(i.uid);
+            } else {
+              await state.openInboxTarget(i, mode: mode);
+            }
+          },
+        ),
+      );
+    }
 
-    // --- Upcoming: assigned items coming due, across Spaces ---
-    final today = wallDay(wallNow(clock));
-    final spaceOfUpcoming = <String, String>{};
-    final upcomingAll = <UpcomingItem>[];
-    for (final (:spaceId, item: k) in state.assignedToMeTasksAll) {
-      final d = taskDueDay(k);
-      if (d == null || d.isBefore(today)) continue;
-      final i = UpcomingItem(
-        uid: k.uid,
-        title: k.summary,
-        isEvent: false,
-        day: d,
-        at: d,
-        project: spaceLabel(spaceId).isEmpty ? null : spaceLabel(spaceId),
-      );
-      spaceOfUpcoming[i.id] = spaceId;
-      upcomingAll.add(i);
-    }
-    for (final (:spaceId, item: o) in state.assignedToMeEventsAll(clock)) {
-      final day = wallDay(o.start);
-      if (day.isBefore(today)) continue;
-      final i = UpcomingItem(
-        uid: o.event.uid,
-        title: o.summary,
-        isEvent: true,
-        day: day,
-        at: o.start,
-        timed: !o.event.allDay,
-        project: spaceLabel(spaceId).isEmpty ? null : spaceLabel(spaceId),
-      );
-      spaceOfUpcoming[i.id] = spaceId;
-      upcomingAll.add(i);
-    }
-    upcomingAll.sort((a, b) {
-      final c = a.day.compareTo(b.day);
-      if (c != 0) return c;
-      final t = a.at.compareTo(b.at);
-      if (t != 0) return t;
-      if (a.isEvent != b.isEvent) return a.isEvent ? -1 : 1;
-      return a.title.compareTo(b.title);
-    });
-    final upcoming = upcomingAll.take(6).toList();
-    bool here(String space) => space == state.currentSpaceId || space.isEmpty;
-    final upcomingCard = UpcomingCard(
-      keyPrefix: 'home-upcoming',
-      items: upcoming,
+    // --- Next 7 days: mine and events, by day ---
+    final nextCard = UpcomingCard(
+      keyPrefix: 'home-next',
+      title: 'Next 7 days',
+      groupByDay: true,
+      items: plan.next,
       now: clock,
-      onOpen: (i) {
-        final space = spaceOfUpcoming[i.id] ?? '';
-        if (here(space)) {
-          i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid);
-        } else {
-          state.openItemIn(space, i.uid);
-        }
-      },
+      action: CardLink(
+        key: const Key('home-next-all'),
+        label: 'See all',
+        onPress: () => state.showMyIssues(),
+      ),
+      onOpen: (i) => press(i.spaceId ?? openId, i.uid, event: i.isEvent),
       // The card builds its rows later than this page publishes the keyboard
       // rows, so the entries are registered here and the card only wraps.
       wrap: (i, child) => NavRow(
-        key: Key('home-upcoming-${i.id}'),
+        key: Key('home-next-${i.id}'),
         nav: state.nav,
         list: KeyNav.homeList,
-        id: 'home-upcoming-${i.id}',
+        id: 'home-next-${i.id}',
         child: child,
       ),
     );
-    for (final i in upcoming) {
-      final space = spaceOfUpcoming[i.id] ?? '';
+    for (final i in plan.next) {
       navRows.add(
         NavEntry(
-          'home-upcoming-${i.id}',
+          'home-next-${i.id}',
           uid: i.uid,
-          block: 'calendar',
-          open: (mode) => here(space)
-              ? state.openNote(i.uid, mode: mode)
-              : state.openItemIn(space, i.uid, mode: mode),
+          block: 'next',
+          open: (mode) => open(i.spaceId ?? openId, i.uid, mode),
         ),
       );
     }
 
-    // --- Recently modified: notes and tasks across Spaces ---
-    final recent = state.recentItemsAll.take(preview).toList();
-    final recentCard = SectionCard(
-      key: const Key('home-recent'),
-      title: 'Recently modified',
+    // --- Projects: pinned first, then recent, across Spaces ---
+    final dock = state.dockProjects(clock);
+    Widget dockRow(DockProject p) => row(
+      'home-project-${p.spaceId}-${p.uid}',
+      null,
+      'projects',
+      (_) => state.openProjectIn(p.spaceId, p.uid),
+      AppRow(
+        compact: true,
+        onPress: () => state.openProjectIn(p.spaceId, p.uid),
+        child: DockProjectRow(p: p, workspace: spaceLabel(p.spaceId)),
+      ),
+    );
+    final projectsCard = SectionCard(
+      key: const Key('home-projects'),
+      title: 'Projects',
       children: [
-        if (recent.isEmpty)
+        if (dock.isEmpty)
           EmptyState(
-            EmptyText.nothingChanged,
-            key: const Key('home-recent-empty'),
+            EmptyText.noProjectsOpened,
+            key: const Key('home-projects-empty'),
           )
         else
-          for (final r in recent)
-            row(
-              'home-recent-${r.uid}',
-              r.uid,
-              'recent',
-              (mode) => here(r.spaceId)
-                  ? state.openNote(r.uid, mode: mode)
-                  : state.openItemIn(r.spaceId, r.uid, mode: mode),
-              ItemRow(
-                icon: kindIcon(r.isTask),
-                title: r.title,
-                note: [
-                  dayLabel(wallDay(wallNow(r.at))),
-                  if (spaceLabel(r.spaceId).isNotEmpty) spaceLabel(r.spaceId),
-                ].join(' · '),
-                onPress: () {
-                  if (here(r.spaceId)) {
-                    state.clickNote(r.uid);
-                  } else {
-                    state.openItemIn(r.spaceId, r.uid);
-                  }
-                },
-              ),
-            ),
+          for (final p in dock) dockRow(p),
       ],
     );
 
     state.nav.homeStacked = true;
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
-    /// Inbox and Assigned in the left column and Upcoming, then Recent, in
-    /// the right; stacked, one column runs Inbox, Assigned, Upcoming, Recent.
+    /// Overdue, Today and Inbox in the left column and Next 7 days and
+    /// Projects in the right; stacked, one column runs in that order.
     void publishNav({required bool wide}) {
       const columns = [
-        ['inbox', 'assigned'],
-        ['calendar', 'recent'],
+        ['overdue', 'today', 'inbox'],
+        ['next', 'projects'],
       ];
-      const stacked = ['inbox', 'assigned', 'calendar', 'recent'];
+      const stacked = ['overdue', 'today', 'inbox', 'next', 'projects'];
       state.nav.homeColumns = wide ? columns : const [];
       state.nav.publish(KeyNav.homeList, [
         for (final b in wide ? [for (final c in columns) ...c] : stacked)
@@ -371,35 +363,44 @@ class _HomePageState extends State<HomePage> {
         builder: (context, box) {
           final wide = box.maxWidth >= Tokens.gridBreakpoint;
           final inbox = state.supportsNotes ? inboxCard : null;
-          // The rows register as the cards build, so publish after them.
           publishNav(wide: wide);
-          return Grid12(
-            key: const Key('home-columns'),
-            cells: wide
-                ? [
-                    GridCell(
-                      span: 7,
-                      child: CardStack(children: [?inbox, assignedCard]),
-                    ),
-                    GridCell(
-                      span: 5,
-                      minWidth: t.sizes.sideColumnMin,
-                      child: CardStack(children: [upcomingCard, recentCard]),
-                    ),
-                  ]
-                : [
-                    GridCell(
-                      span: 12,
-                      child: CardStack(
-                        children: [
-                          ?inbox,
-                          assignedCard,
-                          upcomingCard,
-                          recentCard,
-                        ],
-                      ),
-                    ),
-                  ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: t.space.cardGap,
+            children: [
+              summary,
+              Grid12(
+                key: const Key('home-columns'),
+                cells: wide
+                    ? [
+                        GridCell(
+                          span: 7,
+                          child: CardStack(
+                            children: [?overdueCard, todayCard, ?inbox],
+                          ),
+                        ),
+                        GridCell(
+                          span: 5,
+                          minWidth: t.sizes.sideColumnMin,
+                          child: CardStack(children: [nextCard, projectsCard]),
+                        ),
+                      ]
+                    : [
+                        GridCell(
+                          span: 12,
+                          child: CardStack(
+                            children: [
+                              ?overdueCard,
+                              todayCard,
+                              ?inbox,
+                              nextCard,
+                              projectsCard,
+                            ],
+                          ),
+                        ),
+                      ],
+              ),
+            ],
           );
         },
       ),

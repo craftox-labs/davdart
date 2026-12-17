@@ -110,6 +110,17 @@ class PlanItem {
     return day.month == mo && day.day == d ? day : null;
   }
 
+  /// Sets the `due` field to the day [d] (`YYYY-MM-DD`); null removes it.
+  void setDue(DateTime? d) {
+    if (d == null) {
+      fields.remove('due');
+      return;
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    fields['due'] =
+        '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
+  }
+
   /// The priority as a task-style number (1, 5 or 9), or null.
   int? get priority => notePriorities[priorityWord];
 
@@ -120,8 +131,8 @@ class PlanItem {
       fields.remove('priority');
     } else {
       // Keep any extra text after the value (`high  # because x`).
-      final m = RegExp(r'^(\s*)[^\s(;,]+(.*)$')
-          .firstMatch(fields['priority'] ?? '');
+      final m =
+          RegExp(r'^(\s*)[^\s(;,]+(.*)$').firstMatch(fields['priority'] ?? '');
       fields['priority'] = m == null ? word : '${m.group(1)}$word${m.group(2)}';
     }
   }

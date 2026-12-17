@@ -88,3 +88,17 @@ ICalDate? dueAfterStart(ICalDate? due, ICalDate? start) {
   if (s == null || d == null || !s.isAfter(d)) return due;
   return dueOnDay(s, due);
 }
+
+/// The due value for a picked viewer-zone day. With a timed [existing] value
+/// the local time of day stays and the flavour is kept (Z stays Z, a TZID
+/// stays in its zone, floating stays floating). Otherwise all-day.
+ICalDate dueOfDay(DateTime d, [ICalDate? existing]) {
+  final day = ICalDate.date(d.year, d.month, d.day);
+  if (existing == null || existing.allDay) return day;
+  final l = existing.localWall;
+  if (l == null) return day;
+  return ICalDate.fromLocalWall(
+    DateTime.utc(d.year, d.month, d.day, l.hour, l.minute, l.second),
+    existing,
+  );
+}

@@ -527,7 +527,7 @@ void main() {
       // Home is the dashboard now; the notes panel still lists the Space.
       final s = t.widget<DavdartApp>(find.byType(DavdartApp)).state;
       expect(find.byKey(const Key('home-page')), findsOneWidget);
-      await t.tap(find.text('Build decisions').first);
+      s.clickNote('a');
       await t.pumpAndSettle();
       expect(find.text('Confirmed'), findsOneWidget);
       expect(s.peekUid, isNotNull);
@@ -1145,13 +1145,13 @@ void main() {
         DavdartApp(source: SpaceNoteSource(space, seed: FakeSource(sample))),
       );
       await t.pumpAndSettle();
-      await t.tap(find.text('Loose note').first);
+      t.widget<DavdartApp>(find.byType(DavdartApp)).state.clickNote('c');
       await t.pumpAndSettle();
       expect(find.text('Earlier versions (1)'), findsOneWidget);
       await t.tap(find.text('Earlier versions (1)'));
       await t.pumpAndSettle();
       expect(find.text('old words'), findsOneWidget);
-      await t.tap(find.text('Build decisions').first);
+      t.widget<DavdartApp>(find.byType(DavdartApp)).state.clickNote('a');
       await t.pumpAndSettle();
       expect(find.textContaining('Earlier versions'), findsNothing);
     });
@@ -1165,7 +1165,7 @@ void main() {
         DavdartApp(source: SpaceNoteSource(space, seed: FakeSource(sample))),
       );
       await t.pumpAndSettle();
-      await t.tap(find.text('Loose note').first);
+      t.widget<DavdartApp>(find.byType(DavdartApp)).state.clickNote('c');
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('edit-note')));
       await t.pumpAndSettle();

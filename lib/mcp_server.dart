@@ -897,8 +897,8 @@ McpServer buildMcpServer({
           'tags_add, tags_remove or tags_set (kind-* tags such as kind-card, '
           'kind-projects and kind-folder cannot be added or removed; create '
           'folders and cards with create, switch with convert). status ($_statusNote; empty '
-          'string clears it on notes and events). due is for tasks (empty '
-          'clears); priority for tasks and notes (1-4 high, 5 medium, 6-9 '
+          'string clears it on notes and events). due is for tasks and cards (a card: YYYY-MM-DD, '
+          'kept as a "due:" body line; empty clears); priority for tasks and notes (1-4 high, 5 medium, 6-9 '
           'low; -1 clears; a note keeps it as a "priority: high|medium|low" '
           'body line); start, end and location for events. assignee: a name '
           '(empty clears); assigning opens an inbox item for the new assignee, '
@@ -1577,9 +1577,9 @@ Future<Object?> _update(ItemService items, _A a, String? writer) async {
   final id = item.uid;
   final kind = item.kind;
   bool has(String k) => a.has(k);
-  if (kind != ItemKind.task && has('due')) {
+  if (kind == ItemKind.event && has('due')) {
     throw ItemServiceException(
-      'due applies to tasks only; '
+      'due applies to tasks and cards only; '
       '"${item.title}" is a ${kind.name}',
     );
   }
@@ -1653,7 +1653,13 @@ Future<Object?> _update(ItemService items, _A a, String? writer) async {
   if (has('due')) {
     final d = a.string('due')!;
     take(
-      await items.setDue(id, d.isEmpty ? null : d, writer: writer, dryRun: dry),
+      await items.setDue(
+        id,
+        d.isEmpty ? null : d,
+        kind: kind,
+        writer: writer,
+        dryRun: dry,
+      ),
     );
   }
   if (has('priority')) {

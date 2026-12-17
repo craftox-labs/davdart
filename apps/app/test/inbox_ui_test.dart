@@ -67,23 +67,25 @@ Future<AppState> _app(
   return s;
 }
 
+/// The Inbox tile's count on Today.
+String _count(WidgetTester t) =>
+    t.widget<Text>(_k('home-tile-inbox-value')).data!;
+
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 void main() {
   setUp(() => personalSections = true);
   tearDown(() => personalSections = false);
   projectTests();
-  testWidgets('Home card shows only the capture box and the open count', (
+  testWidgets('Home card shows the capture box and the newest items', (
     t,
   ) async {
     final s = await _app(t);
     expect(_ids(s), ['i2', 'i1']);
     expect(_k('home-inbox-capture'), findsOneWidget);
-    // No list of items on Home.
-    expect(_k('home-inbox-item-i1'), findsNothing);
-    expect(_k('home-inbox-item-i2'), findsNothing);
-    expect(find.text('Call the printer'), findsNothing);
-    expect(find.text('2 open'), findsOneWidget);
+    expect(_k('home-inbox-row-i1'), findsOneWidget);
+    expect(_k('home-inbox-row-i2'), findsOneWidget);
+    expect(_count(t), '2');
   });
 
   testWidgets('the capture box adds an item on Add and on Enter', (t) async {
@@ -100,8 +102,7 @@ void main() {
     expect(s.inboxOpen.first.title, 'Buy stamps');
     expect(s.inboxOpen.first.reason, InboxReason.captured);
     expect(s.inboxOpen.first.recipient, 'tm');
-    expect(find.text('4 open'), findsNothing);
-    expect(find.text('3 open'), findsOneWidget);
+    expect(_count(t), '3');
 
     final box = find.descendant(
       of: _k('home-inbox-capture'),
@@ -124,11 +125,11 @@ void main() {
     await s.closeInboxItem('i1');
     await t.pumpAndSettle();
     expect(_ids(s), ['i2']);
-    expect(find.text('1 open'), findsOneWidget);
+    expect(_count(t), '1');
     await s.reopenInboxItem('i1');
     await t.pumpAndSettle();
     expect(_ids(s), ['i2', 'i1']);
-    expect(find.text('2 open'), findsOneWidget);
+    expect(_count(t), '2');
   });
 
   testWidgets(
@@ -479,7 +480,7 @@ void main() {
   });
 
   testWidgets(
-    'Home keyboard: Inbox has no rows; the first card with rows leads',
+    'Home keyboard: the Inbox preview has rows; the first card with rows leads',
     (t) async {
       final s = await pumpTasksApp(
         t,
@@ -490,14 +491,14 @@ void main() {
       await s.activateTab(null);
       await t.pumpAndSettle();
       expect(s.nav.homeColumns, [
-        ['inbox', 'assigned'],
-        ['calendar', 'recent'],
+        ['overdue', 'today', 'inbox'],
+        ['next', 'projects'],
       ]);
       final rows = s.nav.rowsOf(KeyNav.homeList);
-      expect(rows.where((e) => e.block == 'inbox'), isEmpty);
+      expect(rows.where((e) => e.block == 'inbox'), hasLength(2));
       s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
       await t.pump();
-      expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'recent');
+      expect(s.nav.cursorEntry(KeyNav.homeList)?.block, 'inbox');
     },
   );
 

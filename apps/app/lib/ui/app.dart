@@ -514,7 +514,7 @@ class _ShellState extends State<Shell>
                   child: switch (state.workspacePage) {
                     null || WorkspacePage.myWork => switch (state.myWorkTab) {
                       MyWorkTab.tasks => TasksView(
-                        key: const ValueKey('me-tasks'),
+                        key: ValueKey('me-tasks-${state.myIssuesKey}'),
                         state: state,
                         scope: TasksScope.me,
                       ),

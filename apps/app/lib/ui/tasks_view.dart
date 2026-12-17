@@ -68,6 +68,14 @@ class _TasksViewState extends State<TasksView> {
   TasksScope get scope => widget.scope;
 
   @override
+  void initState() {
+    super.initState();
+    // Today's Overdue and Due today counts open My issues on that bucket.
+    final due = widget.scope == TasksScope.me ? state.takeMyIssuesDue() : null;
+    if (due != null) _filter = _filter.copyWith(due: {due});
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
