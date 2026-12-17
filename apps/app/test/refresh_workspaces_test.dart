@@ -18,6 +18,7 @@ class _Server {
   bool paired = false; // Notes is paired with the Cal calendar
   bool calExists = true;
   bool calReport404 = false;
+  bool newcomer = false; // a collection created elsewhere since sign-in
   bool wiped = false; // only a brand-new collection is listed
   bool truncated = false; // the home's own response says 507
   bool partial = false; // Bot answers 403 instead of being listed
@@ -47,6 +48,7 @@ class _Server {
         '</response>${wiped ? coll('/dav/tm/fresh/', 'Fresh') : ''}'
         '${wiped ? '' : coll('/dav/tm/notes/', 'Notes', extra: paired ? '<x:calendar xmlns:x="urn:davdart">cal</x:calendar>' : '')}'
         '${paired && calExists ? coll('/dav/tm/cal/', 'Cal') : ''}'
+        '${newcomer ? coll('/dav/tm/new/', 'Personal') : ''}'
         '${bot && !wiped ? coll('/dav/tm/bot/', 'Bot') : ''}'
         '${partial ? '<response><href>/dav/tm/bot/</href><propstat><prop/><status>HTTP/1.1 403 Forbidden</status></propstat></response>' : ''}'
         '</multistatus>',
@@ -78,6 +80,19 @@ Future<(AppState, SpaceCatalog, _Server)> _open([MemoryStorage? mem]) async {
 }
 
 void main() {
+  test(
+    'a collection created elsewhere is loaded as a snapshot on Refresh',
+    () async {
+      final (s, c, server) = await _open();
+      server.newcomer = true;
+      await s.refreshSpaces();
+      // Refresh starts the new Space's first read; an empty pass waits for it.
+    await s.refreshOtherSpaces(only: <String>{});
+    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+      expect(s.snapshotOf(fresh.id), isNotNull);
+    },
+  );
+
   test(
     'Refresh reports up to date, then the workspace no longer there',
     () async {

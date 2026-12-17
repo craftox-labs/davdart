@@ -1334,6 +1334,7 @@ class AppState extends ChangeNotifier {
     spacesResult = null;
     notifyListeners();
     try {
+      final known = {for (final sp in c.spaces) sp.id};
       final n = await c.refresh();
       final g = c.gone.length;
       spacesResult = c.lastListingPartial
@@ -1346,6 +1347,15 @@ class AppState extends ChangeNotifier {
       }
       final cur = c.current;
       if (connected && cur != null) await sync();
+      // A collection created elsewhere has no local copy yet: fetch it now, so
+      // Home shows its items without waiting for the next sync pass.
+      final added = {
+        for (final sp in c.spaces)
+          if (!known.contains(sp.id)) sp.id,
+      };
+      if (added.isNotEmpty) {
+        unawaited(refreshOtherSpaces(sync: true, only: added));
+      }
     } catch (e) {
       spacesResult = 'Could not refresh: $e';
     }
