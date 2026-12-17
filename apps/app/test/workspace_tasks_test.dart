@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/empty_cell.dart';
@@ -69,15 +68,6 @@ Future<dynamic> _app(
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 

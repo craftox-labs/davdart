@@ -12,17 +12,12 @@ import 'tasks_helper.dart';
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
-  tearDown(() {
-    workspaceTasksPage = true;
-    personalSections = false;
-  });
-
   testWidgets('Inbox routes land on Home, on its Inbox tab', (t) async {
     final s = await pumpTasksApp(t);
     expect(sectionDefs.any((d) => d.id == 'inbox'), isFalse);
     expect(_k('rail-inbox'), findsNothing);
     expect(s.onInboxTab, isFalse);
-    await s.openPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(s.onInboxTab, isTrue);
     expect(
@@ -60,7 +55,7 @@ void main() {
     expect(t.widget<SectionButton>(_k('rail-home')).badge, 1);
   });
 
-  testWidgets('the workspace switcher offers only the pages that are on', (
+  testWidgets('the workspace switcher offers Overview, Tasks and Calendar', (
     t,
   ) async {
     final s = await pumpTasksApp(t);
@@ -73,11 +68,6 @@ void main() {
     expect(WorkspacePageSwitcher.pagesOf(s), [
       WorkspacePage.overview,
       WorkspacePage.tasks,
-      WorkspacePage.calendar,
-    ]);
-    workspaceTasksPage = false;
-    expect(WorkspacePageSwitcher.pagesOf(s), [
-      WorkspacePage.overview,
       WorkspacePage.calendar,
     ]);
   });

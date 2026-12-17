@@ -36,7 +36,7 @@ void main() {
     await t.runAsync(() => s.deleteProject('a'));
     await t.pumpAndSettle();
     expect(s.notes.any((n) => n.uid == 'a'), isFalse);
-    expect(s.notes.any(isPersonalContainer), isFalse);
+    expect(s.notes.any(isLegacyPersonalNote), isFalse);
     expect(s.notes.firstWhere((n) => n.uid == 'n1').parentUid, isNull);
     expect(s.tasks.firstWhere((k) => k.uid == 't1').parentUid, isNull);
     expect(s.events.firstWhere((k) => k.uid == 'e1').parentUid, isNull);

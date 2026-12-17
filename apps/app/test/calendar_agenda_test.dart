@@ -1,6 +1,6 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,7 +23,7 @@ Future<AppState> _calendar(
   List<Task> tasks = const [],
 }) async {
   final s = await pumpTasksApp(t, events: events, tasks: tasks, size: size);
-  s.showPersonalPage(Section.events);
+  s.showWorkspacePage(WorkspacePage.calendar);
   await t.pumpAndSettle();
   return s;
 }
@@ -34,8 +34,6 @@ Future<void> _end(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 

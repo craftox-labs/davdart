@@ -37,6 +37,7 @@ String _calendar(String id, String name) =>
 SpaceCatalog _catalog(MemoryStorage storage, http.Client client) =>
     catalogWithPlanning(
       storage,
+      legacy: true,
       davBase: Uri.parse('https://fake.test/dav/'),
       httpClient: client,
     );
@@ -414,8 +415,9 @@ void main() {
       await c.signIn('tm', 'pw');
 
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
-      expect(c.userSpaceId, isNull);
-      expect(storage.read('davdart.me.v1'), '');
+      // The user space is a dedicated local Space, never a server one.
+      expect(c.userSpaceInfo!.onServer, isFalse);
+      expect(c.userSpaceInfo!.name, SpaceCatalog.systemSpaceName);
       expect(c.userSpaceIssue, contains('own workspace'));
 
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);

@@ -124,16 +124,13 @@ void main() {
     expect(s.notes.any((n) => n.summary == 'Stray'), isFalse);
   });
 
-  test(
-    'the Notes page falls back to Overview while off; Tasks shows',
-    () async {
-      final s = await app();
-      s.showWorkspacePage(WorkspacePage.notes);
-      expect(s.workspacePage, WorkspacePage.overview);
-      s.showWorkspacePage(WorkspacePage.tasks);
-      expect(s.workspacePage, WorkspacePage.tasks);
-      s.showWorkspacePage(WorkspacePage.calendar);
-      expect(s.workspacePage, WorkspacePage.calendar);
-    },
-  );
+  test('Overview, Tasks and Calendar are the workspace pages', () async {
+    final s = await app();
+    s.showWorkspacePage(WorkspacePage.overview);
+    expect(s.workspacePage, WorkspacePage.overview);
+    s.showWorkspacePage(WorkspacePage.tasks);
+    expect(s.workspacePage, WorkspacePage.tasks);
+    s.showWorkspacePage(WorkspacePage.calendar);
+    expect(s.workspacePage, WorkspacePage.calendar);
+  });
 }

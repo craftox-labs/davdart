@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -27,15 +26,6 @@ AppState _app(SpaceCatalog c, MemoryStorage m) => AppState(
 );
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   group('catalog', () {
     test('a new install has no Space and no current one', () {
       final c = SpaceCatalog(MemoryStorage(), planningSeed: _Seed());
@@ -56,7 +46,7 @@ void main() {
         ..write('davdart.space.v1', '{"notes":{}}')
         ..write('davdart.spaces.v1', '[{"id":"sp-1","name":"One"}]');
       final c = SpaceCatalog(m);
-      expect(c.spaces.map((s) => s.id), ['sp-1']);
+      expect(c.workspaces.map((s) => s.id), ['sp-1']);
       expect(c.current, 'sp-1');
     });
 
@@ -69,7 +59,7 @@ void main() {
 
     test('removing an ordinary Space removes only its own keys', () async {
       final m = MemoryStorage();
-      final c = catalogWithPlanning(m);
+      final c = catalogWithPlanning(m, legacy: true);
       final a = c.add('A');
       final b = c.add('B');
       for (final k in [
@@ -109,15 +99,17 @@ void main() {
         final c = SpaceCatalog(m);
         final own = c.add('My workspace');
         final a = c.add('A');
+        final sys = c.userSpaceInfo!;
         // Same dotted prefix: id "<a>.x" has keys under "sp.<a>.x.".
         final longId = '${a.id}.x';
         m.write(
           'davdart.spaces.v1',
           '[{"id":"${own.id}","name":"My workspace"},'
-              '{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"}]',
+              '{"id":"${a.id}","name":"A"},{"id":"$longId","name":"L"},'
+              '{"id":"${sys.id}","name":"${sys.name}"}]',
         );
         final c2 = SpaceCatalog(m);
-        expect(c2.userSpaceId, own.id);
+        expect(c2.userSpaceId, sys.id);
         m.write('sp.$longId.davdart.space.v1', 'keep');
         m.write('sp.${a.id}.davdart.space.v1', 'gone');
         m.write('sp.${own.id}.davdart.space.v1', 'mine');
@@ -131,7 +123,7 @@ void main() {
     test(
       'removing an open ordinary Space opens the next, else the previous',
       () async {
-        final c = catalogWithPlanning(MemoryStorage());
+        final c = catalogWithPlanning(MemoryStorage(), legacy: true);
         final a = c.add('A');
         final b = c.add('B');
         expect(c.userSpaceId, SpaceCatalog.planningId);
@@ -156,7 +148,7 @@ void main() {
       'delete an ordinary Space: the user space opens with its notes',
       () async {
         final m = MemoryStorage();
-        final c = catalogWithPlanning(m, planningSeed: _Seed());
+        final c = catalogWithPlanning(m, legacy: true, planningSeed: _Seed());
         final s = _app(c, m);
         await s.load();
         await s.createSpace('Other');
@@ -167,8 +159,8 @@ void main() {
         await s.addNote('Other body');
         expect(s.notes, hasLength(1));
         await s.deleteSpace();
-        expect(s.spaces.map((e) => e.name), ['Planning']);
-        expect(s.currentSpaceName, 'Planning');
+        expect(s.spaces, isEmpty); // Planning is the user space: not listed
+        expect(s.noWorkspace, isTrue);
         expect(s.noSpace, isFalse);
         expect(s.notes.map((n) => n.summary), ['Alpha']);
         expect(m.keys.where((k) => k.startsWith('sp.${other.id}.')), isEmpty);
@@ -178,7 +170,7 @@ void main() {
           '1',
         ); // the user space's legacy flag stays
         await s.deleteSpace(); // the user space cannot be removed
-        expect(s.currentSpaceName, 'Planning');
+        expect(s.currentSpaceId, SpaceCatalog.planningId);
         expect(s.notes.map((n) => n.summary), ['Alpha']);
       },
     );
@@ -189,35 +181,30 @@ void main() {
       final s = _app(c, m);
       await s.load();
       expect(s.noSpace, isTrue); // no Space yet: the first-run screen
-      await s.createSpace(
-        'First',
-      ); // the first local Space becomes the user space
+      await s.createSpace('First');
       final first = s.currentSpaceId!;
       expect(s.noSpace, isFalse);
       expect(s.currentSpaceName, 'First');
-      expect(c.userSpaceId, first);
+      // The first workspace comes with a hidden system Space.
+      final system = c.userSpaceId!;
+      expect(system, isNot(first));
       await s.createSpace('Second');
       final second = s.currentSpaceId!;
       await s.addNote('x');
       expect(s.notes, isNotEmpty);
       await s.deleteSpace();
-      expect(s.noSpace, isFalse);
       expect(s.currentSpaceName, 'First');
       expect(s.notes, isEmpty);
-      expect(s.editable, isTrue);
       expect(m.keys.where((k) => k.startsWith('sp.$second.')), isEmpty);
-      expect(c.userSpaceId, first);
-      expect(
-        c.spaces.map((e) => e.id),
-        contains(first),
-      ); // the user space stays
-      expect(m.read('davdart.me.v1'), first);
-      await s.deleteSpace(); // the user space is protected: no error, no change
-      expect(s.currentSpaceName, 'First');
-      expect(s.noSpace, isFalse);
-      expect(c.spaces.map((e) => e.id), contains(first));
+      await s.deleteSpace();
+      // No workspace left: the system Space stays, unlisted.
+      expect(s.noWorkspace, isTrue);
+      expect(s.currentSpaceName, isNull);
+      expect(c.userSpaceId, system);
+      expect(m.read('davdart.me.v1'), system);
       await s.createSpace('Again');
       expect(s.currentSpaceName, 'Again');
+      expect(s.noWorkspace, isFalse);
     });
 
     test('signing in with no Spaces loads the account Spaces', () async {
@@ -318,7 +305,7 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final m = MemoryStorage();
-      final c = catalogWithPlanning(m, planningSeed: _Seed());
+      final c = catalogWithPlanning(m, legacy: true, planningSeed: _Seed());
       final s = _app(c, m);
       await s.createSpace('Other');
       await s.load();
@@ -331,8 +318,8 @@ void main() {
       expect(find.textContaining('never deleted'), findsOneWidget);
       await t.tap(find.byKey(const Key('space-delete')));
       await t.pumpAndSettle();
-      expect(find.text('Create your first workspace'), findsNothing);
-      expect(s.currentSpaceName, 'Planning');
+      expect(s.noWorkspace, isTrue);
+      expect(s.currentSpaceName, isNull);
       expect(s.noSpace, isFalse);
       expect(t.takeException(), isNull);
     });
@@ -379,9 +366,10 @@ void main() {
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
 
-      expect(s.currentSpaceName, 'tm');
-      // The user space is named in the rail and listed in Account.
-      expect(find.byKey(Key('space-${own.id}')), findsOneWidget);
+      // The user space is system storage: named 'tm' but never listed.
+      expect(own.name, 'tm');
+      expect(s.currentSpaceName, isNull);
+      expect(find.byKey(Key('space-${own.id}')), findsNothing);
       expect(t.takeException(), isNull);
     });
   });

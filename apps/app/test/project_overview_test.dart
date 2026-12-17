@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
 import 'package:forui/forui.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -85,15 +84,6 @@ Future<AppState> _stateWith(WidgetTester t, List<Task> tasks) async {
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -449,9 +439,9 @@ void main() {
       await s.activateTab(null);
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      await t.tap(_k('proj-tab-events'));
+      await t.tap(_k('proj-tab-tasks'));
       await t.pumpAndSettle();
-      expect(s.projectTab('p'), ProjectTab.calendar);
+      expect(s.projectTab('p'), ProjectTab.tasks);
       // Another project opens on its own tab (Overview), not Alpha's.
       s.openProjectTab('q');
       await t.pumpAndSettle();
@@ -461,41 +451,39 @@ void main() {
       await t.tap(_k('proj-tab-notes'));
       await t.pumpAndSettle();
       expect(s.projectTab('q'), ProjectTab.notes);
-      // Back to Alpha: its Calendar tab is still its own.
+      // Back to Alpha: its Tasks tab is still its own.
       s.openProjectTab('p');
       await t.pumpAndSettle();
-      expect(s.projectTab('p'), ProjectTab.calendar);
-      expect(_k('proj-calendar-tab'), findsOneWidget);
+      expect(s.projectTab('p'), ProjectTab.tasks);
+      expect(_k('proj-tasks-tab'), findsOneWidget);
     });
 
-    testWidgets(
-      'the switcher moves between Overview, Board, Notes and Calendar',
-      (t) async {
-        final s = await _app(t);
-        expect(_k('overview-page'), findsOneWidget);
-        await t.tap(_k('proj-tab-board'));
-        await t.pumpAndSettle();
-        expect(s.mainProjectUid, 'p');
-        expect(_k('proj-board-tab'), findsOneWidget);
-        expect(_k('overview-page'), findsNothing);
-        // The Board holds cards only; this project has none yet.
-        expect(_k('board-empty'), findsOneWidget);
-        await t.tap(_k('proj-tab-notes'));
-        await t.pumpAndSettle();
-        expect(_k('proj-notes-tab'), findsOneWidget);
-        expect(find.text('Alpha note'), findsWidgets);
-        await t.tap(_k('proj-tab-events'));
-        await t.pumpAndSettle();
-        expect(_k('proj-calendar-tab'), findsOneWidget);
-        expect(find.text('Kickoff'), findsWidgets);
-        expect(s.projectTab('p'), ProjectTab.calendar);
-        await t.tap(_k('proj-tab-overview'));
-        await t.pumpAndSettle();
-        expect(_k('overview-page'), findsOneWidget);
-        expect(s.projectTab('p'), ProjectTab.overview);
-        await _end(t);
-      },
-    );
+    testWidgets('the switcher moves between Overview, Board, Tasks and Notes', (
+      t,
+    ) async {
+      final s = await _app(t);
+      expect(_k('overview-page'), findsOneWidget);
+      await t.tap(_k('proj-tab-board'));
+      await t.pumpAndSettle();
+      expect(s.mainProjectUid, 'p');
+      expect(_k('proj-board-tab'), findsOneWidget);
+      expect(_k('overview-page'), findsNothing);
+      // The Board holds cards only; this project has none yet.
+      expect(_k('board-empty'), findsOneWidget);
+      await t.tap(_k('proj-tab-notes'));
+      await t.pumpAndSettle();
+      expect(_k('proj-notes-tab'), findsOneWidget);
+      expect(find.text('Alpha note'), findsWidgets);
+      await t.tap(_k('proj-tab-tasks'));
+      await t.pumpAndSettle();
+      expect(_k('proj-tasks-tab'), findsOneWidget);
+      expect(s.projectTab('p'), ProjectTab.tasks);
+      await t.tap(_k('proj-tab-overview'));
+      await t.pumpAndSettle();
+      expect(_k('overview-page'), findsOneWidget);
+      expect(s.projectTab('p'), ProjectTab.overview);
+      await _end(t);
+    });
 
     testWidgets('the notes tab keeps a way back out of a folder', (t) async {
       final s = await _app(t);
@@ -697,8 +685,8 @@ void main() {
       await _app(t, size: const Size(320, 568));
       expect(_k('overview-page'), findsOneWidget);
       expect(_k('proj-by-status'), findsOneWidget);
-      // The switcher's four icon segments fit the phone with no overflow.
-      for (final tab in ['board', 'notes', 'events', 'overview']) {
+      // The switcher's icon segments fit the phone with no overflow.
+      for (final tab in ['board', 'tasks', 'notes', 'overview']) {
         await t.tap(_k('proj-tab-$tab'));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: tab);

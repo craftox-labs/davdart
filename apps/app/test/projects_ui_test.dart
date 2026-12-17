@@ -1,9 +1,7 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -116,16 +114,6 @@ Future<AppState> _twoSpaceApp(
 Future<void> _end(WidgetTester t) => t.pump(const Duration(seconds: 1));
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('rail and panel', () {
     testWidgets(
       'rail item opens the Projects panel with one line per project',
@@ -202,7 +190,7 @@ void main() {
     ) async {
       await _twoSpaceApp(t, currentId: 'other');
       expect(_k('rail-projects'), findsNothing);
-      expect(_k('rail-ws-planning'), findsOneWidget); // the user space too
+      expect(_k('rail-ws-planning'), findsNothing); // the user space: hidden
       final active = t.widget<SectionButton>(_k('rail-ws-other'));
       expect(active.label, 'Second');
       expect(active.avatarName, 'Second');
@@ -215,26 +203,15 @@ void main() {
     });
 
     testWidgets(
-      'the wide rail groups the user space, workspaces, then the tools',
+      'the wide rail groups Home with the workspaces, then the tools',
       (t) async {
         await _twoSpaceApp(t);
-        final keys = [
-          'rail-home',
-          'rail-notes',
-          'rail-tasks',
-          'rail-events',
-          'rail-ws-other',
-          'rail-search',
-        ];
+        final keys = ['rail-home', 'rail-ws-other', 'rail-search'];
         final ys = [for (final k in keys) t.getRect(_k(k)).top];
         expect(ys, [...ys]..sort());
-        // The user-space items sit together; the avatars and tools are set apart.
+        // Home and the avatars sit together; the tools are set apart.
         final step = ys[1] - ys[0];
-        for (var i = 2; i < 4; i++) {
-          expect(ys[i] - ys[i - 1], closeTo(step, 1));
-        }
-        expect(ys[4] - ys[3], greaterThan(step));
-        expect(ys[5] - ys[4], greaterThan(step));
+        expect(ys[2] - ys[1], greaterThan(step));
         await _end(t);
       },
     );
@@ -249,21 +226,7 @@ void main() {
       expect(s.section, Section.projects);
       expect(_k('projects-view'), findsOneWidget);
       expect(t.widget<SectionButton>(_k('rail-ws-other')).label, 'Second');
-      expect(_k('rail-ws-planning'), findsOneWidget);
-      await _end(t);
-    });
-
-    testWidgets('a user-space item mounts the user space before acting', (
-      t,
-    ) async {
-      final s = await _twoSpaceApp(t, currentId: 'other');
-      expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
-      await t.tap(_k('rail-notes'));
-      await t.pumpAndSettle();
-      expect(s.currentSpaceId, s.catalog!.userSpaceId);
-      expect(s.workspacePage, WorkspacePage.notes);
-      // The press folded the docked panel; the page is the current place.
-      expect(t.widget<SectionButton>(_k('rail-notes')).active, isTrue);
+      expect(_k('rail-ws-planning'), findsNothing);
       await _end(t);
     });
 

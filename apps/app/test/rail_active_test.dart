@@ -1,7 +1,5 @@
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -21,12 +19,14 @@ Future<(AppState, String)> _app(WidgetTester t, LayoutSide side) async {
   final storage = MemoryStorage();
   final c = catalogWithPlanning(storage);
   final other = c.add('Other');
+  c.select(other.id);
+  final third = c.add('Third');
   final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
   await s.load();
   s.setLayoutSide(side);
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
-  return (s, other.id);
+  return (s, third.id);
 }
 
 /// [id] is the one current place on the rail, drawn as the shared joined tab,
@@ -75,24 +75,14 @@ void _expectJoinedTab(WidgetTester t, String id, LayoutSide side) {
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   for (final side in LayoutSide.values) {
     testWidgets('every active rail item joins the content, ${side.name}', (
       t,
     ) async {
       final (state, other) = await _app(t, side);
 
-      // The personal group starts so that its first item is level with the
-      // page's title row. No personal page is open yet.
+      // Home starts so that its item is level with the page's title row. No
+      // workspace page is open yet.
       expect(t.getRect(_k('rail-home')).top, Tokens.light.railGroupTop);
       expect(_k('ws-page-tasks'), findsNothing);
       expect(_k('ws-page-calendar'), findsNothing);
@@ -109,47 +99,6 @@ void main() {
         closeTo(t.getCenter(_k('page-header')).dy, 1),
       );
 
-      // The second item's tab flares up onto the rule under the page's title
-      // row, so no gap is left between the curve and the rule.
-      await t.tap(_k('rail-notes'));
-      await t.pumpAndSettle();
-      final z = Tokens.light;
-      expect(
-        t.getRect(_k('rail-tab')).top - z.radii.tab,
-        closeTo(
-          t.getRect(_k('shell-panel')).top +
-              z.borders.hairline +
-              z.sizes.paneHeader,
-          1,
-        ),
-      );
-
-      // A personal page: its own page in the main area, panel folded.
-      await t.tap(_k('rail-notes'));
-      await t.pumpAndSettle();
-      expect(state.workspacePage, WorkspacePage.notes);
-      expect(state.sidebarCollapsed, isTrue);
-      _expectJoinedTab(t, 'notes', side);
-
-      // Tasks and Events take the main area too, with empty tabs and the
-      // docked panel (and its header) folded away.
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(state.workspacePage, WorkspacePage.tasks);
-      expect(state.tabs, isEmpty);
-      expect(state.sidebarCollapsed, isTrue);
-      expect(_k('home-page'), findsNothing);
-      expect(_k('side-header'), findsNothing);
-      _expectJoinedTab(t, 'tasks', side);
-      await t.tap(_k('rail-events'));
-      await t.pumpAndSettle();
-      expect(_k('ws-page-calendar'), findsOneWidget);
-      expect(state.workspacePage, WorkspacePage.calendar);
-      expect(state.sidebarCollapsed, isTrue);
-      expect(_k('side-header'), findsNothing);
-      _expectJoinedTab(t, 'events', side);
-
       // A workspace avatar, with that workspace's side panel docked.
       await t.tap(_k('rail-ws-$other'));
       await t.pumpAndSettle();
@@ -165,10 +114,10 @@ void main() {
     });
   }
 
-  testWidgets('a folded personal page keeps the same tab as a docked panel', (
-    t,
-  ) async {
+  testWidgets('a folded Home keeps the same tab as a docked panel', (t) async {
     final (state, _) = await _app(t, LayoutSide.start);
+    await state.goHome();
+    await t.pumpAndSettle();
     // The panel starts docked, but My work is showing: it alone is lit.
     expect(state.sidebarCollapsed, isFalse);
     _expectJoinedTab(t, 'home', LayoutSide.start);

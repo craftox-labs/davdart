@@ -14,83 +14,13 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
-Finder _header(String text) =>
-    find.descendant(of: _k('side-header'), matching: find.text(text));
-
 /// Tears the app down and lets forui's tooltip hide timers run out.
 Future<void> _end(WidgetTester t) async {
   await t.pump(const Duration(seconds: 1));
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('rail sections', () {
-    testWidgets('each personal item shows its page in the main area', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(t, tasks: [mkTask('a')], events: []);
-      for (final (key, page, workspacePage) in [
-        ('rail-tasks', 'ws-page-tasks', 'tasks'),
-        ('rail-notes', 'notes-list', 'notes'),
-        ('rail-events', 'ws-page-calendar', 'calendar'),
-      ]) {
-        await t.tap(_k(key));
-        await t.pumpAndSettle();
-        expect(_k(page), findsOneWidget, reason: key);
-        expect(s.workspacePage?.name, workspacePage);
-        expect(s.sidebarCollapsed, isTrue, reason: '$key folds the panel');
-        // The page owns the row: the panel's frame is gone.
-        expect(_k('side-header'), findsNothing);
-        expect(t.widget<SectionButton>(_k(key)).active, isTrue);
-        expect(_header('Tasks'), findsNothing);
-      }
-      await _end(t);
-    });
-
-    testWidgets('the rail keys keep their names as the label changes', (
-      t,
-    ) async {
-      await pumpTasksApp(t);
-      // The label (its tooltip) is Calendar; the key stays rail-events.
-      expect(t.widget<SectionButton>(_k('rail-events')).def.label, 'Calendar');
-      expect(sectionDefs.any((d) => d.id == 'events'), isTrue);
-      await _end(t);
-    });
-
-    testWidgets('a page press folds the panel and the section is kept', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(s.sidebarCollapsed, isTrue);
-      // A second press leaves the page where it is (no panel to fold).
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(s.sidebarCollapsed, isTrue);
-      // Unfolding shows the workspace's Projects panel beside the page; the
-      // docked panel's item is the one current place then, and the page's
-      // item goes dark behind it.
-      s.setSidebarCollapsed(false);
-      await t.pumpAndSettle();
-      expect(_k('projects-view'), findsOneWidget);
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(t.widget<SectionButton>(_k('rail-projects')).active, isTrue);
-      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
-      await _end(t);
-    });
-
     testWidgets('a panel section persists per viewer', (t) async {
       final prefs = MemoryStorage();
       await pumpTasksApp(t, prefs: prefs);
@@ -104,33 +34,6 @@ void main() {
       expect(s2.section, Section.settings);
       await _end(t);
     });
-
-    for (final w in [320.0, 600.0, 1280.0]) {
-      testWidgets('Tasks and Calendar pages do not overflow at $w', (t) async {
-        await pumpTasksApp(
-          t,
-          tasks: [
-            mkTask('a', days: -1, tags: ['a-long-tag-name']),
-          ],
-          size: Size(w, 900),
-        );
-        for (final sec in ['tasks', 'events']) {
-          if (w < 880) {
-            await t.tap(_k('menu'));
-            await t.pumpAndSettle();
-            await t.tap(_k('rail-$sec'));
-            await t.pumpAndSettle();
-            // The drawer closes on the page.
-            expect(_k('side-menu'), findsNothing, reason: '$sec at $w');
-          } else {
-            await t.tap(_k('rail-$sec'));
-            await t.pumpAndSettle();
-          }
-          expect(t.takeException(), isNull, reason: '$sec at $w');
-        }
-        await _end(t);
-      });
-    }
   });
 
   group('Home on the rail', () {
@@ -228,36 +131,8 @@ void main() {
       expect(s.sidebarCollapsed, isTrue);
       expect(t.widget<SectionButton>(home).active, isTrue);
       // The folded panel's section is not lit as well.
-      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
-      expect(fillOf(t, _k('rail-tasks')), isNull);
-      await _end(t);
-    });
-
-    testWidgets('another rail press shows its page over Home', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        tasks: [mkTask('a')],
-        size: const Size(1400, 900),
-      );
-      await t.tap(home);
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isTrue);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      // The page takes the main area, folded as Home leaves it.
-      expect(s.sidebarCollapsed, isTrue);
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      expect(_k('home-page'), findsNothing);
-      // Exactly one item is the current place: the page's own.
-      expect(t.widget<SectionButton>(home).active, isFalse);
-      expect(find.descendant(of: home, matching: railTab), findsNothing);
-      expect(t.widget<SectionButton>(_k('rail-tasks')).active, isTrue);
-      // Home takes the place back.
-      await t.tap(home);
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isTrue);
-      expect(_k('home-page'), findsOneWidget);
-      expect(t.widget<SectionButton>(home).active, isTrue);
+      expect(t.widget<SectionButton>(_k('rail-projects')).active, isFalse);
+      expect(fillOf(t, _k('rail-projects')), isNull);
       await _end(t);
     });
 
@@ -346,24 +221,20 @@ void main() {
       expect(c.spaces.last.hidden, isTrue);
     });
 
-    test(
-      'The user space is a workspace avatar, with no extra Projects entry',
-      () {
-        final storage = MemoryStorage();
-        final c = catalogWithPlanning(storage);
-        final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
-        expect(s.isUserSpaceMounted, isTrue);
+    test('The user space is never an avatar, with no extra Projects entry', () {
+      final storage = MemoryStorage();
+      final c = catalogWithPlanning(storage);
+      final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
 
-        final projects = railEntries(s)
-            .where((d) => d.section == Section.projects && !d.workspaceAvatar);
+      final projects = railEntries(s)
+          .where((d) => d.section == Section.projects && !d.workspaceAvatar);
 
-        expect(projects, isEmpty);
-        expect(
-          railEntries(s).map((d) => d.workspaceId),
-          contains(c.userSpaceId),
-        );
-      },
-    );
+      expect(projects, isEmpty);
+      expect(
+        railEntries(s).map((d) => d.workspaceId),
+        isNot(contains(c.userSpaceId)),
+      );
+    });
 
     testWidgets('the phone strip has no Projects entry for the user space', (
       t,
@@ -387,10 +258,10 @@ void main() {
     });
   });
 
-  group('User-space rail with another workspace mounted', () {
-    const ids = ['home', 'notes', 'tasks', 'events'];
+  group('Home with another workspace mounted', () {
+    const ids = ['home'];
 
-    testWidgets('all five entries stay and borrow no counts', (t) async {
+    testWidgets('Home stays and borrows no counts', (t) async {
       t.view.physicalSize = const Size(1400, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -410,12 +281,11 @@ void main() {
       await s.load();
       expect(await s.switchSpace('srv-cal'), isTrue);
       expect(s.supportsNotes, isFalse);
-      expect(s.isUserSpaceMounted, isFalse);
 
-      expect(railEntries(s).where(isUserSection).map((d) => d.id), ids);
+      expect(railEntries(s).where(isHomeEntry).map((d) => d.id), ids);
 
-      // The mounted workspace has an Inbox item and an unseen task, but
-      // neither may mark the user-space group's rail buttons. A calendar-only Space
+      // The mounted workspace has an Inbox item and an unseen task; its
+      // Inbox count is Home's, never a per-Space one. A calendar-only Space
       // cannot load notes, so its counts are placed in the loaded session.
       s.session.inboxNotes['i-agent'] = buildInboxNote(
         uid: 'i-agent',
@@ -447,7 +317,6 @@ void main() {
         expect(_k('rail-$id'), findsOneWidget, reason: id);
       }
       expect(t.widget<SectionButton>(_k('rail-home')).badge, 0);
-      expect(t.widget<SectionButton>(_k('rail-tasks')).dot, isFalse);
       await _end(t);
     });
   });

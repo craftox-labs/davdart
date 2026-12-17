@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -42,16 +41,6 @@ List<String> _items(WidgetTester t, String id) => [
 ];
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   testWidgets('the menu opens from the panel header, the page header and a '
       'rail avatar with the same items', (t) async {
     final (s, other, third) = await _app(t);
@@ -93,22 +82,6 @@ void main() {
     );
     await t.tap(_k('dialog-close'));
     await t.pumpAndSettle();
-    await t.pump(const Duration(seconds: 1));
-  });
-
-  testWidgets('the user space offers only Settings and Refresh', (t) async {
-    final (s, _, _) = await _app(t);
-    final user = s.catalog!.userSpaceId!;
-    await s.switchSpace(user);
-    await t.pumpAndSettle();
-    // The user space's Overview is Home (no page header menu); its personal
-    // pages carry the workspace menu like any other workspace's.
-    await t.tap(_k('rail-tasks'));
-    await t.pumpAndSettle();
-    expect(_k('ws-page-tasks'), findsOneWidget);
-    await t.tap(_k('ws-menu-$user'));
-    await t.pumpAndSettle();
-    expect(_items(t, user), ['settings', 'refresh']);
     await t.pump(const Duration(seconds: 1));
   });
 }

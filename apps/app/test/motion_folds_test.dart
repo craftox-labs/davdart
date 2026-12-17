@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
-import 'package:davdart_app/state/workspace_session.dart';
+import 'package:davdart_app/state/app_state.dart' show ProjectTab;
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/motion.dart';
 import 'package:flutter/widgets.dart';
@@ -23,11 +22,10 @@ Finder _inBody(String text) => find.descendant(
   matching: find.text(text),
 );
 
-/// The Notes page in its Tree mode: the one tree left, the shared fold rows.
+/// A project's Notes tab in its Tree mode: the one tree left, the shared fold rows.
 Future<dynamic> _tree(WidgetTester t, List<Note> notes) async {
-  final s = await pumpTasksApp(t, notes: notes);
-  await s.activateTab(null);
-  s.showWorkspacePage(WorkspacePage.notes);
+  final s = await pumpHomeApp(t, notes: notes);
+  s.setProjectTab(testProjectUid, ProjectTab.notes);
   await t.pumpAndSettle();
   await t.tap(find.byKey(const Key('wn-group')));
   await t.pumpAndSettle();
@@ -37,15 +35,6 @@ Future<dynamic> _tree(WidgetTester t, List<Note> notes) async {
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   setUp(() => Motion.off = false);
   tearDown(() => Motion.off = true);
 

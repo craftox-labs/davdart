@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -34,16 +33,6 @@ Task _task(String uid, {List<String> extra = const []}) => Task(
 );
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SeenStore', () {
@@ -128,7 +117,7 @@ void main() {
     });
 
     testWidgets('shows on items made by someone else, not on mine', (t) async {
-      final s = await pumpTasksApp(
+      final s = await pumpHomeApp(
         t,
         notes: [
           _note('n-agent', extra: _by('claude', 'agent')),
@@ -156,9 +145,8 @@ void main() {
       expect(s.isUnseen('n-old'), isFalse);
       expect(s.isUnseen('n-me'), isFalse);
 
-      // The Notes page's tree rows carry the dots.
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      // A project's Notes tab tree rows carry the dots.
+      s.setProjectTab(testProjectUid, ProjectTab.notes);
       await t.pumpAndSettle();
       await t.tap(_k('wn-group'));
       await t.pumpAndSettle();
@@ -167,10 +155,9 @@ void main() {
       expect(_k('unseen-n-agent'), findsOneWidget);
       expect(_k('unseen-n-old'), findsNothing);
       expect(_k('unseen-n-me'), findsNothing);
-      expect(_k('rail-dot'), findsWidgets);
 
       // The calendar's agenda rows too.
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       expect(_k('unseen-e-agent'), findsWidgets);
       expect(_k('unseen-e-old'), findsNothing);
@@ -203,13 +190,12 @@ void main() {
     });
 
     testWidgets('opening the item clears its dot', (t) async {
-      final s = await pumpTasksApp(
+      final s = await pumpHomeApp(
         t,
         notes: [_note('n1', extra: _by('claude', 'agent'))],
         tasks: [_task('t1', extra: _by('claude', 'agent'))],
       );
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      s.setProjectTab(testProjectUid, ProjectTab.notes);
       await t.pumpAndSettle();
       await t.tap(_k('wn-group'));
       await t.pumpAndSettle();
@@ -256,12 +242,11 @@ void main() {
     testWidgets('the context menu offers Mark as read on a dotted row', (
       t,
     ) async {
-      final s = await pumpTasksApp(
+      final s = await pumpHomeApp(
         t,
         notes: [_note('n1', extra: _by('claude', 'agent'))],
       );
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      s.setProjectTab(testProjectUid, ProjectTab.notes);
       await t.pumpAndSettle();
       await t.tap(_k('wn-group'));
       await t.pumpAndSettle();

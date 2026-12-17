@@ -17,7 +17,7 @@ Note _folder(
   categories: [
     folderTag,
     if (container) projectsTag,
-    if (personal) personalTag,
+    if (personal) 'kind-personal',
   ],
 );
 

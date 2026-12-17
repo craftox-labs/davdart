@@ -100,7 +100,7 @@ void main() {
   testWidgets('the Inbox page scroll uses the page roles', (t) async {
     // Below the split view, which scrolls its two panes instead.
     final s = await _app(t, const Size(900, 900));
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(
       _scrollPadding(t, 'ws-page-inbox'),
@@ -124,7 +124,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t, const Size(390, 800));
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await t.drag(_k('ws-page-inbox'), const Offset(0, -3000));
     await t.pumpAndSettle();

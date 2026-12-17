@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:davdart_app/ui/new_note_dialog.dart';
 import 'package:davdart_app/ui/tab_strip.dart';
@@ -22,15 +21,6 @@ final _notes = [
 ];
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   _mediumTests();
   _emptyTests();
   testWidgets('back to all projects leaves the project page', (t) async {
@@ -151,6 +141,6 @@ void _mediumTests() {
     );
     showMoveFolderDialog(ctx, s, s.notes.firstWhere((n) => n.uid == 'a'));
     await t.pumpAndSettle();
-    expect(t.widget<FItem>(_k('move-folder-personal')).enabled, isFalse);
+    expect(_k('move-folder-personal'), findsNothing);
   });
 }

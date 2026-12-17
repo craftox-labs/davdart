@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -15,8 +14,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
-
-import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
@@ -120,7 +117,6 @@ Future<void> _pump(
   WidgetTester t,
   AppState s, {
   Size size = const Size(1280, 900),
-  bool scoped = false,
   bool whole = false,
   Locale locale = const Locale('en', 'GB'),
   DateTime Function()? clock,
@@ -145,7 +141,6 @@ Future<void> _pump(
                 onGenerateRoute: (_) => PageRouteBuilder<void>(
                   pageBuilder: (_, _, _) => CalendarView(
                     state: s,
-                    scoped: scoped,
                     whole: whole,
                     now: _now,
                     clock: clock,
@@ -190,15 +185,6 @@ BoxDecoration _circle2(WidgetTester t, String id) => t
 String? _title(WidgetTester t) => t.widget<Text>(_k('calendar-month')).data;
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 
@@ -1431,23 +1417,6 @@ void main() {
     expect(s.homeDay, DateTime.utc(2026, 11, 19));
   });
 
-  testWidgets('a project Calendar drags a range too, scoped to it', (t) async {
-    final s = await _state(t);
-    await _pump(t, s, scoped: true);
-    final a = t.getCenter(_k('calendar-day-2026-11-17'));
-    final b = t.getCenter(_k('calendar-day-2026-11-19'));
-    await t.dragFrom(a, b - a);
-    await t.pumpAndSettle();
-    await t.enterText(_k('new-event-title'), 'Scoped');
-    await t.tap(_k('new-event-add'));
-    await t.pumpAndSettle();
-    final e = s.events.single;
-    expect(e.dtstart!.value, '20261117');
-    expect(e.dtend!.value, '20261120');
-    // The project's Calendar keeps its own picked day; Home's stays unset.
-    expect(s.homeDay, isNull);
-  });
-
   testWidgets('a Space without events has no range drag', (t) async {
     final s = await _noEventsState(t);
     await _pump(t, s);
@@ -1649,53 +1618,6 @@ void main() {
     expect(row.height, greaterThanOrEqualTo(sizes.calendarRowMin));
     expect(row.height, lessThanOrEqualTo(sizes.calendarCellChips));
   });
-
-  testWidgets(
-    'a project Calendar at 1265x800 keeps its day card beside the grid',
-    (t) async {
-      final s = await _state(t);
-      await _pump(t, s, size: const Size(1265, 800), scoped: true);
-      // The grid fits the height; the picked day's card is first in the column
-      // beside it, level with the grid's top, whole on screen.
-      expect(_k('calendar-day-card'), findsOneWidget);
-      expect(
-        t.getTopLeft(_k('calendar-day-card')).dy,
-        closeTo(t.getTopLeft(_k('calendar-grid')).dy, 1),
-      );
-      expect(
-        t.getBottomLeft(_k('calendar-day-card')).dy,
-        lessThanOrEqualTo(800),
-      );
-    },
-  );
-
-  testWidgets(
-    'a project Calendar puts its day card first in the column beside the grid',
-    (t) async {
-      final s = await _state(t, events: [_event('e20', 'Review', 20)]);
-      await _pump(t, s, scoped: true);
-      expect(_k('calendar-day-card'), findsOneWidget);
-      // The card is first in the column beside the grid, level with its top.
-      final card = _k('calendar-day-card');
-      expect(
-        t.getTopLeft(card).dx,
-        greaterThan(t.getTopRight(_k('calendar-grid')).dx),
-      );
-      expect(
-        t.getTopLeft(card).dy,
-        closeTo(t.getTopLeft(_k('calendar-grid')).dy, 1),
-      );
-      await t.tap(_k('calendar-day-2026-11-20'));
-      await t.pumpAndSettle();
-      expect(
-        find.descendant(of: card, matching: find.text('Review')),
-        findsOneWidget,
-      );
-      expect(_k('calendar-add-day'), findsOneWidget);
-      // The project's card keeps its own selection; Home's day is untouched.
-      expect(s.homeDay, isNull);
-    },
-  );
 
   testWidgets('a Space without events hides them and the event add', (t) async {
     final s = await _noEventsState(
@@ -1984,28 +1906,6 @@ void main() {
       await closeMenu(t);
     });
 
-    testWidgets('a project Calendar has no project filter', (t) async {
-      final s = await _state(
-        t,
-        notes: [
-          Note(
-            uid: 'pa',
-            summary: 'Alpha',
-            parentUid: _container,
-            categories: [folderTag],
-          ),
-        ],
-        events: [_event('pe', 'Alpha kickoff', 20, parent: 'pa')],
-      );
-      await _pump(t, s, scoped: true);
-      await t.tap(_k('cal-filter'));
-      await t.pumpAndSettle();
-      expect(_k('cal-filter-kind-events'), findsOneWidget);
-      expect(_k('cal-filter-project-pa'), findsNothing);
-      expect(_k('cal-filter-project-none'), findsNothing);
-      await closeMenu(t);
-    });
-
     testWidgets('a narrowed day that keeps nothing says No matches', (t) async {
       final s = await _state(t, events: [_event('e1', 'Alpha ev', 18)]);
       // Narrow: the picked day's card sits under the grid.
@@ -2056,74 +1956,9 @@ Future<AppState> _noEventsState(
   return s;
 }
 
-/// The multi-day bar (or bars) of event [uid], by week segment.
-Finder _barOf(String uid) => find.byWidgetPredicate(
-  (w) =>
-      w.key is ValueKey<String> &&
-      (w.key as ValueKey<String>).value.startsWith('calendar-bar-$uid@'),
-);
-
-/// Every day cell on screen, whole days and leading or trailing ones alike.
-Iterable<Element> get _dayCells => find
-    .byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key as ValueKey<String>).value.startsWith('calendar-day-'),
-    )
-    .evaluate();
-
-/// A point inside a bar, past its middle: a press there is a press on the bar,
-/// not on the day cell under it.
-Offset _barPoint(WidgetTester t, Finder bar) {
-  final r = t.getRect(bar);
-  return Offset(r.left + r.width * 0.8, r.center.dy);
-}
-
-/// A three-day all-day event from the day after tomorrow, so the press lands
-/// wherever the month falls on the machine's clock.
-List<Event> _threeDays() => [
-  mkEvent('visit', summary: 'Artist visit', days: 2, allDay: true, span: 3),
-];
-
 /// The tests of the app shell path: a bar pressed with a real pointer, at a
-/// wide 1265x800 window, on Home's Calendar and a project's.
+/// wide 1265x800 window, on Home's Calendar.
 void _shellGroups() {
-  const desktop = Size(1265, 800);
-
-  testWidgets('a wide pointer tap on a bar opens it: a project Calendar', (
-    t,
-  ) async {
-    final s = await pumpHomeApp(t, events: _threeDays(), size: desktop);
-    s.setProjectTab(testProjectUid, ProjectTab.calendar);
-    await t.pumpAndSettle();
-    final bar = _barOf('visit');
-    expect(bar, findsWidgets);
-    await t.tapAt(_barPoint(t, bar.first));
-    await t.pumpAndSettle();
-    expect(s.peekUid, 'visit');
-  });
-
-  testWidgets('a drag that starts on a bar is still a range drag', (t) async {
-    final s = await pumpHomeApp(t, events: _threeDays(), size: desktop);
-    s.setProjectTab(testProjectUid, ProjectTab.calendar);
-    await t.pumpAndSettle();
-    final bar = _barOf('visit');
-    final cell = t.getSize(find.byKey(_dayCells.first.widget.key!)).width;
-    // Two cells across: far past the slop, so the press is a drag. Leftwards
-    // when the bar sits in the last column, so the drag stays on the grid
-    // whatever weekday the test runs on.
-    final from = t.getCenter(bar.first);
-    final gridRight =
-        t.getRect(find.byKey(_dayCells.first.widget.key!)).left + cell * 7;
-    final dx = from.dx + cell * 2 < gridRight ? cell * 2 : -cell * 2;
-    await t.dragFrom(from, Offset(dx, 0));
-    await t.pumpAndSettle();
-    // The range, as an all-day event, is in the new-event dialog.
-    expect(_k('new-event-title'), findsOneWidget);
-    expect(t.widget<FCheckbox>(_k('new-event-allday')).value, isTrue);
-    expect(s.peekUid, isNull);
-  });
-
   testWidgets('a Week across New Year shows both years in the title', (
     t,
   ) async {

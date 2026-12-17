@@ -407,10 +407,10 @@ AppState _appState(
 /// the tile counts, the loose lists and the inbox card.
 int _home(AppState s, DateTime now) {
   var n = 0;
-  final open = s.personalOpenTasks(now);
+  final open = s.openTasks(now);
   n += open.length;
-  n += s.personalOverdue(now).length;
-  n += s.personalDoneThisWeek(now).length;
+  n += s.overdueTasks(now).length;
+  n += s.doneThisWeek(now).length;
   n += s.projectIndex.projects().length;
   bool loose(String uid) => !s.inProjectsLayer(uid);
   for (final t in open) {

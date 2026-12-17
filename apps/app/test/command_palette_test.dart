@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/action_match.dart';
@@ -54,16 +53,6 @@ AppState _twoSpaces() {
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('matching', () {
@@ -118,12 +107,10 @@ void main() {
       expect(ids.toSet().length, ids.length);
       for (final id in [
         'go.home',
-        'go.notes',
         'go.tasks',
         'go.events',
         'go.inbox',
         'go.project',
-        'go.my.tasks',
         'note.new',
         'folder.new',
         'task.new',
@@ -208,7 +195,6 @@ void main() {
       final c = ActionContext(s, t.element(find.byType(Shell)));
       await _a(s, 'go.tasks').run(c);
       expect(s.workspacePage, WorkspacePage.tasks);
-      expect(s.sidebarCollapsed, isTrue);
       await _a(s, 'setting.open-mode').run(c);
       expect(s.openMode, OpenMode.main);
       expect(_a(s, 'setting.open-mode').title, contains('Peek instead'));
@@ -243,22 +229,6 @@ void main() {
         await t.pumpAndSettle();
         expect(_k('palette'), findsNothing);
         expect(s.section, before);
-        await _end(t);
-      });
-
-      testWidgets('"Go to Notes" opens the page at $size', (t) async {
-        final s = await pumpTasksApp(t, size: size);
-        await t.tap(_k('bar-search'));
-        await t.pumpAndSettle();
-        await t.enterText(_k('palette-field'), 'go to notes');
-        await t.pump(const Duration(milliseconds: 50));
-        await t.tap(_k('palette-row-go.notes'));
-        await t.pumpAndSettle();
-        expect(_k('palette'), findsNothing);
-        // The page fills the main area; the phone's side menu stays shut.
-        expect(s.workspacePage, WorkspacePage.notes);
-        expect(_k('notes-list'), findsOneWidget);
-        expect(_k('side-menu'), findsNothing);
         await _end(t);
       });
     }
@@ -368,15 +338,15 @@ void main() {
       final s = await pumpTasksApp(t);
       await _open(t);
       await _type(t, 'go to');
-      // Go to Home, Notes, Tasks, ... in registry order: two downs from Home
-      // and one up leave Notes.
+      // Go to Home, Tasks, Calendar, ... in registry order: two downs from
+      // Home and one up leave Tasks.
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump(const Duration(milliseconds: 50));
       expect(_k('palette'), findsNothing);
-      expect(s.workspacePage, WorkspacePage.notes);
+      expect(s.workspacePage, WorkspacePage.tasks);
       await _end(t);
     });
 

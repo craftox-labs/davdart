@@ -1,5 +1,5 @@
 import 'package:davdart_app/state/nav_history.dart';
-import 'package:davdart_app/state/app_state.dart' show AppState, Section;
+import 'package:davdart_app/state/app_state.dart' show AppState;
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
@@ -23,16 +23,6 @@ const _pc = NavPlace.tab(_c);
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('NavHistory', () {
     test('push and pop come back newest first', () {
       final h = NavHistory()..push(_pa);
@@ -173,7 +163,7 @@ void main() {
 
     testWidgets('item to list to Home: Back retraces the places', (t) async {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
-      s.showPersonalPage(Section.tasks);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
       expect(s.workspacePage, WorkspacePage.tasks);
       // Home is the fallback and is never stacked.
@@ -196,29 +186,9 @@ void main() {
       expect(s.canNavBack, isFalse);
     });
 
-    testWidgets('a page remembers its folder scope across an item', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        notes: [
-          Note(uid: 'f', summary: 'Folder', categories: [folderTag]),
-          ...notes,
-        ],
-        tasks: tasks,
-        size: size,
-      );
-      s.showPersonalPage(Section.notes);
-      s.openFolder('f');
-      await s.openNote('plans');
-      await t.pumpAndSettle();
-      expect(s.navBack(), isTrue);
-      await t.pumpAndSettle();
-      expect(s.workspacePage, WorkspacePage.notes);
-      expect(s.scopeUid, 'f');
-    });
-
     testWidgets('Inbox detail: Back goes to the list, then Home', (t) async {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       // Stand in for an open detail: the stack and the stale uid both count.
       s.navHistory.push(s.currentPlace);
       s.inboxDetailUid = 'gone';
@@ -230,30 +200,9 @@ void main() {
       expect(s.onInboxTab, isTrue);
     });
 
-    testWidgets('a deleted folder scope is not a place to return to', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(
-        t,
-        notes: [
-          Note(uid: 'f', summary: 'Folder', categories: [folderTag]),
-          ...notes,
-        ],
-        tasks: tasks,
-        size: size,
-      );
-      s.showPersonalPage(Section.notes);
-      s.openFolder('f');
-      s.navHistory.push(s.currentPlace);
-      // Same page, scope gone: restoring would change nothing.
-      await t.runAsync(() => s.deleteNote('f'));
-      await t.pumpAndSettle();
-      expect(s.canNavBack, isFalse);
-    });
-
     testWidgets('showing Home starts a fresh stack', (t) async {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks, size: size);
-      s.showPersonalPage(Section.tasks);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await s.openTask('other');
       expect(s.canNavBack, isTrue);
       s.showHome();
@@ -263,7 +212,7 @@ void main() {
 
     testWidgets('wide never stacks places', (t) async {
       final s = await pumpTasksApp(t, notes: notes, tasks: tasks);
-      s.showPersonalPage(Section.tasks);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await s.openTask('other');
       await t.pumpAndSettle();
       expect(s.navHistory.isEmpty, isTrue);

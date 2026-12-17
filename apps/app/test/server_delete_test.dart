@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -88,15 +87,6 @@ bool _goEnabled(WidgetTester t) =>
     null;
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   testWidgets('the typed name gates the delete; success removes the Space', (
     t,
   ) async {

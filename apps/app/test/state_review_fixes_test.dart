@@ -181,7 +181,7 @@ void main() {
     await s.load();
     await s.createSpace('Gone');
     final id = s.currentSpaceId!;
-    final c2 = c.spaces.length; // planning + Gone
+    final c2 = c.workspaces.length; // planning + Gone
     expect(c2, 2);
     final mine = [
       'davdart.activetab.v1.$id',

@@ -1,7 +1,7 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/event_rules.dart'
     show eventAllDaySwitched, eventWhenOf;
 import 'package:davdart_app/state/note_draft.dart';
@@ -59,7 +59,7 @@ Future<AppState> _calendar(
     readOnly: readOnly,
     prefs: prefs,
   );
-  s.showPersonalPage(Section.events);
+  s.showWorkspacePage(WorkspacePage.calendar);
   await t.pumpAndSettle();
   return s;
 }
@@ -73,8 +73,6 @@ Future<void> _tapAddEvent(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
   group('Calendar agenda and dated tasks', () {
@@ -96,7 +94,7 @@ void main() {
           mkTask('done', summary: 'Already done', days: 0, status: 'COMPLETED'),
         ],
       );
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       // The card, its label and the three day groups.
       expect(_k('calendar-agenda'), findsOneWidget);
@@ -156,7 +154,7 @@ void main() {
         t,
         tasks: [mkTask('due-today', summary: 'Pay rent', days: 0)],
       );
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       expect(_k('calendar-agenda-empty'), findsNothing);
       expect(_p('agenda-task-due-today'), findsOneWidget);
@@ -270,7 +268,7 @@ void main() {
       expect(s.mainEventUid, 'review');
       expect(_k('tab-e:review'), findsOneWidget);
       s.setOpenMode(OpenMode.peek);
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       // Wall-clock gaps vary with machine load: every click is 50 ms apart.
       var ticks = 0;
@@ -365,7 +363,7 @@ void main() {
       await t.tap(_k('menu-open-main'));
       await t.pumpAndSettle();
       expect(s.mainEventUid, 'lunch');
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       await t.ensureVisible(_p('agenda-event-row-review'));
       await t.pumpAndSettle();
@@ -794,7 +792,7 @@ void main() {
       await t.runAsync(
         () => s.addEvent('Mover', start: DateTime.now().toUtc(), end: null),
       );
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       await t.tap(
         _p('agenda-event-row-${s.events.single.uid}'),
@@ -834,7 +832,7 @@ void main() {
           ],
           size: Size(w, 900),
         );
-        s.showPersonalPage(Section.events);
+        s.showWorkspacePage(WorkspacePage.calendar);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: 'page at $w');
         await t.ensureVisible(_k('calendar-add-day'));
@@ -866,22 +864,5 @@ void main() {
         await _end(t);
       });
     }
-  });
-
-  testWidgets('the personal calendar hides an event assigned to others', (
-    t,
-  ) async {
-    final theirs = Event(
-      uid: 'theirs',
-      summary: 'Their call',
-      dtstart: timedIn(1, 9),
-      dtend: timedIn(1, 10),
-      extraLines: ['X-DAVDART-ASSIGNEE:claude'],
-    );
-    final s = await _calendar(t, events: [mkEvent('mine', days: 1), theirs]);
-    expect(s.isMine(theirs), isFalse);
-    expect(_p('agenda-event-row-mine'), findsOneWidget);
-    expect(_p('agenda-event-row-theirs'), findsNothing);
-    expect(_p('assignee-theirs'), findsNothing);
   });
 }

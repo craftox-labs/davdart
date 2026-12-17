@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/key_nav.dart';
 import 'package:davdart_app/theme/tokens.dart';
@@ -74,8 +73,6 @@ String _count(WidgetTester t) =>
 List<String> _ids(AppState s) => [for (final i in s.inboxOpen) i.uid];
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   projectTests();
   testWidgets('Home card shows the capture box and the newest items', (
     t,
@@ -156,7 +153,7 @@ void main() {
   testWidgets('a wide row shows the age once, in its own column', (t) async {
     // Below the split: the table layout with its own age column.
     final s = await _app(t, size: const Size(900, 900));
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     // Wide: the source is the row's meta and the age its due column, not both.
     expect(t.widget<Text>(_k('inbox-meta-i1')).data, 'Captured');
@@ -175,7 +172,7 @@ void main() {
 
   testWidgets('the page capture box adds an item at the top', (t) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await t.enterText(
       find.descendant(
@@ -213,7 +210,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     String label(String tab) => t
         .widgetList<Text>(
@@ -263,7 +260,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-filter-badge'), findsNothing);
     await t.tap(_k('inbox-filter'));
@@ -307,7 +304,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     final box = find.descendant(
       of: _k('inbox-search'),
@@ -332,7 +329,7 @@ void main() {
         Note(uid: 'doc', summary: 'Spec', lastModified: DateTime.now().toUtc()),
       ],
     );
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-page-empty'), findsOneWidget);
     expect(find.text('Nothing in your Inbox'), findsOneWidget);
@@ -366,7 +363,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     // A captured item files; a mentioned one only opens.
     await t.tap(_k('wt-more-i1'));
@@ -398,7 +395,7 @@ void main() {
       t,
       notes: [..._notes, _item('i4', 'Idea for a note', minutesAgo: 1)],
     );
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await t.tap(_k('wt-more-i1'));
     await t.pumpAndSettle();
@@ -419,7 +416,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await t.tap(_k('wt-more-i1'));
     await t.pumpAndSettle();
@@ -443,7 +440,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(
       [for (final e in s.nav.rowsOf(KeyNav.homeList)) e.id],
@@ -468,7 +465,7 @@ void main() {
 
   testWidgets('narrow page keyboard: Enter opens the target', (t) async {
     final s = await _app(t, size: const Size(900, 900));
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-detail'), findsNothing);
     s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
@@ -520,7 +517,7 @@ void main() {
         ],
       );
       expect(t.takeException(), isNull);
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
       expect(_k('ws-page-inbox'), findsOneWidget);
       expect(_k('inbox-item-long'), findsOneWidget);
@@ -536,7 +533,7 @@ void main() {
   for (final w in [1280.0, 360.0]) {
     testWidgets('header and toolbar at ${w.toInt()} px', (t) async {
       final s = await _app(t, size: Size(w, 900));
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
       final header = t.getRect(_k('top-bar'));
       final search = t.getRect(_k('inbox-search'));
@@ -596,7 +593,7 @@ void main() {
     t,
   ) async {
     final s = await _app(t, size: const Size(390, 800));
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-capture-card'), findsNothing);
     await t.tap(_k('inbox-add'));
@@ -634,7 +631,7 @@ void projectTests() {
     ) async {
       final s = await _app(t, notes: _projNotes);
       expect(_ids(s), ['a1', 'b1', 'n1']);
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
       expect(t.widget<Text>(_k('inbox-meta-a1')).data, contains('Alpha'));
       expect(
@@ -688,7 +685,7 @@ void projectTests() {
       t,
     ) async {
       final s = await _app(t, notes: _projNotes);
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
       String? projectOf(String uid) =>
           s.inboxOpen.firstWhere((i) => i.uid == uid).projectUid;

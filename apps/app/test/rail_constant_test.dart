@@ -1,9 +1,9 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
+import 'package:davdart_app/ui/space_switcher.dart' show switcherSpaces;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -13,7 +13,8 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
-/// Planning (the user space) plus workspaces Other and Third.
+/// Planning (the user space, never listed) plus workspaces Other and Third,
+/// with Other open.
 Future<AppState> _app(WidgetTester t, {Size? size}) async {
   t.view.physicalSize = size ?? const Size(1400, 900);
   t.view.devicePixelRatio = 1;
@@ -23,7 +24,7 @@ Future<AppState> _app(WidgetTester t, {Size? size}) async {
     prefs,
     planningSeed: SeedNotes([Note(uid: 'a', summary: 'Alpha')]),
   );
-  c.add('Other');
+  c.select(c.add('Other').id);
   c.add('Third');
   final s = AppState(c.sourceFor(c.current!), prefs: prefs, catalog: c);
   await s.load();
@@ -60,39 +61,51 @@ List<String> _railKeys(WidgetTester t) {
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   testWidgets(
-    'the rail has the same children in the user space and a workspace',
+    'the rail has the same children in every workspace; the user space is not one',
     (t) async {
       final s = await _app(t);
-      final inUser = _railKeys(t);
-      expect(s.isUserSpaceMounted, isTrue);
-      final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
-      await s.switchSpace(other.id);
+      final inOther = _railKeys(t);
+      final other = s.catalog!.workspaces.firstWhere((e) => e.name == 'Other');
+      final third = s.catalog!.workspaces.firstWhere((e) => e.name == 'Third');
+      await s.switchSpace(third.id);
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isFalse);
-      final inWorkspace = _railKeys(t);
-      expect(inWorkspace, inUser);
-      expect(inUser, contains('rail-ws-${other.id}'));
-      expect(inUser, contains('rail-new-workspace'));
-      expect(inUser, isNot(contains('rail-group-divider')));
-      expect(inUser, isNot(contains('rail-projects')));
-      // Order: personal group, avatars, plus.
+      expect(_railKeys(t), inOther);
+      expect(inOther, contains('rail-ws-${other.id}'));
+      expect(inOther, contains('rail-new-workspace'));
+      expect(inOther, isNot(contains('rail-group-divider')));
+      expect(inOther, isNot(contains('rail-projects')));
+      // Order: Home, avatars, plus.
       expect(
-        inUser.indexOf('rail-events') < inUser.indexOf('rail-ws-${other.id}') &&
-            inUser.indexOf('rail-ws-${other.id}') <
-                inUser.indexOf('rail-new-workspace'),
+        inOther.indexOf('rail-home') < inOther.indexOf('rail-ws-${other.id}') &&
+            inOther.indexOf('rail-ws-${other.id}') <
+                inOther.indexOf('rail-new-workspace'),
         isTrue,
       );
       await t.pump(const Duration(seconds: 1));
     },
   );
 
+  testWidgets('the user space is system storage: not listed, still the Inbox', (
+    t,
+  ) async {
+    final s = await _app(t);
+    final user = s.catalog!.userSpaceId!;
+    expect(s.catalog!.current, isNot(user));
+    expect(_k('rail-ws-$user'), findsNothing);
+    expect(s.spaces.map((e) => e.id), isNot(contains(user)));
+    expect(switcherSpaces(s).map((e) => e.id), isNot(contains(user)));
+    // A request still lands in the user space, from the open workspace.
+    expect(await s.sendInboxRequest('crx', 'check the build'), isTrue);
+    final stored = await s.catalog!.sourceFor(user).load();
+    expect(stored.where(isInboxNote), hasLength(1));
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('only the highlight moves between workspaces', (t) async {
     final s = await _app(t);
-    final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
-    final third = s.catalog!.spaces.firstWhere((e) => e.name == 'Third');
+    final other = s.catalog!.workspaces.firstWhere((e) => e.name == 'Other');
+    final third = s.catalog!.workspaces.firstWhere((e) => e.name == 'Third');
     bool lit(String id) => t.widget<SectionButton>(_k('rail-ws-$id')).active;
     await s.switchSpace(other.id);
     s.setSection(Section.projects);
@@ -113,7 +126,7 @@ void main() {
     'the + sits under the last avatar, the same size, and opens New',
     (t) async {
       final s = await _app(t);
-      final third = s.catalog!.spaces.firstWhere((e) => e.name == 'Third');
+      final third = s.catalog!.workspaces.firstWhere((e) => e.name == 'Third');
       final avatar = t.getRect(_k('rail-ws-${third.id}'));
       final plus = t.getRect(_k('rail-new-workspace'));
       expect(plus.top, greaterThanOrEqualTo(avatar.bottom));
@@ -138,7 +151,7 @@ void main() {
       final s = await _app(t);
       // Global Home shows no workspace tab strip at all.
       if (s.showsGlobalHome) expect(_k('tab-home'), findsNothing);
-      final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
+      final other = s.catalog!.workspaces.firstWhere((e) => e.name == 'Other');
       await s.switchSpace(other.id);
       s.setSection(Section.projects);
       await t.pumpAndSettle();

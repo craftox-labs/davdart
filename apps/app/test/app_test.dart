@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/space_actions.dart';
 import 'package:davdart/davdart.dart';
 
@@ -110,16 +109,6 @@ String textOfKey(WidgetTester t, String key) =>
     t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('AppState', () {
     test('groups the board by status and filters by query and tag', () async {
       final s = AppState(filesLooseIntoGeneral: false, FakeSource(sample));
@@ -506,7 +495,7 @@ void main() {
         expect(s.savedViews.map((v) => v.name), ['mine']);
         storage.write('davdart.spaces.v1', '{broken');
         final c2 = catalogWithPlanning(storage);
-        expect(c2.spaces.map((e) => e.id), ['planning']);
+        expect(c2.workspaces.map((e) => e.id), ['planning']);
         expect(storage.read('davdart.spaces.v1.unreadable'), '{broken');
       },
     );
@@ -538,33 +527,6 @@ void main() {
       await listTab(t);
       expect(find.text('Core slice'), findsWidgets);
       expect(find.text('Loose note'), findsWidgets);
-    });
-
-    testWidgets('new note dialog adds a note and selects it', (t) async {
-      t.view.physicalSize = const Size(1400, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      final state = AppState(
-        filesLooseIntoGeneral: false,
-        SpaceNoteSource(space, seed: FakeSource(sample)),
-      );
-      await t.pumpWidget(DavdartApp(state: state));
-      await t.pumpAndSettle();
-      state.showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('ws-new-note')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('new-note-title')), 'Fresh idea');
-      await t.tap(find.byKey(const Key('new-note-add')));
-      await t.pumpAndSettle();
-      final saved = (await space.notes()).where(
-        (n) => n.summary == 'Fresh idea',
-      );
-      expect(saved, hasLength(1));
-      // A plain note has no status; a card is the work kind.
-      expect(PlanItem.fromNote(saved.single).status, isNull);
-      expect(find.text('Fresh idea'), findsWidgets);
     });
 
     test('updateNote keeps the header; deleteNote moves children up', () async {
@@ -819,7 +781,10 @@ void main() {
       await s.load();
       await s.signIn(' tm ', 'pw');
       expect(s.accountUser, 'tm');
-      expect(s.spaces.map((e) => e.name), ['Planning', 'Work', 'tm']);
+      expect(s.spaces.map((e) => e.name), [
+        'Planning',
+        'Work',
+      ]); // 'tm' is the user space
       final work = s.spaces.firstWhere((e) => e.name == 'Work');
       expect(work.onServer, isTrue);
       // Opening it attaches and pulls the server's notes.
@@ -857,8 +822,9 @@ void main() {
       server.log.clear();
       await s.switchSpace(work.id);
       await s.deleteSpace();
-      expect(s.spaces.map((e) => e.name), ['Planning', 'tm', 'Fresh', 'Cal']);
+      expect(s.spaces.map((e) => e.name), ['Planning', 'Fresh', 'Cal']);
       expect(server.log.where((e) => e.startsWith('DELETE')), isEmpty);
+      await s.switchSpace('planning'); // the open Space is never flagged gone
       await s.refreshSpaces();
       expect(s.spaces.map((e) => e.name), contains('Work'));
       // Fresh and Cal were created by MKCALENDAR but the fake server's
@@ -1085,48 +1051,6 @@ void main() {
       expect(s.tree.find(sh.uid)!.children.single.note.summary, 'Check');
     });
 
-    testWidgets('new folder dialog, scope bar and the sidebar tree', (t) async {
-      t.view.physicalSize = const Size(1400, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final storage = MemoryStorage();
-      final src = SpaceNoteSource(
-        Space(SpaceConfig(id: 's', name: 'S'), PersistentNoteStore(storage)),
-        seed: FakeSource([Note(uid: 'n', summary: 'Loose note')]),
-        flags: storage,
-      );
-      final state = AppState(filesLooseIntoGeneral: false, src);
-      await t.pumpWidget(DavdartApp(state: state));
-      await t.pumpAndSettle();
-      state.showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      // The page's New folder lives in Tree mode, beside the note plus.
-      await t.tap(find.byKey(const Key('wn-group')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('wn-group-by-tree')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('ws-new-folder')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('new-folder-title')), 'Planning');
-      await t.enterText(
-        find.byKey(const Key('new-folder-text')),
-        'Keep it short',
-      );
-      await t.tap(find.byKey(const Key('new-folder-add')));
-      await t.pumpAndSettle();
-      // The folder exists in the page's tree; the page stays where it is.
-      final folder = state.notes.firstWhere((n) => n.summary == 'Planning');
-      expect(folder.description, 'Keep it short');
-      expect(find.byKey(const Key('notes-list')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('wn-tree')),
-          matching: find.text('Planning'),
-        ),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('detail lists earlier versions kept by a merge', (t) async {
       t.view.physicalSize = const Size(1400, 900);
       t.view.devicePixelRatio = 1;
@@ -1229,11 +1153,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('rail-account')));
       await t.pumpAndSettle();
-      // The open Space is the user's own: an ordinary workspace, but with
-      // nothing to delete.
       expect(find.text('Home settings…'), findsNothing);
       expect(find.text('Workspace settings…'), findsOneWidget);
-      expect(find.text('Delete this workspace…'), findsNothing);
+      expect(find.text('Delete this workspace…'), findsOneWidget);
       expect(find.text('Delete from server…'), findsNothing);
       await t.tap(find.text('New Workspace…'));
       await t.pumpAndSettle();
@@ -1386,32 +1308,28 @@ void main() {
         ),
         findsNothing,
       );
-      // A personal item shows its page and folds the panel; the page is the
-      // active item, marked with the same joined tab as every other one.
-      await t.tap(find.byKey(const Key('rail-notes')));
+      // Home shows its page and folds the panel; the page is the active
+      // item, marked with the same joined tab as every other one.
+      await t.tap(find.byKey(const Key('rail-home')));
       await t.pumpAndSettle();
-      expect(state.workspacePage, WorkspacePage.notes);
+      expect(state.workspacePage, isNot(WorkspacePage.tasks));
       expect(
         find.descendant(
-          of: find.byKey(const Key('rail-notes')),
+          of: find.byKey(const Key('rail-home')),
           matching: find.byKey(const Key('rail-tab')),
         ),
         findsOneWidget,
       );
       expect(find.byKey(const Key('rail-tab')), findsOneWidget);
-      // The shared Notes page lists the plain notes (board items are the
-      // Tasks page's, as everywhere else).
-      expect(find.text('Loose note'), findsWidgets);
     });
 
     testWidgets('a rail press folds the panel on its page', (t) async {
       final state = await multi(t, const Size(1400, 900));
       final prefs = state.prefs!;
       expect(find.byType(Sidebar), findsOneWidget);
-      await t.tap(find.byKey(const Key('rail-notes')));
+      await t.tap(find.byKey(const Key('rail-home')));
       await t.pumpAndSettle();
       expect(state.sidebarCollapsed, isTrue);
-      expect(state.workspacePage, WorkspacePage.notes);
       expect(find.byType(Sidebar), findsNothing);
       expect(
         AppState(
@@ -1427,13 +1345,6 @@ void main() {
         t.getSize(find.byKey(const Key('shell-panel'))).width -
             2 * Tokens.light.borders.hairline,
       );
-      // Another item shows its own page, still folded.
-      await t.tap(find.byKey(const Key('rail-tasks')));
-      await t.pumpAndSettle();
-      expect(state.sidebarCollapsed, isTrue);
-      expect(state.workspacePage, WorkspacePage.tasks);
-      expect(find.byType(Sidebar), findsNothing);
-      expect(find.byKey(const Key('ws-page-tasks')), findsOneWidget);
     });
 
     testWidgets('collapsed: the active icon keeps the joined tab', (t) async {
@@ -1441,14 +1352,14 @@ void main() {
       // Away from Home, so the folded section is the one current place.
       state.openNoteTab('c');
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-notes')));
+      await t.tap(find.byKey(const Key('rail-home')));
       await t.pumpAndSettle();
       // Folded or docked, the highlight is the same tab, painted in the
       // active item token over the panel's border.
       final tab = find.byKey(const Key('rail-tab'));
       expect(tab, findsOneWidget);
       expect(
-        find.descendant(of: find.byKey(const Key('rail-notes')), matching: tab),
+        find.descendant(of: find.byKey(const Key('rail-home')), matching: tab),
         findsOneWidget,
       );
       final painter = t.widget<CustomPaint>(tab).painter! as RailTabPainter;
@@ -1669,7 +1580,7 @@ void main() {
         final mark = find.byKey(const Key('logo-mark'));
         expect(t.getSize(mark).width, tk.icons.rail);
         final glyph = find.descendant(
-          of: find.byKey(const Key('rail-notes')),
+          of: find.byKey(const Key('rail-home')),
           matching: find.byType(Icon),
         );
         expect(t.getSize(glyph).width, tk.icons.rail);
@@ -1677,15 +1588,7 @@ void main() {
           (t.getCenter(mark).dx - t.getCenter(glyph).dx).abs(),
           lessThan(1),
         );
-        final keys = [
-          'logo-slot',
-          'rail-home',
-          'rail-notes',
-          'rail-tasks',
-          'rail-events',
-          'rail-search',
-          'rail-settings',
-        ];
+        final keys = ['logo-slot', 'rail-home', 'rail-search', 'rail-settings'];
         final ys = [for (final k in keys) t.getTopLeft(find.byKey(Key(k))).dy];
         expect(ys, [...ys]..sort());
         expect(
@@ -1788,35 +1691,7 @@ void main() {
     });
   });
 
-  group('narrow layout', () {
-    testWidgets('side menu, full-screen items, Back', (t) async {
-      await pump(t, size: const Size(420, 800));
-      await t.tap(find.byKey(const Key('menu')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('side-menu')), findsOneWidget);
-      // The menu's panel is the Projects navigation: its Overview row closes
-      // the menu; the Notes page then shows in the main area.
-      await t.tap(find.byKey(const Key('projects-all')));
-      await t.pumpAndSettle();
-      t
-          .widget<DavdartApp>(find.byType(DavdartApp))
-          .state
-          .showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('side-menu')), findsNothing);
-      expect(find.byKey(const Key('notes-list')), findsOneWidget);
-      // A board item (its status is set) is the Board's, not the list's.
-      await t.tap(find.text('Loose note').last);
-      await t.pumpAndSettle();
-      expect(find.text('just text'), findsOneWidget);
-      expect(find.text('BACKLOG'), findsNothing);
-      // No arrow in the item header on narrow: the bottom bar's Back.
-      expect(byAction('Close'), findsNothing);
-      await t.tap(find.byKey(const Key('bar-back')));
-      await t.pumpAndSettle();
-      expect(find.text('just text'), findsNothing);
-    });
-  });
+  group('narrow layout', () {});
 
   group('narrow sections', () {
     testWidgets('the side menu reaches the other sections', (t) async {
@@ -1831,59 +1706,16 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('menu')));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('rail-notes')));
+      await t.tap(find.byKey(const Key('rail-home')));
       await t.pumpAndSettle();
-      // A personal item closes the menu on its page.
+      // Home closes the menu on its page.
       expect(find.byKey(const Key('side-menu')), findsNothing);
-      expect(find.byKey(const Key('notes-list')), findsOneWidget);
-      expect(find.text('Loose note'), findsWidgets);
+      expect(find.byKey(const Key('home-page')), findsOneWidget);
       sem.dispose();
     });
   });
 
   group('sidebar fixes', () {
-    testWidgets('chevron toggles and is a labelled button', (t) async {
-      final sem = t.ensureSemantics();
-      t.view.physicalSize = const Size(1400, 900);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      // The Notes page's tree (the Group menu's Tree choice).
-      final storage = MemoryStorage();
-      final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
-      final s = AppState(
-        filesLooseIntoGeneral: false,
-        SpaceNoteSource(
-          space,
-          seed: FakeSource([
-            Note(
-              uid: 'f',
-              summary: 'Plans',
-              categories: const [AppState.folderTag],
-            ),
-            Note(uid: 'n', summary: 'In the folder', parentUid: 'f'),
-          ]),
-        ),
-        prefs: storage,
-      );
-      await t.pumpWidget(DavdartApp(state: s));
-      await t.pumpAndSettle();
-      s.showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('wn-group')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('wn-group-by-tree')));
-      await t.pumpAndSettle();
-      expect(find.bySemanticsLabel('Collapse'), findsWidgets);
-      await t.tap(find.bySemanticsLabel('Collapse').first);
-      await t.pumpAndSettle();
-      expect(find.bySemanticsLabel('Expand'), findsWidgets);
-      await t.tap(find.bySemanticsLabel('Expand').first);
-      await t.pumpAndSettle();
-      expect(find.bySemanticsLabel('Collapse'), findsWidgets);
-      expect(s.workspacePage, WorkspacePage.notes);
-      sem.dispose();
-    });
-
     testWidgets('the tab page gives way to the dock when the window grows', (
       t,
     ) async {

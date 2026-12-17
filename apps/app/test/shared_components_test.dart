@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/page_header.dart';
 import 'package:davdart_app/ui/top_tab.dart';
@@ -40,8 +39,6 @@ Future<void> _pumpWidget(
 }
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   const tokens = Tokens.light;
 
   group('TopTabPill alone', () {

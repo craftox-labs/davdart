@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/theme/tokens.dart';
@@ -73,15 +72,6 @@ bool _lit(WidgetTester t, String key) => t
     .selected;
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   figures();
   homeTab();
   userSpaceAndRecurring();
@@ -298,10 +288,10 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Calendar and Notes are pages, not tabs', (t) async {
+    testWidgets('Calendar is a page, not a tab', (t) async {
       final s = await _app(t);
       final tabs = s.tabs.length;
-      for (final p in ['calendar', 'notes']) {
+      for (final p in ['calendar']) {
         await t.tap(_k('ws-tab-$p'));
         await t.pumpAndSettle();
         expect(_k('ws-page-$p'), findsOneWidget);
@@ -309,7 +299,6 @@ void main() {
         expect(find.text('Coming soon'), findsNothing);
         expect(s.tabs.length, tabs);
       }
-      expect(find.text('Every note across 3 projects'), findsNothing);
       await t.tap(_k('projects-all'));
       await t.pumpAndSettle();
       expect(_k('ws-overview'), findsOneWidget);
@@ -411,7 +400,6 @@ void homeTab() {
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.load();
       expect(await s.switchSpace(other.id), isTrue);
-      expect(s.isUserSpaceMounted, isFalse);
       return s;
     }
 
@@ -448,9 +436,6 @@ void homeTab() {
       s.showWorkspacePage(WorkspacePage.tasks);
       await s.switchSpace(b.id);
       expect(s.workspacePage, WorkspacePage.overview);
-      await s.switchSpace(c.userSpaceId!);
-      expect(s.isUserSpaceMounted, isTrue);
-      expect(s.workspacePage, WorkspacePage.myWork);
     });
 
     test('Home actions leave a workspace page', () async {
@@ -460,12 +445,12 @@ void homeTab() {
       expect(s.workspacePage, WorkspacePage.overview);
     });
 
-    test('the user space lands on My work', () async {
+    test('with only the user space, Home is the only page', () async {
       final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage);
+      final c = catalogWithPlanning(storage, legacy: true);
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.load();
-      expect(s.isUserSpaceMounted, isTrue);
+      expect(s.noWorkspace, isTrue);
       expect(s.workspacePage, WorkspacePage.myWork);
     });
   });
@@ -473,18 +458,16 @@ void homeTab() {
 
 void userSpaceAndRecurring() {
   group('user space and recurring events', () {
-    testWidgets('the user space workspace page has the header switcher', (
-      t,
-    ) async {
+    testWidgets('a workspace page has the header switcher', (t) async {
       t.view.physicalSize = const Size(1280, 900);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage);
+      c.select(c.add('Other').id);
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
       s.setSection(Section.projects);
       await t.pumpAndSettle();
       expect(_k('ws-nav-tasks'), findsNothing);
@@ -494,7 +477,7 @@ void userSpaceAndRecurring() {
       expect(s.workspacePage, WorkspacePage.overview);
       expect(_k('ws-tab-tasks'), findsOneWidget);
       expect(_k('ws-tab-calendar'), findsOneWidget);
-      expect(_k('ws-tab-notes'), findsOneWidget);
+      expect(_k('ws-tab-notes'), findsNothing);
       expect(_k('ws-overview'), findsOneWidget);
       expect(_lit(t, 'projects-all'), isTrue);
       await t.pump(const Duration(seconds: 1));

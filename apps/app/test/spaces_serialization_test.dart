@@ -46,7 +46,7 @@ void main() {
       );
       final c = SpaceCatalog(m);
       expect(
-        [for (final s in c.spaces) (s.notes, s.tasks, s.events)],
+        [for (final s in c.workspaces) (s.notes, s.tasks, s.events)],
         [
           (true, true, true), // no component fields: all three
           (true, true, true), // collection without component fields
@@ -60,6 +60,7 @@ void main() {
   test('re-saving keeps the flat shape an old reader parses', () {
     final m = MemoryStorage();
     m.write('davdart.spaces.v1', '[{"id":"a","name":"A","notes":false}]');
+    m.write('davdart.me.v1', 'a');
     final c = SpaceCatalog(m);
     c.select('a'); // forces a re-save of the list
     final saved = jsonDecode(m.read('davdart.spaces.v1')!) as List<dynamic>;

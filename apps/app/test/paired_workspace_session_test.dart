@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -22,15 +21,6 @@ SpaceCatalog pairedCatalog(MemoryStorage storage, [Account? account]) {
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   test('sourceFor passes the calendar path and sign-out clears it', () {
     final storage = MemoryStorage();
     storage.write(
@@ -44,7 +34,7 @@ void main() {
 
     c.signOut();
 
-    expect(c.spaces.single.calendar, isNull);
+    expect(c.workspaces.single.calendar, isNull);
     expect(c.sourceFor('srv-journal').calendar, isNull);
     expect(storage.read('sp.srv-journal.davdart.server.v1'), '');
   });

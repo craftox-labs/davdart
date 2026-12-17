@@ -12,9 +12,9 @@
 // the defects are listed one by one. The table is in
 // docs/2026-11-25-mobile-audit.md. apps/app/lib is not changed.
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/list_view.dart';
 import 'package:flutter/widgets.dart';
@@ -173,16 +173,6 @@ Future<void> _addDialog(WidgetTester t, String entry) async {
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   // The audit is only worth anything if an overflow in this harness reaches
   // takeException().
   testWidgets('the audit detects an overflow', (t) async {
@@ -214,15 +204,6 @@ void main() {
   for (final w in _widths) {
     final at = '@${w.toInt()}px';
 
-    testWidgets('notes page $at', (t) async {
-      final s = await _pump(t, w);
-      s.showPersonalPage(Section.notes);
-      await t.pumpAndSettle();
-      _present(t, 'notes page', w, _k('notes-list'));
-      _present(t, 'notes page', w, _k('wn-search'));
-      _clean(t, 'notes page', w);
-    });
-
     testWidgets('notes list $at', (t) async {
       final s = await _pump(t, w);
       s.setView(ViewMode.list);
@@ -244,7 +225,7 @@ void main() {
 
     testWidgets('tasks page $at', (t) async {
       final s = await _pump(t, w);
-      s.showPersonalPage(Section.tasks);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
       _present(t, 'tasks page', w, _k('ws-page-tasks'));
       _present(t, 'tasks page', w, _k('wt-row-t1'));
@@ -253,7 +234,7 @@ void main() {
 
     testWidgets('calendar page $at', (t) async {
       final s = await _pump(t, w);
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       _present(t, 'calendar page', w, _k('ws-page-calendar'));
       _present(t, 'calendar page', w, _k('agenda-event-row-e1'));

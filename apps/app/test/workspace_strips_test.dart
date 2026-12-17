@@ -13,7 +13,7 @@ import 'tasks_helper.dart';
 
 Finder _k(String k) => find.byKey(Key(k));
 
-/// Planning (the user space) holds notes a and b; Other holds note x.
+/// Planning holds notes a and b; Other holds note x.
 Future<
   ({AppState app, SpaceCatalog catalog, SpaceInfo other, MemoryStorage prefs})
 >
@@ -55,9 +55,9 @@ void main() {
       s.openNoteTab('x');
       expect(s.tabs.map((t) => t.id), ['x']);
 
-      expect(await s.switchSpace(o.catalog.userSpaceId!), isTrue);
+      expect(await s.switchSpace(SpaceCatalog.planningId), isTrue);
       expect(s.tabs.map((t) => t.id), ['a']);
-      expect(s.tabs.single.workspaceId, o.catalog.userSpaceId);
+      expect(s.tabs.single.workspaceId, SpaceCatalog.planningId);
     });
 
     test('switching back restores the workspace\'s last active tab', () async {
@@ -70,7 +70,7 @@ void main() {
 
       await s.switchSpace(o.other.id);
       expect(s.activeTab, isNull);
-      await s.switchSpace(o.catalog.userSpaceId!);
+      await s.switchSpace(SpaceCatalog.planningId);
 
       expect(s.tabs.map((t) => t.id), ['a', 'b']);
       expect(s.activeTab, const DocTab.note('a'));
@@ -81,7 +81,7 @@ void main() {
       () async {
         final o = await _open();
         final s = o.app;
-        final home = o.catalog.userSpaceId!;
+        final home = SpaceCatalog.planningId;
         s.openNoteTab('a');
 
         expect(await s.openItemIn(o.other.id, 'x'), isTrue);
@@ -134,7 +134,7 @@ void main() {
     test('workspaceHasOpenTabs reads the open strip and saved ones', () async {
       final o = await _open();
       final s = o.app;
-      final home = o.catalog.userSpaceId!;
+      final home = SpaceCatalog.planningId;
       expect(s.workspaceHasOpenTabs(home), isFalse);
       expect(s.workspaceHasOpenTabs(o.other.id), isFalse);
 
@@ -155,7 +155,7 @@ void main() {
       await s.openItemIn(o.other.id, 'x');
       // Only the open workspace's tabs are in the strip the keys walk.
       expect(s.tabs.map((t) => t.id), ['x']);
-      await s.switchSpace(o.catalog.userSpaceId!);
+      await s.switchSpace(SpaceCatalog.planningId);
       expect(s.tabs.map((t) => t.id), ['a', 'b']);
     });
   });
@@ -198,7 +198,7 @@ void main() {
       );
 
       await o.app.openItemIn(o.other.id, 'x');
-      await o.app.switchSpace(o.catalog.userSpaceId!);
+      await o.app.switchSpace(SpaceCatalog.planningId);
       await t.pumpAndSettle();
       expect(
         find.descendant(of: avatar, matching: find.byType(DotBadge)),

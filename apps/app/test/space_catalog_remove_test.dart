@@ -133,13 +133,13 @@ void main() {
 
     expect(await c.remove(one.id), isTrue);
 
-    expect(c.spaces.map((s) => s.id), [keep.id]);
+    expect(c.workspaces.map((s) => s.id), [keep.id]);
     expect(c.current, isNot(one.id));
     expect(storage.read('sp.${one.id}.davdart.space.v1'), isNull);
     expect(storage.read('sp.${one.id}.tasks.v1'), isNull);
     // The removal is saved, so a reload does not bring the Space back.
     final again = SpaceCatalog(storage, items: BrokenItemStore());
-    expect(again.spaces.map((s) => s.id), [keep.id]);
+    expect(again.workspaces.map((s) => s.id), [keep.id]);
   });
 
   test(
@@ -155,7 +155,7 @@ void main() {
       expect(await c.remove(two.id), isTrue);
 
       expect(c.current, three.id);
-      expect(c.spaces.map((s) => s.id), [one.id, three.id]);
+      expect(c.workspaces.map((s) => s.id), [one.id, three.id]);
     },
   );
 
@@ -209,7 +209,7 @@ void main() {
       items: items,
     );
     await c.signIn('tm', 'pw');
-    final id = c.spaces.single.id;
+    final id = c.workspaces.single.id;
     final record = 'sp.$id.tasks.v1/item/old';
     // The Space's own stores, as a save still in flight would hold them.
     final zombie = c.sourceFor(id);
@@ -244,7 +244,7 @@ void main() {
 
     items.release();
     await again;
-    expect(c.spaces.single.id, id);
+    expect(c.workspaces.single.id, id);
     expect(await items.read(record), isNull);
     expect(await items.read('sp.$id.tasks.v1/item/t2'), isNull);
   });
@@ -259,7 +259,7 @@ void main() {
       items: items,
     );
     await c.signIn('tm', 'pw');
-    final id = c.spaces.single.id;
+    final id = c.workspaces.single.id;
     final record = 'sp.$id.davdart.space.v1/item/n1';
     await items.write(record, '{}');
 
@@ -271,7 +271,7 @@ void main() {
     // Signing in again finds the same collection, so the Space gets its id
     // back: its stores must not load the old records as live data.
     await c.signIn('tm', 'pw');
-    expect(c.spaces.single.id, id);
+    expect(c.workspaces.single.id, id);
     expect(await items.read(record), isNull);
   });
 }

@@ -40,7 +40,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_k('menu-sheet'), findsOneWidget);
       expect(_k('projects-view'), findsNothing);
-      final home = s.catalog!.userSpaceId!;
+      final home = SpaceCatalog.planningId;
       final ys = [
         for (final id in [home, other, third])
           t.getRect(_k('switch-space-$id')).top,
@@ -53,8 +53,9 @@ void main() {
       expect(_k('switch-space-on-$other'), findsOneWidget);
       expect(_k('switch-space-on-$home'), findsNothing);
       expect(_k('switch-space-on-$third'), findsNothing);
-      // The user space is named like any workspace.
       expect(find.text('Planning'), findsWidgets);
+      // The hidden user space is not offered.
+      expect(_k("switch-space-${s.catalog!.userSpaceId}"), findsNothing);
       expect(_k('switch-delete'), findsOneWidget);
     },
   );
@@ -67,17 +68,15 @@ void main() {
     await t.pumpAndSettle();
     expect(s.currentSpaceId, third);
     expect(_k('menu-sheet'), findsNothing);
-    // The user space: ordinary settings, and there is no delete.
     await t.tap(_k('space-chip'));
     await t.pumpAndSettle();
-    final home = s.catalog!.userSpaceId!;
+    final home = SpaceCatalog.planningId;
     await t.tap(_k('switch-space-$home'));
     await t.pumpAndSettle();
     expect(s.currentSpaceId, home);
     await t.tap(_k('space-chip'));
     await t.pumpAndSettle();
     expect(find.text('Workspace settings…'), findsOneWidget);
-    expect(_k('switch-delete'), findsNothing);
     expect(_k('switch-space-on-$home'), findsOneWidget);
     expect(_k('switch-space-on-$other'), findsNothing);
   });
@@ -142,10 +141,8 @@ void main() {
     t,
   ) async {
     final (s, other, third) = await _app(t);
-    // The seeded note lives in the user's own Space: open it there, then
-    // leave.
+    // The seeded note lives in Planning: open it there, then leave.
     final plan = SpaceCatalog.planningId;
-    expect(plan, s.catalog!.userSpaceId);
     await s.switchSpace(plan);
     s.openNoteTab('a');
     await s.switchSpace(other);
@@ -179,7 +176,7 @@ void main() {
     t,
   ) async {
     final (s, other, _) = await _app(t);
-    final home = s.catalog!.userSpaceId!;
+    final home = SpaceCatalog.planningId;
     await s.switchSpace(home);
     s.openNoteTab('a');
     await s.switchSpace(other);

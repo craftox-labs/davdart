@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/data/space_catalog.dart';
@@ -73,16 +72,6 @@ Future<(AppState, SpaceInfo)> _catalogApp(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('modes', () {
     test('prefixes pick a mode and Tab cycles three of them', () {
       expect(PaletteMode.forPrefix('/'), PaletteMode.all);
@@ -289,9 +278,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('g t is scoped to the Space you are in; My Tasks is not', (
-      t,
-    ) async {
+    testWidgets('g t opens the Tasks of the Space you are in', (t) async {
       final (s, other) = await _catalogApp(t);
       await t.runAsync(() => s.switchSpace(other.id));
       await t.pumpAndSettle();
@@ -300,16 +287,6 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyT);
       await t.pumpAndSettle();
       expect(s.inWorkspace, isTrue, reason: 'still in the workspace');
-      expect(s.workspacePage, WorkspacePage.tasks);
-      // The personal page is a palette action away.
-      final mine = buildActions(s).firstWhere((a) => a.id == 'go.my.tasks');
-      expect(mine.enabled(s), isTrue);
-      await _openPalette(t);
-      await t.enterText(_k('palette-field'), 'my tasks');
-      await t.pump(_ms);
-      await t.tap(_k('palette-row-go.my.tasks'));
-      await t.pumpAndSettle();
-      expect(s.isUserSpaceMounted, isTrue);
       expect(s.workspacePage, WorkspacePage.tasks);
       await t.pump(const Duration(seconds: 1));
     });
