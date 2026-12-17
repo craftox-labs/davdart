@@ -6,26 +6,30 @@ import 'page_header.dart' show PageSwitcherRow;
 import 'package:forui/forui.dart';
 
 import 'about_card.dart';
-import 'activity_section.dart' show ActivityRow, showHistoryDialog;
+import 'activity_section.dart' show showHistoryDialog;
 import 'card_link.dart';
 import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
+import '../state/portfolio_rules.dart';
 import '../state/project_status.dart';
 import '../state/workspace_stats.dart';
 import 'calendar_view.dart';
 import 'grid.dart';
 import 'home_board.dart';
 import 'notes_list_page.dart';
-import 'empty_state.dart';
 import 'card_box.dart';
-import 'comments_section.dart';
+import 'comments_section.dart' show showCommentDialog;
 import 'note_inline.dart' show noteInlineValue;
 import 'parts.dart' show ItemRow, ParentCrumb;
 import 'property/property_defs.dart';
-import 'section_card.dart' show CardHeader, SectionCard, tilePadding;
+import 'section_card.dart' show CardHeader, tilePadding;
 import 'page_layout.dart';
-import 'tasks_by_status_card.dart';
+import 'status_breakdown_card.dart';
+import 'status_update_card.dart';
+import 'recent_activity_card.dart';
+import 'progress_bar.dart';
+import 'chips.dart' show HealthPill, StatusPill;
 import 'tasks_view.dart';
 import '../state/task_list_rules.dart' show TasksScope;
 import 'upcoming_card.dart';
@@ -240,61 +244,102 @@ class _OverviewTab extends StatelessWidget {
               }
             },
           );
-    // The figures about tasks open the project's Tasks view.
-    final toBoard = uid == null || !state.supportsTasks
-        ? null
-        : () => state.guarded(() => state.setProjectTab(uid, ProjectTab.tasks));
-    final tiles = StatTiles(
-      keyPrefix: 'proj-tile',
-      spread: true,
-      stats: [
-        StatTileData(
-          'rate',
-          'Completion rate',
-          s.completionRate,
-          onPress: toBoard,
-          valueText: '${s.completionRate}%',
-          caption: '${s.taskDone} of ${s.taskTotal} tasks done',
+    final items = workItems(
+      [
+        for (final k in state.tasks)
+          if (project != null && state.taskIsUnder(k, project)) k,
+      ],
+      [
+        for (final n in state.notes)
+          if (project != null &&
+              state.projectIndex.projectOf(n.uid)?.uid == project)
+            n,
+      ],
+    );
+    final cards = cardsByStatus(items);
+    final cardTotal = cards.values.fold(0, (a, b) => a + b);
+    final updates = project == null
+        ? const <Note>[]
+        : updatesOf(project, state.updateNotes);
+    final latest = updates.isEmpty ? null : updates.first;
+    final missing = updateMissing(latest, clock, hasOpenWork: s.taskOpen > 0);
+    final header = DetailsCard(
+      state: state,
+      uid: uid,
+      keyPrefix: 'proj-detail',
+      title: 'Project',
+      now: clock,
+      rows: [
+        DetailSpec.widget(
+          'status',
+          'Status',
+          Props.status.icon,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StatusPill(
+              ProjectStatus.of(total: s.taskTotal, finished: s.taskDone),
+              key: const Key('proj-detail-status'),
+            ),
+          ),
         ),
-        StatTileData(
-          'tasks',
-          'Tasks',
-          s.taskTotal,
-          onPress: toBoard,
-          caption: '${s.taskOpen} open',
+        DetailSpec.widget(
+          'health',
+          'Health',
+          FLucideIcons.heartPulse,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: HealthPill(
+              latest == null ? null : healthOf(latest),
+              key: const Key('proj-detail-health'),
+            ),
+          ),
         ),
-        StatTileData(
-          'overdue',
-          'Overdue',
-          project == null ? 0 : state.overdueIn(project, clock).length,
-          onPress: toBoard,
+        DetailSpec.date('start', 'Start', Props.start.icon, 'start'),
+        DetailSpec.date('due', 'Due', Props.due.icon, 'due'),
+        DetailSpec.widget(
+          'progress',
+          'Cards',
+          FLucideIcons.listChecks,
+          Row(
+            spacing: t.space.inlineGap,
+            children: [
+              Expanded(
+                child: ProjectProgressBar(
+                  cardTotal == 0 ? 0 : (cards['done'] ?? 0) / cardTotal,
+                  key: const Key('proj-detail-bar'),
+                ),
+              ),
+              Text(
+                cardTotal == 0 ? '—' : '${cards['done'] ?? 0}/$cardTotal',
+                key: const Key('proj-detail-cards'),
+                style: t.type.captionStyle.copyWith(color: t.muted),
+              ),
+            ],
+          ),
         ),
       ],
     );
-    final byStatus = TasksByStatusCard(stats: s, keyPrefix: 'proj');
+    final updateCard = uid == null
+        ? const SizedBox.shrink()
+        : StatusUpdateCard(
+            state: state,
+            projectUid: uid,
+            now: clock,
+            missing: missing,
+          );
+    final boardProgress = StatusBreakdownCard(
+      keyPrefix: 'proj',
+      title: 'Board progress',
+      byStatus: cards,
+      total: cardTotal,
+      empty: 'No cards yet',
+    );
     final upcoming = UpcomingCard(
       keyPrefix: 'overview-upcoming',
       items: s.upcoming,
       now: clock,
       onOpen: (i) =>
           i.isEvent ? state.clickEvent(i.uid) : state.clickTask(i.uid),
-    );
-    final details = DetailsCard(
-      state: state,
-      uid: uid,
-      keyPrefix: 'proj-detail',
-      now: clock,
-      rows: [
-        DetailSpec.derived(
-          'status',
-          'Status',
-          Props.status.icon,
-          ProjectStatus.of(total: s.taskTotal, finished: s.taskDone).label,
-          textKey: const Key('proj-detail-status'),
-        ),
-        DetailSpec.date('start', 'Start', Props.start.icon, 'start'),
-        DetailSpec.date('due', 'Due', Props.due.icon, 'due'),
-      ],
     );
     final recent = _Recent(
       state: state,
@@ -305,7 +350,8 @@ class _OverviewTab extends StatelessWidget {
       now: clock,
     );
     // The workspace Overview's grid: 7 columns beside 5, stacked below the
-    // grid breakpoint, one card gap everywhere.
+    // grid breakpoint, one card gap everywhere. Narrow order: header, About,
+    // Status update, Board progress, Upcoming, Activity.
     return PageScroll(
       key: const Key('overview-page'),
       fab: true,
@@ -314,25 +360,13 @@ class _OverviewTab extends StatelessWidget {
           GridCell(
             span: 7,
             child: CardStack(
-              children: [
-                tiles,
-                about,
-                byStatus,
-                upcoming,
-                if (uid != null)
-                  CommentsSection(
-                    state: state,
-                    uid: uid,
-                    limit: 5,
-                    boxed: true,
-                  ),
-              ],
+              children: [header, about, updateCard, boardProgress],
             ),
           ),
           GridCell(
             span: 5,
             minWidth: t.sizes.sideColumnMin,
-            child: CardStack(children: [details, recent]),
+            child: CardStack(children: [upcoming, recent]),
           ),
         ],
       ),
@@ -592,11 +626,12 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// What changed in the project, newest first: its activity feed (who did it,
-/// what, when) as compact [ActivityRow]s, each opening its item. Items with no
-/// activity entry (older data) still appear, by their last-modified time, so
-/// the card is never emptier than the plain modified list was; the two kinds
-/// are merged on time. The header's History opens the full dialog.
+/// What changed in the project, newest first, as one feed: its activity log
+/// (who did it, what, when), the project's comments, and items with no log
+/// entry (older data) by their last-modified time, so the card is never
+/// emptier than the plain modified list was. Built on the shared
+/// [RecentActivityCard]; the header's History opens the full dialog and
+/// Comment writes a project comment.
 class _Recent extends StatelessWidget {
   const _Recent({
     required this.state,
@@ -619,32 +654,15 @@ class _Recent extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = project;
     // Every entry, so an item is known to have activity however old it is.
-    final entries = p == null
+    final all = p == null
         ? const <ActivityEntry>[]
         : state.activityUnder(p, limit: 1 << 20);
-    final logged = {
-      for (final e in entries) e.uid,
-      for (final e in entries) ...e.uids,
-    };
+    final logged = {for (final e in all) e.uid, for (final e in all) ...e.uids};
     final today = wallDay(wallNow(now));
-    final rows = <({DateTime at, Widget row})>[
-      for (final e in entries)
-        (
-          at: e.time,
-          row: ActivityRow(
-            key: Key('overview-recent-act-${e.id}'),
-            state: state,
-            entry: e,
-            now: now,
-            named: true,
-            revert: false,
-            onPress: () => state.clickNote(e.uid),
-          ),
-        ),
-    ];
+    final extras = <RecentExtra>[];
     void fallback(String uid, String title, IconData icon, DateTime at) {
       if (logged.contains(uid)) return;
-      rows.add((
+      extras.add((
         at: at,
         row: ItemRow(
           key: Key('overview-recent-$uid'),
@@ -680,26 +698,54 @@ class _Recent extends StatelessWidget {
         e.lastModified ?? e.dtstamp,
       );
     }
-    rows.sort((a, b) => b.at.compareTo(a.at));
-    return SectionCard(
-      key: const Key('overview-recent'),
-      title: 'Recent activity',
+    if (p != null) {
+      for (final c in state.commentsFor(p)) {
+        final at = c.created ?? c.modified ?? DateTime.utc(1970);
+        extras.add((
+          at: at,
+          row: ItemRow(
+            key: Key('overview-recent-comment-${c.uid}'),
+            icon: FLucideIcons.messageSquare,
+            title: '${c.author.isEmpty ? 'Someone' : c.author}: ${c.body}',
+            note: relativeTime(at.toLocal(), now),
+            onPress: () => state.clickNote(p),
+          ),
+        ));
+      }
+    }
+    return RecentActivityCard(
+      keyPrefix: 'overview-recent',
+      state: state,
+      entries: all,
+      extras: extras,
+      now: now,
+      limit: limit,
       action: p == null
           ? null
-          : CardLink(
-              key: const Key('overview-recent-history'),
-              label: 'History',
-              onPress: () => showHistoryDialog(context, state, p),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: tokensOf(context).space.cardGap,
+              children: [
+                if (state.editable)
+                  CardLink(
+                    key: const Key('overview-recent-comment'),
+                    label: 'Comment',
+                    onPress: () => showCommentDialog(
+                      context,
+                      state,
+                      p,
+                      state.findItem(p) is Note
+                          ? (state.findItem(p) as Note).summary
+                          : '',
+                    ),
+                  ),
+                CardLink(
+                  key: const Key('overview-recent-history'),
+                  label: 'History',
+                  onPress: () => showHistoryDialog(context, state, p),
+                ),
+              ],
             ),
-      children: [
-        if (rows.isEmpty)
-          const EmptyState(
-            EmptyText.nothingChanged,
-            key: Key('overview-recent-empty'),
-          )
-        else
-          for (final r in rows.take(limit)) r.row,
-      ],
     );
   }
 }

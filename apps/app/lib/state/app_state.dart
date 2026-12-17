@@ -1724,7 +1724,7 @@ class AppState extends ChangeNotifier {
         }
       }
       for (final n in list) {
-        if (isViewNote(n) || isThreadNote(n)) continue;
+        if (isViewNote(n) || isThreadNote(n) || isUpdate(n)) continue;
         if (sp.id == cur && scoped != null && !scoped.contains(n.uid)) {
           continue;
         }
@@ -4455,6 +4455,54 @@ class AppState extends ChangeNotifier {
         await guarded(() => select(n.uid));
       }
     }
+  }
+
+  // --- Project status updates ---
+
+  /// The open Space's status updates (`kind-update` notes), kept apart from
+  /// [notes] so no list, board, search or inbox shows them as notes.
+  List<Note> get updateNotes => session.updateNotes;
+
+  /// Posts a status update on [projectUid] with [health] (`on-track`,
+  /// `at-risk` or `off-track`) and [text], by [actorName]. One Undo removes
+  /// it again. False when nothing was written.
+  Future<bool> postUpdate(String projectUid, String health, String text) async {
+    if (!editable || parseHealth(health) == null) return false;
+    final who = cleanName(actorName) ?? 'tm';
+    final now = DateTime.now().toUtc();
+    final uid = newUid();
+    final n = Note(
+      uid: uid,
+      summary: 'Status update',
+      description: formatUpdateBody(health, text),
+      parentUid: projectUid,
+      categories: [updateTag],
+      created: now,
+      lastModified: now,
+    );
+    stampCreator(n.extraLines, who, 'human');
+    error = null;
+    await _save(n);
+    if (error != null) return false;
+    _postUndo('Posted status update', () => _edit((src) => src.delete(uid)));
+    return true;
+  }
+
+  /// Who wrote update [n] (its recorded creator, else the viewer).
+  String updateAuthor(Note n) => creatorOf(n.extraLines) ?? meName;
+
+  /// Recent changes across the workspace's projects (every item in some
+  /// project), newest first, at most [limit].
+  List<ActivityEntry> workspaceActivity({int limit = 8}) {
+    final ix = projectIndex;
+    return activityFeed([
+      for (final n in notes)
+        if (ix.projectOf(n.uid) != null) n,
+      for (final t in tasks)
+        if (ix.projectOf(t.uid) != null) t,
+      for (final e in events)
+        if (ix.projectOf(e.uid) != null) e,
+    ], limit: limit);
   }
 
   // --- Tasks ---

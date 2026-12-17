@@ -1,6 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/workspace_stats.dart';
-import 'package:davdart_app/ui/tasks_by_status_card.dart';
+import 'package:davdart_app/ui/status_breakdown_card.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:davdart_app/ui/upcoming_card.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +32,14 @@ WorkspaceStats _stats(List<Task> tasks) => WorkspaceStats.compute(
   now: DateTime.utc(2026, 12, 5, 12),
 );
 
+Widget _card(WorkspaceStats s) => StatusBreakdownCard(
+  title: 'Board progress',
+  byStatus: s.byStatus,
+  total: s.taskTotal,
+  empty: 'No cards yet',
+  keyPrefix: 'x',
+);
+
 Task _task(String uid, String status) =>
     Task(uid: uid, summary: uid, status: status);
 
@@ -45,7 +53,7 @@ void main() {
       _task('c', 'COMPLETED'),
       _task('d', 'COMPLETED'),
     ]);
-    await _pump(t, TasksByStatusCard(stats: s, keyPrefix: 'x'));
+    await _pump(t, _card(s));
     expect(find.byKey(const Key('x-by-status')), findsOneWidget);
     expect(
       t.widget<CountBadge>(find.byKey(const Key('x-count-done'))).count,
@@ -55,7 +63,7 @@ void main() {
   });
 
   testWidgets('by status: no tasks shows the shared empty state', (t) async {
-    await _pump(t, TasksByStatusCard(stats: _stats([]), keyPrefix: 'x'));
+    await _pump(t, _card(_stats([])));
     expect(find.byKey(const Key('x-by-status-empty')), findsOneWidget);
   });
 

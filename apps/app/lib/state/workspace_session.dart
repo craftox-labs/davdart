@@ -64,6 +64,10 @@ class WorkspaceSession extends ChangeNotifier {
   /// [notes].
   List<Note> threadNotes = const [];
 
+  /// Project status updates (`kind-update` notes), kept out of [notes] like
+  /// comments: they are neither plain notes nor cards.
+  List<Note> updateNotes = const [];
+
   /// Inbox notes by uid.
   final Map<String, Note> inboxNotes = {};
 
@@ -119,7 +123,11 @@ class WorkspaceSession extends ChangeNotifier {
     // content: keep them out of the tree, lists and search.
     notes = [
       for (final n in loaded)
-        if (!isViewNote(n) && !isThreadNote(n)) n,
+        if (!isViewNote(n) && !isThreadNote(n) && !isUpdate(n)) n,
+    ];
+    updateNotes = [
+      for (final n in loaded)
+        if (isUpdate(n)) n,
     ];
     setThreadNotes(loaded);
     inboxNotes

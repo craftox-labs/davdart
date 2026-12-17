@@ -17,6 +17,7 @@ abstract final class EmptyText {
   static const nothingToSort = 'Nothing to sort';
   static const noProjectsOpened = 'Pin or open a project and it shows here';
   static const nothingOnThisDay = 'Nothing on this day';
+  static const nothingNeedsAttention = 'Nothing needs attention';
 }
 
 /// The one empty (and error) message of a list, board or card: [text] in the

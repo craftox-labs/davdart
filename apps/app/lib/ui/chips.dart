@@ -79,6 +79,34 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// The label of a project health word (`on-track`, `at-risk`, `off-track`);
+/// null (no update) reads "No update".
+String healthLabel(String? health) => switch (health) {
+  'on-track' => 'On track',
+  'at-risk' => 'At risk',
+  'off-track' => 'Off track',
+  _ => 'No update',
+};
+
+/// The one project health pill: [healthLabel] with a dot in the status colour
+/// (on track as doing, at risk as amber, off track as danger; muted for no
+/// update). Shared by the Portfolio, the project header and its update card.
+class HealthPill extends StatelessWidget {
+  const HealthPill(this.health, {super.key});
+  final String? health;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    return StatusWordPill(healthLabel(health), switch (health) {
+      'on-track' => t.statusDoing,
+      'at-risk' => t.statusTodo,
+      'off-track' => t.dangerTone,
+      _ => t.muted,
+    });
+  }
+}
+
 /// The outlined pill of a status word: a dot in [color] and the [label]. The
 /// one body of [StatusPill] (a project's health) and of a task or note's board
 /// status.

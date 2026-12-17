@@ -380,9 +380,9 @@ void main() {
       // A heading first in the text sits flush under the card title row.
       await s.setWorkspaceDescription('# Heading\n\nBody');
       await t.pumpAndSettle();
-      // The stat tiles come first, About below them.
+      // About sits in the side column, below Upcoming.
       expect(
-        t.getRect(_k('ws-tile-projects')).bottom,
+        t.getRect(_k('ws-upcoming')).bottom,
         lessThan(t.getRect(_k('ws-about')).top),
       );
       await t.pump(const Duration(seconds: 1));

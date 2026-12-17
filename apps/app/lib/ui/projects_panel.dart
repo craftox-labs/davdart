@@ -1,4 +1,5 @@
 import 'activity_section.dart' show showHistoryDialog;
+import 'count_badge.dart';
 import 'dot_badge.dart';
 
 import 'package:davdart/davdart.dart';
@@ -7,6 +8,8 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
+import '../state/portfolio_rules.dart' show overdueByProject;
+import '../state/workspace_stats.dart' show workItems;
 import '../state/uid.dart';
 import '../state/workspace_session.dart' show WorkspacePage;
 import 'edit_note_dialog.dart';
@@ -232,8 +235,16 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
 
         String name(Note n) => n.summary.isEmpty ? 'Untitled' : n.summary;
 
-        /// A project row: its avatar and name on one line. Progress and counts
-        /// live on the Overview pages.
+        // Overdue open items per project: the one count the rows carry (the
+        // rest lives on the Overview pages).
+        final overdue = overdueByProject(
+          workItems(state.tasks, state.notes),
+          (uid) => state.projectIndex.projectOf(uid)?.uid,
+          DateTime.now(),
+        );
+
+        /// A project row: its avatar and name on one line, with the unseen
+        /// dot and the overdue count.
         Widget project(Note p) {
           final on = current == p.uid;
           return withActions(
@@ -250,6 +261,17 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                 avatarKey: Key('project-avatar-${p.uid}'),
                 trailing: [
                   UnseenDot(state: state, uid: p.uid),
+                  if ((overdue[p.uid] ?? 0) > 0)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: tokensOf(context).space.inlineGap,
+                      ),
+                      child: CountBadge(
+                        overdue[p.uid]!,
+                        key: Key('project-overdue-${p.uid}'),
+                        tone: BadgeTone.danger,
+                      ),
+                    ),
                   // Always laid out, shown only on the open project: the row
                   // keeps its height when it is picked.
                   Visibility(

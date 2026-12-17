@@ -37,12 +37,21 @@ class DetailSpec {
     String this.text, {
     this.textKey,
   }) : field = null,
+       child = null,
        date = false;
+
+  /// A derived, read-only value drawn by [child] (a pill, a progress bar).
+  const DetailSpec.widget(this.id, this.label, this.icon, Widget this.child)
+    : text = null,
+      textKey = null,
+      field = null,
+      date = false;
 
   /// Free text kept in the header [field] of the note, edited in place.
   const DetailSpec.text(this.id, this.label, this.icon, String this.field)
     : text = null,
       textKey = null,
+      child = null,
       date = false;
 
   /// A date kept in the header [field] of the note, set and cleared through
@@ -50,11 +59,13 @@ class DetailSpec {
   const DetailSpec.date(this.id, this.label, this.icon, String this.field)
     : text = null,
       textKey = null,
+      child = null,
       date = true;
 
   final String id, label;
   final IconData icon;
   final String? text;
+  final Widget? child;
   final String? field;
   final bool date;
   final Key? textKey;
@@ -100,7 +111,8 @@ class DetailsCard extends StatelessWidget {
           key: Key('$keyPrefix-row-${s.id}'),
           icon: s.icon,
           label: s.label,
-          value: Text(s.text!, key: s.textKey, style: t.type.bodyStyle),
+          value:
+              s.child ?? Text(s.text!, key: s.textKey, style: t.type.bodyStyle),
         );
       }
       final stored = id == null

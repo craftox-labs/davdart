@@ -58,27 +58,21 @@ void main() {
         t,
         size: wide ? const Size(1280, 900) : const Size(320, 640),
       );
-      if (wide) {
-        expect(_k('comments-add-p'), findsNothing);
-        await t.ensureVisible(_k('comment-field'));
-        await t.pumpAndSettle();
-        await t.enterText(_k('comment-field'), 'plan @tm');
-        await t.tap(_k('comment-send'));
-      } else {
-        expect(_k('comment-field'), findsNothing);
-        // The section header's + opens the same dialog as the FAB's Comment.
-        await t.ensureVisible(_k('comments-add-p'));
-        await t.tap(_k('comments-add-p'));
-        await t.pumpAndSettle();
-        expect(_k('comment-dialog-target'), findsOneWidget);
-        await t.enterText(_k('comment-dialog-field'), 'plan @tm');
-        await t.tap(_k('comment-dialog-send'));
-      }
+      // The activity card's Comment action opens the shared dialog; there
+      // is no Comments card or inline field on the project page.
+      expect(_k('comment-field'), findsNothing);
+      expect(_k('comments-add-p'), findsNothing);
+      await t.ensureVisible(_k('overview-recent-comment'));
+      await t.tap(_k('overview-recent-comment'));
+      await t.pumpAndSettle();
+      expect(_k('comment-dialog-target'), findsOneWidget);
+      await t.enterText(_k('comment-dialog-field'), 'plan @tm');
+      await t.tap(_k('comment-dialog-send'));
       await t.pumpAndSettle();
       final c = s.commentsFor('p');
       expect(c, hasLength(1));
       expect(s.commentDraft('p'), isEmpty, reason: 'a sent text is no draft');
-      expect(find.text('plan @tm'), findsWidgets);
+      expect(find.textContaining('plan @tm'), findsWidgets);
       expect(s.inboxOpen.single.targetUid, 'p');
       expect(s.inboxOpen.single.title, contains('Alpha'));
       _noError(t);

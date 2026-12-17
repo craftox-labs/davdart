@@ -71,7 +71,7 @@ void main() {
     // every page, so its bottom edge moves only with the padding under it.
     final headerTitle = _k('page-title');
     final pages = <(WorkspacePage, Finder)>[
-      (WorkspacePage.overview, _k('ws-tile-projects')),
+      (WorkspacePage.overview, _k('ws-portfolio')),
       (WorkspacePage.tasks, _k('wt-search')),
       (WorkspacePage.notes, _k('wn-search')),
       (WorkspacePage.calendar, _k('cal-search')),

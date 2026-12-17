@@ -589,7 +589,7 @@ class SizeTokens {
     this.listColDue = 104,
     this.listColAssignee = 128,
     this.listColProject = 168,
-    this.tablePercent = 36,
+    this.tablePercent = 48,
     this.statLabel = 80,
     this.tileMin = 88,
     this.sideColumnMin = 320,
@@ -757,7 +757,7 @@ class SizeTokens {
       );
 
   /// The Portfolio table: least row height, and the fixed column widths (the
-  /// project column takes the rest). [tablePercent] is the percent's width
+  /// project column takes the rest). [tablePercent] is the card count's width
   /// inside the progress column, to the right of the bar.
   final double tableRow,
       tableHead,

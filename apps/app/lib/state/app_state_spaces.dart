@@ -39,7 +39,7 @@ class SpaceSnapshot {
     spaceId,
     notes: [
       for (final n in loaded)
-        if (!isViewNote(n) && !isThreadNote(n)) n,
+        if (!isViewNote(n) && !isThreadNote(n) && !isUpdate(n)) n,
     ],
     tasks: tasks,
     events: events,
