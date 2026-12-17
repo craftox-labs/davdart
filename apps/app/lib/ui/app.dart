@@ -26,6 +26,7 @@ import 'command_palette.dart';
 import 'detail_header.dart';
 import 'detail_view.dart';
 import 'first_run_view.dart';
+import 'home_calendar.dart';
 import 'home_page.dart';
 import 'inbox_detail.dart' show InboxDetailPage;
 import 'inbox_page.dart' show WorkspaceInboxPage;
@@ -536,6 +537,7 @@ class _ShellState extends State<Shell>
                                 ),
                                 state: state,
                               ),
+                      MyWorkTab.calendar => HomeCalendarPage(state: state),
                       MyWorkTab.today => HomePage(state: state),
                     },
                     WorkspacePage.overview => WorkspaceOverviewPage(

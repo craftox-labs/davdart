@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../state/calendar_list_rules.dart';
 import '../state/key_nav.dart';
 import '../state/event_rules.dart';
+import '../state/home_calendar_rules.dart';
 import '../state/tag_rules.dart';
 import '../theme/tokens.dart';
 import 'agenda_card.dart';
@@ -143,6 +144,7 @@ class CalendarView extends StatefulWidget {
     super.key,
     required this.state,
     this.whole = false,
+    this.feed,
     this.now,
     this.clock,
   });
@@ -153,6 +155,12 @@ class CalendarView extends StatefulWidget {
   /// workspace, projects included, with its own picked day. False is Home's
   /// (loose items only).
   final bool whole;
+
+  /// Home's Calendar tab: the items of every workspace (see
+  /// [AppState.homeCalendarFeed]) instead of the open Space's own, each in its
+  /// workspace's colour and opened in its workspace. Nothing is created from
+  /// here: a new item needs a workspace, and no picker for one exists.
+  final HomeCalendarFeed? feed;
 
   /// Clock override for tests.
   final DateTime? now;
@@ -251,8 +259,9 @@ class _CalendarViewState extends State<CalendarView> {
   /// The colour of the project [uid] belongs to, or null outside any project
   /// (a loose item keeps the calendar's neutral tone). The one read of the
   /// project colour: every bar, chip, block, marker and dot goes through it.
-  PaletteColour? _projectColour(Tokens t, String uid) =>
-      projectColourOf(state, t, uid);
+  PaletteColour? _projectColour(Tokens t, String uid) => widget.feed == null
+      ? projectColourOf(state, t, uid)
+      : feedColourOf(state, widget.feed!, t, uid);
 
   /// The colour of a bucket's first event (or first task): what a narrow
   /// cell's one dot per kind stands for; null for the neutral kind tone.
@@ -293,6 +302,7 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   List<Event> _sourceEvents() {
+    if (widget.feed case final f?) return f.events;
     if (!state.supportsEvents) return const [];
     // A workspace's Calendar is the whole workspace, projects included.
     if (widget.whole) return state.events;
@@ -313,6 +323,7 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   List<Task> _sourceTasks() {
+    if (widget.feed case final f?) return f.tasks;
     if (!state.supportsTasks) return const [];
     if (widget.whole) return state.tasks;
     return [
@@ -372,12 +383,13 @@ class _CalendarViewState extends State<CalendarView> {
   /// a task), not just the day.
   void _openItem(DateTime day, String uid, {required bool event}) {
     _select(day);
-    if (event) {
-      state.clickEvent(uid);
-    } else {
-      state.clickTask(uid);
-    }
+    unawaited(state.clickItemIn(widget.feed?.spaceOf[uid], uid, event: event));
   }
+
+  /// Whether a new event or task can start from the grid: the open
+  /// workspace's own calendars only (Home's has no workspace to put it in).
+  bool get _canEvent => widget.feed == null && state.eventsEditable;
+  bool get _canTask => widget.feed == null && state.tasksEditable;
 
   /// Opens the new-task dialog with [day] as the due date, as the day card's
   /// own add-task button does.
@@ -653,6 +665,7 @@ class _CalendarViewState extends State<CalendarView> {
             );
             final agenda = AgendaCard(
               state: state,
+              feed: widget.feed,
               events: events,
               tasks: tasks,
               now: clock,
@@ -745,12 +758,15 @@ class _CalendarViewState extends State<CalendarView> {
       for (final e in _sourceEvents()) plainTags(e.categories),
       for (final t in _sourceTasks()) plainTags(t.categories),
     ]);
+    final feed = widget.feed;
     final filter = ToolbarMenuButton(
       keyName: 'cal-filter',
       icon: FLucideIcons.listFilter,
       label: 'Filter',
-      badge: _filter.active,
+      badge:
+          _filter.active + (feed == null ? 0 : state.homeCalendarScope.active),
       sections: [
+        if (feed != null) ..._homeSections(),
         MenuSection('Kind', [
           for (final k in CalendarKind.values)
             MenuChoice(
@@ -784,18 +800,54 @@ class _CalendarViewState extends State<CalendarView> {
           selected: _filter.tags,
           onChanged: (s) => _applyFilter(_filter.copyWith(tags: s)),
         ),
-        if (_filter.active > 0)
+        if (_filter.active > 0 ||
+            (feed != null && state.homeCalendarScope.active > 0))
           MenuSection('Reset', [
             MenuChoice(
               'clear',
               'Clear filters',
               checked: false,
-              onPress: () => _applyFilter(CalendarFilter(query: _filter.query)),
+              onPress: () {
+                if (feed != null) {
+                  state.setHomeCalendarScope(const HomeCalendarScope());
+                }
+                _applyFilter(CalendarFilter(query: _filter.query));
+              },
             ),
           ]),
       ],
     );
     return ListToolbar(search: search, buttons: [filter], wide: wide);
+  }
+
+  /// Home's own filter sections: whether tasks and cards are limited to mine
+  /// (events always show) and which workspaces are kept.
+  List<MenuSection> _homeSections() {
+    final scope = state.homeCalendarScope;
+    return [
+      MenuSection('Show', [
+        MenuChoice(
+          'mine-only',
+          'Mine only',
+          checked: scope.mineOnly,
+          onPress: () => state.setHomeCalendarScope(
+            scope.copyWith(mineOnly: !scope.mineOnly),
+          ),
+        ),
+      ]),
+      if (state.hasManySpaces)
+        MenuSection('Workspace', [
+          for (final sp in state.spaces)
+            MenuChoice(
+              'space-${sp.id}',
+              sp.name,
+              checked: scope.spaces.contains(sp.id),
+              onPress: () => state.setHomeCalendarScope(
+                scope.copyWith(spaces: flipped(scope.spaces, sp.id)),
+              ),
+            ),
+        ]),
+    ];
   }
 
   /// The Project filter's choices: every project of the workspace, then the
@@ -1040,7 +1092,7 @@ class _CalendarViewState extends State<CalendarView> {
                 // all-day event. A press is untouched (a tap never moves far
                 // enough), a vertical drag stays a scroll, and the phone has no
                 // gesture: a touch drag there would fight the scroll.
-                if (!wide || !state.eventsEditable) return rows;
+                if (!wide || !_canEvent) return rows;
                 DateTime dayAt(Offset p) =>
                     _dayAt(p, start, weeks, g.cellWidth, rowHeight);
                 int colAt(Offset p) => g.cellWidth <= 0
@@ -1406,7 +1458,7 @@ class _CalendarViewState extends State<CalendarView> {
     };
 
     final label = t.type.captionStyle.copyWith(color: t.muted);
-    final canCreate = state.eventsEditable;
+    final canCreate = _canEvent;
     return SizedBox(
       key: const Key('calendar-time-area'),
       height: areaHeight,
@@ -2251,8 +2303,8 @@ class _CalendarViewState extends State<CalendarView> {
     // for today and the picked day. It opens a new event or task on that day
     // and takes its own press, so it does not pick the day. Nothing is shown
     // where the Space takes neither.
-    final canEvent = state.eventsEditable;
-    final canTask = state.tasksEditable;
+    final canEvent = _canEvent;
+    final canTask = _canTask;
     // Not on the phone layout (< 880): a day press only picks the day there,
     // and the add buttons sit in the day's own list below.
     if (wide && !narrowLayout(context) && (canEvent || canTask)) {
@@ -2473,15 +2525,13 @@ class _CalendarViewState extends State<CalendarView> {
     required DateTime day,
     required DayBucket? bucket,
   }) {
-    final kinds = [
-      if (state.eventsEditable) AddKind.event,
-      if (state.tasksEditable) AddKind.task,
-    ];
+    final kinds = [if (_canEvent) AddKind.event, if (_canTask) AddKind.task];
     return CardBox(
       key: const Key('calendar-day-card'),
       padding: EdgeInsets.all(t.space.cardPadding),
       child: DayCard(
         state: state,
+        feed: widget.feed,
         label: dayLabel(day, clock),
         bucket: bucket,
         emptyKey: const Key('calendar-empty'),

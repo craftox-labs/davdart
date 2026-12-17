@@ -28,6 +28,7 @@ import 'tab_state.dart';
 import 'tag_rules.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
+import 'home_calendar_rules.dart';
 import 'home_today_rules.dart' show DockKey, dockOrder;
 import 'task_list_rules.dart' show DueBucket;
 import 'task_draft.dart';
@@ -69,7 +70,7 @@ const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
 /// The parts of the Home page, in the header switcher.
-enum MyWorkTab { today, tasks, inbox }
+enum MyWorkTab { today, tasks, calendar, inbox }
 
 enum ProjectTab { overview, board, tasks, notes }
 
@@ -2800,6 +2801,26 @@ class AppState extends ChangeNotifier {
     homeCalendarFilter = f;
     notifyListeners();
   }
+
+  /// Home's Calendar tab: tasks and cards mine only (default) and the
+  /// workspaces kept. Kept with the app, not with a workspace.
+  HomeCalendarScope homeCalendarScope = const HomeCalendarScope();
+
+  void setHomeCalendarScope(HomeCalendarScope v) {
+    homeCalendarScope = v;
+    notifyListeners();
+  }
+
+  /// What Home's Calendar draws now: the open Space's items and the other
+  /// Spaces' snapshots under [homeCalendarScope].
+  HomeCalendarFeed get homeCalendarFeed => buildHomeCalendarFeed(
+    tasks: allTasksAll,
+    cards: allCardsAll,
+    events: allEventsAll,
+    me: meName,
+    scope: homeCalendarScope,
+    visible: (id) => catalog == null || spaces.any((s) => s.id == id),
+  );
 
   /// Picks [day] on Home's calendar: the day card under the grid shows it.
   /// The grid's month arrows move it with [setHomeDay] too.

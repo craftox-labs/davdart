@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
 import '../state/entity_look.dart';
+import '../state/home_calendar_rules.dart';
 import '../theme/tokens.dart';
 import 'entity_icons.dart';
 import 'overflow_tip.dart';
@@ -21,6 +22,18 @@ PaletteColour? projectColourOf(AppState state, Tokens t, String uid) {
   return project == null
       ? null
       : paletteOfLook(t, state.projectLookOf(project.uid));
+}
+
+/// The palette colour of the workspace item [uid] belongs to in Home's
+/// Calendar [feed]: the same tone as the workspace's avatar.
+PaletteColour? feedColourOf(
+  AppState state,
+  HomeCalendarFeed feed,
+  Tokens t,
+  String uid,
+) {
+  final space = feed.spaceOf[uid];
+  return space == null ? null : paletteOfLook(t, state.workspaceLook(space));
 }
 
 /// The one avatar for a workspace or project: a round chip of
