@@ -1105,14 +1105,21 @@ class SpaceCatalog {
     if (take.isNotEmpty) spaces[i] = s.withProps(take);
   }
 
-  Future<void> _addTail = Future.value();
+  Completer<void>? _addBusy;
 
-  /// Runs [f] after every earlier add: discovery, Refresh and sign-in never
-  /// run [_addFound] at once, so a collection is never added twice.
-  Future<T> _exclusive<T>(Future<T> Function() f) {
-    final run = _addTail.then((_) => f());
-    _addTail = run.then((_) {}, onError: (_) {});
-    return run;
+  /// Runs [f] when no other add is running: discovery, Refresh and sign-in
+  /// never run [_addFound] at once, so a collection is never added twice.
+  Future<T> _exclusive<T>(Future<T> Function() f) async {
+    while (_addBusy != null) {
+      await _addBusy!.future;
+    }
+    final mine = _addBusy = Completer<void>();
+    try {
+      return await f();
+    } finally {
+      _addBusy = null;
+      mine.complete();
+    }
   }
 
   Future<int> _addFound(
