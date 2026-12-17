@@ -79,10 +79,19 @@ class CardHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // The action may wrap (several links at large text) within two
-          // fifths of the header; the title keeps the rest.
+          // The action sits flush at the end and may wrap (several links at
+          // large text) within two fifths of the header; the title keeps the
+          // rest.
           Expanded(flex: 3, child: SectionLabel(title)),
-          if (action != null) Flexible(flex: 2, child: action!),
+          if (action != null)
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                heightFactor: 1,
+                child: action!,
+              ),
+            ),
         ],
       ),
     );

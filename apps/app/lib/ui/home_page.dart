@@ -27,7 +27,7 @@ import 'upcoming_card.dart';
 import 'dock_project_row.dart';
 
 /// Home > Today: "what should I do now?" for the individual, across every
-/// Space. A summary line, then Overdue, Today (items due and events as one
+/// Space. A summary (date and three tiles), then Overdue, Today (items due and events as one
 /// agenda), the newest Inbox items, the next seven days and a dock of pinned
 /// and recent projects. It has no storage of its own; project content stays
 /// in the project's own views.
@@ -342,7 +342,7 @@ class _HomePageState extends State<HomePage> {
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
     /// Overdue, Today and Inbox in the left column and Next 7 days and
-    /// Projects in the right (under the summary, which has no rows); stacked,
+    /// Projects in the right (the summary, above the left column, has no rows); stacked,
     /// one column runs in that order.
     void publishNav({required bool wide}) {
       const columns = [
@@ -370,8 +370,7 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
             children: [
-              // Phone: the summary stays on top; wide: it heads the right
-              // column, like the project Overview's header.
+              // Phone: the summary stays on top; wide: it heads the left column.
               if (!wide) summary,
               Grid12(
                 key: const Key('home-columns'),
@@ -380,15 +379,18 @@ class _HomePageState extends State<HomePage> {
                         GridCell(
                           span: 7,
                           child: CardStack(
-                            children: [?overdueCard, todayCard, ?inbox],
+                            children: [
+                              summary,
+                              ?overdueCard,
+                              todayCard,
+                              ?inbox,
+                            ],
                           ),
                         ),
                         GridCell(
                           span: 5,
                           minWidth: t.sizes.sideColumnMin,
-                          child: CardStack(
-                            children: [summary, nextCard, projectsCard],
-                          ),
+                          child: CardStack(children: [nextCard, projectsCard]),
                         ),
                       ]
                     : [
