@@ -836,23 +836,26 @@ class _ShellState extends State<Shell>
       // Clear of the panel's rounded corner where the strip starts at
       // the panel edge, else just the concave corner.
       final edgePad = t.radii.panel + t.radii.tab;
+      // Global Home belongs to no workspace: no workspace tabs beside it.
       final strip = Expanded(
-        child: PromoteTarget(
-          state: state,
-          child: TabStrip(
-            state: state,
-            // Beside a divider (the side panel or the peek) the home
-            // tab lines up with it; at the panel's corner it keeps the
-            // clearance for the rounded corner.
-            // With the rail on the left that is always a divider (the side
-            // panel's, or the collapsed rail's, whose panel corner is square).
-            flushStart: !mirror,
-            startPad: !mirror ? 0 : (peekBeside ? t.space.sm : edgePad),
-            endPad: !mirror && detailW != null && !peekBeside
-                ? t.radii.tab
-                : t.space.sm,
-          ),
-        ),
+        child: state.showsGlobalHome
+            ? const SizedBox.shrink()
+            : PromoteTarget(
+                state: state,
+                child: TabStrip(
+                  state: state,
+                  // Beside a divider (the side panel or the peek) the home
+                  // tab lines up with it; at the panel's corner it keeps the
+                  // clearance for the rounded corner.
+                  // With the rail on the left that is always a divider (the side
+                  // panel's, or the collapsed rail's, whose panel corner is square).
+                  flushStart: !mirror,
+                  startPad: !mirror ? 0 : (peekBeside ? t.space.sm : edgePad),
+                  endPad: !mirror && detailW != null && !peekBeside
+                      ? t.radii.tab
+                      : t.space.sm,
+                ),
+              ),
       );
       final detail = detailW == null
           ? (collapsedPeek

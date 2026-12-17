@@ -8,7 +8,6 @@ import 'package:flutter/gestures.dart' show kMiddleMouseButton;
 import '../state/app_state.dart';
 import '../state/note_drag.dart';
 import '../state/tab_state.dart';
-import '../state/workspace_session.dart' show WorkspacePage;
 import 'event_menu.dart';
 import 'note_menu.dart';
 import 'save_view_dialog.dart';
@@ -30,13 +29,11 @@ IconData tabStripIcon(AppState state, DocTab tab) => switch (tab.kind) {
     state.tabIsFolder(tab) ? FLucideIcons.folder : FLucideIcons.fileText,
 };
 
-/// The fixed first tab's icon (it is not a [DocTab]): the house for personal
-/// Home, the workspace dashboard glyph when the open workspace is not the
-/// user's own (its first tab shows the workspace Overview).
+/// The fixed first tab's icon (it is not a [DocTab]): the workspace
+/// dashboard glyph, as the tab is the workspace's own page; the house only
+/// for a fixed source with no workspaces.
 IconData homeTabIconOf(AppState state) =>
-    state.inWorkspace && state.workspacePage != WorkspacePage.myWork
-    ? workspaceOverviewIcon
-    : FLucideIcons.house;
+    state.inWorkspace ? workspaceOverviewIcon : FLucideIcons.house;
 
 /// The document tab strip across the top of the content area: the pinned home
 /// tab (the Board or List), one closable tab per open note or applied saved
@@ -134,13 +131,11 @@ class TabStrip extends StatelessWidget {
                         width: homeW,
                         icon: homeTabIconOf(state),
                         title: state.homeTitle,
-                        tooltip:
-                            state.inWorkspace &&
-                                state.workspacePage != WorkspacePage.myWork
+                        tooltip: state.inWorkspace
                             ? 'Overview: this workspace'
                             : 'Home',
                         active: active == null,
-                        onPress: () => state.activateTab(null),
+                        onPress: state.showWorkspaceHome,
                       ),
                     ),
                     Expanded(
