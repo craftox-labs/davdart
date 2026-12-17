@@ -587,6 +587,7 @@ class SizeTokens {
     this.listColMore = 32,
     this.listColPriority = 88,
     this.listColDue = 104,
+    this.listColAssignee = 128,
     this.listColProject = 168,
     this.tablePercent = 36,
     this.statLabel = 80,
@@ -790,6 +791,7 @@ class SizeTokens {
       listColMore,
       listColPriority,
       listColDue,
+      listColAssignee,
       listColProject;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).

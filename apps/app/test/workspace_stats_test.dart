@@ -53,6 +53,34 @@ void main() {
     expect(s.completedProjects, 1);
   });
 
+  test(
+    'a card due counts as overdue, next due and upcoming; tile counts tasks',
+    () {
+      final now = DateTime.now();
+      String day(int n) {
+        final d = now.add(Duration(days: n));
+        return '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+            '${d.day.toString().padLeft(2, '0')}';
+      }
+
+      Note card(String uid, int n) => Note(
+        uid: uid,
+        summary: uid,
+        parentUid: 'a',
+        description: 'status: todo\ndue: ${day(n)}\n\nx',
+      );
+      final s = _compute(
+        [mkTask('t1', parent: 'a')],
+        [],
+        notes: [card('k1', -2), card('k2', 3)],
+      );
+      expect(s.projects[0].overdue, 1);
+      expect(s.projects[0].nextDue, isNotNull);
+      expect(s.upcoming.map((u) => u.uid), contains('k2'));
+      expect((s.taskTotal, s.onlyTaskTotal, s.onlyTaskOpen), (3, 1, 1));
+    },
+  );
+
   test('an open project without overdue is active', () {
     final s = _compute([
       mkTask('a1', parent: 'a', days: 3),

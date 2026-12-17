@@ -10,6 +10,7 @@ abstract final class EmptyText {
   static const noMatches = 'No matches';
   static const noNotes = 'No notes';
   static const noTasks = 'No tasks yet';
+  static const noIssues = 'No issues yet';
   static const nothingComingUp = 'Nothing coming up';
   static const nothingChanged = 'Nothing changed yet';
   static const nothingAssigned = 'Nothing assigned to you';

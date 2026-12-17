@@ -9,6 +9,7 @@ const standardHeaderKeys = {
   'item_id',
   'status',
   'priority',
+  'due',
   'owner',
   'decided_by',
   'github_ref',
@@ -96,6 +97,19 @@ class PlanItem {
     return notePriorities.containsKey(w) ? w : null;
   }
 
+  /// The `due` field as a UTC-flagged calendar day (`2026-12-31`, any text
+  /// after the date is ignored), or null when absent or not a date. Only
+  /// cards use it; tasks have their own DUE.
+  DateTime? get due {
+    final m = RegExp(r'^\s*(\d{4})-(\d{2})-(\d{2})\b')
+        .firstMatch(fields['due'] ?? '');
+    if (m == null) return null;
+    final y = int.parse(m.group(1)!), mo = int.parse(m.group(2)!);
+    final d = int.parse(m.group(3)!);
+    final day = DateTime.utc(y, mo, d);
+    return day.month == mo && day.day == d ? day : null;
+  }
+
   /// The priority as a task-style number (1, 5 or 9), or null.
   int? get priority => notePriorities[priorityWord];
 
@@ -106,8 +120,8 @@ class PlanItem {
       fields.remove('priority');
     } else {
       // Keep any extra text after the value (`high  # because x`).
-      final m =
-          RegExp(r'^(\s*)[^\s(;,]+(.*)$').firstMatch(fields['priority'] ?? '');
+      final m = RegExp(r'^(\s*)[^\s(;,]+(.*)$')
+          .firstMatch(fields['priority'] ?? '');
       fields['priority'] = m == null ? word : '${m.group(1)}$word${m.group(2)}';
     }
   }

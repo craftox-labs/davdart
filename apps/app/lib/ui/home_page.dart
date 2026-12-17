@@ -407,7 +407,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Home's Today | My tasks | Inbox switcher, placed by [PageSwitcherRow]. The
+/// Home's Today | My issues | Inbox switcher, placed by [PageSwitcherRow]. The
 /// Inbox tab carries the open-item count.
 class MyWorkSwitcher extends StatelessWidget {
   const MyWorkSwitcher({
@@ -435,7 +435,7 @@ class MyWorkSwitcher extends StatelessWidget {
       ),
       const Segment(
         MyWorkTab.tasks,
-        'My tasks',
+        'My issues',
         'mywork-tab-tasks',
         icon: FLucideIcons.listChecks,
       ),

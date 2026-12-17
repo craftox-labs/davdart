@@ -16,22 +16,36 @@ class WorkItem {
     required this.title,
     required this.status,
     this.task,
+    this.noteDue,
   });
   final String uid, title;
 
   /// The canonical status word, or the raw word when it is not one of them.
   final String status;
 
-  /// The task behind the item; null for a status note (it has no due date).
+  /// The task behind the item; null for a status note.
   final Task? task;
 
-  bool get done => status == 'done';
-  bool overdueAt(DateTime now) =>
-      !done && task != null && isTaskOverdue(task!, now);
+  /// A status note's (card's) due day from its header, or null.
+  final DateTime? noteDue;
 
-  /// The due day of an open task, or null.
-  DateTime? get due =>
-      done || task == null || task!.isClosed ? null : taskDueDay(task!);
+  bool get done => status == 'done';
+  bool overdueAt(DateTime now) {
+    if (done) return false;
+    final t = task;
+    if (t != null) return isTaskOverdue(t, now);
+    final d = noteDue;
+    return d != null && d.isBefore(wallDay(wallNow(now)));
+  }
+
+  /// The due day of an open task or card, or null.
+  DateTime? get due => done
+      ? null
+      : task == null
+      ? noteDue
+      : task!.isClosed
+      ? null
+      : taskDueDay(task!);
 }
 
 /// The work items of [tasks] and [notes] (structural and status-less notes
@@ -47,7 +61,12 @@ List<WorkItem> workItems(Iterable<Task> tasks, Iterable<Note> notes) => [
   for (final n in notes)
     if (!isStructuralNote(n))
       if (PlanItem.fromNote(n).status case final w?)
-        WorkItem(uid: n.uid, title: n.summary, status: canonicalStatus(w) ?? w),
+        WorkItem(
+          uid: n.uid,
+          title: n.summary,
+          status: canonicalStatus(w) ?? w,
+          noteDue: PlanItem.fromNote(n).due,
+        ),
 ].where((i) => i.status != 'canceled').toList();
 
 /// One Portfolio row: a project's task counts, next due day and health.
@@ -170,6 +189,8 @@ class WorkspaceStats {
     required this.taskTotal,
     required this.taskOpen,
     required this.taskDone,
+    required this.onlyTaskTotal,
+    required this.onlyTaskOpen,
     required this.eventsThisWeek,
     required this.byStatus,
     required this.upcoming,
@@ -179,6 +200,9 @@ class WorkspaceStats {
   final List<ProjectRow> projects;
   final int completedProjects;
   final int taskTotal, taskOpen, taskDone;
+
+  /// Tasks alone (no cards): what the Tasks page lists.
+  final int onlyTaskTotal, onlyTaskOpen;
 
   /// Event occurrences from today for seven days.
   final int eventsThisWeek;
@@ -229,10 +253,14 @@ class WorkspaceStats {
     ];
 
     final by = {for (final s in statusOrder) s: 0};
-    var total = 0, done = 0;
+    var total = 0, done = 0, tasksAll = 0, tasksOpen = 0;
     final upcoming = <UpcomingItem>[];
     for (final i in items) {
       total++;
+      if (i.task != null) {
+        tasksAll++;
+        if (!i.done) tasksOpen++;
+      }
       final s = foldStatus(i.status);
       by[s] = by[s]! + 1;
       if (i.done) {
@@ -291,6 +319,8 @@ class WorkspaceStats {
       taskTotal: total,
       taskOpen: total - done,
       taskDone: done,
+      onlyTaskTotal: tasksAll,
+      onlyTaskOpen: tasksOpen,
       eventsThisWeek: week,
       byStatus: by,
       upcoming: upcoming.take(upcomingLimit).toList(),

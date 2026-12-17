@@ -112,9 +112,9 @@ class WorkspaceOverviewPage extends StatelessWidget {
         StatTileData(
           'tasks',
           'Tasks',
-          s.taskTotal,
+          s.onlyTaskTotal,
           onPress: toTasks,
-          caption: '${s.taskOpen} open',
+          caption: '${s.onlyTaskOpen} open',
         ),
         StatTileData(
           'rate',

@@ -407,8 +407,9 @@ void main() {
 
 void _figuresMatchWorkspace(WidgetTester t) {
   // 7 live tasks (the canceled one is left out) plus 3 status notes; 2 done.
-  expect(_text(t, 'ws-tile-tasks-value'), '10');
-  expect(_text(t, 'ws-tile-tasks-caption'), '8 open');
+  // The Tasks tile counts the tasks alone (it opens the tasks-only page).
+  expect(_text(t, 'ws-tile-tasks-value'), '7');
+  expect(_text(t, 'ws-tile-tasks-caption'), '5 open');
   expect(_text(t, 'ws-tile-rate-value'), '20%');
   expect(_text(t, 'ws-tile-projects-value'), '3');
   expect(_text(t, 'ws-open-a'), '3');
@@ -483,7 +484,7 @@ void figures() {
       final s = await seeded(t);
       await t.runAsync(() => s.setTaskStatus('a1', 'done'));
       await t.pumpAndSettle();
-      expect(_text(t, 'ws-tile-tasks-caption'), '7 open');
+      expect(_text(t, 'ws-tile-tasks-caption'), '4 open');
       await t.pump(const Duration(seconds: 1));
     });
   });

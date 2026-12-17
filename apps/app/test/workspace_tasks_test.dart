@@ -276,18 +276,18 @@ void main() {
     t,
   ) async {
     await _app(t);
-    // 'loose' has a due date but no priority and no project; 'a2' lacks only
-    // a priority.
+    // Every row here is unassigned (one dash). 'loose' has a due date but no
+    // priority or project; 'a2' lacks only a priority.
     Finder dash(String uid) => find.descendant(
       of: _k('wt-row-$uid'),
       matching: find.byType(EmptyCell),
     );
-    expect(dash('loose'), findsNWidgets(2));
-    expect(dash('a2'), findsOneWidget);
-    expect(dash('a1'), findsNothing);
+    expect(dash('loose'), findsNWidgets(3));
+    expect(dash('a2'), findsNWidgets(2));
+    expect(dash('a1'), findsOneWidget);
     expect(
       find.descendant(of: dash('a2'), matching: find.text('—')),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     await t.pump(const Duration(seconds: 1));
   });

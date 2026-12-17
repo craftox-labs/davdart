@@ -5031,7 +5031,7 @@ class AppState extends ChangeNotifier {
     return findItem(l.uid) == null ? null : l.uid;
   }
 
-  /// Whether the main pane shows Home (Today, My tasks or Inbox), the page the
+  /// Whether the main pane shows Home (Today, My issues or Inbox), the page the
   /// header switcher belongs to.
   bool get showsMyWork =>
       !noSpace &&

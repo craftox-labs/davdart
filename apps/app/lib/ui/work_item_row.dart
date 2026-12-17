@@ -6,6 +6,7 @@ import '../state/entity_look.dart';
 import '../state/task_list_rules.dart';
 import 'chips.dart' show StatusWordPill, priorityColorOf, statusToneOf;
 import 'home_board.dart' show kindIcon;
+import 'identity.dart' show IdentityMark;
 import 'empty_cell.dart';
 import 'key_nav_ui.dart';
 import 'list_page_parts.dart' show ListLead;
@@ -17,7 +18,7 @@ import 'property/property_defs.dart'
     show priorityBucket, priorityText, statusWordOf;
 import 'app_row.dart';
 import 'task_menu.dart';
-import 'task_parts.dart' show TaskCheckbox, dueLabel;
+import 'task_parts.dart' show TaskCheckbox, dueDayLabel;
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -40,6 +41,7 @@ class WorkItemRow extends StatelessWidget {
     required this.now,
     this.project,
     this.showProject = true,
+    this.showAssignee = false,
     this.navList,
   });
   final AppState state;
@@ -53,6 +55,10 @@ class WorkItemRow extends StatelessWidget {
   /// Whether the row has a Project column at all: false on a page over a
   /// Space with no projects (the user's own), where the column is empty.
   final bool showProject;
+
+  /// Whether the row has an Assignee column: false where every row is the
+  /// viewer's own.
+  final bool showAssignee;
   final String? navList;
 
   /// The keyboard row id of [entry] on a list.
@@ -75,7 +81,7 @@ class WorkItemRow extends StatelessWidget {
     // up under the table header.
     final lead = ListLead(
       glyph: Icon(
-        kindIcon(entry.isTask),
+        kindIcon(entry.isTask, card: entry.isCard),
         key: Key('wt-kind-$uid'),
         size: t.icons.lg,
         color: t.muted,
@@ -118,6 +124,7 @@ class WorkItemRow extends StatelessWidget {
               cells.statusCol(context),
               cells.priorityCol(context),
               cells.dueCol(context),
+              if (showAssignee) cells.assigneeCol(context),
               if (showProject) cells.projectCol(context),
               more,
             ],
@@ -132,6 +139,7 @@ class WorkItemRow extends StatelessWidget {
                 cells.statusCol(context, fixed: false),
                 ?cells.priorityChip(context),
                 ?cells.dueChip(context),
+                if (showAssignee) ?cells.assigneeChip(context),
                 ?cells.cardChip(context),
                 if (showProject) ?cells.projectChip(context, compact: true),
               ],
@@ -225,12 +233,40 @@ class _Cells {
     );
   }
 
+  Widget assigneeCol(BuildContext context) => _col(
+    context,
+    tokensOf(context).sizes.listColAssignee,
+    assigneeChip(context) ?? const EmptyCell(),
+  );
+
+  /// The assignee as the identity mark and name, or null when unassigned.
+  Widget? assigneeChip(BuildContext context) {
+    final who = entry.assignee;
+    if (who == null) return null;
+    final t = tokensOf(context);
+    return Row(
+      key: Key('wt-assignee-${entry.uid}'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: t.space.inlineGap,
+      children: [
+        IdentityMark(agent: state.agentNames.contains(who)),
+        Flexible(
+          child: Text(
+            '@$who',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.type.captionStyle.copyWith(color: t.muted),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget dueCol(BuildContext context) =>
       _col(context, tokensOf(context).sizes.listColDue, dueCell(context));
 
   Widget? dueChip(BuildContext context) {
-    final task = entry.task;
-    if (task == null || entry.due == null) return null;
+    if (entry.due == null) return null;
     final t = tokensOf(context);
     final c = entry.overdue ? t.dangerTone : t.muted;
     return Row(
@@ -241,7 +277,7 @@ class _Cells {
         Icon(FLucideIcons.calendar, size: t.icons.sm, color: c),
         Flexible(
           child: Text(
-            dueLabel(task, now),
+            dueDayLabel(entry.due, now),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: t.type.captionStyle.copyWith(color: c),

@@ -238,6 +238,42 @@ void main() {
       expect(const TaskListFilter(assignee: 'sam').active, 1);
     });
 
+    test('cards mix into My issues: due, overdue, assignee, Kind filter', () {
+      final yday = DateTime.now().subtract(const Duration(days: 1));
+      final d =
+          '${yday.year}-${yday.month.toString().padLeft(2, '0')}-'
+          '${yday.day.toString().padLeft(2, '0')}';
+      final card = Note(
+        uid: 'k1',
+        summary: 'card k1',
+        categories: [cardTag],
+        description: 'status: todo\ndue: $d\n\nx',
+      );
+      setAssigneeLine(card.extraLines, 'tm');
+      final e = tasksViewEntries(
+        tasks: all,
+        cards: [(spaceId: 'w2', item: card)],
+        openSpaceId: 'w1',
+        projectOf: (_, _) => null,
+        cardTitles: const {},
+        me: 'tm',
+        now: DateTime.now(),
+      );
+      final k = e.firstWhere((x) => x.uid == 'k1');
+      expect(
+        (k.isCard, k.mine, k.spaceId, k.overdue, k.bucket),
+        (true, true, 'w2', true, DueBucket.overdue),
+      );
+      const mine = TaskListFilter(assignee: TaskListFilter.mine);
+      expect(ids(e, mine), contains('k1'));
+      expect(ids(e, mine.copyWith(kind: TaskKind.cards)), ['k1']);
+      expect(
+        ids(e, mine.copyWith(kind: TaskKind.tasks)),
+        isNot(contains('k1')),
+      );
+      expect(mine.copyWith(kind: TaskKind.cards).active, 2);
+    });
+
     test('show done off hides finished; due groups merge upcoming', () {
       final done = mkTask('d1', status: 'COMPLETED');
       final e = tasksViewEntries(

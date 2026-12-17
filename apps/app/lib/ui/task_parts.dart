@@ -22,8 +22,10 @@ import 'overflow_tip.dart';
 /// The due chip text: 'Today', 'Tomorrow', 'Yesterday', else 'Mon 24' (with
 /// the month, and the year when not this one, once it is not this month).
 /// Empty without a due date.
-String dueLabel(Task t, DateTime now) {
-  final d = taskDueDay(t);
+String dueLabel(Task t, DateTime now) => dueDayLabel(taskDueDay(t), now);
+
+/// [dueLabel] for a bare due day (a task's, or a card's header due).
+String dueDayLabel(DateTime? d, DateTime now) {
   if (d == null) return '';
   final today = wallDay(wallNow(now));
   final diff = d.difference(today).inDays;

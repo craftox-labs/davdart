@@ -307,6 +307,16 @@ extension CrossSpace on AppState {
       for (final t in s.tasks) (spaceId: s.spaceId, item: t),
   ];
 
+  /// Every card (a note tagged kind-card) of every Space with its Space id:
+  /// what My issues lists beside the tasks.
+  List<AssignedIn<Note>> get allCardsAll => [
+    for (final n in notes)
+      if (isCard(n)) (spaceId: currentSpaceId ?? '', item: n),
+    for (final s in _others.values)
+      for (final n in s.notes)
+        if (isCard(n)) (spaceId: s.spaceId, item: n),
+  ];
+
   /// The project index of each Space other than the open one, from its
   /// snapshot, by Space id.
   Map<String, ProjectIndex> get otherProjectIndexes => {

@@ -22,8 +22,8 @@ import 'table_head.dart';
 import 'theme.dart';
 import 'work_item_row.dart';
 
-/// The Tasks view: one list of tasks (action items only, never cards or
-/// notes), grouped by due by default, with search and Filter and Group menus.
+/// The Tasks view: one list of tasks (action items; My issues also lists the
+/// cards assigned to the viewer, with a Kind filter), grouped by due by default, with search and Filter and Group menus.
 /// One component at three levels, set by [scope]: every Space's tasks (My
 /// work, assigned to me by default), the open workspace's across all projects,
 /// or one project's ([projectUid]). Filter, group and the collapsed groups
@@ -113,6 +113,7 @@ class _TasksViewState extends State<TasksView> {
       projectOf: (space, uid) => space == openId
           ? ix.projectOf(uid)?.uid
           : others[space]?.projectOf(uid)?.uid,
+      cards: scope == TasksScope.me ? state.allCardsAll : const [],
       cardTitles: state.cardTitlesAll,
       me: state.meName,
       now: clock,
@@ -199,6 +200,10 @@ class _TasksViewState extends State<TasksView> {
     final showProject = scope == TasksScope.me
         ? true
         : scope == TasksScope.workspace && projects.isNotEmpty;
+    // My issues are the viewer's own: the column shows once the filter
+    // lets others in.
+    final showAssignee =
+        scope != TasksScope.me || _filter.assignee != TaskListFilter.mine;
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
       if (uid != null) {
@@ -228,6 +233,7 @@ class _TasksViewState extends State<TasksView> {
             now: now,
             project: projectOf(e),
             showProject: showProject,
+            showAssignee: showAssignee,
             navList: KeyNav.homeList,
           ),
         ],
@@ -267,7 +273,7 @@ class _TasksViewState extends State<TasksView> {
               key: const Key('wt-head'),
               cells: [
                 TableHeadCell(
-                  'Task',
+                  scope == TasksScope.me ? 'Issue' : 'Task',
                   inset: ListLead.widthOf(context, check: true),
                   // Centred in the glyph column (the button is wider than
                   // it), over the group chevrons and the kind icons.
@@ -278,6 +284,8 @@ class _TasksViewState extends State<TasksView> {
                 TableHeadCell('Status', width: t.sizes.tableColStatus),
                 TableHeadCell('Priority', width: t.sizes.listColPriority),
                 TableHeadCell('Due', width: t.sizes.listColDue),
+                if (showAssignee)
+                  TableHeadCell('Assignee', width: t.sizes.listColAssignee),
                 if (showProject)
                   TableHeadCell(
                     scope == TasksScope.me ? 'Workspace' : 'Project',
@@ -288,7 +296,10 @@ class _TasksViewState extends State<TasksView> {
             ),
           ),
         if (total == 0)
-          const EmptyState(EmptyText.noTasks, key: Key('wt-empty'))
+          EmptyState(
+            scope == TasksScope.me ? EmptyText.noIssues : EmptyText.noTasks,
+            key: const Key('wt-empty'),
+          )
         else if (groups.isEmpty)
           const EmptyState(EmptyText.noMatches, key: Key('wt-no-match'))
         else if (_by == TaskGroupBy.none)
@@ -328,7 +339,7 @@ class _TasksViewState extends State<TasksView> {
       field: (focus) => field(
         controller: _search,
         focusNode: focus,
-        hint: 'Search tasks',
+        hint: scope == TasksScope.me ? 'Search issues' : 'Search tasks',
         prefixIcon: FLucideIcons.search,
         onChange: (v) => setState(() => _filter = _filter.copyWith(query: v)),
       ),
@@ -339,6 +350,17 @@ class _TasksViewState extends State<TasksView> {
       label: 'Filter',
       badge: _filter.active,
       sections: [
+        if (scope == TasksScope.me)
+          MenuSection('Kind', [
+            for (final k in TaskKind.values)
+              MenuChoice(
+                'kind-${k.name}',
+                k.label,
+                checked: _filter.kind == k,
+                onPress: () =>
+                    setState(() => _filter = _filter.copyWith(kind: k)),
+              ),
+          ]),
         MenuSection('Assignee', [
           for (final (id, label) in [
             (null, 'All'),
