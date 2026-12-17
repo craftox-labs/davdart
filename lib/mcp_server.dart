@@ -52,7 +52,7 @@ enum ToolGroup {
   }
 }
 
-const _kinds = ['card', 'note', 'task', 'event'];
+const _kinds = ['card', 'note', 'task', 'event', 'update'];
 
 const _collNote = ' Pass collection (href or exact name from the collections '
     'tool, action list; call it first) to work in another collection.';
@@ -450,7 +450,9 @@ McpServer buildMcpServer({
   final kindS = JsonSchema.string(
     enumValues: _kinds,
     description: 'Item kind: card (work on the Board, a note with a '
-        'status), note (reference), task (action item), event',
+        'status), note (reference), task (action item), event, update (a '
+        'project status update: on-track/at-risk/off-track plus short text; '
+        'create it with parent set to the project)',
   );
   final collS = JsonSchema.string(
     description: 'Collection href or exact name from the collections list '
@@ -648,7 +650,9 @@ McpServer buildMcpServer({
       'list',
       'Page through items (without bodies), oldest first. Filter by kind '
           '(kind note leaves cards out; kind card lists only cards; an item\'s JSON '
-          'kind reads card for a card), '
+          'kind reads card for a card; kind update lists the status updates '
+          'newest first, with health, under a project via under; other lists '
+          'leave updates out), '
           'tag, status ($_statusNote), assignee (a name, or "none" for the '
           'unassigned) or subtree. Use get for the body.'
           '$_collNote',
@@ -681,6 +685,7 @@ McpServer buildMcpServer({
         assignee: a.string('assignee'),
         includeFolders: a.boolean('folders') ?? false,
         card: a.cardFilter('kind'),
+        update: a.isUpdate('kind') ? true : null,
         limit: a.integer('limit') ?? 50,
         offset: a.integer('offset') ?? 0,
       ))
@@ -777,7 +782,10 @@ McpServer buildMcpServer({
   if (write) {
     tool(
       'create',
-      'Create a card, task, note or event. Use a card (kind card) for a '
+      'Create a card, task, note, event or project status update. To post a '
+          'status update (kind update): set parent to the project, health to '
+          'on-track, at-risk or off-track, and body to the short update text '
+          '(no status). Use a card (kind card) for a '
           'work item on the Board: it has a status (default backlog), body, '
           'comments and an assignee. Use a task for an action item (due '
           'date, done or not; parent a card to link it). Use a note for '
@@ -797,6 +805,9 @@ McpServer buildMcpServer({
         'body': JsonSchema.string(),
         'tags': tagsS,
         'status': JsonSchema.string(),
+        'health': JsonSchema.string(
+          description: 'Kind update only: on-track, at-risk or off-track',
+        ),
         'parent': JsonSchema.string(description: 'Parent folder or item'),
         'folder': JsonSchema.boolean(),
         'due': JsonSchema.string(),
@@ -840,6 +851,8 @@ McpServer buildMcpServer({
             creatorKind: 'agent',
             assignee: a.string('assignee'),
             card: a.isCard('kind'),
+            update: a.isUpdate('kind'),
+            health: a.string('health'),
             dryRun: a.boolean('dry_run') ?? false,
           ))
               .toJson(),
@@ -1740,8 +1753,11 @@ class _A {
   ItemKind? kind(String k) {
     final s = string(k);
     if (s == null) return null;
-    return isCard(k) ? ItemKind.note : ItemKind.parse(s);
+    return isCard(k) || isUpdate(k) ? ItemKind.note : ItemKind.parse(s);
   }
+
+  /// True when [k] is `update`.
+  bool isUpdate(String k) => string(k)?.toLowerCase().trim() == 'update';
 
   /// True when [k] is `card`.
   bool isCard(String k) => string(k)?.toLowerCase().trim() == 'card';
