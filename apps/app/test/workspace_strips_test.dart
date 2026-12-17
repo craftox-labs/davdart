@@ -166,6 +166,10 @@ void main() {
     ) async {
       final o = await _open();
       await _pump(t, o.app);
+      // Global Home shows no workspace tabs; the workspace's own page does.
+      if (o.app.showsGlobalHome) expect(_k('tab-home'), findsNothing);
+      await o.app.showWorkspaceHome();
+      await t.pumpAndSettle();
       expect(_k('workspace-chip'), findsNothing);
       expect(
         find.descendant(of: _k('tab-home'), matching: find.text('Planning')),

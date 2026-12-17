@@ -168,14 +168,8 @@ void main() {
     'a workspace Overview uses the dashboard glyph, never the house',
     (t) async {
       final s = await _app(t);
-      // Personal Home keeps the house.
-      expect(
-        find.descendant(
-          of: _k('tab-home'),
-          matching: find.byIcon(FLucideIcons.house),
-        ),
-        findsOneWidget,
-      );
+      // Global Home shows no workspace tab strip at all.
+      if (s.showsGlobalHome) expect(_k('tab-home'), findsNothing);
       final other = s.catalog!.spaces.firstWhere((e) => e.name == 'Other');
       await s.switchSpace(other.id);
       s.setSection(Section.projects);

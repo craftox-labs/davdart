@@ -468,9 +468,7 @@ class AppState extends ChangeNotifier {
   bool get atHomePlace =>
       activeTab == null &&
       shownInboxDetail == null &&
-      (workspacePage == null ||
-          workspacePage == WorkspacePage.overview ||
-          workspacePage == WorkspacePage.myWork);
+      (workspacePage == null || workspacePage == WorkspacePage.myWork);
 
   /// Whether Back has a place to return to (the phone's top bar shows it).
   bool get canNavBack {
@@ -815,9 +813,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Shows the Home tab in the main area (the Home rail action and the
-  /// palette entry). Home is personal, so it clears the project scope and the
-  /// personal page that was showing.
+  /// Shows the open Space's own landing page (its Overview; My work in the
+  /// user space). Not global Home: that is [showMyWork] / [goHome].
   void showHome() {
     _showHomePlace();
     // Home starts a fresh Back stack.
@@ -940,6 +937,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Global Home (My work) fills the main pane over a workspace. Home belongs
+  /// to no workspace, so the workspace's tab strip is not shown on it.
+  bool get showsGlobalHome =>
+      inWorkspace && activeTab == null && workspacePage == WorkspacePage.myWork;
+
+  /// The tab strip's first tab: the open workspace's own page (the one its
+  /// session last had, else its Overview), never global Home.
+  Future<void> showWorkspaceHome() async {
+    await activateTab(null);
+    if (inWorkspace && workspacePage == WorkspacePage.myWork) {
+      showWorkspacePage(WorkspacePage.overview);
+    }
+  }
+
   /// True when no document tab is focused: the main pane shows a page (Home
   /// or a workspace page).
   bool get atHome => activeTab == null;
@@ -973,7 +984,7 @@ class AppState extends ChangeNotifier {
     if (page == null) return;
     // A personal page switched off (personalSections) lands on Home.
     if (personalSectionHidden(s)) {
-      showHome();
+      showMyWork();
       if (!narrow) setSidebarCollapsed(true);
       return;
     }
