@@ -2,6 +2,15 @@ import 'package:davdart/davdart.dart';
 
 import 'workspace_stats.dart';
 
+/// Shared words: a project with no name, the title of a status update note
+/// and the Portfolio's flag for a project whose update is overdue.
+const untitledName = 'Untitled';
+const updateTitle = 'Status update';
+const staleLabel = 'stale';
+
+/// [p]'s name, or [untitledName] when it has none.
+String projectName(Note p) => p.summary.isEmpty ? untitledName : p.summary;
+
 /// The label of a project health word (`on-track`, `at-risk`, `off-track`);
 /// null (no update) reads "No update".
 String healthLabel(String? health) => switch (health) {
@@ -63,7 +72,7 @@ List<PortfolioEntry> buildPortfolio({
     for (final p in projects)
       () {
         final own = byProject[p.uid] ?? const <WorkItem>[];
-        final name = p.summary.isEmpty ? 'Untitled' : p.summary;
+        final name = projectName(p);
         final row = ProjectRow.of(p.uid, name, own, now);
         final cards = [
           for (final i in own)

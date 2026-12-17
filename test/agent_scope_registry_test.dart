@@ -17,8 +17,8 @@ void main() {
 
   Future<(int, String, String)> cli(List<String> a) async {
     final o = StringBuffer(), er = StringBuffer();
-    final c = await runCli(a,
-        env: {'DAVDART_AGENTS_FILE': path}, out: o, err: er);
+    final c =
+        await runCli(a, env: {'DAVDART_AGENTS_FILE': path}, out: o, err: er);
     return (c, '$o', '$er');
   }
 
@@ -81,18 +81,26 @@ void main() {
             }
           ]
         })),
-        throwsA(isA<FormatException>().having(
-            (e) => e.message, 'message', allOf(contains('(a)'), isNot(contains('throwaway'))))),
+        throwsA(isA<FormatException>().having((e) => e.message, 'message',
+            allOf(contains('(a)'), isNot(contains('throwaway'))))),
       );
     }
   });
 
   test('CLI: add --spaces, spaces NAME, list shows scope, no token printed',
       () async {
-    final (c1, o1, _) = await cli(
-        ['agents', 'add', 'dana', '--role', 'reader', '--spaces', '/dav/c/,/dav/d/']);
+    final (c1, o1, _) = await cli([
+      'agents',
+      'add',
+      'dana',
+      '--role',
+      'reader',
+      '--spaces',
+      '/dav/c/,/dav/d/'
+    ]);
     expect(c1, 0);
-    final token = RegExp(r'shown once, not stored\): (\S+)').firstMatch(o1)![1]!;
+    final token =
+        RegExp(r'shown once, not stored\): (\S+)').firstMatch(o1)![1]!;
     expect(readAgentEntries(path).single.spaces, ['/dav/c/', '/dav/d/']);
 
     var (_, l, _) = await cli(['agents', 'list']);

@@ -84,9 +84,7 @@ class ProjectOverviewPage extends StatelessWidget {
         : state.tree.find(scopeUid)?.parent?.note;
     final scopeParentTitle = scopeParent == null
         ? null
-        : scopeParent.summary.isEmpty
-        ? 'Untitled'
-        : scopeParent.summary;
+        : projectName(scopeParent);
 
     Widget tabBody() => switch (tab) {
       // Keyed by project like the other tabs: the About editor, the Details
@@ -417,53 +415,31 @@ class NotesViewBody extends StatelessWidget {
 
 /// One number for [StatTiles]: [id] is used in its keys.
 class StatTileData {
-  const StatTileData(
-    this.id,
-    this.label,
-    this.value, {
-    this.onPress,
-    this.valueText,
-    this.caption,
-  });
+  const StatTileData(this.id, this.label, this.value, {this.onPress});
   final String id, label;
   final int value;
 
-  /// Shown instead of [value] (a percent, say); [value] still names the figure.
-  final String? valueText;
-
-  /// A muted line under the label ('3 completed').
-  final String? caption;
-
-  /// Where a press on the tile goes (its section); null is a plain figure.
+  /// Where a press on the tile goes; null is a plain figure.
   final VoidCallback? onPress;
 }
 
-/// The metric tiles shared by the project Overview and Home: a row on a wide
-/// card, wrapped on a phone. [keyPrefix] keeps each page's keys distinct
-/// (`overview-tile-<id>`, `home-tile-<id>`).
+/// The metric tiles of Home: a row on a wide card, wrapped on a phone.
+/// [keyPrefix] keeps each page's keys distinct (`home-tile-<id>`).
 class StatTiles extends StatelessWidget {
   const StatTiles({
     super.key,
     required this.stats,
     this.keyPrefix = 'overview-tile',
-    this.tilesKey,
-    this.spread = false,
   });
   final List<StatTileData> stats;
   final String keyPrefix;
-  final Key? tilesKey;
-
-  /// Large tiles that share the full width equally (the workspace Overview's
-  /// strip); the phone's grid is the same either way.
-  final bool spread;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    // Phone: all the tiles share one row, equal width.
+    // Phone: up to three tiles share one row, equal width; four sit two by
+    // two. Equal height, content at the top.
     if (narrowLayout(context)) {
-      // Up to three tiles share one row; four sit two by two. Equal height,
-      // content at the top.
       final perRow = stats.length <= 3 ? 3 : 2;
       Widget row(List<StatTileData> pair) => IntrinsicHeight(
         child: Row(
@@ -471,22 +447,13 @@ class StatTiles extends StatelessWidget {
           spacing: t.space.cardGap,
           children: [
             for (final s in pair)
-              Expanded(
-                child: _Tile(
-                  keyPrefix,
-                  s,
-                  fill: true,
-                  large: spread,
-                  expand: true,
-                ),
-              ),
+              Expanded(child: _Tile(keyPrefix, s, fill: true, expand: true)),
             for (var i = pair.length; i < perRow && stats.length > perRow; i++)
               const Expanded(child: SizedBox.shrink()),
           ],
         ),
       );
       return Column(
-        key: tilesKey,
         spacing: t.space.cardGap,
         children: [
           for (var i = 0; i < stats.length; i += perRow)
@@ -499,26 +466,7 @@ class StatTiles extends StatelessWidget {
         ],
       );
     }
-    if (spread) {
-      // Equal tiles on the grid: 12 / n columns each (n divides 12).
-      assert(12 % stats.length == 0, 'spread tiles need 1, 2, 3, 4, 6 or 12');
-      final span = 12 ~/ stats.length;
-      return KeyedSubtree(
-        key: tilesKey,
-        child: Grid12(
-          collapse: false,
-          cells: [
-            for (final s in stats)
-              GridCell(
-                span: span,
-                child: _Tile(keyPrefix, s, fill: true, large: true),
-              ),
-          ],
-        ),
-      );
-    }
     return Wrap(
-      key: tilesKey,
       spacing: t.space.cardGap,
       runSpacing: t.space.cardGap,
       children: [for (final s in stats) _Tile(keyPrefix, s)],
@@ -531,14 +479,10 @@ class _Tile extends StatelessWidget {
     this.keyPrefix,
     this.stat, {
     this.fill = false,
-    this.large = false,
     this.expand = false,
   });
   final String keyPrefix;
   final StatTileData stat;
-
-  /// Taller, with the figure in the display size.
-  final bool large;
 
   /// Fills the width it is given (the phone's single row).
   final bool fill;
@@ -572,52 +516,28 @@ class _Tile extends StatelessWidget {
               states.contains(FTappableVariant.focused),
         );
         // Expanding: the card takes the row's height (its content stays at
-        // the top). Only where the height is bounded (the phone's
-        // equal-height row), not in a Grid12 cell, which measures without a
-        // height.
+        // the top), only where the height is bounded (the phone's row).
         return expand ? SizedBox.expand(child: c) : c;
       },
     );
   }
 
-  /// The tile's content, compact and top-aligned: the title, then the figure,
-  /// then the caption (only where the tile has one), each one
-  /// [SpaceTokens.rowGap] below the line above it.
-  ///
-  /// A grid row stretches its cells with a *least* height (see `Grid12`), not
-  /// a tight one, so a [Column] that sizes to its content sits at the top of
-  /// the cell and any extra height the row gives lands at the tile's bottom,
-  /// never between the title and the figure.
-  ///
-  /// The one gap for both steps keeps a row's figures on the same line without
-  /// reserving a caption line: the title-to-figure gap is the same in every
-  /// tile.
+  /// The tile's content, compact and top-aligned: the card header, then the
+  /// figure, one [SpaceTokens.tileGap] apart.
   Widget _body(BuildContext context) {
     final t = tokensOf(context);
     final id = stat.id;
-    final caption = stat.caption;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The same header as every card (CardHeader), then the figure.
         CardHeader(stat.label, key: Key('$keyPrefix-$id-title'), tall: false),
         SizedBox(height: t.space.tileGap),
         Text(
-          stat.valueText ?? '${stat.value}',
+          '${stat.value}',
           key: Key('$keyPrefix-$id-value'),
-          style: large ? t.type.displayStyle : t.type.titleStyle,
+          style: t.type.titleStyle,
         ),
-        if (caption != null) ...[
-          SizedBox(height: t.space.tileGap),
-          Text(
-            caption,
-            key: Key('$keyPrefix-$id-caption'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: t.type.captionStyle.copyWith(color: t.muted),
-          ),
-        ],
       ],
     );
   }
@@ -719,9 +639,7 @@ class _Recent extends StatelessWidget {
       limit: limit,
       action: p == null
           ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: tokensOf(context).space.cardGap,
+          : CardLinks(
               children: [
                 if (state.editable)
                   CardLink(

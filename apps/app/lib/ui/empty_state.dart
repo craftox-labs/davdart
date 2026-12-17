@@ -17,6 +17,8 @@ abstract final class EmptyText {
   static const nothingToSort = 'Nothing to sort';
   static const noProjectsOpened = 'Pin or open a project and it shows here';
   static const nothingOnThisDay = 'Nothing on this day';
+  static const noUpdates = 'No updates yet';
+  static const updateMissing = 'Update missing';
   static const nothingNeedsAttention = 'Nothing needs attention';
 }
 

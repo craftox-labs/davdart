@@ -966,7 +966,11 @@ class ItemService {
     String? under,
     String? project,
   }) async {
-    final refs = await _load();
+    // Status updates are structural: neither nodes nor counts here.
+    final refs = [
+      for (final r in await _load())
+        if (!(r.raw is Note && isUpdate(r.raw as Note))) r,
+    ];
     final tree = _tree(refs);
     _Ref? proj;
     if (project != null) {
@@ -1301,6 +1305,13 @@ class ItemService {
       if (parent == null) {
         throw ItemServiceException(
           'a status update belongs to a project: pass the project in parent',
+        );
+      }
+      final pu = _find(await _load(), parent).uid;
+      if (!ProjectIndex(await client.listNotes()).isProject(pu)) {
+        throw ItemServiceException(
+          '"$parent" is not a project: a status update goes directly under a '
+          'project folder (a folder in Projects)',
         );
       }
       if (parseHealth(health) == null) {
@@ -2346,8 +2357,12 @@ class ItemService {
   }) async {
     final all = await _load();
     final ref = _find(all, id, kind: kind);
+    bool isUpd(_Ref r) => r.raw is Note && isUpdate(r.raw as Note);
+    // A project's status updates go with it, like comments.
+    final updates =
+        all.where((r) => r.parentUid == ref.uid && isUpd(r)).toList();
     final kids = adoptChildren
-        ? all.where((r) => r.parentUid == ref.uid).toList()
+        ? all.where((r) => r.parentUid == ref.uid && !isUpd(r)).toList()
         : <_Ref>[];
     final changes = [
       'delete ${ref.kind.name} "${ref.title}"',
@@ -2374,6 +2389,9 @@ class ItemService {
     if (assigned.isNotEmpty) {
       changes.add('unassign ${assigned.length} inbox item(s) from the project');
     }
+    if (updates.isNotEmpty) {
+      changes.add('delete ${updates.length} status update(s)');
+    }
     if (comments.isNotEmpty) {
       changes.add('delete ${comments.length} comment(s)');
     }
@@ -2390,6 +2408,9 @@ class ItemService {
       // retry still finds the target.
       for (final c in comments) {
         await client.deleteNote(c);
+      }
+      for (final u in updates) {
+        await u.delete(clientFor(u.kind));
       }
       for (final n in openInbox) {
         await _setClosed(n, true);

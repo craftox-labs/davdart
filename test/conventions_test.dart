@@ -11,7 +11,8 @@ import 'support/fake_dav_server.dart';
 
 Future<Map<String, dynamic>> overview(McpClient c,
     [Map<String, dynamic> args = const {}]) async {
-  final r = await c.callTool(CallToolRequest(name: 'overview', arguments: args));
+  final r =
+      await c.callTool(CallToolRequest(name: 'overview', arguments: args));
   final text = (r.content.single as TextContent).text;
   if (r.isError) throw StateError(text);
   return jsonDecode(text) as Map<String, dynamic>;

@@ -254,11 +254,13 @@ List<TaskListEntry> taskListEntries({
             ? DueBucket.done
             : day == null
             ? DueBucket.none
-            : overdue
-            ? DueBucket.overdue
+            // A timed item whose hour has passed today is due today, not
+            // overdue (it still reads as past due on its row).
             : day == today
             ? DueBucket.today
-            : day.difference(today).inDays <= 7
+            : overdue
+            ? DueBucket.overdue
+            : day.difference(today).inDays <= upcomingDays
             ? DueBucket.week
             : DueBucket.later;
         return TaskListEntry(

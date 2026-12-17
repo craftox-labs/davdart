@@ -177,7 +177,8 @@ class _HomePageState extends State<HomePage> {
                     noteError: true,
                     onPress: () => press(e.spaceId ?? openId, e.uid),
                     // Another Space's item is read-only from here.
-                    trailing: e.spaceId == null && state.editable
+                    trailing:
+                        e.spaceId == null && state.editable && e.due != today
                         ? KeyedSubtree(
                             key: Key('home-overdue-today-${e.uid}'),
                             child: CardLink(

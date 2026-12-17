@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/home_today_rules.dart';
 import 'package:davdart_app/state/task_list_rules.dart';
+import 'package:davdart_app/state/workspace_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'tasks_helper.dart';
@@ -12,6 +13,60 @@ Task _mine(String uid, int days) {
 }
 
 void main() {
+  test('a timed item due earlier today is due today, not overdue', () {
+    final now = DateTime.utc(2026, 12, 17, 12);
+    final t = Task(
+      uid: 'early',
+      summary: 'early',
+      due: ICalDate.utc(DateTime.utc(2026, 12, 17, 1)),
+      status: 'NEEDS-ACTION',
+    );
+    setAssigneeLine(t.extraLines, 'tm');
+    final entries = tasksViewEntries(
+      tasks: [(spaceId: 'w', item: t)],
+      openSpaceId: 'w',
+      projectOf: (_, _) => null,
+      cardTitles: const {},
+      me: 'tm',
+      now: now,
+    );
+    final p = planToday(
+      entries: entries,
+      events: const [],
+      openSpaceId: 'w',
+      spaceLabel: (s) => s,
+      now: now,
+    );
+    expect(p.overdue, isEmpty);
+    expect(p.today.map((i) => i.uid), ['early']);
+  });
+
+  test('day seven is inside the window for tasks, cards and events', () {
+    final now = DateTime.utc(2026, 12, 17, 12);
+    final ev = Event(
+      uid: 'e7',
+      summary: 'e7',
+      dtstart: ICalDate.date(2026, 12, 24),
+    );
+    final p = planToday(
+      entries: const [],
+      events: [(spaceId: 'w', item: ev)],
+      openSpaceId: 'w',
+      spaceLabel: (s) => s,
+      now: now,
+    );
+    expect(p.next.map((i) => i.uid), ['e7']);
+    final s = WorkspaceStats.compute(
+      projects: const [],
+      tasks: const [],
+      notes: const [],
+      events: [ev],
+      projectOf: (_) => null,
+      now: now,
+    );
+    expect(s.upcoming.map((i) => i.uid), ['e7']);
+  });
+
   test(
     'Today plan: overdue oldest first, agenda untimed first, next by day',
     () {

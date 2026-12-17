@@ -169,10 +169,12 @@ void main() {
     test('hot reload: add, role change and revoke apply without restart', () {
       final r = FileAgentRegistry(f.path);
       expect(r.lookup(_tC), isNull);
-      _rewrite(f, _file([
-        _agh('crx', _tA, 'contributor'),
-        _agh('rdr', _tC, 'reader'),
-      ]));
+      _rewrite(
+          f,
+          _file([
+            _agh('crx', _tA, 'contributor'),
+            _agh('rdr', _tC, 'reader'),
+          ]));
       expect(r.lookup(_tC)?.name, 'rdr');
       expect(r.lookup(_tA)?.role, AgentRole.contributor);
       expect(r.lookup(_tB), isNull, reason: 'removed agent');
@@ -229,7 +231,8 @@ void main() {
 
       final (c1, o1, _) = await cli(['agents', 'add', 'crx', '--role', 'lead']);
       expect(c1, 0);
-      final token = RegExp(r'shown once, not stored\): (\S+)').firstMatch(o1)![1]!;
+      final token =
+          RegExp(r'shown once, not stored\): (\S+)').firstMatch(o1)![1]!;
       expect(token.length, greaterThanOrEqualTo(43), reason: '32 bytes b64url');
       expect(token, matches(RegExp(r'^[A-Za-z0-9_-]+$')));
       final raw = File(path).readAsStringSync();
@@ -252,8 +255,8 @@ void main() {
       expect(c2, 1);
       expect(e2, contains('already exists'));
       expect((await cli(['agents', 'add', 'x', '--role', 'admin'])).$1, 2);
-      expect((await cli(['agents', 'add', 'Bad Name', '--role', 'reader'])).$1,
-          1);
+      expect(
+          (await cli(['agents', 'add', 'Bad Name', '--role', 'reader'])).$1, 1);
 
       final (_, l, _) = await cli(['agents', 'list']);
       expect(l, allOf(contains('crx'), contains('lead')));
@@ -266,8 +269,18 @@ void main() {
 
       // --file overrides the env default
       final other = '${d.path}/other.json';
-      expect((await cli(['agents', 'add', 'cod', '--role', 'reader',
-        '--file', other])).$1, 0);
+      expect(
+          (await cli([
+            'agents',
+            'add',
+            'cod',
+            '--role',
+            'reader',
+            '--file',
+            other
+          ]))
+              .$1,
+          0);
       expect(File(other).existsSync(), isTrue);
 
       expect((await cli(['agents', 'revoke', 'crx'])).$1, 0);
@@ -381,8 +394,8 @@ void main() {
         ..sort();
     }
 
-    Future<(bool, String)> callTool(
-        String token, String sid, String name, Map<String, Object?> args) async {
+    Future<(bool, String)> callTool(String token, String sid, String name,
+        Map<String, Object?> args) async {
       final (code, r, _) = await post({
         'jsonrpc': '2.0',
         'id': nextId++,
@@ -464,7 +477,8 @@ void main() {
       final (e, m) =
           await callTool(_tB, sb, 'create', {'kind': 'note', 'title': 'act'});
       expect(e, isFalse, reason: m);
-      final (_, h) = await callTool(_tB, sb, 'history', {'activity_only': true});
+      final (_, h) =
+          await callTool(_tB, sb, 'history', {'activity_only': true});
       expect(h, contains('cod'));
     });
 
@@ -506,10 +520,12 @@ void main() {
       final (sa, _) = await open(_tA);
       final (sb, _) = await open(_tB);
       expect(await tools(_tB, sb), contains('create'));
-      _rewrite(agents, _file([
-        _agh('crx', _tA, 'lead'),
-        _ag('rdr', _tC, 'reader'),
-      ]));
+      _rewrite(
+          agents,
+          _file([
+            _agh('crx', _tA, 'lead'),
+            _ag('rdr', _tC, 'reader'),
+          ]));
       final (code, _, _) = await post(
           {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/list'},
           bearer: _tB, session: sb);
@@ -528,11 +544,13 @@ void main() {
         () async {
       final (sb, _) = await open(_tB);
       expect(await tools(_tB, sb), isNot(contains('delete')));
-      _rewrite(agents, _file([
-        _agh('crx', _tA, 'lead'),
-        _agh('cod', _tB, 'lead'),
-        _ag('rdr', _tC, 'reader'),
-      ]));
+      _rewrite(
+          agents,
+          _file([
+            _agh('crx', _tA, 'lead'),
+            _agh('cod', _tB, 'lead'),
+            _ag('rdr', _tC, 'reader'),
+          ]));
       final (code, _, _) = await post(
           {'jsonrpc': '2.0', 'id': 9, 'method': 'tools/list'},
           bearer: _tB, session: sb);
@@ -546,11 +564,13 @@ void main() {
       final (e0, m0) =
           await callTool(_tA, sa, 'create', {'kind': 'note', 'title': 'keep'});
       expect(e0, isFalse, reason: m0);
-      _rewrite(agents, _file([
-        _agh('crx', _tA, 'reader'),
-        _agh('cod', _tB, 'contributor'),
-        _ag('rdr', _tC, 'reader'),
-      ]));
+      _rewrite(
+          agents,
+          _file([
+            _agh('crx', _tA, 'reader'),
+            _agh('cod', _tB, 'contributor'),
+            _ag('rdr', _tC, 'reader'),
+          ]));
       final (code, _, _) = await post({
         'jsonrpc': '2.0',
         'id': 50,
@@ -568,10 +588,12 @@ void main() {
     test('a token added to the file works without a restart', () async {
       const tD = 'throwaway-token-delta-0000004';
       expect((await post(init(), bearer: tD)).$1, anyOf(401, 403));
-      _rewrite(agents, _file([
-        _agh('crx', _tA, 'lead'),
-        _agh('dlt', tD, 'reader'),
-      ]));
+      _rewrite(
+          agents,
+          _file([
+            _agh('crx', _tA, 'lead'),
+            _agh('dlt', tD, 'reader'),
+          ]));
       final (_, res) = await open(tD);
       expect(res['result']['instructions'], contains('"dlt"'));
     });
@@ -609,7 +631,8 @@ void main() {
         };
         names.forEach((i, n) {
           final r = results[i] as (String, Map<String, dynamic>);
-          expect(r.$2['result']['instructions'], contains('identity here is "$n"'),
+          expect(
+              r.$2['result']['instructions'], contains('identity here is "$n"'),
               reason: 'round $round #$i');
         });
         // the new sessions have the right role, the reader's stays a reader
@@ -665,15 +688,13 @@ void main() {
       expect(m2, anyOf(contains('not available'), contains('enum')));
     });
 
-    test('interleaved concurrent sessions keep their own identities',
-        () async {
+    test('interleaved concurrent sessions keep their own identities', () async {
       final sessions = await Future.wait([
         for (var i = 0; i < 12; i++) open(i.isEven ? _tA : _tB),
       ]);
       for (var i = 0; i < sessions.length; i++) {
         final who = i.isEven ? 'crx' : 'cod';
-        expect(
-            sessions[i].$2['result']['instructions'] as String,
+        expect(sessions[i].$2['result']['instructions'] as String,
             contains('identity here is "$who"'),
             reason: 'session $i');
       }

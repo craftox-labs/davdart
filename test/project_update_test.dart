@@ -71,26 +71,95 @@ void main() {
       err = StringBuffer();
     });
     Future<int> cli(List<String> args) => runCli(
-      args,
-      config: {
-        'url': FakeCalDav.collection.toString(),
-        'user': 'u',
-        'password': 'p',
-      },
-      env: const {},
-      out: out,
-      err: err,
-      readStdin: () async => 'from stdin',
-      httpClient: fake.client,
-    );
+          args,
+          config: {
+            'url': FakeCalDav.collection.toString(),
+            'user': 'u',
+            'password': 'p',
+          },
+          env: const {},
+          out: out,
+          err: err,
+          readStdin: () async => 'from stdin',
+          httpClient: fake.client,
+        );
     Future<Map<String, dynamic>> jcli(List<String> args) async {
       out.clear();
       expect(await cli([...args, '--json']), 0, reason: '$err');
       return jsonDecode(out.toString()) as Map<String, dynamic>;
     }
 
+    Future<void> seedProject() async {
+      final c = CalDavClient(
+        collection: FakeCalDav.collection,
+        username: 'u',
+        password: 'p',
+        client: fake.client,
+      );
+      final t = DateTime.utc(2026, 11, 1);
+      for (final (uid, name, cats, parent) in [
+        ('pc', 'Projects', [folderTag, projectsTag], null),
+        ('p1', 'Proj', [folderTag], 'pc'),
+      ]) {
+        await c.putNote(
+          Note(
+            uid: uid,
+            summary: name,
+            categories: cats,
+            parentUid: parent,
+            created: t,
+            lastModified: t,
+          ),
+          touch: false,
+        );
+      }
+    }
+
+    test('an update needs a project as parent', () async {
+      await seedProject();
+      await cli(['create', 'Plain', '--kind', 'note', '--folder']);
+      expect(
+        await cli([
+          'create',
+          'U',
+          '--kind',
+          'update',
+          '--under',
+          'Plain',
+          '--health',
+          'on-track',
+        ]),
+        isNot(0),
+      );
+      expect(err.toString(), contains('project'));
+    });
+
+    test('updates stay out of overview counts; delete takes them along',
+        () async {
+      await seedProject();
+      await cli(['create', 'Plain', '--kind', 'note', '--under', 'Proj']);
+      final before = (await jcli(['overview']))['total'];
+      await cli([
+        'create',
+        'U',
+        '--kind',
+        'update',
+        '--under',
+        'Proj',
+        '--health',
+        'on-track',
+      ]);
+      final o = await jcli(['overview']);
+      expect(o['total'], before);
+      expect(out.toString(), isNot(contains('"U"')));
+      expect(await cli(['delete', 'Proj']), 0);
+      expect(await cli(['get', 'U']), isNot(0), reason: 'deleted with project');
+      expect(await cli(['list', '--kind', 'update']), 0);
+      expect(out.toString(), isNot(contains('U ')));
+    });
+
     test('create, list, get round trip and exclusions', () async {
-      await cli(['create', 'Proj', '--kind', 'note', '--folder']);
+      await seedProject();
       expect(
         await cli(['create', 'U0', '--kind', 'update', '--under', 'Proj']),
         isNot(0),

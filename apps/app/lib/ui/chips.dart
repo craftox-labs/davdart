@@ -91,9 +91,9 @@ class HealthPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     return StatusWordPill(healthLabel(health), switch (health) {
-      'on-track' => t.statusDoing,
-      'at-risk' => t.statusTodo,
-      'off-track' => t.dangerTone,
+      'on-track' => t.healthOnTrack,
+      'at-risk' => t.healthAtRisk,
+      'off-track' => t.healthOffTrack,
       _ => t.muted,
     });
   }

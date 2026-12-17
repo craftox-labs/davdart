@@ -49,14 +49,13 @@ DateTime _when(Note n) => n.created ?? n.dtstamp;
 
 /// The updates of [projectUid] (notes tagged [updateTag] whose parent it is),
 /// newest first by created (dtstamp when missing).
-List<Note> updatesOf(String projectUid, Iterable<Note> notes) =>
-    [
+List<Note> updatesOf(String projectUid, Iterable<Note> notes) => [
       for (final n in notes)
         if (isUpdate(n) && n.parentUid == projectUid) n,
     ]..sort((a, b) {
-      final c = _when(b).compareTo(_when(a));
-      return c != 0 ? c : a.uid.compareTo(b.uid);
-    });
+        final c = _when(b).compareTo(_when(a));
+        return c != 0 ? c : a.uid.compareTo(b.uid);
+      });
 
 /// The newest update of [projectUid], or null.
 Note? latestUpdate(String projectUid, Iterable<Note> notes) {

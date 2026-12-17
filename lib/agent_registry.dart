@@ -149,18 +149,18 @@ class AgentEntry {
   /// A copy with the webhook set (both given) or cleared (both null).
   AgentEntry withWebhook(String? url, String? secret, [String? since]) =>
       AgentEntry(
-      name: name,
-      role: role,
-      sha256: sha256,
-      token: token,
-      created: created,
-      webhook: url,
-      webhookSecret: secret,
-      webhookSince: url == null ? null : since,
-      // A webhook replaces the built-in wake; clearing it leaves wake alone.
-      wake: url == null ? wake : null,
-      wakeSince: url == null ? wakeSince : null,
-      spaces: spaces);
+          name: name,
+          role: role,
+          sha256: sha256,
+          token: token,
+          created: created,
+          webhook: url,
+          webhookSecret: secret,
+          webhookSince: url == null ? null : since,
+          // A webhook replaces the built-in wake; clearing it leaves wake alone.
+          wake: url == null ? wake : null,
+          wakeSince: url == null ? wakeSince : null,
+          spaces: spaces);
 
   /// A copy with the built-in wake set to [kind] (`exec`) or cleared (null).
   /// Setting it clears any webhook and its secret.
@@ -592,9 +592,8 @@ class AgentExistsException extends FormatException {
 /// 32 random bytes, base64url, no padding.
 String _randomSecret() {
   final rnd = Random.secure();
-  return base64Url
-      .encode([for (var i = 0; i < 32; i++) rnd.nextInt(256)])
-      .replaceAll('=', '');
+  return base64Url.encode(
+      [for (var i = 0; i < 32; i++) rnd.nextInt(256)]).replaceAll('=', '');
 }
 
 /// [url] if it is an http(s) URL with a host and no credentials, else a
@@ -755,9 +754,8 @@ AgentUpdate? updateAgent(
     throw const FormatException('give either wake or webhook, not both');
   }
   final sp = setSpaces && spaces != null ? checkSpaces(spaces) : null;
-  final url = setWebhook && webhookUrl != null
-      ? checkWebhookUrl(webhookUrl)
-      : null;
+  final url =
+      setWebhook && webhookUrl != null ? checkWebhookUrl(webhookUrl) : null;
   return _locked(path, () {
     final entries = readAgentEntries(path);
     final i = entries.indexWhere((e) => e.name == name);

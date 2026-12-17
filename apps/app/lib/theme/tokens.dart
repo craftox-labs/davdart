@@ -1195,6 +1195,12 @@ class Tokens {
   Color get selectionFill => accent.withValues(alpha: .3);
   Color get dangerTint => error.withValues(alpha: .15);
 
+  /// Project health tones: on track reads as doing, at risk as amber, off
+  /// track as the danger tone.
+  Color get healthOnTrack => statusDoing;
+  Color get healthAtRisk => statusTodo;
+  Color get healthOffTrack => dangerTone;
+
   /// The one danger tone (overdue, failed, a danger count): an alias of
   /// [error]. [statusBlocked] is only for the 'blocked' status.
   Color get dangerTone => error;

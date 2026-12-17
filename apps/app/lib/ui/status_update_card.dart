@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import 'card_link.dart';
-import '../state/portfolio_rules.dart' show healthLabel;
+import '../state/portfolio_rules.dart' show healthLabel, updateTitle;
 import 'chips.dart' show HealthPill;
 import 'empty_state.dart';
 import 'markdown_lite.dart';
@@ -35,15 +35,12 @@ class StatusUpdateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = tokensOf(context);
     final all = updatesOf(projectUid, state.updateNotes);
     final latest = all.isEmpty ? null : all.first;
     return SectionCard(
       key: Key(keyPrefix),
-      title: 'Status update',
-      action: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: t.space.cardGap,
+      title: updateTitle,
+      action: CardLinks(
         children: [
           if (all.length > 1)
             CardLink(
@@ -61,7 +58,7 @@ class StatusUpdateCard extends StatelessWidget {
       ),
       children: [
         if (latest == null)
-          EmptyState('No updates yet', key: Key('$keyPrefix-empty'))
+          EmptyState(EmptyText.noUpdates, key: Key('$keyPrefix-empty'))
         else
           UpdateEntry(
             key: Key('$keyPrefix-latest'),
@@ -70,7 +67,7 @@ class StatusUpdateCard extends StatelessWidget {
             now: now,
           ),
         if (missing)
-          EmptyState('Update missing', key: Key('$keyPrefix-missing')),
+          EmptyState(EmptyText.updateMissing, key: Key('$keyPrefix-missing')),
       ],
     );
   }
@@ -131,6 +128,7 @@ Future<void> showUpdateHistory(
     context,
     title: 'Status updates',
     width: t.sizes.dialogStandard,
+    // The dialog frame scrolls its content, so many updates scroll.
     content: Column(
       key: const Key('update-history'),
       crossAxisAlignment: CrossAxisAlignment.stretch,

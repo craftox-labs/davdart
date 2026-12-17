@@ -42,4 +42,42 @@ void main() {
     expect(s.events.firstWhere((k) => k.uid == 'e1').parentUid, isNull);
     expect(s.error, isNull);
   });
+
+  testWidgets(
+    'a project takes its status updates along; Undo brings them back',
+    (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [
+          Note(
+            uid: 'c',
+            summary: 'Projects',
+            categories: [folderTag, projectsTag],
+          ),
+          Note(
+            uid: 'a',
+            summary: 'Alpha',
+            parentUid: 'c',
+            categories: [folderTag],
+          ),
+          Note(
+            uid: 'u1',
+            summary: 'Status update',
+            parentUid: 'a',
+            categories: [updateTag],
+            description: 'health: at-risk',
+            created: DateTime.utc(2026, 12, 1),
+          ),
+        ],
+      );
+      expect(s.updateNotes.map((n) => n.uid), ['u1']);
+      await t.runAsync(() => s.deleteProject('a'));
+      await t.pumpAndSettle();
+      expect(s.updateNotes, isEmpty);
+      await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+      await t.pumpAndSettle();
+      expect(s.updateNotes.map((n) => n.parentUid), ['a']);
+      expect(s.notes.any((n) => n.uid == 'a'), isTrue);
+    },
+  );
 }

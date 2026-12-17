@@ -40,7 +40,7 @@ status and is not a folder or system note; ask before a real run. `get` reports 
   --under PROJECT --health on-track|at-risk|off-track --body "short text"` (or `--stdin`). Health is required
   and tolerant on input ("on track" works) but unknown words are refused. MCP `create`: kind `update`, `parent`
   the project, `health`, `body`. `list --kind update [--under PROJECT]` shows updates newest first with date and
-  health; `get` reports `kind: update` and `health`. Updates never appear in plain lists, boards or counts.
+  health; `get` reports `kind: update` and `health`. Updates never appear in plain lists, boards, `overview` or counts; the parent must be a project, and deleting the project deletes its updates.
   Post one when a project has open work and its last update is older than two weeks.
 - `update ID [--title] [--body|--stdin] [--location --start --end] [--assignee NAME|none]`
 - `assign ID NAME`, `unassign ID`; `list --assignee NAME|none`. Who an item is for (tasks, notes, events; the

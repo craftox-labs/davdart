@@ -56,8 +56,7 @@ class WorkspaceOverviewPage extends StatelessWidget {
     final ix = state.projectIndex;
     return WorkspaceStats.compute(
       projects: [
-        for (final p in ix.projects())
-          (uid: p.uid, name: p.summary.isEmpty ? 'Untitled' : p.summary),
+        for (final p in ix.projects()) (uid: p.uid, name: projectName(p)),
       ],
       tasks: state.tasks,
       notes: state.notes,
@@ -290,7 +289,7 @@ class _Portfolio extends StatelessWidget {
         children: [
           Flexible(child: HealthPill(r.health)),
           if (r.stale && r.health != null)
-            Text('stale', key: Key('ws-stale-${r.uid}'), style: muted),
+            Text(staleLabel, key: Key('ws-stale-${r.uid}'), style: muted),
         ],
       ),
     );

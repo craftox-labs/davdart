@@ -35,7 +35,6 @@ TodayPlan planToday({
   required String openSpaceId,
   required String Function(String spaceId) spaceLabel,
   required DateTime now,
-  int days = 7,
 }) {
   final today = wallDay(wallNow(now));
   final mine = [
@@ -70,7 +69,7 @@ TodayPlan planToday({
       if (e.bucket == DueBucket.week) itemOf(e),
   ];
   final dueToday = todayItems.length;
-  final to = today.add(Duration(days: days + 1));
+  final to = upcomingEnd(today);
   for (final (:spaceId, item: ev) in events) {
     final label = spaceLabel(spaceId);
     for (final o in ev.occurrences(today, to)) {

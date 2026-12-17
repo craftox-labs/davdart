@@ -25,7 +25,7 @@ import 'inbox_view.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
 import 'palette_recents.dart';
-import 'portfolio_rules.dart' show healthLabel;
+import 'portfolio_rules.dart' show healthLabel, updateTitle;
 import 'seen_store.dart';
 import 'text_search.dart';
 import 'note_draft.dart';
@@ -4376,8 +4376,21 @@ class AppState extends ChangeNotifier {
         if (isCommentNote(n) && Comment.fromNote(n).targetUid == uid)
           n.copyWith(),
     ];
+    // Its status updates go with it too; Undo saves them again.
+    final updates = [
+      for (final n in updateNotes)
+        if (n.parentUid == uid) n.copyWith(),
+    ];
     await deleteNote(uid);
     if (error != null) return;
+    if (updates.isNotEmpty) {
+      await _edit((src) async {
+        for (final n in updates) {
+          await src.delete(n.uid);
+        }
+      });
+      if (error != null) return;
+    }
     // One Undo puts the folder and everything that was under it back. The
     // children went to the top level, so they are saved again under the
     // project rather than left there.
@@ -4398,9 +4411,12 @@ class AppState extends ChangeNotifier {
         }
       });
       if (error != null) return;
-      final have = {for (final n in _threadNotes) n.uid};
+      final have = {
+        for (final n in _threadNotes) n.uid,
+        for (final n in updateNotes) n.uid,
+      };
       final lost = [
-        for (final n in thread)
+        for (final n in [...thread, ...updates])
           if (!have.contains(n.uid)) n,
       ];
       if (lost.isNotEmpty) {
@@ -4504,7 +4520,7 @@ class AppState extends ChangeNotifier {
     final uid = newUid();
     final n = Note(
       uid: uid,
-      summary: 'Status update',
+      summary: updateTitle,
       description: formatUpdateBody(health, text),
       parentUid: projectUid,
       categories: [updateTag],

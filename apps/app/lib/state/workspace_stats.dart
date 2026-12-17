@@ -197,7 +197,7 @@ class WorkspaceStats {
       }
     }
 
-    final to = today.add(const Duration(days: 7));
+    final to = upcomingEnd(today);
     for (final e in events) {
       for (final o in e.occurrences(today, to)) {
         if (o.isCancelled) continue;
