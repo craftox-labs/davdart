@@ -8,7 +8,6 @@ import '../state/app_state.dart';
 import 'entity_edit_dialog.dart';
 import 'parts.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart' show workspaceListPages;
 import 'theme.dart';
 
 /// What [showEditNoteDialog] edits, as its title names it: the Projects
@@ -36,11 +35,11 @@ Future<void> showEditNoteDialog(
   );
   // Where the note can move: top level, or under any note that is not it or
   // one of its own descendants. Indented like the sidebar tree.
-  // The top level is offered only while the workspace list pages are on, or
-  // when the note already sits there (the menu needs its current value).
+  // The top level is offered only when the note already sits there (the menu
+  // needs its current value).
   final atTop = state.tree.find(note.uid)?.parent == null;
   final targets = <(String?, String, bool)>[
-    if (workspaceListPages || atTop) (null, 'Top level', false),
+    if (atTop) (null, 'Top level', false),
   ];
   void collect(List<NoteNode> nodes, int depth) {
     for (final n in nodes) {

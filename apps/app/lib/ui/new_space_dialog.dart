@@ -205,11 +205,6 @@ Future<void> showRemoveSpaceDialog(
           // A flag cleared since the dialog opened (a sync saw the
           // collection) cancels the removal.
           if (gone && !(state.catalog?.gone.contains(sp.id) ?? false)) return;
-          // The open workspace is left first, for the user space.
-          final own = state.catalog?.userSpaceId;
-          if (sp.id == state.currentSpaceId && own != null && own != sp.id) {
-            if (!await state.switchSpace(own)) return;
-          }
           await state.removeSpace(sp.id);
         },
       ),

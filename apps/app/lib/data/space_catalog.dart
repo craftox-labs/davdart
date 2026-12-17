@@ -264,10 +264,54 @@ class SpaceCatalog {
   /// server Space for good.
   bool _deferUserSpace = false;
 
-  /// The user's own Space. Offline it is the first local Space; a signed-in
-  /// account's flagged user-space collection overrides that fallback on discovery.
-  /// Null only before the first Space exists (the first-run screen).
+  /// The user's own Space: system storage for the Inbox and captures, never
+  /// listed as a workspace. Offline it is the legacy Planning Space, else a
+  /// dedicated Space made with the first workspace; a signed-in account's
+  /// flagged user-space collection overrides that on discovery. Null only
+  /// before the first Space exists (the first-run screen).
   String? get userSpaceId => _userSpaceId;
+
+  static const _systemKey = 'davdart.systemspaces.v1';
+
+  /// Ids of the dedicated system Spaces this catalog made. One that stops being
+  /// the user space (an account's pair took over) stays out of the lists.
+  late final Set<String> _systemIds = _readSystemIds();
+
+  Set<String> _readSystemIds() {
+    try {
+      final raw = storage.read(_systemKey);
+      if (raw != null && raw.isNotEmpty) {
+        return {for (final id in jsonDecode(raw) as List<dynamic>) '$id'};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  /// The Spaces a person sees as workspaces: every Space but the user space
+  /// and the system Spaces.
+  List<SpaceInfo> get workspaces => [
+    for (final s in spaces)
+      if (s.id != _userSpaceId && !_systemIds.contains(s.id)) s,
+  ];
+
+  /// The Space to open when none is chosen: the first workspace, else the
+  /// user space (nothing else exists).
+  String? get _landingId => (workspaces.firstOrNull ?? spaces.firstOrNull)?.id;
+
+  /// Name of the dedicated system Space; it is never shown.
+  static const systemSpaceName = 'Inbox';
+
+  /// Makes the dedicated user space. Never a visible "My workspace".
+  void _addSystemSpace() {
+    final info = SpaceInfo(
+      'sp-${DateTime.now().microsecondsSinceEpoch}',
+      systemSpaceName,
+    );
+    spaces.add(info);
+    _systemIds.add(info.id);
+    storage.write(_systemKey, jsonEncode(_systemIds.toList()));
+    _chooseUserSpace(info.id);
+  }
 
   SpaceInfo? get userSpaceInfo {
     final id = _userSpaceId;
@@ -346,38 +390,31 @@ class SpaceCatalog {
     final c = storage.read(_currentKey);
     if (c != null && spaces.any((s) => s.id == c)) {
       current = c;
-    } else if (spaces.isNotEmpty) {
-      current = spaces.first.id;
     }
     final storedUserSpace = storage.read(_userSpaceKey);
     if (storedUserSpace != null && storedUserSpace.isNotEmpty) {
       if (spaces.any((s) => s.id == storedUserSpace)) {
         _userSpaceId = storedUserSpace;
       } else {
-        // A stored user space that vanished outside the app is re-created:
-        // the user-space section always has a workspace of its own, not another
-        // local one.
-        final owner = account?.user;
-        final again = add(
-          owner == null || owner.isEmpty ? 'My workspace' : owner,
-        );
-        if (current == null) current = again.id;
-        _chooseUserSpace(again.id);
+        // A stored user space that vanished outside the app is re-created as
+        // system storage, never as a visible workspace.
+        _addSystemSpace();
       }
     } else if (storedUserSpace != null) {
       _userSpaceUnresolved = true;
     } else if (spaces.isNotEmpty) {
       // The legacy Planning Space is the default local one; on a newer
       // install it is simply the first local Space the user made.
-      _userSpaceId = _defaultUserSpaceId();
-      if (_userSpaceId != null) storage.write(_userSpaceKey, _userSpaceId!);
+      final legacy = _defaultUserSpaceId();
+      if (legacy != null) {
+        _userSpaceId = legacy;
+        storage.write(_userSpaceKey, legacy);
+      } else {
+        _addSystemSpace();
+      }
     }
-    // An old hidden flag on the user space is ignored: it never leaves the rail.
-    final at = spaces.indexWhere((s) => s.id == _userSpaceId);
-    if (at >= 0 && spaces[at].hidden) {
-      spaces[at] = spaces[at].withHidden(false);
-      _save();
-    }
+    // Never open on the user space while a workspace exists.
+    if (current == null || current == _userSpaceId) current = _landingId;
     _loadGone();
   }
 
@@ -458,29 +495,19 @@ class SpaceCatalog {
     return v != null && v.isNotEmpty;
   });
 
-  /// The default user space: the legacy local one, else the first local Space,
-  /// else the first Space when an account has been added without a local one.
+  /// The default user space: the legacy Planning Space of an install from
+  /// before the catalog. Any other Space is a workspace someone made, never
+  /// taken as system storage; a dedicated one is made instead.
   String? _defaultUserSpaceId() {
     for (final s in spaces) {
       if (s.id == planningId) return s.id;
     }
-    for (final s in spaces) {
-      if (!s.onServer) return s.id;
-    }
-    return spaces.firstOrNull?.id;
+    return null;
   }
 
   /// A fallback that was on this device before sign-in: safe to keep when
-  /// the account's user-space pair cannot be made. An arbitrary server Space is not.
-  String? _defaultLocalUserSpaceId() {
-    for (final s in spaces) {
-      if (s.id == planningId) return s.id;
-    }
-    for (final s in spaces) {
-      if (!s.onServer) return s.id;
-    }
-    return null;
-  }
+  /// the account's user-space pair cannot be made.
+  String? _defaultLocalUserSpaceId() => _defaultUserSpaceId();
 
   void _save() {
     if (_userSpaceUnresolved && _userSpaceId == null)
@@ -489,8 +516,13 @@ class SpaceCatalog {
         spaces.isNotEmpty &&
         !_deferUserSpace &&
         !_userSpaceUnresolved) {
-      _userSpaceId = _defaultUserSpaceId();
-      if (_userSpaceId != null) storage.write(_userSpaceKey, _userSpaceId!);
+      final legacy = _defaultUserSpaceId();
+      if (legacy != null) {
+        _userSpaceId = legacy;
+        storage.write(_userSpaceKey, legacy);
+      } else {
+        _addSystemSpace();
+      }
     }
     storage.write(
       _listKey,
@@ -535,7 +567,8 @@ class SpaceCatalog {
   String _unique(String name) {
     var n = name.trim();
     final base = n;
-    for (var i = 2; spaces.any((s) => s.name == n); i++) {
+    // The unlisted user space does not take a name from a workspace.
+    for (var i = 2; workspaces.any((s) => s.name == n); i++) {
       n = '$base $i';
     }
     return n;
@@ -1020,7 +1053,7 @@ class SpaceCatalog {
       );
       added++;
     }
-    if (current == null && spaces.isNotEmpty) current = spaces.first.id;
+    if (current == null || current == _userSpaceId) current = _landingId;
     _save();
     return added;
   }
@@ -1073,16 +1106,18 @@ class SpaceCatalog {
   /// not be made, instead of silently locking an unrelated Space in.
   void _userSpaceCreationFailed(Object error) {
     userSpaceIssue = 'Could not create your own workspace: $error';
+    // A user space that still exists (the dedicated system Space, or the
+    // legacy Planning one) keeps serving; nothing unrelated is locked in.
+    final cur = _userSpaceId;
+    if (cur != null && !gone.contains(cur)) return;
     final local = _defaultLocalUserSpaceId();
     if (local != null) {
       _chooseUserSpace(local);
-      // The message must survive the successful choice of an old fallback.
-      userSpaceIssue = 'Could not create your own workspace: $error';
-      return;
+    } else {
+      _addSystemSpace();
     }
-    _userSpaceId = null;
-    _userSpaceUnresolved = true;
-    storage.write(_userSpaceKey, '');
+    // The message must survive the successful choice of a fallback.
+    userSpaceIssue = 'Could not create your own workspace: $error';
   }
 
   /// The collection id for an account's user-space pair: the login name, lower-case
@@ -1685,9 +1720,9 @@ class SpaceCatalog {
     // listed while already refusing writes.
     spaces.removeAt(at);
     if (current == id) {
-      current = spaces.isEmpty
-          ? null
-          : spaces[at < spaces.length ? at : spaces.length - 1].id;
+      current =
+          neighbourOf(id, removed: at) ??
+          spaces.firstOrNull?.id; // only the user space is left
     }
     _save();
     // Marked before the records are touched: if anything below fails, a later
@@ -1740,11 +1775,22 @@ class SpaceCatalog {
     throw StateError('records of Space $id are still stored');
   }
 
-  /// The Space [remove] would open after [id] goes, or null.
-  String? neighbourOf(String id) {
-    final at = spaces.indexWhere((s) => s.id == id);
-    if (at < 0 || spaces.length < 2) return null;
-    return spaces[at + 1 < spaces.length ? at + 1 : at - 1].id;
+  /// The workspace [remove] would open after [id] goes, or null. The user
+  /// space is never a neighbour.
+  String? neighbourOf(String id, {int? removed}) {
+    // [removed]: [id] is already out of [spaces], at that index.
+    final at = removed ?? spaces.indexWhere((s) => s.id == id);
+    if (at < 0) return null;
+    final rest = [
+      for (final s in spaces)
+        if (s.id != id && s.id != _userSpaceId) s,
+    ];
+    if (rest.isEmpty) return null;
+    var before = 0;
+    for (final s in spaces.take(at)) {
+      if (s.id != id && s.id != _userSpaceId) before++;
+    }
+    return rest[before < rest.length ? before : rest.length - 1].id;
   }
 
   void select(String id) {

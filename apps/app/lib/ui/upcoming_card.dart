@@ -9,7 +9,7 @@ import 'section_card.dart';
 import 'section_label.dart';
 
 /// The next events and due tasks as one card. Shared by the workspace
-/// Overview (with the project each belongs to) and the personal Home. Rows are
+/// Overview (with the project each belongs to) and Home. Rows are
 /// keyed `<keyPrefix>-<id>`; [wrap] lets a page add its keyboard-row chrome
 /// around each row.
 class UpcomingCard extends StatelessWidget {

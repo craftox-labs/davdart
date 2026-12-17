@@ -245,10 +245,8 @@ class _WorkspacesGroup extends _Section {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final other = state.spaces.any((s) => s.id != state.currentSpaceId);
-    final currentIsUserSpace =
-        state.catalog?.userSpaceId == state.currentSpaceId;
     // Rows are listed for the cursor but never open anything. The user space
-    // is listed like any other; its menu offers no remove or delete.
+    // is system storage and not listed.
     final listed = [...state.spaces];
     state.nav.publish('spaces', [
       for (final sp in listed) NavEntry(sp.id, uid: sp.id),
@@ -283,8 +281,7 @@ class _WorkspacesGroup extends _Section {
 
     Widget space(SpaceInfo sp) {
       final on = sp.id == state.currentSpaceId;
-      final isUserSpace = sp.id == state.catalog?.userSpaceId;
-      final isHidden = sp.hidden && !isUserSpace;
+      final isHidden = sp.hidden;
       final isGone = state.catalog?.gone.contains(sp.id) ?? false;
       final groups = workspaceMenuGroups(context, state, sp);
       final rowWidget = row(
@@ -344,13 +341,12 @@ class _WorkspacesGroup extends _Section {
                 onPress: controller.toggle,
               ),
             ),
-            if (!isUserSpace)
-              IconAction(
-                key: Key('space-toggle-${sp.id}'),
-                icon: isHidden ? FLucideIcons.eyeOff : FLucideIcons.eye,
-                tooltip: isHidden ? 'Show on rail' : 'Hide from rail',
-                onPress: () => state.setSpaceHidden(sp.id, hidden: !isHidden),
-              ),
+            IconAction(
+              key: Key('space-toggle-${sp.id}'),
+              icon: isHidden ? FLucideIcons.eyeOff : FLucideIcons.eye,
+              tooltip: isHidden ? 'Show on rail' : 'Hide from rail',
+              onPress: () => state.setSpaceHidden(sp.id, hidden: !isHidden),
+            ),
           ],
         ),
       );
@@ -382,23 +378,20 @@ class _WorkspacesGroup extends _Section {
             onPick();
             showNewSpaceDialog(context, state);
           }),
-          if (state.currentSpaceId != null) ...[
+          if (!state.noWorkspace) ...[
             _item(FLucideIcons.settings, 'Workspace settings…', () {
               onPick();
               showEditWorkspaceDialog(context, state);
             }),
-            // The user space is never deleted (Inbox captures live in it).
-            if (!currentIsUserSpace) ...[
-              _item(FLucideIcons.trash2, 'Delete this workspace…', () {
+            _item(FLucideIcons.trash2, 'Delete this workspace…', () {
+              onPick();
+              showDeleteSpaceDialog(context, state);
+            }),
+            if (state.currentOnServer)
+              _item(FLucideIcons.cloudOff, 'Delete from server…', () {
                 onPick();
-                showDeleteSpaceDialog(context, state);
-              }),
-              if (state.currentOnServer)
-                _item(FLucideIcons.cloudOff, 'Delete from server…', () {
-                  onPick();
-                  showDeleteFromServerDialog(context, state);
-                }, key: const Key('space-server-delete')),
-            ],
+                showDeleteFromServerDialog(context, state);
+              }, key: const Key('space-server-delete')),
           ],
         ],
       ],

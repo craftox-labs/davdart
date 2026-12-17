@@ -74,7 +74,7 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
     }
     final rank = <int, List<ParentTarget>>{0: [], 1: [], 2: []};
     for (final p in _targets!) {
-      if (p.uid == null || p.kind == ParentKind.top) continue;
+      if (p.uid == null) continue;
       final l = p.label.toLowerCase();
       if (!l.contains(q)) continue;
       final r = l.startsWith(q)
@@ -155,12 +155,12 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
               hint: switch (o.kind) {
                 ParentKind.folder => 'folder',
                 ParentKind.task => 'task',
-                ParentKind.note || ParentKind.top => null,
+                ParentKind.note => null,
               },
               icon: switch (o.kind) {
                 ParentKind.folder => FLucideIcons.folder,
                 ParentKind.task => FLucideIcons.circleCheck,
-                ParentKind.note || ParentKind.top => FLucideIcons.fileText,
+                ParentKind.note => FLucideIcons.fileText,
               },
               depth: o.depth,
               selected: o.uid == parentUid,

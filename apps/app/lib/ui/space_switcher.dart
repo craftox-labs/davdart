@@ -34,8 +34,8 @@ class _SpaceChipHostState extends State<SpaceChipHost>
   });
 }
 
-/// The Spaces the switcher lists, the user space included, in catalog order;
-/// a Space hidden from the rail only while it is open.
+/// The workspaces the switcher lists, in catalog order (never the user space,
+/// which is system storage); one hidden from the rail only while it is open.
 List<SpaceInfo> switcherSpaces(AppState state) {
   bool shown(SpaceInfo s) => !s.hidden || s.id == state.currentSpaceId;
   return [
@@ -53,8 +53,6 @@ void showSpaceSwitcher(
   AppState state,
 ) {
   final t = tokensOf(context);
-  final userId = state.catalog?.userSpaceId;
-  final currentIsUser = state.currentSpaceId == userId;
   showMenuSheet(context, vsync, title: state.currentSpaceName, (ctx, c) {
     FItem action(String key, IconData icon, String label, VoidCallback run) =>
         FItem(
@@ -106,21 +104,19 @@ void showSpaceSwitcher(
             'New Workspace…',
             () => showNewSpaceDialog(context, state),
           ),
-          if (state.currentSpaceId != null) ...[
+          if (!state.noWorkspace) ...[
             action(
               'switch-settings',
               FLucideIcons.settings,
               'Workspace settings…',
               () => showEditWorkspaceDialog(context, state),
             ),
-            // The user space is never deleted (Inbox captures live in it).
-            if (!currentIsUser)
-              action(
-                'switch-delete',
-                FLucideIcons.trash2,
-                'Delete this workspace…',
-                () => showDeleteSpaceDialog(context, state),
-              ),
+            action(
+              'switch-delete',
+              FLucideIcons.trash2,
+              'Delete this workspace…',
+              () => showDeleteSpaceDialog(context, state),
+            ),
           ],
         ],
       ),

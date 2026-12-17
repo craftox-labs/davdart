@@ -21,8 +21,7 @@ import 'progress_bar.dart';
 import 'recent_activity_card.dart';
 import 'section_card.dart';
 import 'section_label.dart';
-import 'section_registry.dart'
-    show workspaceListPages, workspaceOverviewIcon, workspaceTasksPage;
+import 'section_registry.dart' show workspaceOverviewIcon;
 import 'segmented.dart';
 import 'table_head.dart';
 import 'upcoming_card.dart';
@@ -109,7 +108,7 @@ class WorkspaceOverviewPage extends StatelessWidget {
       now: clock,
     );
     final today = wallDay(wallNow(clock));
-    final tasksPage = state.supportsTasks && workspaceTasksPage;
+    final tasksPage = state.supportsTasks;
     final loose = state.editable && state.looseItemUids.isNotEmpty;
     Widget row(String prefix, WorkItem i, {required bool overdue}) {
       final project = names[ix.projectOf(i.uid)?.uid];
@@ -446,11 +445,10 @@ class _Portfolio extends StatelessWidget {
 const _largeText = 1.3;
 
 /// The panel and header name of workspace page [p]: 'Tasks', 'Calendar',
-/// 'Notes', 'Inbox' or 'Overview'.
+/// 'Overview' or 'Home'.
 String workspacePageLabel(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => 'Tasks',
   WorkspacePage.calendar => 'Calendar',
-  WorkspacePage.notes => 'Notes',
   WorkspacePage.overview => 'Overview',
   WorkspacePage.myWork => 'Home',
 };
@@ -459,14 +457,13 @@ String workspacePageLabel(WorkspacePage p) => switch (p) {
 IconData workspacePageIcon(WorkspacePage p) => switch (p) {
   WorkspacePage.tasks => FLucideIcons.listChecks,
   WorkspacePage.calendar => FLucideIcons.calendar,
-  WorkspacePage.notes => FLucideIcons.fileText,
   WorkspacePage.overview => workspaceOverviewIcon,
   WorkspacePage.myWork => FLucideIcons.house,
 };
 
-/// A workspace page's Overview | Tasks | Calendar switcher (Notes while its
-/// page is on), placed by [PageSwitcherRow]. A page its switch or the Space's
-/// collection hides is not offered.
+/// A workspace page's Overview | Tasks | Calendar switcher, placed by
+/// [PageSwitcherRow]. A page the Space's collection cannot hold is not
+/// offered.
 class WorkspacePageSwitcher extends StatelessWidget {
   const WorkspacePageSwitcher({
     super.key,
@@ -480,8 +477,7 @@ class WorkspacePageSwitcher extends StatelessWidget {
   /// The pages offered, in order.
   static List<WorkspacePage> pagesOf(AppState state) => [
     WorkspacePage.overview,
-    if (workspaceListPages && state.supportsNotes) WorkspacePage.notes,
-    if (workspaceTasksPage && state.supportsTasks) WorkspacePage.tasks,
+    if (state.supportsTasks) WorkspacePage.tasks,
     if (state.supportsEvents) WorkspacePage.calendar,
   ];
 
