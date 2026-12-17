@@ -19,6 +19,7 @@ import 'note_tree.dart';
 import 'plan_item.dart';
 import 'projects.dart' show ProjectIndex, isProjectsContainer, projectsTag;
 import 'card.dart';
+import 'project_update.dart';
 import 'personal.dart' show isPersonalContainer, personalTag;
 import 'rank.dart' show planRanks;
 import 'saved_view.dart';
@@ -123,9 +124,18 @@ class ItemData {
   /// True for a note marked as a card ([cardTag]).
   bool get isCard => kind == ItemKind.note && tags.contains(cardTag);
 
+  /// True for a note marked as a project status update ([updateTag]).
+  bool get isUpdate => kind == ItemKind.note && tags.contains(updateTag);
+
+  /// Health of a status update (from the body header), else null.
+  String? get health => isUpdate
+      ? healthOf(Note(uid: uid, description: body, categories: tags))
+      : null;
+
   /// [full] false leaves out the body, for lists. A card reports kind `card`.
   Map<String, Object?> toJson({bool full = true}) => {
-        'kind': isCard ? 'card' : kind.name,
+        'kind': isCard ? 'card' : (isUpdate ? 'update' : kind.name),
+        if (health != null) 'health': health,
         'uid': uid,
         'title': title,
         if (href != null) 'href': href,
@@ -1098,7 +1108,8 @@ class ItemService {
   /// uid or title: everything below it. Folders are left out unless
   /// [includeFolders]. [card] true lists cards only (notes tagged
   /// [cardTag]); false leaves cards out of the notes (tasks and events are
-  /// not affected).
+  /// not affected). Status updates ([updateTag]) are left out unless [update]
+  /// is true, which lists only them, newest first.
   Future<ItemPage> list({
     ItemKind? kind,
     String? tag,
@@ -1107,6 +1118,7 @@ class ItemService {
     String? assignee,
     bool includeFolders = false,
     bool? card,
+    bool? update,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -1130,6 +1142,9 @@ class ItemService {
           (isFolderNote(r.raw as Note) || isPersonalContainer(r.raw as Note))) {
         return false;
       }
+      // Status updates only show when asked for ([update] true).
+      final isU = r.raw is Note && isUpdate(r.raw as Note);
+      if (update == true ? !isU : isU) return false;
       if (card != null) {
         final isC = r.raw is Note && isCard(r.raw as Note);
         if (card ? !isC : isC) return false;
@@ -1152,7 +1167,9 @@ class ItemService {
           if (ba != null) return -1;
           if (bb != null) return 1;
         }
-        final c = a.sortCreated.compareTo(b.sortCreated);
+        final c = update == true
+            ? b.sortCreated.compareTo(a.sortCreated)
+            : a.sortCreated.compareTo(b.sortCreated);
         if (c != 0) return c;
         final t = a.title.compareTo(b.title);
         return t != 0 ? t : a.uid.compareTo(b.uid);
@@ -1261,6 +1278,8 @@ class ItemService {
     String creatorKind = 'human',
     String? assignee,
     bool card = false,
+    bool update = false,
+    String? health,
     bool dryRun = false,
   }) async {
     if (title.trim().isEmpty) {
@@ -1272,6 +1291,25 @@ class ItemService {
       );
     }
     if (kind == ItemKind.note) _checkHeader(body);
+    if (update) {
+      if (kind != ItemKind.note || folder || card || status != null) {
+        throw ItemServiceException(
+          'a status update is a note: use kind update, not a task, event, '
+          'folder or card, and no status',
+        );
+      }
+      if (parent == null) {
+        throw ItemServiceException(
+          'a status update belongs to a project: pass the project in parent',
+        );
+      }
+      if (parseHealth(health) == null) {
+        throw ItemServiceException(invalidHealthMessage(health));
+      }
+      body = formatUpdateBody(health!, body);
+    } else if (health != null) {
+      throw ItemServiceException('health applies to kind update only');
+    }
     final who = _validAssignee(assignee, cleanName(creator ?? writer) ?? 'tm');
     if (folder && kind != ItemKind.note) {
       throw ItemServiceException(
@@ -1302,6 +1340,7 @@ class ItemService {
       ...tags,
       if (folder) folderTag,
       if (card) cardTag,
+      if (update) updateTag,
     ]);
     final uid = _newUid();
     final _Ref ref;
@@ -1368,7 +1407,7 @@ class ItemService {
     stampCreator(ref._extra, creator, creatorKind);
     if (who != null) setAssigneeLine(ref._extra, who);
     final desc = [
-      'create ${folder ? 'folder' : card ? 'card' : kind.name} "$title"',
+      'create ${folder ? 'folder' : card ? 'card' : update ? 'update' : kind.name} "$title"',
       if (autoCard) 'a note with a status is a card: created as a card',
       if (who != null) 'assignee: - -> $who',
     ];
@@ -1711,7 +1750,7 @@ class ItemService {
       final old = PlanItem.fromNote(raw).fields;
       raw.description = body;
       final p = PlanItem.fromNote(raw);
-      for (final k in const ['priority', 'status']) {
+      for (final k in const ['priority', 'status', 'health']) {
         if (old[k] != null && !p.fields.containsKey(k)) {
           p.fields[k] = old[k]!;
         }
