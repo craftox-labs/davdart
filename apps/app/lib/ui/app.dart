@@ -324,7 +324,7 @@ class _ShellState extends State<Shell>
     } else if (state.navBack()) {
       // Back to the place this one was reached from.
     } else if (!state.atHomePlace) {
-      state.showHome();
+      state.showMyWork();
     } else {
       return false;
     }
@@ -337,7 +337,7 @@ class _ShellState extends State<Shell>
     // Home from the detail leaves the detail (activateTab(null) is a no-op
     // on a page).
     if (t == null && widget.state.shownInboxDetail != null) {
-      widget.state.showHome();
+      widget.state.showMyWork();
       return;
     }
     widget.state.activateTab(t);

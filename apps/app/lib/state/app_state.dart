@@ -465,9 +465,7 @@ class AppState extends ChangeNotifier {
   bool get atHomePlace =>
       activeTab == null &&
       shownInboxDetail == null &&
-      (workspacePage == null ||
-          workspacePage == WorkspacePage.overview ||
-          workspacePage == WorkspacePage.myWork);
+      (workspacePage == null || workspacePage == WorkspacePage.myWork);
 
   /// Whether Back has a place to return to (the phone's top bar shows it).
   bool get canNavBack {
@@ -812,9 +810,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Shows the Home tab in the main area (the Home rail action and the
-  /// palette entry). Home is personal, so it clears the project scope and the
-  /// personal page that was showing.
+  /// Shows the open Space's own landing page (its Overview; My work in the
+  /// user space). Not global Home: that is [showMyWork] / [goHome].
   void showHome() {
     _showHomePlace();
     // Home starts a fresh Back stack.
@@ -970,7 +967,7 @@ class AppState extends ChangeNotifier {
     if (page == null) return;
     // A personal page switched off (personalSections) lands on Home.
     if (personalSectionHidden(s)) {
-      showHome();
+      showMyWork();
       if (!narrow) setSidebarCollapsed(true);
       return;
     }
