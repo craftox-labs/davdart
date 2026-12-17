@@ -17,7 +17,6 @@ import 'count_badge.dart';
 import 'command_palette.dart';
 import 'key_nav_ui.dart';
 import '../theme/tokens.dart';
-import 'hairline.dart';
 import 'logo.dart';
 import 'new_space_dialog.dart' show showNewSpaceDialog;
 import 'section_registry.dart';
@@ -801,10 +800,6 @@ class IconRail extends StatelessWidget {
     /// workspace avatars and the tools are separate on both rails.
     SectionGroup groupOf(SectionDef d) => d.group;
 
-    // The rule between the personal group and the workspace avatars runs
-    // across the item column, not edge to edge.
-    final railInset = (t.sizes.rail - item) / 2;
-
     Widget plus() => NavRow(
       nav: state.nav,
       list: KeyNav.railList,
@@ -825,15 +820,7 @@ class IconRail extends StatelessWidget {
     List<Widget> entries(List<SectionDef> defs) => [
       for (final (i, d) in defs.indexed) ...[
         if (i > 0 && groupOf(d) != groupOf(defs[i - 1]))
-          groupOf(defs[i - 1]) == SectionGroup.personal
-              ? Padding(
-                  padding: EdgeInsets.symmetric(vertical: t.space.inlineGap),
-                  child: HairlineRule(
-                    key: const Key('rail-group-divider'),
-                    inset: railInset,
-                  ),
-                )
-              : SizedBox(height: t.space.md),
+          SizedBox(height: t.space.md),
         button(d),
       ],
     ];

@@ -154,6 +154,7 @@ void main() {
       await t.tap(_k('proj-update-history'));
       await t.pumpAndSettle();
       expect(_k('update-history-${u.uid}'), findsOneWidget);
+      expect(find.textContaining('posted an update: At risk'), findsWidgets);
       expect(find.text('Scope grew'), findsWidgets);
       await _end(t);
     });

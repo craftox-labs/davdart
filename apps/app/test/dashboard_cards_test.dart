@@ -23,19 +23,18 @@ Future<void> _pump(WidgetTester t, Widget card) async {
   );
 }
 
-WorkspaceStats _stats(List<Task> tasks) => WorkspaceStats.compute(
-  projects: const [],
-  tasks: tasks,
-  notes: const [],
-  events: const [],
-  projectOf: (_) => null,
-  now: DateTime.utc(2026, 12, 5, 12),
-);
+Widget _card(List<Task> tasks) {
+  final by = <String, int>{};
+  for (final i in workItems(tasks, const [])) {
+    by[i.status] = (by[i.status] ?? 0) + 1;
+  }
+  return _breakdown(by, tasks.length);
+}
 
-Widget _card(WorkspaceStats s) => StatusBreakdownCard(
+Widget _breakdown(Map<String, int> by, int total) => StatusBreakdownCard(
   title: 'Board progress',
-  byStatus: s.byStatus,
-  total: s.taskTotal,
+  byStatus: by,
+  total: total,
   empty: 'No cards yet',
   keyPrefix: 'x',
 );
@@ -47,12 +46,12 @@ void main() {
   testWidgets('by status: counts, shares and keys follow the prefix', (
     t,
   ) async {
-    final s = _stats([
+    final s = [
       _task('a', 'NEEDS-ACTION'),
       _task('b', 'COMPLETED'),
       _task('c', 'COMPLETED'),
       _task('d', 'COMPLETED'),
-    ]);
+    ];
     await _pump(t, _card(s));
     expect(find.byKey(const Key('x-by-status')), findsOneWidget);
     expect(
@@ -63,7 +62,7 @@ void main() {
   });
 
   testWidgets('by status: no tasks shows the shared empty state', (t) async {
-    await _pump(t, _card(_stats([])));
+    await _pump(t, _card([]));
     expect(find.byKey(const Key('x-by-status-empty')), findsOneWidget);
   });
 

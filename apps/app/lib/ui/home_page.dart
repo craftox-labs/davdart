@@ -341,7 +341,8 @@ class _HomePageState extends State<HomePage> {
 
     /// Publishes the keyboard rows in the order the cards show: wide puts
     /// Overdue, Today and Inbox in the left column and Next 7 days and
-    /// Projects in the right; stacked, one column runs in that order.
+    /// Projects in the right (under the summary, which has no rows); stacked,
+    /// one column runs in that order.
     void publishNav({required bool wide}) {
       const columns = [
         ['overdue', 'today', 'inbox'],
@@ -368,7 +369,9 @@ class _HomePageState extends State<HomePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: t.space.cardGap,
             children: [
-              summary,
+              // Phone: the summary stays on top; wide: it heads the right
+              // column, like the project Overview's header.
+              if (!wide) summary,
               Grid12(
                 key: const Key('home-columns'),
                 cells: wide
@@ -382,7 +385,9 @@ class _HomePageState extends State<HomePage> {
                         GridCell(
                           span: 5,
                           minWidth: t.sizes.sideColumnMin,
-                          child: CardStack(children: [nextCard, projectsCard]),
+                          child: CardStack(
+                            children: [summary, nextCard, projectsCard],
+                          ),
                         ),
                       ]
                     : [

@@ -25,6 +25,7 @@ import 'inbox_view.dart';
 import 'key_nav.dart';
 import 'nav_history.dart';
 import 'palette_recents.dart';
+import 'portfolio_rules.dart' show healthLabel;
 import 'seen_store.dart';
 import 'text_search.dart';
 import 'note_draft.dart';
@@ -2183,11 +2184,41 @@ class AppState extends ChangeNotifier {
       final id = todo.removeLast();
       if (uids.add(id)) todo.addAll(kids[id] ?? const []);
     }
-    return activityFeed(
-      [...notes, ...tasks, ...events],
-      uids: uids,
-      limit: limit,
+    return _withUpdates(
+      activityFeed([...notes, ...tasks, ...events], uids: uids, limit: limit),
+      uids.contains,
+      limit,
     );
+  }
+
+  /// [feed] with a "posted an update" entry per status update whose project
+  /// [keep]s, newest first, at most [limit]. The entry names the project, so
+  /// a press opens it.
+  List<ActivityEntry> _withUpdates(
+    List<ActivityEntry> feed,
+    bool Function(String parent) keep,
+    int limit,
+  ) {
+    final extra = [
+      for (final n in updateNotes)
+        if (n.parentUid != null && keep(n.parentUid!))
+          ActivityEntry(
+            id: 'update-${n.uid}',
+            time: n.created ?? n.dtstamp,
+            actor: updateAuthor(n),
+            actorKind: creatorKindOf(n.extraLines) ?? 'human',
+            uid: n.parentUid!,
+            itemKind: 'note',
+            title: tree.find(n.parentUid!)?.note.summary ?? '',
+            action: 'bulk',
+            detail: 'posted an update: ${healthLabel(healthOf(n))}',
+          ),
+    ];
+    if (extra.isEmpty) return feed;
+    return ([
+      ...feed,
+      ...extra,
+    ]..sort((a, b) => b.time.compareTo(a.time))).take(limit).toList();
   }
 
   /// Undoes activity entry [id]: puts back the old value of the fields it
@@ -4495,14 +4526,18 @@ class AppState extends ChangeNotifier {
   /// project), newest first, at most [limit].
   List<ActivityEntry> workspaceActivity({int limit = 8}) {
     final ix = projectIndex;
-    return activityFeed([
-      for (final n in notes)
-        if (ix.projectOf(n.uid) != null) n,
-      for (final t in tasks)
-        if (ix.projectOf(t.uid) != null) t,
-      for (final e in events)
-        if (ix.projectOf(e.uid) != null) e,
-    ], limit: limit);
+    return _withUpdates(
+      activityFeed([
+        for (final n in notes)
+          if (ix.projectOf(n.uid) != null) n,
+        for (final t in tasks)
+          if (ix.projectOf(t.uid) != null) t,
+        for (final e in events)
+          if (ix.projectOf(e.uid) != null) e,
+      ], limit: limit),
+      ix.isProject,
+      limit,
+    );
   }
 
   // --- Tasks ---
@@ -4944,17 +4979,6 @@ class AppState extends ChangeNotifier {
       for (final t in tasks)
         if (!t.isClosed && (scope == null || taskIsUnder(t, scope))) t,
     ]..sort((a, b) => compareTasks(a, b, n));
-  }
-
-  /// Open tasks past due in [scope] (a folder at any depth; null means the
-  /// whole Space), in [openTasksIn] order. One rule for the Overview, Home
-  /// and the project page.
-  List<Task> overdueIn(String? scope, [DateTime? now]) {
-    final n = now ?? DateTime.now();
-    return [
-      for (final t in openTasksIn(scope, n))
-        if (isTaskOverdue(t, n)) t,
-    ];
   }
 
   /// Open tasks past due in the open scope (see [isTaskOverdue] for how zoned

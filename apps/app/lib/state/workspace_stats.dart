@@ -4,9 +4,6 @@ import 'event_rules.dart';
 import 'project_status.dart';
 import 'task_rules.dart';
 
-/// A project's derived health in the Portfolio table.
-enum ProjectHealth { active, atRisk, completed, empty }
-
 /// One unit of work: a task, or a note whose header carries a status (a board
 /// item). The one definition behind the Portfolio, the Projects panel and the
 /// project page; canceled ones never become items.
@@ -72,7 +69,7 @@ List<WorkItem> workItems(Iterable<Task> tasks, Iterable<Note> notes) => [
         ),
 ].where((i) => i.status != 'canceled').toList();
 
-/// One Portfolio row: a project's task counts, next due day and health.
+/// A project's work counts: all items, done, open and overdue.
 class ProjectRow {
   const ProjectRow({
     required this.uid,
@@ -81,35 +78,23 @@ class ProjectRow {
     required this.done,
     required this.open,
     required this.overdue,
-    required this.nextDue,
-    this.byStatus = const {},
   });
 
   /// Counts [items] (already the project's own): the single counting rule of
-  /// the Portfolio and the Projects panel.
+  /// the Portfolio and the project page.
   factory ProjectRow.of(
     String uid,
     String name,
     Iterable<WorkItem> items,
     DateTime now,
   ) {
-    final today = wallDay(wallNow(now));
     var total = 0, done = 0, overdue = 0;
-    DateTime? next;
-    final by = <String, int>{};
     for (final i in items) {
       total++;
-      by[i.status] = (by[i.status] ?? 0) + 1;
       if (i.done) {
         done++;
-        continue;
-      }
-      if (i.overdueAt(now)) overdue++;
-      final d = i.due;
-      if (d != null &&
-          !d.isBefore(today) &&
-          (next == null || d.isBefore(next))) {
-        next = d;
+      } else if (i.overdueAt(now)) {
+        overdue++;
       }
     }
     return ProjectRow(
@@ -119,35 +104,14 @@ class ProjectRow {
       done: done,
       open: total - done,
       overdue: overdue,
-      nextDue: next,
-      byStatus: by,
     );
   }
 
   final String uid, name;
   final int total, done, open, overdue;
 
-  /// Items per status word as [WorkItem.status] has it.
-  final Map<String, int> byStatus;
-
-  /// The earliest due day (today or later) of an open task, or null.
-  final DateTime? nextDue;
-
-  double get progress => total == 0 ? 0 : done / total;
-  int get percent => (progress * 100).round();
-
-  /// The status the project's tasks give it (shared with the project page).
+  /// The status the project's items give it.
   ProjectStatus get status => ProjectStatus.of(total: total, finished: done);
-
-  /// Empty without tasks, At risk with any overdue, Completed when every task
-  /// is done, else Active.
-  ProjectHealth get health => total == 0
-      ? ProjectHealth.empty
-      : overdue > 0
-      ? ProjectHealth.atRisk
-      : done == total
-      ? ProjectHealth.completed
-      : ProjectHealth.active;
 }
 
 /// A task due or an event starting soon, across the workspace.
@@ -190,56 +154,20 @@ class UpcomingItem {
   final String? project;
 }
 
-/// The Workspace Overview's numbers, computed from the workspace's own items.
-/// Pure: no state, no clock but [now]. Canceled tasks are left out of every
-/// count (as the project page does).
+/// What is coming up across a project or the workspace: due tasks and cards
+/// and event occurrences from today for seven days, soonest first. Pure: no
+/// state, no clock but [now]; canceled items are left out.
 class WorkspaceStats {
-  const WorkspaceStats({
-    required this.projects,
-    required this.completedProjects,
-    required this.taskTotal,
-    required this.taskOpen,
-    required this.taskDone,
-    required this.onlyTaskTotal,
-    required this.onlyTaskOpen,
-    required this.eventsThisWeek,
-    required this.byStatus,
-    required this.upcoming,
-  });
-
-  /// Portfolio rows in the order of the input folders.
-  final List<ProjectRow> projects;
-  final int completedProjects;
-  final int taskTotal, taskOpen, taskDone;
-
-  /// Tasks alone (no cards): what the Tasks page lists.
-  final int onlyTaskTotal, onlyTaskOpen;
-
-  /// Event occurrences from today for seven days.
-  final int eventsThisWeek;
-
-  /// Tasks per status in [statusOrder], zero counts kept.
-  final Map<String, int> byStatus;
+  const WorkspaceStats({required this.upcoming});
   final List<UpcomingItem> upcoming;
 
-  /// Done share of all tasks, whole percent (0 without tasks).
-  int get completionRate =>
-      taskTotal == 0 ? 0 : (taskDone * 100 / taskTotal).round();
-
-  /// Share of [status] among all tasks, whole percent.
-  int percentOf(String status) =>
-      taskTotal == 0 ? 0 : ((byStatus[status] ?? 0) * 100 / taskTotal).round();
-
-  /// The fixed status set of the bar, in order (see [foldStatus]).
+  /// The fixed status set of the bars, in order (see [foldStatus]).
   static const statusOrder = ['backlog', 'todo', 'doing', 'review', 'done'];
 
   static const upcomingLimit = 6;
 
-  /// [projects] are the folders (one row each). The work items are the
-  /// workspace's [tasks] plus its status notes (a note whose header carries a
-  /// status is a board item; the Projects index counts them the same way).
-  /// [projectOf] gives the project uid an item sits under (null: none).
-  /// [events] are all the workspace's events.
+  /// [projects] name the projects an item sits under ([projectOf] gives the
+  /// project uid, null: none). [events] are all the workspace's events.
   factory WorkspaceStats.compute({
     required Iterable<({String uid, String name})> projects,
     required Iterable<Task> tasks,
@@ -252,32 +180,8 @@ class WorkspaceStats {
     final names = {for (final p in projects) p.uid: p.name};
     String? projectNameOf(String uid) => names[projectOf(uid)];
 
-    final items = workItems(tasks, notes);
-    final rows = <ProjectRow>[
-      for (final p in projects)
-        ProjectRow.of(
-          p.uid,
-          p.name,
-          items.where((i) => projectOf(i.uid) == p.uid),
-          now,
-        ),
-    ];
-
-    final by = {for (final s in statusOrder) s: 0};
-    var total = 0, done = 0, tasksAll = 0, tasksOpen = 0;
     final upcoming = <UpcomingItem>[];
-    for (final i in items) {
-      total++;
-      if (i.task != null) {
-        tasksAll++;
-        if (!i.done) tasksOpen++;
-      }
-      final s = foldStatus(i.status);
-      by[s] = by[s]! + 1;
-      if (i.done) {
-        done++;
-        continue;
-      }
+    for (final i in workItems(tasks, notes)) {
       final d = i.due;
       if (d != null && !d.isBefore(today)) {
         upcoming.add(
@@ -294,11 +198,9 @@ class WorkspaceStats {
     }
 
     final to = today.add(const Duration(days: 7));
-    var week = 0;
     for (final e in events) {
       for (final o in e.occurrences(today, to)) {
         if (o.isCancelled) continue;
-        week++;
         upcoming.add(
           UpcomingItem(
             uid: e.uid,
@@ -321,24 +223,10 @@ class WorkspaceStats {
       if (a.isEvent != b.isEvent) return a.isEvent ? -1 : 1;
       return a.title.compareTo(b.title);
     });
-
-    return WorkspaceStats(
-      projects: rows,
-      completedProjects: rows
-          .where((r) => r.health == ProjectHealth.completed)
-          .length,
-      taskTotal: total,
-      taskOpen: total - done,
-      taskDone: done,
-      onlyTaskTotal: tasksAll,
-      onlyTaskOpen: tasksOpen,
-      eventsThisWeek: week,
-      byStatus: by,
-      upcoming: upcoming.take(upcomingLimit).toList(),
-    );
+    return WorkspaceStats(upcoming: upcoming.take(upcomingLimit).toList());
   }
 
-  /// The one counting rule for the bar: folds blocked into doing and unknown
+  /// The one counting rule for the bars: folds blocked into doing and unknown
   /// words into todo.
   static String foldStatus(String s) =>
       s == 'blocked' ? 'doing' : (statusOrder.contains(s) ? s : 'todo');

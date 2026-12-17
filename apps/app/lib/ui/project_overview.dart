@@ -12,7 +12,6 @@ import 'details_card.dart';
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/portfolio_rules.dart';
-import '../state/project_status.dart';
 import '../state/workspace_stats.dart';
 import 'calendar_view.dart';
 import 'grid.dart';
@@ -256,13 +255,14 @@ class _OverviewTab extends StatelessWidget {
             n,
       ],
     );
+    final row = ProjectRow.of(project ?? '', '', items, clock);
     final cards = cardsByStatus(items);
     final cardTotal = cards.values.fold(0, (a, b) => a + b);
     final updates = project == null
         ? const <Note>[]
         : updatesOf(project, state.updateNotes);
     final latest = updates.isEmpty ? null : updates.first;
-    final missing = updateMissing(latest, clock, hasOpenWork: s.taskOpen > 0);
+    final missing = updateMissing(latest, clock, hasOpenWork: row.open > 0);
     final header = DetailsCard(
       state: state,
       uid: uid,
@@ -276,10 +276,7 @@ class _OverviewTab extends StatelessWidget {
           Props.status.icon,
           Align(
             alignment: Alignment.centerLeft,
-            child: StatusPill(
-              ProjectStatus.of(total: s.taskTotal, finished: s.taskDone),
-              key: const Key('proj-detail-status'),
-            ),
+            child: StatusPill(row.status, key: const Key('proj-detail-status')),
           ),
         ),
         DetailSpec.widget(

@@ -2,7 +2,6 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
 import 'package:flutter/widgets.dart';
@@ -77,13 +76,11 @@ void main() {
       expect(inWorkspace, inUser);
       expect(inUser, contains('rail-ws-${other.id}'));
       expect(inUser, contains('rail-new-workspace'));
-      expect(inUser, contains('rail-group-divider'));
+      expect(inUser, isNot(contains('rail-group-divider')));
       expect(inUser, isNot(contains('rail-projects')));
-      // Order: personal group, divider, avatars, plus.
+      // Order: personal group, avatars, plus.
       expect(
-        inUser.indexOf('rail-events') < inUser.indexOf('rail-group-divider') &&
-            inUser.indexOf('rail-group-divider') <
-                inUser.indexOf('rail-ws-${other.id}') &&
+        inUser.indexOf('rail-events') < inUser.indexOf('rail-ws-${other.id}') &&
             inUser.indexOf('rail-ws-${other.id}') <
                 inUser.indexOf('rail-new-workspace'),
         isTrue,
@@ -131,35 +128,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('New Workspace'), findsOneWidget);
       expect(_k('space-create'), findsOneWidget);
-      await t.pump(const Duration(seconds: 1));
-    },
-  );
-
-  testWidgets(
-    'a hairline divider, inset to the item column, splits the groups',
-    (t) async {
-      final s = await _app(t);
-      final tk = Tokens.light;
-      final rule = t.getRect(
-        find.descendant(
-          of: _k('rail-group-divider'),
-          matching: find.byType(Container),
-        ),
-      );
-      final rail = t.getRect(_k('icon-rail'));
-      final events = t.getRect(_k('rail-events'));
-      final first = t.getRect(
-        _k(
-          'rail-ws-${s.catalog!.spaces.firstWhere((e) => e.name == 'Other').id}',
-        ),
-      );
-      expect(rule.top, greaterThanOrEqualTo(events.bottom));
-      expect(rule.bottom, lessThanOrEqualTo(first.top));
-      expect(rule.height, tk.borders.hairline);
-      // Inset to the item column: neither edge to edge nor wider than an item.
-      expect(rule.left, greaterThan(rail.left));
-      expect(rule.width, tk.sizes.railItem);
-      expect(rule.center.dx, rail.center.dx);
       await t.pump(const Duration(seconds: 1));
     },
   );

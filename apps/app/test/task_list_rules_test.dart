@@ -59,17 +59,14 @@ void main() {
   test('entries are the Overview item set and status counts match it', () {
     final e = _entries(tasks, notes);
     expect(e.length, 7);
-    final stats = WorkspaceStats.compute(
-      projects: const [(uid: 'a', name: 'A'), (uid: 'b', name: 'B')],
-      tasks: tasks,
-      notes: notes,
-      events: const [],
-      projectOf: (_) => null,
-      now: DateTime.now(),
-    );
+    final by = <String, int>{};
+    for (final i in workItems(tasks, notes)) {
+      final k = WorkspaceStats.foldStatus(i.status);
+      by[k] = (by[k] ?? 0) + 1;
+    }
     final groups = _group(e);
     for (final g in groups) {
-      expect(g.entries.length, stats.byStatus[g.id], reason: g.id);
+      expect(g.entries.length, by[g.id], reason: g.id);
     }
     expect(groups.map((g) => g.id), ['backlog', 'todo', 'doing', 'done']);
   });

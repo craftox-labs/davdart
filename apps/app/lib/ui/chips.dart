@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
+import '../state/portfolio_rules.dart' show healthLabel;
 import '../state/project_status.dart';
 import 'theme.dart';
 
@@ -78,15 +79,6 @@ class StatusPill extends StatelessWidget {
     });
   }
 }
-
-/// The label of a project health word (`on-track`, `at-risk`, `off-track`);
-/// null (no update) reads "No update".
-String healthLabel(String? health) => switch (health) {
-  'on-track' => 'On track',
-  'at-risk' => 'At risk',
-  'off-track' => 'Off track',
-  _ => 'No update',
-};
 
 /// The one project health pill: [healthLabel] with a dot in the status colour
 /// (on track as doing, at risk as amber, off track as danger; muted for no

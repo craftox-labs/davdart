@@ -2,6 +2,15 @@ import 'package:davdart/davdart.dart';
 
 import 'workspace_stats.dart';
 
+/// The label of a project health word (`on-track`, `at-risk`, `off-track`);
+/// null (no update) reads "No update".
+String healthLabel(String? health) => switch (health) {
+  'on-track' => 'On track',
+  'at-risk' => 'At risk',
+  'off-track' => 'Off track',
+  _ => 'No update',
+};
+
 /// One Portfolio row: a project's counts plus what its status updates and its
 /// own header say. Pure data; the page only lays it out.
 class PortfolioEntry {
