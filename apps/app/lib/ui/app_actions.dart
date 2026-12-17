@@ -345,7 +345,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewNoteDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     AppAction(
@@ -373,7 +373,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewTaskDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     AppAction(
@@ -385,7 +385,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewEventDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     for (final sp in state.spaces)
@@ -712,12 +712,12 @@ List<AppAction> buildActions(AppState state) {
         Section.tasks => showNewTaskDialog(
           c.context,
           c.state,
-          personal: createsPersonal(c.state),
+          personal: createsTopLevel(c.state),
         ),
         Section.events => showNewEventDialog(
           c.context,
           c.state,
-          personal: createsPersonal(c.state),
+          personal: createsTopLevel(c.state),
         ),
         Section.projects => showNewProjectDialog(c.context, c.state),
         _ => null,

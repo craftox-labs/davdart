@@ -492,7 +492,7 @@ class _NotesListPageState extends State<NotesListPage> {
               state,
               under: _target(),
               scopeFallback: false,
-              personal: _target() == null && createsPersonal(state),
+              personal: _target() == null && createsTopLevel(state),
             ),
           );
     return ListToolbar(

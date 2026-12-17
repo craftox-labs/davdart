@@ -96,8 +96,10 @@ Future<AppState> _twoSpaceApp(
   final storage = MemoryStorage()
     ..write(
       'davdart.spaces.v1',
-      '[{"id":"planning","name":"First"},{"id":"other","name":"Second"}]',
+      '[{"id":"planning","name":"First","system":true},'
+          '{"id":"other","name":"Second"}]',
     )
+    ..write('davdart.me.v1', 'planning')
     ..write('davdart.currentspace.v1', currentId);
   final c = SpaceCatalog(storage, planningSeed: SeedNotes(_notes));
   final s = AppState(

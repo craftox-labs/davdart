@@ -78,7 +78,7 @@ void main() {
   test('an old catalog without a calendar round-trips unchanged', () {
     const raw =
         '[{"id":"srv-journal","name":"Work","collection":"tm/journal/",'
-        '"notes":false}]';
+        '"notes":false,"system":true}]';
     final storage = MemoryStorage()
       ..write('davdart.spaces.v1', raw)
       ..write('davdart.me.v1', 'srv-journal');

@@ -37,22 +37,27 @@ void main() {
 
   test('The user space is never hidden, removed or deleted here', () async {
     final storage = MemoryStorage()
-      ..write('davdart.spaces.v1', '[{"id":"planning","name":"Planning"}]');
+      ..write(
+        'davdart.spaces.v1',
+        '[{"id":"planning","name":"Planning"},'
+            '{"id":"sys","name":"Inbox","system":true}]',
+      )
+      ..write('davdart.me.v1', 'sys');
     final c = _catalog(storage);
-    expect(c.userSpaceId, 'planning');
-    c.setHidden('planning', hidden: true);
-    expect(c.spaces.single.hidden, isFalse);
-    expect(await c.remove('planning'), isFalse);
-    expect(c.spaces.single.id, 'planning');
-    expect(
-      await c.deleteOnServer('planning', confirmName: 'Planning'),
-      isNotNull,
-    );
+    expect(c.userSpaceId, 'sys');
+    c.setHidden('sys', hidden: true);
+    expect(c.spaces.firstWhere((s) => s.id == 'sys').hidden, isFalse);
+    expect(await c.remove('sys'), isFalse);
+    expect(c.spaces.any((s) => s.id == 'sys'), isTrue);
+    expect(await c.deleteOnServer('sys', confirmName: 'Inbox'), isNotNull);
   });
 
   test('with only the user space, no workspace is listed and Home stays', () async {
     final storage = MemoryStorage()
-      ..write('davdart.spaces.v1', '[{"id":"planning","name":"Planning"}]');
+      ..write(
+        'davdart.spaces.v1',
+        '[{"id":"planning","name":"Inbox","system":true}]',
+      );
     final c = _catalog(storage);
     final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
     await s.load();

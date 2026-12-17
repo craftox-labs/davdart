@@ -87,7 +87,7 @@ AddEntry _noteEntry(AppState state, {Note? under}) => AddEntry(
     c,
     state,
     under: under,
-    personal: createsPersonal(state),
+    personal: createsTopLevel(state),
   ),
   Section.notes,
 );
@@ -97,7 +97,7 @@ AddEntry _cardEntry(AppState state) => AddEntry(
   AddKind.card.label,
   AddKind.card.icon,
   (c) =>
-      showNewNoteDialog(c, state, card: true, personal: createsPersonal(state)),
+      showNewNoteDialog(c, state, card: true, personal: createsTopLevel(state)),
   Section.tasks,
 );
 
@@ -109,7 +109,7 @@ AddEntry _folderEntry(AppState state, {Note? under}) => AddEntry(
     c,
     state,
     under: under,
-    personal: createsPersonal(state),
+    personal: createsTopLevel(state),
   ),
   Section.notes,
 );
@@ -122,7 +122,7 @@ AddEntry _taskEntry(AppState state, {DateTime? day, String? parentUid}) =>
       (c) => showNewTaskDialog(
         c,
         state,
-        personal: createsPersonal(state),
+        personal: createsTopLevel(state),
         due: day == null ? null : dueOfDay(day),
         parentUid: parentUid,
       ),
@@ -135,7 +135,7 @@ AddEntry _eventEntry(AppState state, {DateTime? day}) =>
         c,
         state,
         day: day,
-        personal: createsPersonal(state),
+        personal: createsTopLevel(state),
       );
       if (uid != null) await state.clickEvent(uid);
     }, Section.events);

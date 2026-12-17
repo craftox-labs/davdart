@@ -83,6 +83,9 @@ const boardOrder = allowedStatuses;
 /// [boardOrder]: nothing is rewritten, so nothing disappears.
 const otherColumn = 'other';
 
+/// What an item that sits in no project or folder is said to be in.
+const topLevelLabel = 'Top level';
+
 /// The column a status word belongs in: itself when it is in the fixed set,
 /// else [otherColumn].
 String statusColumn(String status) =>
@@ -542,11 +545,11 @@ class AppState extends ChangeNotifier {
 
   /// What the item [uid] really sits in, as the "Belongs to" row reads: the
   /// parent task it is a sub-task of, else the project it belongs to, else its
-  /// parent (a note or a folder outside every project), else 'Personal'.
+  /// parent (a note or a folder outside every project), else [topLevelLabel].
   String belongsToOf(String uid) {
     final parent = parentItemOf(uid);
     final parentUid = parent?.uid;
-    if (parent == null || parentUid == null) return 'Personal';
+    if (parent == null || parentUid == null) return topLevelLabel;
     if (_taskById(parentUid) != null) return parent.label;
     final project =
         projectIndex.projectOf(uid) ?? projectIndex.projectOf(parentUid);
@@ -1146,6 +1149,8 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || id == c.current) return false;
     if (!c.spaces.any((s) => s.id == id)) return false;
+    // System storage is never landed on while a workspace exists.
+    if (c.isSystemSpace(id) && c.workspaces.isNotEmpty) return false;
     if (!await _settleDrafts(_allDraftUids())) return false;
     _drafts.clear();
     _taskDrafts.clear();
@@ -1451,19 +1456,19 @@ class AppState extends ChangeNotifier {
   }
 
   /// Hides Space [id] from the rail, or shows it again. Hiding the open Space
-  /// first switches to the first visible one (the user space when none is
-  /// left), so the UI is never on a hidden workspace. Returns the id switched
-  /// to, or null.
+  /// first switches to the first visible one, so the UI is never on a hidden
+  /// workspace. The last visible workspace is never hidden (nor is system
+  /// storage ever the fallback). Returns the id switched to, or null.
   Future<String?> setSpaceHidden(String id, {required bool hidden}) async {
     final c = catalog;
-    if (c == null || id == c.userSpaceId) return null;
+    if (c == null || c.isSystemSpace(id)) return null;
     String? to;
-    if (hidden && c.current == id) {
-      to =
-          c.workspaces.where((s) => s.id != id && !s.hidden).firstOrNull?.id ??
-          c.userSpaceId;
-      if (to == null || !await switchSpace(to)) return null;
+    if (hidden) {
+      to = c.workspaces.where((s) => s.id != id && !s.hidden).firstOrNull?.id;
+      if (to == null) return null;
+      if (c.current != id) to = null;
     }
+    if (to != null && !await switchSpace(to)) return null;
     c.setHidden(id, hidden: hidden);
     notifyListeners();
     return to;
@@ -2295,21 +2300,33 @@ class AppState extends ChangeNotifier {
   bool inboxInOpenSpace(InboxItem item) =>
       _inboxHome(item.uid)?.spaceId == null;
 
-  /// True when [item]'s target (an item of its own Space) is still there.
+  /// True when [item]'s target (an item of its own Space) is still there and
+  /// can be opened: a target in system storage cannot, while a workspace is
+  /// there to stay on (it is never switched to).
   bool inboxHasTarget(InboxItem item) {
     final target = item.targetUid;
     if (target == null) return false;
     final id = _inboxHome(item.uid)?.spaceId;
+    if (id != null && _inSystemStorage(id)) return false;
     return id == null ? findItem(target) != null : _others[id]!.has(target);
   }
 
   /// Switches to the Space [item] is in (when another is open) so a step that
   /// works on the open Space (filing it as a task or note) lands there. False
   /// when it stayed put because the user kept editing unsaved changes.
+  /// An item in system storage (a capture) is filed into the open workspace
+  /// instead: storage is never switched to.
   Future<bool> enterInboxSpace(InboxItem item) async {
     final id = _inboxHome(item.uid)?.spaceId;
-    if (id == null) return true;
+    if (id == null || _inSystemStorage(id)) return true;
     return switchSpace(id);
+  }
+
+  /// Whether Space [id] is system storage that is not the open Space and
+  /// must not be landed on (a workspace exists).
+  bool _inSystemStorage(String id) {
+    final c = catalog;
+    return c != null && c.isSystemSpace(id) && c.workspaces.isNotEmpty;
   }
 
   /// Whether the Space can take inbox writes.
@@ -3425,6 +3442,9 @@ class AppState extends ChangeNotifier {
   Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
+    // An offline install whose stored user space is its first local Space
+    // is sorted once (workspace or storage) before anything reads it.
+    if (await catalog?.migrateUserSpace() ?? false) notifyListeners();
     final before = storageStatus;
     final shouldSync = await session.load(
       supportsNotes: () => supportsNotes,

@@ -424,8 +424,13 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
     // are from, among the items listed (closed ones only under Done or All).
     // A choice that is no longer offered is dropped, so no filter is left
     // that the menu cannot untick.
-    _spaceIds = {for (final i in pool) ?state.inboxSpaceId(i.uid)}.toList()
-      ..sort();
+    // System storage has no name and is never offered as a Space.
+    _spaceIds = {
+      for (final i in pool)
+        if (state.inboxSpaceId(i.uid) case final id?
+            when state.spaceName(id) != null)
+          id,
+    }.toList()..sort();
     _senderNames = {
       for (final i in pool)
         if (i.from.isNotEmpty) i.from,
@@ -803,7 +808,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
             for (final id in spaceIds)
               MenuChoice(
                 'space-$id',
-                state.spaceName(id) ?? id,
+                state.spaceName(id) ?? '',
                 checked: _spaces.contains(id),
                 onPress: () => toggle(_spaces, id),
               ),

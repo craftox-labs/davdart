@@ -34,12 +34,15 @@ void main() {
       expect(c.currentInfo, isNull);
     });
 
-    test('an install with legacy data keeps Planning listed', () {
-      final m = MemoryStorage()..write('davdart.space.v1', '{"notes":{}}');
-      final c = SpaceCatalog(m);
-      expect(c.spaces.map((s) => s.id), [SpaceCatalog.planningId]);
-      expect(c.current, SpaceCatalog.planningId);
-    });
+    test(
+      'an install with legacy data keeps Planning listed as a workspace',
+      () {
+        final m = MemoryStorage()..write('davdart.space.v1', '{"notes":{}}');
+        final c = SpaceCatalog(m);
+        expect(c.workspaces.map((s) => s.id), [SpaceCatalog.planningId]);
+        expect(c.current, SpaceCatalog.planningId);
+      },
+    );
 
     test('a stored list without Planning does not bring it back', () {
       final m = MemoryStorage()
@@ -59,7 +62,7 @@ void main() {
 
     test('removing an ordinary Space removes only its own keys', () async {
       final m = MemoryStorage();
-      final c = catalogWithPlanning(m, legacy: true);
+      final c = catalogWithPlanning(m, planningStorage: true);
       final a = c.add('A');
       final b = c.add('B');
       for (final k in [
@@ -123,7 +126,7 @@ void main() {
     test(
       'removing an open ordinary Space opens the next, else the previous',
       () async {
-        final c = catalogWithPlanning(MemoryStorage(), legacy: true);
+        final c = catalogWithPlanning(MemoryStorage(), planningStorage: true);
         final a = c.add('A');
         final b = c.add('B');
         expect(c.userSpaceId, SpaceCatalog.planningId);
@@ -148,14 +151,18 @@ void main() {
       'delete an ordinary Space: the user space opens with its notes',
       () async {
         final m = MemoryStorage();
-        final c = catalogWithPlanning(m, legacy: true, planningSeed: _Seed());
+        final c = catalogWithPlanning(
+          m,
+          planningStorage: true,
+          planningSeed: _Seed(),
+        );
         final s = _app(c, m);
         await s.load();
         await s.createSpace('Other');
         final other = c.spaces.firstWhere((e) => e.name == 'Other');
-        await s.switchSpace(SpaceCatalog.planningId);
-        expect(s.notes, hasLength(1));
-        await s.switchSpace(other.id);
+        // Storage is never switched to while a workspace exists.
+        expect(await s.switchSpace(SpaceCatalog.planningId), isFalse);
+        expect(s.currentSpaceId, other.id);
         await s.addNote('Other body');
         expect(s.notes, hasLength(1));
         await s.deleteSpace();
@@ -305,7 +312,11 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final m = MemoryStorage();
-      final c = catalogWithPlanning(m, legacy: true, planningSeed: _Seed());
+      final c = catalogWithPlanning(
+        m,
+        planningStorage: true,
+        planningSeed: _Seed(),
+      );
       final s = _app(c, m);
       await s.createSpace('Other');
       await s.load();

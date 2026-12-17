@@ -96,8 +96,11 @@ class _TasksViewState extends State<TasksView> {
     // My work spans Spaces: its projects are named after their Space, and the
     // other Spaces' come from their snapshots.
     final spaced = scope == TasksScope.me && state.hasManySpaces;
-    String named(String space, String name) =>
-        spaced ? '${state.spaceName(space) ?? ''} · $name' : name;
+    String named(String space, String name) {
+      final sp = spaced ? state.spaceName(space) : null;
+      return sp == null ? name : '$sp · $name';
+    }
+
     String titled(Note p) => p.summary.isEmpty ? 'Untitled' : p.summary;
     final others = scope == TasksScope.me
         ? state.otherProjectIndexes

@@ -211,7 +211,7 @@ Future<void> confirmDeleteProject(
     title: 'Delete project?',
     content: Text(
       '"${project.summary}" will be deleted. Its notes, tasks and events are '
-      'kept and move to Personal.',
+      'kept and move to $topLevelLabel.',
     ),
     actions: [
       const CancelButton(),

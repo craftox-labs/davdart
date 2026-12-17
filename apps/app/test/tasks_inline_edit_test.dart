@@ -291,14 +291,14 @@ void main() {
         task: mkTask('k', summary: 'Pay rent'),
         notes: _projectNotes,
       );
-      // The row reads Personal until the task is put in a project.
-      expect(find.text('Personal'), findsOneWidget);
+      // The row reads Top level until the task is put in a project.
+      expect(find.text('Top level'), findsOneWidget);
       await t.tap(_k('property-parent'));
       await t.pumpAndSettle();
       await t.tap(_k('property-parent-parent-proj'));
       await t.pumpAndSettle();
       expect(app.state.taskById('k')!.parentUid, 'proj');
-      // Back to Personal.
+      // Back to Top level.
       await t.tap(_k('property-parent'));
       await t.pumpAndSettle();
       await t.tap(_k('property-parent-parent-top'));

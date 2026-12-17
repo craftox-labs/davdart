@@ -131,7 +131,7 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
         >[
           (
             key: 'top',
-            label: 'Personal (top level)',
+            label: topLevelLabel,
             hint: null,
             icon: FLucideIcons.circleUser,
             depth: 0,
@@ -250,9 +250,9 @@ String projectRowValue(AppState state, String uid) => state.belongsToOf(uid);
 
 /// The project value for a parent choice being edited (a note draft, whose
 /// parent is not saved yet): the project of [parentUid], its own name when it
-/// is not in a project, or 'Personal' when there is none.
+/// is not in a project, or [topLevelLabel] when there is none.
 String projectValueFor(AppState state, String? parentUid) {
-  if (parentUid == null) return 'Personal';
+  if (parentUid == null) return topLevelLabel;
   return state.projectIndex.projectOf(parentUid)?.summary ??
       state.tree.find(parentUid)?.note.summary ??
       switch (state.findItem(parentUid)) {
@@ -260,5 +260,5 @@ String projectValueFor(AppState state, String? parentUid) {
         Event e => e.summary,
         _ => null,
       } ??
-      'Personal';
+      topLevelLabel;
 }
