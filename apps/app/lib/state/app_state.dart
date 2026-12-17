@@ -3497,6 +3497,31 @@ class AppState extends ChangeNotifier {
     if (shouldSync) sync();
     // The other Spaces' inbox items and assignments show on Home too.
     if (catalog != null) unawaited(refreshOtherSpaces());
+    discovery = _discoverSpaces();
+  }
+
+  /// The latest discovery run, for tests to wait on.
+  Future<void> discovery = Future.value();
+
+  /// When discovery last ran, so a sync pass looks again only now and then.
+  DateTime? _lastDiscovery;
+  static const _discoveryEvery = Duration(minutes: 10);
+
+  /// Finds collections created elsewhere (signed in only) and reads each new
+  /// Space once, so Home shows its items without a manual Refresh.
+  Future<void> _discoverSpaces({bool throttled = false}) async {
+    final c = catalog;
+    if (c == null || c.account == null || refreshingSpaces) return;
+    final now = DateTime.now();
+    final last = _lastDiscovery;
+    if (throttled && last != null && now.difference(last) < _discoveryEvery) {
+      return;
+    }
+    _lastDiscovery = now;
+    final added = await c.discover();
+    if (added.isEmpty) return;
+    notifyListeners();
+    await refreshOtherSpaces(sync: true, only: added);
   }
 
   /// The shell half of a load: restores collapse, tag sections, tabs and
@@ -3638,6 +3663,7 @@ class AppState extends ChangeNotifier {
     // arrive within one interval.
     if (ok != null && catalog != null) {
       unawaited(refreshOtherSpaces(sync: true));
+      unawaited(_discoverSpaces(throttled: true));
     }
     return ok;
   }

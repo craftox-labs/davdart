@@ -76,6 +76,7 @@ Future<(AppState, SpaceCatalog, _Server)> _open([MemoryStorage? mem]) async {
   await c.signIn('tm', 'pw');
   final s = AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
   await s.load();
+  await s.discovery;
   return (s, c, server);
 }
 
@@ -94,6 +95,31 @@ void main() {
     await t.runAsync(s.load);
     await t.runAsync(() => s.clickItemIn('', 'e1', event: true));
     expect(s.peekUid == 'e1' || s.mainEventUid == 'e1', isTrue);
+  });
+
+  test('a collection created elsewhere is found on load, no Refresh', () async {
+    final (s, c, server) = await _open();
+    server.newcomer = true;
+    await s.load();
+    await s.discovery;
+    await s.refreshOtherSpaces(only: <String>{});
+    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+    expect(s.snapshotOf(fresh.id), isNotNull);
+  });
+
+  test('automatic discovery does not bring back a removed workspace', () async {
+    final (s, c, server) = await _open();
+    server.newcomer = true;
+    await s.refreshSpaces();
+    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+    await s.removeSpace(fresh.id);
+    await s.load();
+    await s.discovery;
+    await s.refreshOtherSpaces(only: <String>{});
+    bool back() => c.spaces.any((e) => e.collection == fresh.collection);
+    expect(back(), isFalse);
+    await s.refreshSpaces();
+    expect(back(), isTrue);
   });
 
   test(

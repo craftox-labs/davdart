@@ -234,6 +234,68 @@ class SpaceCatalog {
   static const _accountKey = 'davdart.account.v1';
   static const _userSpaceKey = 'davdart.me.v1';
   static const _goneKey = 'davdart.gone.v1';
+  static const _removedKey = 'davdart.removed.v1';
+
+  /// Collection paths of Spaces the user removed from this device: automatic
+  /// discovery leaves them out; an explicit Refresh clears the record and
+  /// brings them back.
+  Set<String> get _removedPaths {
+    try {
+      final raw = storage.read(_removedKey);
+      if (raw == null || raw.isEmpty) return {};
+      return {for (final p in jsonDecode(raw) as List) p as String};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void _saveRemovedPaths(Set<String> v) =>
+      storage.write(_removedKey, jsonEncode(v.toList()));
+
+  /// Adds collections created elsewhere since the last look, quietly: no
+  /// user-space work, nothing marked gone, nothing removed or hidden Spaces
+  /// brought back, and any error leaves the local values as they were.
+  /// Returns the new Spaces' ids.
+  Future<Set<String>> discover() async {
+    final a = account;
+    if (a == null) return {};
+    try {
+      var partial = false;
+      final found = await _discover(
+        a.user,
+        a.password,
+        onPartial: () => partial = true,
+      );
+      if (partial || found.isEmpty) return {};
+      // A listing that lacks every server-backed workspace is suspect (a wiped
+      // server): only an explicit Refresh looks at it.
+      final backed = [
+        for (final s in spaces)
+          if (s.id != userSpaceId && serverPathOf(s) != null) serverPathOf(s)!,
+      ];
+      final listed = {for (final f in found) _norm(f.path)};
+      if (backed.isNotEmpty && backed.every((p) => !listed.contains(p))) {
+        return {};
+      }
+      final removed = _removedPaths;
+      final known = {for (final s in spaces) s.id};
+      await _addFound([
+        for (final f in found)
+          if (!f.isUserSpace &&
+              (!removed.contains(f.path) ||
+                  spaces.any((s) => s.collection == f.path)))
+            f,
+      ]);
+      _save();
+      return {
+        for (final s in spaces)
+          if (!known.contains(s.id)) s.id,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
   static const _massKey = 'davdart.gone.mass.v1';
 
   /// The signed-in server account, if any. Its collections are the account
@@ -700,6 +762,7 @@ class SpaceCatalog {
       onPartial: () => partial = true,
     );
     _lastPartial = partial;
+    if (!partial) _saveRemovedPaths({});
     userSpaceIssue = null;
     _deferUserSpace = true;
     try {
@@ -1768,6 +1831,8 @@ class SpaceCatalog {
   Future<bool> remove(String id, {bool force = false}) async {
     final at = spaces.indexWhere((s) => s.id == id);
     if (at < 0 || (id == userSpaceId && !force)) return false;
+    final path = spaces[at].collection;
+    if (path != null) _saveRemovedPaths({..._removedPaths, path});
     _massLossIds.remove(id);
     massLoss = _massLossIds.isNotEmpty && _massLossIds.every(gone.contains);
     gone.remove(id);
