@@ -116,4 +116,24 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('me-page-tasks'), findsNothing);
   });
+
+  testWidgets('My work Calendar tab: mine only by default, nothing to add', (
+    t,
+  ) async {
+    await pumpTasksApp(
+      t,
+      notes: _notes,
+      size: const Size(1700, 900),
+      tasks: [
+        _t('m1', parent: 'a', to: 'tm', days: 0),
+        _t('o1', parent: 'a', to: 'sam', days: 0),
+      ],
+    );
+    await t.tap(_k('mywork-tab-calendar'));
+    await t.pumpAndSettle();
+    expect(_k('home-page-calendar'), findsOneWidget);
+    expect(_k('calendar-task-m1'), findsOneWidget);
+    expect(_k('calendar-task-o1'), findsNothing);
+    expect(_k('calendar-add-day'), findsNothing);
+  });
 }

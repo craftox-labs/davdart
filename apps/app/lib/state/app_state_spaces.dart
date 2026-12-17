@@ -324,6 +324,21 @@ extension CrossSpace on AppState {
     openProjectTab(uid);
   }
 
+  /// Opens task, card or event [uid] of Space [spaceId] (null: the open one)
+  /// the way a click on it does: a click in the open Space, a switch to the
+  /// other Space first as every cross-Space open does.
+  Future<void> clickItemIn(
+    String? spaceId,
+    String uid, {
+    required bool event,
+  }) async {
+    // '' is the open Space too (the snapshots' tag when there is no catalog).
+    if (spaceId == null || spaceId.isEmpty || spaceId == currentSpaceId) {
+      return event ? clickEvent(uid) : clickTask(uid);
+    }
+    await openItemIn(spaceId, uid);
+  }
+
   /// Every event of every Space with its Space id (Today's agenda).
   List<AssignedIn<Event>> get allEventsAll => [
     for (final e in events) (spaceId: currentSpaceId ?? '', item: e),

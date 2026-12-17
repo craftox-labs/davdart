@@ -27,9 +27,9 @@ import 'upcoming_card.dart';
 import 'dock_project_row.dart';
 
 /// Home > Today: "what should I do now?" for the individual, across every
-/// Space. A summary (date and three tiles), then Overdue, Today (items due and events as one
-/// agenda), the newest Inbox items, the next seven days and a dock of pinned
-/// and recent projects. It has no storage of its own; project content stays
+/// Space. A summary (date and three tiles), then Overdue, Today (items due and
+/// events as one agenda), the newest Inbox items, the next seven days and a
+/// dock of pinned and recent projects. It has no storage of its own; project content stays
 /// in the project's own views.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.state, this.now});
@@ -416,7 +416,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// Home's Today | My issues | Inbox switcher, placed by [PageSwitcherRow]. The
+/// Home's Today | My issues | Calendar | Inbox switcher, placed by [PageSwitcherRow]. The
 /// Inbox tab carries the open-item count.
 class MyWorkSwitcher extends StatelessWidget {
   const MyWorkSwitcher({
@@ -447,6 +447,12 @@ class MyWorkSwitcher extends StatelessWidget {
         'My issues',
         'mywork-tab-tasks',
         icon: FLucideIcons.listChecks,
+      ),
+      const Segment(
+        MyWorkTab.calendar,
+        'Calendar',
+        'mywork-tab-calendar',
+        icon: FLucideIcons.calendar,
       ),
       Segment(
         MyWorkTab.inbox,

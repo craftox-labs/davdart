@@ -28,6 +28,7 @@ import 'tab_state.dart';
 import 'tag_rules.dart';
 import 'event_draft.dart';
 import 'event_rules.dart';
+import 'home_calendar_rules.dart';
 import 'home_today_rules.dart' show DockKey, dockOrder;
 import 'task_list_rules.dart' show DueBucket;
 import 'task_draft.dart';
@@ -69,7 +70,7 @@ const panelSections = {Section.projects, Section.account, Section.settings};
 
 /// The tabs of a project's page, in switcher order.
 /// The parts of the Home page, in the header switcher.
-enum MyWorkTab { today, tasks, inbox }
+enum MyWorkTab { today, tasks, calendar, inbox }
 
 enum ProjectTab { overview, board, tasks, notes }
 
@@ -1334,6 +1335,7 @@ class AppState extends ChangeNotifier {
     spacesResult = null;
     notifyListeners();
     try {
+      final known = {for (final sp in c.spaces) sp.id};
       final n = await c.refresh();
       final g = c.gone.length;
       spacesResult = c.lastListingPartial
@@ -1346,6 +1348,15 @@ class AppState extends ChangeNotifier {
       }
       final cur = c.current;
       if (connected && cur != null) await sync();
+      // A collection created elsewhere has no local copy yet: fetch it now, so
+      // Home shows its items without waiting for the next sync pass.
+      final added = {
+        for (final sp in c.spaces)
+          if (!known.contains(sp.id)) sp.id,
+      };
+      if (added.isNotEmpty) {
+        unawaited(refreshOtherSpaces(sync: true, only: added));
+      }
     } catch (e) {
       spacesResult = 'Could not refresh: $e';
     }
@@ -2787,9 +2798,30 @@ class AppState extends ChangeNotifier {
   set homeCalendarFilter(CalendarFilter v) => session.homeCalendarFilter = v;
 
   void setHomeCalendarFilter(CalendarFilter f) {
-    homeCalendarFilter = f;
+    // Home's feed spans Spaces: no project selection is kept.
+    homeCalendarFilter = f.copyWith(projects: const {});
     notifyListeners();
   }
+
+  /// Home's Calendar tab: tasks and cards mine only (default) and the
+  /// workspaces kept. Kept with the app, not with a workspace.
+  HomeCalendarScope homeCalendarScope = const HomeCalendarScope();
+
+  void setHomeCalendarScope(HomeCalendarScope v) {
+    homeCalendarScope = v;
+    notifyListeners();
+  }
+
+  /// What Home's Calendar draws now: the open Space's items and the other
+  /// Spaces' snapshots under [homeCalendarScope].
+  HomeCalendarFeed get homeCalendarFeed => buildHomeCalendarFeed(
+    tasks: allTasksAll,
+    cards: allCardsAll,
+    events: allEventsAll,
+    me: meName,
+    scope: homeCalendarScope,
+    visible: (id) => catalog == null || spaces.any((s) => s.id == id),
+  );
 
   /// Picks [day] on Home's calendar: the day card under the grid shows it.
   /// The grid's month arrows move it with [setHomeDay] too.
@@ -3465,6 +3497,33 @@ class AppState extends ChangeNotifier {
     if (shouldSync) sync();
     // The other Spaces' inbox items and assignments show on Home too.
     if (catalog != null) unawaited(refreshOtherSpaces());
+    discovery = _discoverSpaces(throttled: true);
+  }
+
+  /// The latest discovery run, for tests to wait on.
+  Future<void> discovery = Future.value();
+
+  /// When discovery last ran, so a sync pass looks again only now and then.
+  DateTime? _lastDiscovery;
+  static const _discoveryEvery = Duration(minutes: 10);
+
+  /// Finds collections created elsewhere (signed in only) and reads each new
+  /// Space once, so Home shows its items without a manual Refresh.
+  Future<void> _discoverSpaces({bool throttled = false}) async {
+    final c = catalog;
+    if (c == null || c.account == null || refreshingSpaces) return;
+    final now = DateTime.now();
+    final last = _lastDiscovery;
+    if (throttled && last != null && now.difference(last) < _discoveryEvery) {
+      return;
+    }
+    _lastDiscovery = now;
+    final user = c.account?.user;
+    final added = await c.discover();
+    // Signed out meanwhile: nothing was added, nothing to read.
+    if (added.isEmpty || c.account?.user != user) return;
+    notifyListeners();
+    await refreshOtherSpaces(sync: true, only: added);
   }
 
   /// The shell half of a load: restores collapse, tag sections, tabs and
@@ -3606,6 +3665,7 @@ class AppState extends ChangeNotifier {
     // arrive within one interval.
     if (ok != null && catalog != null) {
       unawaited(refreshOtherSpaces(sync: true));
+      unawaited(_discoverSpaces(throttled: true));
     }
     return ok;
   }

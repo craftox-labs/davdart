@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
+import '../state/home_calendar_rules.dart';
 import 'agenda_card.dart';
 import 'empty_state.dart';
 import 'section_label.dart';
@@ -24,9 +25,13 @@ class DayCard extends StatelessWidget {
     this.action,
     this.onOpen,
     this.emptyPadding,
+    this.feed,
   });
 
   final AppState state;
+
+  /// Home's Calendar source, when the day holds several workspaces' items.
+  final HomeCalendarFeed? feed;
   final String label;
   final DayBucket? bucket;
   final String emptyText;
@@ -56,6 +61,7 @@ class DayCard extends StatelessWidget {
             AgendaRow(
               key: eventRowKey(o),
               state: state,
+              feed: feed,
               entry: AgendaEntry.event(o),
               onOpen: onOpen,
             ),
@@ -63,6 +69,7 @@ class DayCard extends StatelessWidget {
             AgendaRow(
               key: taskRowKey(k),
               state: state,
+              feed: feed,
               entry: AgendaEntry.task(k.task, k.day),
               onOpen: onOpen,
             ),

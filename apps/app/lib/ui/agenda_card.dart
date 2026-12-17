@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/home_calendar_rules.dart';
 import '../state/event_rules.dart';
 import '../state/note_drag.dart';
 import '../state/task_rules.dart';
@@ -143,9 +146,13 @@ class AgendaCard extends StatelessWidget {
     required this.tasks,
     required this.now,
     this.days = 30,
+    this.feed,
   });
 
   final AppState state;
+
+  /// Home's Calendar source, when the rows belong to several workspaces.
+  final HomeCalendarFeed? feed;
 
   /// The calendar's own source, already narrowed by its search and Filter.
   final List<Event> events;
@@ -184,6 +191,7 @@ class AgendaCard extends StatelessWidget {
               AgendaRow(
                 key: agendaRowKey(e),
                 state: state,
+                feed: feed,
                 entry: e,
                 showDay: s.id == 'upcoming' || e.day.isBefore(today),
               ),
@@ -210,9 +218,14 @@ class AgendaRow extends StatelessWidget {
     required this.entry,
     this.showDay = false,
     this.onOpen,
+    this.feed,
   });
 
   final AppState state;
+
+  /// Home's Calendar source: the row opens in, and takes the colour of, its
+  /// own workspace.
+  final HomeCalendarFeed? feed;
   final AgendaEntry entry;
 
   /// Shows the row's day above its time (the Upcoming groups, and a picked
@@ -233,14 +246,21 @@ class AgendaRow extends StatelessWidget {
         state.peekUid == uid ||
         state.mainEventUid == uid ||
         state.selectedTaskUid == uid;
+    final workspaceName = state.hasManySpaces
+        ? state.spaceName(feed?.spaceOf[uid] ?? '')
+        : null;
     final dayText = dayLabel(entry.day).split(' ').take(2).join(' ');
 
+    final space = feed?.spaceOf[uid];
+    final otherSpace =
+        space != null && space.isNotEmpty && space != state.currentSpaceId;
+
+    final otherAssignee = o == null ? null : assigneeOf(o.event.extraLines);
+
     void press() {
-      if (entry.isEvent) {
-        state.clickEvent(uid);
-      } else {
-        state.clickTask(uid);
-      }
+      unawaited(
+        state.clickItemIn(feed?.spaceOf[uid], uid, event: entry.isEvent),
+      );
       onOpen?.call();
     }
 
@@ -286,7 +306,7 @@ class AgendaRow extends StatelessWidget {
                   ? CrossAxisAlignment.center
                   : CrossAxisAlignment.start,
               children: [
-                _ProjectMark(state: state, uid: uid),
+                _ProjectMark(state: state, feed: feed, uid: uid),
                 SizedBox(width: t.space.inlineGapTight),
                 Expanded(
                   child: Column(
@@ -307,6 +327,14 @@ class AgendaRow extends StatelessWidget {
                           ),
                       ] else
                         const _TaskMark(),
+                      // Home's rows come from several workspaces: the name
+                      // is the key to the colour mark.
+                      if (feed != null && workspaceName != null)
+                        OverflowTip(
+                          workspaceName,
+                          textKey: Key('agenda-workspace-$uid'),
+                          style: muted,
+                        ),
                     ],
                   ),
                 ),
@@ -314,8 +342,13 @@ class AgendaRow extends StatelessWidget {
             ),
           ),
           if (entry.isEvent) ...[
-            UnseenDot(state: state, uid: uid),
-            AssigneeLabel(state: state, uid: uid),
+            // Unseen marks are the open Space's alone; another Space's row
+            // reads its assignee from the item itself.
+            if (!otherSpace) UnseenDot(state: state, uid: uid),
+            if (!otherSpace)
+              AssigneeLabel(state: state, uid: uid)
+            else if (otherAssignee != null)
+              AssigneeLabel(state: state, uid: uid, name: otherAssignee),
           ],
           if (o?.event.isRecurring ?? false) ...[
             SizedBox(width: t.space.inlineGap),
@@ -335,7 +368,8 @@ class AgendaRow extends StatelessWidget {
       ),
     );
 
-    if (!entry.isEvent) return row;
+    // Another workspace's event has no menu or drag from here.
+    if (!entry.isEvent || feed != null) return row;
     return EventContextMenu(
       state: state,
       uid: uid,
@@ -373,15 +407,18 @@ class _TaskMark extends StatelessWidget {
 /// project, so the titles of a day's rows stay in one column whichever
 /// project they belong to.
 class _ProjectMark extends StatelessWidget {
-  const _ProjectMark({required this.state, required this.uid});
+  const _ProjectMark({required this.state, required this.uid, this.feed});
 
   final AppState state;
+  final HomeCalendarFeed? feed;
   final String uid;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final colour = projectColourOf(state, t, uid);
+    final colour = feed == null
+        ? projectColourOf(state, t, uid)
+        : feedColourOf(state, feed!, t, uid);
     return SizedBox(
       width: t.sizes.calendarDot,
       child: colour == null

@@ -18,6 +18,7 @@ class _Server {
   bool paired = false; // Notes is paired with the Cal calendar
   bool calExists = true;
   bool calReport404 = false;
+  bool newcomer = false; // a collection created elsewhere since sign-in
   bool wiped = false; // only a brand-new collection is listed
   bool truncated = false; // the home's own response says 507
   bool partial = false; // Bot answers 403 instead of being listed
@@ -47,6 +48,7 @@ class _Server {
         '</response>${wiped ? coll('/dav/tm/fresh/', 'Fresh') : ''}'
         '${wiped ? '' : coll('/dav/tm/notes/', 'Notes', extra: paired ? '<x:calendar xmlns:x="urn:davdart">cal</x:calendar>' : '')}'
         '${paired && calExists ? coll('/dav/tm/cal/', 'Cal') : ''}'
+        '${newcomer ? coll('/dav/tm/new/', 'Personal') : ''}'
         '${bot && !wiped ? coll('/dav/tm/bot/', 'Bot') : ''}'
         '${partial ? '<response><href>/dav/tm/bot/</href><propstat><prop/><status>HTTP/1.1 403 Forbidden</status></propstat></response>' : ''}'
         '</multistatus>',
@@ -74,10 +76,93 @@ Future<(AppState, SpaceCatalog, _Server)> _open([MemoryStorage? mem]) async {
   await c.signIn('tm', 'pw');
   final s = AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
   await s.load();
+  await s.discovery;
   return (s, c, server);
 }
 
 void main() {
+  testWidgets('clickItemIn with the empty Space tag opens in the open Space', (
+    t,
+  ) async {
+    final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
+    final src = SpaceNoteSource(space, seed: _NoNotes());
+    await t.runAsync(
+      () => src.saveEvent(
+        Event(uid: 'e1', summary: 'E', dtstart: ICalDate.date(2026, 12, 20)),
+      ),
+    );
+    final s = AppState(src, prefs: MemoryStorage());
+    await t.runAsync(s.load);
+    await t.runAsync(() => s.clickItemIn('', 'e1', event: true));
+    expect(s.peekUid == 'e1' || s.mainEventUid == 'e1', isTrue);
+  });
+
+  test('a collection created elsewhere is found on load, no Refresh', () async {
+    final (s, c, server) = await _open();
+    server.newcomer = true;
+    // A fresh app start: its first load looks, a later one waits its turn.
+    final s2 = AppState(
+      c.sourceFor(c.current!),
+      prefs: MemoryStorage(),
+      catalog: c,
+    );
+    await s2.load();
+    await s2.discovery;
+    await s2.refreshOtherSpaces(only: <String>{});
+    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+    expect(s2.snapshotOf(fresh.id), isNotNull);
+  });
+
+  test('discovery racing a Refresh adds the collection once', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    await Future.wait([c.discover(), c.refresh()]);
+    expect(c.spaces.where((e) => e.collection == 'tm/new/'), hasLength(1));
+  });
+
+  test('discovery that meets a sign-out adds nothing', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    final found = c.discover();
+    c.signOut();
+    await found;
+    expect(c.spaces.any((e) => e.collection == 'tm/new/'), isFalse);
+  });
+
+  test('discovery never changes the open workspace', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    c.current = null;
+    await c.discover();
+    expect(c.current, isNull);
+  });
+
+  test('automatic discovery does not bring back a removed workspace', () async {
+    final (s, c, server) = await _open();
+    server.newcomer = true;
+    await s.refreshSpaces();
+    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+    await s.removeSpace(fresh.id);
+    await c.discover();
+    bool back() => c.spaces.any((e) => e.collection == fresh.collection);
+    expect(back(), isFalse);
+    await s.refreshSpaces();
+    expect(back(), isTrue);
+  });
+
+  test(
+    'a collection created elsewhere is loaded as a snapshot on Refresh',
+    () async {
+      final (s, c, server) = await _open();
+      server.newcomer = true;
+      await s.refreshSpaces();
+      // Refresh starts the new Space's first read; an empty pass waits for it.
+      await s.refreshOtherSpaces(only: <String>{});
+      final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+      expect(s.snapshotOf(fresh.id), isNotNull);
+    },
+  );
+
   test(
     'Refresh reports up to date, then the workspace no longer there',
     () async {
@@ -566,4 +651,9 @@ void main() {
     expect(s.currentSpaceId, isNot(bot.id)); // left the removed one
     await t.pump(const Duration(seconds: 1));
   });
+}
+
+class _NoNotes implements NoteSource {
+  @override
+  Future<List<Note>> load() async => const [];
 }
