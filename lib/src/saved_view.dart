@@ -1,6 +1,5 @@
 import 'comment.dart' show isThreadNote;
 import 'note.dart';
-import 'personal.dart' show isPersonalContainer;
 import 'plan_item.dart';
 import 'project_update.dart' show isUpdate;
 
@@ -14,12 +13,18 @@ const viewTag = 'kind-view';
 bool isFolderNote(Note n) => n.categories.contains(folderTag);
 bool isViewNote(Note n) => n.categories.contains(viewTag);
 
+/// Legacy data: older versions stored a `kind-personal` container folder that
+/// stored Spaces may still hold. Nothing makes one any more; it stays out of
+/// lists.
+bool isLegacyPersonalNote(Note n) => n.categories.contains('kind-personal');
+
 /// True for notes that hold structure or settings rather than content (folders,
-/// saved views, Personal containers, comments, inbox items, status updates), so boards and lists leave them out.
+/// saved views, comments, inbox items, status updates), so boards and lists
+/// leave them out.
 bool isStructuralNote(Note n) =>
     isFolderNote(n) ||
     isViewNote(n) ||
-    isPersonalContainer(n) ||
+    isLegacyPersonalNote(n) ||
     isThreadNote(n) ||
     isUpdate(n);
 

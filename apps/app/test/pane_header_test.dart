@@ -1,11 +1,9 @@
 import 'dart:ui';
 
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/overflow_tip.dart';
@@ -13,6 +11,9 @@ import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'tasks_helper.dart';
+
 import 'package:forui/forui.dart';
 
 final _long =
@@ -31,13 +32,19 @@ class _Seed implements NoteSource {
 Future<AppState> _pump(
   WidgetTester t, {
   Size size = const Size(1500, 900),
+  bool inProject = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
   final s = AppState(
-    SpaceNoteSource(space, seed: _Seed()),
+    SpaceNoteSource(
+      space,
+      seed: inProject
+          ? SeedNotes(notesInTestProject(await _Seed().load()))
+          : _Seed(),
+    ),
     prefs: MemoryStorage(),
   );
   s.setSection(Section.notes); // the old Day | Board main view, not Home
@@ -60,15 +67,6 @@ Future<void> _hover(WidgetTester t, Finder f) async {
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   final z = Tokens.light.sizes;
 
   group('item header', () {
@@ -257,10 +255,10 @@ void main() {
 
   group('truncation tips in the app', () {
     testWidgets('a cut tree row offers its full title', (t) async {
-      final s = await _pump(t);
-      // The page's Tree grouping: the one tree left.
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      final s = await _pump(t, inProject: true);
+      // A project's Notes tab in Tree grouping: the one tree left.
+      s.openProjectTab(testProjectUid);
+      s.setProjectTab(testProjectUid, ProjectTab.notes);
       await t.pumpAndSettle();
       await t.tap(_k('wn-group'));
       await t.pumpAndSettle();

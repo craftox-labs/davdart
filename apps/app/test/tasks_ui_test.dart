@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
@@ -47,16 +46,6 @@ Future<AppState> _page(
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('Tasks page', () {
     testWidgets('a row opens per the open setting; double click promotes', (
       t,
@@ -628,14 +617,13 @@ void main() {
     testWidgets('tasks are not in the file tree; a note menu adds one', (
       t,
     ) async {
-      final s = await pumpTasksApp(
+      final s = await pumpHomeApp(
         t,
         notes: _notes(),
         tasks: [mkTask('k', summary: 'Hidden task', parent: 'f')],
       );
-      // The Notes page's tree: tasks are not rows there either.
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      // A project's Notes tab tree: tasks are not rows there either.
+      s.setProjectTab(testProjectUid, ProjectTab.notes);
       await t.pumpAndSettle();
       await t.tap(_k('wn-group'));
       await t.pumpAndSettle();
@@ -665,6 +653,8 @@ void main() {
       addTearDown(t.view.reset);
       final storage = MemoryStorage();
       final c = catalogWithPlanning(storage, planningSeed: SeedNotes(_notes()));
+      final first = c.add('First');
+      c.select(first.id);
       final other = c.add('Other');
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await t.pumpWidget(DavdartApp(state: s));

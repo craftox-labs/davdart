@@ -25,6 +25,7 @@ class SpaceInfo {
     bool tasks = true,
     bool events = true,
     this.hidden = false,
+    this.system = false,
     this.description = '',
     this.color = '',
     this.icon = '',
@@ -71,6 +72,13 @@ class SpaceInfo {
   final bool hidden;
 
   SpaceInfo withHidden(bool value) => _copy(hidden: value);
+
+  /// Marks system storage for the Inbox and captures: never listed as a
+  /// workspace. The mark lives on the record, so a lost prefs key cannot turn
+  /// the Space into a visible workspace.
+  final bool system;
+
+  SpaceInfo withSystem(bool value) => _copy(system: value);
 
   /// What the workspace is about (the Overview's About card). On the server
   /// it is the journal collection's `{urn:davdart}description`; a local
@@ -120,6 +128,7 @@ class SpaceInfo {
     String? name,
     Source? source,
     bool? hidden,
+    bool? system,
     String? description,
     String? color,
     String? icon,
@@ -129,6 +138,7 @@ class SpaceInfo {
     name ?? this.name,
     source: source ?? this.source,
     hidden: hidden ?? this.hidden,
+    system: system ?? this.system,
     description: description ?? this.description,
     color: color ?? this.color,
     icon: icon ?? this.icon,
@@ -264,10 +274,60 @@ class SpaceCatalog {
   /// server Space for good.
   bool _deferUserSpace = false;
 
-  /// The user's own Space. Offline it is the first local Space; a signed-in
-  /// account's flagged user-space collection overrides that fallback on discovery.
-  /// Null only before the first Space exists (the first-run screen).
+  /// The user's own Space: system storage for the Inbox and captures, never
+  /// listed as a workspace. Offline it is a dedicated Space (marked
+  /// [SpaceInfo.system]) made with the first workspace; a signed-in account's
+  /// flagged user-space collection overrides that on discovery. Null only
+  /// before the first Space exists (the first-run screen).
   String? get userSpaceId => _userSpaceId;
+
+  /// The pre-marker store of system Space ids. Read once to mark those Spaces
+  /// on their records, then dropped (which also prunes ids of Spaces gone).
+  static const _systemKey = 'davdart.systemspaces.v1';
+
+  void _adoptLegacySystemIds() {
+    final raw = storage.read(_systemKey);
+    if (raw == null) return;
+    try {
+      final ids = {for (final id in jsonDecode(raw) as List<dynamic>) '$id'};
+      for (var i = 0; i < spaces.length; i++) {
+        if (ids.contains(spaces[i].id) && !spaces[i].system) {
+          spaces[i] = spaces[i].withSystem(true);
+        }
+      }
+    } catch (_) {}
+    storage.remove(_systemKey);
+  }
+
+  /// Whether [id] is system storage (the user space or a marked Space): it is
+  /// never listed, landed on or labelled as a workspace.
+  bool isSystemSpace(String id) =>
+      id == _userSpaceId || spaces.any((s) => s.id == id && s.system);
+
+  /// The Spaces a person sees as workspaces: every Space but the user space
+  /// and the system Spaces.
+  List<SpaceInfo> get workspaces => [
+    for (final s in spaces)
+      if (s.id != _userSpaceId && !s.system) s,
+  ];
+
+  /// The Space to open when none is chosen: the first workspace, else the
+  /// user space (nothing else exists).
+  String? get _landingId => (workspaces.firstOrNull ?? spaces.firstOrNull)?.id;
+
+  /// Name of the dedicated system Space; it is never shown.
+  static const systemSpaceName = 'Inbox';
+
+  /// Makes the dedicated user space. Never a visible "My workspace".
+  void _addSystemSpace() {
+    final info = SpaceInfo(
+      'sp-${DateTime.now().microsecondsSinceEpoch}',
+      systemSpaceName,
+      system: true,
+    );
+    spaces.add(info);
+    _chooseUserSpace(info.id);
+  }
 
   SpaceInfo? get userSpaceInfo {
     final id = _userSpaceId;
@@ -286,9 +346,9 @@ class SpaceCatalog {
     _userSpaceUnresolved = false;
     userSpaceIssue = null;
     storage.write(_userSpaceKey, id);
-    if (i >= 0 && spaces[i].hidden) {
-      spaces[i] = spaces[i].withHidden(false);
-    }
+    // The user space is system storage whatever it was: the mark survives a
+    // lost prefs key and a later sign-out.
+    if (i >= 0 && !spaces[i].system) spaces[i] = spaces[i].withSystem(true);
     _save();
   }
 
@@ -312,6 +372,7 @@ class SpaceCatalog {
                 tasks: j['tasks'] != false,
                 events: j['events'] != false,
                 hidden: j['hidden'] == true,
+                system: j['system'] == true,
                 description: j['description'] is String
                     ? j['description'] as String
                     : '',
@@ -346,38 +407,42 @@ class SpaceCatalog {
     final c = storage.read(_currentKey);
     if (c != null && spaces.any((s) => s.id == c)) {
       current = c;
-    } else if (spaces.isNotEmpty) {
-      current = spaces.first.id;
     }
+    _adoptLegacySystemIds();
     final storedUserSpace = storage.read(_userSpaceKey);
     if (storedUserSpace != null && storedUserSpace.isNotEmpty) {
-      if (spaces.any((s) => s.id == storedUserSpace)) {
+      final at = spaces.indexWhere((s) => s.id == storedUserSpace);
+      if (at >= 0) {
         _userSpaceId = storedUserSpace;
+        // An account's pair is system storage too, marked on its record.
+        if (!spaces[at].system && spaces[at].collection != null) {
+          spaces[at] = spaces[at].withSystem(true);
+        }
+      } else if (account != null) {
+        // Signed in: discovery decides (a marked pair, or a new one), so no
+        // stray local Space is made meanwhile.
+        _userSpaceUnresolved = true;
       } else {
-        // A stored user space that vanished outside the app is re-created:
-        // the user-space section always has a workspace of its own, not another
-        // local one.
-        final owner = account?.user;
-        final again = add(
-          owner == null || owner.isEmpty ? 'My workspace' : owner,
-        );
-        if (current == null) current = again.id;
-        _chooseUserSpace(again.id);
+        // A stored user space that vanished outside the app is re-created as
+        // system storage, never as a visible workspace.
+        _addSystemSpace();
       }
     } else if (storedUserSpace != null) {
       _userSpaceUnresolved = true;
     } else if (spaces.isNotEmpty) {
-      // The legacy Planning Space is the default local one; on a newer
-      // install it is simply the first local Space the user made.
-      _userSpaceId = _defaultUserSpaceId();
-      if (_userSpaceId != null) storage.write(_userSpaceKey, _userSpaceId!);
+      // Key lost or an install from before it: a marked system Space serves
+      // again; else (signed out) a dedicated one is made. Never an existing
+      // workspace, and never before discovery while signed in.
+      final legacy = _defaultUserSpaceId();
+      if (legacy != null) {
+        _userSpaceId = legacy;
+        storage.write(_userSpaceKey, legacy);
+      } else if (account == null) {
+        _addSystemSpace();
+      }
     }
-    // An old hidden flag on the user space is ignored: it never leaves the rail.
-    final at = spaces.indexWhere((s) => s.id == _userSpaceId);
-    if (at >= 0 && spaces[at].hidden) {
-      spaces[at] = spaces[at].withHidden(false);
-      _save();
-    }
+    // Never open on the user space while a workspace exists.
+    if (current == null || current == _userSpaceId) current = _landingId;
     _loadGone();
   }
 
@@ -458,39 +523,70 @@ class SpaceCatalog {
     return v != null && v.isNotEmpty;
   });
 
-  /// The default user space: the legacy local one, else the first local Space,
-  /// else the first Space when an account has been added without a local one.
+  /// The default user space: a local Space already marked as system storage.
+  /// Any other Space is a workspace someone made, never taken as system
+  /// storage; a dedicated one is made instead.
   String? _defaultUserSpaceId() {
     for (final s in spaces) {
-      if (s.id == planningId) return s.id;
-    }
-    for (final s in spaces) {
-      if (!s.onServer) return s.id;
-    }
-    return spaces.firstOrNull?.id;
-  }
-
-  /// A fallback that was on this device before sign-in: safe to keep when
-  /// the account's user-space pair cannot be made. An arbitrary server Space is not.
-  String? _defaultLocalUserSpaceId() {
-    for (final s in spaces) {
-      if (s.id == planningId) return s.id;
-    }
-    for (final s in spaces) {
-      if (!s.onServer) return s.id;
+      if (s.system && s.collection == null) return s.id;
     }
     return null;
   }
+
+  /// One-time move for an offline install whose stored user space is its
+  /// first local Space (the old default): if that Space holds anything but
+  /// inbox items it stays an ordinary visible workspace and a dedicated
+  /// system Space takes over the inbox; if it holds nothing else, hiding it
+  /// as system storage is fine. Idempotent: the user space is marked system
+  /// afterwards, so nothing runs again. Returns true when anything changed.
+  Future<bool> migrateUserSpace() async {
+    final id = _userSpaceId;
+    if (id == null) return false;
+    final at = spaces.indexWhere((s) => s.id == id);
+    if (at < 0 || spaces[at].system || spaces[at].collection != null) {
+      return false;
+    }
+    final src = sourceFor(id);
+    var other = false;
+    try {
+      other =
+          (await src.load()).any(
+            (n) => !isInboxNote(n) && !isStructuralNote(n),
+          ) ||
+          (await src.loadTasks()).isNotEmpty ||
+          (await src.loadEvents()).isNotEmpty;
+    } catch (_) {
+      // Unreadable: keep it visible rather than hide data.
+      other = true;
+    }
+    if (other) {
+      _addSystemSpace();
+    } else {
+      spaces[at] = spaces[at].withSystem(true);
+      _save();
+    }
+    return true;
+  }
+
+  /// A fallback that was on this device before sign-in: safe to keep when
+  /// the account's user-space pair cannot be made.
+  String? _defaultLocalUserSpaceId() => _defaultUserSpaceId();
 
   void _save() {
     if (_userSpaceUnresolved && _userSpaceId == null)
       storage.write(_userSpaceKey, '');
     if (_userSpaceId == null &&
         spaces.isNotEmpty &&
+        account == null &&
         !_deferUserSpace &&
         !_userSpaceUnresolved) {
-      _userSpaceId = _defaultUserSpaceId();
-      if (_userSpaceId != null) storage.write(_userSpaceKey, _userSpaceId!);
+      final legacy = _defaultUserSpaceId();
+      if (legacy != null) {
+        _userSpaceId = legacy;
+        storage.write(_userSpaceKey, legacy);
+      } else {
+        _addSystemSpace();
+      }
     }
     storage.write(
       _listKey,
@@ -505,6 +601,7 @@ class SpaceCatalog {
             if (!s.tasks) 'tasks': false,
             if (!s.events) 'events': false,
             if (s.hidden) 'hidden': true,
+            if (s.system) 'system': true,
             if (s.description.isNotEmpty) 'description': s.description,
             if (s.color.isNotEmpty) 'color': s.color,
             if (s.icon.isNotEmpty) 'icon': s.icon,
@@ -535,7 +632,8 @@ class SpaceCatalog {
   String _unique(String name) {
     var n = name.trim();
     final base = n;
-    for (var i = 2; spaces.any((s) => s.name == n); i++) {
+    // The unlisted user space does not take a name from a workspace.
+    for (var i = 2; workspaces.any((s) => s.name == n); i++) {
       n = '$base $i';
     }
     return n;
@@ -980,6 +1078,7 @@ class SpaceCatalog {
           tasks: f.tasks,
           events: f.events,
           hidden: spaces[at].hidden,
+          system: spaces[at].system,
           // Per property: an unsent local value wins and is sent; else the
           // server's, and a local value the empty server lacks is sent too.
           description: keep('description', f.description),
@@ -1020,7 +1119,7 @@ class SpaceCatalog {
       );
       added++;
     }
-    if (current == null && spaces.isNotEmpty) current = spaces.first.id;
+    if (current == null || current == _userSpaceId) current = _landingId;
     _save();
     return added;
   }
@@ -1037,10 +1136,18 @@ class SpaceCatalog {
 
   /// A local Space from before sign-in is a safe user-space fallback; a server
   /// Space found by discovery is not, until its pair is known to exist.
-  void _fallbackLocalUserSpace() {
+  ///
+  /// With [keepUnresolved] (a server marker exists that is not a usable
+  /// pair) and no local system Space, the user space stays unresolved: no
+  /// stray local Space is made behind the server's back.
+  void _fallbackLocalUserSpace({bool keepUnresolved = false}) {
     if (_userSpaceId != null || _userSpaceUnresolved) return;
     final local = _defaultLocalUserSpaceId();
-    if (local != null) _chooseUserSpace(local);
+    if (local != null) {
+      _chooseUserSpace(local);
+    } else if (keepUnresolved) {
+      _userSpaceUnresolved = true;
+    }
   }
 
   /// Discovery's marker decides the user space. Without one, an account gets
@@ -1054,14 +1161,14 @@ class SpaceCatalog {
       if (at >= 0) {
         _chooseUserSpace(spaces[at].id);
       } else {
-        _fallbackLocalUserSpace();
+        _fallbackLocalUserSpace(keepUnresolved: true);
       }
       return 0;
     }
     // A marker on something that is not a paired journal still means a
     // user-space collection exists: never create a second one behind its back.
     if (found.any((f) => f.isUserSpace)) {
-      _fallbackLocalUserSpace();
+      _fallbackLocalUserSpace(keepUnresolved: true);
       return 0;
     }
     final added = await _createUserSpacePair(a, found);
@@ -1072,17 +1179,19 @@ class SpaceCatalog {
   /// Leaves the user space unset (and tells the caller why) when the account pair could
   /// not be made, instead of silently locking an unrelated Space in.
   void _userSpaceCreationFailed(Object error) {
-    userSpaceIssue = 'Could not create your own workspace: $error';
+    userSpaceIssue = 'Could not set up storage for your inbox: $error';
+    // A user space that still exists (the dedicated system Space, or the
+    // legacy Planning one) keeps serving; nothing unrelated is locked in.
+    final cur = _userSpaceId;
+    if (cur != null && !gone.contains(cur)) return;
     final local = _defaultLocalUserSpaceId();
     if (local != null) {
       _chooseUserSpace(local);
-      // The message must survive the successful choice of an old fallback.
-      userSpaceIssue = 'Could not create your own workspace: $error';
-      return;
+    } else {
+      _addSystemSpace();
     }
-    _userSpaceId = null;
-    _userSpaceUnresolved = true;
-    storage.write(_userSpaceKey, '');
+    // The message must survive the successful choice of a fallback.
+    userSpaceIssue = 'Could not set up storage for your inbox: $error';
   }
 
   /// The collection id for an account's user-space pair: the login name, lower-case
@@ -1627,6 +1736,7 @@ class SpaceCatalog {
         s.id,
         s.name,
         hidden: s.hidden,
+        system: s.system,
         description: s.description,
         // An unsent description survives sign-out and goes out at the next
         // sign-in.
@@ -1685,9 +1795,9 @@ class SpaceCatalog {
     // listed while already refusing writes.
     spaces.removeAt(at);
     if (current == id) {
-      current = spaces.isEmpty
-          ? null
-          : spaces[at < spaces.length ? at : spaces.length - 1].id;
+      current =
+          neighbourOf(id, removed: at) ??
+          spaces.firstOrNull?.id; // only the user space is left
     }
     _save();
     // Marked before the records are touched: if anything below fails, a later
@@ -1740,11 +1850,22 @@ class SpaceCatalog {
     throw StateError('records of Space $id are still stored');
   }
 
-  /// The Space [remove] would open after [id] goes, or null.
-  String? neighbourOf(String id) {
-    final at = spaces.indexWhere((s) => s.id == id);
-    if (at < 0 || spaces.length < 2) return null;
-    return spaces[at + 1 < spaces.length ? at + 1 : at - 1].id;
+  /// The workspace [remove] would open after [id] goes, or null. The user
+  /// space is never a neighbour.
+  String? neighbourOf(String id, {int? removed}) {
+    // [removed]: [id] is already out of [spaces], at that index.
+    final at = removed ?? spaces.indexWhere((s) => s.id == id);
+    if (at < 0) return null;
+    final rest = [
+      for (final s in spaces)
+        if (s.id != id && s.id != _userSpaceId) s,
+    ];
+    if (rest.isEmpty) return null;
+    var before = 0;
+    for (final s in spaces.take(at)) {
+      if (s.id != id && s.id != _userSpaceId) before++;
+    }
+    return rest[before < rest.length ? before : rest.length - 1].id;
   }
 
   void select(String id) {

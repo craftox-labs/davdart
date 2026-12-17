@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/inbox_card.dart';
 import 'package:flutter/widgets.dart';
@@ -15,8 +14,6 @@ Future<List<InboxItem>> _inboxOf(AppState s, {bool closed = true}) async => [
 ].where((i) => closed || !i.closed).toList();
 
 void main() {
-  setUp(() => personalSections = true);
-  tearDown(() => personalSections = false);
   group('isMine', () {
     testWidgets('unassigned and mine count, others do not', (t) async {
       final s = await pumpTasksApp(
@@ -52,21 +49,6 @@ void main() {
       expect(s.meName, 'claude');
       expect(s.isMine(s.taskById('theirs')!), isTrue);
       expect(s.isMine(s.taskById('mine')!), isFalse);
-    });
-
-    testWidgets('the Personal list drops what is for others', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        tasks: [mkTask('a', days: 1), mkTask('b', days: -2), mkTask('c')],
-      );
-      expect(s.taskInScope(s.taskById('b')!), isTrue);
-      await t.runAsync(() => s.setAssignee('b', 'claude'));
-      await t.pumpAndSettle();
-      expect(s.taskInScope(s.taskById('b')!), isFalse);
-      // Assigned to me again: it is back.
-      await t.runAsync(() => s.setAssignee('b', 'tm'));
-      await t.pumpAndSettle();
-      expect(s.taskInScope(s.taskById('b')!), isTrue);
     });
   });
 

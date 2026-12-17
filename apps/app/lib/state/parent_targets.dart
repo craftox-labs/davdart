@@ -1,10 +1,9 @@
 import 'package:davdart/davdart.dart';
 
-import '../ui/section_registry.dart' show workspaceListPages;
 import 'app_state.dart';
 
 /// What a parent target is, so a picker can mark it.
-enum ParentKind { top, folder, note, task }
+enum ParentKind { folder, note, task }
 
 /// One place the item being edited can move to: the top level (a null [uid]),
 /// a note, a folder, or a task (a task under a task).
@@ -20,8 +19,8 @@ class ParentTarget {
 }
 
 /// Every place item [forUid] (a note or a task) can move to, in tree order:
-/// the top level first, then the notes and folders (indented), then the tasks
-/// that can take it. Personal containers are never offered. [exclude] names
+/// the notes and folders (indented), then the tasks
+/// that can take it. Legacy container folders are never offered. [exclude] names
 /// items that move with it (a bulk): they and everything under them are left
 /// out, since a bulk cannot put picked items inside each other.
 List<ParentTarget> parentTargets(
@@ -29,11 +28,7 @@ List<ParentTarget> parentTargets(
   required String forUid,
   Set<String> exclude = const {},
 }) {
-  final targets = <ParentTarget>[
-    // Moves go to a project while the workspace list pages are off.
-    if (workspaceListPages)
-      const ParentTarget(null, 'Top level', ParentKind.top, 0),
-  ];
+  final targets = <ParentTarget>[];
   final task = state.taskById(forUid) != null;
   // An item that does not exist yet (a new-item dialog) has no subtree to avoid.
   final fresh = state.findItem(forUid) == null;

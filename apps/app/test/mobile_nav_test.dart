@@ -81,16 +81,6 @@ final _noChevron = find.byWidgetPredicate(
 );
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   for (final size in _phones) {
     group('narrow at $size', () {
       final short = size == _phones.first;
@@ -169,11 +159,11 @@ void main() {
         expect(t.getRect(_k('projects-view')).right, size.width);
         expect(_k('side-menu-scrim'), findsNothing);
         expect(
-          t.getRect(_k('rail-notes')).left,
+          t.getRect(_k('rail-home')).left,
           greaterThanOrEqualTo(strip.left),
         );
         expect(
-          t.getRect(_k('rail-notes')).right,
+          t.getRect(_k('rail-home')).right,
           lessThanOrEqualTo(strip.right),
         );
         // The panel is the workspace navigation, with its own action; no
@@ -184,15 +174,12 @@ void main() {
           find.descendant(of: _k('side-menu'), matching: _k('space-chip')),
           findsNothing,
         );
-        await _section(t, 'tasks');
-        expect(s.workspacePage, WorkspacePage.tasks);
+        await _section(t, 'home');
+        expect(s.workspacePage, isNot(WorkspacePage.tasks));
         expect(_k('menu-fold'), findsNothing);
-        // A personal item closes the drawer on its page.
+        // Home closes the drawer on its page.
         expect(_k('side-menu'), findsNothing);
-        expect(_k('ws-page-tasks'), findsOneWidget);
-        await _section(t, 'events');
-        expect(_k('ws-page-calendar'), findsOneWidget);
-        expect(_k('side-menu'), findsNothing);
+        expect(_k('home-page'), findsOneWidget);
         // Account and Settings are on the strip, below the sections (the
         // strip scrolls on a short screen, so bring Settings into view).
         await _openMenu(t);
@@ -485,23 +472,17 @@ void main() {
         await _openMenu(t);
         // The sections in rail order, then Settings (no sign-in here).
         final ys = [
-          for (final k in [
-            'rail-home',
-            'rail-notes',
-            'rail-tasks',
-            'rail-events',
-            'rail-settings',
-          ])
+          for (final k in ['rail-home', 'rail-projects', 'rail-settings'])
             t.getRect(_k(k)).top,
         ];
         expect(ys, [...ys]..sort());
         // Set apart: bigger gaps between the groups (the lists, the tools)
         // than between two items of one group.
         final step = ys[1] - ys[0];
-        expect(ys[4] - ys[3], greaterThan(step)); // lists -> tools
+        expect(ys[2] - ys[1], greaterThan(step)); // lists -> tools
         expect(_k('rail-search'), findsNothing);
         // The strip is 44dp targets.
-        expect(t.getRect(_k('rail-notes')).height, 44);
+        expect(t.getRect(_k('rail-home')).height, 44);
         // Workspaces are managed in Account, which needs a catalog: with one
         // fixed source there is neither entry nor panel.
         expect(_k('rail-account'), findsNothing);
@@ -525,13 +506,10 @@ void main() {
       ) async {
         final s = await _pumpState(t, (src) => _NoNotes(src), size);
         // A restored section the Space cannot hold (Notes here): the
-        // panel shows another, and the strip marks that one. The user-space group's
-        // Notes entry stays, but is not lit for the open Space.
+        // panel shows another, and the strip marks that one.
         s.section = Section.notes;
         await t.pumpAndSettle();
         await _openMenu(t);
-        expect(_k('rail-notes'), findsOneWidget);
-        expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
         // A personal section is a page: the panel falls back to the
         // workspace navigation, and the strip marks that entry.
         expect(
@@ -602,7 +580,7 @@ void main() {
       });
 
       atShort('+ menu follows the filter and the Space flags', (t) async {
-        await pumpTasksApp(t, size: size);
+        final s = await pumpTasksApp(t, size: size);
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
         expect(_k('add-note'), findsOneWidget);
@@ -623,8 +601,8 @@ void main() {
         _noError(t);
 
         // On the Tasks page + opens New task at once (no sheet).
-        await _openMenu(t);
-        await _section(t, 'tasks');
+        s.showWorkspacePage(WorkspacePage.tasks);
+        await t.pumpAndSettle();
         await t.tap(_k('bar-add'));
         await t.pumpAndSettle();
         expect(_k('add-task'), findsNothing);
@@ -651,10 +629,6 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        // The user-space group's Tasks entry stays available; it acts in the user space.
-        expect(_k('rail-tasks'), findsOneWidget);
-        expect(t.widget<SectionButton>(_k('rail-tasks')).active, isFalse);
-        expect(_k('rail-notes'), findsOneWidget);
         expect(s.supportsTasks, isFalse);
         _noError(t);
       });
@@ -669,13 +643,7 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pumpAndSettle();
         await _openMenu(t);
-        // The user-space group's Notes entry stays; the open org-style Space shows
-        // Tasks and Events as its supported sections.
         expect(s.section, isNot(Section.notes));
-        expect(_k('rail-notes'), findsOneWidget);
-        expect(t.widget<SectionButton>(_k('rail-notes')).active, isFalse);
-        expect(_k('rail-tasks'), findsOneWidget);
-        expect(_k('rail-events'), findsOneWidget);
         _noError(t);
       });
 
@@ -852,13 +820,13 @@ void main() {
     ]) {
       expect(_k(k), findsNothing, reason: k);
     }
-    expect(_k('rail-tasks'), findsOneWidget);
+    expect(_k('rail-home'), findsOneWidget);
     // The peek stays on desktop.
     await s.openNote('n1', mode: OpenMode.peek);
     await t.pumpAndSettle();
     expect(s.peekUid, 'n1');
     expect(_k('peek-promote'), findsOneWidget);
-    await t.tap(_k('rail-tasks'));
+    s.showWorkspacePage(WorkspacePage.tasks);
     await t.pumpAndSettle();
     expect(_k('ws-page-tasks'), findsOneWidget);
     expect(find.byType(Dismissible), findsNothing);
@@ -871,7 +839,7 @@ void main() {
   testWidgets('880 wide keeps the rail and no bar', (t) async {
     await pumpTasksApp(t, size: const Size(880, 700));
     expect(_k('mobile-bar'), findsNothing);
-    expect(_k('rail-notes'), findsOneWidget);
+    expect(_k('rail-home'), findsOneWidget);
     _noError(t);
   });
 
@@ -883,7 +851,7 @@ void main() {
     t.view.physicalSize = const Size(1280, 900);
     await t.pumpAndSettle();
     expect(_k('side-menu'), findsNothing);
-    expect(_k('rail-notes'), findsOneWidget);
+    expect(_k('rail-home'), findsOneWidget);
     _noError(t);
   });
 }

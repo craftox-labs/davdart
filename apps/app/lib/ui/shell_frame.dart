@@ -503,7 +503,7 @@ class IconRail extends StatelessWidget {
   /// the menu.
   final bool strip;
 
-  /// Runs after a press on a personal entry of the strip (Home or a page):
+  /// Runs after a press on Home in the strip:
   /// the main area is hidden behind the side menu there, so the menu closes
   /// on it.
   final VoidCallback? onPage;
@@ -518,8 +518,8 @@ class IconRail extends StatelessWidget {
     // not a panel section, so only the wide rail marks it, as the place the
     // main area shows.
     final active = strip ? visibleSection(state) : state.section;
-    // Both rails list the personal pages, then an avatar per Space (the strip
-    // scrolls when there are many); the phone list is the same one, minus Search.
+    // Both rails list Home, then an avatar per workspace (the strip scrolls
+    // when there are many); the phone list is the same one, minus Search.
     final top = strip ? phoneRailEntries(state) : railEntries(state);
     // The phone's bottom bar has Search (bar-search): the strip leaves it out.
     final bottom = [
@@ -536,14 +536,8 @@ class IconRail extends StatelessWidget {
         [...top, ...bottom].any(
           (d) => d.workspaceId != null
               ? d.workspaceId == state.currentSpaceId
-              : !isUserSection(d) && d.section == docked,
+              : !isHomeEntry(d) && d.section == docked,
         );
-    final userSpaceId = state.catalog?.userSpaceId;
-
-    /// A user-space item acts in the user's own Space, so mount it first. A fixed
-    /// source without a catalog keeps today's behaviour.
-    bool needsUserSpace(SectionDef d) =>
-        userSpaceId != null && isUserSection(d);
 
     /// My work: the main area's global Me view, not a panel. It is shown over
     /// whichever Space is open, so nothing is switched.
@@ -556,19 +550,6 @@ class IconRail extends StatelessWidget {
       } else {
         state.pressRailHome();
       }
-      focusMain(state);
-      onPage?.call();
-    }
-
-    /// A personal entry with a page (Inbox, Notes, Tasks, Calendar): the user
-    /// space's page in the main area, the docked panel folded away.
-    Future<void> openPage(SectionDef d) async {
-      final section = d.section;
-      if (section == null) {
-        await home();
-        return;
-      }
-      if (!await state.openPersonalPage(section)) return;
       focusMain(state);
       onPage?.call();
     }
@@ -595,8 +576,8 @@ class IconRail extends StatelessWidget {
           await openWorkspace(d);
           return;
         }
-        if (isUserSection(d)) {
-          await openPage(d);
+        if (isHomeEntry(d)) {
+          await home();
           return;
         }
         // Search is the command palette, not a panel.
@@ -633,10 +614,8 @@ class IconRail extends StatelessWidget {
     }
 
     void open(SectionDef d) {
-      // A personal entry shows its page in the user space, mounting it first
-      // when another Space is open (and closing the phone's side menu).
-      if (isUserSection(d)) {
-        unawaited(openPage(d));
+      if (isHomeEntry(d)) {
+        unawaited(home());
         return;
       }
       performOpen(d);
@@ -651,14 +630,9 @@ class IconRail extends StatelessWidget {
                 ? state.currentSpaceName ?? workspacesLabel
                 : d.label
           : null;
-      final isUserSpaceItem = needsUserSpace(d);
-      // A personal entry (Home, Inbox, Notes, Tasks, Calendar) opens a page in
-      // the main area; the others are panel sections.
-      final isPersonal = isUserSection(d);
-      final isAvatar = d.workspaceAvatar && !isUserSpaceItem;
-      // A user-space entry only borrows the unseen dot while the user space is
-      // the mounted Space (the Inbox count covers every Space).
-      final ownCounts = !isUserSpaceItem || state.isUserSpaceMounted;
+      // Home opens a page in the main area; the others are panel sections.
+      final isHome = isHomeEntry(d);
+      final isAvatar = d.workspaceAvatar;
       // An avatar is lit only for the Space it opens, and only while its
       // Projects panel is showing. The fixed source without a catalog keeps
       // the old Projects behaviour.
@@ -670,33 +644,16 @@ class IconRail extends StatelessWidget {
       final sectionLit =
           active == s ||
           (s == Section.projects && state.mainProjectUid != null);
-      final meLit =
-          d.id == 'home' || !isUserSpaceItem || state.isUserSpaceMounted;
-      // The main area shows a personal page, or Home when none is showing:
-      // that page is the current place, not the panel's section. Another
-      // workspace's pages are its avatar's, never the personal group's.
+      // The main area shows Home when no workspace page is showing: that
+      // page is the current place, not the panel's section.
       final page = state.workspacePage;
-      // A page one of the Me entries owns: the phone's drawer marks that entry,
-      // not the workspace avatar whose panel sits behind it.
-      final atMePlace =
-          state.atHome &&
-          (page == WorkspacePage.myWork ||
-              (personalSections &&
-                  state.isUserSpaceMounted &&
-                  (page == WorkspacePage.notes ||
-                      page == WorkspacePage.tasks ||
-                      page == WorkspacePage.calendar)));
+      // Home showing: the phone's drawer marks that entry, not the workspace
+      // avatar whose panel sits behind it.
+      final atMePlace = state.atHome && page == WorkspacePage.myWork;
       // A fixed source with no catalog has no workspaces: its Home is My work.
       final onMyWork =
           page == WorkspacePage.myWork || (page == null && !state.inWorkspace);
-      final personalTarget = state.personalPageOf(s);
-      final personalLit =
-          state.atHome &&
-          (d.id == 'home'
-              ? onMyWork
-              : personalTarget != null &&
-                    page == personalTarget &&
-                    (!state.inWorkspace || state.isUserSpaceMounted));
+      final homeLit = state.atHome && isHome && onMyWork;
       // The wide rail marks an avatar only for its own mounted Space and
       // only with the panel open. The phone strip's avatar stays lit for the
       // Space whose panel it shows, folded or not.
@@ -705,15 +662,14 @@ class IconRail extends StatelessWidget {
           sectionLit &&
           mountedAvatar &&
           (strip || !state.sidebarCollapsed);
-      // A personal entry keeps the mark while no docked panel claims it: with
-      // the panel folded, or with a panel whose own item is not on the rail
-      // (Home beside the user space's Projects panel), the page is the place.
-      // The phone's strip sits in the drawer, which shows a page and never
-      // docks beside it, so the page keeps the mark there.
+      // Home keeps the mark while no docked panel claims it: with the panel
+      // folded, or with a panel whose own item is not on the rail, the page is
+      // the place. The phone's strip sits in the drawer, which shows a page
+      // and never docks beside it, so the page keeps the mark there.
       final marked =
-          personalLit && (strip || state.sidebarCollapsed || !panelEntryShown);
-      // One item is lit: a personal page takes the mark from the drawer's
-      // panel on the phone; the wide rail gives it to the docked panel.
+          homeLit && (strip || state.sidebarCollapsed || !panelEntryShown);
+      // One item is lit: Home takes the mark from the drawer's panel on the
+      // phone; the wide rail gives it to the docked panel.
       // My work showing: it alone is lit, whichever workspace is mounted and
       // whether or not its Projects panel is docked.
       // A docked tool panel (Account, Settings) keeps its own mark.
@@ -723,12 +679,11 @@ class IconRail extends StatelessWidget {
           onMyWork &&
           (strip || state.sidebarCollapsed || docked == Section.projects);
       final activeLit = myWorkShowing
-          ? d.id == 'home'
-          : isPersonal
-          ? meLit && marked
+          ? isHome
+          : isHome
+          ? marked
           : !onlyHome &&
                 !(strip && atMePlace) &&
-                meLit &&
                 (isAvatar ? avatarLit : sectionLit);
       final b = NavRow(
         nav: state.nav,
@@ -743,8 +698,8 @@ class IconRail extends StatelessWidget {
           avatarLook: workspace == null
               ? null
               : state.workspaceLook(workspaceId ?? state.currentSpaceId ?? ''),
-          // A personal entry is marked while its page shows; the panel-only
-          // sections while their panel shows.
+          // Home is marked while its page shows; the panel-only sections
+          // while their panel shows.
           active: activeLit,
           // The current place's highlight tab sweeps across the rail and joins
           // the panel edge, whatever the item opens, docked or folded.
@@ -761,10 +716,7 @@ class IconRail extends StatelessWidget {
                     state.workspaceHasOpenTabs(
                       workspaceId ?? state.currentSpaceId!,
                     )
-              : ownCounts &&
-                    !d.workspaceAvatar &&
-                    s != null &&
-                    state.sectionHasUnseen(s),
+              : !d.workspaceAvatar && s != null && state.sectionHasUnseen(s),
           onPress: () => open(d),
         ),
       );
@@ -796,8 +748,8 @@ class IconRail extends StatelessWidget {
       );
     }
 
-    /// The entries with a wider gap between groups: the user-space section, the
-    /// workspace avatars and the tools are separate on both rails.
+    /// The entries with a wider gap between groups: Home with the workspace
+    /// avatars, then the tools, on both rails.
     SectionGroup groupOf(SectionDef d) => d.group;
 
     Widget plus() => NavRow(
@@ -877,8 +829,8 @@ class IconRail extends StatelessWidget {
                   spacing: t.railItemGap,
                   children: [
                     // The logo's centre is on the header tab row's centreline;
-                    // the band ends one gap above the personal group, whose
-                    // first item sits level with the page's title.
+                    // the band ends one gap above Home, which
+                    // sits level with the page's title.
                     SizedBox(
                       height: t.railLogoRegion,
                       // The logo may reach into the gap below the region.

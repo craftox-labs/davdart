@@ -11,12 +11,6 @@ import '../data/key_value_storage.dart';
 import '../data/note_source.dart';
 import '../data/space_catalog.dart';
 import '../data/storage_status.dart';
-import '../ui/section_registry.dart'
-    show
-        personalSectionHidden,
-        projectCalendarTab,
-        workspaceListPages,
-        workspaceTasksPage;
 import 'entity_look.dart';
 import 'agents_roster.dart';
 import 'calendar_list_rules.dart';
@@ -50,10 +44,9 @@ part 'app_state_spaces.dart';
 
 enum ViewMode { board, list }
 
-/// The sections the side panel can show, chosen with the icon rail. A
-/// personal section ([inbox], [notes], [tasks], [events]) names a rail item
-/// and its full page ([AppState.personalPageOf]) and never a panel; the ids
-/// stay so saved selections still load.
+/// The sections the side panel can show, chosen with the icon rail. Only
+/// [projects], [account] and [settings] fill the panel; the others name a page
+/// and never a panel; the ids stay so saved selections still load.
 enum Section {
   /// Captured items and items addressed to you; closed by hand.
   inbox,
@@ -78,7 +71,7 @@ const panelSections = {Section.projects, Section.account, Section.settings};
 /// The parts of the Home page, in the header switcher.
 enum MyWorkTab { today, tasks, inbox }
 
-enum ProjectTab { overview, board, tasks, calendar, notes }
+enum ProjectTab { overview, board, tasks, notes }
 
 /// How much time the calendar shows at once.
 enum CalendarScale { day, week, month, year }
@@ -89,6 +82,9 @@ const boardOrder = allowedStatuses;
 /// The board column for notes (or tasks) whose status word is not in
 /// [boardOrder]: nothing is rewritten, so nothing disappears.
 const otherColumn = 'other';
+
+/// What an item that sits in no project or folder is said to be in.
+const topLevelLabel = 'Top level';
 
 /// The column a status word belongs in: itself when it is in the fixed set,
 /// else [otherColumn].
@@ -513,8 +509,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// The uid and name of the item [uid] sits inside: its parent note, folder,
-  /// task or event, or null at the top level. A personal container is not a
-  /// place to go back to, so it stands in as the top level.
+  /// task or event, or null at the top level. A legacy container folder is
+  /// not a place to go back to, so it stands in as the top level.
   ({String uid, String label})? parentItemOf(String uid) {
     final item = findItem(uid);
     final parentUid = switch (item) {
@@ -549,11 +545,11 @@ class AppState extends ChangeNotifier {
 
   /// What the item [uid] really sits in, as the "Belongs to" row reads: the
   /// parent task it is a sub-task of, else the project it belongs to, else its
-  /// parent (a note or a folder outside every project), else 'Personal'.
+  /// parent (a note or a folder outside every project), else [topLevelLabel].
   String belongsToOf(String uid) {
     final parent = parentItemOf(uid);
     final parentUid = parent?.uid;
-    if (parent == null || parentUid == null) return 'Personal';
+    if (parent == null || parentUid == null) return topLevelLabel;
     if (_taskById(parentUid) != null) return parent.label;
     final project =
         projectIndex.projectOf(uid) ?? projectIndex.projectOf(parentUid);
@@ -758,7 +754,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Which section the side panel shows: always one with a panel
-  /// ([panelSections]); a personal section is a page, never the panel's.
+  /// ([panelSections]); any other section is a page, never the panel's.
   Section section = Section.projects;
 
   /// Whether the current Space's collection can hold what [s] lists.
@@ -789,13 +785,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// The section to open on: the saved one when it has a panel. A saved
-  /// personal or Overview section (one whose surface is a page, or is
-  /// retired) starts on the workspace's Projects panel; one the Space cannot
+  /// Inbox, Notes, Tasks, Calendar or Overview section (one whose surface is
+  /// a page, or is retired) starts on the workspace's Projects panel; one the Space cannot
   /// hold is resolved once it loads.
   Section _landing(Section s) =>
       panelSections.contains(s) ? s : Section.projects;
 
-  /// [s] as the panel can show it: a personal section's surface is its page,
+  /// [s] as the panel can show it: any other section's surface is its page,
   /// so the panel shows the workspace's Projects panel instead. Every panel
   /// section is available in every Space.
   Section resolveSection(Section s) =>
@@ -858,60 +854,44 @@ class AppState extends ChangeNotifier {
     if (id != currentSpaceId && !await switchSpace(id)) return;
     clearSearch();
     showHome();
-    if (isUserSpaceMounted) showWorkspacePage(WorkspacePage.overview);
   }
 
   void _showHomePlace() {
-    // Home is the personal view: any workspace page is left.
+    // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;
     _show(null);
   }
 
-  /// The personal section whose page fills the main area (Inbox, Notes,
-  /// Tasks, Calendar); null on Home, a tab and a panel-only section. The
-  /// create action and the + menu follow it.
-  Section? get personalPageSection => onInboxTab
+  /// The section whose page fills the main area (Inbox, or a workspace's
+  /// Tasks or Calendar); null on Home's other tabs, the Overview, a tab and a
+  /// panel-only section. The create action and the + menu follow it.
+  Section? get createSection => onInboxTab
       ? Section.inbox
       : switch (workspacePage) {
-          WorkspacePage.notes => Section.notes,
           WorkspacePage.tasks => Section.tasks,
           WorkspacePage.calendar => Section.events,
           WorkspacePage.overview || WorkspacePage.myWork || null => null,
         };
 
-  /// The main-area page of personal section [s] ([Section.notes], Tasks,
-  /// Events -> Calendar, Inbox); null for Home and for the sections that only
-  /// have a side panel (Search, Account, Settings, Projects).
-  WorkspacePage? personalPageOf(Section? s) => switch (s) {
-    Section.inbox => WorkspacePage.myWork,
-    Section.notes => WorkspacePage.notes,
-    Section.tasks => WorkspacePage.tasks,
-    Section.events => WorkspacePage.calendar,
-    _ => null,
-  };
-
   /// The workspace page in the main pane (null: Home or a tab). Pages are not
   /// tabs, so a tab being active hides it; the session remembers the page, so
-  /// the Home tab brings it back after any tab. The user's own Space has no
-  /// Overview page: its pages are Home and the pages of its rail items.
+  /// the Home tab brings it back after any tab.
   WorkspacePage? get workspacePage {
     if (activeTab != null) return null;
-    // Every workspace, the user's own included: its Home tab shows the page
-    // its session last had. Until one is chosen that is the Overview, except
-    // in the user space, which lands on My work.
+    // Every workspace: its Home tab shows the page its session last had, the
+    // Overview until one is chosen. With no workspace (only the hidden user
+    // space is open) there is only Home.
     if (inWorkspace) {
-      if (_myWorkOver) return WorkspacePage.myWork;
-      return session.workspacePage ??
-          (isUserSpaceMounted ? WorkspacePage.myWork : WorkspacePage.overview);
+      if (_myWorkOver || noWorkspace) return WorkspacePage.myWork;
+      return session.workspacePage ?? WorkspacePage.overview;
     }
     // A fixed source with no catalog is one plain workspace.
     return session.workspacePage;
   }
 
-  /// True when a catalog with a user space is open: every Space, the user's
-  /// own included, is an ordinary workspace (its first tab and Home place show
-  /// the workspace Overview). My work is the global Me view, [showMyWork].
+  /// True when a catalog with a user space is open: every workspace shows
+  /// its Overview as the first tab. Home is the global view, [showMyWork].
   bool get inWorkspace {
     final c = catalog;
     return c != null && c.userSpaceId != null;
@@ -920,12 +900,6 @@ class AppState extends ChangeNotifier {
   /// Shows workspace page [p] in the main pane: leaves any tab for Home's
   /// place (clearing the scope) and puts the page there. No tab is made.
   void showWorkspacePage(WorkspacePage p) {
-    // The Notes page is switched off (workspaceListPages) and the Tasks page
-    // can be (workspaceTasksPage): their routes land on the Overview.
-    if ((!workspaceListPages && p == WorkspacePage.notes) ||
-        (!workspaceTasksPage && p == WorkspacePage.tasks)) {
-      p = WorkspacePage.overview;
-    }
     final was = workspacePage;
     final from = currentPlace;
     _showHomePlace();
@@ -968,71 +942,6 @@ class AppState extends ChangeNotifier {
       return;
     }
     setSection(s);
-  }
-
-  /// A press on a personal section's rail entry: shows its page in the main
-  /// pane and folds the docked side panel away, as [pressRailHome] does for
-  /// Home. The page, not the panel, is the current place: the panel's own
-  /// section is left as it is. The user space must be mounted;
-  /// [openPersonalPage] mounts it first.
-  void showPersonalPage(Section s) {
-    // The Inbox is Home's third tab, a view over the open Space.
-    if (s == Section.inbox) {
-      showInbox();
-      return;
-    }
-    final page = personalPageOf(s);
-    if (page == null) return;
-    // A personal page switched off (personalSections) lands on Home.
-    if (personalSectionHidden(s)) {
-      showMyWork();
-      if (!narrow) setSidebarCollapsed(true);
-      return;
-    }
-    showWorkspacePage(page);
-    // The phone has no docked panel: nothing to fold, and no fold to write.
-    if (!narrow) setSidebarCollapsed(true);
-  }
-
-  /// The page open in flight (see [openPersonalPage]): a second press waits
-  /// for it instead of starting a switch of its own.
-  Future<bool>? _pageOpen;
-
-  /// [showPersonalPage] after opening the user space when another is mounted.
-  /// False when it stayed put (the user kept editing unsaved changes).
-  ///
-  /// One open runs at a time: a press that lands while a switch is in flight
-  /// waits for it and then opens its own page. Two unqueued presses would race
-  /// two switches (two loads and, with drafts, two settle dialogs), the second
-  /// arriving after the first's selection, so it saw the Space it was asking
-  /// for and dropped the press.
-  Future<bool> openPersonalPage(Section s) async {
-    final pending = _pageOpen;
-    if (pending != null) await pending;
-    final opening = _openPersonalPageNow(s);
-    _pageOpen = opening;
-    try {
-      return await opening;
-    } finally {
-      if (identical(_pageOpen, opening)) _pageOpen = null;
-    }
-  }
-
-  Future<bool> _openPersonalPageNow(Section s) async {
-    if (s == Section.inbox) {
-      showInbox();
-      return true;
-    }
-    final c = catalog;
-    final id = c?.userSpaceId;
-    if (id != null && !isUserSpaceMounted) {
-      // False means "the user kept editing unsaved changes" or "the Space
-      // changed to the one asked for in the meantime"; only the first stays
-      // put, so re-check the mount before giving the press up.
-      if (!await switchSpace(id) && !isUserSpaceMounted) return false;
-    }
-    showPersonalPage(s);
-    return true;
   }
 
   /// A press on the rail's Home entry: shows Home and folds the docked side
@@ -1133,8 +1042,13 @@ class AppState extends ChangeNotifier {
         syncing: () => session.syncing,
       );
 
-  List<SpaceInfo> get spaces => catalog?.spaces ?? const [];
-  String? get currentSpaceName => catalog?.currentInfo?.name;
+  /// The workspaces: every Space but the user space, which is system storage.
+  List<SpaceInfo> get spaces => catalog?.workspaces ?? const [];
+
+  /// The open workspace's name; null when none is listed (only the hidden user
+  /// space is open).
+  String? get currentSpaceName =>
+      noWorkspace ? null : catalog?.currentInfo?.name;
   String? get currentSpaceId => catalog?.current;
 
   /// Whether the open workspace can keep a description (a catalog Space).
@@ -1223,21 +1137,10 @@ class AppState extends ChangeNotifier {
   /// every Space deleted): the app shows the first-run screen.
   bool get noSpace => catalog != null && catalog!.current == null;
 
-  /// Whether the user's own Space is the one open. False before the first
-  /// Space exists, and for a fixed notes source with no catalog.
-  bool get isUserSpaceMounted {
-    final c = catalog;
-    return c != null && c.userSpaceId != null && c.current == c.userSpaceId;
-  }
-
-  /// Opens the user space when another one is mounted, through the same guarded
-  /// switch as every other Space change. False means the caller must stop.
-  Future<bool> mountUserSpace() async {
-    final id = catalog?.userSpaceId;
-    if (id == null) return false;
-    if (isUserSpaceMounted) return true;
-    return switchSpace(id);
-  }
+  /// True when no workspace is listed: only the user space (system storage
+  /// for the Inbox and captures) exists, or nothing at all. The app shows the
+  /// create-a-workspace state; Home still works.
+  bool get noWorkspace => catalog != null && catalog!.workspaces.isEmpty;
 
   /// Opens another Space: fresh selection and filters, its own notes.
   /// Returns false when it stayed put (same Space, or the user chose to keep
@@ -1246,6 +1149,8 @@ class AppState extends ChangeNotifier {
     final c = catalog;
     if (c == null || id == c.current) return false;
     if (!c.spaces.any((s) => s.id == id)) return false;
+    // System storage is never landed on while a workspace exists.
+    if (c.isSystemSpace(id) && c.workspaces.isNotEmpty) return false;
     if (!await _settleDrafts(_allDraftUids())) return false;
     _drafts.clear();
     _taskDrafts.clear();
@@ -1402,8 +1307,8 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Removes exactly the workspaces [ids] from this device (the open one
-  /// first leaves for the user space). Returns how many went.
+  /// Removes exactly the workspaces [ids] from this device (removing the
+  /// open one opens its neighbour). Returns how many went.
   Future<int> removeGoneSpaces(List<String> ids) async {
     final c = catalog;
     if (c == null || c.massLoss) return 0; // a mass loss is suspect: never bulk
@@ -1413,10 +1318,6 @@ class AppState extends ChangeNotifier {
       // A flag cleared since the list was shown (a sync saw the collection)
       // takes the workspace out of the removal.
       if (!c.gone.contains(id)) continue;
-      final own = c.userSpaceId;
-      if (id == currentSpaceId && own != null && own != id) {
-        if (!await switchSpace(own)) continue;
-      }
       await removeSpace(id);
       if (!c.spaces.any((s) => s.id == id)) n++;
     }
@@ -1555,18 +1456,19 @@ class AppState extends ChangeNotifier {
   }
 
   /// Hides Space [id] from the rail, or shows it again. Hiding the open Space
-  /// first switches to the user space (or the first visible one), so the UI is
-  /// never on a hidden workspace. Returns the id switched to, or null.
+  /// first switches to the first visible one, so the UI is never on a hidden
+  /// workspace. The last visible workspace is never hidden (nor is system
+  /// storage ever the fallback). Returns the id switched to, or null.
   Future<String?> setSpaceHidden(String id, {required bool hidden}) async {
     final c = catalog;
-    if (c == null || id == c.userSpaceId) return null;
+    if (c == null || c.isSystemSpace(id)) return null;
     String? to;
-    if (hidden && c.current == id) {
-      to =
-          c.userSpaceId ??
-          c.spaces.where((s) => s.id != id && !s.hidden).firstOrNull?.id;
-      if (to == null || !await switchSpace(to)) return null;
+    if (hidden) {
+      to = c.workspaces.where((s) => s.id != id && !s.hidden).firstOrNull?.id;
+      if (to == null) return null;
+      if (c.current != id) to = null;
     }
+    if (to != null && !await switchSpace(to)) return null;
     c.setHidden(id, hidden: hidden);
     notifyListeners();
     return to;
@@ -2398,21 +2300,33 @@ class AppState extends ChangeNotifier {
   bool inboxInOpenSpace(InboxItem item) =>
       _inboxHome(item.uid)?.spaceId == null;
 
-  /// True when [item]'s target (an item of its own Space) is still there.
+  /// True when [item]'s target (an item of its own Space) is still there and
+  /// can be opened: a target in system storage cannot, while a workspace is
+  /// there to stay on (it is never switched to).
   bool inboxHasTarget(InboxItem item) {
     final target = item.targetUid;
     if (target == null) return false;
     final id = _inboxHome(item.uid)?.spaceId;
+    if (id != null && _inSystemStorage(id)) return false;
     return id == null ? findItem(target) != null : _others[id]!.has(target);
   }
 
   /// Switches to the Space [item] is in (when another is open) so a step that
   /// works on the open Space (filing it as a task or note) lands there. False
   /// when it stayed put because the user kept editing unsaved changes.
+  /// An item in system storage (a capture) is filed into the open workspace
+  /// instead: storage is never switched to.
   Future<bool> enterInboxSpace(InboxItem item) async {
     final id = _inboxHome(item.uid)?.spaceId;
-    if (id == null) return true;
+    if (id == null || _inSystemStorage(id)) return true;
     return switchSpace(id);
+  }
+
+  /// Whether Space [id] is system storage that is not the open Space and
+  /// must not be landed on (a workspace exists).
+  bool _inSystemStorage(String id) {
+    final c = catalog;
+    return c != null && c.isSystemSpace(id) && c.workspaces.isNotEmpty;
   }
 
   /// Whether the Space can take inbox writes.
@@ -2648,8 +2562,8 @@ class AppState extends ChangeNotifier {
 
   /// Opens what [item] points to where it lives: switches to its Space, goes
   /// to the view of its kind (inside its project when it has one: the
-  /// project's Board, Calendar or Notes; else the Space's Tasks, Calendar or
-  /// Notes page) and shows it in the peek, like a click on a board card. On
+  /// project's Board, Overview or Notes; else the workspace's Tasks, Calendar
+  /// or Overview) and shows it in the peek, like a click on a board card. On
   /// a phone it opens the item full screen. False when it opened nothing.
   Future<bool> openInboxTargetInContext(InboxItem item) async {
     final target = item.targetUid;
@@ -2685,20 +2599,18 @@ class AppState extends ChangeNotifier {
               : onBoard
               ? ProjectTab.board
               : isEvent
-              ? ProjectTab.calendar
+              ? ProjectTab.overview
               : ProjectTab.notes,
         );
       } else {
-        // Loose: a task is on the Tasks page, a board note on the Space's
-        // Board (its Overview, or Home in the user Space).
+        // Loose: a task is on the Tasks page, an event on the Calendar, a
+        // note on the workspace's Overview.
         showWorkspacePage(
           isTask
               ? WorkspacePage.tasks
-              : onBoard
-              ? WorkspacePage.overview
               : isEvent
               ? WorkspacePage.calendar
-              : WorkspacePage.notes,
+              : WorkspacePage.overview,
         );
       }
     }
@@ -2725,28 +2637,11 @@ class AppState extends ChangeNotifier {
   /// folder or note in one) and for the container itself.
   bool inProjectsLayer(String uid) => projectIndex.inProjectsLayer(uid);
 
-  // --- Personal layer ---
-  //
-  // Personal is the individual's own bucket: a folder tagged `kind-personal`
-  // (created lazily) plus anything outside the Projects container. The
-  // Personal sections (Notes, Tasks, Calendar) read only this layer; the
-  // project scope belongs to project pages and does not narrow them.
-
-  /// The whole-Space tree's top rows. A legacy Personal container is an
-  /// ordinary folder here.
+  /// The whole-Space tree's top rows.
   List<NoteNode> get spaceTreeRoots => tree.roots;
 
-  /// Open personal tasks (outside the projects layer), in task order.
-  List<Task> personalOpenTasks([DateTime? now]) {
-    final n = now ?? DateTime.now();
-    return [
-      for (final t in tasks)
-        if (!t.isClosed && !inProjectsLayer(t.uid) && isMine(t)) t,
-    ]..sort((a, b) => compareTasks(a, b, n));
-  }
-
   /// The notes a page lists in [scopeUid]: its subtree in a project scope,
-  /// and the Space's own (loose) notes in Personal scope. Folders are not
+  /// and the workspace's own (loose) notes without one. Folders are not
   /// notes here; the tree shows those.
   List<Note> get notesInScope {
     final scope = scopeUid;
@@ -2825,14 +2720,10 @@ class AppState extends ChangeNotifier {
         'board' => ProjectTab.board,
         'tasks' => ProjectTab.tasks,
         'notes' => ProjectTab.notes,
-        'calendar' when projectCalendarTab => ProjectTab.calendar,
         _ => ProjectTab.overview,
       };
 
   void setProjectTab(String uid, ProjectTab tab) {
-    if (tab == ProjectTab.calendar && !projectCalendarTab) {
-      tab = ProjectTab.overview;
-    }
     if (projectTab(uid) == tab) return;
     prefs?.write('davdart.proj.tab.v1.$_spaceKey.$uid', tab.name);
     notifyListeners();
@@ -3551,6 +3442,9 @@ class AppState extends ChangeNotifier {
   Set<String> get collapsed => session.collapsed;
 
   Future<void> load() async {
+    // An offline install whose stored user space is its first local Space
+    // is sorted once (workspace or storage) before anything reads it.
+    if (await catalog?.migrateUserSpace() ?? false) notifyListeners();
     final before = storageStatus;
     final shouldSync = await session.load(
       supportsNotes: () => supportsNotes,
@@ -4278,7 +4172,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Deletes project [uid]. Its notes, tasks and events are kept: they move
-  /// to the Personal container (a visible home, unlike the hidden Projects
+  /// to the workspace's top level (a visible home, unlike the hidden Projects
   /// container the plain note delete would leave them in). Not a project:
   /// the plain [deleteNote]. Undo puts the folder back with its children
   /// under it again.
@@ -4592,19 +4486,12 @@ class AppState extends ChangeNotifier {
   bool eventIsUnder(Event e, String uid) =>
       projectIndex.isUnder(e.parentUid, uid);
 
-  /// Whether task [t] is in the open scope. With no scope (Personal) that is
-  /// the loose, individual tasks only: nothing inside a project, and only
-  /// those [isMine] says are the user's (project tasks join Personal later,
-  /// when they are specifically assigned to the user).
-  bool taskInScope(Task t) => scopeUid == null
-      ? (!inProjectsLayer(t.uid) && isMine(t))
-      : taskIsUnder(t, scopeUid!);
+  /// Whether task [t] is in the open scope; with no scope, every task of the
+  /// workspace is.
+  bool taskInScope(Task t) => scopeUid == null || taskIsUnder(t, scopeUid!);
 
-  /// Whether event [e] is in the open scope; Personal means loose events
-  /// only, as for [taskInScope].
-  bool eventInScope(Event e) => scopeUid == null
-      ? (!inProjectsLayer(e.uid) && isMine(e))
-      : eventIsUnder(e, scopeUid!);
+  /// Whether event [e] is in the open scope, as for [taskInScope].
+  bool eventInScope(Event e) => scopeUid == null || eventIsUnder(e, scopeUid!);
 
   /// The events in the open scope, for Home Day and the Today cards.
   List<Event> get scopedEvents => [
@@ -4640,32 +4527,13 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  /// Personal tasks past due: Home's Overdue tile. Project tasks count only
-  /// once assigned to you (not built yet).
-  List<Task> personalOverdue([DateTime? now]) {
-    final n = now ?? DateTime.now();
-    return [
-      for (final t in personalOpenTasks(n))
-        if (isTaskOverdue(t, n)) t,
-    ];
-  }
-
-  /// Personal tasks completed this week (from Monday): Home's Done tile.
-  List<Task> personalDoneThisWeek([DateTime? now]) => [
-    for (final t in doneThisWeekIn(null, now))
-      if (!inProjectsLayer(t.uid) && isMine(t)) t,
-  ];
-
-  /// Tasks after the Tasks view's tag filter and [scope]. A null scope is
-  /// Personal (loose, mine only); [wholeSpace] ignores the scope entirely,
-  /// as Home's workspace Board does.
+  /// Tasks after the Tasks view's tag filter and [scope]. A null scope is the
+  /// whole workspace; [wholeSpace] ignores the scope entirely, as Home's
+  /// workspace Board does.
   List<Task> filteredTasksIn({String? scope, bool wholeSpace = false}) => [
     for (final t in tasks)
       if ((taskTagFilter == null || t.categories.contains(taskTagFilter)) &&
-          (wholeSpace ||
-              (scope == null
-                  ? !inProjectsLayer(t.uid) && isMine(t)
-                  : taskIsUnder(t, scope))))
+          (wholeSpace || scope == null || taskIsUnder(t, scope)))
         t,
   ];
 
@@ -4725,7 +4593,7 @@ class AppState extends ChangeNotifier {
   /// Parents of tasks may be any of them.
   Object? findItem(String uid) => session.findItem(uid);
 
-  /// The one "is this mine" seam Home and the Personal lists read: an item
+  /// The one "is this mine" seam Home's lists read: an item
   /// with no assignee is the user's own (so stored data needs no migration),
   /// and so is one assigned to [meName]; one assigned to anyone else is not.
   /// The inbox "For me" filter is separate: it means items addressed to me.
@@ -4745,7 +4613,7 @@ class AppState extends ChangeNotifier {
   ]..sort((a, b) => compareTasks(a, b, DateTime.now()));
 
   /// Notes assigned to [meName], newest change first; the machinery notes
-  /// (folders, saved views, comments and inbox items, the Personal
+  /// (folders, saved views, comments and inbox items, a legacy
   /// container) are not items of the user's own list.
   List<Note> get assignedToMeNotes =>
       [
@@ -4979,12 +4847,7 @@ class AppState extends ChangeNotifier {
 
   /// Open tasks (not completed, not cancelled) in the open scope: overdue
   /// first, then by due date, priority, title.
-  List<Task> openTasks([DateTime? now]) => scopeUid == null
-      ? [
-          for (final t in openTasksIn(null, now))
-            if (taskInScope(t)) t,
-        ]
-      : openTasksIn(scopeUid, now);
+  List<Task> openTasks([DateTime? now]) => openTasksIn(scopeUid, now);
 
   /// Open tasks in [scope] (a folder at any depth; null means the whole
   /// Space), ordered as [openTasks]. The one counting rule behind the

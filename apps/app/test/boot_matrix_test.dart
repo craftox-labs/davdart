@@ -61,7 +61,7 @@ void main() {
         tasks: [mkTask('soon', summary: 'Soon one', days: 3)],
         size: size,
       );
-      s.showPersonalPage(Section.events);
+      s.showWorkspacePage(WorkspacePage.calendar);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       await s.activateTab(null);

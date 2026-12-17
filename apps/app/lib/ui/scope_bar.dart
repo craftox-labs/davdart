@@ -66,7 +66,7 @@ class _ScopeCrumbsState extends State<ScopeCrumbs>
   }
 
   String get _space =>
-      state.currentSpaceName ?? (state.noSpace ? 'No workspace' : 'Notes');
+      state.currentSpaceName ?? (state.noWorkspace ? 'No workspace' : 'Notes');
 
   /// Phone breadcrumb inside a folder: house › … › current.
   Widget _compact(BuildContext context, Tokens t, List<Note> path) {

@@ -13,19 +13,15 @@ import '../state/app_state.dart';
 /// The part of the rail an entry belongs to; the rail spaces the groups
 /// apart (nothing else marks them).
 enum SectionGroup {
-  /// The user-space section: Home, Inbox, Notes, Tasks and Calendar, at the
-  /// top.
-  personal,
-
-  /// One avatar per other workspace, below the user-space section.
+  /// Home and one avatar per workspace.
   projects,
 
   /// Global tools, under the avatars.
   global,
 }
 
-/// One rail entry: a personal page (Home, Inbox, Notes, Tasks, Calendar), or a
-/// panel section (Search, Account, Settings, Projects).
+/// One rail entry: Home, or a panel section (Search, Account, Settings,
+/// Projects).
 class SectionDef {
   const SectionDef({
     required this.id,
@@ -46,9 +42,7 @@ class SectionDef {
   final IconData icon;
   final SectionGroup group;
 
-  /// The panel section it shows; null for Home. A personal entry's [section]
-  /// names its page ([AppState.personalPageOf]); the panel itself is the
-  /// workspace's navigation, never a personal section's.
+  /// The panel section it shows; null for Home.
   final Section? section;
 
   /// Whether the rail entry names a workspace rather than a fixed section:
@@ -60,82 +54,25 @@ class SectionDef {
   final String? workspaceId;
 }
 
-/// The one switch for the personal Notes, Tasks and Calendar entries. False
-/// (the workspace-first direction) hides them everywhere they surface: the
-/// rail and phone strip, the palette's `go.*` actions and their chords, and
-/// any route to a personal page, which falls back to Home. The pages and
-/// their code stay; true restores the old behaviour (a plain variable so
-/// tests of the kept code can flip it). Workspace and project
-/// pages are never affected.
-bool personalSections = false;
-
-/// The switch for the workspace-level Notes page (workspace-first F:
-/// everything lives in a project, the workspace keeps Overview, Tasks,
-/// Calendar and Projects). False hides its panel entry, `go.*` action and
-/// chord, the Overview link to it, the phone menu row and the move dialogs'
-/// "Top level" target; a route to it lands on the Overview. The page and its
-/// code stay; true restores it. A plain variable so tests of the kept code can
-/// flip it. The workspace Tasks page is not behind this switch: it is shown
-/// (see [workspaceTasksPage]).
-bool workspaceListPages = false;
-
-/// The switch for the workspace Tasks page (the Tasks view at workspace
-/// scope, between Overview and Calendar). True: shown. A plain variable so a
-/// test can hide it.
-bool workspaceTasksPage = true;
-
-/// The switch for a project's Calendar tab (its views are Overview, Board and
-/// Notes while false). The tab and its code stay; true restores it. A stored
-/// Calendar tab opens on the Overview while false.
-bool projectCalendarTab = false;
-
 /// The user-facing label of the Home place (its id stays `home`).
 const homeLabel = 'Home';
-
-/// Whether personal section [s] is switched off by [personalSections].
-bool personalSectionHidden(Section? s) =>
-    !personalSections &&
-    (s == Section.notes || s == Section.tasks || s == Section.events);
 
 const spacesIcon = FLucideIcons.layoutGrid;
 
 /// The one glyph of a workspace Overview (the panel's Overview entry, the
 /// workspace Home tab, a project's Overview view): a dashboard. The house
-/// belongs to personal Home only.
+/// belongs to Home only.
 const workspaceOverviewIcon = FLucideIcons.layoutDashboard;
 const workspacesLabel = 'Workspaces';
 
-/// Every entry, in rail order: the user-space section, the workspace avatars, then
-/// the global tools.
+/// Every entry, in rail order: Home, the workspace avatars, then the global
+/// tools.
 const List<SectionDef> sectionDefs = [
   SectionDef(
     id: 'home',
     label: homeLabel,
     icon: FLucideIcons.house,
-    group: SectionGroup.personal,
-  ),
-  SectionDef(
-    id: 'notes',
-    label: 'Notes',
-    icon: FLucideIcons.fileText,
-    group: SectionGroup.personal,
-    section: Section.notes,
-  ),
-  SectionDef(
-    id: 'tasks',
-    label: 'Tasks',
-    icon: FLucideIcons.listChecks,
-    group: SectionGroup.personal,
-    section: Section.tasks,
-  ),
-  // The Calendar section opens the shared Calendar page; the grids of users
-  // who never press it still live on Home and in projects.
-  SectionDef(
-    id: 'events',
-    label: 'Calendar',
-    icon: FLucideIcons.calendar,
-    group: SectionGroup.personal,
-    section: Section.events,
+    group: SectionGroup.projects,
   ),
   SectionDef(
     id: 'projects',
@@ -169,7 +106,7 @@ const List<SectionDef> sectionDefs = [
 ];
 
 /// The project views, in the order a project expands to: Overview, Board
-/// (cards), Tasks (action items), Notes, then Calendar while it is shown.
+/// (cards), Tasks (action items), Notes.
 List<({String id, String label, IconData icon, Section section})>
 get projectViews => [
   (
@@ -196,26 +133,15 @@ get projectViews => [
     icon: FLucideIcons.fileText,
     section: Section.notes,
   ),
-  if (projectCalendarTab)
-    (
-      id: 'events',
-      label: 'Calendar',
-      icon: FLucideIcons.calendar,
-      section: Section.events,
-    ),
 ];
 
 /// Whether the rail shows [d] in this Space.
 bool showsInRail(SectionDef d, AppState? state) {
-  // The user-space group belongs to the user's own Space, which always holds all
-  // five kinds. Which other Space is mounted cannot remove an entry from it.
-  if (isUserSection(d)) return !personalSectionHidden(d.section);
+  // Home is the same whichever Space is mounted.
+  if (isHomeEntry(d)) return true;
   if (state == null) return d.id != 'account';
   return switch (d.id) {
     'account' => state.canSignIn,
-    'notes' => state.supportsNotes,
-    'tasks' => state.supportsTasks,
-    'events' => state.supportsEvents,
     // The panel is the workspace navigation and lives behind the Projects
     // entry, so the entry stays in every Space (its projects list is empty
     // until one is made, and a read-only Space can still open its pages).
@@ -229,19 +155,15 @@ Map<String, SectionDef> _visibleDefs(AppState? state) => {
     if (showsInRail(d, state)) d.id: d,
 };
 
-/// The rail's user-space entries: their section lives in the user's own Space,
-/// whichever workspace is mounted.
-const userSectionIds = {'home', 'notes', 'tasks', 'events'};
+bool isHomeEntry(SectionDef d) => d.id == 'home';
 
-bool isUserSection(SectionDef d) => userSectionIds.contains(d.id);
-
-/// The wide rail above the tools: the user-space section, then one avatar per other
-/// workspace. A fixed notes source with no catalog keeps the Projects entry.
+/// The wide rail above the tools: Home, then one avatar per workspace. A
+/// fixed notes source with no catalog keeps the Projects entry.
 List<SectionDef> railEntries(AppState? state) {
   final visible = _visibleDefs(state);
   final top = <SectionDef>[
     for (final d in sectionDefs)
-      if (isUserSection(d) && visible[d.id] != null) d,
+      if (isHomeEntry(d) && visible[d.id] != null) d,
   ];
   if (state == null) {
     final projects = visible['projects'];
@@ -253,7 +175,7 @@ List<SectionDef> railEntries(AppState? state) {
 }
 
 /// The phone strip's entries: the wide rail's, the same list in every
-/// context. The user Space has no Projects entry (no personal Projects screen).
+/// context.
 List<SectionDef> phoneRailEntries(AppState? state) => railEntries(state);
 
 /// The rail below the gap: Search, Account and Settings.
@@ -263,9 +185,8 @@ List<SectionDef> railBottomEntries(AppState? state) => [
 ];
 
 /// The wide rail's workspace avatars, one `ws-<id>` entry per workspace in
-/// catalog order, the user space included (it is an ordinary workspace; My
-/// work and Inbox are the global Me entries above). The rail is the same in
-/// every context.
+/// catalog order. The user space is system storage and never listed. The rail
+/// is the same in every context.
 /// Hidden Spaces are left out unless they are open. A fixed source with no
 /// catalog keeps only the Projects entry.
 List<SectionDef> workspaceRailEntries(AppState state) {

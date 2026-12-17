@@ -30,7 +30,6 @@ import 'home_page.dart';
 import 'inbox_detail.dart' show InboxDetailPage;
 import 'inbox_page.dart' show WorkspaceInboxPage;
 import 'workspace_calendar.dart';
-import 'notes_list_page.dart';
 import 'workspace_overview.dart';
 import '../state/task_list_rules.dart' show TasksScope;
 import 'tasks_view.dart';
@@ -460,7 +459,9 @@ class _ShellState extends State<Shell>
       mirror: mirror,
     );
 
-    Widget mainBody() => state.noSpace
+    // With no workspace only Home is shown; every other place is the
+    // create-a-workspace state.
+    Widget mainBody() => state.noWorkspace && !state.showsMyWork
         ? FirstRunView(state: state)
         : state.mainProjectUid != null
         // A project's page is its own tab.
@@ -549,13 +550,6 @@ class _ShellState extends State<Shell>
                     WorkspacePage.calendar => WorkspaceCalendarPage(
                       key: ValueKey('ws-calendar-${state.currentSpaceId}'),
                       state: state,
-                    ),
-                    WorkspacePage.notes => KeyedSubtree(
-                      key: const Key('ws-page-notes'),
-                      child: NotesListPage(
-                        key: ValueKey('ws-notes-${state.currentSpaceId}'),
-                        state: state,
-                      ),
                     ),
                   },
                 )
@@ -705,9 +699,8 @@ class _ShellState extends State<Shell>
                 setState(() => _gridOpen = true);
               },
               onHome: () {
-                // Home means personal Home from anywhere, starting fresh: a
-                // leftover search goes, another Space gives way to the user's
-                // own, and the grid or menu closes with it.
+                // Home means the global Home from anywhere, starting fresh: a
+                // leftover search goes and the grid or menu closes with it.
                 setState(() => _gridOpen = _menuOpen = false);
                 unawaited(state.goHome());
               },

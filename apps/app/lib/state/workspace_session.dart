@@ -285,8 +285,6 @@ class WorkspaceSession extends ChangeNotifier {
   /// Inbox items being filed to a project (in flight).
   final Set<String> filing = {};
 
-  /// The in-flight Personal-container create (the create guard).
-
   // ---- Load state, component holds and sync --------------------------------
 
   /// Transient load/save state of the Space.
@@ -1175,4 +1173,4 @@ class WorkspaceSession extends ChangeNotifier {
 /// included. Pages fill the main pane and are never tabs. [myWork] is the
 /// global Me view (not a workspace page): it can be shown over any mounted
 /// Space, and is what the user space lands on until another page is chosen.
-enum WorkspacePage { overview, tasks, calendar, notes, myWork }
+enum WorkspacePage { overview, tasks, calendar, myWork }

@@ -122,21 +122,18 @@ int _byWhen(_CellItem a, _CellItem b) {
 
 /// The one calendar: a month grid and the selected day's items, with a way to
 /// add an event or a task on that day. The picked day is the card under the
-/// grid at every width: Home keeps it in [AppState.homeDay], a project's
-/// Calendar in its own state.
+/// grid at every width: Home keeps it in [AppState.homeDay], the workspace's
+/// Calendar page in its own state.
 ///
-/// [scoped] picks the source. A project's page passes true: the open
-/// [AppState.scopeUid] narrows the items (the project index, as everywhere
-/// else). Home passes false: the individual's loose items only, filtered by
-/// [AppState.isMine] and [AppState.inProjectsLayer] exactly as the Personal
-/// Tasks and Calendar lists are, so a project's items never appear on Home and
-/// items assigned to the user inside a project will join through that seam
-/// without a redesign. A Space without events or tasks
-/// ([AppState.supportsEvents], [AppState.supportsTasks]) hides that kind.
+/// [whole] picks the source: the workspace's Calendar page shows every event
+/// and task of the workspace. Otherwise (Home) the individual's loose items
+/// only, filtered by [AppState.isMine] and [AppState.inProjectsLayer]. A
+/// Space without events or tasks ([AppState.supportsEvents],
+/// [AppState.supportsTasks]) hides that kind.
 ///
 /// Days come from the core model (bucketByDay over the viewer zone); the
 /// selected day and the visible month are this view's own state, so Home and
-/// each project tab keep theirs, and both start on today.
+/// the workspace page keep theirs, and both start on today.
 ///
 /// Not built yet, deliberately: event status (tentative/confirmed), overlap
 /// marking and the week/timeline views. The day list is where a status mark
@@ -145,7 +142,6 @@ class CalendarView extends StatefulWidget {
   const CalendarView({
     super.key,
     required this.state,
-    this.scoped = false,
     this.whole = false,
     this.now,
     this.clock,
@@ -153,11 +149,9 @@ class CalendarView extends StatefulWidget {
 
   final AppState state;
 
-  /// A project page's Calendar (true) or Home's (false, loose items only).
-  final bool scoped;
-
-  /// The workspace's Calendar page: every event and task of the workspace,
-  /// projects included, with its own picked day like a project's.
+  /// The workspace's Calendar page (true): every event and task of the
+  /// workspace, projects included, with its own picked day. False is Home's
+  /// (loose items only).
   final bool whole;
 
   /// Clock override for tests.
@@ -173,7 +167,7 @@ class CalendarView extends StatefulWidget {
 class _CalendarViewState extends State<CalendarView> {
   AppState get state => widget.state;
 
-  /// The picked day (a plain UTC-flagged date); null shows today. A project's
+  /// The picked day (a plain UTC-flagged date); null shows today. The workspace's
   /// Calendar keeps its own here; Home's is [AppState.homeDay], the day its
   /// card under the grid shows.
   DateTime? _selected;
@@ -183,16 +177,12 @@ class _CalendarViewState extends State<CalendarView> {
   /// derived from it, never stored.
   DateTime? _anchor;
 
-  /// Where the scale is remembered: a project's uid, or 'home'.
-  String get _place => widget.whole
-      ? 'workspace'
-      : widget.scoped
-      ? (state.scopeUid ?? 'home')
-      : 'home';
+  /// Where the scale is remembered: 'workspace', or 'home'.
+  String get _place => widget.whole ? 'workspace' : 'home';
 
-  /// True when the view keeps its own picked day (a project's or the
-  /// workspace's) rather than Home's shared one.
-  bool get _own => widget.scoped || widget.whole;
+  /// True when the view keeps its own picked day (the workspace's) rather than
+  /// Home's shared one.
+  bool get _own => widget.whole;
 
   /// The shown scale, remembered per Space and place in [AppState] so it
   /// survives leaving the calendar; Month is the default.
@@ -286,21 +276,16 @@ class _CalendarViewState extends State<CalendarView> {
     if (!_own) state.setHomeCalendarFilter(f);
   }
 
-  /// The filter in effect: a project's Calendar drops the project half, since
-  /// it already shows one project.
-  CalendarFilter get _viewFilter =>
-      widget.scoped ? _filter.copyWith(projects: const {}) : _filter;
-
   /// The project an item is filed under, for the Project filter (the same
   /// index the entry colours read).
   String? _projectUidOf(String uid) => state.projectIndex.projectOf(uid)?.uid;
 
-  /// The events of the view's source (see [CalendarView.scoped]), cut down to
+  /// The events of the view's source (see [CalendarView.whole]), cut down to
   /// the toolbar's search and Filter: every surface below (the month, week,
   /// day and year grids, the bars, the picked day) reads these, so one filter
   /// reaches all of them.
   List<Event> _events() {
-    final f = _viewFilter;
+    final f = _filter;
     return [
       for (final e in _sourceEvents())
         if (f.matchesEvent(e, projectUid: _projectUidOf(e.uid))) e,
@@ -309,17 +294,8 @@ class _CalendarViewState extends State<CalendarView> {
 
   List<Event> _sourceEvents() {
     if (!state.supportsEvents) return const [];
-    if (widget.whole) {
-      // A workspace's Calendar is the whole workspace, projects included; the
-      // user's own Space keeps the personal Calendar's rule (see Home's old
-      // one): another person's event is not on it.
-      if (state.inWorkspace) return state.events;
-      return [
-        for (final e in state.events)
-          if (state.isMine(e)) e,
-      ];
-    }
-    if (widget.scoped) return state.scopedEvents;
+    // A workspace's Calendar is the whole workspace, projects included.
+    if (widget.whole) return state.events;
     return [
       for (final e in state.events)
         if (!state.inProjectsLayer(e.uid)) e,
@@ -329,7 +305,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// The tasks of the view's source (closed ones are dropped by the bucket),
   /// under the same search and Filter as the events.
   List<Task> _tasks() {
-    final f = _viewFilter;
+    final f = _filter;
     return [
       for (final t in _sourceTasks())
         if (f.matchesTask(t, projectUid: _projectUidOf(t.uid))) t,
@@ -338,16 +314,7 @@ class _CalendarViewState extends State<CalendarView> {
 
   List<Task> _sourceTasks() {
     if (!state.supportsTasks) return const [];
-    if (widget.whole) {
-      // As the events: a workspace's Calendar keeps every task, the user
-      // space's own only the ones that are the user's.
-      if (state.inWorkspace) return state.tasks;
-      return [
-        for (final t in state.tasks)
-          if (state.isMine(t)) t,
-      ];
-    }
-    if (widget.scoped) return state.scopedTasks;
+    if (widget.whole) return state.tasks;
     return [
       for (final t in state.tasks)
         if (!state.inProjectsLayer(t.uid) && state.isMine(t)) t,
@@ -380,7 +347,7 @@ class _CalendarViewState extends State<CalendarView> {
     return out;
   }
 
-  /// Picks [day]. A project's Calendar keeps it to itself (the card under its
+  /// Picks [day]. The workspace's Calendar keeps it to itself (the card under its
   /// grid); Home's is the Space's picked day, shared with the page's agenda.
   void _select(DateTime day) {
     if (_own) {
@@ -2519,7 +2486,7 @@ class _CalendarViewState extends State<CalendarView> {
         bucket: bucket,
         emptyKey: const Key('calendar-empty'),
         // A day a search or Filter emptied says so in the shared caption.
-        emptyText: _viewFilter.narrowing
+        emptyText: _filter.narrowing
             ? EmptyText.noMatches
             : EmptyText.nothingOnThisDay,
         eventRowKey: (o) => Key('calendar-event-${o.event.uid}'),

@@ -37,6 +37,7 @@ String _calendar(String id, String name) =>
 SpaceCatalog _catalog(MemoryStorage storage, http.Client client) =>
     catalogWithPlanning(
       storage,
+      legacy: true,
       davBase: Uri.parse('https://fake.test/dav/'),
       httpClient: client,
     );
@@ -345,7 +346,7 @@ void main() {
       expect(storage.read('sp.${old.id}.davdart.space.v1'), 'local note');
       expect(c.gone, contains(old.id));
       expect(c.userSpaceId, isNot(old.id));
-      expect(c.userSpaceIssue, contains('own workspace'));
+      expect(c.userSpaceIssue, contains('inbox'));
     },
   );
 
@@ -414,39 +415,47 @@ void main() {
       await c.signIn('tm', 'pw');
 
       expect(methods.where((m) => m.startsWith('MKCALENDAR')), isNotEmpty);
-      expect(c.userSpaceId, isNull);
-      expect(storage.read('davdart.me.v1'), '');
-      expect(c.userSpaceIssue, contains('own workspace'));
+      // The user space is a dedicated local Space, never a server one.
+      expect(c.userSpaceInfo!.onServer, isFalse);
+      expect(c.userSpaceInfo!.name, SpaceCatalog.systemSpaceName);
+      expect(c.userSpaceIssue, contains('inbox'));
 
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.signIn('tm', 'pw');
-      expect(s.syncMessage, contains('own workspace'));
+      expect(s.syncMessage, contains('inbox'));
     },
   );
 
-  test('signing out restores the local default as the user space', () async {
-    final storage = MemoryStorage();
-    final body = _listing(
-      _journal('mine', 'Mine', pairing: 'mine-cal', owner: 'tm') +
-          _calendar('mine-cal', 'Mine calendar'),
-    );
-    final client = MockClient((r) async {
-      if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
-        return http.Response(body, 207);
-      }
-      return http.Response('', 404);
-    });
-    final c = _catalog(storage, client);
-    await c.signIn('tm', 'pw');
-    final serverUserSpace = c.userSpaceId;
-    expect(serverUserSpace, isNot(SpaceCatalog.planningId));
+  test(
+    'signing out keeps the account storage as the hidden user space',
+    () async {
+      final storage = MemoryStorage();
+      final body = _listing(
+        _journal('mine', 'Mine', pairing: 'mine-cal', owner: 'tm') +
+            _calendar('mine-cal', 'Mine calendar'),
+      );
+      final client = MockClient((r) async {
+        if (r.method == 'PROPFIND' && r.url.path == '/dav/tm/') {
+          return http.Response(body, 207);
+        }
+        return http.Response('', 404);
+      });
+      final c = _catalog(storage, client);
+      await c.signIn('tm', 'pw');
+      final serverUserSpace = c.userSpaceId;
+      expect(serverUserSpace, isNot(SpaceCatalog.planningId));
 
-    c.signOut();
+      c.signOut();
 
-    expect(c.userSpaceId, SpaceCatalog.planningId);
-    expect(storage.read('davdart.me.v1'), SpaceCatalog.planningId);
-    c.select(SpaceCatalog.planningId);
-    c.setHidden(serverUserSpace!, hidden: true);
-    expect(c.spaces.firstWhere((s) => s.id == serverUserSpace).hidden, isTrue);
-  });
+      // The signed-in storage is now a local copy and stays the user space:
+      // its captures stay reachable and it never shows as a workspace.
+      expect(c.userSpaceId, serverUserSpace);
+      expect(c.workspaces.map((s) => s.id), [SpaceCatalog.planningId]);
+      // A prefs key that is lost does not turn it into a workspace.
+      storage.remove('davdart.me.v1');
+      expect(catalogWithPlanning(storage).workspaces.map((s) => s.id), [
+        SpaceCatalog.planningId,
+      ]);
+    },
+  );
 }

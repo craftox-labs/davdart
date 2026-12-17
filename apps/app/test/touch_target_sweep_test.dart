@@ -180,7 +180,7 @@ void main() {
     await _scene(t, 'menu strip', () async {
       await t.tap(_k('menu'));
     }, all);
-    for (final sec in [Section.notes, Section.tasks, Section.events]) {
+    for (final sec in [Section.projects, Section.account, Section.settings]) {
       await _scene(t, 'menu panel ${sec.name}', () async {
         s.setSection(sec);
       }, all);
@@ -189,7 +189,6 @@ void main() {
       await t.tap(_k('menu'));
     }, all);
     for (final p in [
-      WorkspacePage.notes,
       WorkspacePage.tasks,
       WorkspacePage.calendar,
       WorkspacePage.overview,
@@ -211,11 +210,7 @@ void main() {
     }, all);
     await _dismiss(t);
     await t.pumpAndSettle();
-    for (final tab in [
-      ProjectTab.board,
-      ProjectTab.calendar,
-      ProjectTab.notes,
-    ]) {
+    for (final tab in [ProjectTab.board, ProjectTab.notes]) {
       await _scene(t, 'project ${tab.name}', () async {
         s.setProjectTab('p', tab);
       }, all);
@@ -224,11 +219,6 @@ void main() {
       s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
       s.toggleSelected('t1');
-    }, all);
-    await _scene(t, 'bulk select notes', () async {
-      s.showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      s.toggleSelected('n1');
     }, all);
     for (final uid in ['n1', 't1', 'e1']) {
       await _scene(t, 'item $uid', () async {

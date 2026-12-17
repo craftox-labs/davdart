@@ -1,6 +1,5 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,11 +36,9 @@ Task _t(String uid, {String? parent, String? to, int? days}) {
 
 void main() {
   setUp(() {
-    projectCalendarTab = true;
     LocalZone.use('Asia/Bangkok');
   });
   tearDown(() {
-    projectCalendarTab = false;
     LocalZone.use(null);
   });
 

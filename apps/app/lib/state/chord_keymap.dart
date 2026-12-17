@@ -179,7 +179,6 @@ class ChordKeymap {
     'panel.toggle': 'm',
     'peek.toggle': 'p',
     'go.home': 'g',
-    'go.notes': 'n',
     'go.tasks': 'q',
     'go.events': 'r',
     'item.new': 'o',

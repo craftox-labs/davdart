@@ -118,6 +118,40 @@ Future<AppState> pumpTasksApp(
 /// is where the unified board lives now.
 const testProjectUid = 'test-project';
 
+/// [notes] shaped into [testProjectUid]: the Projects container and the
+/// project are added, and every note with no parent goes into the project.
+List<Note> notesInTestProject(List<Note> notes) => [
+  Note(
+    uid: 'test-container',
+    summary: 'Projects',
+    categories: [folderTag, projectsTag],
+  ),
+  Note(
+    uid: testProjectUid,
+    summary: 'Test project',
+    parentUid: 'test-container',
+    categories: [folderTag],
+  ),
+  for (final n in notes)
+    Note(
+      uid: n.uid,
+      summary: n.summary,
+      description: n.description,
+      parentUid: n.parentUid ?? testProjectUid,
+      categories: n.categories,
+      status: n.status,
+      created: n.created,
+      lastModified: n.lastModified,
+      dtstamp: n.dtstamp,
+      extraLines: n.extraLines,
+      calendarLines: n.calendarLines,
+      siblingLines: n.siblingLines,
+      propertyParams: n.propertyParams,
+      href: n.href,
+      etag: n.etag,
+    ),
+];
+
 /// Pumps the app with [testProjectUid]'s Board tab open: every seeded item
 /// that had no parent goes into that project, so the board shows them.
 Future<AppState> pumpHomeApp(
@@ -130,37 +164,7 @@ Future<AppState> pumpHomeApp(
   bool readOnly = false,
   Space? into,
 }) async {
-  final shaped = <Note>[
-    Note(
-      uid: 'test-container',
-      summary: 'Projects',
-      categories: [folderTag, projectsTag],
-    ),
-    Note(
-      uid: testProjectUid,
-      summary: 'Test project',
-      parentUid: 'test-container',
-      categories: [folderTag],
-    ),
-    for (final n in notes)
-      Note(
-        uid: n.uid,
-        summary: n.summary,
-        description: n.description,
-        parentUid: n.parentUid ?? testProjectUid,
-        categories: n.categories,
-        status: n.status,
-        created: n.created,
-        lastModified: n.lastModified,
-        dtstamp: n.dtstamp,
-        extraLines: n.extraLines,
-        calendarLines: n.calendarLines,
-        siblingLines: n.siblingLines,
-        propertyParams: n.propertyParams,
-        href: n.href,
-        etag: n.etag,
-      ),
-  ];
+  final shaped = notesInTestProject(notes);
   final shapedTasks = [
     for (final k in tasks)
       k.parentUid == null ? k.copyWith(parentUid: testProjectUid) : k,

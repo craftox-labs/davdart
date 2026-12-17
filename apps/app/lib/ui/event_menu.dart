@@ -458,7 +458,7 @@ Future<String?> showNewEventDialog(
                   DraftPropertyRow(
                     def: Props.parent,
                     text: personal && form.parent == null
-                        ? 'Personal'
+                        ? topLevelLabel
                         : projectValueFor(
                             state,
                             state.parentOrScope(form.parent),

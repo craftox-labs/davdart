@@ -28,7 +28,7 @@ void main() {
     () async {
       // No user-space pair on this device: the only Space is removable.
       final storage = MemoryStorage()..write('davdart.me.v1', '');
-      final c = catalogWithPlanning(storage);
+      final c = catalogWithPlanning(storage, legacy: true);
       final only = c.current!;
       final s = AppState(c.sourceFor(only), prefs: storage, catalog: c);
       await s.load();
@@ -112,10 +112,10 @@ void main() {
       final other = c.add('Other');
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await s.load();
-      final keep = c.spaces.firstWhere((e) => e.id != other.id).id;
+      final keep = c.workspaces.firstWhere((e) => e.id != other.id).id;
       await s.switchSpace(other.id);
       await s.deleteSpace();
-      expect(c.spaces.map((e) => e.id), [keep]);
+      expect(c.workspaces.map((e) => e.id), [keep]);
       expect(s.currentSpaceId, keep);
     },
   );

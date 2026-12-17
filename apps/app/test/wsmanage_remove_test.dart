@@ -22,7 +22,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('rail-account')));
     await t.pumpAndSettle();
-    // The user space (the open one here) is listed, with no remove entry.
+    // The open workspace is listed, with no remove entry.
     expect(find.byKey(Key('space-$active')), findsOneWidget);
     await t.tap(
       find.byKey(Key('space-${other.id}')),
@@ -37,7 +37,7 @@ void main() {
     );
     await t.tap(find.byKey(const Key('space-remove-confirm')));
     await t.pumpAndSettle();
-    expect(c.spaces.map((e) => e.id), [active]);
+    expect(c.workspaces.map((e) => e.id), [active]);
     expect(c.gone, isNot(contains(other.id)));
     expect(s.currentSpaceId, active);
   });

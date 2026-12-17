@@ -200,6 +200,8 @@ void main() {
     final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
     await t.pumpWidget(DavdartApp(state: s));
     await t.pumpAndSettle();
+    await s.goHome();
+    await t.pumpAndSettle();
     expect(_k('home-page'), findsOneWidget);
     await s.createSpace('Other');
     final other = s.currentSpaceId!;

@@ -74,7 +74,7 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
     }
     final rank = <int, List<ParentTarget>>{0: [], 1: [], 2: []};
     for (final p in _targets!) {
-      if (p.uid == null || p.kind == ParentKind.top) continue;
+      if (p.uid == null) continue;
       final l = p.label.toLowerCase();
       if (!l.contains(q)) continue;
       final r = l.startsWith(q)
@@ -131,7 +131,7 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
         >[
           (
             key: 'top',
-            label: 'Personal (top level)',
+            label: topLevelLabel,
             hint: null,
             icon: FLucideIcons.circleUser,
             depth: 0,
@@ -155,12 +155,12 @@ class _ParentPropertyPickerState extends State<ParentPropertyPicker> {
               hint: switch (o.kind) {
                 ParentKind.folder => 'folder',
                 ParentKind.task => 'task',
-                ParentKind.note || ParentKind.top => null,
+                ParentKind.note => null,
               },
               icon: switch (o.kind) {
                 ParentKind.folder => FLucideIcons.folder,
                 ParentKind.task => FLucideIcons.circleCheck,
-                ParentKind.note || ParentKind.top => FLucideIcons.fileText,
+                ParentKind.note => FLucideIcons.fileText,
               },
               depth: o.depth,
               selected: o.uid == parentUid,
@@ -250,9 +250,9 @@ String projectRowValue(AppState state, String uid) => state.belongsToOf(uid);
 
 /// The project value for a parent choice being edited (a note draft, whose
 /// parent is not saved yet): the project of [parentUid], its own name when it
-/// is not in a project, or 'Personal' when there is none.
+/// is not in a project, or [topLevelLabel] when there is none.
 String projectValueFor(AppState state, String? parentUid) {
-  if (parentUid == null) return 'Personal';
+  if (parentUid == null) return topLevelLabel;
   return state.projectIndex.projectOf(parentUid)?.summary ??
       state.tree.find(parentUid)?.note.summary ??
       switch (state.findItem(parentUid)) {
@@ -260,5 +260,5 @@ String projectValueFor(AppState state, String? parentUid) {
         Event e => e.summary,
         _ => null,
       } ??
-      'Personal';
+      topLevelLabel;
 }

@@ -52,8 +52,7 @@ status and is not a folder or system note; ask before a real run. `get` reports 
   assigning at the same time can leave a duplicate; the next assignment or unassign closes it, or
   close it by hand. Reassigning or unassigning closes the previous assignee's open item for that
   item. Unassigned items
-  count as the app user's own; items assigned to others leave their Home tiles and Personal lists (the Tasks panel lists loose
-  ones in a folded "Assigned to others" group; search still finds them). Names: letters, digits, `.` `_` `-`
+  count as the app user's own; items assigned to others leave My issues and the Home tiles (search still finds them). Names: letters, digits, `.` `_` `-`
   (max 64, lower-cased, a leading `@` is dropped). `me` means you (the actor) in `create`, `update`, `assign` and
   `list --assignee`; `none` is not a name (it lists or clears), nor is `all` (it means
   everyone in an inbox listing).

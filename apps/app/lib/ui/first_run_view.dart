@@ -7,8 +7,8 @@ import 'logo.dart';
 import 'new_space_dialog.dart';
 import 'theme.dart';
 
-/// Shown in the main area while there is no Space (a new install, or every
-/// Space deleted): create one, or sign in to load an account's Spaces.
+/// Shown in the main area while there is no workspace (a new install, or
+/// every workspace deleted): create one, or sign in to load an account's Spaces.
 class FirstRunView extends StatelessWidget {
   const FirstRunView({super.key, required this.state});
   final AppState state;

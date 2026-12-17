@@ -194,13 +194,17 @@ extension CrossSpace on AppState {
     notifyListeners();
   }
 
-  /// True when the Spaces on this device are more than one, so a Space label
-  /// says something.
+  /// True when the workspaces on this device are more than one, so a workspace
+  /// label says something.
   bool get hasManySpaces => spaces.length > 1;
 
-  /// The name of Space [id], or null when it is unknown.
-  String? spaceName(String id) =>
-      spaces.where((s) => s.id == id).firstOrNull?.name;
+  /// The name of Space [id], or null when it is unknown or system storage
+  /// (never shown as a workspace, so it has no label).
+  String? spaceName(String id) {
+    final c = catalog;
+    if (c == null || c.isSystemSpace(id)) return null;
+    return c.spaces.where((s) => s.id == id).firstOrNull?.name;
+  }
 
   /// Reloads the snapshots of the Spaces other than the open one (all, or only
   /// [only]) from their local stores. With [sync] a Space that has a server

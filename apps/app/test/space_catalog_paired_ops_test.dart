@@ -61,7 +61,7 @@ void main() {
       expect(patches.single, contains('<x:calendar>'));
       expect(info.calendar, isNotNull);
       expect(info.calendar, endsWith('-cal/'));
-      expect(c.spaces.single.calendar, info.calendar);
+      expect(c.workspaces.single.calendar, info.calendar);
     },
   );
 
@@ -87,7 +87,7 @@ void main() {
 
     expect(log.where((l) => l.startsWith('MKCALENDAR')), hasLength(2));
     expect(log.where((l) => l.startsWith('DELETE')), hasLength(2));
-    expect(c.spaces, isEmpty);
+    expect(c.workspaces, isEmpty);
   });
 
   test('renaming changes both display names and keeps the pairing', () async {
@@ -114,7 +114,7 @@ void main() {
     expect(patches.map((p) => p.path), ['/dav/tm/abc-cal/', '/dav/tm/abc/']);
     expect(patches.first.body, contains('Studio calendar'));
     expect(patches.last.body, contains('Studio'));
-    expect(c.spaces.single.calendar, 'tm/abc-cal/');
+    expect(c.workspaces.single.calendar, 'tm/abc-cal/');
   });
 
   test(
@@ -305,7 +305,7 @@ void main() {
 
     expect(err, contains('My workspace'));
     expect(patches, isEmpty);
-    expect(c.spaces.last.name, 'Work');
+    expect(c.workspaces.last.name, 'Work');
   });
 
   test('a calendar-only Space stays a single unpaired collection', () async {

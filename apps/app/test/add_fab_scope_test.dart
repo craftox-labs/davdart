@@ -1,7 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,8 +21,6 @@ Future<void> _fab(WidgetTester t) async {
 }
 
 void main() {
-  tearDown(() => projectCalendarTab = false);
-
   testWidgets('Tasks page: + opens New task at once', (t) async {
     final s = await pumpTasksApp(t, size: _phone);
     s.showWorkspacePage(WorkspacePage.tasks);
@@ -65,8 +62,7 @@ void main() {
     expect(_k('dest-row'), findsOneWidget);
   });
 
-  testWidgets('project tab: + follows Tasks, Calendar, Notes', (t) async {
-    projectCalendarTab = true;
+  testWidgets('project tab: + follows Tasks, Overview, Notes', (t) async {
     final s = await pumpHomeApp(t, size: _phone);
     // Tasks: a task in this project.
     s.setProjectTab(testProjectUid, ProjectTab.tasks);
@@ -80,14 +76,6 @@ void main() {
       s.tasks.firstWhere((k) => k.summary == 'Scoped task').parentUid,
       testProjectUid,
     );
-
-    s.setProjectTab(testProjectUid, ProjectTab.calendar);
-    await t.pumpAndSettle();
-    await _fab(t);
-    expect(_k('new-event-title'), findsOneWidget);
-    await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
-    expect(_k('new-event-title'), findsNothing);
 
     s.setProjectTab(testProjectUid, ProjectTab.overview);
     await t.pumpAndSettle();
@@ -168,27 +156,6 @@ void main() {
     await t.tap(_k('new-folder-add'));
     await t.pumpAndSettle();
     expect(s.notes.firstWhere((n) => n.summary == 'Leaf').parentUid, fresh.uid);
-  });
-
-  testWidgets('project Calendar: the + prefills the picked day', (t) async {
-    projectCalendarTab = true;
-    final s = await pumpHomeApp(t, size: _phone);
-    s.setProjectTab(testProjectUid, ProjectTab.calendar);
-    await t.pumpAndSettle();
-    final n = DateTime.now();
-    final pick = n.day == 1
-        ? n.add(const Duration(days: 1))
-        : n.add(const Duration(days: -1));
-    final day = DateTime.utc(pick.year, pick.month, pick.day);
-    await t.tap(_k('calendar-number-${day.year}-${day.month}-${day.day}'));
-    await t.pumpAndSettle();
-    await _fab(t);
-    await t.enterText(_k('new-event-title'), 'Picked day');
-    await t.pump();
-    await t.tap(_k('new-event-add'));
-    await t.pumpAndSettle();
-    final made = s.events.firstWhere((e) => e.summary == 'Picked day');
-    expect(made.dtstart!.localDay, day);
   });
 
   testWidgets('a replaced calendar cannot clear its successor\'s pick', (

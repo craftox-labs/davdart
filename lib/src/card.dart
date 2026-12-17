@@ -13,8 +13,7 @@ const cardTag = 'kind-card';
 bool isCard(Note n) => n.categories.contains(cardTag);
 
 /// The notes that should be cards: they carry a status, are not cards yet,
-/// and are not structure (folders, projects, saved views, Personal
-/// containers) or comment and inbox items. Pure; nothing is changed.
+/// and are not structure (folders, projects, saved views) or comment and inbox items. Pure; nothing is changed.
 List<Note> cardMigrationCandidates(Iterable<Note> notes) => [
       for (final n in notes)
         if (!isCard(n) &&

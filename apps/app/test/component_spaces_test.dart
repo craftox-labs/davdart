@@ -1,4 +1,3 @@
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -53,16 +52,6 @@ AppState _app(SpaceCatalog c, MemoryStorage m) =>
     AppState(c.sourceFor(c.current!), prefs: m, catalog: c);
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   test('a VEVENT,VTODO collection is listed and supports no notes', () async {
     final seen = <String>[];
     final m = MemoryStorage();
@@ -91,7 +80,7 @@ void main() {
   });
 
   testWidgets(
-    'the Bot Space supports no Notes, but the user-space rail keeps its Notes entry',
+    'the Bot Space supports no Notes; the rail keeps Home and has no section entries',
     (t) async {
       t.view.physicalSize = const Size(1280, 900);
       t.view.devicePixelRatio = 1;
@@ -108,10 +97,9 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       expect(s.supportsNotes, isFalse);
-      // The user-space group stays fixed; its Notes entry does not describe the Bot.
-      expect(find.byKey(const Key('rail-notes')), findsOneWidget);
-      expect(find.byKey(const Key('rail-tasks')), findsOneWidget);
-      expect(find.byKey(const Key('rail-events')), findsOneWidget);
+      // The rail is fixed: Home and the workspaces, no section entries.
+      expect(find.byKey(const Key('rail-home')), findsOneWidget);
+      expect(find.byKey(const Key('rail-notes')), findsNothing);
       // The mounted workspace's panel is its navigation, whatever the
       // fixed user-space rail shows: its pages are in the page's header switcher.
       expect(s.resolveSection(Section.notes), Section.projects);

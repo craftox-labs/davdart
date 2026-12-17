@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -26,6 +25,7 @@ const _letterKeys = {
   'g': LogicalKeyboardKey.keyG,
   'm': LogicalKeyboardKey.keyM,
   't': LogicalKeyboardKey.keyT,
+  'r': LogicalKeyboardKey.keyR,
 };
 
 /// Presses [c] and returns whether the key event was handled.
@@ -52,16 +52,6 @@ Future<bool> _chord(WidgetTester t, Chord c) async {
 Chord _c(String s) => Chord.parse(s)!;
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(() {
@@ -142,7 +132,7 @@ void main() {
     test('a valid override replaces the default', () {
       final k = km({'go.tasks': 'ctrl+alt+t'});
       expect(k.labelFor('go.tasks'), 'Ctrl+Alt+T');
-      expect(k.labelFor('go.notes'), 'Ctrl+Shift+N');
+      expect(k.labelFor('go.events'), 'Ctrl+Shift+R');
     });
     test('unknown ids and bad chords are ignored', () {
       final k = km({'nope': 'ctrl+alt+t', 'go.tasks': 'banana'});
@@ -155,9 +145,9 @@ void main() {
       }
     });
     test('a chord already used by a default is rejected', () {
-      final k = km({'go.tasks': 'ctrl+shift+n'});
+      final k = km({'go.tasks': 'ctrl+shift+r'});
       expect(k.labelFor('go.tasks'), 'Ctrl+Shift+Q');
-      expect(k.labelFor('go.notes'), 'Ctrl+Shift+N');
+      expect(k.labelFor('go.events'), 'Ctrl+Shift+R');
     });
     test('two overrides on one chord are both rejected', () {
       final k = km({'go.tasks': 'ctrl+alt+t', 'go.events': 'ctrl+alt+t'});
@@ -165,9 +155,9 @@ void main() {
       expect(k.labelFor('go.events'), 'Ctrl+Shift+R');
     });
     test('swapping two defaults is allowed', () {
-      final k = km({'go.tasks': 'ctrl+shift+n', 'go.notes': 'ctrl+shift+q'});
-      expect(k.labelFor('go.tasks'), 'Ctrl+Shift+N');
-      expect(k.labelFor('go.notes'), 'Ctrl+Shift+Q');
+      final k = km({'go.tasks': 'ctrl+shift+r', 'go.events': 'ctrl+shift+q'});
+      expect(k.labelFor('go.tasks'), 'Ctrl+Shift+R');
+      expect(k.labelFor('go.events'), 'Ctrl+Shift+Q');
     });
     test('AppState reads the pref', () {
       final p = MemoryStorage()
@@ -234,8 +224,8 @@ void main() {
       );
       expect(await _chord(t, _c('ctrl+shift+q')), isTrue);
       expect(s.workspacePage, WorkspacePage.tasks);
-      expect(await _chord(t, _c('ctrl+shift+n')), isTrue);
-      expect(s.workspacePage, WorkspacePage.notes);
+      expect(await _chord(t, _c('ctrl+shift+r')), isTrue);
+      expect(s.workspacePage, WorkspacePage.calendar);
     });
 
     testWidgets('web Alt chords work; the desktop ones do not', (t) async {

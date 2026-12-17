@@ -10,6 +10,7 @@ import '../state/app_action.dart';
 import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tab_state.dart';
+import '../state/workspace_session.dart' show WorkspacePage;
 import 'account_dialog.dart';
 import 'connect_flow.dart' show showAddAgentDialog;
 import 'agents_dialog.dart';
@@ -20,12 +21,7 @@ import 'move_space_dialog.dart';
 import 'new_folder_dialog.dart';
 import 'new_note_dialog.dart';
 import 'scope_bar.dart';
-import 'section_registry.dart'
-    show
-        personalSectionHidden,
-        homeLabel,
-        workspaceListPages,
-        workspaceTasksPage;
+import 'section_registry.dart' show homeLabel;
 import 'new_space_dialog.dart';
 import 'projects_panel.dart';
 import 'parts.dart';
@@ -175,16 +171,13 @@ bool _canEditTarget(AppState s) => switch (targetItem(s)) {
 List<AppAction> buildActions(AppState state) {
   bool yes(AppState _) => true;
   bool notes(AppState s) => s.editable;
-  // A page of the Space you are in; in the user's own Space (or with no
-  // Space catalog) that is the personal page. [mine] always goes to the
-  // personal page, mounting the user space first.
+  // A page of the open workspace, or the Inbox (Home's third tab).
   AppAction go(
     String id,
     String title,
     Section sec,
     List<String> kw,
     String? key, {
-    bool mine = false,
     bool Function(AppState s)? enabled,
   }) => AppAction(
     id: id,
@@ -193,14 +186,15 @@ List<AppAction> buildActions(AppState state) {
     keywords: ['open', 'show', ...kw],
     shortcuts: [if (key != null) 'g $key'],
     enabled: enabled ?? yes,
-    run: (c) async {
-      final page = c.state.personalPageOf(sec)!;
-      if (!mine && c.state.inWorkspace) {
-        c.state.showWorkspacePage(page);
-        focusMain(c.state);
-        return;
+    run: (c) {
+      if (sec == Section.inbox) {
+        c.state.showInbox();
+      } else {
+        c.state.showWorkspacePage(
+          sec == Section.tasks ? WorkspacePage.tasks : WorkspacePage.calendar,
+        );
       }
-      if (await c.state.openPersonalPage(sec)) focusMain(c.state);
+      focusMain(c.state);
     },
   );
   AppAction key(
@@ -265,24 +259,12 @@ List<AppAction> buildActions(AppState state) {
       },
     ),
     go(
-      'go.notes',
-      'Go to Notes',
-      Section.notes,
-      const ['files', 'tree'],
-      'n',
-      enabled: (s) => s.inWorkspace
-          ? workspaceListPages && s.supportsNotes
-          : !personalSectionHidden(Section.notes),
-    ),
-    go(
       'go.tasks',
       'Go to Tasks',
       Section.tasks,
       const ['todo', 'list'],
       't',
-      enabled: (s) => s.inWorkspace
-          ? workspaceTasksPage && s.supportsTasks
-          : !personalSectionHidden(Section.tasks),
+      enabled: (s) => !s.noWorkspace && s.supportsTasks,
     ),
     go(
       'go.events',
@@ -290,9 +272,7 @@ List<AppAction> buildActions(AppState state) {
       Section.events,
       const ['agenda', 'calendar', 'events'],
       'e',
-      enabled: (s) => s.inWorkspace
-          ? s.supportsEvents
-          : !personalSectionHidden(Section.events),
+      enabled: (s) => !s.noWorkspace && s.supportsEvents,
     ),
     go(
       'go.inbox',
@@ -300,45 +280,7 @@ List<AppAction> buildActions(AppState state) {
       Section.inbox,
       const ['captured', 'assigned'],
       'i',
-      mine: true,
       enabled: (s) => s.supportsNotes || s.inWorkspace,
-    ),
-    // From inside a Space, the personal pages stay one action away.
-    go(
-      'go.my.notes',
-      'Go to My Notes',
-      Section.notes,
-      const ['personal', 'files'],
-      null,
-      mine: true,
-      enabled: (s) =>
-          s.inWorkspace &&
-          !s.isUserSpaceMounted &&
-          !personalSectionHidden(Section.notes),
-    ),
-    go(
-      'go.my.tasks',
-      'Go to My Tasks',
-      Section.tasks,
-      const ['personal', 'todo'],
-      null,
-      mine: true,
-      enabled: (s) =>
-          s.inWorkspace &&
-          !s.isUserSpaceMounted &&
-          !personalSectionHidden(Section.tasks),
-    ),
-    go(
-      'go.my.events',
-      'Go to My Calendar',
-      Section.events,
-      const ['personal', 'agenda', 'events'],
-      null,
-      mine: true,
-      enabled: (s) =>
-          s.inWorkspace &&
-          !s.isUserSpaceMounted &&
-          !personalSectionHidden(Section.events),
     ),
     AppAction(
       id: 'go.project',
@@ -403,7 +345,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewNoteDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     AppAction(
@@ -431,7 +373,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewTaskDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     AppAction(
@@ -443,7 +385,7 @@ List<AppAction> buildActions(AppState state) {
       run: (c) => showNewEventDialog(
         c.context,
         c.state,
-        personal: createsPersonal(c.state),
+        personal: createsTopLevel(c.state),
       ),
     ),
     for (final sp in state.spaces)
@@ -760,28 +702,22 @@ List<AppAction> buildActions(AppState state) {
       title: 'New note, task or event for this page',
       group: 'Create',
       shortcuts: const ['n'],
-      enabled: (s) => switch (s.personalPageSection ?? s.section) {
-        Section.notes => s.editable,
+      enabled: (s) => switch (s.createSection ?? s.section) {
         Section.tasks => s.tasksEditable,
         Section.events => s.eventsEditable,
         Section.projects => s.editable,
         _ => false,
       },
-      run: (c) => switch (c.state.personalPageSection ?? c.state.section) {
-        Section.notes => showNewNoteDialog(
-          c.context,
-          c.state,
-          personal: createsPersonal(c.state),
-        ),
+      run: (c) => switch (c.state.createSection ?? c.state.section) {
         Section.tasks => showNewTaskDialog(
           c.context,
           c.state,
-          personal: createsPersonal(c.state),
+          personal: createsTopLevel(c.state),
         ),
         Section.events => showNewEventDialog(
           c.context,
           c.state,
-          personal: createsPersonal(c.state),
+          personal: createsTopLevel(c.state),
         ),
         Section.projects => showNewProjectDialog(c.context, c.state),
         _ => null,

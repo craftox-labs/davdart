@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:flutter/widgets.dart';
@@ -23,7 +22,7 @@ Note _folder(
   categories: [
     folderTag,
     if (container) projectsTag,
-    if (personal) personalTag,
+    if (personal) 'kind-personal',
   ],
 );
 
@@ -54,20 +53,11 @@ bool _enabled(WidgetTester t, String k) =>
     t.widget<FItem>(_k(k)).enabled ?? true;
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   testWidgets('rows: Top level, each project, folders; no Projects container', (
     t,
   ) async {
     await _open(t, 'loose');
-    expect(_k('move-folder-personal'), findsOneWidget);
+    expect(_k('move-folder-personal'), findsNothing); // no top-level row
     expect(_k('move-folder-p'), findsOneWidget);
     expect(_k('move-folder-q'), findsOneWidget);
     expect(_k('move-folder-ps'), findsOneWidget); // sub-folder of a project
@@ -76,8 +66,6 @@ void main() {
     expect(_k('move-folder-pc'), findsOneWidget);
     expect(_k('move-folder-c'), findsNothing);
     expect(_k('move-folder-top'), findsNothing);
-    // The note is already at the top level.
-    expect(_enabled(t, 'move-folder-personal'), isFalse);
     for (final k in ['p', 'q', 'ps', 'pf', 'pc']) {
       expect(_enabled(t, 'move-folder-$k'), isTrue, reason: k);
     }
@@ -94,14 +82,10 @@ void main() {
     await _open(t, 'in-p');
     expect(_enabled(t, 'move-folder-p'), isFalse);
     expect(_enabled(t, 'move-folder-q'), isTrue);
-    expect(_enabled(t, 'move-folder-personal'), isTrue);
   });
 
-  testWidgets('a project is not offered Personal and not itself or children', (
-    t,
-  ) async {
+  testWidgets('a project is not offered itself or its children', (t) async {
     await _open(t, 'p');
-    expect(_enabled(t, 'move-folder-personal'), isFalse);
     expect(_k('move-folder-p'), findsNothing);
     expect(_k('move-folder-ps'), findsNothing);
   });
@@ -127,7 +111,7 @@ void main() {
 
   testWidgets('phone width: rows fit and a tap still moves', (t) async {
     final s = await _open(t, 'loose', size: const Size(390, 800));
-    for (final k in ['personal', 'p', 'q', 'ps']) {
+    for (final k in ['p', 'q', 'ps']) {
       final r = t.getRect(_k('move-folder-$k'));
       expect(r.left, greaterThanOrEqualTo(0), reason: k);
       expect(r.right, lessThanOrEqualTo(390), reason: k);

@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 
@@ -8,7 +7,6 @@ import 'catalog_helper.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/note_draft.dart';
 import 'package:davdart_app/state/tab_state.dart';
-import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/home_board.dart';
 import 'package:flutter/foundation.dart';
@@ -59,12 +57,18 @@ Future<AppState> _pump(
   final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
   final s =
       state ??
-      AppState(SpaceNoteSource(space, seed: _Seed()), prefs: MemoryStorage());
+      AppState(
+        SpaceNoteSource(
+          space,
+          seed: SeedNotes(notesInTestProject(await _Seed().load())),
+        ),
+        prefs: MemoryStorage(),
+      );
   await t.pumpWidget(DavdartApp(state: s));
   await t.pumpAndSettle();
-  // These are the tree's drags: the Notes page's Tree grouping.
-  await s.activateTab(null);
-  s.showWorkspacePage(WorkspacePage.notes);
+  // These are the tree's drags: a project's Notes tab in Tree grouping.
+  s.openProjectTab(testProjectUid);
+  s.setProjectTab(testProjectUid, ProjectTab.notes);
   await t.pumpAndSettle();
   await t.tap(_k('wn-group'));
   await t.pumpAndSettle();
@@ -102,16 +106,6 @@ Future<void> _drag(WidgetTester t, Offset from, Offset to) async {
 String? _parent(AppState s, String uid) => s.tree.find(uid)?.parent?.note.uid;
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   group('moveNote', () {
     late AppState s;
     setUp(() async {
@@ -245,7 +239,7 @@ void main() {
       expect(_k('menu-close-others'), findsOneWidget);
       await t.tap(_k('menu-close-right'));
       await t.pumpAndSettle();
-      expect(s.tabs.map((e) => e.id), ['a', 'b']);
+      expect(s.tabs.map((e) => e.id), [testProjectUid, 'a', 'b']);
     });
 
     testWidgets('the home tab has no Board/List toggle', (t) async {
@@ -315,7 +309,7 @@ void main() {
     ) async {
       final s = await _pump(t);
       await _drag(t, t.getCenter(_tree('Plans')), t.getCenter(_tree('Sub')));
-      expect(_parent(s, 'f'), isNull);
+      expect(_parent(s, 'f'), testProjectUid);
       expect(_parent(s, 'h'), 'f');
     });
 
@@ -324,7 +318,7 @@ void main() {
       await t.tap(_tree('Gamma'));
       await t.pumpAndSettle();
       expect(s.peekUid, 'c');
-      expect(_parent(s, 'c'), isNull);
+      expect(_parent(s, 'c'), testProjectUid);
     });
 
     testWidgets('on a phone platform a drag does not start a note drag', (
@@ -336,7 +330,7 @@ void main() {
       await g.moveTo(t.getCenter(_tree('Ideas')));
       await g.up();
       await t.pumpAndSettle();
-      expect(_parent(s, 'c'), isNull);
+      expect(_parent(s, 'c'), testProjectUid);
     });
 
     testWidgets('a board card dropped on a column sets its status', (t) async {
@@ -370,7 +364,10 @@ void main() {
       t,
     ) async {
       final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: _Seed());
+      final c = catalogWithPlanning(
+        storage,
+        planningSeed: SeedNotes(notesInTestProject(await _Seed().load())),
+      );
       final other = c.add('Other');
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await _pump(t, state: s);
@@ -401,7 +398,10 @@ void main() {
       t,
     ) async {
       final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: _Seed());
+      final c = catalogWithPlanning(
+        storage,
+        planningSeed: SeedNotes(notesInTestProject(await _Seed().load())),
+      );
       final other = c.add('Other');
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await _pump(t, state: s);
@@ -435,7 +435,10 @@ void main() {
       t,
     ) async {
       final storage = MemoryStorage();
-      final c = catalogWithPlanning(storage, planningSeed: _Seed());
+      final c = catalogWithPlanning(
+        storage,
+        planningSeed: SeedNotes(notesInTestProject(await _Seed().load())),
+      );
       final other = c.add('Other');
       final s = AppState(c.sourceFor(c.current!), prefs: storage, catalog: c);
       await _pump(t, state: s);

@@ -488,7 +488,7 @@ Future<void> showNewTaskDialog(
                   DraftPropertyRow(
                     def: Props.parent,
                     text: personal && parent == null
-                        ? 'Personal'
+                        ? topLevelLabel
                         : projectValueFor(state, state.parentOrScope(parent)),
                     picker: (_, control) => ParentPropertyPicker(
                       id: 'new-parent',

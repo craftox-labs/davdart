@@ -87,7 +87,7 @@ AddEntry _noteEntry(AppState state, {Note? under}) => AddEntry(
     c,
     state,
     under: under,
-    personal: createsPersonal(state),
+    personal: createsTopLevel(state),
   ),
   Section.notes,
 );
@@ -97,7 +97,7 @@ AddEntry _cardEntry(AppState state) => AddEntry(
   AddKind.card.label,
   AddKind.card.icon,
   (c) =>
-      showNewNoteDialog(c, state, card: true, personal: createsPersonal(state)),
+      showNewNoteDialog(c, state, card: true, personal: createsTopLevel(state)),
   Section.tasks,
 );
 
@@ -109,7 +109,7 @@ AddEntry _folderEntry(AppState state, {Note? under}) => AddEntry(
     c,
     state,
     under: under,
-    personal: createsPersonal(state),
+    personal: createsTopLevel(state),
   ),
   Section.notes,
 );
@@ -122,7 +122,7 @@ AddEntry _taskEntry(AppState state, {DateTime? day, String? parentUid}) =>
       (c) => showNewTaskDialog(
         c,
         state,
-        personal: createsPersonal(state),
+        personal: createsTopLevel(state),
         due: day == null ? null : dueOfDay(day),
         parentUid: parentUid,
       ),
@@ -135,7 +135,7 @@ AddEntry _eventEntry(AppState state, {DateTime? day}) =>
         c,
         state,
         day: day,
-        personal: createsPersonal(state),
+        personal: createsTopLevel(state),
       );
       if (uid != null) await state.clickEvent(uid);
     }, Section.events);
@@ -158,7 +158,7 @@ List<AddEntry> addEntries(AppState state) {
     // Quick capture: a line into the Inbox.
     if (state.inboxEditable) _captureEntry(state),
   ];
-  final first = state.personalPageSection ?? visibleSection(state);
+  final first = state.createSection ?? visibleSection(state);
   return [
     ...all.where((e) => e.section == first),
     ...all.where((e) => e.section != first),
@@ -191,10 +191,10 @@ class AddPlan {
 /// The FAB's entries for [state]'s place, only those valid there:
 /// - a note, task or event page: Comment;
 /// - a folder: note, folder and task inside it;
-/// - a project's Overview: Comment, then note, task, event; its Board a card, Tasks a task,
-///   Calendar an event, Notes a note and folder;
-/// - the Inbox: Capture; Tasks a task; Notes a note and folder; Calendar an
-///   event then a task, on the picked day;
+/// - a project's Overview: Comment, then note, task, event; its Board a card,
+///   Tasks a task, Notes a note and folder;
+/// - the Inbox: Capture; a workspace's Tasks a task; its Calendar an event
+///   then a task, on the picked day;
 /// - Home and other places: every kind the Space holds, current one first.
 /// A kind the Space cannot add is left out of all of these.
 AddPlan addPlan(AppState state) {
@@ -217,10 +217,6 @@ AddPlan addPlan(AppState state) {
     return AddPlan(switch (state.mainProjectTab) {
       ProjectTab.tasks => [if (state.tasksEditable) _taskEntry(state)],
       ProjectTab.board => [if (state.editable) _cardEntry(state)],
-      ProjectTab.calendar => [
-        if (state.eventsEditable)
-          _eventEntry(state, day: state.ownCalendarDay ?? _today()),
-      ],
       ProjectTab.notes => notes,
       _ => [
         ?commentEntry,
@@ -252,13 +248,11 @@ AddPlan addPlan(AppState state) {
           : addEntries(state),
     );
   }
-  switch (state.personalPageSection) {
+  switch (state.createSection) {
     case Section.inbox:
       return AddPlan([if (state.inboxEditable) _captureEntry(state)]);
     case Section.tasks:
       return AddPlan([if (state.tasksEditable) _taskEntry(state)]);
-    case Section.notes:
-      return AddPlan(notes);
     case Section.events:
       // The workspace's own Calendar page picks its day itself; Home's is
       // the shared one.
@@ -266,9 +260,9 @@ AddPlan addPlan(AppState state) {
         _calendarEntries(state, state.ownCalendarDay ?? state.homeDay),
       );
     case _:
-      // My work (the user space's Home): Inbox capture only, no personal
-      // note, task or event creation from the Me layer.
-      if (!personalSections && state.isUserSpaceMounted) {
+      // Home with no workspace (only the user space exists): Inbox capture
+      // only.
+      if (state.noWorkspace) {
         return AddPlan([if (state.inboxEditable) _captureEntry(state)]);
       }
       return AddPlan(addEntries(state));

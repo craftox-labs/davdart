@@ -12,8 +12,7 @@ import 'parts.dart';
 /// from (or Show on) the rail, then, apart, Remove from this device… and
 /// Delete from server…. The rail avatar's right-click, the ⋯ of the panel
 /// header, the ⋯ of the workspace page header and the rows of Account >
-/// Workspaces all show these groups. The user space is an ordinary workspace but only offers what is
-/// valid for it (Settings and Refresh); the open workspace is not offered
+/// Workspaces all show these groups. The open workspace is not offered
 /// removal, and a hidden-from-rail toggle never applies to it.
 List<List<NoteMenuItem>> workspaceMenuGroups(
   BuildContext context,
@@ -21,8 +20,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
   SpaceInfo sp,
 ) {
   final on = sp.id == state.currentSpaceId;
-  final isUserSpace = sp.id == state.catalog?.userSpaceId;
-  final isHidden = sp.hidden && !isUserSpace;
+  final isHidden = sp.hidden;
   return [
     [
       // The way into a hidden Space, which has no avatar on the rail (and on a
@@ -50,7 +48,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
         key: Key('ws-menu-refresh-${sp.id}'),
         enabled: state.catalog?.account != null,
       ),
-      if (!isUserSpace && !on)
+      if (!on)
         NoteMenuItem(
           isHidden ? 'Show on rail' : 'Hide from rail',
           isHidden ? FLucideIcons.eye : FLucideIcons.eyeOff,
@@ -59,14 +57,14 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
         ),
     ],
     [
-      if (!isUserSpace && !on)
+      if (!on)
         NoteMenuItem(
           'Remove from this device…',
           FLucideIcons.trash2,
           () => showRemoveSpaceDialog(context, state, sp),
           key: Key('ws-menu-remove-${sp.id}'),
         ),
-      if (!isUserSpace && !on && sp.onServer)
+      if (!on && sp.onServer)
         NoteMenuItem(
           'Delete from server…',
           FLucideIcons.cloudOff,

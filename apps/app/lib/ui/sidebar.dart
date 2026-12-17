@@ -65,7 +65,7 @@ class Sidebar extends StatelessWidget {
 }
 
 /// The section the panel shows: the chosen one, or the first the Space (and
-/// sign-in, and scope) allow. The personal sections open pages and have no
+/// sign-in, and scope) allow. The other sections open pages and have no
 /// panel, so the panel shows the workspace's Projects navigation instead.
 Section visibleSection(AppState state) {
   final section = state.section == Section.account && !state.canSignIn
@@ -84,7 +84,7 @@ bool phoneMenuHasPanel(AppState state) => true;
 /// the narrow sheet.
 Widget sectionBody(AppState state, Section section, VoidCallback onPick) =>
     switch (section) {
-      // A personal section's surface is its page: [visibleSection] sends it
+      // These sections' surface is a page: [visibleSection] sends it
       // to the Projects panel, so these cases only hold the switch together.
       Section.inbox ||
       Section.notes ||

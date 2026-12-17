@@ -127,9 +127,11 @@ void main() {
     }
 
     page('home', (t, s) async {});
-    page('notes', (t, s) async => s.showPersonalPage(Section.notes));
-    page('tasks', (t, s) async => s.showPersonalPage(Section.tasks));
-    page('calendar', (t, s) async => s.showPersonalPage(Section.events));
+    page('tasks', (t, s) async => s.showWorkspacePage(WorkspacePage.tasks));
+    page(
+      'calendar',
+      (t, s) async => s.showWorkspacePage(WorkspacePage.calendar),
+    );
     page('inbox', (t, s) async => s.showInbox());
     page('overview', (t, s) async {
       s.showWorkspacePage(WorkspacePage.overview);

@@ -4,10 +4,9 @@ import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import 'parts.dart';
-import 'section_registry.dart' show workspaceListPages;
 import 'theme.dart';
 
-/// Moves a note to the top level, a project or a folder of this Space. Folders
+/// Moves a note to a project or a folder of this Space. Folders
 /// the note cannot go into (itself and what is under it) are left out.
 Future<void> showMoveFolderDialog(
   BuildContext context,
@@ -25,26 +24,19 @@ Future<void> showMoveFolderDialog(
     }
   }
 
-  final atTop = parentUid == null;
   return _showFolderTargets(
     context,
     state,
     title: 'Move "${note.summary}" to…',
     parentUid: parentUid,
     canInto: (uid) => state.tree.canMove(note.uid, uid),
-    // A project moved to the top level stops being a project: not offered.
-    personalEnabled: !atTop && !state.projectIndex.isProject(note.uid),
     onFolder: move,
-    onPersonal: () async {
-      await move(null);
-    },
   );
 }
 
 /// Picks the folder a new item is created under, with the Move dialog's list
-/// (Personal, projects, folders) and a "New folder here" row that makes a
-/// folder under [current] and picks it. [onPick] gets the folder uid, or
-/// null with `personal` true for the workspace's top level.
+/// (projects, folders) and a "New folder here" row that makes a folder under
+/// [current] and picks it. [onPick] gets the folder uid.
 Future<void> showFolderDestinationPicker(
   BuildContext context,
   AppState state, {
@@ -57,9 +49,7 @@ Future<void> showFolderDestinationPicker(
     title: 'Create in…',
     parentUid: null,
     canInto: (_) => true,
-    personalEnabled: true,
     onFolder: (uid) async => onPick(uid, personal: false),
-    onPersonal: () async => onPick(null, personal: true),
     onNewFolder: state.editable
         ? () async {
             final name = await _askFolderName(context);
@@ -117,9 +107,7 @@ Future<void> _showFolderTargets(
   required String title,
   required String? parentUid,
   required bool Function(String uid) canInto,
-  required bool personalEnabled,
   required Future<void> Function(String? uid) onFolder,
-  required Future<void> Function() onPersonal,
   Future<void> Function()? onNewFolder,
 }) {
   final projects = state.projectsByRecent.where((p) => canInto(p.uid)).toList();
@@ -183,18 +171,6 @@ Future<void> _showFolderTargets(
                 keyName: 'new',
                 enabled: true,
                 onPress: onNewFolder,
-              ),
-            // The workspace's top level; moves go to a project while the
-            // workspace list pages are off.
-            if (workspaceListPages)
-              row(
-                null,
-                'Top level',
-                0,
-                FLucideIcons.arrowUpToLine,
-                keyName: 'personal',
-                enabled: personalEnabled,
-                onPress: onPersonal,
               ),
             for (final p in projects)
               row(

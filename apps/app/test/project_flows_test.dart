@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/move_folder_dialog.dart';
 import 'package:davdart_app/ui/new_note_dialog.dart';
 import 'package:davdart_app/ui/tab_strip.dart';
@@ -22,15 +21,6 @@ final _notes = [
 ];
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   _mediumTests();
   _emptyTests();
   testWidgets('back to all projects leaves the project page', (t) async {
@@ -51,15 +41,15 @@ void main() {
 
   testWidgets('global New entries create inside an open project', (t) async {
     final s = await pumpTasksApp(t, notes: _notes);
-    expect(createsPersonal(s), isTrue);
+    expect(createsTopLevel(s), isTrue);
     s.openProjectTab('a');
     await t.pumpAndSettle();
-    expect(createsPersonal(s), isFalse);
+    expect(createsTopLevel(s), isFalse);
     final id = await t.runAsync(() => s.addTask('In project'));
     expect(s.tasks.firstWhere((k) => k.uid == id).parentUid, 'a');
     s.openFolder('c');
     expect(
-      createsPersonal(s),
+      createsTopLevel(s),
       isTrue,
       reason: 'the hidden container is no scope',
     );
@@ -93,7 +83,7 @@ void main() {
     del.onPress();
     await t.pumpAndSettle();
     expect(find.text('Delete project?'), findsOneWidget);
-    expect(find.textContaining('move to Personal'), findsOneWidget);
+    expect(find.textContaining('move to Top level'), findsOneWidget);
     await t.tap(_k('delete-confirm'));
     await t.pumpAndSettle();
     expect(s.notes.any((n) => n.uid == 'a'), isFalse);
@@ -139,7 +129,7 @@ void _mediumTests() {
     expect(s.scopeUid, 'f');
     expect(_k('scope-more'), findsNothing);
   });
-  testWidgets('a project cannot be moved into Personal', (t) async {
+  testWidgets('a project cannot be moved into Top level', (t) async {
     final s = await pumpTasksApp(t, notes: _notes);
     final ctx = t.element(
       find
@@ -151,6 +141,6 @@ void _mediumTests() {
     );
     showMoveFolderDialog(ctx, s, s.notes.firstWhere((n) => n.uid == 'a'));
     await t.pumpAndSettle();
-    expect(t.widget<FItem>(_k('move-folder-personal')).enabled, isFalse);
+    expect(_k('move-folder-personal'), findsNothing);
   });
 }

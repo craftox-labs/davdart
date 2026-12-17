@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
@@ -33,18 +32,17 @@ Future<(AppState, Finder)> _eventRow(WidgetTester t) async {
     t,
     events: [mkEvent('standup', summary: 'Standup', days: 0, hour: 9)],
   );
-  s.showPersonalPage(Section.events);
+  s.showWorkspacePage(WorkspacePage.calendar);
   await t.pumpAndSettle();
   return (s, _k('agenda-event-row-standup'));
 }
 
 Future<(AppState, Finder)> _treeRow(WidgetTester t) async {
-  final s = await pumpTasksApp(
+  final s = await pumpHomeApp(
     t,
     notes: [Note(uid: 'a', summary: 'Alpha')],
   );
-  await s.activateTab(null);
-  s.showWorkspacePage(WorkspacePage.notes);
+  s.setProjectTab(testProjectUid, ProjectTab.notes);
   await t.pumpAndSettle();
   await t.tap(_k('wn-group'));
   await t.pumpAndSettle();
@@ -97,7 +95,7 @@ Future<(AppState, Finder)> _inboxRow(WidgetTester t) async {
       ),
     ],
   );
-  s.showPersonalPage(Section.inbox);
+  s.showInbox();
   await t.pumpAndSettle();
   return (s, _k('inbox-item-i9'));
 }
@@ -131,16 +129,6 @@ Future<AppState> _state({
 }
 
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
 

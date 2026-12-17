@@ -78,11 +78,14 @@ void main() {
   test('an old catalog without a calendar round-trips unchanged', () {
     const raw =
         '[{"id":"srv-journal","name":"Work","collection":"tm/journal/",'
-        '"notes":false}]';
-    final storage = MemoryStorage()..write('davdart.spaces.v1', raw);
+        '"notes":false,"system":true}]';
+    final storage = MemoryStorage()
+      ..write('davdart.spaces.v1', raw)
+      ..write('davdart.me.v1', 'srv-journal');
     final c = SpaceCatalog(storage);
+    expect(c.workspaces, isEmpty);
     expect(c.spaces.single.calendar, isNull);
-    c.select(c.spaces.single.id);
+    c.select('srv-journal');
     expect(storage.read('davdart.spaces.v1'), raw);
   });
 
@@ -97,8 +100,8 @@ void main() {
     final c = _catalog(MemoryStorage(), _server(body));
     await c.signIn('tm', 'pw');
 
-    expect(c.spaces.map((s) => s.name), ['Work']);
-    final work = c.spaces.single;
+    expect(c.workspaces.map((s) => s.name), ['Work']);
+    final work = c.workspaces.single;
     expect(work.collection, 'tm/abc/');
     expect(work.calendar, 'tm/abc-cal/');
     expect((work.notes, work.tasks, work.events), (true, true, true));
@@ -121,9 +124,9 @@ void main() {
     final c = _catalog(storage, _server(body));
     await c.signIn('tm', 'pw');
 
-    expect(c.spaces.map((s) => s.name), ['Work', 'Work calendar']);
-    expect(c.spaces.first.calendar, isNull);
-    expect(c.spaces.last.calendar, isNull);
+    expect(c.workspaces.map((s) => s.name), ['Work', 'Work calendar']);
+    expect(c.workspaces.first.calendar, isNull);
+    expect(c.workspaces.last.calendar, isNull);
   });
 
   test('refresh adopts a pairing that appears on the server', () async {
@@ -148,7 +151,7 @@ void main() {
 
     await c.refresh();
 
-    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    final work = c.workspaces.singleWhere((s) => s.collection == 'tm/abc/');
     expect(work.calendar, 'tm/abc-cal/');
     expect((work.notes, work.tasks, work.events), (true, true, true));
   });
@@ -182,7 +185,7 @@ void main() {
 
     await c.refresh();
 
-    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    final work = c.workspaces.singleWhere((s) => s.collection == 'tm/abc/');
     expect(work.calendar, 'tm/new-cal/');
   });
 
@@ -213,7 +216,7 @@ void main() {
 
     await c.refresh();
 
-    final work = c.spaces.singleWhere((s) => s.collection == 'tm/abc/');
+    final work = c.workspaces.singleWhere((s) => s.collection == 'tm/abc/');
     expect((work.notes, work.tasks, work.events), (false, true, false));
   });
 
@@ -235,7 +238,7 @@ void main() {
       });
       final c = _catalog(MemoryStorage(), client);
       await c.signIn('tm', 'pw');
-      final id = c.spaces.single.id;
+      final id = c.workspaces.single.id;
 
       body =
           _header +
@@ -249,7 +252,7 @@ void main() {
       // missing calendar is a separate note.
       expect(c.gone, isEmpty);
       expect(c.calendarMissing, {id});
-      expect(c.spaces.single.calendar, 'tm/abc-cal/');
+      expect(c.workspaces.single.calendar, 'tm/abc-cal/');
     },
   );
 
@@ -272,7 +275,7 @@ void main() {
       // It still exists on the server as part of the journal's workspace.
       expect(c.gone, isEmpty);
       expect(c.absorbed.keys, {'srv-tm%2Fabc-cal%2F'});
-      expect(c.spaces.map((s) => s.name), contains('Calendar'));
+      expect(c.workspaces.map((s) => s.name), contains('Calendar'));
     },
   );
 
@@ -284,14 +287,14 @@ void main() {
           '"collection":"tm/journal/","calendar":"tm/journal-cal/"}]',
     );
     final c = SpaceCatalog(storage);
-    expect(c.spaces.single.calendar, 'tm/journal-cal/');
-    c.select(c.spaces.single.id);
+    expect(c.workspaces.single.calendar, 'tm/journal-cal/');
+    c.select(c.workspaces.single.id);
     expect(
       storage.read('davdart.spaces.v1'),
       contains('"calendar":"tm/journal-cal/"'),
     );
-    c.spaces[0] = c.spaces.single.renamed('Studio');
-    c.select(c.spaces.single.id);
+    c.spaces[0] = c.workspaces.single.renamed('Studio');
+    c.select(c.workspaces.single.id);
     final saved = storage.read('davdart.spaces.v1')!;
     expect(saved, contains('"name":"Studio"'));
     expect(saved, contains('"calendar":"tm/journal-cal/"'));

@@ -13,7 +13,6 @@ import '../state/app_state.dart';
 import '../state/event_rules.dart';
 import '../state/portfolio_rules.dart';
 import '../state/workspace_stats.dart';
-import 'calendar_view.dart';
 import 'grid.dart';
 import 'home_board.dart';
 import 'notes_list_page.dart';
@@ -42,7 +41,7 @@ import 'view_switcher.dart';
 /// The page needs a real project in scope; [AppState.section] is
 /// [Section.overview] for every tab, so the switcher never changes the side
 /// panel. Board is the unified board (already scoped by [AppState.scopeUid]);
-/// Notes and Calendar reuse the panels' scoped lists.
+/// Notes reuses the panels' scoped lists.
 class ProjectOverviewPage extends StatelessWidget {
   const ProjectOverviewPage({super.key, required this.state, this.now});
   final AppState state;
@@ -54,7 +53,6 @@ class ProjectOverviewPage extends StatelessWidget {
     'board' => ProjectTab.board,
     'tasks' => ProjectTab.tasks,
     'notes' => ProjectTab.notes,
-    'events' => ProjectTab.calendar,
     _ => ProjectTab.overview,
   };
 
@@ -120,13 +118,6 @@ class ProjectOverviewPage extends StatelessWidget {
         child: KeyedSubtree(
           key: const Key('proj-notes-tab'),
           child: NotesViewBody(state: state),
-        ),
-      ),
-      ProjectTab.calendar => KeyedSubtree(
-        key: ValueKey('proj-calendar-$projectUid'),
-        child: KeyedSubtree(
-          key: const Key('proj-calendar-tab'),
-          child: CalendarView(state: state, scoped: true),
         ),
       ),
     };

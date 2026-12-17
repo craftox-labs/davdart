@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/data/note_source.dart';
@@ -80,7 +79,7 @@ Future<AppState> _app(
       mkEvent('ev', summary: 'Standup', days: 0, hour: 9, location: 'Room 4'),
     ],
   );
-  s.showPersonalPage(Section.inbox);
+  s.showInbox();
   await t.pumpAndSettle();
   return s;
 }
@@ -97,15 +96,6 @@ Future<void> _reply(WidgetTester t, String text) async {
 }
 
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   testWidgets('card insets: comment content and body text share one left x; '
       'a headerless card pads top and bottom alike', (t) async {
     await _app(t);
@@ -359,14 +349,14 @@ void main() {
     await t.pumpAndSettle();
     expect(s.workspacePage, WorkspacePage.tasks);
     expect(s.peekUid, 'tk');
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await _select(t, 'n');
     await t.tap(_k('inbox-detail-open'));
     await t.pumpAndSettle();
-    expect(s.workspacePage, WorkspacePage.notes);
+    expect(s.workspacePage, WorkspacePage.overview);
     expect(s.peekUid, 'doc');
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await _select(t, 'e');
     await t.tap(_k('inbox-detail-open'));
@@ -407,14 +397,14 @@ void main() {
       tasks: [mkTask('pk', parent: 'p')],
       events: [mkEvent('pe', summary: 'Meet', days: 1, parent: 'p')],
     );
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     for (final (inbox, uid, tab) in [
       ('ik', 'pk', ProjectTab.tasks),
       ('in', 'pn', ProjectTab.notes),
       // A note with a board status is a Board card, not just a note.
       ('ib', 'pb', ProjectTab.board),
-      ('ie', 'pe', ProjectTab.calendar),
+      ('ie', 'pe', ProjectTab.overview),
     ]) {
       await _select(t, inbox);
       await t.tap(_k('inbox-detail-open'));
@@ -422,7 +412,7 @@ void main() {
       expect(s.mainProjectUid, 'p', reason: uid);
       expect(s.mainProjectTab, tab, reason: uid);
       expect(s.peekUid, uid);
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
     }
   });
@@ -443,7 +433,7 @@ void main() {
         _item('il', 'Loose card', target: 'lb'),
       ],
     );
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     await _select(t, 'il');
     await t.tap(_k('inbox-detail-open'));
@@ -619,7 +609,7 @@ void main() {
     s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     expect(_k('ws-page-inbox'), findsNothing);
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(s.inboxView.tab, InboxTab.mentions);
     expect(s.inboxView.status, InboxStatus.all);
@@ -691,7 +681,7 @@ void main() {
     expect(_k('inbox-item-n'), findsOneWidget);
     s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(s.inboxView.tab, InboxTab.mentions);
     expect(find.text('Mentions 3'), findsOneWidget);
@@ -704,7 +694,7 @@ void main() {
     s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.deleteInboxItem('n');
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-detail-gone'), findsNothing);
     // The first listed item takes its place.
@@ -719,7 +709,7 @@ void main() {
     s.setMyWorkTab(MyWorkTab.today);
     await t.pumpAndSettle();
     await s.closeInboxItem('r');
-    s.showPersonalPage(Section.inbox);
+    s.showInbox();
     await t.pumpAndSettle();
     expect(_k('inbox-tab-requests'), findsNothing);
     expect(_k('inbox-item-e'), findsOneWidget);
@@ -789,7 +779,7 @@ void main() {
     expect(s.peekUid == 'doc' || s.mainItemUid == 'doc', isTrue);
     // One boot: return to the Inbox list for the phone states.
     Future<void> back() async {
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       s.peekUid = null;
       await t.pumpAndSettle();
     }
@@ -902,7 +892,7 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(DavdartApp(state: r2.s));
       await t.pumpAndSettle();
-      r2.s.showPersonalPage(Section.inbox);
+      r2.s.showInbox();
       await t.pumpAndSettle();
       return r2;
     }
@@ -1179,7 +1169,7 @@ void main() {
       await s.openNote('doc');
       await t.pumpAndSettle();
       // Menu to the Inbox page: the item is stacked, the page is not Home.
-      s.showPersonalPage(Section.inbox);
+      s.showInbox();
       await t.pumpAndSettle();
       expect(s.canNavBack, isTrue);
       await t.binding.handlePopRoute();

@@ -12,17 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'catalog_helper.dart';
 import 'tasks_helper.dart';
 
-/// Stage C: the user space is an ordinary workspace; My work is a global view.
+/// Stage C: Home (My work) is a global view; the user space is not a workspace.
 void main() {
-  setUp(() {
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
-
   Future<(AppState, String)> app() async {
     final prefs = MemoryStorage();
     final c = catalogWithPlanning(
@@ -35,17 +26,15 @@ void main() {
     return (s, other.id);
   }
 
-  test('the user space has a rail avatar and workspace pages', () async {
-    final (s, _) = await app();
+  test('the user space has no rail avatar and is never listed', () async {
+    final (s, other) = await app();
     final own = s.catalog!.userSpaceId!;
-    expect(s.isUserSpaceMounted, isTrue);
-    expect(workspaceRailEntries(s).map((d) => d.workspaceId), contains(own));
-    // Lands on My work, but Overview is an ordinary page there.
-    expect(s.workspacePage, WorkspacePage.myWork);
-    s.showWorkspacePage(WorkspacePage.overview);
-    expect(s.workspacePage, WorkspacePage.overview);
-    s.showWorkspacePage(WorkspacePage.notes);
-    expect(s.workspacePage, WorkspacePage.notes);
+    expect(
+      workspaceRailEntries(s).map((d) => d.workspaceId),
+      isNot(contains(own)),
+    );
+    expect(workspaceRailEntries(s).map((d) => d.workspaceId), contains(other));
+    expect(s.catalog!.workspaces.map((x) => x.id), isNot(contains(own)));
   });
 
   test('My work shows over another workspace without switching', () async {
@@ -91,9 +80,7 @@ void main() {
         if (b.active) b.def.id,
     ];
     final own = s.catalog!.userSpaceId!;
-    // The user space lands on My work with its panel docked.
     expect(s.sidebarCollapsed, isFalse);
-    expect(lit(), ['home']);
     // Another workspace mounted and docked, My work shown over it.
     await s.switchSpace(other);
     s.setSidebarCollapsed(false);

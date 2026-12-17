@@ -1,5 +1,4 @@
 import 'package:davdart/davdart.dart';
-import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/state/app_action.dart';
@@ -67,20 +66,7 @@ Future<void> _tasksPage(WidgetTester t, AppState s) async {
   await t.pump();
 }
 
-Note _folder(String uid, String name) =>
-    Note(uid: uid, summary: name, categories: const ['kind-folder']);
-
 void main() {
-  setUp(() {
-    personalSections = true;
-    workspaceListPages = true;
-    projectCalendarTab = true;
-  });
-  tearDown(() {
-    personalSections = false;
-    workspaceListPages = false;
-    projectCalendarTab = false;
-  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('key tokens and bindings', () {
@@ -246,10 +232,10 @@ void main() {
       expect(s.nav.cursorId(KeyNav.homeList), _navId('b'));
       // A personal item opens its page in the main area: the focus follows
       // the page, the rail keeps the cursor.
-      await t.tap(_k('rail-notes'));
+      await t.tap(_k('rail-home'));
       await t.pumpAndSettle();
       expect(s.nav.area, NavArea.main);
-      expect(s.nav.cursorId(KeyNav.railList), 'notes');
+      expect(s.nav.cursorId(KeyNav.railList), 'home');
       await t.tapAt(t.getCenter(find.byType(FScaffold)));
       await t.pump(const Duration(milliseconds: 500));
       expect(s.nav.area, NavArea.main);
@@ -257,60 +243,6 @@ void main() {
   });
 
   group('lists', () {
-    testWidgets('Notes tree: j k gg G clamp; h and l fold and step', (t) async {
-      final s = await pumpTasksApp(
-        t,
-        notes: [
-          _folder('f', 'Folder'),
-          Note(uid: 'a', summary: 'Alpha', parentUid: 'f'),
-          Note(uid: 'z', summary: 'Zed'),
-        ],
-      );
-      // The Notes page's tree publishes its rows to the main list.
-      await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
-      await t.pumpAndSettle();
-      await t.tap(_k('wn-group'));
-      await t.pumpAndSettle();
-      await t.tap(_k('wn-group-by-tree'));
-      await t.pumpAndSettle();
-      s.nav.focusArea(NavArea.main, list: KeyNav.homeList);
-      await t.pump();
-      const l = KeyNav.homeList;
-      await _press(t, _k_); // from nothing: the first row
-      expect(s.nav.cursorId(l), 'f');
-      await _press(t, _k_);
-      expect(s.nav.cursorId(l), 'f');
-      await _press(t, _j);
-      expect(s.nav.cursorId(l), 'a');
-      await _press(t, _j);
-      await _press(t, _j);
-      await _press(t, _j);
-      expect(s.nav.cursorId(l), 'z');
-      await _press(t, LogicalKeyboardKey.keyG);
-      await _press(t, LogicalKeyboardKey.keyG);
-      expect(s.nav.cursorId(l), 'f');
-      await _shift(t, LogicalKeyboardKey.keyG);
-      expect(s.nav.cursorId(l), 'z');
-      // h on a child goes to the parent; h on an open folder folds it.
-      s.nav.setCursor(l, 'a');
-      await t.pump();
-      await _press(t, LogicalKeyboardKey.keyH);
-      expect(s.nav.cursorId(l), 'f');
-      await _press(t, LogicalKeyboardKey.keyH);
-      expect(s.collapsed, contains('f'));
-      await t.pump();
-      await _press(t, _j);
-      expect(s.nav.cursorId(l), 'z'); // 'a' is hidden now
-      s.nav.setCursor(l, 'f');
-      await _press(t, LogicalKeyboardKey.keyL); // expands
-      expect(s.collapsed, isNot(contains('f')));
-      await _press(t, LogicalKeyboardKey.keyL); // steps in
-      expect(s.nav.cursorId(l), 'a');
-      await _press(t, LogicalKeyboardKey.keyL); // a leaf: focus moves right
-      expect(s.nav.area, NavArea.main);
-    });
-
     testWidgets('the cursor survives a rebuild and clamps when rows go', (
       t,
     ) async {
@@ -437,15 +369,8 @@ void main() {
       final s = await pumpTasksApp(t);
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
-      // The user-space section leads: Home, Notes, Tasks, Events.
+      // Home leads, then the workspace entry and the tools.
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'notes');
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'tasks');
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'events');
-      // Then the workspace entry and the tools.
       await _press(t, _j);
       expect(s.nav.cursorId(KeyNav.railList), 'projects');
       await _press(t, _j);
@@ -459,7 +384,7 @@ void main() {
   });
 
   group('sequences', () {
-    testWidgets('g t, g n, g h and friends jump', (t) async {
+    testWidgets('g t, g e, g h and friends jump', (t) async {
       final s = await pumpTasksApp(
         t,
         notes: [Note(uid: 'n', summary: 'N')],
@@ -477,8 +402,6 @@ void main() {
       expect(s.nav.area, NavArea.main);
       await go(LogicalKeyboardKey.keyE);
       expect(s.workspacePage, WorkspacePage.calendar);
-      await go(LogicalKeyboardKey.keyN);
-      expect(s.workspacePage, WorkspacePage.notes);
       s.openNoteTab('n');
       await t.pumpAndSettle();
       await go(LogicalKeyboardKey.keyH);
@@ -764,7 +687,7 @@ void main() {
     Finder fieldOf(String key) =>
         find.descendant(of: _k(key), matching: find.byType(EditableText));
 
-    testWidgets('/ focuses the Notes page search, not the side panel', (
+    testWidgets('/ focuses the Tasks page search, not the side panel', (
       t,
     ) async {
       final s = await pumpTasksApp(
@@ -772,17 +695,16 @@ void main() {
         notes: [Note(uid: 'n', summary: 'N')],
       );
       await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
       final section = s.section;
       await _press(t, LogicalKeyboardKey.slash);
       expect(FocusManager.instance.primaryFocus, s.nav.viewSearchNode);
       expect(s.section, section);
       // It is the view's own field: typing goes there.
-      expect(fieldOf('wn-search'), findsOneWidget);
-      await t.enterText(fieldOf('wn-search'), 'N');
+      expect(fieldOf('wt-search'), findsOneWidget);
+      await t.enterText(fieldOf('wt-search'), 'N');
       await t.pumpAndSettle();
-      expect(_k('wn-row-n'), findsOneWidget);
       await _press(t, LogicalKeyboardKey.escape);
       await t.pump(const Duration(seconds: 1));
     });
@@ -884,9 +806,9 @@ void main() {
         notes: [Note(uid: 'n', summary: 'N')],
       );
       await s.activateTab(null);
-      s.showWorkspacePage(WorkspacePage.notes);
+      s.showWorkspacePage(WorkspacePage.tasks);
       await t.pumpAndSettle();
-      await t.tap(_k('wn-search'));
+      await t.tap(_k('wt-search'));
       await t.pump(_ms);
       final focus = FocusManager.instance.primaryFocus;
       final section = s.section;
@@ -1106,20 +1028,6 @@ void main() {
       expect(a().title, 'Show left panel');
     });
 
-    testWidgets('a rail press shows its page; another replaces it', (t) async {
-      final s = await pumpTasksApp(t);
-      await t.tap(_k('rail-tasks'));
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isTrue);
-      expect(_k('ws-page-tasks'), findsOneWidget);
-      await t.tap(_k('rail-events'));
-      await t.pumpAndSettle();
-      expect(s.sidebarCollapsed, isTrue);
-      expect(s.workspacePage, WorkspacePage.calendar);
-      expect(_k('ws-page-calendar'), findsOneWidget);
-      expect(_k('ws-page-tasks'), findsNothing);
-    });
-
     testWidgets('focus moves from the panel to main when it folds', (t) async {
       final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
       s.nav.focusArea(NavArea.panel);
@@ -1279,13 +1187,10 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyH);
       expect(s.nav.area, NavArea.rail);
       expect(s.nav.cursorId(KeyNav.railList), 'home');
-      await _press(t, _j);
-      await _press(t, _j);
-      expect(s.nav.cursorId(KeyNav.railList), 'tasks');
       await _press(t, LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
-      // The page fills the main area and the drawer closes on it.
-      expect(_k('ws-page-tasks'), findsOneWidget);
+      // Home fills the main area and the drawer closes on it.
+      expect(_k('home-page'), findsOneWidget);
       expect(_k('side-menu'), findsNothing);
       await _press(t, LogicalKeyboardKey.escape);
     });

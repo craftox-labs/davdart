@@ -2,7 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:test/test.dart';
 
 void main() {
-  personalStructuralTests();
+  legacyStructuralTests();
   test('view note round trip keeps every field', () {
     final v = SavedViewSpec(
       uid: 'v1',
@@ -71,8 +71,8 @@ void main() {
   });
 }
 
-void personalStructuralTests() {
-  test('a hand-made Personal container is structural and out of lists', () {
+void legacyStructuralTests() {
+  test('a legacy kind-personal container is structural and out of lists', () {
     final p = Note(
       uid: 'p',
       summary: 'Personal',

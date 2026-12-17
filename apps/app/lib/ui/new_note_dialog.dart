@@ -8,9 +8,9 @@ import 'parts.dart';
 import 'theme.dart';
 
 /// True when "New ..." from a global entry (phone +, palette, tab strip)
-/// makes a Personal item: no project or folder is open. With one open, the
+/// makes a top-level item: no project or folder is open. With one open, the
 /// item is created inside it (the dialogs fall back to the scope).
-bool createsPersonal(AppState state) {
+bool createsTopLevel(AppState state) {
   final scope = state.scope;
   return scope == null || isProjectsContainer(scope);
 }

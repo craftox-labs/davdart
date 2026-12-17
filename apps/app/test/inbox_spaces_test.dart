@@ -50,10 +50,10 @@ Future<({AppState s, SpaceCatalog c, String other})> _two({
   return (s: s, c: c, other: other);
 }
 
-/// The user Space (Planning) takes no notes, so it cannot hold requests.
+/// The user Space takes no notes, so it cannot hold requests.
 void _noNotesAtHome(SpaceCatalog c) {
-  final at = c.spaces.indexWhere((x) => x.id == SpaceCatalog.planningId);
-  c.spaces[at] = SpaceInfo(SpaceCatalog.planningId, 'Planning', notes: false);
+  final at = c.spaces.indexWhere((x) => x.id == c.userSpaceId);
+  c.spaces[at] = SpaceInfo(c.userSpaceId!, 'Inbox', notes: false);
 }
 
 /// An app state whose captures fail while [fail] is set.
@@ -280,7 +280,6 @@ void main() {
       final r = await _two();
       final s = r.s;
       await s.switchSpace(r.other);
-      expect(s.isUserSpaceMounted, isFalse);
       await s.captureInbox('@crx create a project called website');
       // Nothing landed in the Space in scope...
       expect(s.inboxOpen, isEmpty);
@@ -288,7 +287,7 @@ void main() {
       // ...the request is in the user's own Space, addressed to crx.
       final stored = (await _stored(
         r.c,
-        SpaceCatalog.planningId,
+        r.c.userSpaceId!,
       )).where(isInboxNote).single;
       final item = InboxItem.fromNote(stored);
       expect(item.recipient, 'crx');
@@ -301,12 +300,12 @@ void main() {
       expect(s.inboxCount, 0);
     });
 
-    test('@name from the user Space files it there', () async {
+    test('@name from a workspace files it in the user Space', () async {
       final r = await _two();
       final s = r.s;
       await s.captureInbox('@crx do the thing');
       final item = InboxItem.fromNote(
-        (await _stored(r.c, SpaceCatalog.planningId)).singleWhere(isInboxNote),
+        (await _stored(r.c, r.c.userSpaceId!)).singleWhere(isInboxNote),
       );
       expect(item.recipient, 'crx');
       expect(item.reason, InboxReason.notify);
@@ -324,7 +323,7 @@ void main() {
       expect(item.reason, InboxReason.captured);
       expect(s.session.inboxNotes, hasLength(1));
       expect(
-        (await _stored(r.c, SpaceCatalog.planningId)).where(isInboxNote),
+        (await _stored(r.c, r.c.userSpaceId!)).where(isInboxNote),
         isEmpty,
       );
     });
@@ -357,7 +356,7 @@ void main() {
       final r = await _two();
       await r.s.captureInbox('@crx do the thing');
       final item = InboxItem.fromNote(
-        (await _stored(r.c, SpaceCatalog.planningId)).singleWhere(isInboxNote),
+        (await _stored(r.c, r.c.userSpaceId!)).singleWhere(isInboxNote),
       );
       // What the CLI and MCP read: the toJson of the same item.
       expect(item.toJson()['recipient'], 'crx');
@@ -374,6 +373,7 @@ void main() {
       await t.pumpWidget(DavdartApp(state: s));
       await t.pumpAndSettle();
       await s.activateTab(null);
+      await s.goHome();
       await t.pumpAndSettle();
       return s;
     }
@@ -435,7 +435,7 @@ void main() {
       await t.pumpAndSettle();
       expect(s.inboxCount, 0);
       expect(
-        (await t.runAsync(() => _stored(r.c, SpaceCatalog.planningId)))!
+        (await t.runAsync(() => _stored(r.c, r.c.userSpaceId!)))!
             .where(isInboxNote)
             .map((n) => InboxItem.fromNote(n).recipient),
         ['cod'],
@@ -479,7 +479,9 @@ void main() {
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
       expect(s.inboxCount, 0);
-      final held = s.session.inboxNotes.values.map(InboxItem.fromNote);
+      final held = (await t.runAsync(() => _stored(r.c, r.c.userSpaceId!)))!
+          .where(isInboxNote)
+          .map(InboxItem.fromNote);
       expect(held.single.recipient, 'crx');
     });
   });
