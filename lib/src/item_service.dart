@@ -20,7 +20,6 @@ import 'plan_item.dart';
 import 'projects.dart' show ProjectIndex, isProjectsContainer, projectsTag;
 import 'card.dart';
 import 'project_update.dart';
-import 'personal.dart' show isPersonalContainer, personalTag;
 import 'rank.dart' show planRanks;
 import 'saved_view.dart';
 import 'status.dart';
@@ -1143,7 +1142,7 @@ class ItemService {
     final hits = refs.where((r) {
       if (!includeFolders &&
           r.raw is Note &&
-          (isFolderNote(r.raw as Note) || isPersonalContainer(r.raw as Note))) {
+          (isFolderNote(r.raw as Note) || isLegacyPersonalNote(r.raw as Note))) {
         return false;
       }
       // Status updates only show when asked for ([update] true).
@@ -1953,10 +1952,10 @@ class ItemService {
           if (reserved(x)) {
             throw ItemServiceException(
               '"$x" cannot be added or removed with '
-              'tags: kind-* tags ($folderTag, $projectsTag, $personalTag, '
-              '$viewTag, $cardTag) decide what a note is. Use create '
-              '--folder or --kind card, or convert (or the Projects and '
-              'Personal actions in the app) instead',
+              'tags: kind-* tags ($folderTag, $projectsTag, $viewTag, '
+              '$cardTag) decide what a note is. Use create --folder or '
+              '--kind card, or convert (or the Projects actions in the '
+              'app) instead',
             );
           }
         }

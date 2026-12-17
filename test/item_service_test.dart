@@ -115,23 +115,16 @@ void main() {
     expect((await svc.get(n)).tags, isNot(contains(projectsTag)));
   });
 
-  test('tags set and kind-personal/kind-view respect the kind guard', () async {
-    final p = (await svc.create(
-      ItemKind.note,
-      'Personal',
-      tags: [personalTag],
-      folder: true,
-    ))
-        .item
-        .uid;
+  test('tags set and kind-view respect the kind guard', () async {
+    final p = await mk(ItemKind.note, 'Folder2', folder: true);
     final n = await mk(ItemKind.note, 'N2');
-    for (final t in [projectsTag, folderTag, personalTag, viewTag]) {
+    for (final t in [projectsTag, folderTag, viewTag]) {
       await expectLater(
         svc.setTags(n, set: ['a', t]),
         throwsA(isA<ItemServiceException>()),
       );
     }
-    for (final t in [personalTag, viewTag]) {
+    for (final t in [viewTag]) {
       await expectLater(
         svc.setTags(n, add: [t]),
         throwsA(isA<ItemServiceException>()),
@@ -142,7 +135,6 @@ void main() {
       );
     }
     await svc.setTags(p, set: []);
-    expect((await svc.get(p)).tags, contains(personalTag));
     expect((await svc.get(n)).tags, isNot(contains(folderTag)));
   });
 
@@ -156,9 +148,9 @@ void main() {
     expect(cols.fold<int>(0, (a, c) => a + c.$2.length), 503);
   });
 
-  test('a hand-made Personal note is not listed as an item', () async {
+  test('a legacy kind-personal note is not listed as an item', () async {
     await client.putNote(
-      Note(uid: 'pp', summary: 'Personal', categories: [personalTag]),
+      Note(uid: 'pp', summary: 'Personal', categories: ['kind-personal']),
     );
     final n = await mk(ItemKind.note, 'Plain');
     final l = await svc.list();
