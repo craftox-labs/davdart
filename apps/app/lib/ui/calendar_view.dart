@@ -240,7 +240,7 @@ class _CalendarViewState extends State<CalendarView> {
     // Home's picked day and filter outlive a trip to another page (they are
     // the Space's), so the grid comes back as it was left.
     if (!_own) {
-      _filter = state.homeCalendarFilter;
+      _filter = state.homeCalendarFilter.copyWith(projects: const {});
       _search.text = _filter.query;
     }
   }
@@ -282,19 +282,25 @@ class _CalendarViewState extends State<CalendarView> {
   /// a trip to another page leaves the grid as it was.
   void _applyFilter(CalendarFilter f) {
     setState(() => _filter = f);
-    if (!_own) state.setHomeCalendarFilter(f);
+    if (!_own) state.setHomeCalendarFilter(f.copyWith(projects: const {}));
   }
 
   /// The project an item is filed under, for the Project filter (the same
   /// index the entry colours read).
-  String? _projectUidOf(String uid) => state.projectIndex.projectOf(uid)?.uid;
+  /// Home's feed spans Spaces, so it has no project filter (null, and the
+  /// filter's projects are ignored there).
+  String? _projectUidOf(String uid) =>
+      widget.feed == null ? state.projectIndex.projectOf(uid)?.uid : null;
 
   /// The events of the view's source (see [CalendarView.whole]), cut down to
   /// the toolbar's search and Filter: every surface below (the month, week,
   /// day and year grids, the bars, the picked day) reads these, so one filter
   /// reaches all of them.
+  CalendarFilter get _feedFilter =>
+      widget.feed == null ? _filter : _filter.copyWith(projects: const {});
+
   List<Event> _events() {
-    final f = _filter;
+    final f = _feedFilter;
     return [
       for (final e in _sourceEvents())
         if (f.matchesEvent(e, projectUid: _projectUidOf(e.uid))) e,
@@ -315,7 +321,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// The tasks of the view's source (closed ones are dropped by the bucket),
   /// under the same search and Filter as the events.
   List<Task> _tasks() {
-    final f = _filter;
+    final f = _feedFilter;
     return [
       for (final t in _sourceTasks())
         if (f.matchesTask(t, projectUid: _projectUidOf(t.uid))) t,

@@ -2798,7 +2798,8 @@ class AppState extends ChangeNotifier {
   set homeCalendarFilter(CalendarFilter v) => session.homeCalendarFilter = v;
 
   void setHomeCalendarFilter(CalendarFilter f) {
-    homeCalendarFilter = f;
+    // Home's feed spans Spaces: no project selection is kept.
+    homeCalendarFilter = f.copyWith(projects: const {});
     notifyListeners();
   }
 

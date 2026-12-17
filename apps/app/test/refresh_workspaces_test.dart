@@ -80,6 +80,22 @@ Future<(AppState, SpaceCatalog, _Server)> _open([MemoryStorage? mem]) async {
 }
 
 void main() {
+  testWidgets('clickItemIn with the empty Space tag opens in the open Space', (
+    t,
+  ) async {
+    final space = Space(SpaceConfig(id: 's', name: 'S'), MemoryNoteStore());
+    final src = SpaceNoteSource(space, seed: _NoNotes());
+    await t.runAsync(
+      () => src.saveEvent(
+        Event(uid: 'e1', summary: 'E', dtstart: ICalDate.date(2026, 12, 20)),
+      ),
+    );
+    final s = AppState(src, prefs: MemoryStorage());
+    await t.runAsync(s.load);
+    await t.runAsync(() => s.clickItemIn('', 'e1', event: true));
+    expect(s.peekUid == 'e1' || s.mainEventUid == 'e1', isTrue);
+  });
+
   test(
     'a collection created elsewhere is loaded as a snapshot on Refresh',
     () async {
@@ -87,8 +103,8 @@ void main() {
       server.newcomer = true;
       await s.refreshSpaces();
       // Refresh starts the new Space's first read; an empty pass waits for it.
-    await s.refreshOtherSpaces(only: <String>{});
-    final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
+      await s.refreshOtherSpaces(only: <String>{});
+      final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
       expect(s.snapshotOf(fresh.id), isNotNull);
     },
   );
@@ -581,4 +597,9 @@ void main() {
     expect(s.currentSpaceId, isNot(bot.id)); // left the removed one
     await t.pump(const Duration(seconds: 1));
   });
+}
+
+class _NoNotes implements NoteSource {
+  @override
+  Future<List<Note>> load() async => const [];
 }

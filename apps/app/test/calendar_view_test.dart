@@ -3,6 +3,8 @@ import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/entity_look.dart';
+import 'package:davdart_app/state/calendar_list_rules.dart';
+import 'package:davdart_app/state/home_calendar_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/calendar_view.dart';
 import 'package:davdart_app/ui/motion.dart';
@@ -118,6 +120,7 @@ Future<void> _pump(
   AppState s, {
   Size size = const Size(1280, 900),
   bool whole = false,
+  HomeCalendarFeed? feed,
   Locale locale = const Locale('en', 'GB'),
   DateTime Function()? clock,
 }) async {
@@ -142,6 +145,7 @@ Future<void> _pump(
                   pageBuilder: (_, _, _) => CalendarView(
                     state: s,
                     whole: whole,
+                    feed: feed,
                     now: _now,
                     clock: clock,
                   ),
@@ -187,6 +191,25 @@ String? _title(WidgetTester t) => t.widget<Text>(_k('calendar-month')).data;
 void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
+
+  testWidgets('Home keeps no project filter: a saved one hides nothing', (
+    t,
+  ) async {
+    final s = await _state(t);
+    s.setHomeCalendarFilter(const CalendarFilter(projects: {_project}));
+    expect(s.homeCalendarFilter.projects, isEmpty);
+    s.homeCalendarFilter = const CalendarFilter(projects: {_project});
+    await _pump(
+      t,
+      s,
+      feed: HomeCalendarFeed(
+        events: [_event('x', 'Elsewhere', 18)],
+        tasks: const [],
+        spaceOf: const {'x': 'other'},
+      ),
+    );
+    expect(find.text('Elsewhere'), findsWidgets);
+  });
 
   testWidgets('the cell plus opens the dialog on that day, event or task', (
     t,

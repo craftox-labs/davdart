@@ -52,14 +52,23 @@ class UnseenDot extends StatelessWidget {
 /// items. Rows put it right after [UnseenDot]; it takes what room is left
 /// and ellipsises. Must sit directly in a row.
 class AssigneeLabel extends StatelessWidget {
-  const AssigneeLabel({super.key, required this.state, required this.uid});
+  const AssigneeLabel({
+    super.key,
+    required this.state,
+    required this.uid,
+    this.name,
+  });
   final AppState state;
   final String uid;
 
+  /// The assignee, when the item is not the open Space's (so [state] cannot
+  /// find it); null reads the open Space's item by [uid].
+  final String? name;
+
   @override
   Widget build(BuildContext context) {
-    final item = state.findItem(uid);
-    final who = item == null ? null : state.assigneeOfItem(item);
+    final item = name == null ? state.findItem(uid) : null;
+    final who = name ?? (item == null ? null : state.assigneeOfItem(item));
     if (who == null || who == state.meName) return const SizedBox.shrink();
     final t = tokensOf(context);
     return Flexible(

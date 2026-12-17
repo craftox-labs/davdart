@@ -65,4 +65,24 @@ void main() {
     expect(f.tasks.map((t) => t.uid), ['mine']);
     expect(f.events, isEmpty);
   });
+
+  test('done cards drop; all-day and recurring events pass through', () {
+    final done = _card('done', who: 'tm');
+    done.description = 'status: done\ndue: 2026-12-21\n\nx';
+    final rec = Event(
+      uid: 'rec',
+      dtstart: ICalDate.date(2026, 12, 19),
+      rrule: 'FREQ=WEEKLY',
+    );
+    final f = buildHomeCalendarFeed(
+      tasks: const [],
+      cards: [(spaceId: 'a', item: done)],
+      events: [(spaceId: 'a', item: ev), (spaceId: 'a', item: rec)],
+      me: 'tm',
+      scope: const HomeCalendarScope(),
+      visible: (_) => true,
+    );
+    expect(f.tasks, isEmpty);
+    expect(f.events.map((e) => e.uid), ['e', 'rec']);
+  });
 }

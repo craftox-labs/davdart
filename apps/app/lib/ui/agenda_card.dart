@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -249,8 +251,14 @@ class AgendaRow extends StatelessWidget {
         : null;
     final dayText = dayLabel(entry.day).split(' ').take(2).join(' ');
 
+    final space = feed?.spaceOf[uid];
+    final otherSpace =
+        space != null && space.isNotEmpty && space != state.currentSpaceId;
+
     void press() {
-      state.clickItemIn(feed?.spaceOf[uid], uid, event: entry.isEvent);
+      unawaited(
+        state.clickItemIn(feed?.spaceOf[uid], uid, event: entry.isEvent),
+      );
       onOpen?.call();
     }
 
@@ -332,8 +340,13 @@ class AgendaRow extends StatelessWidget {
             ),
           ),
           if (entry.isEvent) ...[
-            UnseenDot(state: state, uid: uid),
-            AssigneeLabel(state: state, uid: uid),
+            // Unseen marks are the open Space's alone; another Space's row
+            // reads its assignee from the item itself.
+            if (!otherSpace) UnseenDot(state: state, uid: uid),
+            if (!otherSpace)
+              AssigneeLabel(state: state, uid: uid)
+            else if (assigneeOf(o!.event.extraLines) case final who?)
+              AssigneeLabel(state: state, uid: uid, name: who),
           ],
           if (o?.event.isRecurring ?? false) ...[
             SizedBox(width: t.space.inlineGap),

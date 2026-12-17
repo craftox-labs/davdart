@@ -332,7 +332,8 @@ extension CrossSpace on AppState {
     String uid, {
     required bool event,
   }) async {
-    if (spaceId == null || spaceId == currentSpaceId) {
+    // '' is the open Space too (the snapshots' tag when there is no catalog).
+    if (spaceId == null || spaceId.isEmpty || spaceId == currentSpaceId) {
       return event ? clickEvent(uid) : clickTask(uid);
     }
     await openItemIn(spaceId, uid);
