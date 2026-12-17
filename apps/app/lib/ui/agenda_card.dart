@@ -255,6 +255,8 @@ class AgendaRow extends StatelessWidget {
     final otherSpace =
         space != null && space.isNotEmpty && space != state.currentSpaceId;
 
+    final otherAssignee = o == null ? null : assigneeOf(o.event.extraLines);
+
     void press() {
       unawaited(
         state.clickItemIn(feed?.spaceOf[uid], uid, event: entry.isEvent),
@@ -345,8 +347,8 @@ class AgendaRow extends StatelessWidget {
             if (!otherSpace) UnseenDot(state: state, uid: uid),
             if (!otherSpace)
               AssigneeLabel(state: state, uid: uid)
-            else if (assigneeOf(o!.event.extraLines) case final who?)
-              AssigneeLabel(state: state, uid: uid, name: who),
+            else if (otherAssignee != null)
+              AssigneeLabel(state: state, uid: uid, name: otherAssignee),
           ],
           if (o?.event.isRecurring ?? false) ...[
             SizedBox(width: t.space.inlineGap),

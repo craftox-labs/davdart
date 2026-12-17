@@ -3497,7 +3497,7 @@ class AppState extends ChangeNotifier {
     if (shouldSync) sync();
     // The other Spaces' inbox items and assignments show on Home too.
     if (catalog != null) unawaited(refreshOtherSpaces());
-    discovery = _discoverSpaces();
+    discovery = _discoverSpaces(throttled: true);
   }
 
   /// The latest discovery run, for tests to wait on.
@@ -3518,8 +3518,10 @@ class AppState extends ChangeNotifier {
       return;
     }
     _lastDiscovery = now;
+    final user = c.account?.user;
     final added = await c.discover();
-    if (added.isEmpty) return;
+    // Signed out meanwhile: nothing was added, nothing to read.
+    if (added.isEmpty || c.account?.user != user) return;
     notifyListeners();
     await refreshOtherSpaces(sync: true, only: added);
   }

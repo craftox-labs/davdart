@@ -100,11 +100,41 @@ void main() {
   test('a collection created elsewhere is found on load, no Refresh', () async {
     final (s, c, server) = await _open();
     server.newcomer = true;
-    await s.load();
-    await s.discovery;
-    await s.refreshOtherSpaces(only: <String>{});
+    // A fresh app start: its first load looks, a later one waits its turn.
+    final s2 = AppState(
+      c.sourceFor(c.current!),
+      prefs: MemoryStorage(),
+      catalog: c,
+    );
+    await s2.load();
+    await s2.discovery;
+    await s2.refreshOtherSpaces(only: <String>{});
     final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
-    expect(s.snapshotOf(fresh.id), isNotNull);
+    expect(s2.snapshotOf(fresh.id), isNotNull);
+  });
+
+  test('discovery racing a Refresh adds the collection once', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    await Future.wait([c.discover(), c.refresh()]);
+    expect(c.spaces.where((e) => e.collection == 'tm/new/'), hasLength(1));
+  });
+
+  test('discovery that meets a sign-out adds nothing', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    final found = c.discover();
+    c.signOut();
+    await found;
+    expect(c.spaces.any((e) => e.collection == 'tm/new/'), isFalse);
+  });
+
+  test('discovery never changes the open workspace', () async {
+    final (_, c, server) = await _open();
+    server.newcomer = true;
+    c.current = null;
+    await c.discover();
+    expect(c.current, isNull);
   });
 
   test('automatic discovery does not bring back a removed workspace', () async {
@@ -113,9 +143,7 @@ void main() {
     await s.refreshSpaces();
     final fresh = c.spaces.firstWhere((e) => e.name == 'Personal');
     await s.removeSpace(fresh.id);
-    await s.load();
-    await s.discovery;
-    await s.refreshOtherSpaces(only: <String>{});
+    await c.discover();
     bool back() => c.spaces.any((e) => e.collection == fresh.collection);
     expect(back(), isFalse);
     await s.refreshSpaces();

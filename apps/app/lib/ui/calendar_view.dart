@@ -286,9 +286,8 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   /// The project an item is filed under, for the Project filter (the same
-  /// index the entry colours read).
-  /// Home's feed spans Spaces, so it has no project filter (null, and the
-  /// filter's projects are ignored there).
+  /// index the entry colours read). Home's feed spans Spaces and has no
+  /// project filter, so it gets null.
   String? _projectUidOf(String uid) =>
       widget.feed == null ? state.projectIndex.projectOf(uid)?.uid : null;
 

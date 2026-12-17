@@ -278,19 +278,23 @@ class SpaceCatalog {
         return {};
       }
       final removed = _removedPaths;
-      final known = {for (final s in spaces) s.id};
-      await _addFound([
-        for (final f in found)
-          if (!f.isUserSpace &&
-              (!removed.contains(f.path) ||
-                  spaces.any((s) => s.collection == f.path)))
-            f,
-      ]);
-      _save();
-      return {
-        for (final s in spaces)
-          if (!known.contains(s.id)) s.id,
-      };
+      return await _exclusive(() async {
+        // Signed out, or into another account, while the listing was coming.
+        if (account?.user != a.user) return <String>{};
+        final known = {for (final s in spaces) s.id};
+        await _addFound([
+          for (final f in found)
+            if (!f.isUserSpace &&
+                (!removed.contains(f.path) ||
+                    spaces.any((s) => s.collection == f.path)))
+              f,
+        ], keepCurrent: true);
+        _save();
+        return {
+          for (final s in spaces)
+            if (!known.contains(s.id)) s.id,
+        };
+      });
     } catch (_) {
       return {};
     }
@@ -739,7 +743,7 @@ class SpaceCatalog {
     _deferUserSpace = true;
     try {
       final before = {for (final s in spaces) s.id};
-      final added = await _addFound(found);
+      final added = await _exclusive(() => _addFound(found));
       _updateGone(found, partial, before);
       return added + await _resolveUserSpace(found, account!);
     } finally {
@@ -762,12 +766,12 @@ class SpaceCatalog {
       onPartial: () => partial = true,
     );
     _lastPartial = partial;
-    if (!partial) _saveRemovedPaths({});
     userSpaceIssue = null;
     _deferUserSpace = true;
     try {
       final before = {for (final s in spaces) s.id};
-      final added = await _addFound(found);
+      final added = await _exclusive(() => _addFound(found));
+      if (!partial) _saveRemovedPaths({});
       _updateGone(found, partial, before);
       return added + await _resolveUserSpace(found, a);
     } finally {
@@ -1101,7 +1105,20 @@ class SpaceCatalog {
     if (take.isNotEmpty) spaces[i] = s.withProps(take);
   }
 
-  Future<int> _addFound(List<FoundCollection> found) async {
+  Future<void> _addTail = Future.value();
+
+  /// Runs [f] after every earlier add: discovery, Refresh and sign-in never
+  /// run [_addFound] at once, so a collection is never added twice.
+  Future<T> _exclusive<T>(Future<T> Function() f) {
+    final run = _addTail.then((_) => f());
+    _addTail = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  Future<int> _addFound(
+    List<FoundCollection> found, {
+    bool keepCurrent = false,
+  }) async {
     var added = 0;
     for (final f in found) {
       final id = 'srv-${Uri.encodeComponent(f.path)}';
@@ -1182,7 +1199,9 @@ class SpaceCatalog {
       );
       added++;
     }
-    if (current == null || current == _userSpaceId) current = _landingId;
+    if (!keepCurrent && (current == null || current == _userSpaceId)) {
+      current = _landingId;
+    }
     _save();
     return added;
   }
