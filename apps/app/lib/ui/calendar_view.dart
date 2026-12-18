@@ -1732,8 +1732,9 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   /// The Year scale: twelve mini-months, three across on wide and one on the
-  /// phone. A day is its number (the Month look) with a dot per kind under it, the dot rule the narrow month cell uses. A press
-  /// on a day opens Day view there, a press on a month's name opens Month.
+  /// phone. A day is its number (the Month look) with a dot per kind under
+  /// it, the dot rule the narrow month cell uses. A press on a day opens Day
+  /// view there, a press on a month's name opens Month.
   Widget _yearBody(
     BuildContext context, {
     required Tokens t,
