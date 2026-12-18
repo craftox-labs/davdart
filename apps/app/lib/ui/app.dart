@@ -1049,6 +1049,7 @@ class _LeaveGuardState extends State<_LeaveGuard> {
           ActionButton(
             'Save',
             key: const Key('leave-save'),
+            destructive: false,
             onPress: (ctx) => Navigator.of(ctx).pop(DraftChoice.save),
           ),
         ],
