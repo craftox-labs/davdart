@@ -1,7 +1,14 @@
 import 'dart:ui' show Color, FontStyle, FontWeight;
 
 import 'package:flutter/animation.dart' show Curve, Curves;
-import 'package:flutter/painting.dart' show TextDecoration, TextStyle;
+import 'package:flutter/painting.dart'
+    show
+        BorderRadius,
+        BorderSide,
+        RoundedSuperellipseBorder,
+        ShapeBorder,
+        TextDecoration,
+        TextStyle;
 
 // HOW TO RETHEME
 // One source: this file. Nothing in lib/ui holds a colour, font size, weight,
@@ -1268,6 +1275,13 @@ class Tokens {
   /// [labelWidth]: side padding, plus the icon and its gap when [withIcon].
   double segmentWidth(double labelWidth, {required bool withIcon}) =>
       labelWidth + (withIcon ? icons.sm + space.xs : 0) + space.lg * 2;
+
+  /// The neutral focus ring of a calendar day that is not selected (a
+  /// selection wears the primary fill), on the card corner radius.
+  ShapeBorder get calendarDayRing => RoundedSuperellipseBorder(
+    side: BorderSide(color: cardBorder, width: borders.hairline),
+    borderRadius: BorderRadius.circular(radii.card),
+  );
 
   /// The border of a segmented box, both sides.
   double get segmentBoxBorder => borders.hairline * 2;
