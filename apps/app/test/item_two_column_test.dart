@@ -182,11 +182,23 @@ void main() {
           reason: '$kind $i',
         );
       }
-      expect(
-        _k('chip-status'),
-        kind == 'event' ? findsNothing : findsOneWidget,
-      );
+      // Status and Due always have a chip on the phone (a prompt while
+      // unset) and no row in Properties.
+      expect(_k('chip-status'), findsOneWidget);
+      expect(_k('property-status'), findsNothing);
+      expect(_k('property-due'), findsNothing);
+      expect(_k('chip-due'), kind == 'event' ? findsNothing : findsOneWidget);
     }
+  });
+
+  testWidgets('phone: an unset due is a prompt chip that opens the picker', (
+    t,
+  ) async {
+    await _open(t, 'task', size: const Size(390, 900));
+    expect(find.text('Add due'), findsOneWidget);
+    await t.tap(_k('chip-due'));
+    await t.pumpAndSettle();
+    expect(_k('property-sheet-due'), findsOneWidget);
   });
 
   testWidgets('phone: a chip opens the same picker as its row did', (t) async {

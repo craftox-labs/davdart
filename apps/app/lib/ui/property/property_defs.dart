@@ -11,13 +11,20 @@ export '../../state/task_rules.dart' show priorityOfBucket;
 /// and its [icon]. Rows, menus, dialogs and cards all read these, so renaming
 /// a property or changing its icon is one edit here.
 class PropertyDef {
-  const PropertyDef(this.id, this.label, this.icon);
+  const PropertyDef(this.id, this.label, this.icon, {this.date = false});
   final String id;
   final String label;
   final IconData icon;
 
+  /// A date property: its empty prompt says "Add", the others "Set".
+  final bool date;
+
   /// The menu entry that edits it ("Set status").
   String get setLabel => 'Set ${label.toLowerCase()}';
+
+  /// The phone chip's prompt while the property has no value ("Set status",
+  /// "Add due").
+  String get emptyLabel => date ? 'Add ${label.toLowerCase()}' : setLabel;
 }
 
 /// Every property the pickers edit.
@@ -28,7 +35,12 @@ abstract final class Props {
     'Priority',
     FLucideIcons.flag,
   );
-  static const due = PropertyDef('due', 'Due', FLucideIcons.calendar);
+  static const due = PropertyDef(
+    'due',
+    'Due',
+    FLucideIcons.calendar,
+    date: true,
+  );
   static const start = PropertyDef(
     'start',
     'Start',
