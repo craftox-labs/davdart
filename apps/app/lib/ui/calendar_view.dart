@@ -895,7 +895,9 @@ class _CalendarViewState extends State<CalendarView> {
     final switcher = Segmented<CalendarScale>(
       key: const Key('calendar-scale'),
       fullWidth: !wide,
-      iconsOnly: !wide || switcherIcons,
+      // A phone's switcher behaves like the shared one: the chosen segment
+      // keeps its label; a narrow pane on a wide layout shows icons only.
+      iconsOnly: !narrowLayout(context) && (!wide || switcherIcons),
       value: _scale,
       onChanged: (v) => _setScale(v, selected),
       segments: const [
