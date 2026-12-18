@@ -67,11 +67,14 @@ class DatePropertyPicker extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width < Tokens.stackBreakpoint;
     final hasClear = value != null || clearable;
     // The keyboard cursor runs over the shortcuts, then Clear.
+    // Only a picked quick day starts it there (as only the selected value
+    // wears the selection): a date picked in the grid, like free text, leaves
+    // the quick rows plain.
     final current = picked == null
         ? 0
-        : shortcuts.indexWhere((s) => s.$3 == picked).clamp(0, 2);
+        : shortcuts.indexWhere((s) => s.$3 == picked);
     return OptionKeys(
-      startNone: held != null,
+      startNone: held != null || current < 0,
       count: shortcuts.length + (hasClear ? 1 : 0),
       initial: current,
       onSelect: (i) => onPick(i < shortcuts.length ? shortcuts[i].$3 : null),

@@ -388,6 +388,9 @@ class _PhoneSpace extends SpaceTokens {
   double get rowGap => xs;
   @override
   double get avatarGap => md;
+  // A touch layout's chips and compact tabs get a step more room at the sides.
+  @override
+  double get chipPaddingH => md;
 }
 
 // One home for the values the property tokens alias: the property group keeps
@@ -567,7 +570,7 @@ class SizeTokens {
     this.calendarWeekdayRow = 16,
     this.segmentMin = 72,
     this.segmentHeight = 28,
-    this.calendarDot = 5,
+    this.calendarDot = 6,
     this.unseenDot = 6,
     this.calendarNumber = 22,
     this.calendarNumberRow = 24,
@@ -1274,7 +1277,7 @@ class Tokens {
       sizes.listLead + sizes.listCheckSlot + space.inlineGap;
 
   /// The side padding of a compact [Segmented] segment, both sides.
-  double get compactSegmentPad => space.inlineGap * 2;
+  double get compactSegmentPad => space.chipPaddingH * 2;
 
   /// Width of one equal-width [Segmented] segment around a label of
   /// [labelWidth]: side padding, plus the icon and its gap when [withIcon].

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
+import 'card_link.dart' show SmallAction;
 import 'theme.dart';
 
 /// The wording of the empty states every screen shares, so one state reads
@@ -53,7 +53,8 @@ class EmptyState extends StatelessWidget {
   final bool centered;
   final bool error;
 
-  /// Body size for an inline state (a centred one is always body size).
+  /// Body size for an inline state (a centred one, and any on a phone, is
+  /// always body size).
   final bool large;
 
   /// Defaults to [SpaceTokens.lg] around a centred state and
@@ -63,11 +64,16 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    // A phone reads body text and presses a full touch target.
+    final phone = narrowLayout(context);
     final body = Text(
       text,
       textAlign: centered ? TextAlign.center : null,
-      style: ((centered || large) ? t.type.bodyStyle : t.type.captionStyle)
-          .copyWith(color: error ? t.error : t.muted),
+      style:
+          ((centered || large || phone)
+                  ? t.type.bodyStyle
+                  : t.type.captionStyle)
+              .copyWith(color: error ? t.error : t.muted),
     );
     final padded = Padding(
       padding:
@@ -84,13 +90,10 @@ class EmptyState extends StatelessWidget {
               spacing: t.space.rowGap,
               children: [
                 body,
-                FButton(
+                SmallAction(
                   key: actionKey,
-                  variant: FButtonVariant.outline,
-                  size: FButtonSizeVariant.xs,
-                  mainAxisSize: MainAxisSize.min,
+                  label: actionLabel!,
                   onPress: onAction,
-                  child: Text(actionLabel!),
                 ),
               ],
             ),

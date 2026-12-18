@@ -198,8 +198,8 @@ class Segmented<T> extends StatelessWidget {
               // Every segment, icon or label only, gets the same room at its
               // sides; segmentMin keeps short labels their current width.
               padding: EdgeInsets.symmetric(
-                horizontal: compact ? t.space.inlineGap : t.space.lg,
-                vertical: compact ? t.space.inlineGapTight : 0,
+                horizontal: compact ? t.space.chipPaddingH : t.space.lg,
+                vertical: compact ? t.space.chipPaddingV : 0,
               ),
               child: Center(
                 heightFactor: 1,

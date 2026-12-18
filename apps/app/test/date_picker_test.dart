@@ -192,6 +192,23 @@ void main() {
       t.takeException(); // the test font overflows the calendar header
     });
 
+    testWidgets('a date that is no quick pick leaves every quick row plain', (
+      t,
+    ) async {
+      await _pump(
+        t,
+        DatePropertyPicker(id: 'due', value: _day(20), onPick: (_) {}),
+      );
+      for (final k in ['today', 'tomorrow', 'next-week']) {
+        final cursor = find.descendant(
+          of: _k('property-date-due-$k'),
+          matching: find.byType(KeyCursor),
+        );
+        expect(t.widget<KeyCursor>(cursor).on, isFalse, reason: k);
+      }
+      t.takeException();
+    });
+
     testWidgets('Next week is the next Monday', (t) async {
       final picked = <DateTime?>[];
       await _pump(t, DatePropertyPicker(id: 'due', onPick: picked.add));

@@ -81,7 +81,7 @@ void main() {
       expect(_k('overview-page'), findsNothing);
     });
 
-    testWidgets('a tab tap leaves the panel section as it was', (t) async {
+    testWidgets('a tab tap brings back the Projects panel', (t) async {
       final s = await pumpTasksApp(t, notes: _notes);
       s.setSection(Section.settings);
       s.openProjectTab('p');
@@ -89,10 +89,11 @@ void main() {
       await _settle(t);
       await t.tap(_k('tab-p:p'));
       await _settle(t);
-      expect(s.section, Section.settings);
+      expect(s.section, Section.projects);
+      s.setSection(Section.settings);
       await t.tap(_k('tab-home'));
       await _settle(t);
-      expect(s.section, Section.settings);
+      expect(s.section, Section.projects);
     });
 
     testWidgets('tapping between a project tab and a note tab swaps the page', (

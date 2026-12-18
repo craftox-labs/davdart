@@ -4,7 +4,8 @@ import 'package:forui/forui.dart';
 import 'theme.dart';
 
 /// An [FPopover] that always fits the window: when it opens it measures the
-/// room above and below its child and opens on the roomier side, never
+/// room above and below its child (less [PropertyTokens.menuMargin] from the
+/// window edge and the gap to the child) and opens on the roomier side, never
 /// covering the child, with its height capped to that room (its content
 /// scrolls inside it). [minWidth] and [maxWidth] bound its width; [align] is
 /// the horizontal edge it hangs from (-1 left, 0 centre, 1 right).
@@ -85,12 +86,15 @@ class _FitPopoverState extends State<FitPopover> {
   void _fit() {
     final box = _anchor.currentContext?.findRenderObject();
     if (!mounted || box is! RenderBox || !box.attached) return;
-    final m = tokensOf(context).property.menuMargin;
+    final t = tokensOf(context);
+    final m = t.property.menuMargin;
+    // The popover stands its spacing off the button, inside the room.
+    final gap = t.space.inlineGapTight;
     final view = MediaQuery.sizeOf(context);
     final pad = MediaQuery.viewPaddingOf(context);
     final top = box.localToGlobal(Offset.zero).dy;
-    final below = view.height - pad.bottom - (top + box.size.height) - m;
-    final above = top - pad.top - m;
+    final below = view.height - pad.bottom - (top + box.size.height) - m - gap;
+    final above = top - pad.top - m - gap;
     final up = above > below;
     final room = up ? above : below;
     // Sideways: the popover keeps [menuMargin] from both window edges. Where
@@ -122,6 +126,7 @@ class _FitPopoverState extends State<FitPopover> {
     control: widget.control,
     groupId: widget.groupId,
     autofocus: widget.autofocus,
+    spacing: FPortalSpacing(tokensOf(context).space.inlineGapTight),
     popoverAnchor: Alignment(widget.align, _above ? 1 : -1),
     childAnchor: Alignment(widget.align, _above ? -1 : 1),
     constraints: FPortalConstraints(

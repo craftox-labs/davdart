@@ -6,7 +6,8 @@ import 'theme.dart';
 
 /// The one fill of a selected or hovered row (list row, tree row, nav row,
 /// palette row): [Tokens.selected] or [Tokens.hover] on a rounded surface,
-/// with the row's padding inside it. Callers own the tap handling and the key
+/// with the row's padding inside it. The hover tone is for a pointer: a
+/// touch platform never shows it. Callers own the tap handling and the key
 /// (an [FTappable] around the surface), so the interaction stays where the
 /// gesture is defined.
 class Surface extends StatelessWidget {
@@ -45,7 +46,10 @@ class Surface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    final fill = color ?? (selected ? t.selected : (hovered ? t.hover : null));
+    // A touch has no pointer to leave: a tap would leave the row tinted, so
+    // a touch platform never shows the hover tone.
+    final hover = hovered && !isTouchPlatform;
+    final fill = color ?? (selected ? t.selected : (hover ? t.hover : null));
     Widget box = MotionFill(
       decoration: BoxDecoration(
         color: fill,

@@ -504,6 +504,43 @@ void main() {
     });
   }
 
+  testWidgets('phone: a group heading sits with its own rows, the section '
+      'gap above it', (t) async {
+    await _app(
+      t,
+      size: const Size(360, 800),
+      tasks: [
+        mkTask('a1', summary: 'One', parent: 'a'),
+        mkTask('a2', summary: 'Two', parent: 'a', status: 'IN-PROCESS'),
+      ],
+    );
+    final space = Tokens.light.space.phone;
+    final first = t.getRect(_k('wt-group-status-todo-toggle'));
+    final second = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('wt-group-status-') &&
+          (w.key as ValueKey<String>).value.endsWith('-toggle') &&
+          w.key != const ValueKey('wt-group-status-todo-toggle'),
+    );
+    final head = t.getRect(second);
+    final label = t.getRect(
+      find.descendant(of: second, matching: find.byType(Text)).first,
+    );
+    // The heading box starts a section gap under the previous row, and its
+    // label sits a heading gap above its own first row.
+    expect(head.top - t.getRect(_k('wt-row-a1')).bottom, space.sectionGap);
+    expect(
+      t.getRect(_k('wt-row-a2')).top - label.bottom,
+      closeTo(Tokens.light.space.sectionHeadGap, 1.5),
+    );
+    expect(
+      label.top - t.getRect(_k('wt-row-a1')).bottom,
+      greaterThan(2 * (t.getRect(_k('wt-row-a2')).top - label.bottom)),
+    );
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('the status dot has the same room before its label on a phone '
       'as on desktop', (t) async {
     final gaps = <double>[];

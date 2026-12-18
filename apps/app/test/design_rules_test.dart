@@ -735,7 +735,7 @@ final _rules = <_Rule>[
       'lib/ui/projects_panel.dart': 9,
       'lib/ui/repeat_fields.dart': 8,
       'lib/ui/scope_bar.dart': 1, // tree indent arithmetic
-      'lib/ui/sections.dart': 12,
+      'lib/ui/sections.dart': 11,
       'lib/ui/segmented.dart': 2,
       'lib/ui/shell_frame.dart': 6,
       'lib/ui/side_panel.dart': 2,

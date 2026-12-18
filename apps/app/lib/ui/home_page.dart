@@ -154,7 +154,7 @@ class _HomePageState extends State<HomePage> {
       ],
     );
 
-    // --- Overdue: mine, oldest first, each with a Today action ---
+    // --- Overdue: mine, oldest first, each with a Move to today action ---
     final overdueCard = plan.overdue.isEmpty
         ? null
         : SectionCard(
@@ -181,8 +181,8 @@ class _HomePageState extends State<HomePage> {
                         e.spaceId == null && state.editable && e.due != today
                         ? KeyedSubtree(
                             key: Key('home-overdue-today-${e.uid}'),
-                            child: CardLink(
-                              label: 'Today',
+                            child: SmallAction(
+                              label: 'Move to today',
                               onPress: () =>
                                   state.moveDueToToday(e.uid, now: clock),
                             ),
