@@ -333,13 +333,20 @@ class _ShellState extends State<Shell>
         MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint;
   }
 
+  /// Closes the grid and the menu. Leaving the menu also leaves Settings or
+  /// Account, so the next Menu opens on Projects.
+  void _closeOverlays() {
+    if (_menuOpen) widget.state.leaveAccountPanel();
+    setState(() => _gridOpen = _menuOpen = false);
+  }
+
   /// Narrow Back: the grid or the menu first, then the previous place on the
   /// stack (a page, an item, an Inbox detail), then Home. False when nothing
   /// is left to close (the app may be left).
   bool _back() {
     final state = widget.state;
     if (_gridOpen || _menuOpen) {
-      setState(() => _gridOpen = _menuOpen = false);
+      _closeOverlays();
     } else if (state.navBack()) {
       // Back to the place this one was reached from.
     } else if (!state.atHomePlace) {
@@ -352,7 +359,7 @@ class _ShellState extends State<Shell>
 
   /// Shows [t] (null: Home) and closes the menu and the grid.
   void _show(DocTab? t) {
-    setState(() => _gridOpen = _menuOpen = false);
+    _closeOverlays();
     // Home from the detail leaves the detail (activateTab(null) is a no-op
     // on a page).
     if (t == null && widget.state.shownInboxDetail != null) {
@@ -701,10 +708,13 @@ class _ShellState extends State<Shell>
           ? MobileBar(
               state: state,
               menuOpen: _menuOpen,
-              onMenu: () => setState(() {
-                _gridOpen = false;
-                _menuOpen = !_menuOpen;
-              }),
+              onMenu: () {
+                if (_menuOpen) return _closeOverlays();
+                setState(() {
+                  _gridOpen = false;
+                  _menuOpen = true;
+                });
+              },
               // Enabled wherever [_back] has somewhere to go (the same test as
               // the system Back's PopScope below).
               canBack:
@@ -723,7 +733,7 @@ class _ShellState extends State<Shell>
               onHome: () {
                 // Home means the global Home from anywhere, starting fresh: a
                 // leftover search goes and the grid or menu closes with it.
-                setState(() => _gridOpen = _menuOpen = false);
+                _closeOverlays();
                 unawaited(state.goHome());
               },
             )
@@ -797,7 +807,7 @@ class _ShellState extends State<Shell>
                       from: AxisDirection.left,
                       child: SideMenuPage(
                         state: state,
-                        onClose: () => setState(() => _menuOpen = false),
+                        onClose: _closeOverlays,
                       ),
                     ),
                   ),

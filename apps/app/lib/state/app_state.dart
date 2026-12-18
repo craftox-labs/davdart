@@ -857,6 +857,14 @@ class AppState extends ChangeNotifier {
     section = Section.projects;
   }
 
+  /// Leaving the panel itself (the phone menu closed by Back or its button):
+  /// Account and Settings give way to Projects, as on any page change.
+  void leaveAccountPanel() {
+    final was = section;
+    _leaveAccountPanel();
+    if (section != was) notifyListeners();
+  }
+
   void _showHomePlace() {
     // The peek belongs to the page it was opened on: leaving for Home or a
     // workspace page closes it, unless it is being edited (the draft stays).
