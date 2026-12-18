@@ -13,6 +13,7 @@ import 'parts.dart';
 import 'card_box.dart';
 import 'item_page.dart';
 import 'property/assignee_property_picker.dart' show assigneeRow;
+import 'property/date_property_picker.dart' show dateRow;
 import 'property/inline_text.dart';
 import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart';
@@ -21,6 +22,8 @@ import 'property/property_picker.dart';
 import 'property/property_row.dart';
 import 'property_value.dart';
 import 'property/tag_property_picker.dart';
+import 'section_label.dart';
+import 'task_parts.dart' show dueDayLabel;
 import 'theme.dart';
 import 'move_space_dialog.dart';
 import 'mobile_item.dart';
@@ -174,6 +177,22 @@ class DetailView extends StatelessWidget {
             text: priority,
             readOnly: true,
           ),
+      if (!folder)
+        dateRow(
+          state,
+          uid,
+          def: Props.due,
+          day: p.due,
+          value: p.due == null
+              ? null
+              : PropertyValue(dueDayLabel(p.due, DateTime.now())),
+          edit: edit,
+          pick: (d) async {
+            await state.setNoteDue(uid, d);
+            return state.error == null;
+          },
+        ),
+      assigneeRow(state, uid, edit: edit),
       if (edit)
         PropertyPicker<List<String>>(
           id: Props.labels.id,
@@ -198,7 +217,6 @@ class DetailView extends StatelessWidget {
           text: tags.isEmpty ? null : tags.join(', '),
           readOnly: true,
         ),
-      assigneeRow(state, uid, edit: edit),
       if (edit && state.projectsByRecent.isNotEmpty)
         PropertyPicker<String>(
           id: Props.parent.id,
@@ -318,12 +336,16 @@ class DetailView extends StatelessWidget {
         state: state,
         rows: rows,
         extraRows: extraRows,
-        initiallyCollapsed: !wide,
         prefKey: wide
             ? 'davdart.item-properties-collapsed.wide.v1'
             : 'davdart.item-properties-collapsed.v1',
       ),
       body: [
+        if (!folder && (draft != null || p.text.trim().isNotEmpty))
+          Padding(
+            padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
+            child: SectionLabel('Description'),
+          ),
         if (draft != null)
           NoteEditor(state: state, draft: draft, full: full)
         else

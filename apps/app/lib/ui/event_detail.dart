@@ -125,7 +125,7 @@ class EventDetail extends StatelessWidget {
           uid: uid,
           state: state,
           icon: FLucideIcons.calendar,
-          label: 'when',
+          label: Props.when.label,
           value: whenValue,
           picker: (context, control, apply) =>
               _WhenPicker(when: when, onPick: apply),
@@ -136,7 +136,7 @@ class EventDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-when'),
           icon: FLucideIcons.calendar,
-          label: 'when',
+          label: Props.when.label,
           value: whenValue,
           readOnly: true,
         ),
@@ -146,7 +146,7 @@ class EventDetail extends StatelessWidget {
           uid: uid,
           state: state,
           icon: FLucideIcons.repeat,
-          label: 'repeats',
+          label: Props.repeats.label,
           text: repeatLabel(event.rrule),
           picker: (context, control, apply) =>
               _RepeatPicker(rrule: event.rrule, when: when, onPick: apply),
@@ -156,14 +156,14 @@ class EventDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-repeat'),
           icon: FLucideIcons.repeat,
-          label: 'repeats',
+          label: Props.repeats.label,
           text: repeatLabel(event.rrule),
           readOnly: true,
         ),
       PropertyRow(
         key: const Key('property-where'),
         icon: FLucideIcons.mapPin,
-        label: 'where',
+        label: Props.where.label,
         value: whereValue(),
         readOnly: true,
       ),
@@ -187,7 +187,7 @@ class EventDetail extends StatelessWidget {
           onPick: (v) =>
               state.setEventStatus(uid, v == null || v.isEmpty ? null : v),
         )
-      else
+      else if (status != null && status.isNotEmpty)
         PropertyRow(
           key: const Key('property-status'),
           icon: Props.status.icon,
@@ -323,7 +323,6 @@ class EventDetail extends StatelessWidget {
       properties: (wide) => PropertiesSection(
         state: state,
         rows: rows,
-        initiallyCollapsed: !wide,
         prefKey: wide
             ? 'davdart.item-properties-collapsed.wide.v1'
             : 'davdart.item-properties-collapsed.v1',

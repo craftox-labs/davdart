@@ -201,22 +201,20 @@ class TaskDetail extends StatelessWidget {
           value: priorityValue,
           readOnly: true,
         ),
-      _dateRow(
-        context,
-        id: Props.due.id,
-        label: Props.due.label,
-        icon: Props.due.icon,
+      dateRow(
+        state,
+        uid,
+        def: Props.due,
         day: task.due == null ? null : dueDate(task),
         value: dueValue,
         edit: edit,
         pick: (d) =>
             state.setTaskDue(uid, d == null ? null : dueOfDay(d, task.due)),
       ),
-      _dateRow(
-        context,
-        id: Props.start.id,
-        label: Props.start.label,
-        icon: Props.start.icon,
+      dateRow(
+        state,
+        uid,
+        def: Props.start,
         day: startDay,
         value: startValue,
         edit: edit,
@@ -281,7 +279,7 @@ class TaskDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-repeats'),
           icon: FLucideIcons.repeat,
-          label: 'repeats',
+          label: Props.repeats.label,
           text: '${task.rrule} (edit in another app)',
           readOnly: true,
         ),
@@ -289,7 +287,7 @@ class TaskDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-completed'),
           icon: FLucideIcons.check,
-          label: 'completed',
+          label: Props.completed.label,
           text: task.completed!.toLocal().toString().substring(0, 16),
           readOnly: true,
         ),
@@ -367,7 +365,6 @@ class TaskDetail extends StatelessWidget {
       properties: (wide) => PropertiesSection(
         state: state,
         rows: rows,
-        initiallyCollapsed: !wide,
         prefKey: wide
             ? 'davdart.item-properties-collapsed.wide.v1'
             : 'davdart.item-properties-collapsed.v1',
@@ -401,48 +398,6 @@ class TaskDetail extends StatelessWidget {
     return draft == null
         ? withKeys
         : EditKeys(state: state, uid: uid, child: withKeys);
-  }
-
-  /// A date row: its chip or word as the value, a date picker as the way in
-  /// (plain text in a read-only Space).
-  Widget _dateRow(
-    BuildContext context, {
-    required String id,
-    required String label,
-    required IconData icon,
-    required DateTime? day,
-    required Widget? value,
-    required bool edit,
-    required Future<bool> Function(DateTime? day) pick,
-  }) {
-    final state = this.state;
-    if (!edit) {
-      return PropertyRow(
-        key: Key('property-$id'),
-        icon: icon,
-        label: label,
-        value: value,
-        readOnly: true,
-      );
-    }
-    return PropertyPicker<DateTime>(
-      id: id,
-      uid: uid,
-      state: state,
-      icon: icon,
-      label: label,
-      value: value,
-      picker: (context, control, apply) => DatePropertyPicker(
-        id: id,
-        value: day,
-        clearable: true,
-        onPick: (d) {
-          control.hide();
-          apply(d);
-        },
-      ),
-      onPick: pick,
-    );
   }
 
   /// The description: markdown until it is picked, then the inline field.
