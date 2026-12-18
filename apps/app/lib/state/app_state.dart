@@ -858,6 +858,10 @@ class AppState extends ChangeNotifier {
   }
 
   void _showHomePlace() {
+    // The peek belongs to the page it was opened on: leaving for Home or a
+    // workspace page closes it, unless it is being edited (the draft stays).
+    final peeked = peekUid;
+    if (peeked != null && !isEditing(peeked)) _setPeek(null);
     // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;
@@ -2050,10 +2054,6 @@ class AppState extends ChangeNotifier {
   ActivityStamper get _stamper =>
       ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
 
-  final _trailCache = <String, (int, List<ActivityEntry>)>{};
-
-  /// The item's own trail (newest first): what the app, the CLI and agents
-  /// changed on it, read from the item itself. Only that item's lines are
   /// The sentence of [e] as the app words it: a parent by its title ("a
   /// folder" when gone) and dates as `Tue 8 Dec`. [named] names the item.
   String activityText(ActivityEntry e, {bool named = false, DateTime? now}) =>
@@ -2069,6 +2069,10 @@ class AppState extends ChangeNotifier {
         valueOf: (f, v) => activityValueLabel(f, v, now),
       );
 
+  final _trailCache = <String, (int, List<ActivityEntry>)>{};
+
+  /// The item's own trail (newest first): what the app, the CLI and agents
+  /// changed on it, read from the item itself. Only that item's lines are
   /// parsed, and only when they changed since the last call.
   List<ActivityEntry> activityFor(String uid, {int limit = 20}) {
     final item = findItem(uid);
