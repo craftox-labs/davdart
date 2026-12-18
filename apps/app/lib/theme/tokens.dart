@@ -589,6 +589,7 @@ class SizeTokens {
     this.listColDue = 104,
     this.listColAssignee = 128,
     this.listColProject = 168,
+    this.listTitleMin = 280,
     this.tablePercent = 48,
     this.statLabel = 80,
     this.tileMin = 88,
@@ -782,7 +783,8 @@ class SizeTokens {
   ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
-  /// column is [tableColStatus]).
+  /// column is [tableColStatus]). [listTitleMin] is the least width the title
+  /// keeps: the Project, then the Assignee column drop out before it shrinks.
   final double listRow,
       listRowCompact,
       listCheckSlot,
@@ -792,7 +794,8 @@ class SizeTokens {
       listColPriority,
       listColDue,
       listColAssignee,
-      listColProject;
+      listColProject,
+      listTitleMin;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).
   final double statLabel;

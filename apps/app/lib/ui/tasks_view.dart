@@ -180,6 +180,7 @@ class _TasksViewState extends State<TasksView> {
           groups: groups,
           total: entries.length,
           wide: c.maxWidth >= Tokens.tableBreakpoint,
+          width: c.maxWidth,
           now: clock,
           canAdd: canAdd,
         ),
@@ -199,6 +200,7 @@ class _TasksViewState extends State<TasksView> {
     required List<TaskGroup> groups,
     required int total,
     required bool wide,
+    required double width,
     required DateTime now,
     required bool canAdd,
   }) {
@@ -208,13 +210,34 @@ class _TasksViewState extends State<TasksView> {
     // projects: its page has no Project column, chip or filter (one that
     // lists only 'No project' says nothing). My work always names where a
     // task lives (its project, else its Space).
-    final showProject = scope == TasksScope.me
+    final wantProject = scope == TasksScope.me
         ? true
         : scope == TasksScope.workspace && projects.isNotEmpty;
     // My issues are the viewer's own: the column shows once the filter
     // lets others in.
-    final showAssignee =
+    final wantAssignee =
         scope != TasksScope.me || _filter.assignee != TaskListFilter.mine;
+    // The title takes the width the fixed columns leave. Under its least
+    // width the Project, then the Assignee column drop out (the stacked row
+    // still shows them as chips).
+    double fixedCols({required bool assignee, required bool project}) {
+      final s = t.sizes;
+      final cols = [
+        s.tableColStatus,
+        s.listColPriority,
+        s.listColDue,
+        if (assignee) s.listColAssignee,
+        if (project) s.listColProject,
+        listMoreWidth(context),
+      ];
+      return cols.fold(0.0, (a, b) => a + b) + s.tableColGap * cols.length;
+    }
+
+    bool fits(bool assignee, bool project) =>
+        width - fixedCols(assignee: assignee, project: project) >=
+        t.sizes.listTitleMin;
+    final showProject = wantProject && (!wide || fits(wantAssignee, true));
+    final showAssignee = wantAssignee && (!wide || fits(true, showProject));
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
       if (uid != null) {

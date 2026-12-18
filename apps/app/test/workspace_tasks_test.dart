@@ -5,6 +5,7 @@ import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:davdart_app/ui/property/property_defs.dart' show statusWordOf;
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -142,6 +143,20 @@ void main() {
       findsOneWidget,
     );
     expect(_k('wt-assignee-free'), findsNothing);
+  });
+
+  testWidgets('the title keeps its room: wide columns drop out before it', (
+    t,
+  ) async {
+    for (final w in [960.0, 1040.0, 1120.0, 1200.0]) {
+      await _app(t, size: Size(w, 900));
+      final title = t.renderObject<RenderParagraph>(_k('wt-title-a1'));
+      expect(title.didExceedMaxLines, isFalse, reason: 'width $w');
+      expect(
+        t.getSize(find.byKey(const Key('wt-row-a1'))).width,
+        greaterThan(0),
+      );
+    }
   });
 
   testWidgets('the Filter Tags section narrows the list and clears', (t) async {
