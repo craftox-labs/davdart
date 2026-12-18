@@ -862,6 +862,12 @@ class AppState extends ChangeNotifier {
     // workspace page closes it, unless it is being edited (the draft stays).
     final peeked = peekUid;
     if (peeked != null && !isEditing(peeked)) _setPeek(null);
+    // Account and Settings are places of their own: moving on to a page
+    // brings back the workspace's panel (a fold stays as it is).
+    if (section == Section.account || section == Section.settings) {
+      section = Section.projects;
+      prefs?.write(_sectionKey, section.name);
+    }
     // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;
@@ -4504,7 +4510,29 @@ class AppState extends ChangeNotifier {
     error = null;
     await _save(n);
     if (error != null) return false;
-    _postUndo('Posted status update', () => _edit((src) => src.delete(uid)));
+    final space = currentSpaceId;
+    _postUndo('Posted status update', () async {
+      if (currentSpaceId != space) return;
+      await _edit((src) => src.delete(uid));
+    });
+    return true;
+  }
+
+  /// Deletes status update [uid] (the same store delete as a note's), with
+  /// an Undo; the project's health then follows its latest remaining update.
+  Future<bool> deleteUpdate(String uid) async {
+    final n = updateNotes.where((u) => u.uid == uid).firstOrNull;
+    if (n == null || !editable) return false;
+    final copy = n.copyWith();
+    final space = currentSpaceId;
+    error = null;
+    await _edit((src) => src.delete(uid));
+    if (error != null) return false;
+    _postUndo('Deleted status update', () async {
+      // Only into the Space it was deleted from.
+      if (currentSpaceId != space) return;
+      await _edit((src) => src.save(copy));
+    });
     return true;
   }
 

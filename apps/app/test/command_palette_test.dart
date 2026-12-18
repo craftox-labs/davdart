@@ -5,6 +5,8 @@ import 'package:davdart_app/state/action_match.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/palette_model.dart';
+import 'package:davdart_app/ui/command_palette.dart'
+    show paletteDetailSeparator;
 import 'package:davdart_app/state/palette_recents.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
@@ -114,6 +116,7 @@ void main() {
         'note.new',
         'folder.new',
         'task.new',
+        'project.task.new',
         'event.new',
         'space.new',
         'peek.toggle',
@@ -235,6 +238,69 @@ void main() {
         await _end(t);
       });
     }
+  });
+
+  group('rows', () {
+    final notes = [
+      Note(uid: 'c', summary: 'Projects', categories: [folderTag, projectsTag]),
+      Note(
+        uid: 'p1',
+        summary: 'Alpha',
+        parentUid: 'c',
+        categories: [folderTag],
+      ),
+    ];
+
+    testWidgets('a hit shows its kind icon, project and due day', (t) async {
+      await pumpTasksApp(
+        t,
+        notes: notes,
+        tasks: [mkTask('k1', summary: 'Pay rent', parent: 'p1', days: 0)],
+      );
+      await _open(t);
+      await _type(t, 'rent');
+      expect(_k('palette-kind-k1'), findsOneWidget);
+      final detail = t.widget<Text>(_k('palette-space-k1')).data!;
+      expect(detail, 'Alpha${paletteDetailSeparator}Today');
+      await _end(t);
+    });
+
+    testWidgets('New task inside\u2026 adds a task to the open project', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t, notes: notes);
+      s.openProjectTab('p1');
+      await t.pumpAndSettle();
+      await _open(t);
+      await _type(t, 'inside');
+      await t.tap(_k('palette-row-project.task.new'));
+      await t.pumpAndSettle();
+      await t.enterText(_k('new-task-title'), 'From the palette');
+      await t.tap(_k('new-task-add'));
+      await t.pumpAndSettle();
+      final task = s.tasks.firstWhere((k) => k.summary == 'From the palette');
+      expect(task.parentUid, 'p1');
+    });
+
+    testWidgets('phone: no key hints or footer, a close button', (t) async {
+      final s = await pumpTasksApp(t, size: const Size(390, 844));
+      await t.tap(_k('bar-search'));
+      await t.pumpAndSettle();
+      final hints = [
+        for (final e in paletteEntries(s, buildActions(s), ''))
+          if (e.hint != null) e.hint!,
+      ];
+      expect(hints, isNotEmpty);
+      for (final h in hints) {
+        expect(find.text(h), findsNothing, reason: h);
+      }
+      expect(_k('palette-hint'), findsNothing);
+      expect(_k('palette-close'), findsOneWidget);
+      await t.tap(_k('palette-close'));
+      await t.pumpAndSettle();
+      expect(_k('palette'), findsNothing);
+      await _end(t);
+    });
   });
 
   group('go to project', () {
@@ -363,7 +429,7 @@ void main() {
       expect(s.workspacePage, WorkspacePage.calendar);
       expect(PaletteRecents(prefs).read(), ['go.events']);
       await _open(t);
-      expect(find.text('RECENT'), findsOneWidget);
+      expect(find.text(paletteRecentCommands.toUpperCase()), findsOneWidget);
       final recent = t.getTopLeft(_k('palette-row-go.events')).dy;
       final other = t.getTopLeft(_k('palette-row-palette.open')).dy;
       expect(recent, lessThan(other));

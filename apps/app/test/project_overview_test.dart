@@ -117,6 +117,32 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('a status update is deleted from History; health follows', (
+      t,
+    ) async {
+      final s = await _app(t);
+      await t.runAsync(() => s.postUpdate('p', 'at-risk', 'Older'));
+      await t.runAsync(() => s.postUpdate('p', 'on-track', 'Newer'));
+      await t.pumpAndSettle();
+      final newer = latestUpdate('p', s.updateNotes)!;
+      expect(healthOf(newer), 'on-track');
+      await t.ensureVisible(_k('proj-update-history'));
+      await t.tap(_k('proj-update-history'));
+      await t.pumpAndSettle();
+      await t.tap(_k('update-delete-${newer.uid}'));
+      await t.pumpAndSettle();
+      await t.tap(_k('delete-confirm'));
+      await t.pumpAndSettle();
+      expect(s.updateNotes.any((n) => n.uid == newer.uid), isFalse);
+      expect(healthOf(latestUpdate('p', s.updateNotes)!), 'at-risk');
+      // Undo puts the same update back, and health follows it again.
+      await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+      await t.pumpAndSettle();
+      expect(latestUpdate('p', s.updateNotes)!.uid, newer.uid);
+      expect(healthOf(latestUpdate('p', s.updateNotes)!), 'on-track');
+      await _end(t);
+    });
+
     testWidgets('status update: post, latest shows, history, Undo', (t) async {
       final s = await _app(t);
       // Open work and no update: one empty-state line, not two.
@@ -561,15 +587,15 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('left column order: header, About, update, board progress', (
+    testWidgets('left column order: update, board progress, project, About', (
       t,
     ) async {
       await _app(t);
       final order = [
-        'proj-detail',
-        'project-about',
         'proj-update',
         'proj-by-status',
+        'proj-detail',
+        'project-about',
       ];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -723,11 +749,12 @@ void main() {
       await _app(t, size: const Size(390, 800));
       // Narrow: one column, in order.
       final order = [
-        'proj-detail',
         'proj-update',
         'proj-by-status',
+        'proj-detail',
         'overview-upcoming',
         'overview-recent',
+        'project-about',
       ];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -736,6 +763,8 @@ void main() {
           reason: order[i],
         );
       }
+      // About closes the phone page, collapsed to its header.
+      expect(_k('project-about-text'), findsNothing);
       await _end(t);
     });
   });

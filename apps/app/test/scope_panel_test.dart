@@ -305,6 +305,24 @@ void main() {
         _noError(t);
       });
 
+      testWidgets('New task inside\u2026 adds a task under the project', (
+        t,
+      ) async {
+        final s = await _app(t, size);
+        s.openFolder('p1');
+        await t.pumpAndSettle();
+        await _openPicker(t);
+        await t.tap(_k('scope-more-p1'));
+        await t.pumpAndSettle();
+        await t.tap(_k('menu-new-task-p1'));
+        await t.pumpAndSettle();
+        await t.enterText(_k('new-task-title'), 'Inside task');
+        await t.tap(_k('new-task-add'));
+        await t.pumpAndSettle();
+        final task = s.tasks.firstWhere((k) => k.summary == 'Inside task');
+        expect(task.parentUid, 'p1');
+      });
+
       testWidgets('a long press on a project row opens its actions', (t) async {
         final s = await _app(t, size);
         await _openPicker(t);

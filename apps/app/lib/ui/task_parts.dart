@@ -20,8 +20,8 @@ import 'app_row.dart';
 import 'theme.dart';
 import 'overflow_tip.dart';
 
-/// The due chip text: 'Today', 'Tomorrow', 'Yesterday', else 'Mon 24' (with
-/// the month, and the year when not this one, once it is not this month).
+/// The due chip text: 'Today', 'Tomorrow', 'Yesterday', else 'Tue 8 Dec' (the
+/// month always, and the year when not this one).
 /// Empty without a due date.
 String dueLabel(Task t, DateTime now) => dueDayLabel(taskDueDay(t), now);
 
@@ -33,10 +33,8 @@ String dueDayLabel(DateTime? d, DateTime now) {
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Tomorrow';
   if (diff == -1) return 'Yesterday';
-  final base = '${weekdayName(d.weekday)} ${d.day}';
-  if (d.year != today.year) return '$base ${monthName(d.month)} ${d.year}';
-  if (d.month != today.month) return '$base ${monthName(d.month)}';
-  return base;
+  final base = '${weekdayName(d.weekday)} ${d.day} ${monthName(d.month)}';
+  return d.year != today.year ? '$base ${d.year}' : base;
 }
 
 /// A task's due day as a date for the pickers (UTC midnight), or null.
@@ -59,14 +57,35 @@ class DueChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = dueLabel(task, now);
+    return DueDayChip(
+      taskDueDay(task),
+      now: now,
+      overdue: overdue ?? isTaskOverdue(task, now),
+    );
+  }
+}
+
+/// [DueChip] for a bare due day (a note's, or a task's): nothing without one.
+class DueDayChip extends StatelessWidget {
+  const DueDayChip(
+    this.day, {
+    super.key,
+    required this.now,
+    this.overdue = false,
+  });
+  final DateTime? day;
+  final DateTime now;
+  final bool overdue;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = dueDayLabel(day, now);
     if (label.isEmpty) return const SizedBox.shrink();
     final t = tokensOf(context);
-    final late = overdue ?? isTaskOverdue(task, now);
     return LabelChip(
       label,
-      color: late ? t.dangerTone : t.muted,
-      border: late ? t.dangerTone : t.cardBorder,
+      color: overdue ? t.dangerTone : t.muted,
+      border: overdue ? t.dangerTone : t.cardBorder,
     );
   }
 }

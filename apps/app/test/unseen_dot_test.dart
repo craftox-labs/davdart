@@ -332,7 +332,7 @@ void main() {
       }
       List<String> recent() => [
         for (final e in paletteEntries(s, buildActions(s), ''))
-          if (e.group == 'Recent items') e.uid!,
+          if (e.group == paletteRecentItems) e.uid!,
       ];
       // n3 is open now, so it is left out of the list.
       expect(recent(), ['n2', 't1', 'n1']);
@@ -341,7 +341,7 @@ void main() {
         s,
         buildActions(s),
         '',
-      ).firstWhere((e) => e.group == 'Recent items');
+      ).firstWhere((e) => e.group == paletteRecentItems);
       await hit.run(ActionContext(s, t.element(find.byType(Shell))));
       await t.pumpAndSettle();
       expect(s.openItemUid, 'n2');

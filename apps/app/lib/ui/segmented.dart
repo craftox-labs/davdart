@@ -180,7 +180,10 @@ class Segmented<T> extends StatelessWidget {
       );
       // Equal-width segments in every switcher (the widest label sets the
       // width, never less than segmentMin).
-      return compact ? tap : Expanded(child: tap);
+      // On a phone's full-width row the others shrink to their icons and the
+      // chosen one takes the rest, so its label never truncates.
+      final shrink = fullWidth && narrow && icon != null && !on;
+      return compact || shrink ? tap : Expanded(child: tap);
     }
 
     final box = FocusKeys(

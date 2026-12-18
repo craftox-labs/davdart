@@ -436,6 +436,7 @@ class MotionTokens {
     this.medium = const Duration(milliseconds: 200),
     this.slow = const Duration(milliseconds: 280),
     this.spin = const Duration(seconds: 1),
+    this.undoToast = const Duration(seconds: 8),
     this.curve = Curves.easeOutCubic,
     this.exitCurve = Curves.easeInCubic,
     this.slideOffset = 0.15,
@@ -453,6 +454,9 @@ class MotionTokens {
 
   /// One turn of a busy spinner.
   final Duration spin;
+
+  /// How long an Undo toast stays (paused while hovered or focused).
+  final Duration undoToast;
 
   /// The standard curve: things entering or changing.
   final Curve curve;
@@ -529,6 +533,7 @@ class SizeTokens {
     this.dialogStandard = _dialogStandard,
     this.dialogWide = 560,
     this.dialogHelp = 1100,
+    this.dialogHelpMaxHeightShare = 0.85,
     this.helpKeys = 124,
     this.helpColumn = 320,
     this.helpRow = 28,
@@ -669,6 +674,10 @@ class SizeTokens {
   /// The keyboard help dialog's widest size, the width of its key column
   /// and the least height of one binding row.
   final double dialogHelp, helpKeys, helpColumn, helpRow;
+
+  /// The share of the window height the help overlay may take before it
+  /// scrolls.
+  final double dialogHelpMaxHeightShare;
 
   /// Width below which the top bar swaps its view toggle for one icon.
   final double narrowBar;

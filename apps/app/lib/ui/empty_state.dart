@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../theme/tokens.dart';
 import 'theme.dart';
@@ -9,6 +10,9 @@ import 'theme.dart';
 abstract final class EmptyText {
   static const noMatches = 'No matches';
   static const noNotes = 'No notes';
+  static const noNotesCardsHidden =
+      'No notes yet. Cards on the Board are hidden here: '
+      'Filter > Include cards shows them.';
   static const noTasks = 'No tasks yet';
   static const noIssues = 'No issues yet';
   static const nothingComingUp = 'Nothing coming up';
@@ -35,9 +39,17 @@ class EmptyState extends StatelessWidget {
     this.error = false,
     this.large = false,
     this.padding,
+    this.actionLabel,
+    this.onAction,
+    this.actionKey,
   });
 
   final String text;
+
+  /// An action under the text (a button): what a user can do about it.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Key? actionKey;
   final bool centered;
   final bool error;
 
@@ -63,7 +75,25 @@ class EmptyState extends StatelessWidget {
           (centered
               ? EdgeInsets.all(t.space.lg)
               : EdgeInsets.symmetric(vertical: t.space.xs)),
-      child: body,
+      child: actionLabel == null
+          ? body
+          : Column(
+              crossAxisAlignment: centered
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              spacing: t.space.rowGap,
+              children: [
+                body,
+                FButton(
+                  key: actionKey,
+                  variant: FButtonVariant.outline,
+                  size: FButtonSizeVariant.xs,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: onAction,
+                  child: Text(actionLabel!),
+                ),
+              ],
+            ),
     );
     return centered ? Center(child: padded) : padded;
   }

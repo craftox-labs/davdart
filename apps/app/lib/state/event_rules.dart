@@ -289,16 +289,16 @@ EventWhen eventEndSet(EventWhen when, {DateTime? date, int? minutes}) {
   );
 }
 
-/// The status values an event row offers: none, confirmed, tentative,
+/// The status values an event row offers: unset, confirmed, tentative,
 /// cancelled.
 const eventStatusWords = [
-  ('', 'none'),
+  ('', '—'),
   ('CONFIRMED', 'confirmed'),
   ('TENTATIVE', 'tentative'),
   ('CANCELLED', 'cancelled'),
 ];
 
-/// The word a status shows ('none' when it has none).
+/// The word a status shows ('—' when it has none).
 String eventStatusName(String? status) => eventStatusWords
     .firstWhere(
       (e) => e.$1 == (status ?? ''),
