@@ -58,17 +58,24 @@ class WorkspaceAvatar extends StatelessWidget {
     final icon = entityIcon(look.icon);
     final text = name.trim();
     final initial = text.isEmpty ? '?' : text.characters.first.toUpperCase();
+    // No name and no icon yet: the '?' is a muted placeholder, not a colour.
+    final blank = text.isEmpty && icon == null;
     return Container(
       width: t.icons.avatar,
       height: t.icons.avatar,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: colour.solid, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: blank ? t.cardBorder : colour.solid,
+        shape: BoxShape.circle,
+      ),
       child: icon != null
           ? Icon(icon, size: t.icons.sm, color: colour.on, semanticLabel: name)
           : Text(
               initial,
               semanticsLabel: name,
-              style: t.type.labelStyle.copyWith(color: colour.on),
+              style: t.type.labelStyle.copyWith(
+                color: blank ? t.muted : colour.on,
+              ),
             ),
     );
   }
