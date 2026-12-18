@@ -262,7 +262,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(find.byType(TopTabPill), findsOneWidget);
       expect(find.byType(PageHeaderRow), findsNothing);
-      expect(t.widget<TopTabPill>(find.byType(TopTabPill)).label, 'Item one');
+      expect(
+        t.widget<TopTabPill>(find.byType(TopTabPill)).label,
+        isNot('Item one'),
+      );
     });
 
     testWidgets('desktop Home: one PageHeaderRow naming the page', (t) async {

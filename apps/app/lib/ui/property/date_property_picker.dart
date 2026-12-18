@@ -1,12 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../../state/app_state.dart' show AppState;
 import '../../state/event_rules.dart' show dayLabel, monthName;
 import '../task_parts.dart' show dayFromToday;
 import '../option_keys.dart';
 import '../../theme/tokens.dart';
 import '../theme.dart';
 import 'option_picker.dart';
+import 'property_defs.dart';
+import 'property_picker.dart';
+import 'property_row.dart';
 
 /// The next Monday after [now] (a Monday gives the one a week on).
 DateTime nextWeekDay([DateTime? now]) {
@@ -225,4 +229,45 @@ class _CompactHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A date row of an item page (due, start): its chip or word as [value], a
+/// [DatePropertyPicker] as the way in ([pick] saves it), plain text in a
+/// read-only Space.
+Widget dateRow(
+  AppState state,
+  String uid, {
+  required PropertyDef def,
+  required DateTime? day,
+  required Widget? value,
+  required bool edit,
+  required Future<bool> Function(DateTime? day) pick,
+}) {
+  if (!edit) {
+    return PropertyRow(
+      key: Key('property-${def.id}'),
+      icon: def.icon,
+      label: def.label,
+      value: value,
+      readOnly: true,
+    );
+  }
+  return PropertyPicker<DateTime>(
+    id: def.id,
+    uid: uid,
+    state: state,
+    icon: def.icon,
+    label: def.label,
+    value: value,
+    picker: (context, control, apply) => DatePropertyPicker(
+      id: def.id,
+      value: day,
+      clearable: true,
+      onPick: (d) {
+        control.hide();
+        apply(d);
+      },
+    ),
+    onPick: pick,
+  );
 }

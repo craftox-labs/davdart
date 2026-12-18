@@ -77,7 +77,7 @@ class PropertiesSection extends StatelessWidget {
 /// is two columns on the [Grid12], each scrolling on its own: the left holds
 /// the [header] (title row), Properties and the text ([body], [bodyAfter],
 /// [footer]); Activity (collapsed) closes it; the right rail holds Comments (composer on top).
-/// The peek pane and narrow layouts keep one column: Properties (collapsed by default), the text, Comments, Activity.
+/// The peek pane and narrow layouts keep one column: Properties, the text, Comments, Activity.
 ///
 /// [discussion] false leaves Comments and Activity out (a note being edited).
 class ItemPageBody extends StatefulWidget {

@@ -19,6 +19,7 @@ abstract final class EmptyText {
   static const nothingOnThisDay = 'Nothing on this day';
   static const noUpdates = 'No updates yet';
   static const updateMissing = 'Update missing';
+  static const selectToRead = 'Select an item to read it here';
   static const nothingNeedsAttention = 'Nothing needs attention';
 }
 

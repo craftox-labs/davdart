@@ -17,40 +17,49 @@ class PropertyDef {
   final IconData icon;
 
   /// The menu entry that edits it ("Set status").
-  String get setLabel => 'Set $label';
+  String get setLabel => 'Set ${label.toLowerCase()}';
 }
 
 /// Every property the pickers edit.
 abstract final class Props {
-  static const status = PropertyDef('status', 'status', FLucideIcons.circleDot);
+  static const status = PropertyDef('status', 'Status', FLucideIcons.circleDot);
   static const priority = PropertyDef(
     'priority',
-    'priority',
+    'Priority',
     FLucideIcons.flag,
   );
-  static const due = PropertyDef('due', 'due', FLucideIcons.calendar);
+  static const due = PropertyDef('due', 'Due', FLucideIcons.calendar);
   static const start = PropertyDef(
     'start',
-    'start',
+    'Start',
     FLucideIcons.calendarRange,
   );
-  static const labels = PropertyDef('tags', 'labels', FLucideIcons.tag);
+  static const labels = PropertyDef('tags', 'Labels', FLucideIcons.tag);
   static const parent = PropertyDef(
     'parent',
-    'belongs to',
+    'Belongs to',
     FLucideIcons.folderKanban,
   );
 
   static const assignee = PropertyDef(
     'assignee',
-    'assignee',
+    'Assignee',
     FLucideIcons.user,
   );
 
   static const project = PropertyDef(
     'project',
-    'project',
+    'Project',
     FLucideIcons.folderKanban,
+  );
+
+  static const when = PropertyDef('when', 'When', FLucideIcons.calendar);
+  static const repeats = PropertyDef('repeats', 'Repeats', FLucideIcons.repeat);
+  static const where = PropertyDef('where', 'Where', FLucideIcons.mapPin);
+  static const completed = PropertyDef(
+    'completed',
+    'Completed',
+    FLucideIcons.check,
   );
 
   /// The menu and command entry that moves an item under another one.

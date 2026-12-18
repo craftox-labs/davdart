@@ -601,7 +601,7 @@ class SizeTokens {
     this.tabCloseHit = 22,
     this.vimCaret = 8,
     this.tipMax = 280,
-    this.toastMaxWidth = 360,
+    this.toastMaxWidth = 480,
   });
 
   /// Widest an undo toast grows; a long title ellipsizes inside it.

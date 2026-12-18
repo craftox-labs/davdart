@@ -281,11 +281,11 @@ void main() {
     _noError(t);
   });
 
-  testWidgets('the composer sits above the comments header', (t) async {
+  testWidgets('the composer sits under the comments header', (t) async {
     await _open(t);
     expect(
-      t.getRect(_k('comment-field')).bottom,
-      lessThan(t.getRect(_k('comments-n1-toggle')).top),
+      t.getRect(_k('comment-field')).top,
+      greaterThan(t.getRect(_k('comments-n1-toggle')).bottom),
     );
   });
 

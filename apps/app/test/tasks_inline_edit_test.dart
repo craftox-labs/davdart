@@ -91,7 +91,7 @@ void main() {
         expect(_k('property-$id'), findsOneWidget, reason: id);
       }
       expect(_k('property-parent'), findsOneWidget);
-      expect(find.text('status'), findsOneWidget);
+      expect(find.text('Status'), findsOneWidget);
       expect(find.text('To do'), findsOneWidget);
       expect(app.state.taskById('k')!.summary, 'Pay rent');
     });

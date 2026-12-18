@@ -8,6 +8,7 @@ import '../state/event_draft.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
 import 'item_page.dart';
+import 'item_sections.dart' show ItemSection;
 import 'event_menu.dart';
 import 'event_when.dart';
 import 'markdown_lite.dart';
@@ -125,7 +126,7 @@ class EventDetail extends StatelessWidget {
           uid: uid,
           state: state,
           icon: FLucideIcons.calendar,
-          label: 'when',
+          label: Props.when.label,
           value: whenValue,
           picker: (context, control, apply) =>
               _WhenPicker(when: when, onPick: apply),
@@ -136,7 +137,7 @@ class EventDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-when'),
           icon: FLucideIcons.calendar,
-          label: 'when',
+          label: Props.when.label,
           value: whenValue,
           readOnly: true,
         ),
@@ -146,7 +147,7 @@ class EventDetail extends StatelessWidget {
           uid: uid,
           state: state,
           icon: FLucideIcons.repeat,
-          label: 'repeats',
+          label: Props.repeats.label,
           text: repeatLabel(event.rrule),
           picker: (context, control, apply) =>
               _RepeatPicker(rrule: event.rrule, when: when, onPick: apply),
@@ -156,14 +157,14 @@ class EventDetail extends StatelessWidget {
         PropertyRow(
           key: const Key('property-repeat'),
           icon: FLucideIcons.repeat,
-          label: 'repeats',
+          label: Props.repeats.label,
           text: repeatLabel(event.rrule),
           readOnly: true,
         ),
       PropertyRow(
         key: const Key('property-where'),
         icon: FLucideIcons.mapPin,
-        label: 'where',
+        label: Props.where.label,
         value: whereValue(),
         readOnly: true,
       ),
@@ -187,7 +188,7 @@ class EventDetail extends StatelessWidget {
           onPick: (v) =>
               state.setEventStatus(uid, v == null || v.isEmpty ? null : v),
         )
-      else
+      else if (status != null && status.isNotEmpty)
         PropertyRow(
           key: const Key('property-status'),
           icon: Props.status.icon,
@@ -323,7 +324,6 @@ class EventDetail extends StatelessWidget {
       properties: (wide) => PropertiesSection(
         state: state,
         rows: rows,
-        initiallyCollapsed: !wide,
         prefKey: wide
             ? 'davdart.item-properties-collapsed.wide.v1'
             : 'davdart.item-properties-collapsed.v1',
@@ -353,7 +353,7 @@ class EventDetail extends StatelessWidget {
         if (edit || event.description.trim().isNotEmpty)
           Padding(
             padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
-            child: SectionLabel('Description'),
+            child: SectionLabel(ItemSection.description),
           ),
         _description(context, event, draft, edit, bodyTap),
       ],
@@ -395,7 +395,7 @@ class EventDetail extends StatelessWidget {
         focusNode: draft.bodyFocus,
         commitSignal: draft.commitSignal,
         multiline: true,
-        placeholder: 'Description',
+        placeholder: ItemSection.descriptionHint,
         autoBegin: state.eventTextTargets(uid, body: true),
         onBegan: state.clearEventTextIntent,
         onCommit: (_) => state.commitEventText(uid),
@@ -415,7 +415,7 @@ class EventDetail extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Description',
+                ItemSection.descriptionHint,
                 style: t.type.bodyStyle.copyWith(color: t.muted),
               ),
             ),
