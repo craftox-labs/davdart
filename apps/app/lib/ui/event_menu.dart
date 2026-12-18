@@ -15,6 +15,7 @@ import 'parts.dart';
 import 'property/assignee_property_picker.dart'
     show AssigneePropertyPicker, assigneeLabel;
 import 'property/draft_property_row.dart';
+import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart'
     show ParentPropertyPicker, projectValueFor;
 import 'property/property_defs.dart';
@@ -268,6 +269,7 @@ class _NewEventForm extends ChangeNotifier {
   final location = TextEditingController();
   bool allDay = false;
   DateTime start, end;
+  String status = '';
   List<String> tags = [];
   String? assignee;
   String? parent;
@@ -276,8 +278,14 @@ class _NewEventForm extends ChangeNotifier {
 
   bool get bad => end.isBefore(start);
 
-  void pick({List<String>? tags, (String?,)? parent, (String?,)? assignee}) {
+  void pick({
+    String? status,
+    List<String>? tags,
+    (String?,)? parent,
+    (String?,)? assignee,
+  }) {
     if (assignee != null) this.assignee = assignee.$1;
+    if (status != null) this.status = status;
     if (tags != null) this.tags = tags;
     if (parent != null) this.parent = parent.$1;
     notifyListeners();
@@ -362,6 +370,9 @@ Future<String?> showNewEventDialog(
       tags: form.tags,
       personal: personal,
     );
+    if (uid != null && form.status.isNotEmpty) {
+      await state.setEventStatus(uid, form.status);
+    }
     if (uid != null && form.assignee != null) {
       await state.setAssignee(uid, form.assignee, undoable: false);
     }
@@ -407,6 +418,21 @@ Future<String?> showNewEventDialog(
               ),
               PropertySection(
                 rows: [
+                  DraftPropertyRow(
+                    def: Props.status,
+                    text: form.status.isEmpty
+                        ? null
+                        : eventStatusName(form.status),
+                    picker: (_, control) => OptionPicker<String>(
+                      id: 'new-event-status',
+                      value: form.status,
+                      options: eventStatusOptions(),
+                      onPick: (v) {
+                        control.hide();
+                        if (v != null) form.pick(status: v);
+                      },
+                    ),
+                  ),
                   DraftPropertyRow(
                     def: Props.labels,
                     text: form.tags.isEmpty ? null : form.tags.join(', '),

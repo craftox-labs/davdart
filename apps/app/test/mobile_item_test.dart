@@ -427,8 +427,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 900));
       await t.pumpAndSettle();
       expect(s.eventById('e1')!.description, contains('Agenda'));
-      // Events have no status row.
-      expect(_k('property-status'), findsNothing);
+      // The status row is a sheet of the same options.
+      await t.tap(_k('property-status'));
+      await t.pumpAndSettle();
+      expect(_k('property-sheet-status'), findsOneWidget);
+      await t.tap(_k('property-option-status-TENTATIVE'));
+      await t.pumpAndSettle();
+      expect(s.eventById('e1')!.status, 'TENTATIVE');
       await t.tap(_k('item-more'));
       await t.pumpAndSettle();
       expect(_k('menu-delete'), findsOneWidget);
