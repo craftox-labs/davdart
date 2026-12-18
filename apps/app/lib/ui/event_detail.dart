@@ -272,10 +272,7 @@ class EventDetail extends StatelessWidget {
         if ((status ?? '').isNotEmpty || edit)
           ?statusRow(
             (status ?? '').isEmpty
-                ? UnsetChip(
-                    Props.status.emptyLabel,
-                    key: const Key('chip-status'),
-                  )
+                ? UnsetChip(Props.status, key: const Key('chip-status'))
                 : ItemChip(
                     child: StatusWordPill(
                       eventStatusName(status),

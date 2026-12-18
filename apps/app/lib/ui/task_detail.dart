@@ -322,7 +322,7 @@ class TaskDetail extends StatelessWidget {
         if (task.due != null || edit)
           dueRow(
             task.due == null
-                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                ? UnsetChip(Props.due, key: const Key('chip-due'))
                 : ItemChip(
                     child: DueChip(
                       task,

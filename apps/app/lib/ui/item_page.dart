@@ -10,6 +10,7 @@ import 'grid.dart';
 import 'item_sections.dart';
 import 'chips.dart' show LabelChip;
 import 'parts.dart';
+import 'property/property_defs.dart' show PropertyDef;
 import 'property/property_row.dart';
 import 'theme.dart';
 
@@ -93,16 +94,20 @@ class ItemChip extends StatelessWidget {
   }
 }
 
-/// The phone chip of a property with no value: its muted [label] (the
-/// property's set or add prompt) at the size of a filled chip, so the picker
-/// it opens stays reachable.
+/// The phone chip of a property with no value: the row's own label and value
+/// ("Status —"), muted, at the size of a filled chip, so the picker it opens
+/// stays reachable.
 class UnsetChip extends StatelessWidget {
-  const UnsetChip(this.label, {super.key});
-  final String label;
+  const UnsetChip(this.def, {super.key});
+  final PropertyDef def;
 
   @override
-  Widget build(BuildContext context) =>
-      ItemChip(child: LabelChip(label, color: tokensOf(context).muted));
+  Widget build(BuildContext context) => ItemChip(
+    child: LabelChip(
+      '${def.label} $unsetValue',
+      color: tokensOf(context).muted,
+    ),
+  );
 }
 
 /// The page body of a note, task or event: one shared layout.

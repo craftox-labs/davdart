@@ -22,7 +22,7 @@ class PropertyPicker<T> extends StatefulWidget {
     required this.onPick,
     this.text,
     this.value,
-    this.placeholder = '—',
+    this.placeholder = unsetValue,
     this.anchor,
   });
 

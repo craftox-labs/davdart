@@ -280,10 +280,7 @@ class DetailView extends StatelessWidget {
         if (status != null || (edit && !folder))
           statusRow(
             status == null
-                ? UnsetChip(
-                    Props.status.emptyLabel,
-                    key: const Key('chip-status'),
-                  )
+                ? UnsetChip(Props.status, key: const Key('chip-status'))
                 : ItemChip(
                     child: StatusWordPill(
                       statusWordOf(status),
@@ -295,7 +292,7 @@ class DetailView extends StatelessWidget {
         if (!folder && (p.due != null || edit))
           dueRow(
             p.due == null
-                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                ? UnsetChip(Props.due, key: const Key('chip-due'))
                 : ItemChip(
                     child: DueDayChip(
                       p.due,

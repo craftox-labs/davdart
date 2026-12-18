@@ -196,7 +196,7 @@ void main() {
     t,
   ) async {
     await _open(t, 'task', size: const Size(390, 900));
-    expect(find.text('Add due'), findsOneWidget);
+    expect(find.text('Due —'), findsOneWidget);
     await t.tap(_k('chip-due'));
     await t.pumpAndSettle();
     expect(_k('property-sheet-due'), findsOneWidget);
