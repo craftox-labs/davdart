@@ -285,6 +285,7 @@ class _ReorderableTab extends StatelessWidget {
                 FLucideIcons.trash2,
                 () => state.deleteView(view.name),
                 key: const Key('menu-tab-delete-view'),
+                destructive: true,
               ),
           ],
           [

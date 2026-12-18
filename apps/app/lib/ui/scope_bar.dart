@@ -306,6 +306,7 @@ List<NoteMenuItem> scopeActionItems(
           ? confirmDeleteProject(context, state, folder)
           : confirmDeleteNote(context, state, folder),
       key: const Key('scope-delete'),
+      destructive: true,
     ),
   ],
   if (includeClose)
@@ -325,13 +326,9 @@ List<FItemGroupMixin> scopeActionsGroup(
   Note folder, {
   bool includeClose = false,
 }) => [
-  FItemGroup(
-    children: menuRows(
-      context,
-      controller,
-      scopeActionItems(context, state, folder, includeClose: includeClose),
-    ),
-  ),
+  ...menuGroups(context, controller, [
+    scopeActionItems(context, state, folder, includeClose: includeClose),
+  ]),
 ];
 
 /// Folder actions (move, edit, delete, close) for the right end of the top

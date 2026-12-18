@@ -265,13 +265,11 @@ List<FItemGroupMixin> inboxMenuGroups(
         FLucideIcons.trash2,
         () => confirmDeleteInbox(context, state, item),
         key: const Key('inbox-menu-delete'),
+        destructive: true,
       ),
     ],
   ];
-  return [
-    for (final g in groups)
-      if (g.isNotEmpty) FItemGroup(children: menuRows(menuContext, c, g)),
-  ];
+  return menuGroups(menuContext, c, groups);
 }
 
 /// The Inbox page: the user space's Inbox in the main area (the rail's Inbox),

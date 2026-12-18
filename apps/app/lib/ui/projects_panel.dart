@@ -225,6 +225,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                   FLucideIcons.trash2,
                   () => confirmDeleteProject(context, state, folder),
                   key: Key('menu-project-delete-${folder.uid}'),
+                  destructive: true,
                 ),
               ]
             else

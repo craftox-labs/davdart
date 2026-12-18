@@ -143,6 +143,7 @@ List<List<NoteMenuItem>> agentMenuGroups(
       FLucideIcons.trash2,
       () => showRevokeAgentDialog(context, state, a),
       key: Key('agent-menu-revoke-${a.name}'),
+      destructive: true,
     ),
   ],
 ];
@@ -204,11 +205,8 @@ class AgentRow extends StatelessWidget {
               KeyPopoverMenu(
                 menuAnchor: Alignment.topRight,
                 childAnchor: Alignment.bottomRight,
-                menuBuilder: (ctx, controller, _) => [
-                  for (final g in groups)
-                    if (g.isNotEmpty)
-                      FItemGroup(children: menuRows(ctx, controller, g)),
-                ],
+                menuBuilder: (ctx, controller, _) =>
+                    menuGroups(ctx, controller, groups),
                 builder: (ctx, controller, _) => IconAction(
                   key: Key('agent-more-${a.name}'),
                   compact: true,

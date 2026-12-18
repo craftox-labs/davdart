@@ -78,6 +78,7 @@ class TaskContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
+      bool destructive = false,
     }) => menuActionItem(
       t,
       c,
@@ -86,6 +87,7 @@ class TaskContextMenu extends StatelessWidget {
       act,
       key: key,
       afterOpen: afterOpen ? onOpen : null,
+      destructive: destructive,
     );
 
     final edit = state.tasksEditable;
@@ -215,15 +217,20 @@ class TaskContextMenu extends StatelessWidget {
                 key: const Key('menu-close-right'),
               ),
           ],
-          if (edit)
+        ],
+      ),
+      if (edit)
+        FItemGroup(
+          children: [
             row(
               'Delete…',
               FLucideIcons.trash2,
               () => confirmDeleteTask(context, state, task),
               key: const Key('menu-delete'),
+              destructive: true,
             ),
-        ],
-      ),
+          ],
+        ),
     ];
   }
 }
