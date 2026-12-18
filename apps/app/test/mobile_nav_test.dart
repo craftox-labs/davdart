@@ -269,7 +269,10 @@ void main() {
         expect(_text(t, 'top-title'), 'Home');
         await s.openNote('n1');
         await t.pumpAndSettle();
-        expect(_text(t, 'top-title'), 'Alpha');
+        // An item page shows its title once, in its own header; the pill
+        // names the workspace.
+        expect(_text(t, 'top-title'), isNot('Alpha'));
+        expect(find.text('Alpha'), findsWidgets);
         // The menu keeps its Space heading while it is open.
         await _openMenu(t);
         expect(_text(t, 'scope-pill-space'), 'Workspaces');

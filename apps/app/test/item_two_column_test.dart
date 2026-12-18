@@ -151,19 +151,17 @@ void main() {
     expect(_r(t, _k('comments-n1')).top, railTop);
   });
 
-  testWidgets('narrow: one column, Properties collapsed, then opens', (
-    t,
-  ) async {
+  testWidgets('narrow: one column, Properties open, then collapses', (t) async {
     await _open(t, 'task', size: const Size(600, 900), propertiesOpen: false);
     expect(_k('item-rail'), findsNothing);
     expect(_k('properties-section'), findsOneWidget);
-    expect(_k('property-status'), findsNothing);
+    expect(_k('property-status'), findsOneWidget);
     await t.tap(_k('properties-toggle'));
     await t.pumpAndSettle();
-    expect(_k('property-status'), findsOneWidget);
+    expect(_k('property-status'), findsNothing);
   });
 
-  testWidgets('peek: one column, Properties collapsed by default', (t) async {
+  testWidgets('peek: one column, Properties open by default', (t) async {
     final s = await pumpTasksApp(
       t,
       tasks: [mkTask('k1', summary: 'Pay rent')],
@@ -173,11 +171,11 @@ void main() {
     await t.pumpAndSettle();
     expect(_k('detail-pane'), findsOneWidget);
     expect(_k('item-rail'), findsNothing);
-    expect(_k('property-status'), findsNothing);
+    expect(_k('property-status'), findsOneWidget);
     expect(_k('comments-k1'), findsOneWidget);
     await t.tap(_k('properties-toggle'));
     await t.pumpAndSettle();
-    expect(_k('property-status'), findsOneWidget);
+    expect(_k('property-status'), findsNothing);
   });
 
   testWidgets('title and text share a left edge in the left column', (t) async {
