@@ -280,7 +280,7 @@ final _rules = <_Rule>[
     // spelled once in EmptyText, so a screen cannot word the same state its
     // own way; the picked-day card's caption is one of them.
     RegExp(
-      r"'(?:No matches|No notes(?: yet)?|No tasks yet|Nothing coming up|"
+      r"'(?:No matches|No notes(?: yet)?|No tasks yet|No projects yet|Nothing coming up|"
       r"Nothing changed yet|Nothing assigned to you|Nothing on this day)'",
     ),
     exempt: {'lib/ui/empty_state.dart'},

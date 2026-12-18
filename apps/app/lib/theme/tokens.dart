@@ -536,8 +536,9 @@ class SizeTokens {
     this.propertyRow = _rowHeight,
     this.headerPillMin = 532,
     this.headerTitleShare = 0.4,
-    // Wide enough for the longest agenda lead ("Wed 30 Dec") in the caption
-    // size, so a date never truncates and titles align in every agenda card.
+    // The fixed agenda lead: a day in this year fits one line in the caption
+    // size, one in another year wraps to a second. Either way titles keep
+    // their width and alignment in every agenda card.
     this.eventTime = 72,
     this.listMarker = 22,
     this.treeIndent = 14,

@@ -14,7 +14,9 @@ import 'theme.dart';
 /// the chevron in the glyph slot of the shared [ListLead] column and
 /// [leading] in its check slot, so the label starts at the x of the row
 /// titles under it and the chevron lines up with their icons. The gap between
-/// heading and body is [SpaceTokens.sectionHeadGap], applied between heading and body (and above [pinned]).
+/// heading and body (and above [pinned]) is [SpaceTokens.sectionHeadGap] on a
+/// desktop; on a phone the heading's taller touch target uses that room first,
+/// so a group heading's gap drops to zero and its rows follow at once.
 ///
 /// The collapsed state is kept in [prefs] under [prefKey] when given. The toggle is keyed `'$id-toggle'`.
 ///
@@ -140,10 +142,11 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final fill = widget.fill && !_isCollapsed;
+    // Desktop keeps the full [SpaceTokens.sectionHeadGap] below its heading.
     // A phone's heading is a touch target taller than its label; that spare
     // room already separates it from the body, so the body's gap is what is
-    // left of [SpaceTokens.sectionHeadGap] after it: the label-to-content
-    // distance reads the same as on desktop.
+    // left of the token after it (zero for a group heading, whose label sits
+    // at the bottom). Either way the label-to-content distance reads alike.
     final slack = narrowLayout(context)
         ? (t.sizes.touchTarget - _labelLine(context, t)) /
               (widget.groupHeading ? 1 : 2)

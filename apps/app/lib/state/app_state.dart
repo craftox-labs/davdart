@@ -3449,8 +3449,9 @@ class AppState extends ChangeNotifier {
 
   bool get loading => session.loading;
 
-  /// The first load of the notes has finished (an empty project list before
-  /// it is not yet known to be empty).
+  /// Notes have been applied at least once, by the first load or by a later
+  /// edit or sync (both go through applyNotes). Before that, an empty project
+  /// list is not yet known to be empty; a failed first load keeps this false.
   bool get notesLoaded => session.notesLoaded;
   set loading(bool v) => session.loading = v;
   String? get error => session.error;

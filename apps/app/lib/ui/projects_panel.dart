@@ -361,6 +361,10 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                       )
                     : null,
               ),
+              // A load that failed never reaches applyNotes: its error
+              // stands in for the projects that could not be read.
+              if (state.error != null && !state.notesLoaded)
+                EmptyState(state.error!, error: true),
               if (projects.isEmpty && state.notesLoaded)
                 Padding(
                   key: const Key('projects-empty'),

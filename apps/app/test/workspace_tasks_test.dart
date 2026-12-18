@@ -498,7 +498,12 @@ void main() {
       // at the bottom (its spare room goes above), so the rows follow at once.
       expect(
         t.getRect(_k('wt-row-a1')).top - t.getRect(label.first).bottom,
-        closeTo(size.width < 600 ? 0 : Tokens.light.space.sectionHeadGap, 1.5),
+        closeTo(
+          size.width < Tokens.wideBreakpoint
+              ? 0
+              : Tokens.light.space.sectionHeadGap,
+          1.5,
+        ),
       );
       await t.pump(const Duration(seconds: 1));
     });
