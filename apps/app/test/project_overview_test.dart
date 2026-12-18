@@ -135,6 +135,11 @@ void main() {
       await t.pumpAndSettle();
       expect(s.updateNotes.any((n) => n.uid == newer.uid), isFalse);
       expect(healthOf(latestUpdate('p', s.updateNotes)!), 'at-risk');
+      // Undo puts the same update back, and health follows it again.
+      await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+      await t.pumpAndSettle();
+      expect(latestUpdate('p', s.updateNotes)!.uid, newer.uid);
+      expect(healthOf(latestUpdate('p', s.updateNotes)!), 'on-track');
       await _end(t);
     });
 

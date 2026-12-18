@@ -4510,7 +4510,11 @@ class AppState extends ChangeNotifier {
     error = null;
     await _save(n);
     if (error != null) return false;
-    _postUndo('Posted status update', () => _edit((src) => src.delete(uid)));
+    final space = currentSpaceId;
+    _postUndo('Posted status update', () async {
+      if (currentSpaceId != space) return;
+      await _edit((src) => src.delete(uid));
+    });
     return true;
   }
 
@@ -4520,10 +4524,15 @@ class AppState extends ChangeNotifier {
     final n = updateNotes.where((u) => u.uid == uid).firstOrNull;
     if (n == null || !editable) return false;
     final copy = n.copyWith();
+    final space = currentSpaceId;
     error = null;
     await _edit((src) => src.delete(uid));
     if (error != null) return false;
-    _postUndo('Deleted status update', () => _edit((src) => src.save(copy)));
+    _postUndo('Deleted status update', () async {
+      // Only into the Space it was deleted from.
+      if (currentSpaceId != space) return;
+      await _edit((src) => src.save(copy));
+    });
     return true;
   }
 
