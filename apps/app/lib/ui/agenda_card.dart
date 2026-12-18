@@ -19,6 +19,7 @@ import 'overflow_tip.dart';
 import 'section_card.dart';
 import 'section_label.dart';
 import 'app_row.dart';
+import 'task_parts.dart' show dueDayLabel;
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -198,6 +199,7 @@ class AgendaCard extends StatelessWidget {
                 state: state,
                 feed: feed,
                 entry: e,
+                now: now,
                 showDay: s.id == 'upcoming' || e.day.isBefore(today),
               ),
           ],
@@ -224,9 +226,14 @@ class AgendaRow extends StatelessWidget {
     this.showDay = false,
     this.onOpen,
     this.feed,
+    this.now,
   });
 
   final AppState state;
+
+  /// The calendar's own clock (the wall day names a month relative to it);
+  /// null: the real one.
+  final DateTime? now;
 
   /// Home's Calendar source: the row opens in, and takes the colour of, its
   /// own workspace.
@@ -254,7 +261,8 @@ class AgendaRow extends StatelessWidget {
     final workspaceName = state.hasManySpaces
         ? state.spaceName(feed?.spaceOf[uid] ?? '')
         : null;
-    final dayText = dayLabel(entry.day).split(' ').take(2).join(' ');
+    // The shared due-day wording: the month once it is not this month.
+    final dayText = dueDayLabel(entry.day, now ?? DateTime.now());
 
     final space = feed?.spaceOf[uid];
     final otherSpace =

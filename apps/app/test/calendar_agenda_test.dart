@@ -53,6 +53,15 @@ void main() {
       expect(_agenda('task-day-late'), findsOneWidget);
     });
 
+    testWidgets('an overdue day outside this month names the month', (t) async {
+      await _calendar(
+        t,
+        tasks: [mkTask('old', summary: 'Old thing', days: -40)],
+      );
+      final shown = t.widget<Text>(_k('task-day-old'));
+      expect(shown.data, matches(RegExp(r'^\w{3} \d{1,2} [A-Z][a-z]{2}')));
+    });
+
     testWidgets('the calendar search narrows the agenda with the grid', (
       t,
     ) async {
