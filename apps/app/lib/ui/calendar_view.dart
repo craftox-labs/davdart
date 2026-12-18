@@ -522,13 +522,13 @@ class _CalendarViewState extends State<CalendarView> {
     state.setHomeDay(day);
   }
 
-  /// Switches to [scale], keeping the shown day in view: the picked day when
-  /// the new period holds it is the anchor, so Day lands on the pick and
-  /// Month on its month.
   /// Marks the month Year view scrolls to when it opens (the current one).
   final _yearReveal = GlobalKey();
   bool _revealYear = false;
 
+  /// Switches to [scale], keeping the shown day in view: the picked day when
+  /// the new period holds it is the anchor, so Day lands on the pick and
+  /// Month on its month.
   void _setScale(CalendarScale scale, DateTime selected) {
     setState(() {
       _revealYear = scale == CalendarScale.year;
