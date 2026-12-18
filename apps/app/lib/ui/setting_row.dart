@@ -122,28 +122,23 @@ class SettingSelect extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: narrowLayout(context) ? t.property.rowHeight : 0,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(t.radii.control),
+        border: Border.all(color: t.divider),
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(t.radii.control),
-          border: Border.all(color: t.divider),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: t.space.chipPaddingH,
+          vertical: t.space.chipPaddingV,
         ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: t.space.chipPaddingH,
-            vertical: t.space.chipPaddingV,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(text, style: t.type.bodyStyle),
-              SizedBox(width: t.space.inlineGapTight),
-              Icon(FLucideIcons.chevronDown, size: t.icons.sm, color: t.muted),
-            ],
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(text, style: t.type.bodyStyle),
+            SizedBox(width: t.space.inlineGapTight),
+            Icon(FLucideIcons.chevronDown, size: t.icons.sm, color: t.muted),
+          ],
         ),
       ),
     );
