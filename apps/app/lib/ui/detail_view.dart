@@ -12,6 +12,7 @@ import 'markdown_lite.dart';
 import 'parts.dart';
 import 'card_box.dart';
 import 'item_page.dart';
+import 'item_sections.dart' show ItemSection;
 import 'property/assignee_property_picker.dart' show assigneeRow;
 import 'property/date_property_picker.dart' show dateRow;
 import 'property/inline_text.dart';
@@ -344,7 +345,7 @@ class DetailView extends StatelessWidget {
         if (!folder && (draft != null || p.text.trim().isNotEmpty))
           Padding(
             padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
-            child: SectionLabel('Description'),
+            child: SectionLabel(ItemSection.description),
           ),
         if (draft != null)
           NoteEditor(state: state, draft: draft, full: full)

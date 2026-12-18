@@ -9,6 +9,7 @@ import '../state/key_nav.dart';
 import '../state/task_rules.dart' show isTaskOverdue;
 import '../state/task_draft.dart';
 import 'item_page.dart';
+import 'item_sections.dart' show ItemSection;
 import 'markdown_lite.dart';
 import 'mobile_item.dart';
 import 'note_editor.dart';
@@ -373,7 +374,7 @@ class TaskDetail extends StatelessWidget {
         if (edit || task.description.trim().isNotEmpty)
           Padding(
             padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
-            child: SectionLabel('Description'),
+            child: SectionLabel(ItemSection.description),
           ),
         _description(context, task, draft, edit, bodyTap),
       ],
@@ -416,7 +417,7 @@ class TaskDetail extends StatelessWidget {
         focusNode: draft.bodyFocus,
         commitSignal: draft.commitSignal,
         multiline: true,
-        placeholder: 'Description',
+        placeholder: ItemSection.descriptionHint,
         autoBegin: state.taskTextTargets(uid, body: true),
         onBegan: state.clearTaskTextIntent,
         onCommit: (_) => state.commitTaskText(uid),
@@ -436,7 +437,7 @@ class TaskDetail extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Description',
+                ItemSection.descriptionHint,
                 style: t.type.bodyStyle.copyWith(color: t.muted),
               ),
             ),

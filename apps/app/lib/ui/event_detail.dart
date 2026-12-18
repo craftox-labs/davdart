@@ -8,6 +8,7 @@ import '../state/event_draft.dart';
 import '../state/event_rules.dart';
 import '../state/key_nav.dart';
 import 'item_page.dart';
+import 'item_sections.dart' show ItemSection;
 import 'event_menu.dart';
 import 'event_when.dart';
 import 'markdown_lite.dart';
@@ -352,7 +353,7 @@ class EventDetail extends StatelessWidget {
         if (edit || event.description.trim().isNotEmpty)
           Padding(
             padding: EdgeInsets.only(bottom: t.space.sectionHeadGap),
-            child: SectionLabel('Description'),
+            child: SectionLabel(ItemSection.description),
           ),
         _description(context, event, draft, edit, bodyTap),
       ],
@@ -394,7 +395,7 @@ class EventDetail extends StatelessWidget {
         focusNode: draft.bodyFocus,
         commitSignal: draft.commitSignal,
         multiline: true,
-        placeholder: 'Description',
+        placeholder: ItemSection.descriptionHint,
         autoBegin: state.eventTextTargets(uid, body: true),
         onBegan: state.clearEventTextIntent,
         onCommit: (_) => state.commitEventText(uid),
@@ -414,7 +415,7 @@ class EventDetail extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Description',
+                ItemSection.descriptionHint,
                 style: t.type.bodyStyle.copyWith(color: t.muted),
               ),
             ),
