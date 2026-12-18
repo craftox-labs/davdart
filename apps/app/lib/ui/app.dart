@@ -113,14 +113,11 @@ class DavdartApp extends StatelessWidget {
             touch: isTouchPlatform,
             tokens: tokens,
           ),
-          // Toasts sit where the hand is: the bottom on a phone, the top right
-          // on desktop (the bottom right is crowded there).
+          // Toasts sit at the bottom centre on every width: never over the
+          // header, and Undo stays in reach.
           child: FToaster(
             style: .delta(
-              toastAlignment:
-                  MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint
-                  ? FToastAlignment.bottomCenter
-                  : FToastAlignment.topRight,
+              toastAlignment: FToastAlignment.bottomCenter,
               toastStyles: .delta([
                 .all(
                   .delta(
@@ -274,7 +271,7 @@ class _ShellState extends State<Shell>
       _undoToast?.dismiss();
       _undoToast = showFToast(
         context: context,
-        title: Text(u.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(u.label, maxLines: 2, overflow: TextOverflow.ellipsis),
         suffixBuilder: (_, entry) => FButton(
           key: const Key('board-undo'),
           variant: FButtonVariant.outline,
