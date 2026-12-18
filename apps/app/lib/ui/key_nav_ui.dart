@@ -101,8 +101,22 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
 
   bool _restoring = false;
 
+  /// Whether the last focus change left the focus inside a popover.
+  bool _inPopover = false;
+
   void _focusChanged() {
     final f = FocusManager.instance.primaryFocus;
+    final inPopover =
+        f != null &&
+        f.context?.findAncestorWidgetOfExactType<OverlayPortal>() != null;
+    final left = _inPopover && !inPopover;
+    _inPopover = inPopover;
+    // A popover closed (pick, Esc, outside tap) and the focus fell back on
+    // its toolbar button: Enter would reopen it and g-chords would stop. It
+    // goes back to the key catcher, so the list cursor and chords work again.
+    if (left) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _releaseSoon());
+    }
     if (f != null && f is! FocusScopeNode) return;
     _restoreSoon();
   }
