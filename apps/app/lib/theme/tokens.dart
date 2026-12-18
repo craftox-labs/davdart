@@ -567,7 +567,7 @@ class SizeTokens {
     this.calendarWeekdayRow = 16,
     this.segmentMin = 72,
     this.segmentHeight = 28,
-    this.calendarDot = 5,
+    this.calendarDot = 6,
     this.unseenDot = 6,
     this.calendarNumber = 22,
     this.calendarNumberRow = 24,

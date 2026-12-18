@@ -6,6 +6,7 @@ import 'package:davdart_app/state/entity_look.dart';
 import 'package:davdart_app/state/calendar_list_rules.dart';
 import 'package:davdart_app/state/home_calendar_rules.dart';
 import 'package:davdart_app/theme/tokens.dart';
+import 'package:davdart_app/ui/calendar_parts.dart';
 import 'package:davdart_app/ui/calendar_view.dart';
 import 'package:davdart_app/ui/motion.dart';
 import 'package:davdart_app/ui/chips.dart';
@@ -556,6 +557,32 @@ void main() {
     expect(_k('calendar-year-dot-event-2026-11-20'), findsNothing);
     expect(_k('calendar-year-dot-event-2026-11-19'), findsNothing);
     expect(_k('calendar-year-dot-task-2026-11-19'), findsNothing);
+  });
+
+  testWidgets('phone Year: weekday header per month, dots under the number', (
+    t,
+  ) async {
+    final s = await _state(t, events: [_event('e18', 'Visit', 18)]);
+    await _pump(t, s, size: const Size(360, 800));
+    await t.tap(_k('calendar-scale-year'));
+    await t.pumpAndSettle();
+    expect(find.byType(WeekdayRow), findsNWidgets(12));
+    // Today (the 18th) is the Month look, and its dot sits below the circle.
+    final day = _k('calendar-year-day-2026-11-18');
+    await t.ensureVisible(day);
+    final number = find.descendant(of: day, matching: find.byType(DayNumber));
+    final circle = t.widget<MotionFill>(
+      find.descendant(of: number, matching: find.byType(MotionFill)),
+    );
+    expect((circle.decoration as BoxDecoration).shape, BoxShape.circle);
+    expect(
+      t.getRect(_k('calendar-year-dot-event-2026-11-18')).top,
+      greaterThanOrEqualTo(t.getRect(number).bottom),
+    );
+    expect(
+      t.getSize(_k('calendar-year-dot-event-2026-11-18')).width,
+      Tokens.light.sizes.calendarDot,
+    );
   });
 
   testWidgets('Year: a day opens Day view there, a month name opens Month', (

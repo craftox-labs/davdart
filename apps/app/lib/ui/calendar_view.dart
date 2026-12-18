@@ -20,6 +20,7 @@ import '../state/tag_rules.dart';
 import '../theme/tokens.dart';
 import 'agenda_card.dart';
 import 'calendar_lanes.dart';
+import 'calendar_parts.dart';
 import 'calendar_timegrid.dart';
 import 'card_box.dart';
 import 'chips.dart';
@@ -892,7 +893,6 @@ class _CalendarViewState extends State<CalendarView> {
     required double rowHeight,
     required double viewport,
   }) {
-    final weekday = t.type.sectionLabelStyle.copyWith(color: t.muted);
     final end = start.add(Duration(days: weeks * 7));
     final spans = wide ? _spans(start, end) : const <CalendarSpan>[];
     final from = _periodStart(_scale, _anchor ?? selected, first);
@@ -1026,24 +1026,7 @@ class _CalendarViewState extends State<CalendarView> {
             )
           else ...[
             SizedBox(height: t.space.tileGap),
-            SizedBox(
-              // Fixed, so the grid's chrome (and with it the rows' shared
-              // height) is the same whatever the label font renders at.
-              height: t.sizes.calendarWeekdayRow,
-              child: Row(
-                children: [
-                  for (var i = 0; i < 7; i++)
-                    Expanded(
-                      child: Center(
-                        child: Text(
-                          weekdayName((first - 1 + i) % 7 + 1).substring(0, 2),
-                          style: weekday,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            WeekdayRow(first: first),
             SizedBox(height: t.space.tileGap),
             const HairlineRule(),
             LayoutBuilder(
@@ -1207,24 +1190,11 @@ class _CalendarViewState extends State<CalendarView> {
                     style: t.type.sectionLabelStyle.copyWith(color: t.muted),
                   ),
                 ),
-                MotionFill(
-                  key: Key('calendar-head-number-$id'),
-                  width: t.sizes.calendarNumber,
-                  height: t.sizes.calendarNumber,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected ? t.accent : null,
-                    border: isToday && !isSelected
-                        ? Border.all(color: t.accent, width: t.sizes.ring)
-                        : null,
-                  ),
-                  child: Text(
-                    '${day.day}',
-                    style: t.type.captionStrong.copyWith(
-                      color: isSelected ? t.onAccent : t.fg,
-                    ),
-                  ),
+                DayNumber(
+                  day.day,
+                  numberKey: Key('calendar-head-number-$id'),
+                  selected: isSelected,
+                  today: isToday,
                 ),
               ],
             ),
@@ -1762,8 +1732,7 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   /// The Year scale: twelve mini-months, three across on wide and one on the
-  /// phone. A day is an untouched square without its number; a day with items
-  /// carries a dot per kind, the dot rule the narrow month cell uses. A press
+  /// phone. A day is its number (the Month look) with a dot per kind under it, the dot rule the narrow month cell uses. A press
   /// on a day opens Day view there, a press on a month's name opens Month.
   Widget _yearBody(
     BuildContext context, {
@@ -1861,7 +1830,7 @@ class _CalendarViewState extends State<CalendarView> {
   }
 
   /// One month of the Year scale: its name (a press opens Month view) over
-  /// seven columns of day squares.
+  /// a weekday header and seven columns of day squares.
   Widget _miniMonth(
     BuildContext context, {
     required Tokens t,
@@ -1899,6 +1868,7 @@ class _CalendarViewState extends State<CalendarView> {
             ),
           ),
         ),
+        WeekdayRow(first: first),
         for (var w = 0; w < weeks; w++)
           Row(
             children: [
@@ -1949,65 +1919,47 @@ class _CalendarViewState extends State<CalendarView> {
           padding: EdgeInsets.all(t.borders.hairline),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: day == selected
-                  ? t.selectionFill
-                  : day.weekday >= DateTime.saturday
-                  ? t.weekendTint
-                  : null,
-              border: day == today
-                  ? Border.all(color: t.accent, width: t.sizes.ring)
-                  : null,
+              color: day.weekday >= DateTime.saturday ? t.weekendTint : null,
               borderRadius: BorderRadius.circular(t.radii.small),
             ),
-            child: Stack(
-              alignment: Alignment.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  '${day.day}',
-                  style: t.type.captionStyle.copyWith(
-                    color: day == today ? t.accent : t.muted,
+                DayNumber(
+                  day.day,
+                  selected: day == selected,
+                  today: day == today,
+                ),
+                // Under the number, never over its circle; the row is always
+                // there so the numbers of a week line up.
+                SizedBox(
+                  height: t.sizes.calendarDot,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasEvent)
+                        StatusDot(
+                          null,
+                          key: Key('calendar-year-dot-event-$id'),
+                          color:
+                              _bucketColour(t, bucket, event: true)?.solid ??
+                              t.accent,
+                          size: t.sizes.calendarDot,
+                        ),
+                      if (hasEvent && hasTask)
+                        SizedBox(width: t.space.microGap),
+                      if (hasTask)
+                        StatusDot(
+                          null,
+                          key: Key('calendar-year-dot-task-$id'),
+                          color:
+                              _bucketColour(t, bucket, event: false)?.solid ??
+                              t.statusTodo,
+                          size: t.sizes.calendarDot,
+                        ),
+                    ],
                   ),
                 ),
-                if (hasEvent || hasTask)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: t.space.microGap),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (hasEvent)
-                            StatusDot(
-                              null,
-                              key: Key('calendar-year-dot-event-$id'),
-                              color:
-                                  _bucketColour(
-                                    t,
-                                    bucket,
-                                    event: true,
-                                  )?.solid ??
-                                  t.accent,
-                              size: t.sizes.calendarDot,
-                            ),
-                          if (hasEvent && hasTask)
-                            SizedBox(width: t.space.microGap),
-                          if (hasTask)
-                            StatusDot(
-                              null,
-                              key: Key('calendar-year-dot-task-$id'),
-                              color:
-                                  _bucketColour(
-                                    t,
-                                    bucket,
-                                    event: false,
-                                  )?.solid ??
-                                  t.statusTodo,
-                              size: t.sizes.calendarDot,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -2199,28 +2151,12 @@ class _CalendarViewState extends State<CalendarView> {
     final isSelected = day == selected;
     final isToday = day == today;
     final weekend = day.weekday >= DateTime.saturday;
-    final number = MotionFill(
-      key: Key('calendar-number-$id'),
-      width: t.sizes.calendarNumber,
-      height: t.sizes.calendarNumber,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isSelected ? t.accent : null,
-        border: isToday && !isSelected
-            ? Border.all(color: t.accent, width: t.sizes.ring)
-            : null,
-      ),
-      child: Text(
-        '${day.day}',
-        style: t.type.captionStrong.copyWith(
-          color: isSelected
-              ? t.onAccent
-              : inMonth
-              ? t.fg
-              : t.muted,
-        ),
-      ),
+    final number = DayNumber(
+      day.day,
+      numberKey: Key('calendar-number-$id'),
+      selected: isSelected,
+      today: isToday,
+      muted: !inMonth,
     );
     final items = <_CellItem>[
       // A multi-day event is a bar across its days, not a chip on each.
