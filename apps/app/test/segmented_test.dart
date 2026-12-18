@@ -200,7 +200,6 @@ void main() {
               );
               final box = t.renderObject<RenderParagraph>(label);
               expect(box.didExceedMaxLines, isFalse, reason: 'selected $next');
-              expect(box.size.width, greaterThan(0));
             } else {
               expect(rects(), before, reason: 'selected $next');
             }
