@@ -288,6 +288,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final rows = <Widget>[];
+    final now = DateTime.now();
     String? last;
     for (var i = 0; i < _entries.length; i++) {
       final e = _entries[i];
@@ -309,6 +310,7 @@ class _CommandPaletteState extends State<CommandPalette> {
         _Row(
           key: _keys.putIfAbsent(i, GlobalKey.new),
           entry: e,
+          now: now,
           selected: i == _index,
           onHover: () {
             if (_index != i) setState(() => _index = i);
@@ -472,8 +474,12 @@ class _Row extends StatelessWidget {
     required this.selected,
     required this.onHover,
     required this.onTap,
+    required this.now,
   });
   final PaletteEntry entry;
+
+  /// The clock the due day is read against.
+  final DateTime now;
   final bool selected;
   final VoidCallback onHover, onTap;
 
@@ -486,7 +492,7 @@ class _Row extends StatelessWidget {
     final detail = [
       ?entry.detail,
       ?entry.project,
-      if (due != null) dueDayLabel(due, DateTime.now()),
+      if (due != null) dueDayLabel(due, now),
     ].join(paletteDetailSeparator);
     return MouseRegion(
       onEnter: (_) => onHover(),
