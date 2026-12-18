@@ -1,10 +1,13 @@
 import 'package:davdart_app/ui/surface.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 
-Future<Color?> _fill(WidgetTester t, Size size) async {
+Future<Color?> _fill(WidgetTester t, Size size, TargetPlatform p) async {
+  debugDefaultTargetPlatformOverride = p;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -30,10 +33,20 @@ Future<Color?> _fill(WidgetTester t, Size size) async {
 }
 
 void main() {
-  testWidgets('a hovered row is tinted on a pointer layout, never on touch', (
+  testWidgets('hover tints with a mouse at any width, never on touch', (
     t,
   ) async {
-    expect(await _fill(t, const Size(1280, 800)), isNotNull);
-    expect(await _fill(t, const Size(360, 800)), isNull);
+    expect(
+      await _fill(t, const Size(1280, 800), TargetPlatform.linux),
+      isNotNull,
+    );
+    expect(
+      await _fill(t, const Size(700, 800), TargetPlatform.linux),
+      isNotNull,
+    );
+    expect(
+      await _fill(t, const Size(360, 800), TargetPlatform.android),
+      isNull,
+    );
   });
 }
