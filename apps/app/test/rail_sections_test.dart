@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/tab_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/section_registry.dart';
@@ -21,23 +22,38 @@ Future<void> _end(WidgetTester t) async {
 }
 
 void main() {
-  group('rail sections', () {
-    testWidgets('a panel section persists per viewer', (t) async {
-      final prefs = MemoryStorage();
-      await pumpTasksApp(t, prefs: prefs);
-      await t.tap(_k('rail-settings'));
-      await t.pumpAndSettle();
-      expect(prefs.read('davdart.section.v1'), 'settings');
-      final s2 = AppState(
-        (await pumpTasksApp(t, prefs: prefs)).source,
-        prefs: prefs,
-      );
-      expect(s2.section, Section.settings);
+  group('navigating away from Account or Settings', () {
+    testWidgets('switching main tabs brings back the Projects panel', (
+      t,
+    ) async {
+      final s = await pumpHomeApp(t);
+      final project = DocTab.project(testProjectUid);
+      // The project's tab is the active one to begin with.
+      for (final from in [Section.account, Section.settings]) {
+        s.setSection(from);
+        await s.activateTab(null);
+        await t.pumpAndSettle();
+        expect(s.section, Section.projects, reason: '${from.name} to home');
+        s.setSection(from);
+        await s.activateTab(project);
+        await t.pumpAndSettle();
+        expect(s.section, Section.projects, reason: '${from.name} to tab');
+      }
       await _end(t);
     });
-  });
 
-  group('navigating away from Account or Settings', () {
+    testWidgets('a reload opens the Projects panel, not Account or Settings', (
+      t,
+    ) async {
+      final prefs = MemoryStorage();
+      for (final from in [Section.account, Section.settings]) {
+        prefs.write('davdart.section.v1', from.name);
+        final s = await pumpTasksApp(t, prefs: prefs);
+        expect(s.section, Section.projects, reason: from.name);
+      }
+      await _end(t);
+    });
+
     testWidgets('a page restores the Projects panel, unfolded or not', (
       t,
     ) async {

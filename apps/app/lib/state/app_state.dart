@@ -269,12 +269,7 @@ class AppState extends ChangeNotifier {
     // Home collapse prefs of headers that no longer exist.
     prefs?.remove('davdart.home.board.collapsed.v1');
     prefs?.remove('davdart.home.today.collapsed.v1');
-    final saved = prefs?.read(_sectionKey);
-    final savedSection = Section.values.firstWhere(
-      (v) => v.name == saved,
-      orElse: () => Section.projects,
-    );
-    section = _landing(savedSection);
+    section = _landing;
     sidebarCollapsed = prefs?.read(_collapsedKey) == 'true';
     final w = double.tryParse(prefs?.read(_widthKey) ?? '');
     sidebarWidth = (w == null || !w.isFinite) ? null : w;
@@ -718,7 +713,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  static const _sectionKey = 'davdart.section.v1';
   static const _collapsedKey = 'davdart.sidebar.collapsed.v1';
   static const _widthKey = 'davdart.sidebar.width.v1';
 
@@ -785,12 +779,10 @@ class AppState extends ChangeNotifier {
     return ix.projects().isNotEmpty || ix.containers().isNotEmpty;
   }
 
-  /// The section to open on: the saved one when it has a panel. A saved
-  /// Inbox, Notes, Tasks, Calendar or Overview section (one whose surface is
-  /// a page, or is retired) starts on the workspace's Projects panel; one the Space cannot
-  /// hold is resolved once it loads.
-  Section _landing(Section s) =>
-      panelSections.contains(s) ? s : Section.projects;
+  /// The section to open on: always the Projects panel. Account and Settings
+  /// are opened as an action, never restored with a reload; every other saved
+  /// section is a page (or retired) and has no panel.
+  static const _landing = Section.projects;
 
   /// [s] as the panel can show it: any other section's surface is its page,
   /// so the panel shows the workspace's Projects panel instead. Every panel
@@ -807,7 +799,6 @@ class AppState extends ChangeNotifier {
     }
     section = s;
     bulk.clear();
-    prefs?.write(_sectionKey, s.name);
     notifyListeners();
   }
 
@@ -857,17 +848,20 @@ class AppState extends ChangeNotifier {
     showHome();
   }
 
+  /// Account and Settings are places of their own: moving the main pane on to
+  /// any page (a tab, Home, a workspace page, a restore) brings back the
+  /// workspace's panel (a fold stays as it is).
+  void _leaveAccountPanel() {
+    if (section != Section.account && section != Section.settings) return;
+    section = Section.projects;
+  }
+
   void _showHomePlace() {
     // The peek belongs to the page it was opened on: leaving for Home or a
     // workspace page closes it, unless it is being edited (the draft stays).
     final peeked = peekUid;
     if (peeked != null && !isEditing(peeked)) _setPeek(null);
-    // Account and Settings are places of their own: moving on to a page
-    // brings back the workspace's panel (a fold stays as it is).
-    if (section == Section.account || section == Section.settings) {
-      section = Section.projects;
-      prefs?.write(_sectionKey, section.name);
-    }
+    _leaveAccountPanel();
     // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;
@@ -6715,6 +6709,7 @@ class AppState extends ChangeNotifier {
     // in the strip, unshown, until its workspace is opened. Nothing is booked
     // for it (see [_showPage], [_foreignPage]).
     if (_foreignPage(t)) return;
+    _leaveAccountPanel();
     if (from != t) {
       // The live scope belongs to the open workspace: a page of another one
       // has none to book here.

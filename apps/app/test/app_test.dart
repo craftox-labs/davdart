@@ -1515,17 +1515,6 @@ void main() {
       );
     });
 
-    testWidgets('the section persists in prefs', (t) async {
-      final state = await multi(t, const Size(1400, 900));
-      state.setSection(Section.settings);
-      final again = AppState(
-        filesLooseIntoGeneral: false,
-        FakeSource(sample),
-        prefs: state.prefs,
-      );
-      expect(again.section, Section.settings);
-    });
-
     testWidgets('the Spaces panel lists the user space like any', (t) async {
       final state = await multi(t, const Size(1400, 900));
       state.setSection(Section.settings);
@@ -1603,7 +1592,7 @@ void main() {
       },
     );
 
-    test('a saved panel section restores; a retired one falls back', () {
+    test('a reload lands on Projects; Account and Settings are actions', () {
       for (final saved in ['projects', 'account', 'settings']) {
         final storage = MemoryStorage();
         storage.write('davdart.section.v1', saved);
@@ -1612,8 +1601,8 @@ void main() {
             filesLooseIntoGeneral: false,
             FakeSource(sample),
             prefs: storage,
-          ).section.name,
-          saved,
+          ).section,
+          Section.projects,
           reason: saved,
         );
       }
