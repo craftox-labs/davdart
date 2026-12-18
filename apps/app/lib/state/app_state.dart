@@ -862,6 +862,12 @@ class AppState extends ChangeNotifier {
     // workspace page closes it, unless it is being edited (the draft stays).
     final peeked = peekUid;
     if (peeked != null && !isEditing(peeked)) _setPeek(null);
+    // Account and Settings are places of their own: moving on to a page
+    // brings back the workspace's panel (a fold stays as it is).
+    if (section == Section.account || section == Section.settings) {
+      section = Section.projects;
+      prefs?.write(_sectionKey, section.name);
+    }
     // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;

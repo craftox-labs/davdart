@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
 import 'package:davdart_app/data/space_catalog.dart';
 import 'package:davdart_app/state/app_state.dart';
+import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:davdart_app/ui/section_registry.dart';
 import 'package:davdart_app/ui/shell_frame.dart';
@@ -32,6 +33,28 @@ void main() {
         prefs: prefs,
       );
       expect(s2.section, Section.settings);
+      await _end(t);
+    });
+  });
+
+  group('navigating away from Account or Settings', () {
+    testWidgets('a page restores the Projects panel, unfolded or not', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t);
+      for (final from in [Section.account, Section.settings]) {
+        s.setSection(from);
+        await t.pumpAndSettle();
+        s.showWorkspacePage(WorkspacePage.tasks);
+        await t.pumpAndSettle();
+        expect(s.section, Section.projects, reason: from.name);
+        s.setSection(from);
+        s.showMyWork();
+        expect(s.section, Section.projects, reason: from.name);
+        s.setSection(from);
+        s.showInbox();
+        expect(s.section, Section.projects, reason: from.name);
+      }
       await _end(t);
     });
   });
