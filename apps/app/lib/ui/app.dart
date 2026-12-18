@@ -57,6 +57,7 @@ import 'motion.dart';
 import 'tab_strip.dart';
 import 'top_tab.dart';
 import 'theme.dart';
+import 'toast_hold.dart';
 import 'workspace_menu.dart';
 
 /// The real app: Spaces kept in browser storage. `Planning` is filled once
@@ -231,6 +232,7 @@ class _ShellState extends State<Shell>
   );
 
   FToasterEntry? _undoToast;
+  ToastTimer? _undoTimer;
 
   /// Stops the web page-visibility listener when the shell leaves.
   late final void Function() _stopVisibility;
@@ -272,20 +274,36 @@ class _ShellState extends State<Shell>
     };
     widget.state.onBoardUndo = (u) {
       if (!mounted) return;
+      _undoTimer?.cancel();
       _undoToast?.dismiss();
+      // No fixed duration: the timer waits while the pointer or the focus is
+      // on the toast.
+      final timer = _undoTimer = ToastTimer(
+        tokensOf(context).motion.undoToast,
+        () => _undoToast?.dismiss(),
+      );
       _undoToast = showFToast(
         context: context,
-        title: Text(u.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-        suffixBuilder: (_, entry) => FButton(
-          key: const Key('board-undo'),
-          variant: FButtonVariant.outline,
-          size: FButtonSizeVariant.xs,
-          mainAxisSize: MainAxisSize.min,
-          onPress: () {
-            entry.dismiss();
-            widget.state.undoBoard(u);
-          },
-          child: const Text('Undo'),
+        duration: null,
+        onDismiss: timer.cancel,
+        title: ToastHold(
+          timer: timer,
+          child: Text(u.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ),
+        suffixBuilder: (_, entry) => ToastHold(
+          timer: timer,
+          child: FButton(
+            key: const Key('board-undo'),
+            variant: FButtonVariant.outline,
+            size: FButtonSizeVariant.xs,
+            mainAxisSize: MainAxisSize.min,
+            onPress: () {
+              timer.cancel();
+              entry.dismiss();
+              widget.state.undoBoard(u);
+            },
+            child: const Text('Undo'),
+          ),
         ),
       );
     };
@@ -353,6 +371,7 @@ class _ShellState extends State<Shell>
     widget.state.syncScheduler.dispose();
     widget.state.onNotSaved = null;
     widget.state.onBoardUndo = null;
+    _undoTimer?.cancel();
     widget.state.openMenu = null;
     _dock.dispose();
     _peek.dispose();
