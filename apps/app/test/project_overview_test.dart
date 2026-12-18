@@ -163,7 +163,8 @@ void main() {
       // The update is not a plain note, anywhere a note is listed.
       expect(s.notes.any((n) => n.uid == u.uid), isFalse);
       expect(s.tree.find(u.uid), isNull);
-      expect(_k('proj-update-history'), findsNothing);
+      // One update is enough for History (it is the only delete path).
+      expect(_k('proj-update-history'), findsOneWidget);
       await t.runAsync(() => s.postUpdate('p', 'on-track', 'Back on track'));
       await t.pumpAndSettle();
       await t.ensureVisible(_k('proj-update-history'));
