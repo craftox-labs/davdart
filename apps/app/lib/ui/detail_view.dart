@@ -25,7 +25,8 @@ import 'property/property_row.dart';
 import 'property_value.dart';
 import 'property/tag_property_picker.dart';
 import 'section_label.dart';
-import 'task_parts.dart' show dueDayLabel;
+import 'chips.dart' show StatusWordPill, statusToneOf;
+import 'task_parts.dart' show DueDayChip, dueDayLabel;
 import 'theme.dart';
 import 'move_space_dialog.dart';
 import 'mobile_item.dart';
@@ -270,6 +271,16 @@ class DetailView extends StatelessWidget {
       full: full,
       selectable: draft == null,
       discussion: draft == null && !folder,
+      chips: [
+        if (status != null)
+          StatusWordPill(
+            statusWordOf(status),
+            statusToneOf(t, status),
+            key: const Key('chip-status'),
+          ),
+        if (!folder)
+          DueDayChip(p.due, key: const Key('chip-due'), now: DateTime.now()),
+      ],
       crumb: parentCrumb(state, uid),
       header: (column) => ItemHeader(
         title: note.summary,

@@ -96,9 +96,15 @@ class ItemPageBody extends StatefulWidget {
     this.discussion = true,
     this.selectable = true,
     this.bodyKey,
+    this.chips = const [],
   });
   final AppState state;
   final String uid;
+
+  /// Compact status and date chips (the shared pills) shown right under the
+  /// title on the narrow layout, which then reads title, chips, text,
+  /// Properties, Comments. Wide and peek layouts ignore them.
+  final List<Widget> chips;
 
   /// The pane showing this page: its keyboard scrolling goes to it.
   final NavArea area;
@@ -161,10 +167,27 @@ class _ItemPageBodyState extends State<ItemPageBody> {
 
   Widget _oneColumn(BuildContext context) {
     final t = tokensOf(context);
+    final phone = narrowLayout(context);
+    final chips = phone ? widget.chips : const <Widget>[];
+    final properties = [widget.properties(false), _gap(context)];
     return Column(
       children: [
         widget.crumb,
         widget.header(false),
+        if (chips.isNotEmpty)
+          Padding(
+            key: const Key('item-chips'),
+            padding: EdgeInsets.symmetric(horizontal: t.space.itemPaddingH),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: t.space.inlineGap,
+                runSpacing: t.space.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: chips,
+              ),
+            ),
+          ),
         Expanded(
           child: SelectableBody(
             enabled: widget.selectable,
@@ -184,10 +207,10 @@ class _ItemPageBodyState extends State<ItemPageBody> {
                     key: widget.bodyKey,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      widget.properties(false),
-                      _gap(context),
+                      if (!phone) ...properties,
                       ...widget.body,
                       for (final w in widget.bodyAfter) ...[_gap(context), w],
+                      if (phone) ...[_gap(context), ...properties.take(1)],
                       if (widget.discussion) ...[
                         _gap(context),
                         ..._discussion(context),

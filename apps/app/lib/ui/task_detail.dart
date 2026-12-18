@@ -27,6 +27,7 @@ import 'property_value.dart';
 import 'section_label.dart';
 import 'property/tag_property_picker.dart';
 import 'task_menu.dart';
+import 'chips.dart' show StatusWordPill, statusToneOf;
 import 'task_parts.dart';
 import 'theme.dart';
 
@@ -301,6 +302,19 @@ class TaskDetail extends StatelessWidget {
       full: full,
       selectable: draft == null,
       bodyKey: const Key('task-detail'),
+      chips: [
+        StatusWordPill(
+          statusWordOf(status),
+          statusToneOf(t, status),
+          key: const Key('chip-status'),
+        ),
+        DueChip(
+          task,
+          key: const Key('chip-due'),
+          now: now,
+          overdue: task.isClosed ? false : null,
+        ),
+      ],
       crumb: parentCrumb(state, uid),
       header: (column) => ItemHeader(
         title: task.summary,

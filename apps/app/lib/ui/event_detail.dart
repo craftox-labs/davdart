@@ -28,6 +28,7 @@ import 'property/property_trigger.dart' show PropertyPopoverGroup;
 import 'property/tag_property_picker.dart';
 import 'repeat_fields.dart';
 import 'section_label.dart';
+import 'chips.dart' show LabelChip, StatusWordPill;
 import 'theme.dart';
 
 /// An event's page (peek pane or main tab): its title, location and
@@ -258,6 +259,20 @@ class EventDetail extends StatelessWidget {
       selectable: draft == null,
       discussion: draft == null,
       bodyKey: const Key('event-detail'),
+      chips: [
+        if ((status ?? '').isNotEmpty)
+          StatusWordPill(
+            eventStatusName(status),
+            t.muted,
+            key: const Key('chip-status'),
+          ),
+        LabelChip(
+          eventWhen(event),
+          key: const Key('chip-when'),
+          color: t.muted,
+          border: t.cardBorder,
+        ),
+      ],
       crumb: parentCrumb(state, uid),
       header: (column) => ItemHeader(
         column: column,

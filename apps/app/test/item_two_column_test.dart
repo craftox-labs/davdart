@@ -161,6 +161,34 @@ void main() {
     expect(_k('property-status'), findsNothing);
   });
 
+  testWidgets('phone: title, chips, text, Properties, Comments', (t) async {
+    for (final kind in ['task', 'note', 'event']) {
+      await _open(t, kind, size: const Size(390, 900));
+      final id = switch (kind) {
+        'note' => 'n1',
+        'task' => 'k1',
+        _ => 'e1',
+      };
+      final order = [
+        _k('pane-title'),
+        _k('item-chips'),
+        _k('properties-section'),
+        _k('comments-$id'),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          _r(t, order[i]).top,
+          greaterThan(_r(t, order[i - 1]).top),
+          reason: '$kind $i',
+        );
+      }
+      expect(
+        _k('chip-status'),
+        kind == 'event' ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
   testWidgets('peek: one column, Properties open by default', (t) async {
     final s = await pumpTasksApp(
       t,
