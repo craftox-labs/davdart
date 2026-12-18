@@ -189,9 +189,10 @@ void main() {
       await _press(t, LogicalKeyboardKey.keyL);
       await _press(t, LogicalKeyboardKey.keyL);
       expect(s.nav.area, NavArea.peek);
-      // Esc goes up a level at a time.
+      // Esc goes up a level at a time; in the peek it closes the peek.
       await _press(t, LogicalKeyboardKey.escape); // hides first
       await _press(t, LogicalKeyboardKey.escape);
+      expect(s.hasPeek, isFalse);
       expect(s.nav.area, NavArea.main);
       await _press(t, LogicalKeyboardKey.escape); // hides first
       await _press(t, LogicalKeyboardKey.escape);

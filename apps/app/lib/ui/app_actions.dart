@@ -859,7 +859,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     key(
       'nav.escape',
-      'Hide the cursor and rings; leave edit mode; else move focus up one area',
+      'Hide the cursor and rings; leave edit mode; close the peek; else move focus up one area',
       'Navigation',
       const ['Esc'],
       (c) {
@@ -874,6 +874,18 @@ List<AppAction> buildActions(AppState state) {
         if (u != null) {
           s.nav.hide();
           s.leaveEdit(u);
+          return;
+        }
+        // In the peek (nothing else active), Esc dismisses the peek itself;
+        // from there the area falls back to the main one.
+        if (s.nav.area == NavArea.peek && s.hasPeek) {
+          s.nav.hide();
+          unawaited(
+            s.guarded(() {
+              s.select(null);
+              s.nav.focusArea(NavArea.main, list: navListId(s, NavArea.main));
+            }),
+          );
           return;
         }
         s.nav.up((a) => navListId(s, a));
