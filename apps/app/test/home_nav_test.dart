@@ -12,6 +12,31 @@ import 'tasks_helper.dart';
 Finder _k(String k) => find.byKey(Key(k));
 
 void main() {
+  testWidgets('a peek closes when Home or a workspace page opens', (t) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [Note(uid: 'n1', summary: 'Note one')],
+      tasks: [mkTask('t1', summary: 'Job')],
+    );
+    await s.openNote('n1', mode: OpenMode.peek);
+    expect(s.peekUid, 'n1');
+    s.showWorkspacePage(WorkspacePage.tasks);
+    expect(s.peekUid, isNull);
+    await s.openTask('t1', mode: OpenMode.peek);
+    expect(s.peekUid, 't1');
+    s.showInbox();
+    expect(s.peekUid, isNull);
+    await s.openTask('t1', mode: OpenMode.peek);
+    await s.goHome();
+    expect(s.peekUid, isNull);
+    // An item being edited keeps its peek: its draft is not dropped silently.
+    await s.openNote('n1', mode: OpenMode.peek);
+    s.startEdit('n1');
+    s.draft!.titleController.text = 'Changed';
+    s.showWorkspacePage(WorkspacePage.overview);
+    expect(s.peekUid, 'n1');
+  });
+
   testWidgets('Inbox routes land on Home, on its Inbox tab', (t) async {
     final s = await pumpTasksApp(t);
     expect(sectionDefs.any((d) => d.id == 'inbox'), isFalse);

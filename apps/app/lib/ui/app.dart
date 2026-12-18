@@ -1136,15 +1136,17 @@ class TopBar extends StatelessWidget {
       final projectUid = state.mainProjectUid;
       return PageHeaderRow(
         key: const Key('top-bar'),
-        // Home, a workspace page or a saved view names the page; a project's
-        // tab already names it, so its header has no title.
+        // Home, a workspace page, a saved view or a project names the page;
+        // a project also shows its avatar before the name.
         title: state.activeTab == null
             ? (state.workspacePage == null
                   ? homeLabel
                   : workspacePageLabel(state.workspacePage!))
-            : projectUid != null
-            ? null
             : state.mainPageTitle,
+        look: state.activeTab != null && projectUid != null
+            ? state.projectLookOf(projectUid)
+            : null,
+        avatarKey: const Key('page-title-avatar'),
         alignToPage: state.activeTab == null || projectUid != null,
         // The page's view switcher is centred in the row.
         switcherFirst: true,

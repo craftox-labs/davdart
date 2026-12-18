@@ -119,6 +119,20 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('tabs size to their titles within the token range', (t) async {
+      final s = await _pump(t);
+      s.openNoteTab('a');
+      s.openNoteTab('b');
+      await t.pumpAndSettle();
+      final sizes = Tokens.light.sizes;
+      for (final k in ['tab-n:a', 'tab-n:b']) {
+        final w = t.getSize(_k(k)).width;
+        expect(w, greaterThanOrEqualTo(sizes.tabMin), reason: k);
+        // Short titles no longer fill the widest tab.
+        expect(w, lessThan(sizes.tabMax), reason: k);
+      }
+    });
+
     testWidgets('peeking creates no strip tab; opening a note tab does', (
       t,
     ) async {

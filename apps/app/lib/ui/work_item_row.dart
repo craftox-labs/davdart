@@ -233,20 +233,23 @@ class _Cells {
     );
   }
 
+  /// The column says "Me" for the viewer's own items, so a dash only means
+  /// unassigned.
   Widget assigneeCol(BuildContext context) => _col(
     context,
     tokensOf(context).sizes.listColAssignee,
-    assigneeChip(context) ?? const EmptyCell(),
+    assigneeChip(context, mine: true) ?? const EmptyCell(),
   );
 
-  /// The assignee (the shared [AssigneeName], hidden for the viewer as on
-  /// the board), or null.
-  Widget? assigneeChip(BuildContext context) {
+  /// The assignee (the shared [AssigneeName]), or null. The stacked row's
+  /// chip leaves out the viewer, as the board does; the column ([mine])
+  /// names them.
+  Widget? assigneeChip(BuildContext context, {bool mine = false}) {
     final who = entry.assignee;
-    if (who == null || who == state.meName) return null;
+    if (who == null || (!mine && who == state.meName)) return null;
     return KeyedSubtree(
       key: Key('wt-assignee-${entry.uid}'),
-      child: AssigneeName(who),
+      child: AssigneeName(who, me: state.meName),
     );
   }
 

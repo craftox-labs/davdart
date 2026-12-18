@@ -3,6 +3,7 @@ import 'package:forui/forui.dart';
 
 import '../data/space_catalog.dart';
 import '../state/app_state.dart';
+import 'menu_row.dart' show menuActionItem;
 import 'new_space_dialog.dart';
 import 'note_menu.dart';
 import 'theme.dart';
@@ -54,16 +55,21 @@ void showSpaceSwitcher(
 ) {
   final t = tokensOf(context);
   showMenuSheet(context, vsync, title: state.currentSpaceName, (ctx, c) {
-    FItem action(String key, IconData icon, String label, VoidCallback run) =>
-        FItem(
-          key: Key(key),
-          prefix: Icon(icon, size: t.icons.md, color: t.muted),
-          title: Text(label),
-          onPress: () {
-            c.hide();
-            run();
-          },
-        );
+    FItem action(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback run, {
+      bool destructive = false,
+    }) => menuActionItem(
+      t,
+      c,
+      label,
+      icon,
+      run,
+      key: Key(key),
+      destructive: destructive,
+    );
     return [
       FItemGroup(
         children: [
@@ -111,15 +117,21 @@ void showSpaceSwitcher(
               'Workspace settings…',
               () => showEditWorkspaceDialog(context, state),
             ),
+          ],
+        ],
+      ),
+      if (!state.noWorkspace)
+        FItemGroup(
+          children: [
             action(
               'switch-delete',
               FLucideIcons.trash2,
               'Delete this workspace…',
               () => showDeleteSpaceDialog(context, state),
+              destructive: true,
             ),
           ],
-        ],
-      ),
+        ),
     ];
   });
 }

@@ -71,6 +71,7 @@ class EventContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
+      bool destructive = false,
     }) => menuActionItem(
       t,
       c,
@@ -79,6 +80,7 @@ class EventContextMenu extends StatelessWidget {
       act,
       key: key,
       afterOpen: afterOpen ? onOpen : null,
+      destructive: destructive,
     );
 
     final edit = state.eventsEditable;
@@ -165,15 +167,20 @@ class EventContextMenu extends StatelessWidget {
                 key: const Key('menu-close-right'),
               ),
           ],
-          if (edit)
+        ],
+      ),
+      if (edit)
+        FItemGroup(
+          children: [
             row(
               'Delete…',
               FLucideIcons.trash2,
               () => confirmDeleteEvent(context, state, event),
               key: const Key('menu-delete'),
+              destructive: true,
             ),
-        ],
-      ),
+          ],
+        ),
     ];
   }
 }

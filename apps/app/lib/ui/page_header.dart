@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 
+import '../state/entity_look.dart';
 import 'overflow_tip.dart';
 import 'theme.dart';
+import 'workspace_avatar.dart' show AvatarTitle;
 
 /// The desktop page header row under the tab strip: the page's title on the
 /// left, then the page's own [switcher] pill right-aligned beside the page's
@@ -16,14 +18,20 @@ class PageHeaderRow extends StatelessWidget {
     super.key,
     this.title,
     this.textKey,
+    this.look,
+    this.avatarKey,
     this.switcher,
     this.actions = const [],
     this.alignToPage = false,
     this.switcherFirst = false,
   });
 
-  /// The page's title; none when the page's tab already names it.
+  /// The page's title.
   final String? title;
+
+  /// The avatar shown before the title (a project's look), with [avatarKey].
+  final EntityLook? look;
+  final Key? avatarKey;
 
   /// The switcher is centred in the row (a project's tabs); the title, if
   /// any, sits at its left.
@@ -70,14 +78,29 @@ class PageHeaderRow extends StatelessWidget {
           final showSwitcher =
               switcher != null && c.maxWidth >= t.sizes.headerPillMin;
           final gap = SizedBox(width: t.space.md);
-          final label = Expanded(
-            child: title == null
-                ? const SizedBox.shrink()
-                : OverflowTip(
+          Widget titleRow() {
+            if (title == null) return const SizedBox.shrink();
+            final text = OverflowTip(
+              title!,
+              textKey: textKey,
+              style: t.type.titleStyle.copyWith(color: t.paneTitleColor),
+            );
+            return look == null
+                ? text
+                : AvatarTitle(
                     title!,
-                    textKey: textKey,
-                    style: t.type.titleStyle.copyWith(color: t.paneTitleColor),
-                  ),
+                    look: look!,
+                    avatarKey: avatarKey,
+                    title: text,
+                    compact: true,
+                  );
+          }
+
+          final label = Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: titleRow(),
+            ),
           );
           if (switcherFirst) {
             // The switcher sits at the centre of the row, the title (if any)
@@ -93,18 +116,7 @@ class PageHeaderRow extends StatelessWidget {
                   rtl: Directionality.of(context) == TextDirection.rtl,
                 ),
                 children: [
-                  LayoutId(
-                    id: _Slot.label,
-                    child: title == null
-                        ? const SizedBox.shrink()
-                        : OverflowTip(
-                            title!,
-                            textKey: textKey,
-                            style: t.type.titleStyle.copyWith(
-                              color: t.paneTitleColor,
-                            ),
-                          ),
-                  ),
+                  LayoutId(id: _Slot.label, child: titleRow()),
                   LayoutId(id: _Slot.pill, child: switcher!(compact)),
                   LayoutId(
                     id: _Slot.actions,

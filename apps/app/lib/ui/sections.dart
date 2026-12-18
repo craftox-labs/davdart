@@ -21,6 +21,7 @@ import 'property/property_trigger.dart';
 import 'side_panel.dart';
 import 'section_label.dart';
 import 'surface.dart';
+import 'hairline.dart';
 import 'theme.dart';
 import 'space_actions.dart';
 import 'workspace_menu.dart';
@@ -87,6 +88,15 @@ Widget _label(BuildContext context, String text) {
   );
 }
 
+/// A hairline between a panel's everyday rows and its destructive ones.
+Widget _divider(BuildContext context) {
+  final t = tokensOf(context);
+  return Padding(
+    padding: EdgeInsets.symmetric(vertical: t.space.rowGap),
+    child: HairlineRule(inset: t.space.menuRowPad),
+  );
+}
+
 Widget _item(
   IconData icon,
   String text,
@@ -94,11 +104,23 @@ Widget _item(
   bool on = false,
   String? hint,
   Key? key,
+  bool destructive = false,
 }) => FSidebarItem(
   key: key,
-  icon: Icon(icon),
+  icon: Builder(
+    builder: (context) =>
+        Icon(icon, color: destructive ? tokensOf(context).destructive : null),
+  ),
   label: hint == null
-      ? OverflowTip(text)
+      ? destructive
+            ? Builder(
+                builder: (context) => OverflowTip(
+                  text,
+                  style: tokensOf(context).type.bodyStyle
+                      .copyWith(color: tokensOf(context).destructive),
+                ),
+              )
+            : OverflowTip(text)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -328,11 +350,8 @@ class _WorkspacesGroup extends _Section {
             KeyPopoverMenu(
               menuAnchor: Alignment.topRight,
               childAnchor: Alignment.bottomRight,
-              menuBuilder: (ctx, controller, _) => [
-                for (final g in groups)
-                  if (g.isNotEmpty)
-                    FItemGroup(children: menuRows(ctx, controller, g)),
-              ],
+              menuBuilder: (ctx, controller, _) =>
+                  menuGroups(ctx, controller, groups),
               builder: (ctx, controller, _) => IconAction(
                 key: Key('space-more-${sp.id}'),
                 compact: true,
@@ -383,15 +402,23 @@ class _WorkspacesGroup extends _Section {
               onPick();
               showEditWorkspaceDialog(context, state);
             }),
+            // Destructive rows last, apart from the everyday ones.
+            _divider(context),
             _item(FLucideIcons.trash2, 'Delete this workspace…', () {
               onPick();
               showDeleteSpaceDialog(context, state);
-            }),
+            }, destructive: true),
             if (state.currentOnServer)
-              _item(FLucideIcons.cloudOff, 'Delete from server…', () {
-                onPick();
-                showDeleteFromServerDialog(context, state);
-              }, key: const Key('space-server-delete')),
+              _item(
+                FLucideIcons.cloudOff,
+                'Delete from server…',
+                () {
+                  onPick();
+                  showDeleteFromServerDialog(context, state);
+                },
+                key: const Key('space-server-delete'),
+                destructive: true,
+              ),
           ],
         ],
       ],

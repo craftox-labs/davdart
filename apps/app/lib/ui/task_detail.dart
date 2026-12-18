@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
-import '../state/event_rules.dart' show dayLabel;
+import '../state/event_rules.dart' show dayLabel, stampLabel, wallNow;
 import '../state/key_nav.dart';
 import '../state/task_rules.dart' show isTaskOverdue;
 import '../state/task_draft.dart';
@@ -289,7 +289,7 @@ class TaskDetail extends StatelessWidget {
           key: const Key('property-completed'),
           icon: FLucideIcons.check,
           label: Props.completed.label,
-          text: task.completed!.toLocal().toString().substring(0, 16),
+          text: stampLabel(wallNow(task.completed!)),
           readOnly: true,
         ),
     ];

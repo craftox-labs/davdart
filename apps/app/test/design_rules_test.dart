@@ -191,7 +191,6 @@ final _rules = <_Rule>[
     allow: {
       'lib/ui/shell_frame.dart': 1, // the panel's inner corner radius
       'lib/ui/app.dart': 1, // strip edge inset from the panel corner
-      'lib/ui/tab_strip.dart': 2, // tab widths from their parts
     },
     bad: 'padding: EdgeInsets.only(top: t.space.lg - t.space.xxs),',
   ),
@@ -740,7 +739,7 @@ final _rules = <_Rule>[
       'lib/ui/shell_frame.dart': 6,
       'lib/ui/side_panel.dart': 2,
       'lib/ui/sidebar.dart': 1,
-      'lib/ui/tab_strip.dart': 8,
+      'lib/ui/tab_strip.dart': 4,
       'lib/ui/task_detail.dart': 2,
       'lib/ui/task_menu.dart': 3,
       'lib/ui/task_parts.dart': 7,

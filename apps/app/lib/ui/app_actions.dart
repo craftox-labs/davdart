@@ -250,6 +250,8 @@ List<AppAction> buildActions(AppState state) {
         // My work is a global view: no Space is switched.
         await c.state.activateTab(null);
         c.state.showMyWork();
+        // g h opens Home on Today, not on the tab it was last on.
+        c.state.setMyWorkTab(MyWorkTab.today);
         void f() => c.state.nav.focusArea(
           NavArea.main,
           list: navListId(c.state, NavArea.main),

@@ -219,9 +219,9 @@ class _CalendarViewState extends State<CalendarView> {
   /// Redraws the now line each minute while a time scale is shown.
   Timer? _tick;
 
-  /// True once the grid has scrolled to the morning for this visit to a time
-  /// scale.
-  bool _timeSeen = false;
+  /// The scale and first day the time grid last scrolled for (null off a time
+  /// scale); a new range scrolls again.
+  String? _timeKey;
 
   /// A drag on the Week or Day grid: the day it started on, the slot it
   /// started on and the one it has reached, in minutes (null until the pointer
@@ -583,7 +583,7 @@ class _CalendarViewState extends State<CalendarView> {
         final weeks = ((lead + days) / 7).ceil();
         final end = start.add(Duration(days: weeks * 7));
         if (_scale != CalendarScale.day && _scale != CalendarScale.week) {
-          _timeSeen = false;
+          _timeKey = null;
         }
         final year = _scale == CalendarScale.year;
         final timed =
@@ -1413,14 +1413,6 @@ class _CalendarViewState extends State<CalendarView> {
     final n = days.length;
     final nowWall = wallNow(_clock());
     final nowMinute = nowWall.hour * 60 + nowWall.minute;
-    if (!_timeSeen) {
-      _timeSeen = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_timeScroll.hasClients) return;
-        final max = _timeScroll.position.maxScrollExtent;
-        _timeScroll.jumpTo((pitch * 7).clamp(0.0, max));
-      });
-    }
     double yOf(int minute) => minute / 60 * pitch;
 
     // Blocks per day.
@@ -1444,6 +1436,21 @@ class _CalendarViewState extends State<CalendarView> {
         );
       }
       blocks[d] = layOutDay(spans);
+    }
+    // Opens on the first event of the range or 08:00, whichever is earlier,
+    // with the hour's label whole under the top edge; again for every range.
+    final scrollKey = '${_scale.name}|${_id(days.first)}';
+    if (_timeKey != scrollKey) {
+      _timeKey = scrollKey;
+      final hour = firstVisibleHour([
+        for (final b in blocks.values.expand((b) => b)) b.startMinute,
+      ]);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_timeScroll.hasClients) return;
+        final max = _timeScroll.position.maxScrollExtent;
+        final room = hour == 0 ? 0.0 : t.type.captionStyle.fontSize!;
+        _timeScroll.jumpTo((yOf(hour * 60) - room).clamp(0.0, max));
+      });
     }
     final titles = <String, String>{
       for (final d in days)

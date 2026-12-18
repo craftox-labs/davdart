@@ -121,4 +121,22 @@ void main() {
     expect(x(_k('card-priority-n')), lessThan(x(_k('card-tags-n'))));
     expect(x(_k('card-tags-n')), lessThan(x(_k('card-folder-n'))));
   });
+
+  testWidgets('a card names no project on its own project\'s Board', (t) async {
+    await pumpHomeApp(
+      t,
+      notes: [
+        _card('direct', 'todo'),
+        Note(
+          uid: 'sub',
+          summary: 'Sub',
+          parentUid: testProjectUid,
+          categories: const ['kind-folder'],
+        ),
+        _card('inner', 'todo', parent: 'sub'),
+      ],
+    );
+    expect(_k('card-folder-direct'), findsNothing);
+    expect(_k('card-folder-inner'), findsOneWidget);
+  });
 }

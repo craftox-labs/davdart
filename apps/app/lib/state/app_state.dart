@@ -858,6 +858,10 @@ class AppState extends ChangeNotifier {
   }
 
   void _showHomePlace() {
+    // The peek belongs to the page it was opened on: leaving for Home or a
+    // workspace page closes it, unless it is being edited (the draft stays).
+    final peeked = peekUid;
+    if (peeked != null && !isEditing(peeked)) _setPeek(null);
     // Home is the global view: any workspace page is left.
     session.workspacePage = null;
     _myWorkOver = false;
@@ -2049,6 +2053,21 @@ class AppState extends ChangeNotifier {
 
   ActivityStamper get _stamper =>
       ActivityStamper(actor: () => meName, revertOf: () => _revertOf);
+
+  /// The sentence of [e] as the app words it: a parent by its title ("a
+  /// folder" when gone) and dates as `Tue 8 Dec`. [named] names the item.
+  String activityText(ActivityEntry e, {bool named = false, DateTime? now}) =>
+      activitySentence(
+        e,
+        named: named,
+        labelOf: (uid) => switch (findItem(uid)) {
+          Note n => n.summary,
+          Task t => t.summary,
+          Event v => v.summary,
+          _ => null,
+        },
+        valueOf: (f, v) => activityValueLabel(f, v, now),
+      );
 
   final _trailCache = <String, (int, List<ActivityEntry>)>{};
 
@@ -5017,7 +5036,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Title of the nearest folder above item [uid], or null at the top level.
-  String? folderNameOf(String uid) {
+  String? folderNameOf(String uid) => folderOf(uid)?.summary;
+
+  /// The nearest folder above item [uid], or null at the top level.
+  Note? folderOf(String uid) {
     var cur = switch (findItem(uid)) {
       Task t => t.parentUid,
       Note n => n.parentUid,
@@ -5025,7 +5047,7 @@ class AppState extends ChangeNotifier {
     };
     for (var i = 0; cur != null && i <= tasks.length + notes.length; i++) {
       final item = findItem(cur);
-      if (item is Note && AppState.isFolder(item)) return item.summary;
+      if (item is Note && AppState.isFolder(item)) return item;
       cur = item is Task
           ? item.parentUid
           : item is Note

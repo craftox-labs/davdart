@@ -144,7 +144,8 @@ class MenuRow extends StatelessWidget {
 
 /// One action row of a popup menu (note, task and event menus): a muted icon
 /// before the label; pressing it closes the menu through [c], runs [act], then
-/// [afterOpen] (the menu's own follow-up, when it has one).
+/// [afterOpen] (the menu's own follow-up, when it has one). A [destructive]
+/// row (delete, remove) takes the destructive colour.
 FItem menuActionItem(
   Tokens t,
   FPopoverController c,
@@ -156,11 +157,19 @@ FItem menuActionItem(
   bool enabled = true,
   Widget? subtitle,
   Widget? suffix,
+  bool destructive = false,
 }) => FItem(
   key: key,
   enabled: enabled,
-  prefix: Icon(icon, size: t.icons.md, color: t.muted),
-  title: Text(label),
+  prefix: Icon(
+    icon,
+    size: t.icons.md,
+    color: destructive ? t.destructive : t.muted,
+  ),
+  title: Text(
+    label,
+    style: destructive ? t.type.bodyStyle.copyWith(color: t.destructive) : null,
+  ),
   subtitle: subtitle,
   suffix: suffix,
   onPress: act == null

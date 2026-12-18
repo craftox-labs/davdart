@@ -394,7 +394,10 @@ class _Card extends StatelessWidget {
     final moreTags = allTags.length - shownTags.length;
     // A card's folder is the one it sits in, relative to the scope (the
     // project on its Board tab); the scope folder itself is not shown.
-    final folder = compact ? null : state.folderNameOf(item.uid);
+    final home = compact ? null : state.folderOf(item.uid);
+    final folder = home == null || home.uid == state.scopeUid
+        ? null
+        : home.summary;
     final snippet = compact ? '' : noteSnippet(plan.text);
     // Phone and desktop share one title size (one step under the old desktop
     // title).

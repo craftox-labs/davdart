@@ -81,31 +81,26 @@ class TabStrip extends StatelessWidget {
             padding: EdgeInsets.only(left: startPad, right: endPad),
             child: LayoutBuilder(
               builder: (context, c) {
-                // Home is sized to its content; the rest share what is left.
-                final label = TextPainter(
-                  text: TextSpan(
-                    text: state.homeTitle,
-                    style: t.type.captionStyle,
-                  ),
-                  textDirection: TextDirection.ltr,
-                  textScaler: MediaQuery.textScalerOf(context),
-                  maxLines: 1,
-                )..layout();
-                // A long Space name is cut at the widest a tab may be.
-                final homeW = math.min(
-                  t.space.md +
-                      t.icons.sm +
-                      t.space.sm +
-                      label.width.ceilToDouble() +
-                      t.space.xs +
-                      t.space.md,
-                  t.sizes.tabMax,
-                );
-                final n = math.max(tabs.length, 1);
-                final per = (((c.maxWidth - homeW - 2 * flare) / n)).clamp(
-                  t.sizes.tabMin,
-                  t.sizes.tabMax,
-                );
+                // Every tab is as wide as its content (between the least and
+                // the widest a tab may be); when they do not all fit, they
+                // shrink together towards the least, then the strip scrolls.
+                final homeW = tabWidthFor(context, state.homeTitle);
+                final natural = [
+                  for (final tab in tabs)
+                    tabWidthFor(
+                      context,
+                      state.tabTitle(tab),
+                      closable: true,
+                      dirty: state.tabDirty(tab),
+                    ),
+                ];
+                final room = c.maxWidth - homeW - 2 * flare;
+                final total = natural.fold(0.0, (a, b) => a + b);
+                final squeeze = total > room && total > 0 ? room / total : 1.0;
+                final widths = [
+                  for (final w in natural)
+                    math.max(t.sizes.tabMin, w * squeeze),
+                ];
                 return Row(
                   // Top-aligned, so tabs share the centreline of every other
                   // header control (tabStrip / 2 below the top).
@@ -147,8 +142,7 @@ class TabStrip extends StatelessWidget {
                             SizedBox(
                               width: math.min(
                                 sc.maxWidth,
-                                tabs.length * math.min(per, t.sizes.tabMax) +
-                                    2 * flare,
+                                widths.fold(0.0, (a, b) => a + b) + 2 * flare,
                               ),
                               child: SingleChildScrollView(
                                 key: const Key('tab-scroll'),
@@ -164,7 +158,7 @@ class TabStrip extends StatelessWidget {
                                         state: state,
                                         tab: tabs[i],
                                         index: i,
-                                        width: math.min(per, t.sizes.tabMax),
+                                        width: widths[i],
                                         active: active == tabs[i],
                                       ),
                                   ],
@@ -285,6 +279,7 @@ class _ReorderableTab extends StatelessWidget {
                 FLucideIcons.trash2,
                 () => state.deleteView(view.name),
                 key: const Key('menu-tab-delete-view'),
+                destructive: true,
               ),
           ],
           [
@@ -467,6 +462,32 @@ class _Box extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The width a tab needs for [title]: its icon, label, the dirty dot and the
+/// close button when [closable], between [SizeTokens.tabMin] and
+/// [SizeTokens.tabMax] (a longer title is cut at the widest).
+double tabWidthFor(
+  BuildContext context,
+  String title, {
+  bool closable = false,
+  bool dirty = false,
+}) {
+  final t = tokensOf(context);
+  final label = TextPainter(
+    text: TextSpan(
+      text: title.isEmpty ? 'Untitled' : title,
+      style: t.type.captionStyle,
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  return t.tabWidth(
+    label.width.ceilToDouble(),
+    closable: closable,
+    dirty: dirty,
+  );
 }
 
 /// One tab: icon, title, dirty dot and close button. Without [onClose] it is

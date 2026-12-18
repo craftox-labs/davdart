@@ -193,7 +193,8 @@ void main() {
         // Home is the open workspace's page, so it reads the same session.
         s.showHome();
         expect(s.sessionFor(null), same(owner));
-        expect(s.peekUid, 'b');
+        // The peek belongs to the page it was opened on: Home closes it.
+        expect(s.peekUid, isNull);
       },
     );
 
