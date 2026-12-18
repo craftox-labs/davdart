@@ -16,8 +16,8 @@ import 'note_menu.dart';
 import 'option_keys.dart';
 import 'parts.dart';
 import 'property/option_picker.dart';
-import 'property/property_row.dart';
 import 'property/property_trigger.dart';
+import 'setting_row.dart';
 import 'side_panel.dart';
 import 'section_label.dart';
 import 'surface.dart';
@@ -132,6 +132,10 @@ Widget _item(
   onPress: tap,
 );
 
+/// The side inset of a [SettingRow] in the panel.
+EdgeInsets _settingInset(BuildContext context) =>
+    EdgeInsets.symmetric(horizontal: tokensOf(context).space.md);
+
 /// A settings row that picks one of [options] in the shared picker. The
 /// [hint] shows under the row and is part of the row's own semantics.
 Widget _choiceRow<T>(
@@ -143,34 +147,28 @@ Widget _choiceRow<T>(
   required T value,
   required List<PickerOption<T>> options,
   required ValueChanged<T> onPick,
-}) => Column(
-  crossAxisAlignment: CrossAxisAlignment.stretch,
-  children: [
-    Padding(
-      padding: EdgeInsets.symmetric(horizontal: tokensOf(context).space.md),
-      child: PropertyTrigger(
-        sheetKey: Key('property-sheet-$id'),
-        hint: hint,
-        picker: (context, control) => OptionPicker<T>(
-          id: id,
-          options: options,
-          value: value,
-          onPick: (v) {
-            control.hide();
-            if (v != null) onPick(v);
-          },
-        ),
-        child: PropertyRow(
-          key: Key(id),
-          icon: icon,
-          label: label,
-          text: options.firstWhere((o) => o.value == value).label,
-          interactive: true,
-        ),
-      ),
+}) => Padding(
+  padding: _settingInset(context),
+  child: PropertyTrigger(
+    sheetKey: Key('property-sheet-$id'),
+    hint: hint,
+    picker: (context, control) => OptionPicker<T>(
+      id: id,
+      options: options,
+      value: value,
+      onPick: (v) {
+        control.hide();
+        if (v != null) onPick(v);
+      },
     ),
-    ExcludeSemantics(child: _Muted(hint)),
-  ],
+    child: SettingRow(
+      key: Key(id),
+      icon: icon,
+      label: label,
+      description: hint,
+      control: SettingSelect(options.firstWhere((o) => o.value == value).label),
+    ),
+  ),
 );
 
 /// A disabled toggle is one node of its own (the enabled one gets it from its
@@ -208,44 +206,30 @@ Widget _toggleRow(
 }) {
   final t = tokensOf(context);
   final on = onChange != null;
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: t.space.md),
-        child: Opacity(
-          opacity: on ? 1 : t.dimmed,
-          child: _semantic(
-            on: on,
-            label: label,
-            hint: hint,
-            checked: value,
-            child: PropertyRow(
-              key: Key(id),
-              icon: icon,
-              label: label,
-              hint: hint,
-              checked: value,
-              onTap: on ? () => onChange(!value) : null,
-              readOnly: !on,
-              value: Align(
-                alignment: Alignment.centerLeft,
-                child: ExcludeSemantics(
-                  child: IgnorePointer(
-                    child: FCheckbox(
-                      value: value,
-                      enabled: on,
-                      onChange: (_) {},
-                    ),
-                  ),
-                ),
-              ),
+  return Padding(
+    padding: _settingInset(context),
+    child: Opacity(
+      opacity: on ? 1 : t.dimmed,
+      child: _semantic(
+        on: on,
+        label: label,
+        hint: hint,
+        checked: value,
+        child: SettingRow(
+          key: Key(id),
+          icon: icon,
+          label: label,
+          description: hint,
+          checked: value,
+          onTap: on ? () => onChange(!value) : null,
+          control: ExcludeSemantics(
+            child: IgnorePointer(
+              child: FCheckbox(value: value, enabled: on, onChange: (_) {}),
             ),
           ),
         ),
       ),
-      ExcludeSemantics(child: _Muted(hint)),
-    ],
+    ),
   );
 }
 
@@ -606,15 +590,19 @@ class SettingsSection extends _Section {
         onChange: isTouchPlatform ? null : state.setVimEditor,
       ),
       _label(context, 'AGENTS'),
-      _item(
-        FLucideIcons.bot,
-        'Agents…',
-        () {
-          onPick();
-          showAgentsDialog(context, state);
-        },
-        hint: 'Let AI agents read or work on your boards.',
-        key: const Key('settings-agents'),
+      Padding(
+        padding: _settingInset(context),
+        child: SettingRow(
+          key: const Key('settings-agents'),
+          icon: FLucideIcons.bot,
+          label: 'Agents…',
+          description: 'Let AI agents read or work on your boards.',
+          control: const SettingChevron(),
+          onTap: () {
+            onPick();
+            showAgentsDialog(context, state);
+          },
+        ),
       ),
       _label(context, 'ABOUT'),
       const _Muted('davdart: notes and plans, kept in workspaces.'),
