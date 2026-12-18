@@ -130,6 +130,30 @@ void main() {
     });
   }
 
+  testWidgets('phone: a compact segment has the chip side padding', (t) async {
+    await _pump(
+      t,
+      Segmented<int>(
+        value: 0,
+        compact: true,
+        onChanged: (_) {},
+        segments: const [Segment(0, 'All', 'c0'), Segment(1, 'Mail', 'c1')],
+      ),
+      width: 360,
+    );
+    final label = t.getSize(
+      find.descendant(
+        of: find.byKey(const Key('c0')),
+        matching: find.text('All'),
+      ),
+    );
+    final pad = Tokens.light.space.phone.chipPaddingH;
+    expect(
+      t.getSize(find.byKey(const Key('c0'))).width,
+      closeTo(label.width + 2 * pad, 0.5),
+    );
+  });
+
   testWidgets('four icon-only segments fit a phone row', (t) async {
     await _pump(
       t,
