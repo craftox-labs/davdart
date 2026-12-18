@@ -49,3 +49,24 @@ class CardLinks extends StatelessWidget {
     );
   }
 }
+
+/// A small outlined button for an action in a card row or an empty state
+/// ("Move to today", "New note"): clearly a control, not a date or a link.
+/// A full touch target tall on the narrow layout.
+class SmallAction extends StatelessWidget {
+  const SmallAction({super.key, required this.label, required this.onPress});
+  final String label;
+  final VoidCallback? onPress;
+
+  @override
+  Widget build(BuildContext context) => touchBox(
+    context,
+    FButton(
+      variant: FButtonVariant.outline,
+      size: FButtonSizeVariant.xs,
+      mainAxisSize: MainAxisSize.min,
+      onPress: onPress,
+      child: Text(label),
+    ),
+  );
+}
