@@ -491,6 +491,10 @@ class _PeekFocusScopeState extends State<PeekFocusScope> {
 
   void _clicked() {
     if (!mounted || typingFocused() || selectableFocused()) return;
+    // A dialog or sheet on top owns the keyboard (and its own autofocus):
+    // claiming the peek's scope here would take Esc away from that route.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
     final f = FocusManager.instance.primaryFocus;
     if (f != null && f != _scope && f.ancestors.contains(_scope)) {
       f.unfocus(disposition: UnfocusDisposition.scope);

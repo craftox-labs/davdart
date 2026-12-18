@@ -165,6 +165,18 @@ void main() {
       },
     );
 
+    test('a Vim-only key is never a hint while Vim keys are off', () {
+      final edit = _a(_twoSpaces(), 'item.edit');
+      expect(edit.shortcuts, ['e']);
+      expect(edit.shortcutHint(apple: false), 'e');
+      expect(edit.shortcutHint(apple: false, vim: false), isNull);
+      expect(edit.shortcutHint(apple: true, vim: false), isNull);
+      // The global chord still names the way in.
+      final withChord = edit.withChords(['Alt+E']);
+      expect(withChord.shortcutHint(apple: false, vim: false), 'Alt+E');
+      expect(withChord.shortcutHint(apple: true, vim: false), 'Alt+E');
+    });
+
     testWidgets('selection decides the item actions', (t) async {
       final s = await pumpTasksApp(
         t,

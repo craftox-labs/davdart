@@ -294,6 +294,7 @@ Widget dateRow(
     icon: def.icon,
     label: def.label,
     value: value,
+    hint: def.pickerHint,
     picker: (context, control, apply) => DatePropertyPicker(
       id: def.id,
       value: day,

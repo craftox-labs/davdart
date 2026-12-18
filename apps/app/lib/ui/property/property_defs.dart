@@ -18,6 +18,10 @@ class PropertyDef {
 
   /// The menu entry that edits it ("Set status").
   String get setLabel => 'Set ${label.toLowerCase()}';
+
+  /// The action a tap on this property reads out ("Set status"): an unset
+  /// chip shows "Status —", a label that names no action of its own.
+  String get pickerHint => setLabel;
 }
 
 /// Every property the pickers edit.

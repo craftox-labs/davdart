@@ -145,15 +145,26 @@ extension BulkActions on AppState {
   /// Deletes ONE task or note by [uid] (the dialog asks first) and posts the
   /// Undo toast. The user's bulk selection is left alone.
   Future<bool> deleteOne(String uid) async {
+    // A bulk run owns its one combined Undo: a single delete joining the
+    // batch would be counted, dropped or left without an Undo of its own.
+    if (_undoBatch != null) return false;
     final title = switch (findItem(uid)) {
       Task t => t.summary,
       Note n => n.summary,
       _ => null,
     };
     if (title == null) return false;
+    final src = source;
     final undo = await _deleteItem(uid);
-    if (undo == null) return false;
-    _postUndo('Deleted "$title"', undo);
+    // A failed write can leave the item unchanged and still return true (see
+    // `_runBulk`), and a Space opened meanwhile owns its own items: neither
+    // gets an Undo.
+    if (undo == null || error != null || session.stale(src)) return false;
+    _postUndo('Deleted "$title"', () async {
+      // The toast can outlive the Space it was posted in.
+      if (session.stale(src)) return;
+      await undo();
+    });
     return true;
   }
 

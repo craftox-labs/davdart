@@ -2,8 +2,10 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/item_sections.dart';
 import 'package:davdart_app/ui/list_page_parts.dart' show ChevronToggle;
+import 'package:davdart_app/ui/property/property_defs.dart';
 import 'package:davdart_app/ui/property/property_row.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -195,8 +197,13 @@ void main() {
   testWidgets('phone: an unset due is a prompt chip that opens the picker', (
     t,
   ) async {
+    final handle = t.ensureSemantics();
     await _open(t, 'task', size: const Size(390, 900));
     expect(find.text('Due —'), findsOneWidget);
+    final node = t.getSemantics(_k('chip-due'));
+    expect(node.hint, Props.due.setLabel);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
     await t.tap(_k('chip-due'));
     await t.pumpAndSettle();
     expect(_k('property-sheet-due'), findsOneWidget);

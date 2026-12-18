@@ -24,6 +24,7 @@ class PropertyPicker<T> extends StatefulWidget {
     this.value,
     this.placeholder = unsetValue,
     this.anchor,
+    this.hint,
   });
 
   /// Names the row, its sheet and its options (`property-<id>`,
@@ -53,6 +54,9 @@ class PropertyPicker<T> extends StatefulWidget {
   /// Shown instead of the row: the same picker opens from it (a chip).
   final Widget? anchor;
 
+  /// The tap node's action, read out where the child names no verb.
+  final String? hint;
+
   @override
   State<PropertyPicker<T>> createState() => _PropertyPickerState<T>();
 }
@@ -79,6 +83,7 @@ class _PropertyPickerState<T> extends State<PropertyPicker<T>> {
   @override
   Widget build(BuildContext context) => PropertyTrigger(
     sheetKey: Key('property-sheet-${widget.id}'),
+    hint: widget.hint,
     onOpen: () async {
       await widget.state.flushEdit(widget.uid);
     },

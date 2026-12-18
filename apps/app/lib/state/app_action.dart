@@ -119,24 +119,27 @@ class AppAction {
   /// The label to show beside the title: the Cmd one on Apple platforms,
   /// else the first other one. Where there is no modifier shortcut it is the
   /// first key the help lists (a bare key that works: Vim keys count only
-  /// while [vim] is on), else the global chord.
+  /// while [vim] is on), else the global chord. With Vim off no branch names
+  /// a key that no longer has a binding.
   String? shortcutHint({required bool apple, bool vim = true}) {
-    if (!shortcuts.any((s) => s.contains('+'))) {
-      final bare = shortcuts
-          .where((s) => isBareKeyLabel(s) && (vim || !isVimLabel(s)))
-          .firstOrNull;
-      if (bare != null) return bare;
-      if (chords.isNotEmpty) {
-        return apple ? chords.first.replaceAll('Cmd+', '⌘') : chords.first;
-      }
+    final shown = [
+      for (final s in shortcuts)
+        if (vim || !isVimLabel(s)) s,
+    ];
+    String? chord() => chords.isEmpty
+        ? null
+        : apple
+        ? chords.first.replaceAll('Cmd+', '⌘')
+        : chords.first;
+    if (!shown.any((s) => s.contains('+'))) {
+      return shown.where(isBareKeyLabel).firstOrNull ?? chord();
     }
-    if (shortcuts.isEmpty) return null;
-    for (final s in shortcuts) {
+    for (final s in shown) {
       if (s.startsWith('Cmd') == apple) {
         return apple ? s.replaceFirst('Cmd+', '⌘') : s;
       }
     }
-    return shortcuts.first;
+    return shown.first;
   }
 }
 

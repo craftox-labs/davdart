@@ -72,6 +72,8 @@ Future<void> moveNoteToSpace(
         ActionButton(
           'Move',
           key: const Key('space-move-confirm'),
+          // The dialog is destructive so Cancel stays, but moving is safe.
+          destructive: false,
           onPress: (ctx) => Navigator.of(ctx).pop(true),
         ),
       ],

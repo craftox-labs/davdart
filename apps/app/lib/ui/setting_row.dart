@@ -4,6 +4,9 @@ import 'package:forui/forui.dart';
 import 'surface.dart';
 import 'theme.dart';
 
+/// No least height: the content's own size decides it.
+const double _noMinHeight = 0;
+
 /// The one row of a settings list: the [icon], the [label] with its
 /// [description] under it (wrapping, never cut), and a visible [control] at
 /// the right edge, vertically on the label's line. A row with [onTap] is one
@@ -53,7 +56,7 @@ class _SettingRowState extends State<SettingRow> {
     // own around it.
     final controlMin = control is SettingSelect
         ? SettingSelect.minHeight(context)
-        : 0.0;
+        : _noMinHeight;
     final controlH = controlMin > line ? controlMin : line;
     final lead = (controlH - line) / 2;
     final row = Surface(
@@ -137,8 +140,9 @@ class SettingSelect extends StatelessWidget {
 
   /// The select's least height: a property row on a phone (a touch target),
   /// its content's own on desktop.
-  static double minHeight(BuildContext context) =>
-      narrowLayout(context) ? tokensOf(context).property.rowHeightTouch : 0;
+  static double minHeight(BuildContext context) => narrowLayout(context)
+      ? tokensOf(context).property.rowHeightTouch
+      : _noMinHeight;
 
   @override
   Widget build(BuildContext context) {

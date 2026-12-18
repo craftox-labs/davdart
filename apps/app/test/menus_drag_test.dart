@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 
 import 'tasks_helper.dart';
 
@@ -424,6 +425,17 @@ void main() {
       expect(find.text('Move folder?'), findsOneWidget);
       expect(find.textContaining('"Other"'), findsOneWidget);
       expect(s.tree.find('f'), isNotNull);
+      // The dialog keeps Cancel, but the safe Move is not destructive red.
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(
+        t.widget<FButton>(
+          find.descendant(
+            of: _k('space-move-confirm'),
+            matching: find.byType(FButton),
+          ),
+        ).variant,
+        FButtonVariant.primary,
+      );
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(s.tree.find('f'), isNotNull);
