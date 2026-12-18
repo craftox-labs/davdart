@@ -220,6 +220,8 @@ class _MenuPanel extends StatelessWidget {
             Flexible(
               child: SingleChildScrollView(
                 key: Key('$keyName-menu'),
+                // The last row scrolls clear of the footer.
+                padding: EdgeInsets.only(bottom: t.space.inlineGap),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
