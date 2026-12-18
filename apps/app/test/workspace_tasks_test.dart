@@ -107,6 +107,43 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('the Assignee column says Me for my own task, not a dash', (
+    t,
+  ) async {
+    final s = await _app(
+      t,
+      tasks: [
+        mkTask('mine', summary: 'Mine', days: 1),
+        mkTask('theirs', summary: 'Theirs', days: 1),
+        mkTask('free', summary: 'Free', days: 1),
+      ],
+    );
+    await t.runAsync(() async {
+      await s.setAssignee('mine', s.meName);
+      await s.setAssignee('theirs', 'sam');
+    });
+    await t.pumpAndSettle();
+    expect(
+      t
+          .widget<Text>(
+            find.descendant(
+              of: _k('wt-assignee-mine'),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      'Me',
+    );
+    expect(
+      find.descendant(
+        of: _k('wt-assignee-theirs'),
+        matching: find.text('@sam'),
+      ),
+      findsOneWidget,
+    );
+    expect(_k('wt-assignee-free'), findsNothing);
+  });
+
   testWidgets('the Filter Tags section narrows the list and clears', (t) async {
     await _app(
       t,

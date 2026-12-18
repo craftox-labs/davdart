@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
+import 'property/assignee_property_picker.dart' show assigneeLabel;
 import 'theme.dart';
 
 /// The one still dot: a small filled circle in the accent colour, no number,
@@ -83,8 +84,12 @@ class AssigneeLabel extends StatelessWidget {
 /// The one presentation of an assignee: `@name`, muted, one line. The board
 /// card, the list rows and the Tasks view's Assignee column all draw it.
 class AssigneeName extends StatelessWidget {
-  const AssigneeName(this.name, {super.key});
+  const AssigneeName(this.name, {super.key, this.me});
   final String name;
+
+  /// The viewer's own name: an assignee equal to it reads "Me", as on the
+  /// item's page.
+  final String? me;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +98,7 @@ class AssigneeName extends StatelessWidget {
       label: 'Assigned to $name',
       excludeSemantics: true,
       child: Text(
-        '@$name',
+        assigneeLabel(name, me ?? '') ?? '',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: t.type.captionStyle.copyWith(color: t.muted),
