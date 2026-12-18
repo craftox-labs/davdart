@@ -516,6 +516,18 @@ void main() {
     expect(_k('calendar-day-2026-12-2'), findsOneWidget);
   });
 
+  testWidgets('Year opens scrolled to the current month on a phone', (t) async {
+    final s = await _state(t);
+    await _pump(t, s, size: const Size(360, 800));
+    await t.tap(_k('calendar-scale-year'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final nov = t.getRect(_k('calendar-year-month-11'));
+    expect(nov.top, greaterThanOrEqualTo(0));
+    expect(nov.bottom, lessThanOrEqualTo(800));
+    expect(t.getRect(_k('calendar-year-month-1')).bottom, lessThan(0));
+  });
+
   testWidgets('Year shows twelve mini-months with a dot per kind', (t) async {
     final s = await _state(
       t,
@@ -622,7 +634,8 @@ void main() {
       t.getTopLeft(_k('calendar-year-month-2')).dy,
       greaterThan(t.getTopLeft(_k('calendar-year-month-1')).dy),
     );
-    // Week: header, bars and blocks.
+    // Week: header, bars and blocks (Year opened scrolled to its month).
+    await t.ensureVisible(_k('calendar-scale-week'));
     await t.tap(_k('calendar-scale-week'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
@@ -910,7 +923,13 @@ void main() {
     );
     await t.tap(_k('calendar-day-2026-11-20'));
     await t.pumpAndSettle();
-    expect(find.text('Fri 20 Nov'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: _k('calendar-day-card'),
+        matching: find.text('Fri 20 Nov'),
+      ),
+      findsOneWidget,
+    );
     expect(_k('calendar-empty'), findsNothing);
     final card = find.ancestor(
       of: find.text('Review'),

@@ -525,8 +525,13 @@ class _CalendarViewState extends State<CalendarView> {
   /// Switches to [scale], keeping the shown day in view: the picked day when
   /// the new period holds it is the anchor, so Day lands on the pick and
   /// Month on its month.
+  /// Marks the month Year view scrolls to when it opens (the current one).
+  final _yearReveal = GlobalKey();
+  bool _revealYear = false;
+
   void _setScale(CalendarScale scale, DateTime selected) {
     setState(() {
+      _revealYear = scale == CalendarScale.year;
       _scale = scale;
       _anchor = scale == CalendarScale.month ? _monthOf(selected) : selected;
     });
@@ -1800,6 +1805,28 @@ class _CalendarViewState extends State<CalendarView> {
     required Map<DateTime, DayBucket> buckets,
     required int across,
   }) {
+    // Opening Year view scrolls to the current month (or the picked one in
+    // another year), so December is not left below the fold.
+    final reveal = today.year == year
+        ? today.month
+        : selected.year == year
+        ? selected.month
+        : 1;
+    if (_revealYear) {
+      _revealYear = false;
+      if (narrowLayout(context)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final c = _yearReveal.currentContext;
+          if (c != null && c.mounted) {
+            // Only as far as needed (the phone page scrolls as one).
+            Scrollable.ensureVisible(
+              c,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          }
+        });
+      }
+    }
     return Padding(
       key: const Key('calendar-year'),
       padding: EdgeInsets.only(top: t.space.inlineGap),
@@ -1817,6 +1844,7 @@ class _CalendarViewState extends State<CalendarView> {
                       context,
                       t: t,
                       month: DateTime.utc(year, row * across + col + 1),
+                      reveal: row * across + col + 1 == reveal,
                       first: first,
                       today: today,
                       selected: selected,
@@ -1838,6 +1866,7 @@ class _CalendarViewState extends State<CalendarView> {
     BuildContext context, {
     required Tokens t,
     required DateTime month,
+    required bool reveal,
     required int first,
     required DateTime today,
     required DateTime selected,
@@ -1848,6 +1877,7 @@ class _CalendarViewState extends State<CalendarView> {
     final weeks = ((lead + days) / 7).ceil();
     final name = monthName(month.month, full: true);
     return Column(
+      key: reveal ? _yearReveal : null,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Align(
