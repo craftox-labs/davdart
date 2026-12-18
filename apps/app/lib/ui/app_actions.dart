@@ -572,6 +572,7 @@ List<AppAction> buildActions(AppState state) {
       id: 'item.delete',
       title: 'Delete selected item',
       group: 'Selected item',
+      destructive: true,
       keywords: const ['remove', 'trash', 'note', 'task', 'event'],
       shortcuts: const ['D'],
       enabled: _canEditTarget,

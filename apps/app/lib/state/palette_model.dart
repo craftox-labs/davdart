@@ -76,11 +76,26 @@ const contextActionIds = [
   'item.delete',
 ];
 
-/// The rows for [query]: with no query, the actions for the open item, the
-/// recently opened items, then the enabled actions with the [recents] first
-/// (grouped by their own group); with one, matching actions
-/// then matching notes, tasks and events of the open Space. Opening an item
-/// goes through [AppState.openMode].
+/// [actions] with the destructive ones moved to the end of their group, the
+/// groups kept in the order they first appear.
+List<AppAction> _destructiveLast(Iterable<AppAction> actions) {
+  final byGroup = <String, List<AppAction>>{};
+  for (final a in actions) {
+    (byGroup[a.group] ??= []).add(a);
+  }
+  return [
+    for (final g in byGroup.values) ...[
+      ...g.where((a) => !a.destructive),
+      ...g.where((a) => a.destructive),
+    ],
+  ];
+}
+
+/// The rows for [query]: with no query, the recently opened items, then the
+/// enabled actions with the [recents] first (grouped by their own group), and
+/// the actions for the open item last; with one, matching notes, tasks and
+/// events of the open Space, then matching actions. Destructive actions close
+/// their section. Opening an item goes through [AppState.openMode].
 List<PaletteEntry> paletteEntries(
   AppState state,
   List<AppAction> actions,
@@ -154,56 +169,60 @@ List<PaletteEntry> paletteEntries(
     ];
     final commandsOnly = mode == PaletteMode.commands;
     return [
-      for (final a in context) of(a, 'This item'),
       if (!commandsOnly)
         for (final uid in state.recentItemUids())
           _itemHit(state, paletteRecentItems, state.findItem(uid)),
-      for (final a in recent) of(a, paletteRecentCommands),
+      for (final a in _destructiveLast(recent)) of(a, paletteRecentCommands),
       for (final a in suggested) of(a, 'Suggested'),
-      for (final a in on)
-        if (!recent.contains(a) &&
-            !context.contains(a) &&
-            !suggested.contains(a))
-          of(a, a.group),
+      for (final a in _destructiveLast([
+        for (final a in on)
+          if (!recent.contains(a) &&
+              !context.contains(a) &&
+              !suggested.contains(a))
+            a,
+      ]))
+        of(a, a.group),
+      for (final a in context) of(a, 'This item'),
     ];
   }
-  final out = <PaletteEntry>[
-    for (final a in rankBy(
-      q,
-      on,
-      (a) => a.title,
-      (a) => [...a.keywords, a.group],
-    ))
-      of(a, 'Actions'),
+  final ranked = rankBy(q, on, (a) => a.title, (a) => [...a.keywords, a.group]);
+  final commands = [
+    for (final a in ranked)
+      if (!a.destructive) a,
+    for (final a in ranked)
+      if (a.destructive) a,
   ];
-  if (mode == PaletteMode.commands) return out;
-  out.addAll(
-    rankBy(
-      q,
-      [
-        for (final n in state.notes)
-          if (!isViewNote(n) && !isThreadNote(n) && !AppState.isFolder(n)) n,
-      ],
-      (n) => n.summary,
-      (n) => [n.description],
-    ).take(maxItemHits).map((n) => _itemHit(state, 'Notes', n)),
-  );
-  out.addAll(
-    rankBy(
-      q,
-      state.tasks,
-      (t) => t.summary,
-      (t) => [t.description],
-    ).take(maxItemHits).map((t) => _itemHit(state, 'Tasks', t)),
-  );
-  out.addAll(
-    rankBy(
-      q,
-      state.events,
-      (e) => e.summary,
-      (e) => [e.description, e.location],
-    ).take(maxItemHits).map((e) => _itemHit(state, 'Events', e)),
-  );
+  final out = <PaletteEntry>[];
+  if (mode != PaletteMode.commands) {
+    out.addAll(
+      rankBy(
+        q,
+        [
+          for (final n in state.notes)
+            if (!isViewNote(n) && !isThreadNote(n) && !AppState.isFolder(n)) n,
+        ],
+        (n) => n.summary,
+        (n) => [n.description],
+      ).take(maxItemHits).map((n) => _itemHit(state, 'Notes', n)),
+    );
+    out.addAll(
+      rankBy(
+        q,
+        state.tasks,
+        (t) => t.summary,
+        (t) => [t.description],
+      ).take(maxItemHits).map((t) => _itemHit(state, 'Tasks', t)),
+    );
+    out.addAll(
+      rankBy(
+        q,
+        state.events,
+        (e) => e.summary,
+        (e) => [e.description, e.location],
+      ).take(maxItemHits).map((e) => _itemHit(state, 'Events', e)),
+    );
+  }
+  out.addAll([for (final a in commands) of(a, 'Actions')]);
   return out;
 }
 

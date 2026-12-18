@@ -3115,7 +3115,7 @@ class AppState extends ChangeNotifier {
   late final SeenStore _seenStore = SeenStore(prefs);
   late final RecentItems _recentItems = RecentItems(prefs);
   Set<String>? _unseenCache;
-  String? _lastOpened;
+  String? _lastMain, _lastPeek;
 
   /// The uid of the item open on a full page, else the peek's, else null.
   String? get openItemUid {
@@ -3170,17 +3170,21 @@ class AppState extends ChangeNotifier {
 
   /// Opened items are seen and remembered for the palette. Runs inside
   /// [notifyListeners], so it never notifies itself.
+  String? _loaded(String? uid) =>
+      uid != null && findItem(uid) != null ? uid : null;
+
   void _trackOpened() {
-    final u = openItemUid;
-    if (u == _lastOpened) return;
-    _lastOpened = u;
-    if (u == null) return;
-    // Only items someone else made need a seen mark: browsing never fills it.
-    final item = findItem(u);
-    if (item != null && createdByOther(_extraLines(item), actorName)) {
-      _markSeen([u]);
+    // The main item and a peeked one can both be showing: both are opened.
+    final main = _loaded(mainItemUid);
+    final peek = _loaded(hasPeek ? peekUid : null);
+    for (final (u, last) in [(main, _lastMain), (peek, _lastPeek)]) {
+      if (u == null || u == last) continue;
+      // Only items someone else made need a seen mark: browsing never fills it.
+      if (createdByOther(_extraLines(findItem(u)!), actorName)) _markSeen([u]);
+      _recentItems.add(_spaceKey, u);
     }
-    _recentItems.add(_spaceKey, u);
+    _lastMain = main;
+    _lastPeek = peek;
   }
 
   // What the Space has loaded so far: a partial load must never make the
