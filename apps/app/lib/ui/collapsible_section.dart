@@ -178,6 +178,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                             dim: !_hasContent,
                           ),
                           slot: widget.leading,
+                          touchSlot: false,
                           reserveCheck: widget.reserveLeadCheck,
                         ),
                         title: widget.title,

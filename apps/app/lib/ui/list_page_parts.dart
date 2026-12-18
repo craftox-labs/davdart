@@ -42,7 +42,13 @@ class GroupFolds {
 /// column starts. One width for the header and the rows, so a group label
 /// lines up with the titles under it.
 class ListLead extends StatelessWidget {
-  const ListLead({super.key, this.glyph, this.slot, this.reserveCheck = false});
+  const ListLead({
+    super.key,
+    this.glyph,
+    this.slot,
+    this.reserveCheck = false,
+    this.touchSlot = true,
+  });
 
   /// The glyph slot: centred in [SizeTokens.listGlyph], the width of the row
   /// icons, the group chevrons and the fold-all button.
@@ -50,6 +56,11 @@ class ListLead extends StatelessWidget {
 
   /// The check slot beside it (a task's checkbox).
   final Widget? slot;
+
+  /// The slot holds a control (a checkbox) that gets a touch-sized hit box on
+  /// the narrow layout; false for a plain mark (a status dot), which stays in
+  /// its slot there as on desktop.
+  final bool touchSlot;
 
   /// Keeps the check slot's room when this row has no checkbox, so a list that
   /// mixes tasks and notes still starts every title at one x.
@@ -73,7 +84,7 @@ class ListLead extends StatelessWidget {
     // Narrow: the checkbox's touch-sized hit box is laid over the lead's right
     // end (it only covers the glyph column's edge), so the row's geometry and
     // the checkbox's look stay as on desktop.
-    final overlay = slot != null && narrowLayout(context);
+    final overlay = touchSlot && slot != null && narrowLayout(context);
     final row = Row(
       children: [
         SizedBox(width: t.sizes.listGlyph, child: glyph),

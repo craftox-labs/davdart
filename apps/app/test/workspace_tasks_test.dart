@@ -2,6 +2,7 @@ import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/card_box.dart';
+import 'package:davdart_app/ui/chips.dart' show StatusDot;
 import 'package:davdart_app/ui/empty_cell.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:davdart_app/ui/property/property_defs.dart' show statusWordOf;
@@ -502,6 +503,26 @@ void main() {
       await t.pump(const Duration(seconds: 1));
     });
   }
+
+  testWidgets('the status dot has the same room before its label on a phone '
+      'as on desktop', (t) async {
+    final gaps = <double>[];
+    for (final size in [const Size(1280, 900), const Size(390, 900)]) {
+      await _app(t, size: size);
+      final head = _k('wt-group-status-todo-toggle');
+      final dot = t.getRect(
+        find.descendant(of: head, matching: find.byType(StatusDot)),
+      );
+      final label = t.getRect(
+        find.descendant(of: head, matching: find.byType(Text)).first,
+      );
+      final dotSize = tokensOf(t.element(head)).sizes.statusDot;
+      gaps.add(label.left - (dot.center.dx + dotSize / 2));
+    }
+    expect(gaps.last, greaterThan(0));
+    expect(gaps.last, closeTo(gaps.first, 0.5));
+    await t.pump(const Duration(seconds: 1));
+  });
 
   testWidgets('the Group selector never shifts its neighbours', (t) async {
     await _app(t);
