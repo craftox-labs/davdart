@@ -155,10 +155,51 @@ void main() {
     await _open(t, 'task', size: const Size(600, 900), propertiesOpen: false);
     expect(_k('item-rail'), findsNothing);
     expect(_k('properties-section'), findsOneWidget);
-    expect(_k('property-status'), findsOneWidget);
+    expect(_k('property-priority'), findsOneWidget);
     await t.tap(_k('properties-toggle'));
     await t.pumpAndSettle();
-    expect(_k('property-status'), findsNothing);
+    expect(_k('property-priority'), findsNothing);
+  });
+
+  testWidgets('phone: title, chips, text, Properties, Comments', (t) async {
+    for (final kind in ['task', 'note', 'event']) {
+      await _open(t, kind, size: const Size(390, 900));
+      final id = switch (kind) {
+        'note' => 'n1',
+        'task' => 'k1',
+        _ => 'e1',
+      };
+      final order = [
+        _k('pane-title'),
+        _k('item-chips'),
+        _k('properties-section'),
+        _k('comments-$id'),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(
+          _r(t, order[i]).top,
+          greaterThan(_r(t, order[i - 1]).top),
+          reason: '$kind $i',
+        );
+      }
+      expect(
+        _k('chip-status'),
+        kind == 'event' ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('phone: a chip opens the same picker as its row did', (t) async {
+    await _open(t, 'task', size: const Size(390, 900));
+    await t.tap(_k('chip-status'));
+    await t.pumpAndSettle();
+    expect(_k('property-sheet-status'), findsOneWidget);
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    await _open(t, 'event', size: const Size(390, 900));
+    await t.tap(_k('chip-when'));
+    await t.pumpAndSettle();
+    expect(_k('property-sheet-when'), findsOneWidget);
   });
 
   testWidgets('peek: one column, Properties open by default', (t) async {

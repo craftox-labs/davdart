@@ -15,8 +15,13 @@ import 'chips.dart';
 import 'menu_row.dart';
 import 'parts.dart';
 import 'empty_state.dart';
+import 'home_board.dart' show eventKindIcon, kindIcon;
 import 'section_label.dart';
+import 'task_parts.dart' show dueDayLabel;
 import 'theme.dart';
+
+/// Between the parts of a result's secondary text.
+const paletteDetailSeparator = ' \u00b7 ';
 
 bool get _apple =>
     defaultTargetPlatform == TargetPlatform.macOS ||
@@ -283,6 +288,7 @@ class _CommandPaletteState extends State<CommandPalette> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final rows = <Widget>[];
+    final now = DateTime.now();
     String? last;
     for (var i = 0; i < _entries.length; i++) {
       final e = _entries[i];
@@ -304,6 +310,7 @@ class _CommandPaletteState extends State<CommandPalette> {
         _Row(
           key: _keys.putIfAbsent(i, GlobalKey.new),
           entry: e,
+          now: now,
           selected: i == _index,
           onHover: () {
             if (_index != i) setState(() => _index = i);
@@ -375,6 +382,13 @@ class _CommandPaletteState extends State<CommandPalette> {
                       onPress: () => _setMode(_mode.next),
                       child: TagChip(_mode.label, fieldCorners: true),
                     ),
+                    if (narrow)
+                      IconAction(
+                        key: const Key('palette-close'),
+                        tooltip: 'Close',
+                        icon: FLucideIcons.x,
+                        onPress: () => Navigator.of(context).pop(),
+                      ),
                   ],
                 ),
               ),
@@ -394,19 +408,21 @@ class _CommandPaletteState extends State<CommandPalette> {
                   child: results,
                 ),
               ),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: t.space.cardGap,
-                vertical: t.space.rowGap,
+            // The footer names keys a phone does not have.
+            if (!narrow)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: t.space.cardGap,
+                  vertical: t.space.rowGap,
+                ),
+                child: Text(
+                  _mode == PaletteMode.projects
+                      ? 'Enter go to project, Esc close'
+                      : '/ all Spaces, > commands, Tab switch mode',
+                  key: const Key('palette-hint'),
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
               ),
-              child: Text(
-                _mode == PaletteMode.projects
-                    ? 'Enter go to project, Esc close'
-                    : '/ all Spaces, > commands, Tab switch mode',
-                key: const Key('palette-hint'),
-                style: t.type.captionStyle.copyWith(color: t.muted),
-              ),
-            ),
           ],
         ),
       ),
@@ -458,14 +474,26 @@ class _Row extends StatelessWidget {
     required this.selected,
     required this.onHover,
     required this.onTap,
+    required this.now,
   });
   final PaletteEntry entry;
+
+  /// The clock the due day is read against.
+  final DateTime now;
   final bool selected;
   final VoidCallback onHover, onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final kind = entry.kind;
+    final due = entry.due;
+    // Secondary text: the Space of a cross-Space hit, the project, the due day.
+    final detail = [
+      ?entry.detail,
+      ?entry.project,
+      if (due != null) dueDayLabel(due, now),
+    ].join(paletteDetailSeparator);
     return MouseRegion(
       onEnter: (_) => onHover(),
       child: FTappable(
@@ -478,9 +506,25 @@ class _Row extends StatelessWidget {
             selected: selected,
             label: entry.title.isEmpty ? 'Untitled' : entry.title,
             labelColor: t.fg,
-            detail: entry.detail,
+            leading: kind == null
+                ? null
+                : Padding(
+                    padding: EdgeInsets.only(right: t.space.inlineGap),
+                    child: Icon(
+                      switch (kind) {
+                        PaletteKind.note => kindIcon(false),
+                        PaletteKind.task => kindIcon(true),
+                        PaletteKind.event => eventKindIcon,
+                      },
+                      key: Key('palette-kind-${entry.uid}'),
+                      size: t.icons.lg,
+                      color: t.muted,
+                    ),
+                  ),
+            detail: detail.isEmpty ? null : detail,
             detailKey: Key('palette-space-${entry.uid}'),
-            hint: entry.hint,
+            // Key hints are for a keyboard; a phone has none.
+            hint: narrowLayout(context) ? null : entry.hint,
           ),
         ),
       ),

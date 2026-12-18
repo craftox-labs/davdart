@@ -195,6 +195,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
             if (ix.projectOf(folder.uid)?.uid == folder.uid && state.editable)
               [
                 ?pinItem(state, folder),
+                ?newTaskInsideItem(context, state, folder),
                 NoteMenuItem(
                   'Settings…',
                   FLucideIcons.settings,

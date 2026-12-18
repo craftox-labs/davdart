@@ -23,6 +23,7 @@ class PropertyPicker<T> extends StatefulWidget {
     this.text,
     this.value,
     this.placeholder = '—',
+    this.anchor,
   });
 
   /// Names the row, its sheet and its options (`property-<id>`,
@@ -48,6 +49,9 @@ class PropertyPicker<T> extends StatefulWidget {
   final String? text;
   final Widget? value;
   final String placeholder;
+
+  /// Shown instead of the row: the same picker opens from it (a chip).
+  final Widget? anchor;
 
   @override
   State<PropertyPicker<T>> createState() => _PropertyPickerState<T>();
@@ -79,15 +83,17 @@ class _PropertyPickerState<T> extends State<PropertyPicker<T>> {
       await widget.state.flushEdit(widget.uid);
     },
     picker: (context, control) => widget.picker(context, control, _apply),
-    child: PropertyRow(
-      key: Key('property-${widget.id}'),
-      icon: widget.icon,
-      label: widget.label,
-      text: widget.text,
-      value: widget.value,
-      placeholder: widget.placeholder,
-      error: _failed,
-      interactive: true,
-    ),
+    child:
+        widget.anchor ??
+        PropertyRow(
+          key: Key('property-${widget.id}'),
+          icon: widget.icon,
+          label: widget.label,
+          text: widget.text,
+          value: widget.value,
+          placeholder: widget.placeholder,
+          error: _failed,
+          interactive: true,
+        ),
   );
 }

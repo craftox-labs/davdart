@@ -529,6 +529,7 @@ class SizeTokens {
     this.dialogStandard = _dialogStandard,
     this.dialogWide = 560,
     this.dialogHelp = 1100,
+    this.dialogHelpMaxHeightShare = 0.85,
     this.helpKeys = 124,
     this.helpColumn = 320,
     this.helpRow = 28,
@@ -669,6 +670,10 @@ class SizeTokens {
   /// The keyboard help dialog's widest size, the width of its key column
   /// and the least height of one binding row.
   final double dialogHelp, helpKeys, helpColumn, helpRow;
+
+  /// The share of the window height the help overlay may take before it
+  /// scrolls.
+  final double dialogHelpMaxHeightShare;
 
   /// Width below which the top bar swaps its view toggle for one icon.
   final double narrowBar;

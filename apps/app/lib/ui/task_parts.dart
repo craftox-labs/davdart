@@ -59,14 +59,35 @@ class DueChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = dueLabel(task, now);
+    return DueDayChip(
+      taskDueDay(task),
+      now: now,
+      overdue: overdue ?? isTaskOverdue(task, now),
+    );
+  }
+}
+
+/// [DueChip] for a bare due day (a note's, or a task's): nothing without one.
+class DueDayChip extends StatelessWidget {
+  const DueDayChip(
+    this.day, {
+    super.key,
+    required this.now,
+    this.overdue = false,
+  });
+  final DateTime? day;
+  final DateTime now;
+  final bool overdue;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = dueDayLabel(day, now);
     if (label.isEmpty) return const SizedBox.shrink();
     final t = tokensOf(context);
-    final late = overdue ?? isTaskOverdue(task, now);
     return LabelChip(
       label,
-      color: late ? t.dangerTone : t.muted,
-      border: late ? t.dangerTone : t.cardBorder,
+      color: overdue ? t.dangerTone : t.muted,
+      border: overdue ? t.dangerTone : t.cardBorder,
     );
   }
 }

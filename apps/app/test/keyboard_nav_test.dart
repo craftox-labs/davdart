@@ -854,7 +854,7 @@ void main() {
         expect(find.text(a.title), findsWidgets, reason: a.id);
       }
       for (final (keys, _) in knownShortcuts) {
-        for (final k in keys.split(' / ')) {
+        for (final k in keys) {
           expect(find.text(k), findsWidgets);
         }
       }
@@ -898,11 +898,14 @@ void main() {
       expect(_k('help-columns-3'), findsOneWidget);
       expect(t.takeException(), isNull);
       expect(t.getSize(_k('help-columns-3')).width, greaterThan(1000));
+      // The help scrolls inside its own capped height (the nearest one).
       final scroll = t.state<ScrollableState>(
-        find.descendant(
-          of: find.byType(FDialog),
-          matching: find.byType(Scrollable),
-        ),
+        find
+            .ancestor(
+              of: _k('keyboard-help'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(scroll.position.maxScrollExtent, 0);
       // App, Navigation, Panes | Open, Go to, Edit | Vim.
@@ -977,11 +980,14 @@ void main() {
       await help(t);
       expect(_k('help-columns-1'), findsOneWidget);
       expect(t.takeException(), isNull);
+      // The help scrolls inside its own capped height (the nearest one).
       final scroll = t.state<ScrollableState>(
-        find.descendant(
-          of: find.byType(FDialog),
-          matching: find.byType(Scrollable),
-        ),
+        find
+            .ancestor(
+              of: _k('keyboard-help'),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(scroll.position.maxScrollExtent, greaterThan(0));
       await _press(t, LogicalKeyboardKey.escape);

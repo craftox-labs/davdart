@@ -561,15 +561,15 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('left column order: header, About, update, board progress', (
+    testWidgets('left column order: update, board progress, project, About', (
       t,
     ) async {
       await _app(t);
       final order = [
-        'proj-detail',
-        'project-about',
         'proj-update',
         'proj-by-status',
+        'proj-detail',
+        'project-about',
       ];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -723,11 +723,12 @@ void main() {
       await _app(t, size: const Size(390, 800));
       // Narrow: one column, in order.
       final order = [
-        'proj-detail',
         'proj-update',
         'proj-by-status',
+        'proj-detail',
         'overview-upcoming',
         'overview-recent',
+        'project-about',
       ];
       for (var i = 1; i < order.length; i++) {
         expect(
@@ -736,6 +737,8 @@ void main() {
           reason: order[i],
         );
       }
+      // About closes the phone page, collapsed to its header.
+      expect(_k('project-about-text'), findsNothing);
       await _end(t);
     });
   });

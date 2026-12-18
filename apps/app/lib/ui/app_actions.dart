@@ -351,6 +351,18 @@ List<AppAction> buildActions(AppState state) {
       ),
     ),
     AppAction(
+      id: 'project.task.new',
+      title: newTaskInsideLabel,
+      group: 'Create',
+      keywords: const ['add', 'create', 'todo', 'task', 'project'],
+      enabled: (s) => s.tasksEditable && s.mainProjectUid != null,
+      run: (c) => showNewTaskDialog(
+        c.context,
+        c.state,
+        parentUid: c.state.mainProjectUid,
+      ),
+    ),
+    AppAction(
       id: 'folder.new',
       title: 'New folder',
       group: 'Create',
@@ -943,40 +955,52 @@ Future<void> showKeyboardHelp(BuildContext context, AppState state) {
     context,
     title: 'Keyboard shortcuts',
     width: t.sizes.dialogHelp,
-    content: Column(
-      key: const Key('keyboard-help'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (chordHint != null)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              '$chordHint shortcuts also work while typing.',
-              key: const Key('help-typing-note'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        if (!state.vimKeys)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              'Vim keys are off: only the arrow keys, Enter, Esc and the '
-              'Ctrl/Cmd and Alt shortcuts work.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        if (!state.vimEditor)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              'Vim editing is off (Settings, Keyboard): the editors use plain '
-              'text fields.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        HelpColumns(groups: rows),
-      ],
+    // The overlay scrolls inside a viewport-capped height, so the last row is
+    // always reachable whatever the window.
+    content: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight:
+            MediaQuery.sizeOf(context).height *
+            t.sizes.dialogHelpMaxHeightShare,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: t.space.itemPaddingBottom),
+        child: Column(
+          key: const Key('keyboard-help'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (chordHint != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  '$chordHint shortcuts also work while typing.',
+                  key: const Key('help-typing-note'),
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            if (!state.vimKeys)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  'Vim keys are off: only the arrow keys, Enter, Esc and the '
+                  'Ctrl/Cmd and Alt shortcuts work.',
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            if (!state.vimEditor)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  'Vim editing is off (Settings, Keyboard): the editors use plain '
+                  'text fields.',
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            HelpColumns(groups: rows),
+          ],
+        ),
+      ),
     ),
     actions: const [],
   );

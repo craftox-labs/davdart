@@ -245,7 +245,9 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
       ),
     );
     onAccordion?.call(false);
-    if (MediaQuery.sizeOf(context).width < Tokens.stackBreakpoint) {
+    // Phone (below [Tokens.wideBreakpoint]): one collapsible section per
+    // status, Doing (else the first with cards) open.
+    if (narrowLayout(context)) {
       final open = isEmpty ? '' : boardDefaultOpen(cols);
       onAccordion?.call(true);
       return ListView(

@@ -224,6 +224,7 @@ class _OverviewTab extends StatelessWidget {
         ? const SizedBox.shrink()
         : AboutCard(
             keyPrefix: 'project-about',
+            collapsible: narrowLayout(context),
             text: noteInlineValue(state, uid),
             editable: state.editable,
             onSave: (text) async {
@@ -336,8 +337,11 @@ class _OverviewTab extends StatelessWidget {
       now: clock,
     );
     // The workspace Overview's grid: 7 columns beside 5, stacked below the
-    // grid breakpoint, one card gap everywhere. Narrow order: header, About,
-    // Status update, Board progress, Upcoming, Activity.
+    // grid breakpoint, one card gap everywhere. Left: Status update, Board
+    // progress, Project, About. Right: Upcoming, Activity. Narrow order:
+    // Status update, Board progress, Project, Upcoming, Activity, About
+    // (collapsed).
+    final narrow = narrowLayout(context);
     return PageScroll(
       key: const Key('overview-page'),
       fab: true,
@@ -346,13 +350,13 @@ class _OverviewTab extends StatelessWidget {
           GridCell(
             span: 7,
             child: CardStack(
-              children: [header, about, updateCard, boardProgress],
+              children: [updateCard, boardProgress, header, if (!narrow) about],
             ),
           ),
           GridCell(
             span: 5,
             minWidth: t.sizes.sideColumnMin,
-            child: CardStack(children: [upcoming, recent]),
+            child: CardStack(children: [upcoming, recent, if (narrow) about]),
           ),
         ],
       ),

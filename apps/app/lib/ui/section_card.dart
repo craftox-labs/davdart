@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'card_box.dart';
+import 'list_page_parts.dart' show ChevronToggle;
 import 'section_label.dart';
 import 'theme.dart';
 
@@ -106,27 +107,52 @@ class SectionCard extends StatelessWidget {
     required this.title,
     required this.children,
     this.action,
+    this.collapsed,
+    this.onToggle,
   });
 
   final String title;
   final List<Widget> children;
   final Widget? action;
 
+  /// With [onToggle] the card collapses to its header: [collapsed] is the
+  /// caller-owned state, a chevron at the header's end (and a tap on the
+  /// header) reports a toggle.
+  final bool? collapsed;
+  final VoidCallback? onToggle;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    final toggle = onToggle;
+    final shut = toggle != null && (collapsed ?? false);
+    final header = CardHeader(
+      title,
+      action: toggle == null
+          ? action
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: t.space.inlineGap,
+              children: [
+                ?action,
+                ChevronToggle(open: !shut, onPress: toggle),
+              ],
+            ),
+    );
     return CardBox(
       padding: cardPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CardHeader(title, action: action),
-          SizedBox(height: t.space.cardHeadGap),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: t.space.xs,
-            children: children,
-          ),
+          header,
+          if (!shut) ...[
+            SizedBox(height: t.space.cardHeadGap),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: t.space.xs,
+              children: children,
+            ),
+          ],
         ],
       ),
     );

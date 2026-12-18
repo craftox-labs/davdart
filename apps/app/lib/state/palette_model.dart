@@ -5,6 +5,15 @@ import 'package:davdart/davdart.dart';
 import 'action_match.dart';
 import 'app_action.dart';
 import 'app_state.dart';
+import 'portfolio_rules.dart' show projectName;
+import 'task_rules.dart' show taskDueDay;
+
+/// The kind of item a palette hit opens (its icon).
+enum PaletteKind { note, task, event }
+
+/// The heading of the recently opened items, and of the recently run actions.
+const paletteRecentItems = 'Recently opened';
+const paletteRecentCommands = 'Recent commands';
 
 /// One selectable row of the command palette: an action or an item hit.
 class PaletteEntry {
@@ -16,6 +25,9 @@ class PaletteEntry {
     this.hint,
     this.uid,
     this.detail,
+    this.kind,
+    this.project,
+    this.due,
   });
 
   /// The heading the row sits under (Recent, an action group, Actions,
@@ -34,6 +46,14 @@ class PaletteEntry {
 
   /// Muted text before the hint: the Space of a cross-Space hit.
   final String? detail;
+
+  /// What an item hit is (its icon); null for an action.
+  final PaletteKind? kind;
+
+  /// The name of the project the hit sits in, and its due day: the row's
+  /// secondary text.
+  final String? project;
+  final DateTime? due;
   final FutureOr<void> Function(ActionContext c) run;
 }
 
@@ -97,6 +117,18 @@ List<PaletteEntry> paletteEntries(
             title: h.note.summary,
             uid: h.note.uid,
             detail: h.space.name,
+            kind: h.isTask
+                ? PaletteKind.task
+                : h.isEvent
+                ? PaletteKind.event
+                : PaletteKind.note,
+            due: switch (h) {
+              SpaceHit(task: final Task t) => taskDueDay(t),
+              SpaceHit(task: null, event: null) => PlanItem.fromNote(
+                h.note,
+              ).due,
+              _ => null,
+            },
             run: (c) => c.state.openHit(h),
           ),
     ];
@@ -125,8 +157,8 @@ List<PaletteEntry> paletteEntries(
       for (final a in context) of(a, 'This item'),
       if (!commandsOnly)
         for (final uid in state.recentItemUids())
-          _itemHit('Recent items', uid, state.findItem(uid)),
-      for (final a in recent) of(a, 'Recent'),
+          _itemHit(state, paletteRecentItems, state.findItem(uid)),
+      for (final a in recent) of(a, paletteRecentCommands),
       for (final a in suggested) of(a, 'Suggested'),
       for (final a in on)
         if (!recent.contains(a) &&
@@ -145,8 +177,6 @@ List<PaletteEntry> paletteEntries(
       of(a, 'Actions'),
   ];
   if (mode == PaletteMode.commands) return out;
-  PaletteEntry hit(String group, String uid, String title) =>
-      _hit(group, uid, title);
   out.addAll(
     rankBy(
       q,
@@ -156,7 +186,7 @@ List<PaletteEntry> paletteEntries(
       ],
       (n) => n.summary,
       (n) => [n.description],
-    ).take(maxItemHits).map((n) => hit('Notes', n.uid, n.summary)),
+    ).take(maxItemHits).map((n) => _itemHit(state, 'Notes', n)),
   );
   out.addAll(
     rankBy(
@@ -164,7 +194,7 @@ List<PaletteEntry> paletteEntries(
       state.tasks,
       (t) => t.summary,
       (t) => [t.description],
-    ).take(maxItemHits).map((t) => hit('Tasks', t.uid, t.summary)),
+    ).take(maxItemHits).map((t) => _itemHit(state, 'Tasks', t)),
   );
   out.addAll(
     rankBy(
@@ -172,7 +202,7 @@ List<PaletteEntry> paletteEntries(
       state.events,
       (e) => e.summary,
       (e) => [e.description, e.location],
-    ).take(maxItemHits).map((e) => hit('Events', e.uid, e.summary)),
+    ).take(maxItemHits).map((e) => _itemHit(state, 'Events', e)),
   );
   return out;
 }
@@ -206,22 +236,36 @@ List<PaletteEntry> _projectEntries(
   ];
 }
 
-PaletteEntry _hit(String group, String uid, String title) => PaletteEntry(
-  group: group,
-  title: title,
-  uid: uid,
-  // Through openItemIn so a task is also the selected one; the open mode
-  // (peek or main) still decides where it shows.
-  run: (c) => c.state.catalog == null
-      ? c.state.openNote(uid)
-      : c.state.openItemIn(c.state.currentSpaceId!, uid),
-);
-
-/// A row that opens [item] (a note, task or event) like a search hit.
-PaletteEntry _itemHit(String group, String uid, Object? item) =>
-    _hit(group, uid, switch (item) {
-      final Note n => n.summary,
-      final Task t => t.summary,
-      final Event e => e.summary,
-      _ => '',
-    });
+/// A row that opens [item] (a note, task or event) like a search hit: its
+/// kind, the project it sits in and its due day for the row.
+PaletteEntry _itemHit(AppState state, String group, Object? item) {
+  final (uid, title, kind, due) = switch (item) {
+    final Note n => (
+      n.uid,
+      n.summary,
+      PaletteKind.note,
+      PlanItem.fromNote(n).due,
+    ),
+    final Task t => (t.uid, t.summary, PaletteKind.task, taskDueDay(t)),
+    final Event e => (e.uid, e.summary, PaletteKind.event, null),
+    _ => ('', '', null, null),
+  };
+  final from = switch (item) {
+    Task(:final parentUid) || Event(:final parentUid) => parentUid,
+    _ => uid.isEmpty ? null : uid,
+  };
+  final project = from == null ? null : state.projectIndex.projectOf(from);
+  return PaletteEntry(
+    group: group,
+    title: title,
+    uid: uid,
+    kind: kind,
+    project: project == null ? null : projectName(project),
+    due: due,
+    // Through openItemIn so a task is also the selected one; the open mode
+    // (peek or main) still decides where it shows.
+    run: (c) => c.state.catalog == null
+        ? c.state.openNote(uid)
+        : c.state.openItemIn(c.state.currentSpaceId!, uid),
+  );
+}
