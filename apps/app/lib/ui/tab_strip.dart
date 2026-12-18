@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart' show kMiddleMouseButton;
 
 import '../state/app_state.dart';
 import '../state/note_drag.dart';
+import '../state/portfolio_rules.dart' show untitledName;
 import '../state/tab_state.dart';
 import 'event_menu.dart';
 import 'note_menu.dart';
@@ -476,7 +477,7 @@ double tabWidthFor(
   final t = tokensOf(context);
   final label = TextPainter(
     text: TextSpan(
-      text: title.isEmpty ? 'Untitled' : title,
+      text: title.isEmpty ? untitledName : title,
       style: t.type.captionStyle,
     ),
     textDirection: TextDirection.ltr,
@@ -571,7 +572,7 @@ class TabItemState extends State<TabItem> {
                     ),
                     Expanded(
                       child: OverflowTip(
-                        widget.title.isEmpty ? 'Untitled' : widget.title,
+                        widget.title.isEmpty ? untitledName : widget.title,
                         style: t.type.captionStyle.copyWith(
                           color: widget.active ? t.fg : t.muted,
                         ),

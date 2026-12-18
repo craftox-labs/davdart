@@ -21,11 +21,13 @@ const minutesPerDay = 24 * 60;
 /// range's first timed block ([starts], wall minutes from midnight), or 08:00
 /// when there is none or it is later. 00:00 stays at the top edge.
 int firstVisibleHour(Iterable<int> starts) {
-  const dayStart = 8;
-  if (starts.isEmpty) return dayStart;
+  if (starts.isEmpty) return defaultOpeningHour;
   final first = starts.reduce((a, b) => a < b ? a : b) ~/ 60;
-  return first.clamp(0, dayStart);
+  return first.clamp(0, defaultOpeningHour);
 }
+
+/// The latest hour Week and Day open at.
+const defaultOpeningHour = 8;
 
 /// One timed item on one day.
 class TimedSpan {

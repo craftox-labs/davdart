@@ -650,10 +650,13 @@ String _phrase(
   }
 }
 
-/// A parent's quoted title, or "a folder" when it is not known.
+/// A parent's quoted title. Without a title: the raw uid when no [labelOf]
+/// is given (CLI and MCP output, where an agent needs the id), else "a
+/// folder" (the app, whose lookup found none: a deleted folder).
 String _parentName(ActivityChange c, String? Function(String uid)? labelOf) {
   final l = c.newLabel ?? labelOf?.call(c.newValue!);
-  return l == null || l.isEmpty ? 'a folder' : '"$l"';
+  if (l != null && l.isNotEmpty) return '"$l"';
+  return labelOf == null ? c.newValue! : 'a folder';
 }
 
 String? _plainTags(List<String> tags) {

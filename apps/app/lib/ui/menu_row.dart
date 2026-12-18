@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -181,6 +183,10 @@ FItem menuActionItem(
         },
 );
 
+/// forui's FItem vertical padding for its touch and desktop variants (forui
+/// internals, mirrored here; if forui changes them the sheet rows drift).
+const _foruiItemPadTouch = 12.5, _foruiItemPadDesktop = 6.5;
+
 /// A sheet's menu rows at a full touch target: forui's item is the body text
 /// line between a vertical padding that depends on the platform (touch or
 /// desktop variant), so the shortfall to [SizeTokens.touchTarget] is split
@@ -188,8 +194,9 @@ FItem menuActionItem(
 FItemGroupStyleDelta sheetRowStyle(Tokens t) {
   final body = t.type.bodyStyle;
   final line = (body.fontSize ?? 0) * (body.height ?? 1);
-  final padded = line + 2 * (isTouchPlatform ? 12.5 : 6.5);
-  final extra = ((t.sizes.touchTarget - padded) / 2).clamp(0.0, 16.0);
+  final padded =
+      line + 2 * (isTouchPlatform ? _foruiItemPadTouch : _foruiItemPadDesktop);
+  final extra = math.max(0.0, (t.sizes.touchTarget - padded) / 2);
   final pad = EdgeInsetsGeometryDelta.add(
     EdgeInsets.symmetric(vertical: extra),
   );

@@ -31,7 +31,7 @@ void main() {
     expect(s, 'tm changed due from Tue 8 Dec to Fri 18 Dec');
   });
 
-  test('a parent reads as its title, else "a folder", never its id', () {
+  test('a parent reads as its title, else "a folder" in the app', () {
     final e = _change('parent', null, 'davdart-1-abc');
     expect(
       activitySentence(e, labelOf: (_) => 'Alpha'),
@@ -41,6 +41,7 @@ void main() {
       activitySentence(e, labelOf: (_) => null),
       'tm moved this under a folder',
     );
-    expect(activitySentence(e), 'tm moved this under a folder');
+    // Without a lookup (CLI, MCP) the uid stays, so an agent knows the folder.
+    expect(activitySentence(e), 'tm moved this under davdart-1-abc');
   });
 }
