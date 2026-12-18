@@ -298,4 +298,23 @@ void main() {
     expect(t.widget<ChevronToggle>(chevron).open, isTrue);
     expect(t.widget<ChevronToggle>(chevron).dim, isFalse);
   });
+
+  testWidgets('card peek: Tasks to Comments is the section stack gap', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        Note(uid: 'c1', summary: 'Card', categories: [cardTag]),
+      ],
+      tasks: [mkTask('k1', summary: 'Sub', parent: 'c1')],
+    );
+    await s.openNote('c1', mode: OpenMode.peek);
+    await t.pumpAndSettle();
+    final gap = tokensOf(t.element(_k('child-tasks-c1'))).space.sectionStackGap;
+    expect(
+      _r(t, _k('comments-c1')).top - _r(t, _k('child-tasks-c1')).bottom,
+      closeTo(gap, 0.5),
+    );
+  });
 }
