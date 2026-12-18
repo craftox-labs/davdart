@@ -158,7 +158,7 @@ Future<void> confirmDeleteNote(
         key: const Key('delete-confirm'),
         onPress: (ctx) {
           Navigator.of(ctx).pop();
-          state.deleteNote(note.uid);
+          state.deleteOne(note.uid);
         },
       ),
     ],

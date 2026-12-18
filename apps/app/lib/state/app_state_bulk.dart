@@ -133,9 +133,35 @@ extension BulkActions on AppState {
   /// Deletes every picked item (the page asks first). Undo puts the items
   /// back with their comments, and the items that moved up go back under
   /// them.
-  Future<int> bulkDelete() => _bulk((n) => 'Deleted ${_items(n)}', (uid) async {
+  Future<int> bulkDelete() => _bulk((n) => 'Deleted ${_items(n)}', (
+    uid,
+  ) async {
+    final undo = await _deleteItem(uid);
+    if (undo == null) return false;
+    _undoBatch?.add(undo);
+    return true;
+  });
+
+  /// Deletes ONE task or note by [uid] (the dialog asks first) and posts the
+  /// Undo toast. The user's bulk selection is left alone.
+  Future<bool> deleteOne(String uid) async {
+    final title = switch (findItem(uid)) {
+      Task t => t.summary,
+      Note n => n.summary,
+      _ => null,
+    };
+    if (title == null) return false;
+    final undo = await _deleteItem(uid);
+    if (undo == null) return false;
+    _postUndo('Deleted "$title"', undo);
+    return true;
+  }
+
+  /// Deletes [uid] and returns the undo that puts it back with its comments
+  /// and the items that moved up; null when it did not go.
+  Future<Future<void> Function()?> _deleteItem(String uid) async {
     final item = findItem(uid);
-    if (item == null) return false;
+    if (item == null) return null;
     final isTask = item is Task;
     final parent = isTask ? item.parentUid : (item as Note).parentUid;
     final copy = isTask ? item.copyWith() : (item as Note).copyWith();
@@ -152,12 +178,12 @@ extension BulkActions on AppState {
     ];
     error = null;
     if (isTask) {
-      if (!await deleteTask(uid)) return false;
+      if (!await deleteTask(uid)) return null;
     } else {
       await deleteNote(uid);
-      if (error != null) return false;
+      if (error != null) return null;
     }
-    _undoBatch?.add(() async {
+    return () async {
       if (isTask) {
         if (_taskById(uid) == null) {
           await _taskEdit((src) => src.saveTask(copy as Task));
@@ -188,9 +214,8 @@ extension BulkActions on AppState {
           default:
         }
       }
-    });
-    return true;
-  });
+    };
+  }
 
   String _items(int n) => '$n item${n == 1 ? '' : 's'}';
 

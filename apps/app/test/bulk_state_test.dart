@@ -279,6 +279,29 @@ void main() {
     expect(s.tree.find('kid')!.note.parentUid, 't1');
   });
 
+  testWidgets('deleting one task posts Undo; child and comment come back', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [_note('kid', parent: 't1')],
+      tasks: [mkTask('t1', summary: 'Alpha'), mkTask('t2')],
+    );
+    await t.runAsync(() => s.addComment('t1', 'hello'));
+    await t.pumpAndSettle();
+    s.selectAll(['t2']);
+    await t.runAsync(() => s.deleteOne('t1'));
+    await t.pumpAndSettle();
+    expect(s.findItem('t1'), isNull);
+    expect(s.tree.find('kid')!.note.parentUid, isNull);
+    expect(s.pendingUndo!.label, 'Deleted "Alpha"');
+    expect(s.bulk.ids, {'t2'});
+    await _undo(t, s);
+    expect(s.findItem('t1'), isNotNull);
+    expect(s.commentsFor('t1'), hasLength(1));
+    expect(s.tree.find('kid')!.note.parentUid, 't1');
+  });
+
   testWidgets('a note delete moves its tasks up; bulk Undo files them back', (
     t,
   ) async {
