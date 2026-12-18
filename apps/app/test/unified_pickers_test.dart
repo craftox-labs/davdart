@@ -3,7 +3,6 @@ import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/property/property_defs.dart';
 import 'package:davdart_app/ui/property/property_dialog.dart';
 import 'package:davdart_app/ui/task_menu.dart';
-import 'package:davdart_app/ui/event_menu.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,21 +84,6 @@ void main() {
       final task = s.tasks.singleWhere((k) => k.summary == 'Made here');
       expect(task.priority, 1);
       expect(task.boardStatus, 'doing');
-    });
-
-    testWidgets('a new event takes a status', (t) async {
-      final s = await pumpTasksApp(t);
-      showNewEventDialog(_ctx(t), s);
-      await t.pumpAndSettle();
-      await t.enterText(_k('new-event-title'), 'Event here');
-      await t.tap(_k('property-status'));
-      await t.pumpAndSettle();
-      await t.tap(_k('property-option-new-event-status-CONFIRMED'));
-      await t.pumpAndSettle();
-      await t.tap(_k('new-event-add'));
-      await t.pumpAndSettle();
-      final e = s.events.singleWhere((k) => k.summary == 'Event here');
-      expect(e.status, 'CONFIRMED');
     });
   });
 

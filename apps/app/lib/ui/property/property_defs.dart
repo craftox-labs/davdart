@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../../state/app_state.dart' show boardOrder;
-import '../../state/event_rules.dart' show eventStatusWords;
 import 'option_picker.dart';
 
 export '../../state/task_rules.dart' show priorityOfBucket;
@@ -130,19 +129,4 @@ List<PickerOption<String>> noteStatusOptions() => [
 List<PickerOption<T>> priorityOptions<T>(T Function(String bucket) valueOf) => [
   for (final b in const ['high', 'medium', 'low'])
     PickerOption(valueOf(b), priorityText(b), icon: Props.priority.icon),
-];
-
-/// The event status choices: none, confirmed, tentative, cancelled.
-List<PickerOption<String>> eventStatusOptions() => [
-  for (final (word, label) in eventStatusWords)
-    PickerOption(
-      word,
-      label,
-      icon: switch (word) {
-        'CONFIRMED' => FLucideIcons.circleCheck,
-        'TENTATIVE' => FLucideIcons.circleDot,
-        'CANCELLED' => FLucideIcons.x,
-        _ => FLucideIcons.circle,
-      },
-    ),
 ];

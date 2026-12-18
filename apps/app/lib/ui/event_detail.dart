@@ -17,7 +17,6 @@ import 'note_editor.dart';
 import 'parts.dart';
 import 'property/assignee_property_picker.dart' show assigneeRow;
 import 'property/inline_text.dart';
-import 'property/option_picker.dart';
 import 'property/parent_property_picker.dart'
     show ParentPropertyPicker, projectRowValue;
 import 'property/property_defs.dart';
@@ -168,27 +167,8 @@ class EventDetail extends StatelessWidget {
         value: whereValue(),
         readOnly: true,
       ),
-      if (edit)
-        PropertyPicker<String>(
-          id: Props.status.id,
-          uid: uid,
-          state: state,
-          icon: Props.status.icon,
-          label: Props.status.label,
-          value: statusValue,
-          picker: (context, control, apply) => OptionPicker<String>(
-            id: Props.status.id,
-            value: status ?? '',
-            onPick: (v) {
-              control.hide();
-              apply(v);
-            },
-            options: eventStatusOptions(),
-          ),
-          onPick: (v) =>
-              state.setEventStatus(uid, v == null || v.isEmpty ? null : v),
-        )
-      else if (status != null && status.isNotEmpty)
+      // Events have no status control; one set elsewhere reads, never 'none'.
+      if (status != null && status.isNotEmpty)
         PropertyRow(
           key: const Key('property-status'),
           icon: Props.status.icon,
