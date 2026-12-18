@@ -127,6 +127,32 @@ void main() {
       expect(a2.right, 800 - tokens.space.md);
     });
 
+    testWidgets('a very long title truncates and the switcher stays', (
+      t,
+    ) async {
+      await _pumpWidget(
+        t,
+        PageHeaderRow(
+          title: 'A very long project title ' * 10,
+          textKey: const Key('t'),
+          switcherFirst: true,
+          switcher: () =>
+              const SizedBox(key: Key('sw'), width: 200, height: 20),
+          actions: const [SizedBox(key: Key('a1'), width: 30, height: 20)],
+        ),
+        width: 900,
+      );
+      expect(t.takeException(), isNull);
+      final title = t.getRect(_k('t'));
+      final sw = t.getRect(_k('sw'));
+      expect(
+        title.width,
+        lessThanOrEqualTo(900 * tokens.sizes.headerTitleShare),
+      );
+      expect(title.right, lessThanOrEqualTo(sw.left));
+      expect(sw.right, lessThanOrEqualTo(t.getRect(_k('a1')).left));
+    });
+
     testWidgets('the switcher keeps its labels while they fit, the title '
         'stays, and icons take over only when they do not', (t) async {
       Widget header() => PageHeaderRow(

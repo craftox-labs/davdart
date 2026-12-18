@@ -531,6 +531,7 @@ class SizeTokens {
     this.metaLabel = 108,
     this.propertyRow = _rowHeight,
     this.headerPillMin = 532,
+    this.headerTitleShare = 0.4,
     this.eventTime = 56,
     this.listMarker = 22,
     this.treeIndent = 14,
@@ -665,6 +666,10 @@ class SizeTokens {
   /// (each side of a centred switcher gets half the rest); below it the page
   /// header drops the switcher entirely.
   final double headerPillMin;
+
+  /// The largest share of a page header row its title claims before the
+  /// view switcher is placed; a longer title truncates.
+  final double headerTitleShare;
 
   final double listMarker;
   final double treeIndent, listIndent;

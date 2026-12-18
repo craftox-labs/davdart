@@ -110,6 +110,7 @@ class PageHeaderRow extends StatelessWidget {
               delegate: _CentredSwitcherLayout(
                 gap: gap.width!,
                 rtl: Directionality.of(context) == TextDirection.rtl,
+                titleShare: t.sizes.headerTitleShare,
               ),
               children: [
                 LayoutId(id: _Slot.label, child: titleRow()),
@@ -141,16 +142,18 @@ enum _Slot { label, pill, actions }
 
 /// Lays out a centred pill with the title at its left and the actions at the
 /// right edge. The actions and the title (at its natural width, never more
-/// than [titleShare] of the row) are placed first; the pill gets what they
+/// than `titleShare` of the row) are placed first; the pill gets what they
 /// leave, so it keeps its labels only while they fit, and is centred unless
 /// the title or the actions need the room (then it moves, never over them).
 class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
-  _CentredSwitcherLayout({required this.gap, required this.rtl});
+  _CentredSwitcherLayout({
+    required this.gap,
+    required this.rtl,
+    required this.titleShare,
+  });
   final double gap;
+  final double titleShare;
   final bool rtl;
-
-  /// The largest part of the row the title claims before the pill.
-  static const titleShare = 0.4;
 
   @override
   void performLayout(Size size) {
@@ -190,7 +193,7 @@ class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_CentredSwitcherLayout old) =>
-      old.gap != gap || old.rtl != rtl;
+      old.gap != gap || old.rtl != rtl || old.titleShare != titleShare;
 }
 
 /// The phone's placement of a page's view switcher (Home, a workspace page, a
