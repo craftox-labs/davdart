@@ -182,7 +182,7 @@ class _ItemPageBodyState extends State<ItemPageBody> {
               alignment: Alignment.centerLeft,
               child: Wrap(
                 spacing: t.space.inlineGap,
-                runSpacing: t.space.xs,
+                runSpacing: t.space.inlineGap,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: chips,
               ),
