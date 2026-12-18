@@ -234,7 +234,10 @@ void main() {
       // The switcher sits at the centre of the row, inside it.
       expect(pill.top, greaterThanOrEqualTo(header.top));
       expect(pill.bottom, lessThanOrEqualTo(header.bottom));
-      expect(pill.center.dx, closeTo(header.center.dx, 1));
+      // Centred, except where the title needs the room: it never shrinks.
+      final title = t.getRect(_k('page-title'));
+      expect(pill.left, greaterThan(title.right));
+      expect(pill.center.dx, closeTo(header.center.dx, title.width));
       // The actions stay on the right.
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
       expect(sync.left, greaterThan(pill.right));

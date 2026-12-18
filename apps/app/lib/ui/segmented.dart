@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import 'option_keys.dart';
 import 'surface.dart';
 import 'count_badge.dart';
+import '../theme/tokens.dart' show Tokens;
 import 'theme.dart';
 
 /// One choice of a [Segmented] control: [value], its [label] and widget key.
@@ -51,9 +52,48 @@ class Segmented<T> extends StatelessWidget {
   /// not one shared width: for a row of many labels in a narrow column.
   final bool compact;
 
+  /// Width of the control with every segment showing icon and label: the
+  /// widest segment sets the width of all, never under segmentMin.
+  double _naturalWidth(BuildContext context, Tokens t) {
+    final base = t.type.captionStyle.copyWith(fontWeight: t.type.semibold);
+    final dir = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = t.sizes.segmentMin;
+    for (final s in segments) {
+      final painter = TextPainter(
+        text: TextSpan(text: s.text, style: base),
+        maxLines: 1,
+        textDirection: dir,
+        textScaler: scaler,
+      )..layout();
+      final w = t.segmentWidth(painter.width, withIcon: s.icon != null);
+      painter.dispose();
+      if (w > widest) widest = w;
+    }
+    return widest * segments.length + t.segmentBoxBorder;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
+    if (!iconsOnly &&
+        !fullWidth &&
+        !compact &&
+        FitSegments.of(context) &&
+        segments.every((s) => s.icon != null)) {
+      // Labels while they fit the width given, icons alone when they do not.
+      return LayoutBuilder(
+        builder: (context, c) => _box(
+          context,
+          t,
+          c.maxWidth.isFinite && _naturalWidth(context, t) > c.maxWidth,
+        ),
+      );
+    }
+    return _box(context, t, iconsOnly);
+  }
+
+  Widget _box(BuildContext context, Tokens t, bool iconsOnly) {
     Widget seg(Segment<T> s) {
       final on = value == s.value;
       final icon = s.icon;
@@ -214,4 +254,17 @@ class Segmented<T> extends StatelessWidget {
             child: box,
           );
   }
+}
+
+/// Marks a subtree whose [Segmented] controls fall back to icons only when
+/// their labels do not fit the width they are given (measured, not guessed
+/// from a breakpoint): the page header's switcher.
+class FitSegments extends InheritedWidget {
+  const FitSegments({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<FitSegments>() != null;
+
+  @override
+  bool updateShouldNotify(FitSegments old) => false;
 }

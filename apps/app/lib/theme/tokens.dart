@@ -523,7 +523,6 @@ class SizeTokens {
     this.statusField = 160,
     this.metaLabel = 108,
     this.propertyRow = _rowHeight,
-    this.headerPill = 760,
     this.headerPillMin = 532,
     this.eventTime = 56,
     this.listMarker = 22,
@@ -654,10 +653,6 @@ class SizeTokens {
   /// Height of one property row (a label and a value) on the wide layout;
   /// the narrow layout uses [touchTarget].
   final double propertyRow;
-
-  /// Least width of a page header row that still fits a full view-switcher
-  /// pill beside its actions; below it the pill shows icons alone.
-  final double headerPill;
 
   /// Least width that still fits the icon-only switcher and the actions
   /// (each side of a centred switcher gets half the rest); below it the page
@@ -1268,6 +1263,11 @@ class Tokens {
 
   /// The side padding of a compact [Segmented] segment, both sides.
   double get compactSegmentPad => space.inlineGap * 2;
+
+  /// Width of one equal-width [Segmented] segment around a label of
+  /// [labelWidth]: side padding, plus the icon and its gap when [withIcon].
+  double segmentWidth(double labelWidth, {required bool withIcon}) =>
+      labelWidth + (withIcon ? icons.sm + space.xs : 0) + space.lg * 2;
 
   /// The border of a segmented box, both sides.
   double get segmentBoxBorder => borders.hairline * 2;
