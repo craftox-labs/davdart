@@ -113,11 +113,15 @@ class DavdartApp extends StatelessWidget {
             touch: isTouchPlatform,
             tokens: tokens,
           ),
-          // Toasts sit at the bottom centre on every width: never over the
-          // header, and Undo stays in reach.
+          // Toasts sit at the bottom, never over the header, so Undo stays in
+          // reach: centred on a phone, at the right on desktop (the bulk bar
+          // is centred there).
           child: FToaster(
             style: .delta(
-              toastAlignment: FToastAlignment.bottomCenter,
+              toastAlignment:
+                  MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint
+                  ? FToastAlignment.bottomCenter
+                  : FToastAlignment.bottomRight,
               toastStyles: .delta([
                 .all(
                   .delta(
@@ -1074,7 +1078,7 @@ class TopBar extends StatelessWidget {
         // pill names the workspace then.
         label: tab == null && page != null
             ? workspacePageLabel(page)
-            : tab != null && state.mainProjectUid == null
+            : state.mainIsPage && state.mainProjectUid == null
             ? state.currentSpaceName ?? workspacesLabel
             : state.mainPageTitle,
         onPress: open,

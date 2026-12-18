@@ -615,6 +615,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                       // The capture box on top, then one card that takes the
                       // rest of the height and scrolls its own list.
                       child: Column(
+                        key: const Key('inbox-split-list'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: t.space.cardGap,
                         children: [
@@ -624,7 +625,6 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                               padding: cardPadding(context),
                               constraints: const BoxConstraints.expand(),
                               child: SingleChildScrollView(
-                                key: const Key('inbox-split-list'),
                                 controller: _scroll,
                                 child: Column(
                                   crossAxisAlignment:
