@@ -7,6 +7,7 @@ import 'package:davdart_app/state/task_rules.dart';
 import 'package:davdart_app/ui/app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 
 import 'catalog_helper.dart';
 import 'tasks_helper.dart';
@@ -119,10 +120,21 @@ void main() {
     );
   });
 
-  testWidgets('the Today action moves an overdue item to today', (t) async {
+  testWidgets('the Move to today button moves an overdue item to today', (
+    t,
+  ) async {
     final s = await _app(
       t,
       tasks: [mkTask('late', days: -2)..extraLines.add(mine)],
+    );
+    // An explicit button, not a second date beside the red one.
+    final action = find.descendant(
+      of: _k('home-overdue-today-late'),
+      matching: find.byType(FButton),
+    );
+    expect(
+      find.descendant(of: action, matching: find.text('Move to today')),
+      findsOneWidget,
     );
     await t.tap(_k('home-overdue-today-late'));
     await t.pumpAndSettle();
