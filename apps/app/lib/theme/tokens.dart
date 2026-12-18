@@ -1360,6 +1360,20 @@ class Tokens {
     return (viewport - chrome).clamp(least, double.infinity);
   }
 
+  /// The width of a tab whose label is [label] wide: its padding, icon and
+  /// label, plus the dirty dot and the close button when present, between
+  /// [SizeTokens.tabMin] and [SizeTokens.tabMax].
+  double tabWidth(double label, {bool closable = false, bool dirty = false}) =>
+      (space.md +
+              icons.sm +
+              space.sm +
+              label +
+              (dirty ? space.sm + sizes.statusDot : 0) +
+              (closable ? space.sm + sizes.tabClose : 0) +
+              space.xs +
+              space.md)
+          .clamp(sizes.tabMin, sizes.tabMax);
+
   /// The height of one hour in the Week and Day time grid: the viewport's
   /// share of a working day (ten hours) so that day fits without scrolling,
   /// never under [SizeTokens.calendarHourRow].
