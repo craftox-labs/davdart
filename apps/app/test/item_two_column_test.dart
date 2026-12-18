@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/item_sections.dart';
+import 'package:davdart_app/ui/list_page_parts.dart' show ChevronToggle;
 import 'package:davdart_app/ui/property/property_row.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -280,5 +281,21 @@ void main() {
       _r(t, _k('comment-composer-k1')).top,
       lessThan(_r(t, find.text('first comment')).top),
     );
+  });
+
+  testWidgets('peek: the Comments chevron reads open beside the composer', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(t, tasks: [mkTask('k1', summary: 'Pay rent')]);
+    s.select('k1');
+    await t.pumpAndSettle();
+    // No comments yet: only the pinned composer is shown under the heading.
+    expect(_k('comment-composer-k1'), findsOneWidget);
+    final chevron = find.descendant(
+      of: _k('comments-k1-toggle'),
+      matching: find.byType(ChevronToggle),
+    );
+    expect(t.widget<ChevronToggle>(chevron).open, isTrue);
+    expect(t.widget<ChevronToggle>(chevron).dim, isFalse);
   });
 }

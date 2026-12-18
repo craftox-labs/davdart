@@ -96,6 +96,8 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
         : saved == 'true';
   }
 
+  bool get _hasContent => widget.child != null || widget.pinned != null;
+
   bool get _isCollapsed => widget.collapsed ?? _collapsed;
 
   void _toggle() {
@@ -143,11 +145,13 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                       ),
                       child: SectionHeadRow(
                         lead: ListLead(
-                          // A section with no body keeps the chevron slot
-                          // (dimmed): a visual cue that there is nothing to open.
+                          // A section with nothing shown keeps the chevron slot
+                          // (dimmed): a visual cue that there is nothing to
+                          // open. A pinned composer is shown content: the
+                          // chevron reads open beside it.
                           glyph: ChevronToggle(
-                            open: !_isCollapsed && widget.child != null,
-                            dim: widget.child == null,
+                            open: !_isCollapsed && _hasContent,
+                            dim: !_hasContent,
                           ),
                           slot: widget.leading,
                           reserveCheck: widget.reserveLeadCheck,
