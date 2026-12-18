@@ -6,7 +6,6 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tag_rules.dart';
 import '../state/task_list_rules.dart';
-import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'chips.dart' show StatusDot, statusToneOf;
 import 'collapsible_section.dart';
@@ -16,7 +15,7 @@ import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
 import 'parts.dart' show field, IconAction;
-import 'property/property_defs.dart' show statusWordOf;
+import 'property/property_defs.dart' show filterStatusWords, statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
 import 'table_head.dart';
 import 'theme.dart';
@@ -135,7 +134,7 @@ class _TasksViewState extends State<TasksView> {
       by: _by,
       filter: _filter,
       projects: projects,
-      statusLabel: _statusLabel,
+      statusLabel: statusWordOf,
       mergeUpcoming: true,
     );
     // The tags the page's own items carry: the only ones a filter can keep.
@@ -186,11 +185,6 @@ class _TasksViewState extends State<TasksView> {
       ),
     );
   }
-
-  String _statusLabel(String s) => switch (s) {
-    'doing' => 'In Progress',
-    _ => statusWordOf(s),
-  };
 
   Widget _list(
     BuildContext context, {
@@ -409,10 +403,10 @@ class _TasksViewState extends State<TasksView> {
           ),
         ]),
         MenuSection('Status', [
-          for (final s in WorkspaceStats.statusOrder)
+          for (final (s, label) in filterStatusWords)
             MenuChoice(
               'status-$s',
-              _statusLabel(s),
+              label,
               dot: s,
               checked: _filter.statuses.contains(s),
               onPress: () => setState(
@@ -465,21 +459,13 @@ class _TasksViewState extends State<TasksView> {
             ),
           ),
         ]),
-        if (_filter.active > 0)
-          MenuSection('Reset', [
-            MenuChoice(
-              'clear',
-              'Clear filters',
-              checked: false,
-              onPress: () => setState(
-                () => _filter = TaskListFilter(
-                  query: _filter.query,
-                  showDone: _filter.showDone,
-                ),
-              ),
-            ),
-          ]),
       ],
+      onReset: () => setState(
+        () => _filter = TaskListFilter(
+          query: _filter.query,
+          showDone: _filter.showDone,
+        ),
+      ),
     );
     final group = ToolbarMenuButton(
       keyName: 'wt-group',

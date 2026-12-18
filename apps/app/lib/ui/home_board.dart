@@ -212,18 +212,10 @@ class HomeBoard extends StatelessWidget {
                 onPress: () => state.setTag(tag),
               ),
           ]),
-        if (_filterCount > 0)
-          MenuSection('Reset', [
-            MenuChoice(
-              'clear',
-              'Clear filters',
-              checked: false,
-              onPress: () {
-                if (state.tag != null) state.setTag(state.tag);
-              },
-            ),
-          ]),
       ],
+      onReset: () {
+        if (state.tag != null) state.setTag(state.tag);
+      },
     );
     return ListToolbar(search: search, buttons: [filter], wide: wide);
   }

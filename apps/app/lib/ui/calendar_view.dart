@@ -805,22 +805,13 @@ class _CalendarViewState extends State<CalendarView> {
           selected: _filter.tags,
           onChanged: (s) => _applyFilter(_filter.copyWith(tags: s)),
         ),
-        if (_filter.active > 0 ||
-            (feed != null && state.homeCalendarScope.active > 0))
-          MenuSection('Reset', [
-            MenuChoice(
-              'clear',
-              'Clear filters',
-              checked: false,
-              onPress: () {
-                if (feed != null) {
-                  state.setHomeCalendarScope(const HomeCalendarScope());
-                }
-                _applyFilter(CalendarFilter(query: _filter.query));
-              },
-            ),
-          ]),
       ],
+      onReset: () {
+        if (feed != null) {
+          state.setHomeCalendarScope(const HomeCalendarScope());
+        }
+        _applyFilter(CalendarFilter(query: _filter.query));
+      },
     );
     return ListToolbar(search: search, buttons: [filter], wide: wide);
   }

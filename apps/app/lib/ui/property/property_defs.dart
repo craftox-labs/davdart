@@ -75,6 +75,13 @@ const statusWords = [
   ('canceled', 'Canceled'),
 ];
 
+/// [statusWords] a list's Status filter offers: every status but 'canceled',
+/// whose items no list shows (so choosing it could only empty the page).
+final filterStatusWords = [
+  for (final e in statusWords)
+    if (e.$1 != 'canceled') e,
+];
+
 /// The label a board status shows everywhere ('Doing' for `doing`, ...).
 String statusWordOf(String? status) => statusWords
     .firstWhere(

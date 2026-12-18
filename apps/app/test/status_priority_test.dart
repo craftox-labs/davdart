@@ -162,8 +162,8 @@ void main() {
       final s = await _pump(t);
       s.setView(ViewMode.board);
       await t.pumpAndSettle();
-      expect(find.text('OTHER'), findsOneWidget);
-      expect(find.text('CANCELED'), findsOneWidget);
+      expect(find.text('Other'), findsOneWidget);
+      expect(find.text('Canceled'), findsOneWidget);
       expect(find.text('Stray'), findsWidgets);
       expect(find.text('Stray two'), findsWidgets);
       expect(_k('board-drop-other'), findsNothing);

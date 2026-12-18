@@ -94,8 +94,8 @@ void main() {
           .color!;
     }
 
-    expect(dot('DOING'), Tokens.light.statusDoing);
-    expect(dot('DONE'), Tokens.light.statusDone);
+    expect(dot('Doing'), Tokens.light.statusDoing);
+    expect(dot('Done'), Tokens.light.statusDone);
     expect(Tokens.light.statusDoing, isNot(Tokens.light.statusDone));
   });
 

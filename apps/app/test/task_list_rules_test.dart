@@ -108,6 +108,23 @@ void main() {
     expect(const TaskListFilter(statuses: {'todo'}).active, 1);
   });
 
+  test('a Blocked filter keeps blocked items, which Doing does not', () {
+    final e = _entries(
+      [mkTask('d1')],
+      [_n('b1', 'blocked'), _n('g1', 'doing')],
+    );
+    List<String> ids(String s) => [
+      for (final g in _group(
+        e,
+        by: TaskGroupBy.none,
+        filter: TaskListFilter(statuses: {s}),
+      ))
+        for (final x in g.entries) x.uid,
+    ];
+    expect(ids('blocked'), ['b1']);
+    expect(ids('doing'), ['g1']);
+  });
+
   test('a tag filter keeps items carrying any selected tag', () {
     final tagged = [
       mkTask('x1', tags: ['urgent', 'home']),

@@ -92,6 +92,7 @@ void main() {
     // Show done lists it, in a folded group.
     await t.tap(_k('wt-filter'));
     await t.pumpAndSettle();
+    await t.ensureVisible(_k('wt-filter-show-done'));
     await t.tap(_k('wt-filter-show-done'));
     await t.pumpAndSettle();
     await t.tapAt(const Offset(5, 5));
@@ -125,6 +126,7 @@ void main() {
     expect(_k('wt-filter-tag-home'), findsOneWidget);
     expect(_k('wt-filter-tag-urgent'), findsOneWidget);
     expect(_k('wt-filter-tag-missing'), findsNothing);
+    await t.ensureVisible(_k('wt-filter-tag-urgent'));
     await t.tap(_k('wt-filter-tag-urgent'));
     await t.pumpAndSettle();
     await t.tapAt(const Offset(5, 5));

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import 'fit_popover.dart';
 import 'note_menu.dart' show SheetPopoverController;
 import 'parts.dart';
 import 'popover_track.dart';
@@ -226,19 +227,13 @@ class _CardPropertiesState extends State<CardProperties>
       );
     }
     return TrackPopover(
-      builder: (context, pc) => FPopover(
+      builder: (context, pc) => FitPopover(
         control: pc,
         groupId: _group,
-        popoverBuilder: (context, c) => PropertyPopoverGroup(
-          groupId: _group,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: t.property.popoverMinWidth,
-              maxWidth: t.property.popoverMaxWidth,
-            ),
-            child: panel(context, c),
-          ),
-        ),
+        minWidth: t.property.popoverMinWidth,
+        maxWidth: t.property.popoverMaxWidth,
+        popoverBuilder: (context, c) =>
+            PropertyPopoverGroup(groupId: _group, child: panel(context, c)),
         builder: (context, c, child) =>
             FTappable(onPress: c.toggle, child: child!),
         child: more,
