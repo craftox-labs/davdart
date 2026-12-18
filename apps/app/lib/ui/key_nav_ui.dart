@@ -425,7 +425,8 @@ class AreaMark extends StatelessWidget {
                     builder: (context, _) => nav.shown && nav.area == area
                         ? ColoredBox(
                             key: Key('area-mark-${area.name}'),
-                            color: t.accent,
+                            // Quiet: a keyboard hint, not a stray rule.
+                            color: t.selectionFill,
                           )
                         : const SizedBox.shrink(),
                   ),
