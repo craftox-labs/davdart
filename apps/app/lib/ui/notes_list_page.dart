@@ -310,11 +310,23 @@ class _NotesListPageState extends State<NotesListPage> {
           _filter.projects.isNotEmpty ||
           _filter.tags.isNotEmpty
       ? const EmptyState(EmptyText.noMatches, key: Key('wn-no-match'))
-      : const EmptyState(
-          'No notes. Board items (notes with a status) are hidden: '
-          'Include board items in the Filter shows them.',
-          key: Key('wn-board-items-hidden'),
+      : EmptyState(
+          EmptyText.noNotesCardsHidden,
+          key: const Key('wn-board-items-hidden'),
+          actionLabel: state.supportsNotes && state.editable
+              ? 'New note'
+              : null,
+          actionKey: const Key('wn-empty-new-note'),
+          onAction: _newNote,
         );
+
+  void _newNote() => showNewNoteDialog(
+    context,
+    state,
+    under: _target(),
+    scopeFallback: false,
+    personal: _target() == null && createsTopLevel(state),
+  );
 
   /// The folder Tree: the shared tree rows over this scope's folders and
   /// notes, cut down to what the search and Filter keep. A folder press opens
@@ -478,13 +490,7 @@ class _NotesListPageState extends State<NotesListPage> {
             outlined: true,
             tooltip: 'New note',
             icon: FLucideIcons.plus,
-            onPress: () => showNewNoteDialog(
-              context,
-              state,
-              under: _target(),
-              scopeFallback: false,
-              personal: _target() == null && createsTopLevel(state),
-            ),
+            onPress: _newNote,
           );
     return ListToolbar(
       search: search,
