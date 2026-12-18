@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'app_state.dart';
+import 'key_bindings.dart' show isBareKeyLabel, isVimLabel;
 import 'vim_editor/vim_keys.dart';
 
 /// What the palette searches or lists. A plain query is [scope] (the open
@@ -116,10 +117,18 @@ class AppAction {
   String get helpTitle => title;
 
   /// The label to show beside the title: the Cmd one on Apple platforms,
-  /// else the first other one.
-  String? shortcutHint({required bool apple}) {
-    if (chords.isNotEmpty && !shortcuts.any((s) => s.contains('+'))) {
-      return apple ? chords.first.replaceAll('Cmd+', '⌘') : chords.first;
+  /// else the first other one. Where there is no modifier shortcut it is the
+  /// first key the help lists (a bare key that works: Vim keys count only
+  /// while [vim] is on), else the global chord.
+  String? shortcutHint({required bool apple, bool vim = true}) {
+    if (!shortcuts.any((s) => s.contains('+'))) {
+      final bare = shortcuts
+          .where((s) => isBareKeyLabel(s) && (vim || !isVimLabel(s)))
+          .firstOrNull;
+      if (bare != null) return bare;
+      if (chords.isNotEmpty) {
+        return apple ? chords.first.replaceAll('Cmd+', '⌘') : chords.first;
+      }
     }
     if (shortcuts.isEmpty) return null;
     for (final s in shortcuts) {
