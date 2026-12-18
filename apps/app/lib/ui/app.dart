@@ -1070,8 +1070,12 @@ class TopBar extends StatelessWidget {
         icon: tab == null
             ? (page == null ? homeTabIconOf(state) : workspacePageIcon(page))
             : tabStripIcon(state, tab),
+        // An item page shows its title once, in the page's own header: the
+        // pill names the workspace then.
         label: tab == null && page != null
             ? workspacePageLabel(page)
+            : tab != null && state.mainProjectUid == null
+            ? state.currentSpaceName ?? workspacesLabel
             : state.mainPageTitle,
         onPress: open,
       ),
