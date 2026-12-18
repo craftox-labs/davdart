@@ -567,6 +567,7 @@ class SizeTokens {
     this.calendarHourRow = 48,
     this.ring = 2,
     this.progressBar = 4,
+    this.shareWidth = 44,
     this.cardHeader = 32,
     this.swatch = 28,
     this.swatchColumns = 12,
@@ -736,6 +737,9 @@ class SizeTokens {
   /// Height of the thin progress bar on a project row.
   final double progressBar;
 
+  /// The column a share ("45%") sits in beside a count, so shares align.
+  final double shareWidth;
+
   /// Least height of every card title row (large text may grow it).
   final double cardHeader;
 
@@ -852,6 +856,8 @@ class PropertyTokens {
     this.popoverMaxWidth = _dialogStandard,
     this.dialogWidth = _dialogCompact,
     this.sheetMaxRatio = 0.8,
+    this.menuWidth = 280,
+    this.menuMargin = 12,
     this.pickerPadding = 4,
     this.pickerRowHeight = _touchTarget,
     this.pickerRowPadding = 8,
@@ -902,6 +908,10 @@ class PropertyTokens {
   /// Tallest a picker sheet gets on the narrow layout, as a share of the
   /// screen height (0 to 1).
   final double sheetMaxRatio;
+
+  /// A toolbar menu (Filter, Group) on the wide layout: its width, and the
+  /// room it keeps from the window's edges when it is sized to fit.
+  final double menuWidth, menuMargin;
 
   /// Option lists: padding round the list, one row's height, its side
   /// padding, the gap after its icon, the gap before its hint and check, the

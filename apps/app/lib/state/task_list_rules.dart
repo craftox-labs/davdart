@@ -64,6 +64,10 @@ class TaskListEntry {
   final Note? note;
   final String status;
 
+  /// The status the Status filter matches: [status], except that Blocked is
+  /// its own choice and not folded into Doing (the fold is for the counts).
+  String get filterStatus => item.status == 'blocked' ? 'blocked' : status;
+
   /// The project the item sits under; null when it is in none.
   final String? projectUid;
 
@@ -217,7 +221,9 @@ class TaskListFilter {
             : e.assignee != who)) {
       return false;
     }
-    if (statuses.isNotEmpty && !statuses.contains(e.status)) return false;
+    if (statuses.isNotEmpty && !statuses.contains(e.filterStatus)) {
+      return false;
+    }
     if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
       return false;
     }

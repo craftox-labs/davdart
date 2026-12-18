@@ -1,9 +1,13 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import 'chips.dart' show StatusDot;
 import 'count_badge.dart';
-import 'option_keys.dart';
+import 'fit_popover.dart';
+import 'menu_row.dart' show sheetRowStyle;
+import 'option_keys.dart' show FocusKeys;
+import 'parts.dart' show ActionButton, AppSheetSurface;
 import 'section_label.dart';
 import 'theme.dart';
 
@@ -36,7 +40,13 @@ class MenuSection {
 /// checked [sections]. [closeOnPick] shuts the menu after a row (a single
 /// choice); a multi-choice menu stays open. Rows are keyed
 /// `<keyName>-<choice id>`.
-class ToolbarMenuButton extends StatelessWidget {
+///
+/// With [onReset] the menu ends in a footer: Reset (`<keyName>-clear`) calls
+/// it, Done (`<keyName>-done`) closes. The wide layout opens a popover of
+/// [PropertyTokens.menuWidth], sized to the room beside the button and
+/// scrolling inside it; the narrow layout opens the same panel as a bottom
+/// sheet. Escape closes either.
+class ToolbarMenuButton extends StatefulWidget {
   const ToolbarMenuButton({
     super.key,
     required this.keyName,
@@ -46,6 +56,7 @@ class ToolbarMenuButton extends StatelessWidget {
     this.badge = 0,
     this.closeOnPick = false,
     this.stableLabels = const [],
+    this.onReset,
   });
   final String keyName;
   final IconData icon;
@@ -54,69 +65,231 @@ class ToolbarMenuButton extends StatelessWidget {
   final int badge;
   final bool closeOnPick;
 
+  /// Clears what the menu filters by; adds the Reset and Done footer.
+  final VoidCallback? onReset;
+
   /// Every label this button can show; when more than one, the button is
   /// sized to the widest so switching the selection never moves its
   /// neighbours (a Filter whose label never changes stays plain).
   final List<String> stableLabels;
 
   @override
+  State<ToolbarMenuButton> createState() => _ToolbarMenuButtonState();
+}
+
+class _ToolbarMenuButtonState extends State<ToolbarMenuButton>
+    with SingleTickerProviderStateMixin {
+  late final FPopoverController _controller = FPopoverController(vsync: this);
+
+  /// Bumped when the parent rebuilds, so an open sheet (its own route) reads
+  /// the new checks.
+  final _changed = ValueNotifier<int>(0);
+  var _sheetOpen = false;
+
+  @override
+  void didUpdateWidget(ToolbarMenuButton old) {
+    super.didUpdateWidget(old);
+    // After this frame: the listeners are mid-build now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _changed.value++;
+    });
+  }
+
+  @override
+  void dispose() {
+    _changed.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openSheet() async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    final navigator = Navigator.of(context);
+    try {
+      await showFSheet<void>(
+        context: context,
+        side: FLayout.btt,
+        mainAxisMaxRatio: tokensOf(context).property.sheetMaxRatio,
+        useSafeArea: true,
+        builder: (ctx) => AppSheetSurface(
+          child: ListenableBuilder(
+            listenable: _changed,
+            builder: (ctx, _) => _MenuPanel(
+              widget: widget,
+              close: navigator.pop,
+              style: sheetRowStyle(tokensOf(ctx)),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _sheetOpen = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return KeyPopoverMenu(
-      menuAnchor: Alignment.topLeft,
-      childAnchor: Alignment.bottomLeft,
-      menuBuilder: (ctx, controller, _) => [
-        for (final s in sections)
-          FItemGroup(
-            children: [
-              if (sections.length > 1)
-                FItem(
-                  key: Key('$keyName-title-${s.title}'),
-                  enabled: false,
-                  title: SectionLabel(s.title),
-                ),
-              for (final c in s.choices)
-                FItem(
-                  key: Key('$keyName-${c.id}'),
-                  prefix: c.dot == null ? null : StatusDot(c.dot),
-                  title: Text(c.label),
-                  suffix: c.checked
-                      ? Icon(FLucideIcons.check, size: t.icons.md)
-                      : null,
-                  onPress: () {
-                    c.onPress();
-                    if (closeOnPick) controller.hide();
-                  },
-                ),
-            ],
-          ),
-      ],
-      builder: (ctx, controller, _) => touchBox(
-        ctx,
-        FButton(
-          key: Key(keyName),
-          variant: FButtonVariant.outline,
+    final narrow = narrowLayout(context);
+    final button = touchBox(
+      context,
+      FButton(
+        key: Key(widget.keyName),
+        variant: FButtonVariant.outline,
+        mainAxisSize: MainAxisSize.min,
+        prefix: Icon(widget.icon),
+        onPress: narrow ? _openSheet : _controller.toggle,
+        // Flexible, so a long label ellipsises at large text instead of
+        // overflowing the button.
+        builder: (_, _, _, _, _, child) => Flexible(child: child!),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
-          prefix: Icon(icon),
-          onPress: controller.toggle,
-          // Flexible, so a long label ellipsises at large text instead of
-          // overflowing the button.
-          builder: (_, _, _, _, _, child) => Flexible(child: child!),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: t.space.inlineGap,
-            children: [
-              Flexible(
-                child: _StableLabel(label: label, labels: stableLabels),
+          spacing: t.space.inlineGap,
+          children: [
+            Flexible(
+              child: _StableLabel(
+                label: widget.label,
+                labels: widget.stableLabels,
               ),
-              if (badge > 0)
-                CountBadge(
-                  badge,
-                  key: Key('$keyName-badge'),
-                  tone: BadgeTone.accent,
-                ),
-            ],
+            ),
+            if (widget.badge > 0)
+              CountBadge(
+                widget.badge,
+                key: Key('${widget.keyName}-badge'),
+                tone: BadgeTone.accent,
+              ),
+          ],
+        ),
+      ),
+    );
+    if (narrow) return button;
+    return FocusKeys(
+      scoped: true,
+      arrows: false,
+      active: () => _controller.status.isForwardOrCompleted,
+      child: FitPopover(
+        control: FPopoverControl.managed(controller: _controller),
+        align: -1,
+        minWidth: t.property.menuWidth,
+        maxWidth: t.property.menuWidth,
+        autofocus: true,
+        popoverBuilder: (ctx, c) => ListenableBuilder(
+          listenable: _changed,
+          builder: (ctx, _) => _MenuPanel(
+            widget: widget,
+            close: c.hide,
+            style: ctx.theme.popoverMenuStyle.itemGroupStyle,
           ),
+        ),
+        builder: (_, _, child) => child!,
+        child: button,
+      ),
+    );
+  }
+}
+
+/// The menu's body, shared by the popover and the sheet: section labels over
+/// checked rows in a scroll that takes the height it is given, and the Reset
+/// and Done footer below it. Escape calls [close].
+class _MenuPanel extends StatelessWidget {
+  const _MenuPanel({
+    required this.widget,
+    required this.close,
+    required this.style,
+  });
+  final ToolbarMenuButton widget;
+  final VoidCallback close;
+  final FItemGroupStyleDelta style;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokensOf(context);
+    final p = t.property;
+    final keyName = widget.keyName;
+    final sections = widget.sections;
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                key: Key('$keyName-menu'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final s in sections) ...[
+                      if (sections.length > 1)
+                        Padding(
+                          key: Key('$keyName-title-${s.title}'),
+                          padding: EdgeInsets.fromLTRB(
+                            p.cardLabelSide,
+                            p.cardLabelTop,
+                            p.cardLabelSide,
+                            p.cardLabelBottom,
+                          ),
+                          child: SectionLabel(s.title),
+                        ),
+                      FItemGroup.merge(
+                        style: style,
+                        children: [
+                          FItemGroup(
+                            children: [
+                              for (final c in s.choices)
+                                FItem(
+                                  key: Key('$keyName-${c.id}'),
+                                  prefix: c.dot == null
+                                      ? null
+                                      : StatusDot(c.dot),
+                                  title: Text(c.label),
+                                  suffix: c.checked
+                                      ? Icon(
+                                          FLucideIcons.check,
+                                          size: t.icons.md,
+                                        )
+                                      : null,
+                                  onPress: () {
+                                    c.onPress();
+                                    if (widget.closeOnPick) close();
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (widget.onReset != null)
+              Padding(
+                padding: EdgeInsets.only(top: t.space.cardGap),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: t.space.inlineGap,
+                  children: [
+                    FButton(
+                      key: Key('$keyName-clear'),
+                      variant: FButtonVariant.outline,
+                      mainAxisSize: MainAxisSize.min,
+                      onPress: widget.onReset,
+                      child: const Text('Reset'),
+                    ),
+                    KeyedSubtree(
+                      key: Key('$keyName-done'),
+                      child: ActionButton('Done', onPress: (_) => close()),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );

@@ -438,18 +438,9 @@ class _NotesListPageState extends State<NotesListPage> {
           selected: _filter.tags,
           onChanged: (s) => setState(() => _filter = _filter.copyWith(tags: s)),
         ),
-        if (_filter.active > 0)
-          MenuSection('Reset', [
-            MenuChoice(
-              'clear',
-              'Clear filters',
-              checked: false,
-              onPress: () => setState(
-                () => _filter = NoteListFilter(query: _filter.query),
-              ),
-            ),
-          ]),
       ],
+      onReset: () =>
+          setState(() => _filter = NoteListFilter(query: _filter.query)),
     );
     final group = ToolbarMenuButton(
       keyName: 'wn-group',
