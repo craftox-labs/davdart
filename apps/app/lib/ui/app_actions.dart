@@ -938,8 +938,13 @@ Future<void> _stepTab(AppState s, int by) {
   return s.activateTab(next);
 }
 
+/// The share of the window's height the help overlay's content may take
+/// before it scrolls.
+const _helpViewportShare = 0.85;
+
 /// The keyboard help: every binding in the registry, by group, in columns
 /// (one on a phone) of key chips and descriptions.
+
 Future<void> showKeyboardHelp(BuildContext context, AppState state) {
   final t = tokensOf(context);
   final actions = buildActions(state);
@@ -955,40 +960,50 @@ Future<void> showKeyboardHelp(BuildContext context, AppState state) {
     context,
     title: 'Keyboard shortcuts',
     width: t.sizes.dialogHelp,
-    content: Column(
-      key: const Key('keyboard-help'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (chordHint != null)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              '$chordHint shortcuts also work while typing.',
-              key: const Key('help-typing-note'),
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        if (!state.vimKeys)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              'Vim keys are off: only the arrow keys, Enter, Esc and the '
-              'Ctrl/Cmd and Alt shortcuts work.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        if (!state.vimEditor)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.space.md),
-            child: Text(
-              'Vim editing is off (Settings, Keyboard): the editors use plain '
-              'text fields.',
-              style: t.type.captionStyle.copyWith(color: t.muted),
-            ),
-          ),
-        HelpColumns(groups: rows),
-      ],
+    // The overlay scrolls inside a viewport-capped height, so the last row is
+    // always reachable whatever the window.
+    content: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * _helpViewportShare,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: t.space.itemPaddingBottom),
+        child: Column(
+          key: const Key('keyboard-help'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (chordHint != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  '$chordHint shortcuts also work while typing.',
+                  key: const Key('help-typing-note'),
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            if (!state.vimKeys)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  'Vim keys are off: only the arrow keys, Enter, Esc and the '
+                  'Ctrl/Cmd and Alt shortcuts work.',
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            if (!state.vimEditor)
+              Padding(
+                padding: EdgeInsets.only(bottom: t.space.md),
+                child: Text(
+                  'Vim editing is off (Settings, Keyboard): the editors use plain '
+                  'text fields.',
+                  style: t.type.captionStyle.copyWith(color: t.muted),
+                ),
+              ),
+            HelpColumns(groups: rows),
+          ],
+        ),
+      ),
     ),
     actions: const [],
   );
