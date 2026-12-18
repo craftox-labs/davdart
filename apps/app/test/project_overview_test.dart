@@ -771,5 +771,24 @@ void main() {
       expect(_k('project-about-text'), findsNothing);
       await _end(t);
     });
+
+    testWidgets('phone: the last card clears the + button at the page end', (
+      t,
+    ) async {
+      await _app(t, size: const Size(360, 800));
+      final scroll = t.state<ScrollableState>(
+        find.descendant(
+          of: _k('overview-page'),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      scroll.position.jumpTo(scroll.position.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(_k('project-about')).bottom,
+        lessThanOrEqualTo(t.getRect(_k('bar-add')).top),
+      );
+      await _end(t);
+    });
   });
 }
