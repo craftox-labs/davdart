@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
@@ -42,12 +43,7 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
   AppState get state => widget.state;
   KeyNav get nav => state.nav;
 
-  bool get _typing {
-    final c = FocusManager.instance.primaryFocus?.context;
-    if (c == null) return false;
-    return c.widget is EditableText ||
-        c.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
+  bool get _typing => typingFocused();
 
   KeyBindings? _table;
   bool? _tableVim;
@@ -269,7 +265,11 @@ class _KeyNavHandlerState extends State<KeyNavHandler> {
     // does it move the area focus up (the registry's Esc action).
     if (token == 'Esc') {
       final f = FocusManager.instance.primaryFocus;
-      final off = f != null && f != nav.node && f is! FocusScopeNode;
+      final off =
+          f != null &&
+          f != nav.node &&
+          f is! FocusScopeNode &&
+          !(selectableFocused() && nav.area == NavArea.peek);
       if (PopoverTracker.instance.dismiss()) return KeyEventResult.handled;
       // Esc drops the picks first (after a half-typed key, before the cursor).
       if (pending.isEmpty && nav.count == 0 && state.selecting) {
@@ -451,6 +451,74 @@ class AreaMark extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether the primary focus is a text input.
+bool typingFocused() {
+  final c = FocusManager.instance.primaryFocus?.context;
+  if (c == null) return false;
+  return c.widget is EditableText ||
+      c.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
+/// Whether the primary focus is selectable text (it keeps the focus so copy
+/// works).
+bool selectableFocused() =>
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<SelectableRegion>() !=
+    null;
+
+/// The peek's own focus scope. A click inside it (not a drag, not on a text
+/// input) leaves the focus on the scope instead of on the text or control that
+/// took it, so the keyboard acts on the peek: Esc closes it.
+class PeekFocusScope extends StatefulWidget {
+  const PeekFocusScope({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<PeekFocusScope> createState() => _PeekFocusScopeState();
+}
+
+class _PeekFocusScopeState extends State<PeekFocusScope> {
+  final _scope = FocusScopeNode(debugLabel: 'peek');
+  Offset? _down;
+
+  @override
+  void dispose() {
+    _scope.dispose();
+    super.dispose();
+  }
+
+  void _clicked() {
+    if (!mounted || typingFocused() || selectableFocused()) return;
+    final f = FocusManager.instance.primaryFocus;
+    if (f != null && f != _scope && f.ancestors.contains(_scope)) {
+      f.unfocus(disposition: UnfocusDisposition.scope);
+    } else if (f == null || !f.ancestors.contains(_scope)) {
+      // Focus elsewhere only because nothing took it here: the key catcher.
+      if (f != null &&
+          f.context?.findAncestorWidgetOfExactType<OverlayPortal>() != null) {
+        return;
+      }
+      _scope.requestFocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusScope(
+    node: _scope,
+    child: Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) => _down = e.position,
+      onPointerUp: (e) {
+        final d = _down;
+        _down = null;
+        if (d == null || (e.position - d).distance > kTouchSlop) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _clicked());
+      },
+      child: widget.child,
+    ),
+  );
 }
 
 /// Says which area a subtree belongs to, so the area that holds the primary

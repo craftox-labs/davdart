@@ -597,13 +597,15 @@ class _ShellState extends State<Shell>
     Widget peekView({bool header = false}) => AreaMark(
       nav: state.nav,
       area: NavArea.peek,
-      child: DetailView(
-        key: const Key('peek-view'),
-        state: state,
-        uid: peekUid!,
-        onClose: () => state.guarded(() => state.select(null)),
-        inHeader: header,
-        area: NavArea.peek,
+      child: PeekFocusScope(
+        child: DetailView(
+          key: const Key('peek-view'),
+          state: state,
+          uid: peekUid!,
+          onClose: () => state.guarded(() => state.select(null)),
+          inHeader: header,
+          area: NavArea.peek,
+        ),
       ),
     );
 
