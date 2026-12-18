@@ -5,6 +5,8 @@ import 'package:davdart_app/state/action_match.dart';
 import 'package:davdart_app/state/app_action.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/palette_model.dart';
+import 'package:davdart_app/ui/command_palette.dart'
+    show paletteDetailSeparator;
 import 'package:davdart_app/state/palette_recents.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/ui/app.dart';
@@ -238,6 +240,44 @@ void main() {
     }
   });
 
+  group('rows', () {
+    final notes = [
+      Note(uid: 'c', summary: 'Projects', categories: [folderTag, projectsTag]),
+      Note(
+        uid: 'p1',
+        summary: 'Alpha',
+        parentUid: 'c',
+        categories: [folderTag],
+      ),
+    ];
+
+    testWidgets('a hit shows its kind icon, project and due day', (t) async {
+      await pumpTasksApp(
+        t,
+        notes: notes,
+        tasks: [mkTask('k1', summary: 'Pay rent', parent: 'p1', days: 0)],
+      );
+      await _open(t);
+      await _type(t, 'rent');
+      expect(_k('palette-kind-k1'), findsOneWidget);
+      final detail = t.widget<Text>(_k('palette-space-k1')).data!;
+      expect(detail, 'Alpha${paletteDetailSeparator}Today');
+      await _end(t);
+    });
+
+    testWidgets('phone: no key hints or footer, a close button', (t) async {
+      await pumpTasksApp(t, size: const Size(390, 844));
+      await t.tap(_k('bar-search'));
+      await t.pumpAndSettle();
+      expect(_k('palette-hint'), findsNothing);
+      expect(_k('palette-close'), findsOneWidget);
+      await t.tap(_k('palette-close'));
+      await t.pumpAndSettle();
+      expect(_k('palette'), findsNothing);
+      await _end(t);
+    });
+  });
+
   group('go to project', () {
     Note folder(
       String uid,
@@ -364,7 +404,7 @@ void main() {
       expect(s.workspacePage, WorkspacePage.calendar);
       expect(PaletteRecents(prefs).read(), ['go.events']);
       await _open(t);
-      expect(find.text('RECENT'), findsOneWidget);
+      expect(find.text(paletteRecentCommands.toUpperCase()), findsOneWidget);
       final recent = t.getTopLeft(_k('palette-row-go.events')).dy;
       final other = t.getTopLeft(_k('palette-row-palette.open')).dy;
       expect(recent, lessThan(other));
