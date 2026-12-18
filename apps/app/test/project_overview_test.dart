@@ -249,6 +249,18 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('the tab pill is exactly centred when the title is short', (
+      t,
+    ) async {
+      await _app(t, size: const Size(1920, 900));
+      final header = t.getRect(_k('page-header'));
+      expect(
+        t.getRect(_k('proj-tabs')).center.dx,
+        closeTo(header.center.dx, 1),
+      );
+      await _end(t);
+    });
+
     testWidgets('About saves as the project note', (t) async {
       final s = await _app(t);
       // About is the note's own text, edited in place.

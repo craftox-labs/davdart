@@ -76,24 +76,27 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    if (!iconsOnly &&
-        !fullWidth &&
-        !compact &&
-        FitSegments.of(context) &&
-        segments.every((s) => s.icon != null)) {
+    final fit = FitSegments.of(context) && !fullWidth && !compact;
+    if (!iconsOnly && fit && segments.every((s) => s.icon != null)) {
       // Labels while they fit the width given, icons alone when they do not.
       return LayoutBuilder(
         builder: (context, c) => _box(
           context,
           t,
           c.maxWidth.isFinite && _naturalWidth(context, t) > c.maxWidth,
+          shrink: true,
         ),
       );
     }
-    return _box(context, t, iconsOnly);
+    return _box(context, t, iconsOnly, shrink: fit);
   }
 
-  Widget _box(BuildContext context, Tokens t, bool iconsOnly) {
+  Widget _box(
+    BuildContext context,
+    Tokens t,
+    bool iconsOnly, {
+    bool shrink = false,
+  }) {
     Widget seg(Segment<T> s) {
       final on = value == s.value;
       final icon = s.icon;
@@ -246,7 +249,9 @@ class Segmented<T> extends StatelessWidget {
     );
     // Full width spans its parent; otherwise it sits at the start, never
     // centred by whatever Column or Row it happens to be in.
-    return fullWidth
+    // Under [FitSegments] it is the box alone, as wide as its segments, so
+    // the header can place it (centred) by its real size.
+    return fullWidth || shrink
         ? box
         : Align(
             alignment: AlignmentDirectional.centerStart,
