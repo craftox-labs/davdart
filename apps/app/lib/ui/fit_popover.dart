@@ -39,6 +39,7 @@ class _FitPopoverState extends State<FitPopover> {
   FPopoverController? _watched;
   var _room = double.infinity;
   var _above = false;
+  var _dx = 0.0;
 
   @override
   void initState() {
@@ -68,6 +69,12 @@ class _FitPopoverState extends State<FitPopover> {
     super.dispose();
   }
 
+  /// The popover's width when it is known (a capped width), within [limit].
+  double? _width(double limit) {
+    final w = widget.maxWidth;
+    return w.isFinite ? (w < limit ? w : limit) : null;
+  }
+
   /// On opening: the room on each side of the child, less the margin.
   void _measure() {
     if (!(_watched?.status.isForwardOrCompleted ?? false)) return;
@@ -86,10 +93,27 @@ class _FitPopoverState extends State<FitPopover> {
     final above = top - pad.top - m;
     final up = above > below;
     final room = up ? above : below;
-    if (up == _above && room == _room) return;
+    // Sideways: the popover keeps [menuMargin] from both window edges. Where
+    // its natural place overflows, the portal has already pushed it flush to
+    // the edge, so the margin is all that is left to add.
+    var dx = 0.0;
+    final w = _width(view.width - 2 * m);
+    if (w != null) {
+      final a = (widget.align + 1) / 2;
+      final anchor = box.localToGlobal(Offset.zero).dx;
+      final natural = anchor + a * box.size.width - a * w;
+      final placed = natural < 0
+          ? 0.0
+          : natural + w > view.width
+          ? view.width - w
+          : natural;
+      dx = (placed.clamp(m, view.width - m - w) - placed).toDouble();
+    }
+    if (up == _above && room == _room && dx == _dx) return;
     setState(() {
       _above = up;
       _room = room;
+      _dx = dx;
     });
   }
 
@@ -105,6 +129,7 @@ class _FitPopoverState extends State<FitPopover> {
       maxWidth: widget.maxWidth,
       maxHeight: _room,
     ),
+    offset: Offset(_dx, 0),
     popoverBuilder: widget.popoverBuilder,
     builder: widget.builder,
     child: KeyedSubtree(key: _anchor, child: widget.child),
