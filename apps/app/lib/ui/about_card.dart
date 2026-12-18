@@ -17,6 +17,7 @@ class AboutCard extends StatefulWidget {
     required this.onSave,
     this.editable = true,
     this.keyPrefix = 'about',
+    this.collapsible = false,
   });
 
   final String text;
@@ -27,6 +28,9 @@ class AboutCard extends StatefulWidget {
   /// `-save`, `-cancel`, `-placeholder`).
   final String keyPrefix;
 
+  /// The card starts collapsed to its header and toggles (the phone).
+  final bool collapsible;
+
   @override
   State<AboutCard> createState() => _AboutCardState();
 }
@@ -35,6 +39,7 @@ class _AboutCardState extends State<AboutCard> {
   static const _placeholder = 'Add a description';
 
   final _controller = TextEditingController();
+  late bool _shut = widget.collapsible;
   bool _editing = false;
   bool _saving = false;
 
@@ -46,7 +51,10 @@ class _AboutCardState extends State<AboutCard> {
 
   void _start() {
     _controller.text = widget.text;
-    setState(() => _editing = true);
+    setState(() {
+      _editing = true;
+      _shut = false;
+    });
   }
 
   Future<void> _save() async {
@@ -72,7 +80,11 @@ class _AboutCardState extends State<AboutCard> {
     return SectionCard(
       key: Key(p),
       title: 'About',
-      action: widget.editable && !_editing
+      collapsed: _shut,
+      onToggle: widget.collapsible
+          ? () => setState(() => _shut = !_shut)
+          : null,
+      action: widget.editable && !_editing && !_shut
           ? EditAction(key: Key('$p-edit'), onPress: _start)
           : null,
       children: [
