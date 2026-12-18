@@ -64,6 +64,11 @@ class TaskListEntry {
   final Note? note;
   final String status;
 
+  /// Blocked's own Status filter choice. The filter matches this or
+  /// [status], so Doing (like the counts and group headers) includes blocked
+  /// items while Blocked narrows to them alone.
+  String get filterStatus => item.status == 'blocked' ? 'blocked' : status;
+
   /// The project the item sits under; null when it is in none.
   final String? projectUid;
 
@@ -217,7 +222,11 @@ class TaskListFilter {
             : e.assignee != who)) {
       return false;
     }
-    if (statuses.isNotEmpty && !statuses.contains(e.status)) return false;
+    if (statuses.isNotEmpty &&
+        !statuses.contains(e.filterStatus) &&
+        !statuses.contains(e.status)) {
+      return false;
+    }
     if (projects.isNotEmpty && !projects.contains(e.projectUid ?? noProject)) {
       return false;
     }

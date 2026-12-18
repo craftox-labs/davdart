@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
@@ -144,7 +146,8 @@ class MenuRow extends StatelessWidget {
 
 /// One action row of a popup menu (note, task and event menus): a muted icon
 /// before the label; pressing it closes the menu through [c], runs [act], then
-/// [afterOpen] (the menu's own follow-up, when it has one).
+/// [afterOpen] (the menu's own follow-up, when it has one). A [destructive]
+/// row (delete, remove) takes the destructive colour.
 FItem menuActionItem(
   Tokens t,
   FPopoverController c,
@@ -156,11 +159,19 @@ FItem menuActionItem(
   bool enabled = true,
   Widget? subtitle,
   Widget? suffix,
+  bool destructive = false,
 }) => FItem(
   key: key,
   enabled: enabled,
-  prefix: Icon(icon, size: t.icons.md, color: t.muted),
-  title: Text(label),
+  prefix: Icon(
+    icon,
+    size: t.icons.md,
+    color: destructive ? t.destructive : t.muted,
+  ),
+  title: Text(
+    label,
+    style: destructive ? t.type.bodyStyle.copyWith(color: t.destructive) : null,
+  ),
   subtitle: subtitle,
   suffix: suffix,
   onPress: act == null
@@ -172,13 +183,20 @@ FItem menuActionItem(
         },
 );
 
-/// A sheet's menu rows at a full touch target: forui's touch item is a 16px
-/// line between 12.5px of padding (41px), so the shortfall is split over the
-/// padding. The visual rows only grow by that few pixels; taller rows (an
-/// avatar title) just gain the same.
+/// forui's FItem vertical padding for its touch and desktop variants (forui
+/// internals, mirrored here; if forui changes them the sheet rows drift).
+const _foruiItemPadTouch = 12.5, _foruiItemPadDesktop = 6.5;
+
+/// A sheet's menu rows at a full touch target: forui's item is the body text
+/// line between a vertical padding that depends on the platform (touch or
+/// desktop variant), so the shortfall to [SizeTokens.touchTarget] is split
+/// over the padding. Taller rows (an avatar title) just gain the same.
 FItemGroupStyleDelta sheetRowStyle(Tokens t) {
-  const padded = 16.0 + 2 * 12.5;
-  final extra = ((t.sizes.touchTarget - padded) / 2).clamp(0.0, 8.0);
+  final body = t.type.bodyStyle;
+  final line = (body.fontSize ?? 0) * (body.height ?? 1);
+  final padded =
+      line + 2 * (isTouchPlatform ? _foruiItemPadTouch : _foruiItemPadDesktop);
+  final extra = math.max(0.0, (t.sizes.touchTarget - padded) / 2);
   final pad = EdgeInsetsGeometryDelta.add(
     EdgeInsets.symmetric(vertical: extra),
   );

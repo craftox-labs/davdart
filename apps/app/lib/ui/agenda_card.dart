@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/home_calendar_rules.dart';
 import '../state/event_rules.dart';
 import '../state/note_drag.dart';
+import '../state/task_list_rules.dart' show DueBucket;
 import '../state/task_rules.dart';
 import 'chips.dart';
 import 'dot_badge.dart';
@@ -18,6 +19,7 @@ import 'overflow_tip.dart';
 import 'section_card.dart';
 import 'section_label.dart';
 import 'app_row.dart';
+import 'task_parts.dart' show dueDayLabel;
 import 'theme.dart';
 import 'workspace_avatar.dart';
 
@@ -63,7 +65,7 @@ class AgendaEntry {
   bool get allDay => occurrence?.allDay ?? task!.due?.allDay ?? false;
 }
 
-/// A run of the agenda under one heading: Today, Tomorrow or Upcoming.
+/// A run of the agenda under one heading: Overdue, Today, Tomorrow or Upcoming.
 class AgendaSection {
   const AgendaSection(this.id, this.label, this.rows);
   final String id;
@@ -71,12 +73,12 @@ class AgendaSection {
   final List<AgendaEntry> rows;
 }
 
-/// The agenda's groups from [now]: Today, Tomorrow and Upcoming (the rest of
-/// [days]), empty groups left out.
+/// The agenda's groups from [now]: Overdue, Today, Tomorrow and Upcoming (the
+/// rest of [days]), empty groups left out.
 ///
 /// The rows are the ones an occurrence starts on (a multi-day event is not
 /// repeated on every day it covers) plus open tasks on their due day; a task
-/// due before today is still open, so it rides in Today. Closed tasks, tasks
+/// due before today is still open and has its own Overdue group. Closed tasks, tasks
 /// without a due date and past events stay out: the calendar itself shows
 /// those. [events] and [tasks] are the caller's already-narrowed source, so a
 /// searched or filtered calendar feeds a searched or filtered agenda.
@@ -97,8 +99,9 @@ List<AgendaSection> agendaSections({
           if (!due.isAfter(limit)) AgendaEntry.task(k, due),
   ]..sort(_byRow);
   final out = <AgendaSection>[];
-  for (final (id, label) in const [
-    ('today', 'Today'),
+  for (final (id, label) in [
+    ('overdue', DueBucket.overdue.label),
+    ('today', DueBucket.today.label),
     ('tomorrow', 'Tomorrow'),
     ('upcoming', 'Upcoming'),
   ]) {
@@ -114,7 +117,11 @@ List<AgendaSection> agendaSections({
 /// Which group a row on [day] belongs to, from [today].
 String _bucketOf(DateTime day, DateTime today) {
   final d = day.difference(today).inDays;
-  return d <= 0 ? 'today' : (d == 1 ? 'tomorrow' : 'upcoming');
+  return d < 0
+      ? 'overdue'
+      : d == 0
+      ? 'today'
+      : (d == 1 ? 'tomorrow' : 'upcoming');
 }
 
 /// Row order in a group: by day, all-day first, then by start, then by title.
@@ -172,8 +179,7 @@ class AgendaCard extends StatelessWidget {
       now: now,
       days: days,
     );
-    // An open task due before today rides in Today (it is still owed), so it
-    // needs its day: "Due" alone would not say when.
+    // An overdue task needs its day: "Due" alone would not say when.
     final today = wallDay(wallNow(now));
     return SectionCard(
       key: const Key('calendar-agenda'),
@@ -193,6 +199,7 @@ class AgendaCard extends StatelessWidget {
                 state: state,
                 feed: feed,
                 entry: e,
+                now: now,
                 showDay: s.id == 'upcoming' || e.day.isBefore(today),
               ),
           ],
@@ -219,9 +226,14 @@ class AgendaRow extends StatelessWidget {
     this.showDay = false,
     this.onOpen,
     this.feed,
+    this.now,
   });
 
   final AppState state;
+
+  /// The calendar's own clock (the wall day names a month relative to it);
+  /// null: the real one.
+  final DateTime? now;
 
   /// Home's Calendar source: the row opens in, and takes the colour of, its
   /// own workspace.
@@ -249,7 +261,8 @@ class AgendaRow extends StatelessWidget {
     final workspaceName = state.hasManySpaces
         ? state.spaceName(feed?.spaceOf[uid] ?? '')
         : null;
-    final dayText = dayLabel(entry.day).split(' ').take(2).join(' ');
+    // The shared due-day wording: the month once it is not this month.
+    final dayText = dueDayLabel(entry.day, now ?? DateTime.now());
 
     final space = feed?.spaceOf[uid];
     final otherSpace =

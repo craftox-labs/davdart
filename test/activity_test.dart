@@ -84,6 +84,13 @@ void main() {
     });
   });
 
+  test('a parent change with no label keeps the uid for CLI and MCP', () {
+    final a = _e('change', changes: [
+      const ActivityChange('parent', 'a', 'folder-uid'),
+    ]);
+    expect(a.sentence, 'claude moved this under folder-uid');
+  });
+
   group('trail lines', () {
     ActivityEntry mk(String id, int min,
             {String title = 'T', String actor = 'tm'}) =>

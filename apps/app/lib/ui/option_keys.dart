@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -299,6 +300,14 @@ class _KeyPopoverMenuState extends State<KeyPopoverMenu>
     active: () => _controller.status.isForwardOrCompleted,
     child: FPopoverMenu(
       control: FPopoverControl.managed(controller: _controller),
+      // A phone's outside tap closes the menu and stops there: a barrier
+      // (no blur) takes it, so it never reaches the row beneath.
+      style: narrowLayout(context)
+          ? FPopoverMenuStyleDelta.delta(
+              barrierFilter: () =>
+                  (_, _) => ImageFilter.blur(),
+            )
+          : const .context(),
       menuAnchor: widget.menuAnchor,
       childAnchor: widget.childAnchor,
       menuBuilder: widget.menuBuilder,

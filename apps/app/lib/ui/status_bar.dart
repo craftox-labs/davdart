@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/tokens.dart';
 import '../state/workspace_stats.dart' show WorkspaceStats;
 import 'chips.dart' show statusToneOf;
+import 'property/property_defs.dart' show statusWordOf;
 import 'theme.dart';
 
 /// One slice of a [SegmentedBar]: a task status with its label, colour and
@@ -26,14 +27,14 @@ List<StatusSegment> taskStatusSegments(Tokens t, Map<String, int> by) {
       ifAbsent: () => e.value,
     );
   }
-  StatusSegment seg(String id, String label) =>
-      StatusSegment(id, label, statusToneOf(t, id), counts[id] ?? 0);
+  StatusSegment seg(String id) =>
+      StatusSegment(id, statusWordOf(id), statusToneOf(t, id), counts[id] ?? 0);
   return [
-    seg('backlog', 'Backlog'),
-    seg('todo', 'To Do'),
-    seg('doing', 'In Progress'),
-    seg('review', 'Review'),
-    seg('done', 'Done'),
+    seg('backlog'),
+    seg('todo'),
+    seg('doing'),
+    seg('review'),
+    seg('done'),
   ];
 }
 

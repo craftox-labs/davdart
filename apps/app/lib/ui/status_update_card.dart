@@ -57,9 +57,9 @@ class StatusUpdateCard extends StatelessWidget {
         ],
       ),
       children: [
-        if (latest == null)
-          EmptyState(EmptyText.noUpdates, key: Key('$keyPrefix-empty'))
-        else
+        // One empty-state line: "Update missing" when open work has no
+        // recent update (it covers "no updates yet"), else "No updates yet".
+        if (latest != null)
           UpdateEntry(
             key: Key('$keyPrefix-latest'),
             state: state,
@@ -67,7 +67,9 @@ class StatusUpdateCard extends StatelessWidget {
             now: now,
           ),
         if (missing)
-          EmptyState(EmptyText.updateMissing, key: Key('$keyPrefix-missing')),
+          EmptyState(EmptyText.updateMissing, key: Key('$keyPrefix-missing'))
+        else if (latest == null)
+          EmptyState(EmptyText.noUpdates, key: Key('$keyPrefix-empty')),
       ],
     );
   }

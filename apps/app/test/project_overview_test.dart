@@ -119,9 +119,9 @@ void main() {
 
     testWidgets('status update: post, latest shows, history, Undo', (t) async {
       final s = await _app(t);
-      // Open work and no update: the muted hint and the empty line.
+      // Open work and no update: one empty-state line, not two.
       expect(_k('proj-update-missing'), findsOneWidget);
-      expect(_k('proj-update-empty'), findsOneWidget);
+      expect(_k('proj-update-empty'), findsNothing);
       await t.ensureVisible(_k('proj-update-post'));
       await t.tap(_k('proj-update-post'));
       await t.pumpAndSettle();
@@ -155,9 +155,9 @@ void main() {
 
     testWidgets('the page carries real details and no placeholder', (t) async {
       await _app(t);
-      // The tab names the project, so the header row carries no title; the
-      // old chips are gone.
-      expect(_k('page-title'), findsNothing);
+      // The header row names the project; the old chips are gone.
+      expect(_k('page-title'), findsOneWidget);
+      expect(_k('page-title-avatar'), findsOneWidget);
       for (final chip in [
         'proj-chip-star',
         'proj-chip-status',
@@ -197,13 +197,13 @@ void main() {
       await _end(t);
     });
 
-    testWidgets('the tab pill is centred in the page header; no title', (
+    testWidgets('the tab pill is centred in the page header, after the title', (
       t,
     ) async {
       await _app(t);
       final header = t.getRect(_k('page-header'));
       final pill = t.getRect(_k('proj-tabs'));
-      expect(_k('page-title'), findsNothing);
+      expect(t.widget<Text>(_k('page-title')).data, 'Alpha');
       // The switcher sits at the centre of the row, inside it.
       expect(pill.top, greaterThanOrEqualTo(header.top));
       expect(pill.bottom, lessThanOrEqualTo(header.bottom));

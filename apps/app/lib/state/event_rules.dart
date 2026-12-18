@@ -132,6 +132,27 @@ String relativeTime(DateTime? at, DateTime now) {
 String timeLabel(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
+/// `Fri 21 Nov, 09:05`: [dayLabel] and [timeLabel] of a wall-clock [d].
+String stampLabel(DateTime d, [DateTime? now]) =>
+    '${dayLabel(d, now)}, ${timeLabel(d)}';
+
+/// An activity value as the app words it: a due, start or end date as
+/// [dayLabel] (`Tue 8 Dec`, with `, 09:30` for a timed one) instead of the
+/// raw `2026-12-08` text; anything else as [activityValue] has it.
+String activityValueLabel(String field, String raw, [DateTime? now]) {
+  final v = activityValue(field, raw);
+  if (field != 'due' && field != 'start' && field != 'end') return v;
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?')
+      .firstMatch(v);
+  if (m == null) return v;
+  final d = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+  if (m[4] == null) return dayLabel(d, now);
+  return stampLabel(
+    DateTime.utc(d.year, d.month, d.day, int.parse(m[4]!), int.parse(m[5]!)),
+    now,
+  );
+}
+
 /// When an event happens, as one line: `Fri 21 Nov, 09:00-10:00`,
 /// `Fri 21 Nov, all day`, `Fri 21 Nov - Sun 23 Nov, all day`, or two full
 /// stamps for a timed event over several days. Empty without a start.

@@ -113,14 +113,15 @@ class DavdartApp extends StatelessWidget {
             touch: isTouchPlatform,
             tokens: tokens,
           ),
-          // Toasts sit where the hand is: the bottom on a phone, the top right
-          // on desktop (the bottom right is crowded there).
+          // Toasts sit at the bottom, never over the header, so Undo stays in
+          // reach: centred on a phone, at the right on desktop (the bulk bar
+          // is centred there).
           child: FToaster(
             style: .delta(
               toastAlignment:
                   MediaQuery.sizeOf(context).width < Tokens.wideBreakpoint
                   ? FToastAlignment.bottomCenter
-                  : FToastAlignment.topRight,
+                  : FToastAlignment.bottomRight,
               toastStyles: .delta([
                 .all(
                   .delta(
@@ -274,7 +275,7 @@ class _ShellState extends State<Shell>
       _undoToast?.dismiss();
       _undoToast = showFToast(
         context: context,
-        title: Text(u.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text(u.label, maxLines: 2, overflow: TextOverflow.ellipsis),
         suffixBuilder: (_, entry) => FButton(
           key: const Key('board-undo'),
           variant: FButtonVariant.outline,
@@ -1073,8 +1074,12 @@ class TopBar extends StatelessWidget {
         icon: tab == null
             ? (page == null ? homeTabIconOf(state) : workspacePageIcon(page))
             : tabStripIcon(state, tab),
+        // An item page shows its title once, in the page's own header: the
+        // pill names the workspace then.
         label: tab == null && page != null
             ? workspacePageLabel(page)
+            : state.mainIsPage && state.mainProjectUid == null
+            ? state.currentSpaceName ?? workspacesLabel
             : state.mainPageTitle,
         onPress: open,
       ),
@@ -1131,15 +1136,17 @@ class TopBar extends StatelessWidget {
       final projectUid = state.mainProjectUid;
       return PageHeaderRow(
         key: const Key('top-bar'),
-        // Home, a workspace page or a saved view names the page; a project's
-        // tab already names it, so its header has no title.
+        // Home, a workspace page, a saved view or a project names the page;
+        // a project also shows its avatar before the name.
         title: state.activeTab == null
             ? (state.workspacePage == null
                   ? homeLabel
                   : workspacePageLabel(state.workspacePage!))
-            : projectUid != null
-            ? null
             : state.mainPageTitle,
+        look: state.activeTab != null && projectUid != null
+            ? state.projectLookOf(projectUid)
+            : null,
+        avatarKey: const Key('page-title-avatar'),
         alignToPage: state.activeTab == null || projectUid != null,
         // The page's view switcher is centred in the row.
         switcherFirst: true,

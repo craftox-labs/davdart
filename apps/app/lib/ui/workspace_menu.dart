@@ -63,6 +63,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
           FLucideIcons.trash2,
           () => showRemoveSpaceDialog(context, state, sp),
           key: Key('ws-menu-remove-${sp.id}'),
+          destructive: true,
         ),
       if (!on && sp.onServer)
         NoteMenuItem(
@@ -70,6 +71,7 @@ List<List<NoteMenuItem>> workspaceMenuGroups(
           FLucideIcons.cloudOff,
           () => showDeleteFromServerDialog(context, state, sp: sp),
           key: Key('ws-menu-delete-server-${sp.id}'),
+          destructive: true,
         ),
     ],
   ];
@@ -115,10 +117,8 @@ class WorkspaceMenuButton extends StatelessWidget {
   Widget build(BuildContext context) => KeyPopoverMenu(
     menuAnchor: Alignment.topRight,
     childAnchor: Alignment.bottomRight,
-    menuBuilder: (ctx, controller, _) => [
-      for (final g in workspaceMenuGroups(context, state, space))
-        if (g.isNotEmpty) FItemGroup(children: menuRows(ctx, controller, g)),
-    ],
+    menuBuilder: (ctx, controller, _) =>
+        menuGroups(ctx, controller, workspaceMenuGroups(context, state, space)),
     builder: (ctx, controller, _) => IconAction(
       key: Key(keyName ?? 'ws-menu-${space.id}'),
       compact: compact,

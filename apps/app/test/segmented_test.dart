@@ -94,7 +94,13 @@ void main() {
       // them, and the icon+label variant has room for the icon and text.
       // Letterspacing can push a short label a fraction past the minimum.
       expect(a.width, closeTo(Tokens.light.sizes.segmentMin, 1));
-      if (width < 600) expect(b.width, closeTo(a.width, 1));
+      // Narrow: only the chosen segment shows its label beside the icon.
+      if (width < 600) {
+        Finder label(String k, String text) =>
+            find.descendant(of: find.byKey(Key(k)), matching: find.text(text));
+        expect(label('i0', 'List'), findsOneWidget);
+        expect(label('i1', 'Tree'), findsNothing);
+      }
     });
   }
 

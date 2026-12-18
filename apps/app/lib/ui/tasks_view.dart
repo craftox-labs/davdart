@@ -6,7 +6,6 @@ import '../state/app_state.dart';
 import '../state/key_nav.dart';
 import '../state/tag_rules.dart';
 import '../state/task_list_rules.dart';
-import '../state/workspace_stats.dart';
 import '../theme/tokens.dart';
 import 'chips.dart' show StatusDot, statusToneOf;
 import 'collapsible_section.dart';
@@ -16,7 +15,7 @@ import 'list_page_parts.dart';
 import 'menu_button.dart';
 import 'page_layout.dart';
 import 'parts.dart' show field, IconAction;
-import 'property/property_defs.dart' show statusWordOf;
+import 'property/property_defs.dart' show filterStatusWords, statusWordOf;
 import 'task_menu.dart' show showNewTaskDialog;
 import 'table_head.dart';
 import 'theme.dart';
@@ -135,7 +134,7 @@ class _TasksViewState extends State<TasksView> {
       by: _by,
       filter: _filter,
       projects: projects,
-      statusLabel: _statusLabel,
+      statusLabel: statusWordOf,
       mergeUpcoming: true,
     );
     // The tags the page's own items carry: the only ones a filter can keep.
@@ -180,17 +179,13 @@ class _TasksViewState extends State<TasksView> {
           groups: groups,
           total: entries.length,
           wide: c.maxWidth >= Tokens.tableBreakpoint,
+          width: c.maxWidth,
           now: clock,
           canAdd: canAdd,
         ),
       ),
     );
   }
-
-  String _statusLabel(String s) => switch (s) {
-    'doing' => 'In Progress',
-    _ => statusWordOf(s),
-  };
 
   Widget _list(
     BuildContext context, {
@@ -199,6 +194,7 @@ class _TasksViewState extends State<TasksView> {
     required List<TaskGroup> groups,
     required int total,
     required bool wide,
+    required double width,
     required DateTime now,
     required bool canAdd,
   }) {
@@ -208,13 +204,34 @@ class _TasksViewState extends State<TasksView> {
     // projects: its page has no Project column, chip or filter (one that
     // lists only 'No project' says nothing). My work always names where a
     // task lives (its project, else its Space).
-    final showProject = scope == TasksScope.me
+    final wantProject = scope == TasksScope.me
         ? true
         : scope == TasksScope.workspace && projects.isNotEmpty;
     // My issues are the viewer's own: the column shows once the filter
     // lets others in.
-    final showAssignee =
+    final wantAssignee =
         scope != TasksScope.me || _filter.assignee != TaskListFilter.mine;
+    // The title takes the width the fixed columns leave. Under its least
+    // width the Project, then the Assignee column drop out (the stacked row
+    // still shows them as chips).
+    double fixedCols({required bool assignee, required bool project}) {
+      final s = t.sizes;
+      final cols = [
+        s.tableColStatus,
+        s.listColPriority,
+        s.listColDue,
+        if (assignee) s.listColAssignee,
+        if (project) s.listColProject,
+        listMoreWidth(context),
+      ];
+      return cols.fold(0.0, (a, b) => a + b) + s.tableColGap * cols.length;
+    }
+
+    bool fits(bool assignee, bool project) =>
+        width - fixedCols(assignee: assignee, project: project) >=
+        t.sizes.listTitleMin;
+    final showProject = wantProject && (!wide || fits(wantAssignee, true));
+    final showAssignee = wantAssignee && (!wide || fits(true, showProject));
     WorkItemProject? projectOf(TaskListEntry e) {
       final uid = e.projectUid;
       if (uid != null) {
@@ -409,10 +426,10 @@ class _TasksViewState extends State<TasksView> {
           ),
         ]),
         MenuSection('Status', [
-          for (final s in WorkspaceStats.statusOrder)
+          for (final (s, label) in filterStatusWords)
             MenuChoice(
               'status-$s',
-              _statusLabel(s),
+              label,
               dot: s,
               checked: _filter.statuses.contains(s),
               onPress: () => setState(
@@ -465,21 +482,13 @@ class _TasksViewState extends State<TasksView> {
             ),
           ),
         ]),
-        if (_filter.active > 0)
-          MenuSection('Reset', [
-            MenuChoice(
-              'clear',
-              'Clear filters',
-              checked: false,
-              onPress: () => setState(
-                () => _filter = TaskListFilter(
-                  query: _filter.query,
-                  showDone: _filter.showDone,
-                ),
-              ),
-            ),
-          ]),
       ],
+      onReset: () => setState(
+        () => _filter = TaskListFilter(
+          query: _filter.query,
+          showDone: _filter.showDone,
+        ),
+      ),
     );
     final group = ToolbarMenuButton(
       keyName: 'wt-group',

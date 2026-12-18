@@ -38,16 +38,28 @@ void main() {
   tearDown(() => LocalZone.use(null));
 
   group('calendar agenda', () {
-    testWidgets('an overdue task in Today shows the day it was due', (t) async {
+    testWidgets('an overdue task has its own group and shows its day', (
+      t,
+    ) async {
       await _calendar(
         t,
         tasks: [mkTask('late', summary: 'Late thing', days: -2)],
       );
-      // Still open, so it rides in Today, with the day it was due: "Due" in
-      // red alone would not say when.
-      expect(_k('agenda-today'), findsOneWidget);
+      // Still open, so it is listed as Overdue with the day it was due: "Due"
+      // in red alone would not say when.
+      expect(_k('agenda-overdue'), findsOneWidget);
+      expect(_k('agenda-today'), findsNothing);
       expect(_agenda('agenda-task-late'), findsOneWidget);
       expect(_agenda('task-day-late'), findsOneWidget);
+    });
+
+    testWidgets('an overdue day outside this month names the month', (t) async {
+      await _calendar(
+        t,
+        tasks: [mkTask('old', summary: 'Old thing', days: -40)],
+      );
+      final shown = t.widget<Text>(_k('task-day-old'));
+      expect(shown.data, matches(RegExp(r'^\w{3} \d{1,2} [A-Z][a-z]{2}')));
     });
 
     testWidgets('the calendar search narrows the agenda with the grid', (

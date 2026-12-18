@@ -265,13 +265,11 @@ List<FItemGroupMixin> inboxMenuGroups(
         FLucideIcons.trash2,
         () => confirmDeleteInbox(context, state, item),
         key: const Key('inbox-menu-delete'),
+        destructive: true,
       ),
     ],
   ];
-  return [
-    for (final g in groups)
-      if (g.isNotEmpty) FItemGroup(children: menuRows(menuContext, c, g)),
-  ];
+  return menuGroups(menuContext, c, groups);
 }
 
 /// The Inbox page: the user space's Inbox in the main area (the rail's Inbox),
@@ -612,40 +610,50 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                   cells: [
                     GridCell(
                       span: Tokens.splitSideSpan,
-                      child: SingleChildScrollView(
+                      // The capture box on top, then one card that takes the
+                      // rest of the height and scrolls its own list.
+                      child: Column(
                         key: const Key('inbox-split-list'),
-                        controller: _scroll,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: t.space.cardGap,
-                          children: [
-                            ?capture,
-                            CardBox(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: t.space.cardGap,
+                        children: [
+                          ?capture,
+                          Expanded(
+                            child: CardBox(
                               padding: cardPadding(context),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: t.space.cardGap,
-                                children: [head(true), list(false, true)],
+                              constraints: const BoxConstraints.expand(),
+                              child: SingleChildScrollView(
+                                controller: _scroll,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  spacing: t.space.cardGap,
+                                  children: [head(true), list(false, true)],
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                     GridCell(
                       span: Tokens.splitMainSpan,
-                      child: SingleChildScrollView(
-                        key: const Key('inbox-split-detail'),
-                        child: sel == null
-                            ? CardBox(
-                                padding: cardPadding(context),
-                                child: const EmptyState(
-                                  'Select an item to read it here',
-                                  key: Key('inbox-detail-empty'),
-                                  centered: true,
-                                ),
-                              )
-                            : InboxDetail(
+                      // Nothing selected: one card filling the pane, with
+                      // the shared empty state; else the item scrolls.
+                      child: sel == null
+                          ? CardBox(
+                              key: const Key('inbox-split-detail'),
+                              padding: cardPadding(context),
+                              constraints: const BoxConstraints.expand(),
+                              child: const EmptyState(
+                                EmptyText.selectToRead,
+                                key: Key('inbox-detail-empty'),
+                                centered: true,
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              key: const Key('inbox-split-detail'),
+                              child: InboxDetail(
                                 key: ValueKey('inbox-detail-$sel'),
                                 state: state,
                                 uid: sel,
@@ -658,7 +666,7 @@ class _WorkspaceInboxPageState extends State<WorkspaceInboxPage> {
                                     ? () => _closeAndNext(shown)
                                     : null,
                               ),
-                      ),
+                            ),
                     ),
                   ],
                 ),

@@ -567,6 +567,7 @@ class SizeTokens {
     this.calendarHourRow = 48,
     this.ring = 2,
     this.progressBar = 4,
+    this.shareWidth = 44,
     this.cardHeader = 32,
     this.swatch = 28,
     this.swatchColumns = 12,
@@ -589,6 +590,7 @@ class SizeTokens {
     this.listColDue = 104,
     this.listColAssignee = 128,
     this.listColProject = 168,
+    this.listTitleMin = 280,
     this.tablePercent = 48,
     this.statLabel = 80,
     this.tileMin = 88,
@@ -600,7 +602,7 @@ class SizeTokens {
     this.tabCloseHit = 22,
     this.vimCaret = 8,
     this.tipMax = 280,
-    this.toastMaxWidth = 360,
+    this.toastMaxWidth = 480,
   });
 
   /// Widest an undo toast grows; a long title ellipsizes inside it.
@@ -736,6 +738,9 @@ class SizeTokens {
   /// Height of the thin progress bar on a project row.
   final double progressBar;
 
+  /// The column a share ("45%") sits in beside a count, so shares align.
+  final double shareWidth;
+
   /// Least height of every card title row (large text may grow it).
   final double cardHeader;
 
@@ -782,7 +787,8 @@ class SizeTokens {
   ///
   /// The work-item list (workspace Tasks): least row height and the fixed
   /// priority, due and project columns (the title takes the rest; the status
-  /// column is [tableColStatus]).
+  /// column is [tableColStatus]). [listTitleMin] is the least width the title
+  /// keeps: the Project, then the Assignee column drop out before it shrinks.
   final double listRow,
       listRowCompact,
       listCheckSlot,
@@ -792,7 +798,8 @@ class SizeTokens {
       listColPriority,
       listColDue,
       listColAssignee,
-      listColProject;
+      listColProject,
+      listTitleMin;
 
   /// Width of a stat row's label column (twice [SpaceTokens.huge]).
   final double statLabel;
@@ -852,6 +859,8 @@ class PropertyTokens {
     this.popoverMaxWidth = _dialogStandard,
     this.dialogWidth = _dialogCompact,
     this.sheetMaxRatio = 0.8,
+    this.menuWidth = 280,
+    this.menuMargin = 12,
     this.pickerPadding = 4,
     this.pickerRowHeight = _touchTarget,
     this.pickerRowPadding = 8,
@@ -902,6 +911,10 @@ class PropertyTokens {
   /// Tallest a picker sheet gets on the narrow layout, as a share of the
   /// screen height (0 to 1).
   final double sheetMaxRatio;
+
+  /// A toolbar menu (Filter, Group) on the wide layout: its width, and the
+  /// room it keeps from the window's edges when it is sized to fit.
+  final double menuWidth, menuMargin;
 
   /// Option lists: padding round the list, one row's height, its side
   /// padding, the gap after its icon, the gap before its hint and check, the
@@ -1356,6 +1369,20 @@ class Tokens {
         borders.hairline * 3;
     return (viewport - chrome).clamp(least, double.infinity);
   }
+
+  /// The width of a tab whose label is [label] wide: its padding, icon and
+  /// label, plus the dirty dot and the close button when present, between
+  /// [SizeTokens.tabMin] and [SizeTokens.tabMax].
+  double tabWidth(double label, {bool closable = false, bool dirty = false}) =>
+      (space.md +
+              icons.sm +
+              space.sm +
+              label +
+              (dirty ? space.sm + sizes.statusDot : 0) +
+              (closable ? space.sm + sizes.tabClose : 0) +
+              space.xs +
+              space.md)
+          .clamp(sizes.tabMin, sizes.tabMax);
 
   /// The height of one hour in the Week and Day time grid: the viewport's
   /// share of a working day (ten hours) so that day fits without scrolling,

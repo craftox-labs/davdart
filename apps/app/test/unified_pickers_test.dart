@@ -20,8 +20,8 @@ void main() {
       expect(Props.status.setLabel, 'Set status');
       expect(Props.priority.setLabel, 'Set priority');
       expect(Props.due.setLabel, 'Set due');
-      expect(Props.labels.label, 'labels');
-      expect(Props.parent.label, 'belongs to');
+      expect(Props.labels.label, 'Labels');
+      expect(Props.parent.label, 'Belongs to');
     });
 
     test('status words and priority buckets round-trip', () {

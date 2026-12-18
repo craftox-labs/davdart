@@ -48,6 +48,7 @@ class NoteMenuItem {
     this.selected = false,
     this.enabled = true,
     this.hint,
+    this.destructive = false,
   });
   final String label;
   final IconData icon;
@@ -61,6 +62,36 @@ class NoteMenuItem {
   /// A disabled row stays visible with its reason under the label.
   final bool enabled;
   final String? hint;
+
+  /// A delete or remove: shown in the destructive colour and always in the
+  /// last group of its menu ([menuGroups]).
+  final bool destructive;
+}
+
+/// The menu's groups as [FItemGroup]s: empty groups dropped and every
+/// [NoteMenuItem.destructive] row moved, in order, into a last group of its
+/// own, so a delete never sits among the everyday actions.
+List<FItemGroup> menuGroups(
+  BuildContext context,
+  FPopoverController c,
+  List<List<NoteMenuItem>> groups,
+) {
+  final danger = [
+    for (final g in groups)
+      for (final i in g)
+        if (i.destructive) i,
+  ];
+  return [
+    for (final g in groups)
+      if (g.any((i) => !i.destructive))
+        FItemGroup(
+          children: menuRows(context, c, [
+            for (final i in g)
+              if (!i.destructive) i,
+          ]),
+        ),
+    if (danger.isNotEmpty) FItemGroup(children: menuRows(context, c, danger)),
+  ];
 }
 
 /// Builds the rows of a menu group: [items] as plain rows, or submenus. The
@@ -104,6 +135,7 @@ List<FItemMixin> menuRows(
             key: i.key,
             enabled: i.enabled,
             subtitle: hint(i.hint),
+            destructive: i.destructive,
             suffix: i.selected
                 ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
                 : null,
@@ -135,6 +167,7 @@ List<FItemMixin> menuRows(
           key: i.key,
           enabled: i.enabled,
           subtitle: hint(i.hint),
+          destructive: i.destructive,
           suffix: i.selected
               ? Icon(FLucideIcons.check, size: t.icons.md, color: t.accent)
               : null,
@@ -410,9 +443,7 @@ class ActionContextMenu extends StatelessWidget {
     if (live.isEmpty) return child;
     return ExclusiveContextMenu(
       touchMenu: touchMenu,
-      menuBuilder: (ctx, c, _) => [
-        for (final g in live) FItemGroup(children: menuRows(ctx, c, g)),
-      ],
+      menuBuilder: (ctx, c, _) => menuGroups(ctx, c, live),
       child: child,
     );
   }
@@ -487,6 +518,7 @@ class NoteContextMenu extends StatelessWidget {
       VoidCallback act, {
       Key? key,
       bool afterOpen = false,
+      bool destructive = false,
     }) => menuActionItem(
       t,
       c,
@@ -495,6 +527,7 @@ class NoteContextMenu extends StatelessWidget {
       act,
       key: key,
       afterOpen: afterOpen ? onOpen : null,
+      destructive: destructive,
     );
 
     final note = hit != null ? null : state.tree.find(uid)?.note;
@@ -570,15 +603,23 @@ class NoteContextMenu extends StatelessWidget {
             key: const Key('menu-close-right'),
           ),
       ],
-      if (state.editable && note != null)
-        row(
-          'Delete…',
-          FLucideIcons.trash2,
-          () => confirmDeleteNote(context, state, note),
-          key: const Key('menu-delete'),
-        ),
     ];
     if (own.isNotEmpty) groups.add(FItemGroup(children: own));
+    if (state.editable && note != null) {
+      groups.add(
+        FItemGroup(
+          children: [
+            row(
+              'Delete…',
+              FLucideIcons.trash2,
+              () => confirmDeleteNote(context, state, note),
+              key: const Key('menu-delete'),
+              destructive: true,
+            ),
+          ],
+        ),
+      );
+    }
     return groups;
   }
 

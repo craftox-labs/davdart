@@ -8,8 +8,8 @@ import 'theme.dart';
 
 /// One choice of a [Segmented] control: [value], its [label] and widget key.
 /// [icon] is optional: with it the segment shows the icon and label on a wide
-/// layout and the icon alone on a narrow one (the label stays in the tooltip
-/// and the semantics).
+/// layout; on a narrow one only the chosen segment shows its label, the others
+/// show the icon alone (their label stays in the tooltip and the semantics).
 class Segment<T> {
   const Segment(this.value, this.label, this.key, {this.icon, this.count});
   final T value;
@@ -58,6 +58,9 @@ class Segmented<T> extends StatelessWidget {
       final on = value == s.value;
       final icon = s.icon;
       final narrow = narrowLayout(context) || iconsOnly;
+      // On a phone the chosen segment also shows its label (the others stay
+      // icon-only to fit); [iconsOnly] never does.
+      final iconOnly = narrow && !(on && !iconsOnly);
       // The label is sized by an invisible semibold copy (after the label, so a finder
       // meets the shown text first), so an item keeps
       // its width whether or not it is the selected one and the items beside
@@ -107,7 +110,7 @@ class Segmented<T> extends StatelessWidget {
       Widget content() {
         if (icon == null) return text();
         final mark = Icon(icon, size: t.icons.sm, color: on ? t.fg : t.muted);
-        if (narrow) {
+        if (iconOnly) {
           return FTooltip(
             tipBuilder: (_, _) => Text(s.label),
             child: s.count == null
@@ -162,7 +165,7 @@ class Segmented<T> extends StatelessWidget {
                 widthFactor: 1,
                 // Icon-only content has no text line: give it the label's
                 // line height so it can never render shorter.
-                child: icon != null && narrow
+                child: icon != null && iconOnly
                     ? SizedBox(
                         height:
                             t.type.captionStyle.fontSize! *

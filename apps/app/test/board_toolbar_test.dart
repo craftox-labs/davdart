@@ -1,8 +1,10 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/empty_state.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -144,6 +146,42 @@ void main() {
     await t.pumpAndSettle();
     expect(s.boardQuery, 'zzza');
     expect(field.controller.text, 'zzza');
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Filter menu: fixed width, on screen, Escape and Done close', (
+    t,
+  ) async {
+    _desktop();
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await pumpHomeApp(
+      t,
+      notes: [
+        _note('a', 'todo', tag: 'design'),
+        _note('b', 'todo'),
+      ],
+    );
+    await t.tap(_k('board-filter'));
+    await t.pumpAndSettle();
+    final menu = t.getRect(_k('board-filter-menu'));
+    final button = t.getRect(_k('board-filter'));
+    expect(
+      menu.width,
+      closeTo(tokensOf(t.element(_k('board-filter'))).property.menuWidth, 24),
+    );
+    expect(menu.top, greaterThanOrEqualTo(0));
+    expect(menu.bottom, lessThanOrEqualTo(900));
+    expect(menu.overlaps(button), isFalse);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(_k('board-filter-menu'), findsNothing);
+    await t.tap(_k('board-filter'));
+    await t.pumpAndSettle();
+    await t.tap(_k('board-filter-done'));
+    await t.pumpAndSettle();
+    expect(_k('board-filter-menu'), findsNothing);
     await t.pump(const Duration(seconds: 1));
   });
 

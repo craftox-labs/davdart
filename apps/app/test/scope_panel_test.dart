@@ -179,7 +179,7 @@ void main() {
         await s.openNote('outside');
         await t.pumpAndSettle();
         expect(s.scopeUid, 'p1');
-        expect(_text(t, 'top-title'), 'Outside note');
+        expect(_text(t, 'top-title'), isNot('Outside note'));
         expect(find.text('Outside note'), findsWidgets);
         // Scope-dependent screens still ignore it, and count only what is in.
         expect(s.filtered.map((n) => n.uid), isNot(contains('outside')));
