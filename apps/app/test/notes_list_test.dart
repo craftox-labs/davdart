@@ -6,6 +6,7 @@ import 'package:davdart_app/ui/card_box.dart';
 import 'package:davdart_app/ui/menu_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -247,6 +248,11 @@ void main() {
       }
       await t.pumpAndSettle();
       expect(_k('wn-empty'), findsOneWidget);
+      // The page's empty text is body size, not the small inline caption.
+      expect(
+        t.widget<Text>(find.text('No notes')).style!.fontSize,
+        tokensOf(t.element(_k('wn-empty'))).type.bodyStyle.fontSize,
+      );
       expect(s.nav.rowsOf(KeyNav.homeList), isEmpty);
     });
 

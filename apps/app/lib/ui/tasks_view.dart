@@ -326,10 +326,15 @@ class _TasksViewState extends State<TasksView> {
         if (total == 0)
           EmptyState(
             scope == TasksScope.me ? EmptyText.noIssues : EmptyText.noTasks,
+            large: true,
             key: const Key('wt-empty'),
           )
         else if (groups.isEmpty)
-          const EmptyState(EmptyText.noMatches, key: Key('wt-no-match'))
+          const EmptyState(
+            EmptyText.noMatches,
+            large: true,
+            key: Key('wt-no-match'),
+          )
         else if (_by == TaskGroupBy.none)
           rows(groups.single)
         else
