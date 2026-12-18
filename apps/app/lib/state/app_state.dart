@@ -269,6 +269,7 @@ class AppState extends ChangeNotifier {
     // Home collapse prefs of headers that no longer exist.
     prefs?.remove('davdart.home.board.collapsed.v1');
     prefs?.remove('davdart.home.today.collapsed.v1');
+    prefs?.remove('davdart.section.v1');
     section = _landing;
     sidebarCollapsed = prefs?.read(_collapsedKey) == 'true';
     final w = double.tryParse(prefs?.read(_widthKey) ?? '');
