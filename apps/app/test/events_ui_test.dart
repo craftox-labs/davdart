@@ -497,9 +497,7 @@ void main() {
       expect(t.widget<Text>(_k('event-when')).data, contains(' - '));
     });
 
-    testWidgets('no pencil: the title, where, status and all day edit here', (
-      t,
-    ) async {
+    testWidgets('no pencil: the title, where and all day edit here', (t) async {
       final s = await pumpTasksApp(
         t,
         events: [mkEvent('k', summary: 'Edit me', days: 1, hour: 9)],
@@ -530,12 +528,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 900));
       await t.pumpAndSettle();
       expect(s.eventById('k')!.summary, 'Edited');
-      // Status is a pick that saves at once.
-      await t.tap(_k('property-status'));
-      await t.pumpAndSettle();
-      await t.tap(_k('property-option-status-CONFIRMED'));
-      await t.pumpAndSettle();
-      expect(s.eventById('k')!.status, 'CONFIRMED');
+      // Events have no status row.
+      expect(_k('property-status'), findsNothing);
       // All day through the when picker, which stays open.
       await t.tap(_k('property-when'));
       await t.pumpAndSettle();

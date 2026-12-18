@@ -1,6 +1,7 @@
 import 'package:davdart_app/ui/segmented.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/theme.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -190,7 +191,19 @@ void main() {
           for (final next in [1, 2, 3, 0]) {
             set(() => value = next);
             await t.pumpAndSettle();
-            expect(rects(), before, reason: 'selected $next');
+            if (width < 600 && icons) {
+              // A phone row gives the chosen segment the room its label
+              // needs (the others shrink to icons) instead of keeping widths.
+              final label = find.descendant(
+                of: find.byKey(Key('s$next')),
+                matching: find.byType(Text),
+              );
+              final box = t.renderObject<RenderParagraph>(label);
+              expect(box.didExceedMaxLines, isFalse, reason: 'selected $next');
+              expect(box.size.width, greaterThan(0));
+            } else {
+              expect(rects(), before, reason: 'selected $next');
+            }
           }
           // The test font has one width for every weight, so also check how
           // the width is kept: every label carries a hidden semibold copy
