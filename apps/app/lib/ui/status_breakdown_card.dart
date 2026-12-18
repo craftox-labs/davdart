@@ -57,10 +57,14 @@ class StatusBreakdownCard extends StatelessWidget {
                     key: Key('$keyPrefix-count-${s.id}'),
                     tone: BadgeTone.value,
                   ),
-                  Text(
-                    '${_percent(s.count)}%',
-                    key: Key('$keyPrefix-share-${s.id}'),
-                    style: muted,
+                  SizedBox(
+                    width: t.sizes.shareWidth,
+                    child: Text(
+                      '${_percent(s.count)}%',
+                      key: Key('$keyPrefix-share-${s.id}'),
+                      textAlign: TextAlign.end,
+                      style: muted,
+                    ),
                   ),
                 ],
               ),

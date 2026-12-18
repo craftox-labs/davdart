@@ -291,7 +291,7 @@ void main() {
       final s = await _pumpBoard(t);
       s.setView(ViewMode.board);
       await t.pumpAndSettle();
-      await t.tap(find.text('DOING'), buttons: kSecondaryButton);
+      await t.tap(find.text('Doing'), buttons: kSecondaryButton);
       await t.pumpAndSettle();
       expect(_k('menu-board-new-doing'), findsOneWidget);
     });

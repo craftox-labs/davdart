@@ -8,7 +8,15 @@ import 'content_grid.dart';
 import 'key_nav_ui.dart';
 import 'motion.dart';
 import 'page_layout.dart';
+import 'property/property_defs.dart' show statusWordOf;
 import 'theme.dart';
+
+/// A column's heading: the status's shared display name (sentence case), or
+/// the column word capitalised ('Notes', 'Other').
+String _columnLabel(String name) {
+  final w = statusWordOf(name);
+  return w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}';
+}
 
 /// The status whose accordion section starts open: doing, else the first
 /// status with items.
@@ -213,7 +221,8 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                         padding: EdgeInsets.only(right: t.space.md),
                         child: StatusDot(dotOf(name)),
                       ),
-                      title: name,
+                      title: _columnLabel(name),
+                      upper: false,
                       count: totals[name],
                     ),
                   ),
@@ -258,7 +267,8 @@ class _BoardLayoutState<T> extends State<BoardLayout<T>> {
                 CollapsibleSection(
                   key: ValueKey('board-acc-$name'),
                   id: 'board-acc-$name',
-                  title: name,
+                  title: _columnLabel(name),
+                  upper: false,
                   count: totals[name],
                   initiallyCollapsed: !(openMap[name] ?? name == open),
                   onChanged: (collapsed) => openMap[name] = !collapsed,
