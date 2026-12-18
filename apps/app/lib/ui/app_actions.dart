@@ -938,13 +938,8 @@ Future<void> _stepTab(AppState s, int by) {
   return s.activateTab(next);
 }
 
-/// The share of the window's height the help overlay's content may take
-/// before it scrolls.
-const _helpViewportShare = 0.85;
-
 /// The keyboard help: every binding in the registry, by group, in columns
 /// (one on a phone) of key chips and descriptions.
-
 Future<void> showKeyboardHelp(BuildContext context, AppState state) {
   final t = tokensOf(context);
   final actions = buildActions(state);
@@ -964,7 +959,9 @@ Future<void> showKeyboardHelp(BuildContext context, AppState state) {
     // always reachable whatever the window.
     content: ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * _helpViewportShare,
+        maxHeight:
+            MediaQuery.sizeOf(context).height *
+            t.sizes.dialogHelpMaxHeightShare,
       ),
       child: SingleChildScrollView(
         padding: EdgeInsets.only(bottom: t.space.itemPaddingBottom),
