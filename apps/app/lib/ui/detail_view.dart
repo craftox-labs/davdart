@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
+import '../state/event_rules.dart' show stampLabel, wallNow;
 import '../state/key_nav.dart';
 import 'edit_note_dialog.dart' show confirmDeleteNote;
 import 'markdown_lite.dart';
@@ -360,7 +361,7 @@ class DetailView extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${r.at.toLocal().toString().substring(0, 16)}  ·  ${r.reason}',
+                                '${stampLabel(wallNow(r.at))}  ·  ${r.reason}',
                                 style: t.type.microStyle.copyWith(
                                   color: t.muted,
                                 ),

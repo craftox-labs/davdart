@@ -560,8 +560,16 @@ List<String> _tagList(String? v) =>
     v == null || v.isEmpty ? const [] : v.split(',');
 
 /// The one shared sentence builder. [named] names the item ('"Title"')
-/// where the item's own page says "this".
-String activitySentence(ActivityEntry e, {bool named = false}) {
+/// where the item's own page says "this". [labelOf] names a parent uid (the
+/// entry's own label wins; an unknown parent reads "a folder") and [valueOf]
+/// writes a field value (default [activityValue], ISO dates), so a client can
+/// show titles and its own date format.
+String activitySentence(
+  ActivityEntry e, {
+  bool named = false,
+  String? Function(String uid)? labelOf,
+  String Function(String field, String raw)? valueOf,
+}) {
   final subject = named ? '"${e.title}"' : 'this';
   final on = named ? ' on "${e.title}"' : '';
   final kind = e.itemKind;
@@ -584,22 +592,34 @@ String activitySentence(ActivityEntry e, {bool named = false}) {
       return '$a ${e.detail ?? 'changed several items'}';
     case 'revert':
       return '$a reverted a change: '
-          '${_phrases(e.changes, subject, on, a)}';
+          '${_phrases(e.changes, subject, on, labelOf, valueOf ?? activityValue)}';
     default:
-      return '$a ${_phrases(e.changes, subject, on, a)}';
+      return '$a ${_phrases(e.changes, subject, on, labelOf, valueOf ?? activityValue)}';
   }
 }
 
-String _phrases(List<ActivityChange> cs, String subject, String on, String a) {
+String _phrases(
+  List<ActivityChange> cs,
+  String subject,
+  String on,
+  String? Function(String uid)? labelOf,
+  String Function(String field, String raw) valueOf,
+) {
   if (cs.isEmpty) return 'changed $subject';
-  final ps = [for (final c in cs) _phrase(c, subject, on)];
+  final ps = [for (final c in cs) _phrase(c, subject, on, labelOf, valueOf)];
   if (ps.length == 1) return ps.first;
   return '${ps.take(ps.length - 1).join(', ')} and ${ps.last}';
 }
 
-String _phrase(ActivityChange c, String subject, String on) {
-  final o = c.oldValue == null ? null : activityValue(c.field, c.oldValue!);
-  final n = c.newValue == null ? null : activityValue(c.field, c.newValue!);
+String _phrase(
+  ActivityChange c,
+  String subject,
+  String on,
+  String? Function(String uid)? labelOf,
+  String Function(String field, String raw) valueOf,
+) {
+  final o = c.oldValue == null ? null : valueOf(c.field, c.oldValue!);
+  final n = c.newValue == null ? null : valueOf(c.field, c.newValue!);
   switch (c.field) {
     case 'assignee':
       return n == null
@@ -621,13 +641,19 @@ String _phrase(ActivityChange c, String subject, String on) {
     case 'parent':
       return c.newValue == null
           ? 'moved $subject to the top level'
-          : 'moved $subject under ${c.newLabel != null ? '"${c.newLabel}"' : c.newValue}';
+          : 'moved $subject under ${_parentName(c, labelOf)}';
     default:
       final f = c.field;
       if (n == null) return 'cleared $f${o == null ? '' : ' (was $o)'}$on';
       if (o == null) return 'set $f to $n$on';
       return 'changed $f from $o to $n$on';
   }
+}
+
+/// A parent's quoted title, or "a folder" when it is not known.
+String _parentName(ActivityChange c, String? Function(String uid)? labelOf) {
+  final l = c.newLabel ?? labelOf?.call(c.newValue!);
+  return l == null || l.isEmpty ? 'a folder' : '"$l"';
 }
 
 String? _plainTags(List<String> tags) {

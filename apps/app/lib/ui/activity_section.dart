@@ -223,7 +223,7 @@ class ActivityRow extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      named ? entry.namedSentence : entry.sentence,
+                      state.activityText(entry, named: named, now: now),
                       key: Key('activity-sentence-${entry.id}'),
                       style: t.type.bodyStyle,
                     ),

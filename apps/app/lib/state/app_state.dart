@@ -2054,6 +2054,21 @@ class AppState extends ChangeNotifier {
 
   /// The item's own trail (newest first): what the app, the CLI and agents
   /// changed on it, read from the item itself. Only that item's lines are
+  /// The sentence of [e] as the app words it: a parent by its title ("a
+  /// folder" when gone) and dates as `Tue 8 Dec`. [named] names the item.
+  String activityText(ActivityEntry e, {bool named = false, DateTime? now}) =>
+      activitySentence(
+        e,
+        named: named,
+        labelOf: (uid) => switch (findItem(uid)) {
+          Note n => n.summary,
+          Task t => t.summary,
+          Event v => v.summary,
+          _ => null,
+        },
+        valueOf: (f, v) => activityValueLabel(f, v, now),
+      );
+
   /// parsed, and only when they changed since the last call.
   List<ActivityEntry> activityFor(String uid, {int limit = 20}) {
     final item = findItem(uid);
