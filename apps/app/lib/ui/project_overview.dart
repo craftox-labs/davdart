@@ -428,39 +428,32 @@ class StatTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    // Phone: up to three tiles share one row, equal width; four sit two by
-    // two. Equal height, content at the top.
-    if (narrowLayout(context)) {
-      final perRow = stats.length <= 3 ? 3 : 2;
-      Widget row(List<StatTileData> pair) => IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: t.space.cardGap,
-          children: [
-            for (final s in pair)
-              Expanded(child: _Tile(keyPrefix, s, fill: true, expand: true)),
-            for (var i = pair.length; i < perRow && stats.length > perRow; i++)
-              const Expanded(child: SizedBox.shrink()),
-          ],
-        ),
-      );
-      return Column(
+    // Up to three tiles share one row, equal width, on every width; four sit
+    // two by two. Equal height, content at the top.
+    final perRow = stats.length <= 3 ? 3 : 2;
+    Widget row(List<StatTileData> pair) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: t.space.cardGap,
         children: [
-          for (var i = 0; i < stats.length; i += perRow)
-            row(
-              stats.sublist(
-                i,
-                i + perRow > stats.length ? stats.length : i + perRow,
-              ),
-            ),
+          for (final s in pair)
+            Expanded(child: _Tile(keyPrefix, s, fill: true, expand: true)),
+          for (var i = pair.length; i < perRow && stats.length > perRow; i++)
+            const Expanded(child: SizedBox.shrink()),
         ],
-      );
-    }
-    return Wrap(
+      ),
+    );
+    return Column(
       spacing: t.space.cardGap,
-      runSpacing: t.space.cardGap,
-      children: [for (final s in stats) _Tile(keyPrefix, s)],
+      children: [
+        for (var i = 0; i < stats.length; i += perRow)
+          row(
+            stats.sublist(
+              i,
+              i + perRow > stats.length ? stats.length : i + perRow,
+            ),
+          ),
+      ],
     );
   }
 }
