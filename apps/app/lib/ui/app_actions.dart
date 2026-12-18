@@ -876,9 +876,14 @@ List<AppAction> buildActions(AppState state) {
           s.leaveEdit(u);
           return;
         }
-        // In the peek (nothing else active), Esc dismisses the peek itself;
+        // In the peek (no text input focused, nothing else active), Esc dismisses the peek itself;
         // from there the area falls back to the main one.
-        if (s.nav.area == NavArea.peek && s.hasPeek) {
+        final focus = FocusManager.instance.primaryFocus?.context;
+        final typing =
+            focus != null &&
+            (focus.widget is EditableText ||
+                focus.findAncestorWidgetOfExactType<EditableText>() != null);
+        if (!typing && s.nav.area == NavArea.peek && s.hasPeek) {
           s.nav.hide();
           unawaited(
             s.guarded(() {

@@ -206,6 +206,28 @@ void main() {
       expect(s.nav.area, NavArea.main);
     });
 
+    testWidgets('the Esc action leaves the peek open while a text input has '
+        'focus, and keeps the draft', (t) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
+      s.select('a');
+      await t.pumpAndSettle();
+      await t.tap(_k('comment-field'));
+      await t.enterText(_k('comment-field'), 'half a thought');
+      s.nav.focusArea(NavArea.peek);
+      final esc = buildActions(s).firstWhere((a) => a.id == 'nav.escape');
+      await esc.run(ActionContext(s, t.element(find.byType(FScaffold))));
+      await t.pumpAndSettle();
+      expect(s.hasPeek, isTrue);
+      expect(s.commentDraft('a'), 'half a thought');
+      // Without the focused field the same action closes it (select(null)).
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pump();
+      s.nav.focusArea(NavArea.peek);
+      await esc.run(ActionContext(s, t.element(find.byType(FScaffold))));
+      await t.pumpAndSettle();
+      expect(s.hasPeek, isFalse);
+    });
+
     testWidgets('the focused area is marked once the keyboard is used', (
       t,
     ) async {
