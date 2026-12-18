@@ -12,13 +12,13 @@ class ToastTimer {
   final Duration duration;
   final VoidCallback onExpire;
   Timer? _timer;
-  bool _hovered = false, _focused = false;
+  bool _hovered = false, _focused = false, _dead = false;
 
   bool get held => _hovered || _focused;
 
   void _restart() {
     _timer?.cancel();
-    if (!held) _timer = Timer(duration, onExpire);
+    if (!held && !_dead) _timer = Timer(duration, onExpire);
   }
 
   void hover(bool v) {
@@ -31,7 +31,11 @@ class ToastTimer {
     _restart();
   }
 
-  void cancel() => _timer?.cancel();
+  /// Terminal: a dismissed toast's late hover or focus exit cannot revive it.
+  void cancel() {
+    _dead = true;
+    _timer?.cancel();
+  }
 }
 
 /// Tells a [ToastTimer] while the pointer is over, or the focus inside, [child].

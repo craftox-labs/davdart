@@ -424,4 +424,14 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(gone, 1);
   });
+
+  testWidgets('a cancelled toast timer stays dead', (t) async {
+    var gone = 0;
+    final timer = ToastTimer(const Duration(seconds: 8), () => gone++);
+    timer.hover(true);
+    timer.cancel();
+    timer.hover(false);
+    await t.pump(const Duration(seconds: 9));
+    expect(gone, 0);
+  });
 }
