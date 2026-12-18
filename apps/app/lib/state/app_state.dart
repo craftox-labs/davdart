@@ -5036,7 +5036,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Title of the nearest folder above item [uid], or null at the top level.
-  String? folderNameOf(String uid) {
+  String? folderNameOf(String uid) => folderOf(uid)?.summary;
+
+  /// The nearest folder above item [uid], or null at the top level.
+  Note? folderOf(String uid) {
     var cur = switch (findItem(uid)) {
       Task t => t.parentUid,
       Note n => n.parentUid,
@@ -5044,7 +5047,7 @@ class AppState extends ChangeNotifier {
     };
     for (var i = 0; cur != null && i <= tasks.length + notes.length; i++) {
       final item = findItem(cur);
-      if (item is Note && AppState.isFolder(item)) return item.summary;
+      if (item is Note && AppState.isFolder(item)) return item;
       cur = item is Task
           ? item.parentUid
           : item is Note
