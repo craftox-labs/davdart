@@ -148,6 +148,7 @@ class TaskDetail extends StatelessWidget {
     Widget statusRow([Widget? anchor]) => edit
         ? PropertyPicker<String>(
             anchor: anchor,
+            hint: Props.status.pickerHint,
             id: Props.status.id,
             uid: uid,
             state: state,
@@ -318,11 +319,11 @@ class TaskDetail extends StatelessWidget {
             ),
           ),
         ),
-        // Unset: the prompt stays, so a phone can still set a due date.
+        // An unset chip reads like the row and keeps the picker's action.
         if (task.due != null || edit)
           dueRow(
             task.due == null
-                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                ? UnsetChip(Props.due, key: const Key('chip-due'))
                 : ItemChip(
                     child: DueChip(
                       task,

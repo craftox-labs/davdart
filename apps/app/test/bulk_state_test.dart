@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/data/key_value_storage.dart';
+import 'package:davdart_app/data/note_source.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/state/workspace_session.dart';
 import 'package:davdart_app/state/task_rules.dart' show priorityOfBucket;
@@ -63,7 +66,37 @@ class _MemoryOnlyStore extends MemoryTaskStore {
     await super.put(uid, s);
     if (unsaved.contains(uid)) throw const StorageWriteException('tasks.v1');
   }
+
+  @override
+  Future<void> remove(String uid) async {
+    await super.remove(uid);
+    if (unsaved.contains(uid)) throw const StorageWriteException('tasks.v1');
+  }
 }
+
+/// Blocks the first write after [armed], so a test can act while a bulk
+/// change is running with its undo batch open.
+class _GatedStore extends MemoryTaskStore {
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  bool armed = false;
+  var _entered = false;
+
+  @override
+  Future<void> put(String uid, StoredTask s) async {
+    if (armed && !_entered) {
+      _entered = true;
+      entered.complete();
+      await release.future;
+    }
+    return super.put(uid, s);
+  }
+}
+
+SpaceNoteSource _otherSource({TaskStore? taskStore}) => SpaceNoteSource(
+  Space(SpaceConfig(id: 'other', name: 'Other'), MemoryNoteStore()),
+  taskStore: taskStore,
+);
 
 void main() {
   testWidgets('toggle, select all, clear; folders cannot be picked', (t) async {
@@ -277,6 +310,100 @@ void main() {
     expect(s.findItem('t2'), isNotNull);
     expect(s.findItem('n1'), isNotNull);
     expect(s.tree.find('kid')!.note.parentUid, 't1');
+  });
+
+  testWidgets('deleting one task posts Undo; child and comment come back', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [_note('kid', parent: 't1')],
+      tasks: [mkTask('t1', summary: 'Alpha'), mkTask('t2')],
+    );
+    await t.runAsync(() => s.addComment('t1', 'hello'));
+    await t.pumpAndSettle();
+    s.selectAll(['t2']);
+    await t.runAsync(() => s.deleteOne('t1'));
+    await t.pumpAndSettle();
+    expect(s.findItem('t1'), isNull);
+    expect(s.tree.find('kid')!.note.parentUid, isNull);
+    expect(s.pendingUndo!.label, 'Deleted "Alpha"');
+    expect(s.bulk.ids, {'t2'});
+    await _undo(t, s);
+    expect(s.findItem('t1'), isNotNull);
+    expect(s.commentsFor('t1'), hasLength(1));
+    expect(s.tree.find('kid')!.note.parentUid, 't1');
+  });
+
+  testWidgets('a failed single delete posts no Undo toast', (t) async {
+    final store = _MemoryOnlyStore();
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t1', summary: 'Alpha')],
+      taskStore: store,
+    );
+    final posted = <BoardUndo>[];
+    s.onBoardUndo = posted.add;
+    store.unsaved.add('t1');
+    final ok = await t.runAsync(() => s.deleteOne('t1'));
+    await t.pumpAndSettle();
+    expect(s.error, isNotNull, reason: 'the write did not reach the disk');
+    expect(ok, isFalse);
+    expect(posted, isEmpty, reason: 'a change that did not go gets no toast');
+    expect(s.pendingUndo, isNull);
+  });
+
+  testWidgets('a Space switch during a single delete posts no Undo', (t) async {
+    final s = await pumpTasksApp(t, tasks: [mkTask('t1', summary: 'Alpha')]);
+    final posted = <BoardUndo>[];
+    s.onBoardUndo = posted.add;
+    final setStamper = s.session.beforeWrite;
+    var switched = false;
+    s.session.beforeWrite = (src) {
+      setStamper?.call(src);
+      if (switched) return;
+      switched = true;
+      s.source = _otherSource();
+    };
+    final ok = await t.runAsync(() => s.deleteOne('t1'));
+    await t.pumpAndSettle();
+    expect(ok, isFalse);
+    expect(posted, isEmpty, reason: 'the delete belongs to the Space left');
+    expect(s.pendingUndo, isNull);
+  });
+
+  testWidgets('an Undo after a Space switch writes into no other Space', (
+    t,
+  ) async {
+    final otherStore = MemoryTaskStore();
+    final other = _otherSource(taskStore: otherStore);
+    final s = await pumpTasksApp(t, tasks: [mkTask('t1', summary: 'Alpha')]);
+    expect(await t.runAsync(() => s.deleteOne('t1')), isTrue);
+    final undo = s.pendingUndo!;
+    s.source = other;
+    await t.runAsync(() => s.undoBoard(undo));
+    await t.pumpAndSettle();
+    expect(await t.runAsync(() => other.loadTasks()), isEmpty);
+    expect(s.findItem('t1'), isNull);
+  });
+
+  testWidgets('a single delete during a bulk run is refused', (t) async {
+    final store = _GatedStore();
+    final s = await pumpTasksApp(
+      t,
+      tasks: [mkTask('t1'), mkTask('t2')],
+      taskStore: store,
+    );
+    store.armed = true;
+    s.selectAll(['t1']);
+    final bulk = s.bulkSetStatus('doing');
+    await store.entered.future;
+    expect(await s.deleteOne('t2'), isFalse);
+    expect(s.findItem('t2'), isNotNull);
+    store.release.complete();
+    await bulk;
+    await t.pumpAndSettle();
+    expect(s.pendingUndo!.label, 'Moved 1 item to doing');
   });
 
   testWidgets('a note delete moves its tasks up; bulk Undo files them back', (

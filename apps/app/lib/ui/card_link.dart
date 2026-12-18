@@ -63,7 +63,7 @@ class SmallAction extends StatelessWidget {
     context,
     FButton(
       variant: FButtonVariant.outline,
-      size: FButtonSizeVariant.xs,
+      size: FButtonSizeVariant.md,
       mainAxisSize: MainAxisSize.min,
       onPress: onPress,
       child: Text(label),

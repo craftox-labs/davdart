@@ -154,6 +154,29 @@ void main() {
       expect(a.shortcutHint(apple: true), '⌘K');
     });
 
+    test(
+      'hint names the key the help lists, the chord when Vim keys are off',
+      () {
+        final home = _a(_twoSpaces(), 'go.home');
+        expect(home.shortcuts, ['g h']);
+        final withChord = home.withChords(['Alt+G']);
+        expect(withChord.shortcutHint(apple: false), 'g h');
+        expect(withChord.shortcutHint(apple: false, vim: false), 'Alt+G');
+      },
+    );
+
+    test('a Vim-only key is never a hint while Vim keys are off', () {
+      final edit = _a(_twoSpaces(), 'item.edit');
+      expect(edit.shortcuts, ['e']);
+      expect(edit.shortcutHint(apple: false), 'e');
+      expect(edit.shortcutHint(apple: false, vim: false), isNull);
+      expect(edit.shortcutHint(apple: true, vim: false), isNull);
+      // The global chord still names the way in.
+      final withChord = edit.withChords(['Alt+E']);
+      expect(withChord.shortcutHint(apple: false, vim: false), 'Alt+E');
+      expect(withChord.shortcutHint(apple: true, vim: false), 'Alt+E');
+    });
+
     testWidgets('selection decides the item actions', (t) async {
       final s = await pumpTasksApp(
         t,

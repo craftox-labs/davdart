@@ -201,6 +201,31 @@ void main() {
         _noError(t);
       });
 
+      atShort('closing the menu by the bar or system Back leaves Settings', (
+        t,
+      ) async {
+        final s = await pumpTasksApp(t, size: size);
+        for (final byBar in [true, false]) {
+          await _openMenu(t);
+          await t.ensureVisible(_k('rail-settings'));
+          await t.pumpAndSettle();
+          await t.tap(_k('rail-settings'));
+          await t.pumpAndSettle();
+          expect(s.section, Section.settings);
+          if (byBar) {
+            await t.tap(_k('menu'));
+          } else {
+            await t.binding.handlePopRoute();
+          }
+          await t.pumpAndSettle();
+          expect(_k('side-menu'), findsNothing);
+          await _openMenu(t);
+          expect(s.section, Section.projects);
+          expect(_k('projects-view'), findsOneWidget);
+          await _openMenu(t);
+        }
+      });
+
       atShort('a left-edge swipe opens the side menu', (t) async {
         await pumpTasksApp(t, size: size);
         await t.dragFrom(Offset(4, size.height / 2), const Offset(120, 0));

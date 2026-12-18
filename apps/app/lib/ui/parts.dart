@@ -559,115 +559,123 @@ Future<T?> showAppDialog<T>(
     // A dialog with a [busy] state ignores the scrim altogether: forui's
     // barrier pops the route without asking PopScope.
     barrierDismissible: busy == null,
-    builder: (ctx, style, animation) => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: narrowLayout(ctx) ? 0 : tokensOf(ctx).space.cardPadding,
-      ),
-      child: _Busy(
-        busy: busy,
-        builder: (isBusy) => PopScope(
-          canPop: !isBusy,
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () =>
-                  Navigator.of(ctx).maybePop(),
-            },
-            child: Focus(
-              autofocus: true,
-              skipTraversal: true,
-              child: FDialog(
-                animation: animation,
-                // forui insets every dialog by 40 px a side
-                // (FDialogStyle.insetPadding): on a phone that inset is the
-                // gutter itself.
-                style: narrowLayout(ctx)
-                    ? FDialogStyleDelta.delta(
-                        insetPadding: EdgeInsetsGeometryDelta.value(
-                          EdgeInsets.symmetric(
-                            horizontal: tokensOf(ctx).space.phoneDialogGutter,
-                            vertical: tokensOf(ctx).space.phoneDialogInsetV,
+    builder: (ctx, style, animation) => _DestructiveDialog(
+      destructive: destructive,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: narrowLayout(ctx) ? 0 : tokensOf(ctx).space.cardPadding,
+        ),
+        child: _Busy(
+          busy: busy,
+          builder: (isBusy) => PopScope(
+            canPop: !isBusy,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    Navigator.of(ctx).maybePop(),
+              },
+              child: Focus(
+                autofocus: true,
+                skipTraversal: true,
+                child: FDialog(
+                  animation: animation,
+                  // forui insets every dialog by 40 px a side
+                  // (FDialogStyle.insetPadding): on a phone that inset is the
+                  // gutter itself.
+                  style: narrowLayout(ctx)
+                      ? FDialogStyleDelta.delta(
+                          insetPadding: EdgeInsetsGeometryDelta.value(
+                            EdgeInsets.symmetric(
+                              horizontal: tokensOf(ctx).space.phoneDialogGutter,
+                              vertical: tokensOf(ctx).space.phoneDialogInsetV,
+                            ),
                           ),
+                        )
+                      : const FDialogStyleDelta.context(),
+                  // On a phone the dialog fills the width the gutters leave; a
+                  // dialog's own [width] cap is a desktop matter.
+                  constraints: narrowLayout(ctx)
+                      ? const BoxConstraints(
+                          minWidth: double.infinity,
+                          maxWidth: double.infinity,
+                        )
+                      : BoxConstraints(
+                          maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
                         ),
-                      )
-                    : const FDialogStyleDelta.context(),
-                // On a phone the dialog fills the width the gutters leave; a
-                // dialog's own [width] cap is a desktop matter.
-                constraints: narrowLayout(ctx)
-                    ? const BoxConstraints(
-                        minWidth: double.infinity,
-                        maxWidth: double.infinity,
-                      )
-                    : BoxConstraints(
-                        maxWidth: width ?? tokensOf(ctx).sizes.dialogStandard,
+                  builder: (ctx, style) {
+                    final t = tokensOf(ctx);
+                    final narrow = narrowLayout(ctx);
+                    final edge = narrow ? t.space.phoneDialogEdge : t.space.xxl;
+                    return Padding(
+                      // The title row starts the card's top inset below the edge
+                      // (the dashboard cards' [SpaceTokens.cardInsetTop]).
+                      padding: EdgeInsets.fromLTRB(
+                        edge,
+                        t.space.cardInsetTop,
+                        edge,
+                        edge,
                       ),
-                builder: (ctx, style) {
-                  final t = tokensOf(ctx);
-                  final narrow = narrowLayout(ctx);
-                  final edge = narrow ? t.space.phoneDialogEdge : t.space.xxl;
-                  return Padding(
-                    // The title row starts the card's top inset below the edge
-                    // (the dashboard cards' [SpaceTokens.cardInsetTop]).
-                    padding: EdgeInsets.fromLTRB(
-                      edge,
-                      t.space.cardInsetTop,
-                      edge,
-                      edge,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(title, style: style.titleTextStyle),
-                            ),
-                            SizedBox(width: t.space.inlineGap),
-                            IconAction(
-                              key: const Key('dialog-close'),
-                              tooltip: 'Close',
-                              icon: FLucideIcons.x,
-                              onPress: isBusy
-                                  ? null
-                                  : () => Navigator.of(ctx).maybePop(),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: t.space.lg),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: DefaultTextStyle.merge(
-                              style: style.bodyTextStyle,
-                              child: content,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(title, style: style.titleTextStyle),
+                              ),
+                              SizedBox(width: t.space.inlineGap),
+                              IconAction(
+                                key: const Key('dialog-close'),
+                                tooltip: 'Close',
+                                icon: FLucideIcons.x,
+                                onPress: isBusy
+                                    ? null
+                                    : () => Navigator.of(ctx).maybePop(),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: t.space.lg),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: DefaultTextStyle.merge(
+                                style: style.bodyTextStyle,
+                                child: content,
+                              ),
                             ),
                           ),
-                        ),
-                        if (shown.isNotEmpty) ...[
-                          SizedBox(height: t.space.xl),
-                          if (narrow && (shown.length == 1 || shown.length > 2))
-                            // Full width on a phone; the primary action is last
-                            // in [actions] and goes on top.
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var i = shown.length - 1; i >= 0; i--) ...[
-                                  shown[i],
-                                  if (i > 0) SizedBox(height: t.space.md),
+                          if (shown.isNotEmpty) ...[
+                            SizedBox(height: t.space.xl),
+                            if (narrow &&
+                                (shown.length == 1 || shown.length > 2))
+                              // Full width on a phone; the primary action is last
+                              // in [actions] and goes on top.
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (
+                                    var i = shown.length - 1;
+                                    i >= 0;
+                                    i--
+                                  ) ...[
+                                    shown[i],
+                                    if (i > 0) SizedBox(height: t.space.md),
+                                  ],
                                 ],
-                              ],
-                            )
-                          else
-                            Wrap(
-                              alignment: WrapAlignment.end,
-                              spacing: t.space.md,
-                              runSpacing: t.space.md,
-                              children: shown,
-                            ),
+                              )
+                            else
+                              Wrap(
+                                alignment: WrapAlignment.end,
+                                spacing: t.space.md,
+                                runSpacing: t.space.md,
+                                children: shown,
+                              ),
+                          ],
                         ],
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -711,12 +719,25 @@ class CancelButton extends StatelessWidget {
 
 /// The main action of a dialog.
 class ActionButton extends StatelessWidget {
-  const ActionButton(this.label, {super.key, required this.onPress});
+  const ActionButton(
+    this.label, {
+    super.key,
+    required this.onPress,
+    this.destructive,
+  });
   final String label;
   final void Function(BuildContext context) onPress;
 
+  /// Drawn in the destructive colour. Null: as the dialog it is in (a
+  /// [showAppDialog] with `destructive: true` confirms in that colour); pass
+  /// false for a safe choice in such a dialog (Save in "Unsaved changes").
+  final bool? destructive;
+
   @override
   Widget build(BuildContext context) => FButton(
+    variant: (destructive ?? _DestructiveDialog.of(context))
+        ? FButtonVariant.destructive
+        : FButtonVariant.primary,
     mainAxisSize: MainAxisSize.min,
     onPress: () => onPress(context),
     // Flexible and clipped, so a large text scale shortens the label instead
@@ -725,6 +746,23 @@ class ActionButton extends StatelessWidget {
       child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
   );
+}
+
+/// Marks a destructive [showAppDialog]: its [ActionButton]s default to the
+/// destructive colour.
+class _DestructiveDialog extends InheritedWidget {
+  const _DestructiveDialog({required this.destructive, required super.child});
+  final bool destructive;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_DestructiveDialog>()
+          ?.destructive ??
+      false;
+
+  @override
+  bool updateShouldNotify(_DestructiveDialog old) =>
+      destructive != old.destructive;
 }
 
 /// A form field: text with the forui look.

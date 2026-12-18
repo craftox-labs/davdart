@@ -1,5 +1,6 @@
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/setting_row.dart';
+import 'package:davdart_app/ui/theme.dart' show tokensOf;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
@@ -63,6 +64,11 @@ void main() {
         matching: find.byType(SettingChevron),
       ),
       findsOneWidget,
+    );
+    // The select looks like a control: a property row tall on a phone.
+    expect(
+      t.getSize(find.byType(SettingSelect).first).height,
+      tokensOf(t.element(_k('layout-side'))).property.rowHeightTouch,
     );
     for (final (id, control) in [
       ('layout-side', SettingSelect),

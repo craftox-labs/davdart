@@ -364,8 +364,9 @@ void main() {
       );
     });
 
-    testWidgets('the palette shows chord labels', (t) async {
-      await pumpTasksApp(t);
+    testWidgets('the palette shows chord labels (bare keys off)', (t) async {
+      final s = await pumpTasksApp(t);
+      s.setVimKeys(false);
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await t.sendKeyEvent(LogicalKeyboardKey.keyK);
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

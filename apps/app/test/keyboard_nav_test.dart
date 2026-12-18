@@ -228,6 +228,37 @@ void main() {
       expect(s.hasPeek, isFalse);
     });
 
+    testWidgets('Esc closes the peek after a click inside it, not in a field', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(t, tasks: [mkTask('a')]);
+      s.select('a');
+      await t.pumpAndSettle();
+      // A click on the selectable page text, away from any text input.
+      final r = t.getRect(_k('peek-view'));
+      await t.tapAt(Offset(r.left + 8, r.top + r.height * 0.15));
+      await t.pumpAndSettle();
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(s.hasPeek, isFalse);
+    });
+
+    testWidgets('a dialog over the peek keeps its own Esc', (t) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [Note(uid: 'n1', summary: 'Alpha')],
+      );
+      s.select('n1');
+      await t.pumpAndSettle();
+      await t.tap(_k('delete-note'));
+      await t.pumpAndSettle();
+      expect(find.text('Delete note?'), findsOneWidget);
+      await _press(t, LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Delete note?'), findsNothing);
+      expect(s.hasPeek, isTrue);
+    });
+
     testWidgets('the focused area is marked once the keyboard is used', (
       t,
     ) async {

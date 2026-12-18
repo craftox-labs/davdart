@@ -255,7 +255,7 @@ Future<void> confirmDeleteTask(
         key: const Key('delete-confirm'),
         onPress: (ctx) {
           Navigator.of(ctx).pop();
-          state.deleteTask(task.uid);
+          state.deleteOne(task.uid);
         },
       ),
     ],

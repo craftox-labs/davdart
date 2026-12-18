@@ -5,6 +5,10 @@ import '../list_page_parts.dart' show ListLead;
 import '../surface.dart';
 import '../theme.dart';
 
+/// What a property row (and a phone chip) shows while the property has no
+/// value.
+const unsetValue = '—';
+
 /// The rows of one item's properties, flat on the page: no card and no
 /// padding box, with a hairline divider between rows, so the rows read as the
 /// page's own lines. Each row keeps its hover fill.
@@ -43,7 +47,7 @@ class PropertyRow extends StatefulWidget {
     required this.label,
     this.text,
     this.value,
-    this.placeholder = '—',
+    this.placeholder = unsetValue,
     this.onTap,
     this.interactive = false,
     this.readOnly = false,

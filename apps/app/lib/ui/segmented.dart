@@ -188,6 +188,8 @@ class Segmented<T> extends StatelessWidget {
           constraints: BoxConstraints(
             minHeight: narrowLayout(context)
                 ? t.sizes.touchTarget
+                : compact
+                ? t.property.rowHeight
                 : t.sizes.segmentHeight,
             minWidth: compact ? 0 : t.sizes.segmentMin,
           ),

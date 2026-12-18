@@ -116,6 +116,7 @@ class DetailView extends StatelessWidget {
     Widget statusRow([Widget? anchor]) => edit
         ? PropertyPicker<String>(
             anchor: anchor,
+            hint: Props.status.pickerHint,
             id: Props.status.id,
             uid: uid,
             state: state,
@@ -276,14 +277,11 @@ class DetailView extends StatelessWidget {
       selectable: draft == null,
       discussion: draft == null && !folder,
       chips: [
-        // Unset: the prompt stays, so a phone can still set it.
+        // An unset chip reads like the row and keeps the picker's action.
         if (status != null || (edit && !folder))
           statusRow(
             status == null
-                ? UnsetChip(
-                    Props.status.emptyLabel,
-                    key: const Key('chip-status'),
-                  )
+                ? UnsetChip(Props.status, key: const Key('chip-status'))
                 : ItemChip(
                     child: StatusWordPill(
                       statusWordOf(status),
@@ -295,7 +293,7 @@ class DetailView extends StatelessWidget {
         if (!folder && (p.due != null || edit))
           dueRow(
             p.due == null
-                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                ? UnsetChip(Props.due, key: const Key('chip-due'))
                 : ItemChip(
                     child: DueDayChip(
                       p.due,

@@ -4,6 +4,9 @@ import 'package:forui/forui.dart';
 import 'surface.dart';
 import 'theme.dart';
 
+/// No least height: the content's own size decides it.
+const double _noMinHeight = 0;
+
 /// The one row of a settings list: the [icon], the [label] with its
 /// [description] under it (wrapping, never cut), and a visible [control] at
 /// the right edge, vertically on the label's line. A row with [onTap] is one
@@ -48,40 +51,56 @@ class _SettingRowState extends State<SettingRow> {
         : t.property.rowHeight;
     final description = widget.description;
     final control = widget.control;
+    // The control's own least height (a phone's select is a full row tall):
+    // the icon and label are centred on it, and it needs no padding of its
+    // own around it.
+    final controlMin = control is SettingSelect
+        ? SettingSelect.minHeight(context)
+        : _noMinHeight;
+    final controlH = controlMin > line ? controlMin : line;
+    final lead = (controlH - line) / 2;
     final row = Surface(
       hovered: widget.onTap != null && _hover,
       radius: t.property.rowRadius,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: t.space.inlineGapTight),
+          padding: EdgeInsets.symmetric(
+            vertical: controlH > line ? 0 : t.space.inlineGapTight,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // The icon and the control are centred on the label's line.
-              SizedBox(
-                height: line,
-                width: t.sizes.listGlyph,
-                child: Icon(
-                  widget.icon,
-                  size: t.property.labelIcon,
-                  color: t.muted,
+              Padding(
+                padding: EdgeInsets.only(top: lead),
+                child: SizedBox(
+                  height: line,
+                  width: t.sizes.listGlyph,
+                  child: Icon(
+                    widget.icon,
+                    size: t.property.labelIcon,
+                    color: t.muted,
+                  ),
                 ),
               ),
               SizedBox(width: t.space.inlineGap),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.label, style: body),
-                    if (description != null)
-                      ExcludeSemantics(
-                        child: Text(
-                          description,
-                          style: t.type.captionStyle.copyWith(color: t.muted),
+                child: Padding(
+                  padding: EdgeInsets.only(top: lead),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.label, style: body),
+                      if (description != null)
+                        ExcludeSemantics(
+                          child: Text(
+                            description,
+                            style: t.type.captionStyle.copyWith(color: t.muted),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               if (control != null) ...[
@@ -89,7 +108,7 @@ class _SettingRowState extends State<SettingRow> {
                 // At least the label's line, never less than the control
                 // needs (a select taller than the line is not clipped).
                 ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: line),
+                  constraints: BoxConstraints(minHeight: controlH),
                   child: Center(child: control),
                 ),
               ],
@@ -119,26 +138,42 @@ class SettingSelect extends StatelessWidget {
   const SettingSelect(this.text, {super.key});
   final String text;
 
+  /// The select's least height: a property row on a phone (a touch target),
+  /// its content's own on desktop.
+  static double minHeight(BuildContext context) => narrowLayout(context)
+      ? tokensOf(context).property.rowHeightTouch
+      : _noMinHeight;
+
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(t.radii.control),
-        border: Border.all(color: t.divider),
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.chipPaddingH,
-          vertical: t.space.chipPaddingV,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight(context)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(t.radii.control),
+          border: Border.all(color: t.divider),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, style: t.type.bodyStyle),
-            SizedBox(width: t.space.inlineGapTight),
-            Icon(FLucideIcons.chevronDown, size: t.icons.sm, color: t.muted),
-          ],
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: t.space.chipPaddingH,
+            vertical: t.space.chipPaddingV,
+          ),
+          child: Center(
+            widthFactor: 1,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(text, style: t.type.bodyStyle),
+                SizedBox(width: t.space.inlineGapTight),
+                Icon(
+                  FLucideIcons.chevronDown,
+                  size: t.icons.sm,
+                  color: t.muted,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

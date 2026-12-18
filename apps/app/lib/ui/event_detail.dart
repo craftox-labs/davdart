@@ -146,6 +146,7 @@ class EventDetail extends StatelessWidget {
     Widget? statusRow([Widget? anchor]) => edit
         ? PropertyPicker<String>(
             anchor: anchor,
+            hint: Props.status.pickerHint,
             id: Props.status.id,
             uid: uid,
             state: state,
@@ -268,14 +269,11 @@ class EventDetail extends StatelessWidget {
       discussion: draft == null,
       bodyKey: const Key('event-detail'),
       chips: [
-        // Unset: the prompt stays, so a phone can still set it.
+        // An unset chip reads like the row and keeps the picker's action.
         if ((status ?? '').isNotEmpty || edit)
           ?statusRow(
             (status ?? '').isEmpty
-                ? UnsetChip(
-                    Props.status.emptyLabel,
-                    key: const Key('chip-status'),
-                  )
+                ? UnsetChip(Props.status, key: const Key('chip-status'))
                 : ItemChip(
                     child: StatusWordPill(
                       eventStatusName(status),

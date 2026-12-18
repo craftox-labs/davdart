@@ -109,7 +109,7 @@ List<PaletteEntry> paletteEntries(
     group: group,
     title: a.title,
     id: a.id,
-    hint: a.shortcutHint(apple: apple),
+    hint: a.shortcutHint(apple: apple, vim: state.vimKeys),
     run: a.run,
   );
   final on = [
