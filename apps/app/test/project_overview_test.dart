@@ -119,9 +119,9 @@ void main() {
 
     testWidgets('status update: post, latest shows, history, Undo', (t) async {
       final s = await _app(t);
-      // Open work and no update: the muted hint and the empty line.
+      // Open work and no update: one empty-state line, not two.
       expect(_k('proj-update-missing'), findsOneWidget);
-      expect(_k('proj-update-empty'), findsOneWidget);
+      expect(_k('proj-update-empty'), findsNothing);
       await t.ensureVisible(_k('proj-update-post'));
       await t.tap(_k('proj-update-post'));
       await t.pumpAndSettle();
