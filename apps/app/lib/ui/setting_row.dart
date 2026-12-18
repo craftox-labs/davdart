@@ -86,8 +86,10 @@ class _SettingRowState extends State<SettingRow> {
               ),
               if (control != null) ...[
                 SizedBox(width: t.space.inlineGap),
-                SizedBox(
-                  height: line,
+                // At least the label's line, never less than the control
+                // needs (a select taller than the line is not clipped).
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: line),
                   child: Center(child: control),
                 ),
               ],
@@ -120,23 +122,28 @@ class SettingSelect extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tokensOf(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(t.radii.control),
-        border: Border.all(color: t.divider),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: narrowLayout(context) ? t.property.rowHeight : 0,
       ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: t.space.chipPaddingH,
-          vertical: t.space.chipPaddingV,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(t.radii.control),
+          border: Border.all(color: t.divider),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, style: t.type.bodyStyle),
-            SizedBox(width: t.space.inlineGapTight),
-            Icon(FLucideIcons.chevronDown, size: t.icons.sm, color: t.muted),
-          ],
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: t.space.chipPaddingH,
+            vertical: t.space.chipPaddingV,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(text, style: t.type.bodyStyle),
+              SizedBox(width: t.space.inlineGapTight),
+              Icon(FLucideIcons.chevronDown, size: t.icons.sm, color: t.muted),
+            ],
+          ),
         ),
       ),
     );

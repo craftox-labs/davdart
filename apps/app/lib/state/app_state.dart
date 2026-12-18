@@ -3448,6 +3448,10 @@ class AppState extends ChangeNotifier {
   }
 
   bool get loading => session.loading;
+
+  /// The first load of the notes has finished (an empty project list before
+  /// it is not yet known to be empty).
+  bool get notesLoaded => session.notesLoaded;
   set loading(bool v) => session.loading = v;
   String? get error => session.error;
   set error(String? v) => session.error = v;

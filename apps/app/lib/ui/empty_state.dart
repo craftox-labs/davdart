@@ -13,6 +13,7 @@ abstract final class EmptyText {
   static const noNotesCardsHidden =
       'No notes yet. Cards on the Board are hidden here: '
       'Filter > Include cards shows them.';
+  static const noProjects = 'No projects yet';
   static const noTasks = 'No tasks yet';
   static const noIssues = 'No issues yet';
   static const nothingComingUp = 'Nothing coming up';

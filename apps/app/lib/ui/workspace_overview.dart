@@ -413,7 +413,14 @@ class _Portfolio extends StatelessWidget {
       title: 'Portfolio',
       children: [
         if (entries.isEmpty)
-          const EmptyState('No projects yet', key: Key('ws-portfolio-empty'))
+          // Nothing is known to be empty before the first load has finished.
+          if (state.notesLoaded)
+            const EmptyState(
+              EmptyText.noProjects,
+              key: Key('ws-portfolio-empty'),
+            )
+          else
+            const SizedBox.shrink()
         else
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

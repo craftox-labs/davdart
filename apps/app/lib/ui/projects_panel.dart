@@ -361,7 +361,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                       )
                     : null,
               ),
-              if (projects.isEmpty)
+              if (projects.isEmpty && state.notesLoaded)
                 Padding(
                   key: const Key('projects-empty'),
                   padding: EdgeInsets.symmetric(
@@ -373,7 +373,7 @@ class _ProjectsPanelState extends State<ProjectsPanel> {
                     spacing: t.space.sm,
                     children: [
                       EmptyState(
-                        'No projects yet',
+                        EmptyText.noProjects,
                         padding: EdgeInsets.symmetric(
                           horizontal: t.space.md,
                           vertical: t.space.xs,

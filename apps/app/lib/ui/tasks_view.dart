@@ -326,13 +326,13 @@ class _TasksViewState extends State<TasksView> {
         if (total == 0)
           EmptyState(
             scope == TasksScope.me ? EmptyText.noIssues : EmptyText.noTasks,
-            large: true,
+            centered: true,
             key: const Key('wt-empty'),
           )
         else if (groups.isEmpty)
           const EmptyState(
             EmptyText.noMatches,
-            large: true,
+            centered: true,
             key: Key('wt-no-match'),
           )
         else if (_by == TaskGroupBy.none)
@@ -349,6 +349,7 @@ class _TasksViewState extends State<TasksView> {
                   key: Key('wt-group-${_groupKey(g)}'),
                   id: 'wt-group-${_groupKey(g)}',
                   title: g.label,
+                  groupHeading: true,
                   upper: false,
                   count: g.entries.length,
                   headerPadding: EdgeInsets.symmetric(

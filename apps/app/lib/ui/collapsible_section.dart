@@ -40,6 +40,7 @@ class CollapsibleSection extends StatefulWidget {
     this.collapsed,
     this.trailing,
     this.highlight = false,
+    this.groupHeading = false,
   });
   final String id;
   final String title;
@@ -75,6 +76,12 @@ class CollapsibleSection extends StatefulWidget {
   /// Draws the heading in the accent tone: the section a press just picked.
   final bool highlight;
   final Widget? child;
+
+  /// A heading between groups of list rows: on a phone the label sits at the
+  /// bottom of its touch target, so the spare room goes above it and the
+  /// heading reads as belonging to the rows under it (the gap below is about
+  /// half the gap above).
+  final bool groupHeading;
 
   /// Shown under the heading whatever the collapsed state, with a [sectionHeadGap]
   /// above it (a composer); only [child] collapses, under the heading.
@@ -138,7 +145,8 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
     // left of [SpaceTokens.sectionHeadGap] after it: the label-to-content
     // distance reads the same as on desktop.
     final slack = narrowLayout(context)
-        ? (t.sizes.touchTarget - _labelLine(context, t)) / 2
+        ? (t.sizes.touchTarget - _labelLine(context, t)) /
+              (widget.groupHeading ? 1 : 2)
         : 0.0;
     final headGap = (t.space.sectionHeadGap - slack).clamp(
       0.0,
@@ -167,24 +175,29 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                             ? t.sizes.touchTarget
                             : 0,
                       ),
-                      child: SectionHeadRow(
-                        lead: ListLead(
-                          // A section with nothing shown keeps the chevron slot
-                          // (dimmed): a visual cue that there is nothing to
-                          // open. A pinned composer is shown content: the
-                          // chevron reads open beside it.
-                          glyph: ChevronToggle(
-                            open: !_isCollapsed && _hasContent,
-                            dim: !_hasContent,
+                      child: Align(
+                        alignment: widget.groupHeading
+                            ? Alignment.bottomLeft
+                            : Alignment.centerLeft,
+                        child: SectionHeadRow(
+                          lead: ListLead(
+                            // A section with nothing shown keeps the chevron slot
+                            // (dimmed): a visual cue that there is nothing to
+                            // open. A pinned composer is shown content: the
+                            // chevron reads open beside it.
+                            glyph: ChevronToggle(
+                              open: !_isCollapsed && _hasContent,
+                              dim: !_hasContent,
+                            ),
+                            slot: widget.leading,
+                            touchSlot: false,
+                            reserveCheck: widget.reserveLeadCheck,
                           ),
-                          slot: widget.leading,
-                          touchSlot: false,
-                          reserveCheck: widget.reserveLeadCheck,
+                          title: widget.title,
+                          upper: widget.upper,
+                          highlight: widget.highlight,
+                          count: widget.count,
                         ),
-                        title: widget.title,
-                        upper: widget.upper,
-                        highlight: widget.highlight,
-                        count: widget.count,
                       ),
                     ),
                   ),
