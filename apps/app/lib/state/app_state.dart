@@ -4514,6 +4514,19 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Deletes status update [uid] (the same store delete as a note's), with
+  /// an Undo; the project's health then follows its latest remaining update.
+  Future<bool> deleteUpdate(String uid) async {
+    final n = updateNotes.where((u) => u.uid == uid).firstOrNull;
+    if (n == null || !editable) return false;
+    final copy = n.copyWith();
+    error = null;
+    await _edit((src) => src.delete(uid));
+    if (error != null) return false;
+    _postUndo('Deleted status update', () => _edit((src) => src.save(copy)));
+    return true;
+  }
+
   /// Who wrote update [n] (its recorded creator, else the viewer).
   String updateAuthor(Note n) => creatorOf(n.extraLines) ?? meName;
 
