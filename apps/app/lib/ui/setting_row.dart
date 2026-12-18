@@ -86,8 +86,10 @@ class _SettingRowState extends State<SettingRow> {
               ),
               if (control != null) ...[
                 SizedBox(width: t.space.inlineGap),
-                SizedBox(
-                  height: line,
+                // At least the label's line, never less than the control
+                // needs (a select taller than the line is not clipped).
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: line),
                   child: Center(child: control),
                 ),
               ],

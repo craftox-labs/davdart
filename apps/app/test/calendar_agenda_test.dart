@@ -33,6 +33,16 @@ Future<void> _end(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 400));
 }
 
+/// A due day in another year, near today so the agenda still lists it.
+int _otherYearDay() {
+  final n = DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final next = DateTime(n.year + 1, 1, 1).difference(today).inDays;
+  return next <= 30
+      ? next
+      : DateTime(n.year - 1, 12, 31).difference(today).inDays;
+}
+
 void main() {
   setUp(() => LocalZone.use('Asia/Bangkok'));
   tearDown(() => LocalZone.use(null));
@@ -142,6 +152,31 @@ void main() {
       t.view.physicalSize = const Size(320, 700);
       await t.pumpAndSettle();
       expect(_k('calendar-agenda'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a day in another year wraps in the lead column', (t) async {
+      await _calendar(
+        t,
+        size: const Size(360, 800),
+        tasks: [
+          mkTask('now', summary: 'Today thing', days: 0),
+          mkTask('later', summary: 'Other year thing', days: _otherYearDay()),
+        ],
+      );
+      final label = t.widget<Text>(_agenda('task-day-later'));
+      expect(label.data, matches(RegExp(r'\d{4}$')));
+      expect(label.maxLines, 2);
+      expect(label.overflow, isNot(TextOverflow.ellipsis));
+      expect(
+        t.getRect(_agenda('task-day-later')).height,
+        greaterThan(t.getRect(_agenda('task-time-later')).height),
+      );
+      // The width is unchanged, so both rows' titles start together.
+      expect(
+        t.getRect(_agendaText('Other year thing')).left,
+        closeTo(t.getRect(_agendaText('Today thing')).left, 1),
+      );
       expect(t.takeException(), isNull);
     });
 

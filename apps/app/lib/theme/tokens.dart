@@ -388,9 +388,10 @@ class _PhoneSpace extends SpaceTokens {
   double get rowGap => xs;
   @override
   double get avatarGap => md;
-  // A touch layout's chips and compact tabs get a step more room at the sides.
+  // A touch layout's chips and compact tabs (the Inbox's too) get two steps
+  // more room at the sides.
   @override
-  double get chipPaddingH => md;
+  double get chipPaddingH => lg;
 }
 
 // One home for the values the property tokens alias: the property group keeps
@@ -535,7 +536,10 @@ class SizeTokens {
     this.propertyRow = _rowHeight,
     this.headerPillMin = 532,
     this.headerTitleShare = 0.4,
-    this.eventTime = 56,
+    // The fixed agenda lead: a day in this year fits one line in the caption
+    // size, one in another year wraps to a second. Either way titles keep
+    // their width and alignment in every agenda card.
+    this.eventTime = 72,
     this.listMarker = 22,
     this.treeIndent = 14,
     this.listIndent = 20,

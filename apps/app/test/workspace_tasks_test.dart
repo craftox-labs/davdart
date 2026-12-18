@@ -494,11 +494,16 @@ void main() {
       await _app(t, size: size);
       final head = _k('wt-group-status-todo-toggle');
       final label = find.descendant(of: head, matching: find.byType(Text));
-      // One distance on both layouts: a phone's taller touch heading spends
-      // its spare room on the gap.
+      // Desktop: the head gap. A phone's taller touch heading keeps its label
+      // at the bottom (its spare room goes above), so the rows follow at once.
       expect(
         t.getRect(_k('wt-row-a1')).top - t.getRect(label.first).bottom,
-        closeTo(Tokens.light.space.sectionHeadGap, 1.5),
+        closeTo(
+          size.width < Tokens.wideBreakpoint
+              ? 0
+              : Tokens.light.space.sectionHeadGap,
+          1.5,
+        ),
       );
       await t.pump(const Duration(seconds: 1));
     });
@@ -527,16 +532,13 @@ void main() {
     final label = t.getRect(
       find.descendant(of: second, matching: find.byType(Text)).first,
     );
-    // The heading box starts a section gap under the previous row, and its
-    // label sits a heading gap above its own first row.
+    // The heading box starts a section gap under the previous row; its label
+    // sits at the bottom of the box, right above its own first row.
     expect(head.top - t.getRect(_k('wt-row-a1')).bottom, space.sectionGap);
-    expect(
-      t.getRect(_k('wt-row-a2')).top - label.bottom,
-      closeTo(Tokens.light.space.sectionHeadGap, 1.5),
-    );
+    expect(t.getRect(_k('wt-row-a2')).top - label.bottom, closeTo(0, 1.5));
     expect(
       label.top - t.getRect(_k('wt-row-a1')).bottom,
-      greaterThan(2 * (t.getRect(_k('wt-row-a2')).top - label.bottom)),
+      greaterThan(2 * (t.getRect(_k('wt-row-a2')).top - label.bottom) + 1),
     );
     await t.pump(const Duration(seconds: 1));
   });

@@ -271,6 +271,17 @@ void main() {
       expect(_k('ws-portfolio-empty'), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
     });
+
+    testWidgets('no empty state before the first load has finished', (t) async {
+      final s = await pumpTasksApp(t);
+      await s.activateTab(null);
+      s.session.notesLoaded = false;
+      s.showWorkspacePage(WorkspacePage.overview);
+      await t.pumpAndSettle();
+      expect(_k('ws-portfolio'), findsOneWidget);
+      expect(_k('ws-portfolio-empty'), findsNothing);
+      await t.pump(const Duration(seconds: 1));
+    });
   });
 
   group('workspace pages', () {

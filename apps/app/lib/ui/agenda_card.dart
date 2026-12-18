@@ -293,12 +293,17 @@ class AgendaRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (showDay)
+                  // A day in another year carries the year: wrap in the
+                  // fixed lead column rather than ellipsize it, so the
+                  // title column keeps its width and its alignment.
                   OverflowTip(
                     dayText,
                     textKey: Key(
                       '${entry.isEvent ? 'event' : 'task'}-day-$uid',
                     ),
                     style: muted,
+                    maxLines: 2,
+                    overflow: TextOverflow.clip,
                   ),
                 OverflowTip(
                   entry.isEvent
