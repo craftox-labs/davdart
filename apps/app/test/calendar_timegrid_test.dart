@@ -82,4 +82,14 @@ void main() {
     expect(snapMinutes(1500), 1440);
     expect(snapMinutes(50, step: 30), 60);
   });
+
+  test(
+    'Week and Day open on the first event or 08:00, whichever is earlier',
+    () {
+      expect(firstVisibleHour(const []), 8);
+      expect(firstVisibleHour([540, 600]), 8);
+      expect(firstVisibleHour([630, 450]), 7);
+      expect(firstVisibleHour([20]), 0);
+    },
+  );
 }
