@@ -126,12 +126,13 @@ class AppAction {
   }
 }
 
-/// Shortcuts bound outside the registry (not actions), for the help dialog.
-const knownShortcuts = <(String, String)>[
-  ('Ctrl+S / Cmd+S', 'Save the open edit'),
-  ('Up / Down / Enter / Esc', 'Palette: move, run and close'),
-  ('Tab', 'Palette: switch mode (Space, all Spaces, commands)'),
-  ('/ / >', 'Palette: a first / searches all Spaces, > lists commands'),
+/// Shortcuts bound outside the registry (not actions), for the help dialog:
+/// the key chips (one each) and what they do.
+const knownShortcuts = <(List<String>, String)>[
+  (['Ctrl+S', 'Cmd+S'], 'Save the open edit'),
+  (['Up', 'Down', 'Enter', 'Esc'], 'Palette: move, run and close'),
+  (['Tab'], 'Palette: switch mode (Space, all Spaces, commands)'),
+  (['/', '>'], 'Palette: a first / searches all Spaces, > lists commands'),
 ];
 
 /// Keys of an open edit that live in the editors, for the Edit group of the
@@ -199,7 +200,9 @@ List<(String, List<(String, String)>)> helpRows(List<AppAction> actions) {
       what,
     ));
   }
-  by['App']!.addAll(knownShortcuts);
+  by['App']!.addAll([
+    for (final (keys, what) in knownShortcuts) (keys.join(' / '), what),
+  ]);
   by[vimHelpGroup]!.addAll(vimHelpRows);
   return [
     for (final g in helpGroups)

@@ -854,7 +854,7 @@ void main() {
         expect(find.text(a.title), findsWidgets, reason: a.id);
       }
       for (final (keys, _) in knownShortcuts) {
-        for (final k in keys.split(' / ')) {
+        for (final k in keys) {
           expect(find.text(k), findsWidgets);
         }
       }
