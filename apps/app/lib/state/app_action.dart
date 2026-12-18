@@ -64,6 +64,7 @@ class AppAction {
     this.shortcuts = const [],
     this.listed = true,
     this.chords = const [],
+    this.destructive = false,
   });
 
   /// Stable, dotted id (`go.tasks`, `item.delete`); persisted in recents and
@@ -97,7 +98,11 @@ class AppAction {
     shortcuts: shortcuts,
     listed: listed,
     chords: chords,
+    destructive: destructive,
   );
+
+  /// Deletes or discards something: the palette lists it last in its section.
+  final bool destructive;
 
   /// False for key-only actions (cursor moves) the palette does not list.
   final bool listed;

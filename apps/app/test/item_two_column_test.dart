@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/state/app_state.dart';
 import 'package:davdart_app/ui/item_sections.dart';
+import 'package:davdart_app/ui/list_page_parts.dart' show ChevronToggle;
 import 'package:davdart_app/ui/property/property_row.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -182,11 +183,23 @@ void main() {
           reason: '$kind $i',
         );
       }
-      expect(
-        _k('chip-status'),
-        kind == 'event' ? findsNothing : findsOneWidget,
-      );
+      // Status and Due always have a chip on the phone (a prompt while
+      // unset) and no row in Properties.
+      expect(_k('chip-status'), findsOneWidget);
+      expect(_k('property-status'), findsNothing);
+      expect(_k('property-due'), findsNothing);
+      expect(_k('chip-due'), kind == 'event' ? findsNothing : findsOneWidget);
     }
+  });
+
+  testWidgets('phone: an unset due is a prompt chip that opens the picker', (
+    t,
+  ) async {
+    await _open(t, 'task', size: const Size(390, 900));
+    expect(find.text('Add due'), findsOneWidget);
+    await t.tap(_k('chip-due'));
+    await t.pumpAndSettle();
+    expect(_k('property-sheet-due'), findsOneWidget);
   });
 
   testWidgets('phone: a chip opens the same picker as its row did', (t) async {
@@ -268,5 +281,48 @@ void main() {
       _r(t, _k('comment-composer-k1')).top,
       lessThan(_r(t, find.text('first comment')).top),
     );
+  });
+
+  testWidgets('peek: the Comments chevron reads open beside the composer', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(t, tasks: [mkTask('k1', summary: 'Pay rent')]);
+    s.select('k1');
+    await t.pumpAndSettle();
+    // No comments yet: only the pinned composer is shown under the heading.
+    expect(_k('comment-composer-k1'), findsOneWidget);
+    final chevron = find.descendant(
+      of: _k('comments-k1-toggle'),
+      matching: find.byType(ChevronToggle),
+    );
+    expect(t.widget<ChevronToggle>(chevron).open, isTrue);
+    expect(t.widget<ChevronToggle>(chevron).dim, isFalse);
+  });
+
+  testWidgets('card peek: Tasks to Comments is the section stack gap', (
+    t,
+  ) async {
+    final s = await pumpTasksApp(
+      t,
+      notes: [
+        Note(uid: 'c1', summary: 'Card', categories: [cardTag]),
+      ],
+      tasks: [mkTask('k1', summary: 'Sub', parent: 'c1')],
+    );
+    await s.openNote('c1', mode: OpenMode.peek);
+    await t.pumpAndSettle();
+    final gap = tokensOf(t.element(_k('child-tasks-c1'))).space.sectionStackGap;
+    expect(
+      _r(t, _k('comments-c1')).top - _r(t, _k('child-tasks-c1')).bottom,
+      closeTo(gap, 0.5),
+    );
+  });
+
+  testWidgets('phone: the item title is the page title style', (t) async {
+    await _open(t, 'task', size: const Size(390, 900));
+    final type = tokensOf(t.element(_k('pane-title'))).type;
+    final size = t.widget<Text>(_k('pane-title')).style!.fontSize;
+    expect(size, type.titleStyle.fontSize);
+    expect(size, greaterThan(type.paneTitleStyle.fontSize!));
   });
 }

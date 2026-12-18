@@ -348,6 +348,24 @@ void main() {
       expect(recent().first, 'n3');
     });
 
+    testWidgets('an item peeked beside a main item is remembered too', (
+      t,
+    ) async {
+      final s = await pumpTasksApp(
+        t,
+        notes: [_note('n1'), _note('n2'), _note('n3')],
+      );
+      await s.openNote('n1', mode: OpenMode.main);
+      await t.pumpAndSettle();
+      await s.openNote('n2', mode: OpenMode.peek);
+      await t.pumpAndSettle();
+      await s.openNote('n3', mode: OpenMode.peek);
+      await t.pumpAndSettle();
+      expect(s.mainItemUid, 'n1');
+      expect(s.recentItemUids(), containsAll(['n2']));
+      expect(s.recentItemUids(), isNot(contains('n1')));
+    });
+
     testWidgets('persists in the prefs and caps at eight', (t) async {
       final m = MemoryStorage();
       final notes = [for (var i = 0; i < 12; i++) _note('n$i')];
@@ -393,32 +411,36 @@ void main() {
       expect(_k('palette'), findsNothing);
     });
 
-    testWidgets('an open item brings its actions ahead of the global ones', (
-      t,
-    ) async {
-      final s = await pumpTasksApp(
-        t,
-        tasks: [_task('t1', extra: _by('claude', 'agent'))],
-      );
-      var rows = paletteEntries(s, buildActions(s), '');
-      expect(rows.where((e) => e.group == 'This item'), isEmpty);
-      await s.openNote('t1');
-      await t.pumpAndSettle();
-      rows = paletteEntries(s, buildActions(s), '');
-      final ids = [
-        for (final e in rows)
-          if (e.group == 'This item') e.id,
-      ];
-      expect(ids, contains('item.edit'));
-      expect(ids, contains('task.toggle'));
-      expect(ids, contains('item.delete'));
-      expect(rows.first.group, 'This item');
-      // Not repeated further down.
-      expect(rows.where((e) => e.id == 'item.delete'), hasLength(1));
-      // A query still ranks the same: no context group, no recent items.
-      final q = paletteEntries(s, buildActions(s), 'delete');
-      expect(q.where((e) => e.group == 'This item'), isEmpty);
-      expect(q.first.id, 'item.delete');
-    });
+    testWidgets(
+      'an open item adds actions after the global ones, delete last',
+      (t) async {
+        final s = await pumpTasksApp(
+          t,
+          tasks: [_task('t1', extra: _by('claude', 'agent'))],
+        );
+        var rows = paletteEntries(s, buildActions(s), '');
+        expect(rows.where((e) => e.group == 'This item'), isEmpty);
+        await s.openNote('t1');
+        await t.pumpAndSettle();
+        rows = paletteEntries(s, buildActions(s), '');
+        final ids = [
+          for (final e in rows)
+            if (e.group == 'This item') e.id,
+        ];
+        expect(ids, contains('item.edit'));
+        expect(ids, contains('task.toggle'));
+        expect(ids, contains('item.delete'));
+        // Items and commands first, the item's own actions after them, the
+        // destructive one last.
+        expect(rows.last.group, 'This item');
+        expect(rows.last.id, 'item.delete');
+        // Not repeated further down.
+        expect(rows.where((e) => e.id == 'item.delete'), hasLength(1));
+        // A query still ranks the same: no context group, no recent items.
+        final q = paletteEntries(s, buildActions(s), 'delete');
+        expect(q.where((e) => e.group == 'This item'), isEmpty);
+        expect(q.first.id, 'item.delete');
+      },
+    );
   });
 }

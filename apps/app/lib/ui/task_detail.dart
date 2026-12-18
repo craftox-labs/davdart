@@ -218,7 +218,7 @@ class TaskDetail extends StatelessWidget {
           value: priorityValue,
           readOnly: true,
         ),
-      if (!mobile || task.due == null) dueRow(),
+      if (!mobile) dueRow(),
       dateRow(
         state,
         uid,
@@ -318,16 +318,19 @@ class TaskDetail extends StatelessWidget {
             ),
           ),
         ),
-        if (task.due != null)
+        // Unset: the prompt stays, so a phone can still set a due date.
+        if (task.due != null || edit)
           dueRow(
-            ItemChip(
-              child: DueChip(
-                task,
-                key: const Key('chip-due'),
-                now: now,
-                overdue: task.isClosed ? false : null,
-              ),
-            ),
+            task.due == null
+                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                : ItemChip(
+                    child: DueChip(
+                      task,
+                      key: const Key('chip-due'),
+                      now: now,
+                      overdue: task.isClosed ? false : null,
+                    ),
+                  ),
           ),
       ],
       crumb: parentCrumb(state, uid),
@@ -347,7 +350,7 @@ class TaskDetail extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t, muted: task.isClosed).copyWith(
+                style: itemTitleStyle(context, muted: task.isClosed).copyWith(
                   decoration: task.isClosed ? TextDecoration.lineThrough : null,
                 ),
                 autoBegin: state.taskTextTargets(uid, body: false),

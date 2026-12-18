@@ -277,7 +277,7 @@ class _NotesListPageState extends State<NotesListPage> {
             ),
           ),
         if (total == 0)
-          const EmptyState(EmptyText.noNotes, key: Key('wn-empty'))
+          const EmptyState(EmptyText.noNotes, large: true, key: Key('wn-empty'))
         else if (_by == NoteGroupBy.tree)
           _tree(context, entries)
         else if (groups.isEmpty)
@@ -309,9 +309,14 @@ class _NotesListPageState extends State<NotesListPage> {
       _filter.query.trim().isNotEmpty ||
           _filter.projects.isNotEmpty ||
           _filter.tags.isNotEmpty
-      ? const EmptyState(EmptyText.noMatches, key: Key('wn-no-match'))
+      ? const EmptyState(
+          EmptyText.noMatches,
+          large: true,
+          key: Key('wn-no-match'),
+        )
       : EmptyState(
           EmptyText.noNotesCardsHidden,
+          large: true,
           key: const Key('wn-board-items-hidden'),
           actionLabel: state.supportsNotes && state.editable
               ? 'New note'

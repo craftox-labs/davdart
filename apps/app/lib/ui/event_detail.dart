@@ -204,7 +204,7 @@ class EventDetail extends StatelessWidget {
         value: whereValue(),
         readOnly: true,
       ),
-      if (!mobile || (status ?? '').isEmpty) ?statusRow(),
+      if (!mobile) ?statusRow(),
       if (edit)
         PropertyPicker<List<String>>(
           id: Props.labels.id,
@@ -268,15 +268,21 @@ class EventDetail extends StatelessWidget {
       discussion: draft == null,
       bodyKey: const Key('event-detail'),
       chips: [
-        if ((status ?? '').isNotEmpty)
+        // Unset: the prompt stays, so a phone can still set it.
+        if ((status ?? '').isNotEmpty || edit)
           ?statusRow(
-            ItemChip(
-              child: StatusWordPill(
-                eventStatusName(status),
-                t.muted,
-                key: const Key('chip-status'),
-              ),
-            ),
+            (status ?? '').isEmpty
+                ? UnsetChip(
+                    Props.status.emptyLabel,
+                    key: const Key('chip-status'),
+                  )
+                : ItemChip(
+                    child: StatusWordPill(
+                      eventStatusName(status),
+                      t.muted,
+                      key: const Key('chip-status'),
+                    ),
+                  ),
           ),
         whenRow(
           ItemChip(
@@ -305,11 +311,12 @@ class EventDetail extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t, muted: event.isCancelled).copyWith(
-                  decoration: event.isCancelled
-                      ? TextDecoration.lineThrough
-                      : null,
-                ),
+                style: itemTitleStyle(context, muted: event.isCancelled)
+                    .copyWith(
+                      decoration: event.isCancelled
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
                 autoBegin: state.eventTextTargets(uid),
                 onBegan: state.clearEventTextIntent,
                 onCommit: (_) => state.commitEventText(uid),

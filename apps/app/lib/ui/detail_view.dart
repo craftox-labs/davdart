@@ -164,7 +164,7 @@ class DetailView extends StatelessWidget {
     );
 
     final rows = <Widget>[
-      if (!folder && (!mobile || status == null)) statusRow(),
+      if (!folder && !mobile) statusRow(),
       if (!folder)
         if (edit)
           PropertyPicker<String>(
@@ -198,7 +198,7 @@ class DetailView extends StatelessWidget {
             text: priority,
             readOnly: true,
           ),
-      if (!folder && (!mobile || p.due == null)) dueRow(),
+      if (!folder && !mobile) dueRow(),
       assigneeRow(state, uid, edit: edit),
       if (edit)
         PropertyPicker<List<String>>(
@@ -276,25 +276,33 @@ class DetailView extends StatelessWidget {
       selectable: draft == null,
       discussion: draft == null && !folder,
       chips: [
-        if (status != null)
+        // Unset: the prompt stays, so a phone can still set it.
+        if (status != null || (edit && !folder))
           statusRow(
-            ItemChip(
-              child: StatusWordPill(
-                statusWordOf(status),
-                statusToneOf(t, status),
-                key: const Key('chip-status'),
-              ),
-            ),
+            status == null
+                ? UnsetChip(
+                    Props.status.emptyLabel,
+                    key: const Key('chip-status'),
+                  )
+                : ItemChip(
+                    child: StatusWordPill(
+                      statusWordOf(status),
+                      statusToneOf(t, status),
+                      key: const Key('chip-status'),
+                    ),
+                  ),
           ),
-        if (!folder && p.due != null)
+        if (!folder && (p.due != null || edit))
           dueRow(
-            ItemChip(
-              child: DueDayChip(
-                p.due,
-                key: const Key('chip-due'),
-                now: DateTime.now(),
-              ),
-            ),
+            p.due == null
+                ? UnsetChip(Props.due.emptyLabel, key: const Key('chip-due'))
+                : ItemChip(
+                    child: DueDayChip(
+                      p.due,
+                      key: const Key('chip-due'),
+                      now: DateTime.now(),
+                    ),
+                  ),
           ),
       ],
       crumb: parentCrumb(state, uid),
@@ -314,7 +322,7 @@ class DetailView extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t),
+                style: itemTitleStyle(context),
                 autoBegin: state.noteTextTargets(uid),
                 onBegan: state.clearNoteTextIntent,
                 onCommit: (_) => state.commitNoteText(uid),

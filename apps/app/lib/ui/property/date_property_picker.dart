@@ -134,6 +134,7 @@ class DatePropertyPicker extends StatelessWidget {
                           EdgeInsets.zero,
                         ),
                         dayPickerStyle: FCalendarDayPickerStyleDelta.delta(
+                          dayStyles: calendarDayStyles(t),
                           daySize: Size(
                             c.maxWidth / DateTime.daysPerWeek,
                             t.property.calendarDay,
@@ -175,6 +176,34 @@ class DatePropertyPicker extends StatelessWidget {
     );
   }
 }
+
+/// Day cell looks that keep "selected" the only filled or outlined state:
+/// today is bold (forui underlines it), and the keyboard focus ring on a day
+/// that is not selected is the neutral border, not the primary colour a
+/// selection wears (focus lands on today when the grid opens).
+@visibleForTesting
+FVariantsDelta<
+  FCalendarDayVariantConstraint,
+  FCalendarDayVariant,
+  FCalendarDayStyle,
+  FCalendarDayStyleDelta
+>
+calendarDayStyles(Tokens t) {
+  final ring = DecorationDelta.value(ShapeDecoration(shape: t.calendarDayRing));
+  return FVariantsDelta.delta([
+    .match({.today}, .delta(textStyle: _todayText(t))),
+    .exact({.today.and(.focused)}, .delta(textStyle: _todayText(t))),
+    .exact({
+      .focused,
+      .today.and(.focused),
+      .adjacent.and(.focused),
+      .adjacent.and(.today).and(.focused),
+    }, .delta(foreground: ring)),
+  ]);
+}
+
+TextStyleDelta _todayText(Tokens t) =>
+    TextStyleDelta.delta(fontWeight: t.type.semibold, decoration: () => null);
 
 /// The calendar's day-picker header for a narrow screen: the month label
 /// takes what the arrows leave and ends in an ellipsis; tapping it still

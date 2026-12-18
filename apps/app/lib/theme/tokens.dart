@@ -1,7 +1,14 @@
 import 'dart:ui' show Color, FontStyle, FontWeight;
 
 import 'package:flutter/animation.dart' show Curve, Curves;
-import 'package:flutter/painting.dart' show TextDecoration, TextStyle;
+import 'package:flutter/painting.dart'
+    show
+        BorderRadius,
+        BorderSide,
+        RoundedSuperellipseBorder,
+        ShapeBorder,
+        TextDecoration,
+        TextStyle;
 
 // HOW TO RETHEME
 // One source: this file. Nothing in lib/ui holds a colour, font size, weight,
@@ -523,8 +530,8 @@ class SizeTokens {
     this.statusField = 160,
     this.metaLabel = 108,
     this.propertyRow = _rowHeight,
-    this.headerPill = 760,
     this.headerPillMin = 532,
+    this.headerTitleShare = 0.4,
     this.eventTime = 56,
     this.listMarker = 22,
     this.treeIndent = 14,
@@ -655,14 +662,14 @@ class SizeTokens {
   /// the narrow layout uses [touchTarget].
   final double propertyRow;
 
-  /// Least width of a page header row that still fits a full view-switcher
-  /// pill beside its actions; below it the pill shows icons alone.
-  final double headerPill;
-
   /// Least width that still fits the icon-only switcher and the actions
   /// (each side of a centred switcher gets half the rest); below it the page
   /// header drops the switcher entirely.
   final double headerPillMin;
+
+  /// The largest share of a page header row its title claims before the
+  /// view switcher is placed; a longer title truncates.
+  final double headerTitleShare;
 
   final double listMarker;
   final double treeIndent, listIndent;
@@ -1268,6 +1275,18 @@ class Tokens {
 
   /// The side padding of a compact [Segmented] segment, both sides.
   double get compactSegmentPad => space.inlineGap * 2;
+
+  /// Width of one equal-width [Segmented] segment around a label of
+  /// [labelWidth]: side padding, plus the icon and its gap when [withIcon].
+  double segmentWidth(double labelWidth, {required bool withIcon}) =>
+      labelWidth + (withIcon ? icons.sm + space.xs : 0) + space.lg * 2;
+
+  /// The neutral focus ring of a calendar day that is not selected (a
+  /// selection wears the primary fill), on the card corner radius.
+  ShapeBorder get calendarDayRing => RoundedSuperellipseBorder(
+    side: BorderSide(color: cardBorder, width: borders.hairline),
+    borderRadius: BorderRadius.circular(radii.card),
+  );
 
   /// The border of a segmented box, both sides.
   double get segmentBoxBorder => borders.hairline * 2;

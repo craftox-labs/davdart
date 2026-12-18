@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../state/entity_look.dart';
 import 'overflow_tip.dart';
+import 'segmented.dart' show FitSegments;
 import 'theme.dart';
 import 'workspace_avatar.dart' show AvatarTitle;
 
@@ -40,13 +41,14 @@ class PageHeaderRow extends StatelessWidget {
   /// Key for the title text (tests).
   final Key? textKey;
 
-  /// A page-level switcher (a project's tabs), right-aligned
-  /// beside the actions when a page has one. It is built with [compact] set
-  /// when the row is too narrow for a full pill (the labels go into the
-  /// tooltips), so the title never has to give up its place to fit it. In a
-  /// very narrow content column the icon-only pill is dropped: the same
-  /// views stay reachable from the rail, and the actions keep their room.
-  final Widget Function(bool compact)? switcher;
+  /// A page-level switcher (a project's tabs), right-aligned beside the
+  /// actions when a page has one. It keeps its labels while they fit what
+  /// the title and the actions leave (measured; see [FitSegments]) and goes
+  /// icon-only (labels in the tooltips) only when they do not, so the title
+  /// never has to give up its place. In a very narrow content column the
+  /// pill is dropped: the same views stay reachable from the rail, and the
+  /// actions keep their room.
+  final Widget Function()? switcher;
 
   /// Page actions, right-aligned: reload, menus, view toggles.
   final List<Widget> actions;
@@ -71,10 +73,8 @@ class PageHeaderRow extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, c) {
-          // A full pill needs roughly this much beside the actions; below it
-          // the pill goes icon-only. Four icon segments plus the page actions
-          // still need room: with less than this, drop the pill entirely.
-          final compact = c.maxWidth < t.sizes.headerPill;
+          // Four icon segments plus the page actions still need room: with
+          // less than this, drop the pill entirely.
           final showSwitcher =
               switcher != null && c.maxWidth >= t.sizes.headerPillMin;
           final gap = SizedBox(width: t.space.md);
@@ -106,39 +106,21 @@ class PageHeaderRow extends StatelessWidget {
             // The switcher sits at the centre of the row, the title (if any)
             // to its left and the actions at the right.
             if (!showSwitcher) return Row(children: [label, ...actions]);
-            if (compact) {
-              // The icon-only pill range: the actions take what they need
-              // and the pill stays centred only while both fit, so a wide
-              // action set is never clipped by a fixed half of the row.
-              return CustomMultiChildLayout(
-                delegate: _CentredSwitcherLayout(
-                  gap: gap.width!,
-                  rtl: Directionality.of(context) == TextDirection.rtl,
-                ),
-                children: [
-                  LayoutId(id: _Slot.label, child: titleRow()),
-                  LayoutId(id: _Slot.pill, child: switcher!(compact)),
-                  LayoutId(
-                    id: _Slot.actions,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: actions,
-                    ),
-                  ),
-                ],
-              );
-            }
-            return Row(
+            return CustomMultiChildLayout(
+              delegate: _CentredSwitcherLayout(
+                gap: gap.width!,
+                rtl: Directionality.of(context) == TextDirection.rtl,
+                titleShare: t.sizes.headerTitleShare,
+              ),
               children: [
-                label,
-                gap,
-                switcher!(compact),
-                gap,
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: actions,
-                  ),
+                LayoutId(id: _Slot.label, child: titleRow()),
+                LayoutId(
+                  id: _Slot.pill,
+                  child: FitSegments(child: switcher!()),
+                ),
+                LayoutId(
+                  id: _Slot.actions,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
                 ),
               ],
             );
@@ -146,7 +128,7 @@ class PageHeaderRow extends StatelessWidget {
           return Row(
             children: [
               label,
-              if (showSwitcher) ...[gap, switcher!(compact), gap],
+              if (showSwitcher) ...[gap, FitSegments(child: switcher!()), gap],
               ...actions,
             ],
           );
@@ -159,11 +141,18 @@ class PageHeaderRow extends StatelessWidget {
 enum _Slot { label, pill, actions }
 
 /// Lays out a centred pill with the title at its left and the actions at the
-/// right edge: the actions get their natural width, and the pill is centred
-/// unless they need the room (then it moves left, never under them).
+/// right edge. The actions and the title (at its natural width, never more
+/// than `titleShare` of the row) are placed first; the pill gets what they
+/// leave, so it keeps its labels only while they fit, and is centred unless
+/// the title or the actions need the room (then it moves, never over them).
 class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
-  _CentredSwitcherLayout({required this.gap, required this.rtl});
+  _CentredSwitcherLayout({
+    required this.gap,
+    required this.rtl,
+    required this.titleShare,
+  });
   final double gap;
+  final double titleShare;
   final bool rtl;
 
   @override
@@ -171,12 +160,18 @@ class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
     final h = size.height;
     final loose = BoxConstraints(maxWidth: size.width, maxHeight: h);
     final actions = layoutChild(_Slot.actions, loose);
-    final pill = layoutChild(_Slot.pill, loose);
-    final room = size.width - actions.width - gap - pill.width;
-    final pillX = ((size.width - pill.width) / 2).clamp(
-      0.0,
-      room < 0 ? 0.0 : room,
+    final label = layoutChild(
+      _Slot.label,
+      BoxConstraints(maxWidth: size.width * titleShare, maxHeight: h),
     );
+    final budget = size.width - actions.width - label.width - 2 * gap;
+    final pill = layoutChild(
+      _Slot.pill,
+      BoxConstraints(maxWidth: budget < 0 ? 0 : budget, maxHeight: h),
+    );
+    final lo = label.width + gap;
+    final hi = size.width - actions.width - gap - pill.width;
+    final pillX = ((size.width - pill.width) / 2).clamp(lo, hi < lo ? lo : hi);
     // Positions are worked out start-aligned and mirrored for RTL.
     double x(double left, double w) => rtl ? size.width - left - w : left;
     positionChild(
@@ -190,11 +185,6 @@ class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
       _Slot.pill,
       Offset(x(pillX, pill.width), (h - pill.height) / 2),
     );
-    final labelW = (pillX - gap).clamp(0.0, size.width);
-    final label = layoutChild(
-      _Slot.label,
-      BoxConstraints.loose(Size(labelW, h)),
-    );
     positionChild(
       _Slot.label,
       Offset(x(0, label.width), (h - label.height) / 2),
@@ -203,7 +193,7 @@ class _CentredSwitcherLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_CentredSwitcherLayout old) =>
-      old.gap != gap || old.rtl != rtl;
+      old.gap != gap || old.rtl != rtl || old.titleShare != titleShare;
 }
 
 /// The phone's placement of a page's view switcher (Home, a workspace page, a

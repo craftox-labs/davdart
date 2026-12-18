@@ -1171,16 +1171,11 @@ class TopBar extends StatelessWidget {
         switcherFirst: true,
         textKey: const Key('page-title'),
         switcher: state.activeTab != null && projectUid != null
-            ? (compact) => ProjectTabSwitcher(
-                state: state,
-                projectUid: projectUid,
-                iconsOnly: compact,
-              )
+            ? () => ProjectTabSwitcher(state: state, projectUid: projectUid)
             : state.showsMyWork
-            ? (compact) => MyWorkSwitcher(state: state, iconsOnly: compact)
+            ? () => MyWorkSwitcher(state: state)
             : state.showsWorkspaceSwitcher
-            ? (compact) =>
-                  WorkspacePageSwitcher(state: state, iconsOnly: compact)
+            ? () => WorkspacePageSwitcher(state: state)
             : null,
         actions: [
           viewControl,

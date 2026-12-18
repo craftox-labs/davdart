@@ -1,6 +1,7 @@
 import 'package:davdart/davdart.dart';
 import 'package:davdart_app/theme/tokens.dart';
 import 'package:davdart_app/ui/page_header.dart';
+import 'package:davdart_app/ui/segmented.dart';
 import 'package:davdart_app/ui/top_tab.dart';
 import 'package:davdart_app/ui/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -100,16 +101,12 @@ void main() {
     testWidgets('is pane-header tall, with title, switcher and actions', (
       t,
     ) async {
-      var compact = false;
       await _pumpWidget(
         t,
         PageHeaderRow(
           title: 'Page',
           textKey: const Key('t'),
-          switcher: (c) {
-            compact = c;
-            return const SizedBox(key: Key('sw'), width: 40, height: 20);
-          },
+          switcher: () => const SizedBox(key: Key('sw'), width: 40, height: 20),
           actions: const [
             SizedBox(key: Key('a1'), width: 30, height: 20),
             SizedBox(key: Key('a2'), width: 30, height: 20),
@@ -128,31 +125,64 @@ void main() {
       expect(a1.right, lessThanOrEqualTo(a2.left));
       // Actions sit at the right edge, inside the horizontal padding.
       expect(a2.right, 800 - tokens.space.md);
-      // 800 fits the full pill, so the switcher is built with labels.
-      expect(compact, isFalse);
     });
 
-    testWidgets('a narrow row builds the switcher compact', (t) async {
-      var compact = false;
+    testWidgets('a very long title truncates and the switcher stays', (
+      t,
+    ) async {
       await _pumpWidget(
         t,
         PageHeaderRow(
-          title: 'Page',
-          switcher: (c) {
-            compact = c;
-            return const SizedBox(key: Key('sw'), width: 40, height: 20);
-          },
+          title: 'A very long project title ' * 10,
+          textKey: const Key('t'),
+          switcherFirst: true,
+          switcher: () =>
+              const SizedBox(key: Key('sw'), width: 200, height: 20),
           actions: const [SizedBox(key: Key('a1'), width: 30, height: 20)],
         ),
-        width: 600,
+        width: 900,
       );
-      expect(compact, isTrue);
+      expect(t.takeException(), isNull);
+      final title = t.getRect(_k('t'));
+      final sw = t.getRect(_k('sw'));
+      expect(
+        title.width,
+        lessThanOrEqualTo(900 * tokens.sizes.headerTitleShare),
+      );
+      expect(title.right, lessThanOrEqualTo(sw.left));
+      expect(sw.right, lessThanOrEqualTo(t.getRect(_k('a1')).left));
+    });
+
+    testWidgets('the switcher keeps its labels while they fit, the title '
+        'stays, and icons take over only when they do not', (t) async {
+      Widget header() => PageHeaderRow(
+        title: 'Alpha',
+        textKey: const Key('t'),
+        switcherFirst: true,
+        switcher: () => Segmented<int>(
+          segments: const [
+            Segment(0, 'Overview', 's0', icon: FLucideIcons.house),
+            Segment(1, 'Board', 's1', icon: FLucideIcons.squareKanban),
+            Segment(2, 'Tasks', 's2', icon: FLucideIcons.list),
+            Segment(3, 'Notes', 's3', icon: FLucideIcons.fileText),
+          ],
+          value: 0,
+          onChanged: (_) {},
+        ),
+        actions: const [SizedBox(key: Key('a1'), width: 30, height: 20)],
+      );
+      await _pumpWidget(t, header(), width: 900);
+      expect(find.text('Board'), findsOneWidget);
+      await _pumpWidget(t, header(), width: 560);
+      expect(find.text('Board'), findsNothing);
+      expect(find.byKey(const Key('s1')), findsOneWidget);
+      expect(find.text('Alpha'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 
     Widget header() => PageHeaderRow(
       switcherFirst: true,
-      switcher: (c) => const SizedBox(key: Key('sw'), width: 160, height: 20),
+      switcher: () => const SizedBox(key: Key('sw'), width: 160, height: 20),
       actions: const [
         SizedBox(key: Key('a1'), width: 32, height: 20),
         SizedBox(key: Key('a2'), width: 170, height: 20),

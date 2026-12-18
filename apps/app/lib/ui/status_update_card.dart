@@ -43,7 +43,7 @@ class StatusUpdateCard extends StatelessWidget {
       title: updateTitle,
       action: CardLinks(
         children: [
-          if (all.length > 1)
+          if (all.isNotEmpty)
             CardLink(
               key: Key('$keyPrefix-history'),
               label: 'History',

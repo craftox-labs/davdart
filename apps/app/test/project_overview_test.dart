@@ -163,7 +163,8 @@ void main() {
       // The update is not a plain note, anywhere a note is listed.
       expect(s.notes.any((n) => n.uid == u.uid), isFalse);
       expect(s.tree.find(u.uid), isNull);
-      expect(_k('proj-update-history'), findsNothing);
+      // One update is enough for History (it is the only delete path).
+      expect(_k('proj-update-history'), findsOneWidget);
       await t.runAsync(() => s.postUpdate('p', 'on-track', 'Back on track'));
       await t.pumpAndSettle();
       await t.ensureVisible(_k('proj-update-history'));
@@ -233,7 +234,10 @@ void main() {
       // The switcher sits at the centre of the row, inside it.
       expect(pill.top, greaterThanOrEqualTo(header.top));
       expect(pill.bottom, lessThanOrEqualTo(header.bottom));
-      expect(pill.center.dx, closeTo(header.center.dx, 1));
+      // Centred, except where the title needs the room: it never shrinks.
+      final title = t.getRect(_k('page-title'));
+      expect(pill.left, greaterThan(title.right));
+      expect(pill.center.dx, closeTo(header.center.dx, title.width));
       // The actions stay on the right.
       final sync = t.getRect(find.byIcon(FLucideIcons.refreshCw));
       expect(sync.left, greaterThan(pill.right));
@@ -241,6 +245,18 @@ void main() {
       expect(
         find.descendant(of: _k('proj-page'), matching: _k('proj-tabs')),
         findsNothing,
+      );
+      await _end(t);
+    });
+
+    testWidgets('the tab pill is exactly centred when the title is short', (
+      t,
+    ) async {
+      await _app(t, size: const Size(1920, 900));
+      final header = t.getRect(_k('page-header'));
+      expect(
+        t.getRect(_k('proj-tabs')).center.dx,
+        closeTo(header.center.dx, 1),
       );
       await _end(t);
     });
@@ -765,6 +781,25 @@ void main() {
       }
       // About closes the phone page, collapsed to its header.
       expect(_k('project-about-text'), findsNothing);
+      await _end(t);
+    });
+
+    testWidgets('phone: the last card clears the + button at the page end', (
+      t,
+    ) async {
+      await _app(t, size: const Size(360, 800));
+      final scroll = t.state<ScrollableState>(
+        find.descendant(
+          of: _k('overview-page'),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      scroll.position.jumpTo(scroll.position.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(_k('project-about')).bottom,
+        lessThanOrEqualTo(t.getRect(_k('bar-add')).top),
+      );
       await _end(t);
     });
   });

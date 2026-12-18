@@ -572,6 +572,7 @@ List<AppAction> buildActions(AppState state) {
       id: 'item.delete',
       title: 'Delete selected item',
       group: 'Selected item',
+      destructive: true,
       keywords: const ['remove', 'trash', 'note', 'task', 'event'],
       shortcuts: const ['D'],
       enabled: _canEditTarget,
@@ -858,7 +859,7 @@ List<AppAction> buildActions(AppState state) {
     ),
     key(
       'nav.escape',
-      'Hide the cursor and rings; leave edit mode; else move focus up one area',
+      'Hide the cursor and rings; leave edit mode; close the peek; else move focus up one area',
       'Navigation',
       const ['Esc'],
       (c) {
@@ -873,6 +874,23 @@ List<AppAction> buildActions(AppState state) {
         if (u != null) {
           s.nav.hide();
           s.leaveEdit(u);
+          return;
+        }
+        // In the peek (no text input focused, nothing else active), Esc dismisses the peek itself;
+        // from there the area falls back to the main one.
+        final focus = FocusManager.instance.primaryFocus?.context;
+        final typing =
+            focus != null &&
+            (focus.widget is EditableText ||
+                focus.findAncestorWidgetOfExactType<EditableText>() != null);
+        if (!typing && s.nav.area == NavArea.peek && s.hasPeek) {
+          s.nav.hide();
+          unawaited(
+            s.guarded(() {
+              s.select(null);
+              s.nav.focusArea(NavArea.main, list: navListId(s, NavArea.main));
+            }),
+          );
           return;
         }
         s.nav.up((a) => navListId(s, a));

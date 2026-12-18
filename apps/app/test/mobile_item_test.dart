@@ -268,7 +268,7 @@ void main() {
 
     testWidgets('a property pick saves at once, outside the edit', (t) async {
       final s = await _openNote(t);
-      await t.tap(_k('property-status'));
+      await t.tap(_k('chip-status'));
       await t.pumpAndSettle();
       await t.tap(_k('property-option-status-doing'));
       await t.pumpAndSettle();
@@ -427,8 +427,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 900));
       await t.pumpAndSettle();
       expect(s.eventById('e1')!.description, contains('Agenda'));
-      // The status row is a sheet of the same options.
-      await t.tap(_k('property-status'));
+      // The status chip (a prompt while unset) opens a sheet of the options.
+      await t.tap(_k('chip-status'));
       await t.pumpAndSettle();
       expect(_k('property-sheet-status'), findsOneWidget);
       await t.tap(_k('property-option-status-TENTATIVE'));

@@ -6,6 +6,7 @@ import 'count_badge.dart';
 import 'list_page_parts.dart' show ChevronToggle, ListLead;
 import 'section_label.dart';
 import 'motion.dart';
+import '../theme/tokens.dart' show Tokens;
 import 'theme.dart';
 
 /// A section with a small heading row (chevron, muted label, optional count)
@@ -96,6 +97,20 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
         : saved == 'true';
   }
 
+  /// One line of the heading label.
+  double _labelLine(BuildContext context, Tokens t) {
+    final painter = TextPainter(
+      text: TextSpan(text: 'M', style: t.type.sectionLabelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final h = painter.height;
+    painter.dispose();
+    return h;
+  }
+
+  bool get _hasContent => widget.child != null || widget.pinned != null;
+
   bool get _isCollapsed => widget.collapsed ?? _collapsed;
 
   void _toggle() {
@@ -118,6 +133,17 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
   Widget build(BuildContext context) {
     final t = tokensOf(context);
     final fill = widget.fill && !_isCollapsed;
+    // A phone's heading is a touch target taller than its label; that spare
+    // room already separates it from the body, so the body's gap is what is
+    // left of [SpaceTokens.sectionHeadGap] after it: the label-to-content
+    // distance reads the same as on desktop.
+    final slack = narrowLayout(context)
+        ? (t.sizes.touchTarget - _labelLine(context, t)) / 2
+        : 0.0;
+    final headGap = (t.space.sectionHeadGap - slack).clamp(
+      0.0,
+      double.infinity,
+    );
     return Column(
       mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,13 +169,16 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
                       ),
                       child: SectionHeadRow(
                         lead: ListLead(
-                          // A section with no body keeps the chevron slot
-                          // (dimmed): a visual cue that there is nothing to open.
+                          // A section with nothing shown keeps the chevron slot
+                          // (dimmed): a visual cue that there is nothing to
+                          // open. A pinned composer is shown content: the
+                          // chevron reads open beside it.
                           glyph: ChevronToggle(
-                            open: !_isCollapsed && widget.child != null,
-                            dim: widget.child == null,
+                            open: !_isCollapsed && _hasContent,
+                            dim: !_hasContent,
                           ),
                           slot: widget.leading,
+                          touchSlot: false,
                           reserveCheck: widget.reserveLeadCheck,
                         ),
                         title: widget.title,
@@ -167,7 +196,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
         ),
         if (widget.pinned != null)
           Padding(
-            padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+            padding: EdgeInsets.only(top: headGap),
             child: widget.pinned,
           ),
         if (widget.child == null)
@@ -175,7 +204,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
         else if (fill && !_isCollapsed)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+              padding: EdgeInsets.only(top: headGap),
               child: widget.child,
             ),
           )
@@ -184,7 +213,7 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             visible: !_isCollapsed,
             appear: false,
             child: Padding(
-              padding: EdgeInsets.only(top: t.space.sectionHeadGap),
+              padding: EdgeInsets.only(top: headGap),
               child: widget.child,
             ),
           ),
