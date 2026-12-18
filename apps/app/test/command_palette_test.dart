@@ -208,8 +208,11 @@ void main() {
       expect(s.activeTab, isNull); // wraps to Home
       await _a(s, 'tab.previous').run(c);
       expect(s.mainNoteUid, 'n');
+      s.setMyWorkTab(MyWorkTab.calendar);
       await _a(s, 'go.home').run(c);
       expect(s.activeTab, isNull);
+      // g h opens Home on Today, not on the tab it was last on.
+      expect(s.myWorkTab, MyWorkTab.today);
       await _end(t);
     });
   });
