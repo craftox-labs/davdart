@@ -179,7 +179,7 @@ void main() {
     expect(_k('board-filter-menu'), findsNothing);
     await t.tap(_k('board-filter'));
     await t.pumpAndSettle();
-    await t.tap(_k('board-filter-done'));
+    await t.tap(_k('board-filter-close'));
     await t.pumpAndSettle();
     expect(_k('board-filter-menu'), findsNothing);
     await t.pump(const Duration(seconds: 1));

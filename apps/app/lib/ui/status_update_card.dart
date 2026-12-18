@@ -1,5 +1,6 @@
 import 'package:davdart/davdart.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
 import '../state/app_state.dart';
 import '../state/event_rules.dart';
@@ -46,7 +47,7 @@ class StatusUpdateCard extends StatelessWidget {
             CardLink(
               key: Key('$keyPrefix-history'),
               label: 'History',
-              onPress: () => showUpdateHistory(context, state, all, now),
+              onPress: () => showUpdateHistory(context, state, projectUid, now),
             ),
           if (state.editable)
             CardLink(
@@ -83,10 +84,14 @@ class UpdateEntry extends StatelessWidget {
     required this.state,
     required this.note,
     required this.now,
+    this.onDelete,
   });
   final AppState state;
   final Note note;
   final DateTime now;
+
+  /// A Delete action at the end of the header line (History rows only).
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +115,17 @@ class UpdateEntry extends StatelessWidget {
                 style: t.type.captionStyle.copyWith(color: t.muted),
               ),
             ),
+            if (onDelete != null) ...[
+              const Spacer(),
+              FButton(
+                key: Key('update-delete-${note.uid}'),
+                variant: FButtonVariant.destructive,
+                size: FButtonSizeVariant.xs,
+                mainAxisSize: MainAxisSize.min,
+                onPress: onDelete,
+                child: const Text('Delete'),
+              ),
+            ],
           ],
         ),
         if (text.isNotEmpty) MarkdownLite(text, key: Key('body-${note.uid}')),
@@ -118,11 +134,12 @@ class UpdateEntry extends StatelessWidget {
   }
 }
 
-/// The History dialog of a project's status updates, newest first.
+/// The History dialog of a project's status updates, newest first; each row
+/// can be deleted (after a confirmation), and the list follows the store.
 Future<void> showUpdateHistory(
   BuildContext context,
   AppState state,
-  List<Note> updates,
+  String projectUid,
   DateTime now,
 ) {
   final t = tokensOf(context);
@@ -131,23 +148,52 @@ Future<void> showUpdateHistory(
     title: 'Status updates',
     width: t.sizes.dialogStandard,
     // The dialog frame scrolls its content, so many updates scroll.
-    content: Column(
-      key: const Key('update-history'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: t.space.cardGap,
-      children: [
-        for (final n in updates)
-          UpdateEntry(
-            key: Key('update-history-${n.uid}'),
-            state: state,
-            note: n,
-            now: now,
-          ),
-      ],
+    content: ListenableBuilder(
+      listenable: state,
+      builder: (ctx, _) => Column(
+        key: const Key('update-history'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: t.space.cardGap,
+        children: [
+          for (final n in updatesOf(projectUid, state.updateNotes))
+            UpdateEntry(
+              key: Key('update-history-${n.uid}'),
+              state: state,
+              note: n,
+              now: now,
+              onDelete: state.editable
+                  ? () => confirmDeleteUpdate(ctx, state, n)
+                  : null,
+            ),
+        ],
+      ),
     ),
     actions: const [],
   );
 }
+
+/// Confirms deleting one status update.
+Future<void> confirmDeleteUpdate(
+  BuildContext context,
+  AppState state,
+  Note update,
+) => showAppDialog(
+  context,
+  destructive: true,
+  title: 'Delete status update?',
+  content: const Text('This update will be deleted. Undo is offered after.'),
+  actions: [
+    const CancelButton(),
+    ActionButton(
+      'Delete',
+      key: const Key('delete-confirm'),
+      onPress: (ctx) {
+        Navigator.of(ctx).pop();
+        state.deleteUpdate(update.uid);
+      },
+    ),
+  ],
+);
 
 /// Posts a status update on [projectUid]: a health choice and the text.
 Future<void> showPostUpdateDialog(

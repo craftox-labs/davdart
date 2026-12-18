@@ -65,7 +65,7 @@ class ToolbarMenuButton extends StatefulWidget {
   final int badge;
   final bool closeOnPick;
 
-  /// Clears what the menu filters by; adds the Reset and Done footer.
+  /// Clears what the menu filters by; adds the Reset and Close footer.
   final VoidCallback? onReset;
 
   /// Every label this button can show; when more than one, the button is
@@ -283,8 +283,8 @@ class _MenuPanel extends StatelessWidget {
                       child: const Text('Reset'),
                     ),
                     KeyedSubtree(
-                      key: Key('$keyName-done'),
-                      child: ActionButton('Done', onPress: (_) => close()),
+                      key: Key('$keyName-close'),
+                      child: ActionButton('Close', onPress: (_) => close()),
                     ),
                   ],
                 ),

@@ -436,6 +436,7 @@ class MotionTokens {
     this.medium = const Duration(milliseconds: 200),
     this.slow = const Duration(milliseconds: 280),
     this.spin = const Duration(seconds: 1),
+    this.undoToast = const Duration(seconds: 8),
     this.curve = Curves.easeOutCubic,
     this.exitCurve = Curves.easeInCubic,
     this.slideOffset = 0.15,
@@ -453,6 +454,9 @@ class MotionTokens {
 
   /// One turn of a busy spinner.
   final Duration spin;
+
+  /// How long an Undo toast stays (paused while hovered or focused).
+  final Duration undoToast;
 
   /// The standard curve: things entering or changing.
   final Curve curve;

@@ -85,6 +85,25 @@ void main() {
     expect(_count(t), '2');
   });
 
+  testWidgets('phone: the + button clears the last Inbox row at the end', (
+    t,
+  ) async {
+    await _app(
+      t,
+      size: const Size(360, 800),
+      notes: [for (var n = 0; n < 6; n++) _item('p$n', 'Item $n')],
+    );
+    await t.drag(_k('home-page'), const Offset(0, -3000));
+    await t.pumpAndSettle();
+    final fab = t.getRect(_k('bar-add'));
+    final more = find.byWidgetPredicate(
+      (w) => w.key.toString().startsWith("[<'wt-more-p"),
+    );
+    expect(more, findsWidgets);
+    // The last row's trailing menu sits above the button.
+    expect(t.getRect(more.last).bottom, lessThanOrEqualTo(fab.top));
+  });
+
   testWidgets('the capture box adds an item on Add and on Enter', (t) async {
     final s = await _app(t);
     await t.enterText(

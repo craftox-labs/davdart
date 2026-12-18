@@ -117,6 +117,32 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('a status update is deleted from History; health follows', (
+      t,
+    ) async {
+      final s = await _app(t);
+      await t.runAsync(() => s.postUpdate('p', 'at-risk', 'Older'));
+      await t.runAsync(() => s.postUpdate('p', 'on-track', 'Newer'));
+      await t.pumpAndSettle();
+      final newer = latestUpdate('p', s.updateNotes)!;
+      expect(healthOf(newer), 'on-track');
+      await t.ensureVisible(_k('proj-update-history'));
+      await t.tap(_k('proj-update-history'));
+      await t.pumpAndSettle();
+      await t.tap(_k('update-delete-${newer.uid}'));
+      await t.pumpAndSettle();
+      await t.tap(_k('delete-confirm'));
+      await t.pumpAndSettle();
+      expect(s.updateNotes.any((n) => n.uid == newer.uid), isFalse);
+      expect(healthOf(latestUpdate('p', s.updateNotes)!), 'at-risk');
+      // Undo puts the same update back, and health follows it again.
+      await t.runAsync(() => s.undoBoard(s.pendingUndo!));
+      await t.pumpAndSettle();
+      expect(latestUpdate('p', s.updateNotes)!.uid, newer.uid);
+      expect(healthOf(latestUpdate('p', s.updateNotes)!), 'on-track');
+      await _end(t);
+    });
+
     testWidgets('status update: post, latest shows, history, Undo', (t) async {
       final s = await _app(t);
       // Open work and no update: one empty-state line, not two.

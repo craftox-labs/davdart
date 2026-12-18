@@ -585,6 +585,7 @@ final _rules = <_Rule>[
       'lib/ui/new_space_dialog.dart': 6, // deletes, removals, no-server notes
       'lib/ui/property/property_dialog.dart': 1, // Delete items
       'lib/ui/space_actions.dart': 1, // Move to another workspace
+      'lib/ui/status_update_card.dart': 1, // Delete status update
       'lib/ui/task_menu.dart': 1, // Delete task
     },
     bad: 'actions: [const CancelButton(), ActionButton("Save")]',

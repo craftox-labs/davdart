@@ -333,7 +333,7 @@ List<NoteMenuItem> scopeActionItems(
   if (includeClose)
     NoteMenuItem(
       'Back to all projects',
-      FLucideIcons.x,
+      FLucideIcons.arrowLeft,
       () => leaveProject(state),
       key: const Key('scope-close'),
     ),

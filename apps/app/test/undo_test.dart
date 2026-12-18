@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:davdart_app/state/event_rules.dart';
+import 'package:davdart_app/ui/toast_hold.dart';
 
 import 'tasks_helper.dart';
 
@@ -405,5 +406,32 @@ void main() {
     await s.deleteTask('t');
     await s.undoBoard(u2);
     expect(s.taskById('t'), isNull);
+  });
+
+  testWidgets('the toast timer waits while hovered or focused', (t) async {
+    var gone = 0;
+    final timer = ToastTimer(const Duration(seconds: 8), () => gone++);
+    await t.pump(const Duration(seconds: 7));
+    timer.hover(true);
+    await t.pump(const Duration(seconds: 30));
+    timer.hover(false);
+    timer.focus(true);
+    await t.pump(const Duration(seconds: 30));
+    expect(gone, 0);
+    timer.focus(false);
+    await t.pump(const Duration(seconds: 7));
+    expect(gone, 0);
+    await t.pump(const Duration(seconds: 1));
+    expect(gone, 1);
+  });
+
+  testWidgets('a cancelled toast timer stays dead', (t) async {
+    var gone = 0;
+    final timer = ToastTimer(const Duration(seconds: 8), () => gone++);
+    timer.hover(true);
+    timer.cancel();
+    timer.hover(false);
+    await t.pump(const Duration(seconds: 9));
+    expect(gone, 0);
   });
 }
