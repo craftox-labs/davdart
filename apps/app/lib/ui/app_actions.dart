@@ -351,6 +351,18 @@ List<AppAction> buildActions(AppState state) {
       ),
     ),
     AppAction(
+      id: 'project.task.new',
+      title: newTaskInsideLabel,
+      group: 'Create',
+      keywords: const ['add', 'create', 'todo', 'task', 'project'],
+      enabled: (s) => s.tasksEditable && s.mainProjectUid != null,
+      run: (c) => showNewTaskDialog(
+        c.context,
+        c.state,
+        parentUid: c.state.mainProjectUid,
+      ),
+    ),
+    AppAction(
       id: 'folder.new',
       title: 'New folder',
       group: 'Create',

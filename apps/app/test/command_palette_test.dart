@@ -114,6 +114,7 @@ void main() {
         'note.new',
         'folder.new',
         'task.new',
+        'project.task.new',
         'event.new',
         'space.new',
         'peek.toggle',

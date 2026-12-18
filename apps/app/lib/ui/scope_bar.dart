@@ -12,6 +12,7 @@ import 'note_menu.dart';
 import 'overflow_tip.dart';
 import 'option_keys.dart';
 import 'parts.dart';
+import 'task_menu.dart' show showNewTaskDialog;
 import 'theme.dart';
 
 /// The breadcrumb in the Home top bar: "[house] Space" or, inside a folder,
@@ -260,6 +261,25 @@ NoteMenuItem? pinItem(AppState state, Note folder) {
   );
 }
 
+/// The label of the action that adds a task under a project or folder: its
+/// menus and the command palette share it.
+const newTaskInsideLabel = 'New task inside…';
+
+/// "New task inside…" for [folder]: the new-task dialog with the folder as the
+/// task's parent. Null when tasks cannot be edited.
+NoteMenuItem? newTaskInsideItem(
+  BuildContext context,
+  AppState state,
+  Note folder,
+) => state.tasksEditable
+    ? NoteMenuItem(
+        newTaskInsideLabel,
+        FLucideIcons.listPlus,
+        () => showNewTaskDialog(context, state, parentUid: folder.uid),
+        key: Key('menu-new-task-${folder.uid}'),
+      )
+    : null;
+
 /// The actions a folder offers, in row order. [includeClose] adds "Back to all
 /// projects": the wide bar's menu and the Projects panel's row menu offer
 /// it.
@@ -270,6 +290,7 @@ List<NoteMenuItem> scopeActionItems(
   bool includeClose = false,
 }) => [
   ?pinItem(state, folder),
+  ?newTaskInsideItem(context, state, folder),
   if (state.editable) ...[
     if (state.spaces.length > 1)
       NoteMenuItem(
