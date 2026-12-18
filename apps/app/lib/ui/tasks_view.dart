@@ -338,22 +338,30 @@ class _TasksViewState extends State<TasksView> {
         else if (_by == TaskGroupBy.none)
           rows(groups.single)
         else
-          for (final g in groups)
-            CollapsibleSection(
-              key: Key('wt-group-${_groupKey(g)}'),
-              id: 'wt-group-${_groupKey(g)}',
-              title: g.label,
-              upper: false,
-              count: g.entries.length,
-              headerPadding: EdgeInsets.symmetric(
-                horizontal: t.space.inlineGapTight,
-              ),
-              reserveLeadCheck: true,
-              leading: leading(g),
-              collapsed: _folds.isCollapsed(_groupKey(g)),
-              onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
-              child: rows(g),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            // Groups are sections: a section gap between them, so a heading
+            // sits closer to its own rows than to the group above.
+            spacing: t.space.sectionGap,
+            children: [
+              for (final g in groups)
+                CollapsibleSection(
+                  key: Key('wt-group-${_groupKey(g)}'),
+                  id: 'wt-group-${_groupKey(g)}',
+                  title: g.label,
+                  upper: false,
+                  count: g.entries.length,
+                  headerPadding: EdgeInsets.symmetric(
+                    horizontal: t.space.inlineGapTight,
+                  ),
+                  reserveLeadCheck: true,
+                  leading: leading(g),
+                  collapsed: _folds.isCollapsed(_groupKey(g)),
+                  onChanged: (c) => setState(() => _folds.set(_groupKey(g), c)),
+                  child: rows(g),
+                ),
+            ],
+          ),
       ],
     );
   }
