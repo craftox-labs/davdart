@@ -322,7 +322,7 @@ class DetailView extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t),
+                style: itemTitleStyle(context),
                 autoBegin: state.noteTextTargets(uid),
                 onBegan: state.clearNoteTextIntent,
                 onCommit: (_) => state.commitNoteText(uid),

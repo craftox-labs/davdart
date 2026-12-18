@@ -254,11 +254,15 @@ class PaneTitle extends StatelessWidget {
     this.textKey,
     this.muted = false,
     this.strike = false,
+    this.item = false,
   });
   final String text;
   final Key? textKey;
   final bool muted;
   final bool strike;
+
+  /// The title of an open item: [itemTitleStyle], larger on a phone.
+  final bool item;
 
   @override
   Widget build(BuildContext context) {
@@ -266,10 +270,11 @@ class PaneTitle extends StatelessWidget {
     return OverflowTip(
       text,
       textKey: textKey,
-      style: paneTitleStyle(
-        t,
-        muted: muted,
-      ).copyWith(decoration: strike ? TextDecoration.lineThrough : null),
+      style:
+          (item
+                  ? itemTitleStyle(context, muted: muted)
+                  : paneTitleStyle(t, muted: muted))
+              .copyWith(decoration: strike ? TextDecoration.lineThrough : null),
     );
   }
 }
@@ -311,7 +316,8 @@ class _PlainTitleFieldState extends State<_PlainTitleField> {
     final t = tokensOf(context);
     // What PaneTitle's Text shows: its style merged over the inherited
     // DefaultTextStyle (an EditableText does not inherit it by itself).
-    final style = DefaultTextStyle.of(context).style.merge(paneTitleStyle(t));
+    final style = DefaultTextStyle.of(context).style
+        .merge(itemTitleStyle(context));
     return Align(
       alignment: Alignment.centerLeft,
       child: Stack(
@@ -386,6 +392,7 @@ class ItemHeader extends StatelessWidget {
         textKey: const Key('pane-title'),
         muted: strike,
         strike: strike,
+        item: true,
       ),
     );
     final tap = onTitleTap;
@@ -507,6 +514,16 @@ Widget parentCrumb(AppState state, String uid) {
 /// colour [Tokens.paneTitleColor], or muted).
 TextStyle paneTitleStyle(Tokens t, {bool muted = false}) =>
     t.type.paneTitleStyle.copyWith(color: muted ? t.muted : t.paneTitleColor);
+
+/// The title style of an open item (the row above its body): the pane title
+/// on a wide layout, the page title ([TypeTokens.titleStyle]) on a phone,
+/// where the pane title would be smaller than the section headings under it.
+TextStyle itemTitleStyle(BuildContext context, {bool muted = false}) {
+  final t = tokensOf(context);
+  return narrowLayout(context)
+      ? t.type.titleStyle.copyWith(color: muted ? t.muted : t.paneTitleColor)
+      : paneTitleStyle(t, muted: muted);
+}
 
 /// Opens the one dialog frame: a title row with a close X (tooltip Close, a
 /// touch-sized target on a phone), the scrolling [content], and a footer.

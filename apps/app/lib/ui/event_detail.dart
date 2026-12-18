@@ -311,11 +311,12 @@ class EventDetail extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t, muted: event.isCancelled).copyWith(
-                  decoration: event.isCancelled
-                      ? TextDecoration.lineThrough
-                      : null,
-                ),
+                style: itemTitleStyle(context, muted: event.isCancelled)
+                    .copyWith(
+                      decoration: event.isCancelled
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
                 autoBegin: state.eventTextTargets(uid),
                 onBegan: state.clearEventTextIntent,
                 onCommit: (_) => state.commitEventText(uid),

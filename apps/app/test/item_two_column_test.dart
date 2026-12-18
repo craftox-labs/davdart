@@ -317,4 +317,12 @@ void main() {
       closeTo(gap, 0.5),
     );
   });
+
+  testWidgets('phone: the item title is the page title style', (t) async {
+    await _open(t, 'task', size: const Size(390, 900));
+    final type = tokensOf(t.element(_k('pane-title'))).type;
+    final size = t.widget<Text>(_k('pane-title')).style!.fontSize;
+    expect(size, type.titleStyle.fontSize);
+    expect(size, greaterThan(type.paneTitleStyle.fontSize!));
+  });
 }

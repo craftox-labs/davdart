@@ -350,7 +350,7 @@ class TaskDetail extends StatelessWidget {
                 controller: draft.titleController,
                 focusNode: draft.titleFocus,
                 commitSignal: draft.commitSignal,
-                style: paneTitleStyle(t, muted: task.isClosed).copyWith(
+                style: itemTitleStyle(context, muted: task.isClosed).copyWith(
                   decoration: task.isClosed ? TextDecoration.lineThrough : null,
                 ),
                 autoBegin: state.taskTextTargets(uid, body: false),
