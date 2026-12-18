@@ -145,35 +145,50 @@ class TaskDetail extends StatelessWidget {
         ? null
         : PropertyValue(dayLabel(startDay, now));
 
-    final rows = <Widget>[
-      if (edit)
-        PropertyPicker<String>(
-          id: Props.status.id,
-          uid: uid,
-          state: state,
-          icon: Props.status.icon,
-          label: Props.status.label,
-          value: statusValue,
-          picker: (context, control, apply) => OptionPicker<String>(
+    Widget statusRow([Widget? anchor]) => edit
+        ? PropertyPicker<String>(
+            anchor: anchor,
             id: Props.status.id,
-            value: status,
-            onPick: (v) {
-              control.hide();
-              apply(v);
-            },
-            options: taskStatusOptions(blocked: blocked),
-          ),
-          onPick: (v) =>
-              v == null ? Future.value(false) : state.setTaskStatus(uid, v),
-        )
-      else
-        PropertyRow(
-          key: const Key('property-status'),
-          icon: Props.status.icon,
-          label: Props.status.label,
-          value: statusValue,
-          readOnly: true,
-        ),
+            uid: uid,
+            state: state,
+            icon: Props.status.icon,
+            label: Props.status.label,
+            value: statusValue,
+            picker: (context, control, apply) => OptionPicker<String>(
+              id: Props.status.id,
+              value: status,
+              onPick: (v) {
+                control.hide();
+                apply(v);
+              },
+              options: taskStatusOptions(blocked: blocked),
+            ),
+            onPick: (v) =>
+                v == null ? Future.value(false) : state.setTaskStatus(uid, v),
+          )
+        : anchor ??
+              PropertyRow(
+                key: const Key('property-status'),
+                icon: Props.status.icon,
+                label: Props.status.label,
+                value: statusValue,
+                readOnly: true,
+              );
+
+    Widget dueRow([Widget? anchor]) => dateRow(
+      state,
+      uid,
+      def: Props.due,
+      day: task.due == null ? null : dueDate(task),
+      value: dueValue,
+      edit: edit,
+      anchor: anchor,
+      pick: (d) =>
+          state.setTaskDue(uid, d == null ? null : dueOfDay(d, task.due)),
+    );
+
+    final rows = <Widget>[
+      if (!mobile) statusRow(),
       if (edit)
         PropertyPicker<int>(
           id: Props.priority.id,
@@ -203,16 +218,7 @@ class TaskDetail extends StatelessWidget {
           value: priorityValue,
           readOnly: true,
         ),
-      dateRow(
-        state,
-        uid,
-        def: Props.due,
-        day: task.due == null ? null : dueDate(task),
-        value: dueValue,
-        edit: edit,
-        pick: (d) =>
-            state.setTaskDue(uid, d == null ? null : dueOfDay(d, task.due)),
-      ),
+      if (!mobile || task.due == null) dueRow(),
       dateRow(
         state,
         uid,
@@ -303,17 +309,26 @@ class TaskDetail extends StatelessWidget {
       selectable: draft == null,
       bodyKey: const Key('task-detail'),
       chips: [
-        StatusWordPill(
-          statusWordOf(status),
-          statusToneOf(t, status),
-          key: const Key('chip-status'),
+        statusRow(
+          ItemChip(
+            child: StatusWordPill(
+              statusWordOf(status),
+              statusToneOf(t, status),
+              key: const Key('chip-status'),
+            ),
+          ),
         ),
-        DueChip(
-          task,
-          key: const Key('chip-due'),
-          now: now,
-          overdue: task.isClosed ? false : null,
-        ),
+        if (task.due != null)
+          dueRow(
+            ItemChip(
+              child: DueChip(
+                task,
+                key: const Key('chip-due'),
+                now: now,
+                overdue: task.isClosed ? false : null,
+              ),
+            ),
+          ),
       ],
       crumb: parentCrumb(state, uid),
       header: (column) => ItemHeader(

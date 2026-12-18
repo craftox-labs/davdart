@@ -120,28 +120,63 @@ class EventDetail extends StatelessWidget {
       );
     }
 
+    Widget whenRow([Widget? anchor]) => edit
+        ? PropertyPicker<EventWhen>(
+            anchor: anchor,
+            id: 'when',
+            uid: uid,
+            state: state,
+            icon: FLucideIcons.calendar,
+            label: Props.when.label,
+            value: whenValue,
+            picker: (context, control, apply) =>
+                _WhenPicker(when: when, onPick: apply),
+            onPick: (v) =>
+                v == null ? Future.value(false) : state.setEventWhen(uid, v),
+          )
+        : anchor ??
+              PropertyRow(
+                key: const Key('property-when'),
+                icon: FLucideIcons.calendar,
+                label: Props.when.label,
+                value: whenValue,
+                readOnly: true,
+              );
+
+    Widget? statusRow([Widget? anchor]) => edit
+        ? PropertyPicker<String>(
+            anchor: anchor,
+            id: Props.status.id,
+            uid: uid,
+            state: state,
+            icon: Props.status.icon,
+            label: Props.status.label,
+            value: statusValue,
+            picker: (context, control, apply) => OptionPicker<String>(
+              id: Props.status.id,
+              value: status ?? '',
+              onPick: (v) {
+                control.hide();
+                apply(v);
+              },
+              options: eventStatusOptions(),
+            ),
+            onPick: (v) =>
+                state.setEventStatus(uid, v == null || v.isEmpty ? null : v),
+          )
+        : anchor != null || (status != null && status.isNotEmpty)
+        ? anchor ??
+              PropertyRow(
+                key: const Key('property-status'),
+                icon: Props.status.icon,
+                label: Props.status.label,
+                value: statusValue,
+                readOnly: true,
+              )
+        : null;
+
     final rows = <Widget>[
-      if (edit)
-        PropertyPicker<EventWhen>(
-          id: 'when',
-          uid: uid,
-          state: state,
-          icon: FLucideIcons.calendar,
-          label: Props.when.label,
-          value: whenValue,
-          picker: (context, control, apply) =>
-              _WhenPicker(when: when, onPick: apply),
-          onPick: (v) =>
-              v == null ? Future.value(false) : state.setEventWhen(uid, v),
-        )
-      else
-        PropertyRow(
-          key: const Key('property-when'),
-          icon: FLucideIcons.calendar,
-          label: Props.when.label,
-          value: whenValue,
-          readOnly: true,
-        ),
+      if (!mobile) whenRow(),
       if (edit)
         PropertyPicker<String?>(
           id: 'repeat',
@@ -169,34 +204,7 @@ class EventDetail extends StatelessWidget {
         value: whereValue(),
         readOnly: true,
       ),
-      if (edit)
-        PropertyPicker<String>(
-          id: Props.status.id,
-          uid: uid,
-          state: state,
-          icon: Props.status.icon,
-          label: Props.status.label,
-          value: statusValue,
-          picker: (context, control, apply) => OptionPicker<String>(
-            id: Props.status.id,
-            value: status ?? '',
-            onPick: (v) {
-              control.hide();
-              apply(v);
-            },
-            options: eventStatusOptions(),
-          ),
-          onPick: (v) =>
-              state.setEventStatus(uid, v == null || v.isEmpty ? null : v),
-        )
-      else if (status != null && status.isNotEmpty)
-        PropertyRow(
-          key: const Key('property-status'),
-          icon: Props.status.icon,
-          label: Props.status.label,
-          value: statusValue,
-          readOnly: true,
-        ),
+      if (!mobile || (status ?? '').isEmpty) ?statusRow(),
       if (edit)
         PropertyPicker<List<String>>(
           id: Props.labels.id,
@@ -261,16 +269,24 @@ class EventDetail extends StatelessWidget {
       bodyKey: const Key('event-detail'),
       chips: [
         if ((status ?? '').isNotEmpty)
-          StatusWordPill(
-            eventStatusName(status),
-            t.muted,
-            key: const Key('chip-status'),
+          ?statusRow(
+            ItemChip(
+              child: StatusWordPill(
+                eventStatusName(status),
+                t.muted,
+                key: const Key('chip-status'),
+              ),
+            ),
           ),
-        LabelChip(
-          eventWhen(event),
-          key: const Key('chip-when'),
-          color: t.muted,
-          border: t.cardBorder,
+        whenRow(
+          ItemChip(
+            child: LabelChip(
+              eventWhen(event),
+              key: const Key('chip-when'),
+              color: t.muted,
+              border: t.cardBorder,
+            ),
+          ),
         ),
       ],
       crumb: parentCrumb(state, uid),

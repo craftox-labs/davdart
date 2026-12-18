@@ -113,10 +113,9 @@ class DetailView extends StatelessWidget {
     /// The properties, flat rows like a task's: a pick saves at once (with
     /// Undo) through the same writes the board and the menus use. A read-only
     /// Space reads them as plain text.
-    final rows = <Widget>[
-      if (!folder)
-        if (edit)
-          PropertyPicker<String>(
+    Widget statusRow([Widget? anchor]) => edit
+        ? PropertyPicker<String>(
+            anchor: anchor,
             id: Props.status.id,
             uid: uid,
             state: state,
@@ -139,14 +138,33 @@ class DetailView extends StatelessWidget {
               return state.error == null;
             },
           )
-        else
-          PropertyRow(
-            key: const Key('property-status'),
-            icon: Props.status.icon,
-            label: Props.status.label,
-            value: statusValue,
-            readOnly: true,
-          ),
+        : anchor ??
+              PropertyRow(
+                key: const Key('property-status'),
+                icon: Props.status.icon,
+                label: Props.status.label,
+                value: statusValue,
+                readOnly: true,
+              );
+
+    Widget dueRow([Widget? anchor]) => dateRow(
+      state,
+      uid,
+      def: Props.due,
+      day: p.due,
+      value: p.due == null
+          ? null
+          : PropertyValue(dueDayLabel(p.due, DateTime.now())),
+      edit: edit,
+      anchor: anchor,
+      pick: (d) async {
+        await state.setNoteDue(uid, d);
+        return state.error == null;
+      },
+    );
+
+    final rows = <Widget>[
+      if (!folder && (!mobile || status == null)) statusRow(),
       if (!folder)
         if (edit)
           PropertyPicker<String>(
@@ -180,21 +198,7 @@ class DetailView extends StatelessWidget {
             text: priority,
             readOnly: true,
           ),
-      if (!folder)
-        dateRow(
-          state,
-          uid,
-          def: Props.due,
-          day: p.due,
-          value: p.due == null
-              ? null
-              : PropertyValue(dueDayLabel(p.due, DateTime.now())),
-          edit: edit,
-          pick: (d) async {
-            await state.setNoteDue(uid, d);
-            return state.error == null;
-          },
-        ),
+      if (!folder && (!mobile || p.due == null)) dueRow(),
       assigneeRow(state, uid, edit: edit),
       if (edit)
         PropertyPicker<List<String>>(
@@ -273,13 +277,25 @@ class DetailView extends StatelessWidget {
       discussion: draft == null && !folder,
       chips: [
         if (status != null)
-          StatusWordPill(
-            statusWordOf(status),
-            statusToneOf(t, status),
-            key: const Key('chip-status'),
+          statusRow(
+            ItemChip(
+              child: StatusWordPill(
+                statusWordOf(status),
+                statusToneOf(t, status),
+                key: const Key('chip-status'),
+              ),
+            ),
           ),
-        if (!folder)
-          DueDayChip(p.due, key: const Key('chip-due'), now: DateTime.now()),
+        if (!folder && p.due != null)
+          dueRow(
+            ItemChip(
+              child: DueDayChip(
+                p.due,
+                key: const Key('chip-due'),
+                now: DateTime.now(),
+              ),
+            ),
+          ),
       ],
       crumb: parentCrumb(state, uid),
       header: (column) => ItemHeader(

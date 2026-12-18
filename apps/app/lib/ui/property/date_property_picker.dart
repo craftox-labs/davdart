@@ -242,17 +242,20 @@ Widget dateRow(
   required Widget? value,
   required bool edit,
   required Future<bool> Function(DateTime? day) pick,
+  Widget? anchor,
 }) {
   if (!edit) {
-    return PropertyRow(
-      key: Key('property-${def.id}'),
-      icon: def.icon,
-      label: def.label,
-      value: value,
-      readOnly: true,
-    );
+    return anchor ??
+        PropertyRow(
+          key: Key('property-${def.id}'),
+          icon: def.icon,
+          label: def.label,
+          value: value,
+          readOnly: true,
+        );
   }
   return PropertyPicker<DateTime>(
+    anchor: anchor,
     id: def.id,
     uid: uid,
     state: state,

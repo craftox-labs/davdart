@@ -71,6 +71,27 @@ class PropertiesSection extends StatelessWidget {
   }
 }
 
+/// A chip under the title on the phone: [child] on its own size, inside a
+/// touch-sized hit area (the chip taps open a picker).
+class ItemChip extends StatelessWidget {
+  const ItemChip({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = tokensOf(context).sizes.touchTarget;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: m, minHeight: m),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        heightFactor: 1,
+        child: child,
+      ),
+    );
+  }
+}
+
 /// The page body of a note, task or event: one shared layout.
 ///
 /// Wide (the main area's full page, at least [Tokens.gridBreakpoint] wide) it
