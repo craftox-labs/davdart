@@ -80,6 +80,9 @@ class SpaceInfo {
 
   SpaceInfo withSystem(bool value) => _copy(system: value);
 
+  /// The same Space under another id (repairs of clashing ids only).
+  SpaceInfo withId(String value) => _copy(id: value);
+
   /// What the workspace is about (the Overview's About card). On the server
   /// it is the journal collection's `{urn:davdart}description`; a local
   /// workspace keeps it here only.
@@ -125,6 +128,7 @@ class SpaceInfo {
       );
 
   SpaceInfo _copy({
+    String? id,
     String? name,
     Source? source,
     bool? hidden,
@@ -134,7 +138,7 @@ class SpaceInfo {
     String? icon,
     Set<String>? pending,
   }) => SpaceInfo(
-    id,
+    id ?? this.id,
     name ?? this.name,
     source: source ?? this.source,
     hidden: hidden ?? this.hidden,
@@ -381,13 +385,57 @@ class SpaceCatalog {
   /// user space (nothing else exists).
   String? get _landingId => (workspaces.firstOrNull ?? spaces.firstOrNull)?.id;
 
+  /// A Space id no existing Space has. The clock alone is not enough: on the
+  /// web it ticks in milliseconds, so the system Space and the first
+  /// workspace, made in one go, got the same id.
+  String _newId() {
+    var t = DateTime.now().microsecondsSinceEpoch;
+    while (spaces.any((s) => s.id == 'sp-$t')) {
+      t++;
+    }
+    return 'sp-$t';
+  }
+
+  /// Repairs lists saved with that clash. The workspace keeps the shared id,
+  /// since its items are stored under it, and loses the system mark it took
+  /// from the user space; the system Space moves to a fresh id (captures
+  /// made before the repair stay with the workspace). Any other repeat gets a
+  /// fresh id.
+  void _repairDuplicateIds() {
+    var changed = false;
+    for (final id in {for (final s in spaces) s.id}) {
+      final at = [
+        for (var i = 0; i < spaces.length; i++)
+          if (spaces[i].id == id) i,
+      ];
+      if (at.length < 2) continue;
+      bool isSys(SpaceInfo s) =>
+          s.system && s.name == systemSpaceName && s.collection == null;
+      final sys = at.where((i) => isSys(spaces[i])).firstOrNull;
+      for (final i in at) {
+        if (i == sys) {
+          spaces[i] = spaces[i].withId(_newId());
+          if (storage.read(_userSpaceKey) == id) {
+            storage.write(_userSpaceKey, spaces[i].id);
+          }
+        } else if (sys != null && i == at.firstWhere((j) => j != sys)) {
+          spaces[i] = spaces[i].withSystem(false);
+        } else if (i != at.first) {
+          spaces[i] = spaces[i].withId(_newId()).withSystem(false);
+        }
+      }
+      changed = true;
+    }
+    if (changed) _save();
+  }
+
   /// Name of the dedicated system Space; it is never shown.
   static const systemSpaceName = 'Inbox';
 
   /// Makes the dedicated user space. Never a visible "My workspace".
   void _addSystemSpace() {
     final info = SpaceInfo(
-      'sp-${DateTime.now().microsecondsSinceEpoch}',
+      _newId(),
       systemSpaceName,
       system: true,
     );
@@ -474,6 +522,7 @@ class SpaceCatalog {
     if (c != null && spaces.any((s) => s.id == c)) {
       current = c;
     }
+    _repairDuplicateIds();
     _adoptLegacySystemIds();
     final storedUserSpace = storage.read(_userSpaceKey);
     if (storedUserSpace != null && storedUserSpace.isNotEmpty) {
@@ -708,7 +757,7 @@ class SpaceCatalog {
   /// Adds a local Space named [name] and returns it.
   SpaceInfo add(String name) {
     final info = SpaceInfo(
-      'sp-${DateTime.now().microsecondsSinceEpoch}',
+      _newId(),
       _unique(name),
     );
     spaces.add(info);
